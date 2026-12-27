@@ -239,6 +239,12 @@ export interface KeyWrites {
   /** Whether a person is asked before the key makes this call. */
   asks(call: KeyCall): boolean;
   /**
+   * Whether some level asks a person before a key makes this call, so the call
+   * must be able to carry their yes. It doesn't read this key's level: the level
+   * may change between the card and the retry, and the yes still has to fit.
+   */
+  mayAsk(id: string, tier: CapabilityTier): boolean;
+  /**
    * Whether the key makes any change with nobody asked: at Full autonomy only.
    * For a route with no card to ask with (`key-level-gate.ts`).
    */
@@ -303,6 +309,14 @@ function keyBehind({ identity, user }: KeyCallerFacts): { readonly id?: string }
   return user.credentialId ? { id: user.credentialId } : {};
 }
 
+/**
+ * Whether a key's level decides if a person is asked before this call. The one
+ * read with a row, a request for access, asks a person itself.
+ */
+function asksByLevel(id: string, tier: CapabilityTier): boolean {
+  return tier !== 'observe' && keyWriteAnswer(id) === 'level';
+}
+
 /** The rule for a key at the level `level` answers. */
 function byLevel(level: () => TurnPermissionLevel): KeyWrites {
   return {
@@ -313,12 +327,12 @@ function byLevel(level: () => TurnPermissionLevel): KeyWrites {
       return answer === 'level' && level().reach === 'read' ? READ_ONLY : undefined;
     },
     asks({ id, tier, input }) {
-      // The one read with a row, a request for access, asks a person itself.
-      if (tier === 'observe' || keyWriteAnswer(id) !== 'level') return false;
+      if (!asksByLevel(id, tier)) return false;
       const { asks } = level();
       if (asks !== 'when-risky') return asks === 'always';
       return tier === 'destructive' || rewritesInstructions(id, input);
     },
+    mayAsk: asksByLevel,
     runsUnasked() {
       const { asks, reach } = level();
       return asks === 'never' && reach === 'everything';
@@ -336,6 +350,7 @@ const SAVED_KEY_HERE: KeyWrites = {
   refusal: (id, tier) =>
     !onlyReads(id, tier) && keyWriteAnswer(id) === 'person' ? PERSON_ONLY : undefined,
   asks: () => false,
+  mayAsk: () => false,
   runsUnasked: () => true,
 };
 
