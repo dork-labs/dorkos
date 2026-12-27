@@ -198,6 +198,65 @@ describe('a closed row', () => {
   });
 });
 
+describe('a read', () => {
+  it('shows Allow where Ask is set, since a read never asks, and offers no Ask', async () => {
+    renderList({
+      areas: [
+        area('rooms', 'Rooms', [
+          action('rooms', 'rooms.list', 'List rooms', 'ask', { tier: 'observe' }),
+          action('rooms', 'rooms.create', 'Open a room'),
+        ]),
+      ],
+    });
+    const row = await openRow('rooms', /^Rooms/);
+    expect(within(row).queryByText(/^Except/)).not.toBeInTheDocument();
+    const read = screen.getByTestId('permission-action-rooms.list');
+    expect(within(read).getByRole('radio', { name: 'Allow' })).toBeChecked();
+    expect(within(read).queryByRole('radio', { name: 'Ask' })).not.toBeInTheDocument();
+  });
+
+  it('shows Ask where some of its calls do ask', async () => {
+    renderList({
+      areas: [
+        area(
+          'tasks',
+          'Tasks & schedules',
+          [
+            action('tasks', 'tasks.list', 'List tasks', 'ask', { tier: 'observe' }),
+            action('tasks', 'tasks.history', 'Read run history', 'ask', {
+              tier: 'observe',
+              readMayAsk: true,
+            }),
+          ],
+          'ask'
+        ),
+      ],
+    });
+    const row = await openRow('tasks', /^Tasks/);
+    const read = screen.getByTestId('permission-action-tasks.history');
+    expect(within(read).getByRole('radio', { name: 'Ask' })).toBeChecked();
+    expect(within(row).queryByText('Reads don’t ask.')).not.toBeInTheDocument();
+  });
+});
+
+describe('the keyboard', () => {
+  it('keeps its place on the switch while a change saves', async () => {
+    const transport = renderList({});
+    vi.mocked(transport.patchPermissionDefaults).mockReturnValue(new Promise(() => {}));
+    const row = await screen.findByTestId('permission-row-rooms');
+    const ask = within(row).getByRole('radio', { name: 'Ask' });
+    await userEvent.click(ask);
+    await waitFor(() => expect(transport.patchPermissionDefaults).toHaveBeenCalledTimes(1));
+    expect(ask).toBeEnabled();
+    expect(ask).toHaveFocus();
+
+    // A second pick is ignored until the first one is saved, and the switch says it is busy.
+    expect(within(row).getByRole('radiogroup')).toHaveAttribute('aria-busy', 'true');
+    await userEvent.click(within(row).getByRole('radio', { name: 'Block' }));
+    expect(transport.patchPermissionDefaults).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('an open row', () => {
   it('writes one action from its own switch', async () => {
     const transport = renderList({
@@ -331,6 +390,34 @@ describe('changing an area', () => {
     );
   });
 
+  it.each(['{Escape}', 'Keep their settings'])(
+    'gives the keyboard back to the switch when the question closes (%s)',
+    async (close) => {
+      renderList({ exceptions });
+      const row = await screen.findByTestId('permission-row-rooms');
+      const ask = within(row).getByRole('radio', { name: 'Ask' });
+      await userEvent.click(ask);
+      await screen.findByText('Set Rooms to Ask for everyone?');
+      if (close === '{Escape}') await userEvent.keyboard(close);
+      else await userEvent.click(screen.getByRole('button', { name: close }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(ask).toHaveFocus();
+    }
+  );
+
+  it('asks nothing when the agents set apart match the change already', async () => {
+    const transport = renderList({ exceptions });
+    const row = await screen.findByTestId('permission-row-rooms');
+    await userEvent.click(within(row).getByRole('radio', { name: 'Block' }));
+    await waitFor(() =>
+      expect(transport.patchPermissionDefaults).toHaveBeenCalledWith({
+        areas: { rooms: 'blocked' },
+        surface: 'settings',
+      })
+    );
+    expect(screen.queryByText(/for everyone\?/)).not.toBeInTheDocument();
+  });
+
   it('resets a changed area to what the preset says', async () => {
     const transport = renderList({
       areas: [area('rooms', 'Rooms', [], 'blocked')],
@@ -405,6 +492,16 @@ describe('narrowing the list', () => {
     await userEvent.clear(box);
     await userEvent.type(box, 'rooms archive');
     expect(actionTitles(screen.getByTestId('permission-row-rooms'))).toEqual(['Archive a room']);
+  });
+
+  it('clears on Escape first, and only then lets Escape close Settings', async () => {
+    renderList({});
+    const box = await screen.findByRole('searchbox', { name: 'Find an action' });
+    await userEvent.type(box, 'archive');
+    expect(box).toHaveAttribute('data-keeps-escape');
+    await userEvent.keyboard('{Escape}');
+    expect(box).toHaveValue('');
+    expect(box).not.toHaveAttribute('data-keeps-escape');
   });
 
   it('moves focus to the search when a reset takes its row away', async () => {

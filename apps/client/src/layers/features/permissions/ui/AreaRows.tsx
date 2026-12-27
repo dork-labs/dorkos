@@ -84,8 +84,13 @@ export function DefaultAreaRow({
       { onError: reportPermissionFailure, onSettled: close }
     );
   };
+  /** The agents set apart from what a change makes everyone's: one that matches already is no question. */
+  const differingFrom = (next: AreaChange) => {
+    const target = next === 'reset' ? presetState : next;
+    return overriding.filter((agent) => agent.state !== target);
+  };
   const propose = (next: AreaChange) => {
-    if (overriding.length > 0) setQuestion({ next, open: true });
+    if (differingFrom(next).length > 0) setQuestion({ next, open: true });
     else commit(next);
   };
 
@@ -145,7 +150,7 @@ export function DefaultAreaRow({
           ? { title: `Reset ${area.label}${resetTo} for everyone?` }
           : {})}
         next={question.next}
-        agents={overriding.map((e) => ({
+        agents={differingFrom(question.next).map((e) => ({
           agentId: e.agentId,
           agentName: e.agentName,
           detail: `${STATE_LABEL[e.state]}${e.action ? ' (one action)' : ''}`,
