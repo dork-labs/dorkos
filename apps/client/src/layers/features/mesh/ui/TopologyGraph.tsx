@@ -41,7 +41,7 @@ import {
 } from '@/layers/entities/binding';
 import { useRelayAdapters, useRelayEnabled } from '@/layers/entities/relay';
 import { cn, useLatest, useRenderSlot } from '@/layers/shared/lib';
-import { useIsMobile, useMediaQuery } from '@/layers/shared/model';
+import { useIsMobile, useMediaQuery, useResolvedTheme } from '@/layers/shared/model';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -112,6 +112,7 @@ function TopologyGraphInner({
   // hint only takes up space (DOR-3154).
   const isMobile = useIsMobile();
   const isTouch = useMediaQuery('(pointer: coarse)');
+  const theme = useResolvedTheme();
   // Set when ELK refuses the graph, so the map says so instead of drawing an
   // empty canvas (DOR-3154).
   const [layoutFailed, setLayoutFailed] = useState(false);
@@ -385,7 +386,7 @@ function TopologyGraphInner({
         // wider than it is tall, fitView stopped at 0.5, and the left groups
         // were cut off under an empty band (DOR-3154).
         minZoom={0.2}
-        colorMode="system"
+        colorMode={theme}
         onlyRenderVisibleElements
         proOptions={{ hideAttribution: true }}
       >
