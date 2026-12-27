@@ -4,6 +4,7 @@ import {
   clearUpdateCheckSwitches,
   getAutoUpdaterMock,
   getElectronMock,
+  loginShellAnswers,
   getMainLog,
   getUpdaterLog,
 } from './auto-updater.fixtures';
@@ -59,6 +60,7 @@ describe('setupAutoUpdater / checkForUpdatesInteractive (C1/C2)', () => {
 
     const { setupAutoUpdater } = await import('../auto-updater');
     setupAutoUpdater(() => null);
+    await loginShellAnswers();
 
     expect(autoUpdater.checkForUpdatesAndNotify).toHaveBeenCalledTimes(1);
     expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), HALF_HOUR_MS);
