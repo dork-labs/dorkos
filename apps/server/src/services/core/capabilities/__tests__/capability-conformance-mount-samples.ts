@@ -150,6 +150,8 @@ export function conformanceMountMoveSamples(
       documentId: 'conformance-document',
       editing: false,
     },
+    'sessions.continue': { sessionId: NO_CHAT, request: { model: 'conformance-model' } },
+    'sessions.wait_for_reset': { sessionId: NO_CHAT, request: {} },
     'sessions.cancel_continue': { sessionId: NO_CHAT },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },

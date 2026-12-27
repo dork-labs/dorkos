@@ -608,6 +608,16 @@
       "movesWith": "DOR-5521",
       "reason": "A chat command starts a turn at the chat’s level, as the hand route did."
     },
+    "POST /api/sessions/:id/continue": {
+      "reach": "handler-rules",
+      "rules": ["turn-limit"],
+      "reason": "Going on with a chat starts a turn: a held network request runs it at the runtime’s default at most."
+    },
+    "POST /api/sessions/:id/wait": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level. Waiting starts no turn."
+    },
     "DELETE /api/sessions/:id/continue": {
       "reach": "handler-rules",
       "rules": ["none"],

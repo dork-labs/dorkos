@@ -28,7 +28,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     'POST /api/direct-chats',
     'POST /api/sessions/:id/opened',
     'POST /api/sessions/:sessionId/stream-health',
-    'POST /api/sessions/:id/wait',
+    'POST /api/sessions/:sessionId/wait',
     'POST /api/sessions/:sessionId/fork',
     'DELETE /api/sessions/:sessionId/continue',
     // Moving a room agent to another account (re-seat): the room twin of
@@ -255,7 +255,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   'Starts a turn: the owner’s own sign-in runs it at the agent’s level (DOR-3242); anyone else from the network at the runtime’s default at most, Allow once only (DOR-3037)':
     [
       'POST /api/sessions/:id/messages',
-      'POST /api/sessions/:id/continue',
+      'POST /api/sessions/:sessionId/continue',
       'POST /api/sessions/:id/ui-action',
       'PATCH /api/sessions/:id/queue/:messageId',
       'POST /api/rooms/:id/entries',

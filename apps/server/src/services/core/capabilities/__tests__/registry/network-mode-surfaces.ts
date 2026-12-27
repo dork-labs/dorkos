@@ -267,6 +267,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/sessions/{sessionId}/canvas/{documentId}',
     undefined,
   ],
+  ['sessions.continue', 'handler-rules', 'post', '/api/sessions/{sessionId}/continue', undefined],
   ['sessions.fork', 'handler-rules', 'post', '/api/sessions/{sessionId}/fork', undefined],
   [
     'sessions.hand_in_browser_result',
@@ -339,6 +340,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/sessions/{sessionId}/canvas/{documentId}',
     undefined,
   ],
+  ['sessions.wait_for_reset', 'handler-rules', 'post', '/api/sessions/{sessionId}/wait', undefined],
   ['shapes.fork', 'handler-rules', 'post', '/api/shapes/{name}/fork', undefined],
   ['todos.add_as_person', 'person-held', 'post', '/api/todos', 'person'],
   ['todos.change_as_person', 'person-held', 'patch', '/api/todos/{id}', 'person'],

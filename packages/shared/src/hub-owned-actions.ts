@@ -200,6 +200,8 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['sessions.close_canvas_document', 'chat canvas'],
   ['sessions.set_canvas_editing', 'chat canvas'],
   // Whether a chat that ran out of usage moves account: the person's choice, made on the home.
+  ['sessions.continue', 'chat moves'],
+  ['sessions.wait_for_reset', 'chat moves'],
   ['sessions.cancel_continue', 'chat moves'],
   ['errors.report', 'crash reports'],
   ['workbench.check_port', 'port checks'],

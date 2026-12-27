@@ -258,9 +258,10 @@ describe('the network reach baseline', () => {
   // a reviewed canvas file back, which the central list still refuses (DOR-4978), and row 154, the
   // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), await Security.
   // Rows 155 to 163 (DOR-4978), opening and changing a room, its members and handles, and talking
-  // in one, behind the room caller, await Security. Rows 164 to 166 (DOR-4978), forking a chat,
-  // reloading its plugins and Switch now (the last behind the account-owner bar), await it too.
-  it('holds its rows: 166, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // in one, behind the room caller, await Security. Rows 164 to 168 (DOR-4978), forking a chat,
+  // reloading its plugins, Switch now (behind the account-owner bar), going on with a chat on
+  // another account (which keeps turn-limit) and waiting for the reset, await it too.
+  it('holds its rows: 168, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -271,11 +272,11 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 166,
+      all: 168,
       list: 9,
       refused: 45,
       observe: 19,
-      handlerRules: 93,
+      handlerRules: 95,
       barred: 41,
       movesWith: 2,
     });

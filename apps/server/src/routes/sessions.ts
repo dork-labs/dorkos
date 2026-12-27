@@ -78,7 +78,8 @@ import { sessionDevtoolsRecordingHandler } from './session-recording.js';
 import { sessionAttachmentHandler } from './session-attachments-handler.js';
 import { setAppResourceControl } from '../services/core/runtime-doors/chat-doors/chat-app-resource-capability.js';
 import { readAppResource } from './session-mcp-app-resource-handler.js';
-import { continueSessionHandler, waitForResetHandler } from './session-continue.js';
+import { sessionContinueControl } from './session-continue.js';
+import { setChatContinueControl } from '../services/core/runtime-doors/chat-doors/chat-continue-capabilities.js';
 import { setChatDetailControl } from '../services/core/runtime-doors/chat-detail-capabilities.js';
 import { sessionDetailControl } from './session-detail-control.js';
 import { setChatReadControl } from '../services/core/runtime-doors/chat-read-capabilities.js';
@@ -406,11 +407,9 @@ export function createSessionRoutes(
   router.post('/:id/command-intents/:intent', sessionCommandIntentHandler(deps.turns));
 
   // Out of usage: continue on another account or model, or wait for the reset
-  // (spec claude-account-fleet D9). Handlers in `session-continue.ts`; reading where it could
-  // continue and cancelling a handoff are `sessions.get_continue_options` and
-  // `sessions.cancel_continue` on the capability mount (DOR-4978).
-  router.post('/:id/continue', continueSessionHandler(deps));
-  router.post('/:id/wait', waitForResetHandler);
+  // (spec claude-account-fleet D9): `sessions.continue` and `sessions.wait_for_reset` on the
+  // capability mount (DOR-4978), whose work is `session-continue.ts`.
+  setChatContinueControl(sessionContinueControl(deps));
 
   // POST /api/sessions/:id/devtools/recording — a finished browser recording, as
   // two file parts: the GIF and its last frame (spec `canvas-agent-seat` §3.4).

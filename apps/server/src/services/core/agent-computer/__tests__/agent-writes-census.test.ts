@@ -317,7 +317,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/sessions/:sessionId/canvas',
       'POST /api/sessions/:sessionId/canvas/:documentId/editing',
       'POST /api/sessions/:id/command-intents/:intent',
-      'POST /api/sessions/:id/continue',
+      'POST /api/sessions/:sessionId/continue',
       'POST /api/sessions/:sessionId/continue-on-runtime',
       'DELETE /api/sessions/:sessionId/continue',
       'POST /api/sessions/:sessionId/devtools/action',
@@ -330,7 +330,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/sessions/:id/queue/:messageId/steer',
       'POST /api/sessions/:sessionId/reload-plugins',
       'POST /api/sessions/:id/ui-action',
-      'POST /api/sessions/:id/wait',
+      'POST /api/sessions/:sessionId/wait',
     ],
   ],
   [

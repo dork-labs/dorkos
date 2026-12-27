@@ -3,7 +3,7 @@
  * `claude-account-fleet` D9 "Endpoints", §X "One writer for a flow run"):
  * see the accounts it could continue on, continue it on one of them (or on
  * another model of the same account), wait for the reset, or cancel a pending
- * handoff. The routes in `routes/session-continue.ts` are thin over these.
+ * handoff. The doors in `routes/session-continue.ts` are thin over these.
  *
  * Every action reads the session's `session_limits` row, so it works the same
  * for a session with no live stream in this process, and answers 409 when the

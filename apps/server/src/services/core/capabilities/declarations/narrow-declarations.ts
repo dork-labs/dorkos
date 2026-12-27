@@ -100,6 +100,9 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['sessions.close_canvas_document', 'handler-rules'],
   ['sessions.set_canvas_editing', 'handler-rules'],
   ['sessions.cancel_continue', 'handler-rules'],
+  ['sessions.wait_for_reset', 'handler-rules'],
+  // Going on with a chat on another account (DOR-4978): the turn a held caller starts stays bounded.
+  ['sessions.continue', 'handler-rules'],
   // Showing a tool server's app inside a chat (DOR-4978): its signed row keeps no rule.
   ['sessions.read_app_resource', 'handler-rules'],
   // Forking a chat, reloading its plugins, Switch now, and what its preview page reported

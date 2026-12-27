@@ -633,11 +633,6 @@
       "reason": "DOR-2789. OpenAPI route descriptions for the developer API reference (/api/docs and the generated docs/api pages, which the docs scan already skips as wire naming). They describe the /api/sessions resource by its API name, which stays."
     },
     {
-      "path": "apps/server/src/services/session/fleet/continue-openapi.ts",
-      "terms": ["session", "sessions", "conversation", "conversations"],
-      "reason": "DOR-2789. Per-domain OpenAPI route descriptions (continue, account eligibility, projects), the same developer API reference as openapi-registry.ts. The API resource keeps its name; a sign-in \"session cookie\" there is the HTTP term."
-    },
-    {
       "path": "apps/server/src/services/projects/projects-openapi.ts",
       "terms": ["session", "sessions", "conversation", "conversations"],
       "reason": "DOR-2789. Per-domain OpenAPI route descriptions (continue, account eligibility, projects), the same developer API reference as openapi-registry.ts. The API resource keeps its name; a sign-in \"session cookie\" there is the HTTP term."

@@ -343,4 +343,4 @@ workspaces: get, list, lookup, read_ports, scan
   no agent named              xxxxx xxxxx xxxxx xxxxx xxxxx
 agent: send
 runs: halt
-sessions: cancel_continue, close_canvas_document, list_canvas, open_canvas_document, read_canvas_document, set_canvas_editing, update_canvas_document
+sessions: cancel_continue, close_canvas_document, continue, list_canvas, open_canvas_document, read_canvas_document, set_canvas_editing, update_canvas_document, wait_for_reset

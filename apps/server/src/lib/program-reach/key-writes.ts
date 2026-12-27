@@ -191,7 +191,10 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   'rooms.*': 'person',
   // The owner's say-so to end an agent's work: the capability's own bar refuses every key too.
   'sessions.switch_now': 'person',
-  // A chat's own canvas and its handoff are the person's: their routes refuse every key's write.
+  // A chat's own canvas, and where it goes on when its account ran out, are the person's: their
+  // routes refuse every key's write.
+  'sessions.continue': 'person',
+  'sessions.wait_for_reset': 'person',
   'sessions.cancel_continue': 'person',
   'sessions.open_canvas_document': 'person',
   'sessions.update_canvas_document': 'person',

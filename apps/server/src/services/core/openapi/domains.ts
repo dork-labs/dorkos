@@ -7,7 +7,6 @@ import {
   registerConnectorAccessibleOpenApi,
   registerConnectorEventOpenApi,
 } from '../../connectors/events/openapi.js';
-import { registerSessionContinueOpenApi } from '../../session/fleet/continue-openapi.js';
 import { registerSessionLocationsOpenApi } from '../../session/resolution/session-locations-openapi.js';
 import { registerProjectsOpenApi } from '../../projects/projects-openapi.js';
 import { registerOnboardingOpenApi } from '../onboarding/onboarding-openapi.js';
@@ -61,7 +60,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerProblemOpenApi(registry);
   registerConnectorEventOpenApi(registry);
   registerConnectorAccessibleOpenApi(registry);
-  registerSessionContinueOpenApi(registry);
   registerSessionLocationsOpenApi(registry);
   registerProjectsOpenApi(registry);
   // The account-rule routes are capabilities on the mount, which document themselves (DOR-4978).

@@ -278,11 +278,13 @@ const NO_ROW: Record<string, string[]> = {
     'rooms.update_file',
     'sessions.cancel_continue',
     'sessions.close_canvas_document',
+    'sessions.continue',
     'sessions.list_canvas',
     'sessions.open_canvas_document',
     'sessions.read_canvas_document',
     'sessions.set_canvas_editing',
     'sessions.update_canvas_document',
+    'sessions.wait_for_reset',
   ],
   'a look at this computer that changes nothing': [
     'accounts_probe',

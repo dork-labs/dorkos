@@ -181,7 +181,8 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
     1,
     'The session read guard acts only on an agent, and `sessions.get_continue_options` is a person’s: every agent is refused before it runs.'
   ),
-  // A chat's canvas and cancelling its handoff declare the guard, which the mount runs first.
+  // A chat's canvas, and going on, waiting or cancelling when its account ran out, declare the
+  // guard, which the mount runs first.
   ...Object.fromEntries(
     [
       'GET /api/sessions/:sessionId/canvas',
@@ -190,7 +191,9 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'PATCH /api/sessions/:sessionId/canvas/:documentId',
       'DELETE /api/sessions/:sessionId/canvas/:documentId',
       'POST /api/sessions/:sessionId/canvas/:documentId/editing',
+      'POST /api/sessions/:sessionId/continue',
       'DELETE /api/sessions/:sessionId/continue',
+      'POST /api/sessions/:sessionId/wait',
     ].map((door) => [`${door} skips ALL /api/sessions/:id/*`, covers(1, READ_GUARD_DECLARED)])
   ),
   // `askForPersonBeforeTaskWrite` asks for the step-up only before a write; these are reads.

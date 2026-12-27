@@ -259,6 +259,8 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'sessions.links': SEAT_BY_ID,
   'sessions.continue_on_runtime': SEAT_BY_ID,
   'sessions.get_continue_options': SEAT_BY_SESSION,
+  'sessions.continue': SEAT_BY_SESSION,
+  'sessions.wait_for_reset': SEAT_BY_SESSION,
   'sessions.cancel_continue': SEAT_BY_SESSION,
   'sessions.list_canvas': SEAT_BY_SESSION,
   'sessions.read_canvas_document': SEAT_BY_SESSION,

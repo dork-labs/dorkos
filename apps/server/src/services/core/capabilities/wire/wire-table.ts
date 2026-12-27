@@ -231,6 +231,8 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'sessions.update_canvas_document',
   'sessions.close_canvas_document',
   'sessions.set_canvas_editing',
+  'sessions.continue',
+  'sessions.wait_for_reset',
   'sessions.cancel_continue',
   'errors.report',
   'workbench.check_port',

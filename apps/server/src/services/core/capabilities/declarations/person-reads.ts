@@ -32,7 +32,10 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // An agent's send policy: ids and choices its owner made (DOR-5314).
   'agent.get_send_policy': 'local',
   'agent.set_send_policy': 'local',
-  // Cancelling a chat's pending move to another account.
+  // Moving a chat to another account, waiting for the reset, or cancelling the move: a chat id, or
+  // the plan. A refusal names the project by name only.
+  'sessions.continue': 'local',
+  'sessions.wait_for_reset': 'local',
   'sessions.cancel_continue': 'local',
   // A chat's own canvas, which only its person reads and changes here.
   'sessions.list_canvas': 'local',

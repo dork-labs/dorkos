@@ -16,8 +16,7 @@
  * person check. The network reached it, so it declares `handler-rules` with no
  * rule of its own (`http/hand-routes/network-reach.baseline.json`).
  *
- * Moving the chat and waiting stay hand routes (`routes/session-continue.ts`):
- * one starts a turn, and both take a body the chat id is checked before.
+ * Moving the chat and waiting are `chat-doors/chat-continue-capabilities.ts`.
  *
  * @module services/core/runtime-doors/continue-options-capability
  */
