@@ -28,8 +28,11 @@
  *
  * @module routes/connectors
  */
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import { routePath } from 'hono/route';
 import type { ApiEnv } from '../http/api-chain.js';
+import { errorReply } from '../middleware/error-handler.js';
+import { CONNECTION_FAILED, logUnknownFailure } from '../services/connectors/unknown-failure.js';
 import { createConnectorEventsRoutes, type ConnectorEventsRouterDeps } from './connector-events.js';
 import {
   createConnectorExecutionRoutes,
@@ -78,6 +81,17 @@ export interface ConnectorRoutesDeps {
 }
 
 /**
+ * An error a connector route threw on, on its way to the chain's `onError`. One the chain
+ * answers in words of its own passes unchanged; anything else logs only the route's pattern and
+ * the error's class, and goes on as a fixed sentence, which the chain answers as the same `500`.
+ */
+function passOnFailure(error: Error, c: Context<ApiEnv>): never {
+  if (errorReply(error).body.code !== 'internal_error') throw error;
+  logUnknownFailure({ method: c.req.method, route: routePath(c) }, error);
+  throw new Error(CONNECTION_FAILED);
+}
+
+/**
  * Build the connector groups, in order, for mounting at `/api/connectors`.
  *
  * @param deps - See {@link ConnectorRoutesDeps}.
@@ -85,6 +99,7 @@ export interface ConnectorRoutesDeps {
  */
 export function createConnectorRoutes(deps: ConnectorRoutesDeps): Hono<ApiEnv> {
   const app = new Hono<ApiEnv>();
+  app.onError(passOnFailure);
   app.route('/providers', createConnectorProvidersRoutes(deps.providers));
   app.route('/', createConnectorEventsRoutes(deps.events));
   app.route('/', createConnectorManagementRoutes(deps.management));

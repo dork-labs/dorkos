@@ -4,6 +4,7 @@
  * (`services/connectors/resources/owner-management-capabilities.ts`, DOR-4978).
  */
 import { Hono, type Context, type Handler } from 'hono';
+import { routePath } from 'hono/route';
 import { z } from 'zod';
 import { ConnectorAccessibleQuerySchema } from '@dorkos/shared/connector-accessible-schemas';
 import {
@@ -15,7 +16,6 @@ import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/h
 import { readQuery } from '../http/request-query.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
-import { logger } from '../lib/logger.js';
 import { answerQueriedPage } from '../lib/paging/hand-route-page.js';
 import { listPosition } from '../lib/paging/keyset-page.js';
 import {
@@ -41,6 +41,7 @@ import {
   ConnectorEventAccessError,
   type ConnectorEventAccessQueryService,
 } from '../services/connectors/events/access-query-service.js';
+import { logUnknownFailure } from '../services/connectors/unknown-failure.js';
 import { managedCloudErrorResponse } from './managed-cloud-error.js';
 import {
   ACCESS_QUERY_PROBLEM,
@@ -190,7 +191,7 @@ export function createConnectorExecutionRoutes(deps: ConnectorExecutionRouterDep
         try {
           return programErrorResponse(c, error);
         } catch (unexpected) {
-          logger.error('[connectors] program execution failed', { unexpected });
+          logUnknownFailure({ method: c.req.method, route: routePath(c) }, unexpected);
           return problem(c, 'internal_error', {
             detail: 'DorkOS couldn’t run that service call. Try again.',
           });

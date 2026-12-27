@@ -93,7 +93,8 @@ it('does not mark the hold cache written after a refused first insert', () => {
   allocate('fresh');
   noteTurnHold('fresh', true);
   expect(row('fresh')).toBeUndefined();
-  expect(lastTurnHeld('fresh')).toBe(false);
+  // Not saved, but this process still knows the turn was held.
+  expect(lastTurnHeld('fresh')).toBe(true);
   db.delete(sessionBirthAllocations).where(eq(sessionBirthAllocations.sessionId, 'fresh')).run();
   noteTurnHold('fresh', true);
   expect(row('fresh')?.lastTurnHeld).toBe(true);

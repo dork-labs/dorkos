@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { ChatMessage } from '@/layers/shared/model';
 import { CHAT_MESSAGE_FENCE_LABEL, CHAT_MESSAGE_LEAD } from '@dorkos/shared/chat-messages';
+import { resolveAgentVisual } from '@/layers/shared/lib';
 import { resolveMessageAuthor, type MessageAuthorAgent } from '../resolve-message-author';
 
 function msg(overrides: Partial<ChatMessage> = {}): ChatMessage {
@@ -155,15 +156,14 @@ describe('resolveMessageAuthor — a room post in a room-attached chat (DOR-2113
   it('wears the face the app draws the agent with, by its Mesh id', () => {
     const author = resolveMessageAuthor(msg({ role: 'user', roomMessage: stamp }), {
       agent,
-      senderAgent: ({ agentId }) =>
-        agentId === 'agent-kai' ? { emoji: '🦊', color: '#f97316' } : null,
+      nicknameOf: (agentId) => (agentId === 'agent-kai' ? 'gentle-otter' : undefined),
     });
     expect(author).toEqual({
       kind: 'agent',
       id: 'room-author:author-kai',
       displayName: 'Kai',
-      emoji: '🦊',
-      color: '#f97316',
+      ...resolveAgentVisual({ id: 'agent-kai' }),
+      nickname: 'gentle-otter',
     });
   });
 

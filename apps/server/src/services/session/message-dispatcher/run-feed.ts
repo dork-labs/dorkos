@@ -8,7 +8,7 @@
  * finds another run of its chat `started` or `running` does not go on
  * ({@link launchVerdictOf}). Everything else is a record of what the
  * dispatcher's own rules already did. A failure to write is logged and never
- * breaks the turn it describes, but the record is then behind: a run may be
+ * breaks the turn it describes (a start aside: {@link reportStart}), but the record is then behind: a run may be
  * left live with nothing in this process running it. That is why a run is
  * held (`holdRun` in `turn-port/facts.ts`) only while its launch or turn is
  * under way here: a live run of this boot nobody holds is retired at the next
@@ -70,6 +70,27 @@ export function reportRun(fact: RunFact): void {
       error: err instanceof Error ? err.message : String(err),
     });
   }
+}
+
+/**
+ * Report that a caller's turn started, before its words go to the runtime.
+ * The one fact whose write must succeed: a turn whose start is not saved does
+ * not run (spec `space-computer-contract` §5.2, D20).
+ *
+ * @param fact - The run's `started` fact.
+ * @throws When the record refused the write.
+ */
+export function reportStart(fact: Extract<RunFact, { kind: 'started' }>): void {
+  turnFacts()?.report(fact);
+}
+
+/**
+ * A run whose start could not be saved never ran, so it is cancelled.
+ *
+ * @param runId - The run.
+ */
+export function startNotSaved(runId: string): void {
+  toRuns('start not saved', (feed) => feed.cancel(runId, 'start_not_saved'), undefined);
 }
 
 /**
@@ -138,6 +159,8 @@ export function checkRunSend(plan: DispatchPlan, rowless: boolean) {
   let release: ReturnType<typeof claimExtensionSend> = false;
   return {
     stopAsked: () => {
+      // Asked again once the runtime waits to send: a claim already won is sent.
+      if (release) return false;
       if (stopAsked()) return true;
       release = claimExtensionSend(runId);
       return release === false;

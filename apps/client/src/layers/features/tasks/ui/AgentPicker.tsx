@@ -90,7 +90,7 @@ function AgentPickerTrigger({
     >
       {selectedAgent ? (
         <span className="flex items-center gap-2 truncate">
-          <AgentAvatar color={selectedVisual!.color} emoji={selectedVisual!.emoji} size="xs" />
+          <AgentAvatar {...selectedVisual!} size="xs" />
           <span className="truncate">{getAgentDisplayName(selectedAgent)}</span>
         </span>
       ) : (

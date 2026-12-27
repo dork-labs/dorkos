@@ -256,7 +256,8 @@ export function registerCapabilitiesInOpenApi(
     const { params, rest } = splitPathParams(
       capabilityInputObject(capability),
       http.path,
-      http.params
+      http.params,
+      http.bodyMustMatchPath
     );
     const request = withRequestFactHeaders(
       http,

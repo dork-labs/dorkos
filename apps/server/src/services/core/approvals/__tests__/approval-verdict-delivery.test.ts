@@ -37,7 +37,12 @@ import {
 } from '../approval-verdict-delivery.js';
 import { eventFanOut } from '../../event-fan-out.js';
 import { noteTurnHold, setContinuationHoldDb } from '../../turn-power/continuation-hold.js';
-import { TEAMMATE_LIMIT, ranUnder } from '../../turn-power/__tests__/teammate-turn.fixture.js';
+import {
+  LIMITED_AND_MARKED,
+  TEAMMATE_LIMIT,
+  ranUnder,
+  readUnderLimit,
+} from '../../turn-power/__tests__/teammate-turn.fixture.js';
 import { DEFAULT_CWD } from '../../../../lib/resolve-root.js';
 import { disposeProjector, getOrCreateProjector } from '../../../session/index.js';
 import {
@@ -152,6 +157,13 @@ describe('deliverApprovalVerdict', () => {
     deliverApprovalVerdict(approvals, askAndAnswer(), wakeChat);
     const [woken] = wakes().map(({ wake }) => wake.start);
     expect(woken!.permissionCeiling).toEqual(TEAMMATE_LIMIT);
+  });
+
+  it('starts the answer’s turn with the limit and the mark of a turn that read outside words', async () => {
+    setContinuationHoldDb(createTestDb());
+    await readUnderLimit(SESSION_ID);
+    deliverApprovalVerdict(approvals, askAndAnswer(), wakeChat);
+    expect(wakes()[0]!.wake.start).toMatchObject(LIMITED_AND_MARKED);
   });
 
   it('reads the directory from the row, else the live projector, never an empty one', () => {

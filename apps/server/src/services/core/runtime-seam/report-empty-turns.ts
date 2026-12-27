@@ -52,7 +52,7 @@ function noteHolds(opts: MessageOpts | undefined, onHeld: () => void): MessageOp
   return {
     ...opts,
     dispatchHold: {
-      proceed: () => handshake.proceed(),
+      ...handshake,
       hold: (waitingOn) => {
         const held = handshake.hold(waitingOn);
         if (held) onHeld();

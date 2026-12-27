@@ -5,7 +5,7 @@
  * never render as markdown or as the envelope the model reads.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { screen, cleanup, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
@@ -13,6 +13,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useNavigate: () => vi.fn(),
 }));
 
+import { renderWithAgentLookup as render } from './agent-lookup-test-helpers';
 import { QueueAgentRow } from '../ui/input/QueueAgentRow';
 import type { QueueItem } from '../model/use-message-queue';
 

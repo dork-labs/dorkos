@@ -32,6 +32,7 @@ function ManagedRow({ member, onOpen }: { member: TeamMember; onOpen: () => void
         color={face.color}
         emoji={face.emoji}
         imageUrl={face.imageUrl}
+        nickname={face.nickname}
         fallback={face.fallback}
         origin={face.origin}
       />

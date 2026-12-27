@@ -4,11 +4,9 @@
 # --help
 # Purpose: name the PM cases a change touches, and label a pull request that
 #          touches one `pm-go-needed`. A note for the PM, never a merge gate.
-# Runs in: queue-pm-go-label.yml (never required). The release gate applies the
-#          same rule, from main's copy of scripts/ci/pm-go-paths.jq.
+# Runs in: queue-pm-go-label.yml (never required).
 # To fix:  nothing blocks a merge. The PM posts its GO on the PR, naming the
-#          merged head (contributing/ci.md, "The PM's GO"); without it the
-#          daily release cuts below the PR.
+#          merged head (contributing/ci.md, "The PM's GO").
 # Usage:   scripts/ci/pm-go-paths.sh hits <files.json> [<paths.json>]
 #          scripts/ci/pm-go-paths.sh label <pr-number>
 # --help end
@@ -20,13 +18,11 @@
 #
 # `label <n>` reads PR <n>'s files (every page; GH, REPO and GH_TOKEN as gh's),
 # and adds the list's label when a case applies and the label is not there yet.
-# It never removes the label: a person may have added it, and the release gate
-# decides from the merged change, not from the label. A fork's pull request has
+# It never removes the label: a person may have added it. A fork's pull request has
 # a read-only token, so its write fails with a warning and exit 0: the label is
 # a note, and a failed note must not read as a failed check.
 #
-# DOR-5741 (PM ruling, Dec 23): PRs that change PM-owned text get a PM GO; the
-# release gate (scripts/release-gate.sh) is the backstop.
+# DOR-5741 (PM ruling, Dec 23): PRs that change PM-owned text get a PM GO.
 # Fixtures: scripts/test-pm-go-paths.sh.
 set -uo pipefail
 

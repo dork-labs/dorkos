@@ -1,6 +1,7 @@
 /** Own context taken by a dispatch until the actual runtime invocation. */
 import { randomUUID } from 'node:crypto';
 import type { AdditionalContext } from '@dorkos/shared/additional-context';
+import type { StreamEvent } from '@dorkos/shared/types';
 import { holdStagedContext, takeStagedContext } from '../staged-context-store.js';
 import type { TriggerTurnOpts } from '../trigger-turn.js';
 import { takeContextWarningForTurn } from '../agent-compaction/context-warning-for-turn.js';
@@ -15,6 +16,7 @@ import {
   takeStoppedNotesForTurn,
   type takeBackgroundStoppedForTurn,
 } from '../turn-cutoff/background-stopped.js';
+import { wordsNeverSent } from './turn-not-started.js';
 import { uiTurnFacts } from '../browser-seat/ui-turn-facts.js';
 
 interface CleanupOwner {
@@ -70,6 +72,43 @@ export class DispatchContextCleanup {
   }
 
   /**
+   * Put every taken note back for the next turn, by {@link cleanup}'s rule. On its own, for a
+   * turn that is shown but never sent: it still holds the chat until it ends.
+   */
+  restoreNotes(): void {
+    const { sessionId, turnKey } = this.owner;
+    if (!this.runtimeAttempted) {
+      for (const entry of this.staged.splice(0))
+        holdStagedContext(sessionId, entry.data.text, randomUUID());
+    }
+    if (this.owedWarning !== null) restoreContextWarning(turnKey(), this.owedWarning);
+    if (this.owedCutoff !== null) restoreTurnCutoff(turnKey(), this.owedCutoff);
+    if (this.owedTimers !== null) restoreTimersStopped(turnKey(), this.owedTimers);
+    if (this.owedBackground !== null) restoreBackgroundStopped(turnKey(), this.owedBackground);
+    this.settleNewSince();
+    this.settleNewSince = () => {};
+  }
+
+  /** The words surely never went out, though the runtime was called: every note goes back. */
+  neverSent(): void {
+    this.runtimeAttempted = false;
+    this.restoreNotes();
+  }
+
+  /**
+   * Put the notes back when one of the turn's events says its words never went out. While the
+   * turn still holds the chat, so the next message finds them.
+   *
+   * @param event - One of the turn's events.
+   * @returns Whether it says so.
+   */
+  putBackIfUnsent(event: StreamEvent): boolean {
+    if (!wordsNeverSent(event)) return false;
+    this.neverSent();
+    return true;
+  }
+
+  /**
    * Finish an attempt that did not become a turn. A person's staged notes go back only when the
    * runtime was never invoked: an ambiguous invocation may have read them, and a repeat is worse
    * than a loss. DorkOS's own notes (the context warning, the cutoff, the stopped timers, what is
@@ -79,17 +118,9 @@ export class DispatchContextCleanup {
   cleanup(): void {
     if (this.cleaned) return;
     this.cleaned = true;
-    const { sessionId, turnKey, release, endSpan } = this.owner;
+    const { turnKey, release, endSpan } = this.owner;
     try {
-      if (!this.runtimeAttempted) {
-        for (const entry of this.staged)
-          holdStagedContext(sessionId, entry.data.text, randomUUID());
-      }
-      if (this.owedWarning !== null) restoreContextWarning(turnKey(), this.owedWarning);
-      if (this.owedCutoff !== null) restoreTurnCutoff(turnKey(), this.owedCutoff);
-      if (this.owedTimers !== null) restoreTimersStopped(turnKey(), this.owedTimers);
-      if (this.owedBackground !== null) restoreBackgroundStopped(turnKey(), this.owedBackground);
-      this.settleNewSince();
+      this.restoreNotes();
     } finally {
       uiTurnFacts.endTurn(turnKey());
       release();
