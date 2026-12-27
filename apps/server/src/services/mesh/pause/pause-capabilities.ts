@@ -128,9 +128,9 @@ export const agentPauseDomain: CapabilityDomain = {
         'stop, and nothing starts a new turn for it (messages, schedules, rooms, relay) until ' +
         'someone resumes it. Messages already waiting in its chats are kept and wait too: ' +
         'pausing does not cancel them. Other held work, such as a skipped scheduled run, is ' +
-        'not done later. Anyone may pause any agent, including DorkBot; it never waits for ' +
-        'approval. Recorded with who did it and why. Pass the mesh id of the agent and, ' +
-        'ideally, a reason.',
+        'not done later. Any person or agent may pause any agent, including DorkBot, without ' +
+        'waiting for approval, and so may a key whose level allows changes. Recorded with who ' +
+        'did it and why. Pass the mesh id of the agent and, ideally, a reason.',
       tier: 'act',
       area: null,
       areaNote: 'emergency stop: never asks',

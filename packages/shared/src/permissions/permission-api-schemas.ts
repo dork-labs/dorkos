@@ -63,6 +63,8 @@ export const PermissionActionEntrySchema = z
      * every one. Offers Blocked and Ask only, like a floor area.
      */
     alwaysAsks: z.literal(true).optional(),
+    /** A read that asks for some calls, so Ask means something for it. */
+    readMayAsk: z.literal(true).optional(),
     /** What this action resolves to at the layer being viewed. */
     resolved: ResolvedPermissionSchema,
     /** The last change to the setting `resolved.source` names. */

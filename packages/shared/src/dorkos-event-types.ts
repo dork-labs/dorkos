@@ -288,6 +288,38 @@ const PACKAGE_EVENTS = {
   },
 } as const satisfies EventTable;
 
+/**
+ * One run's stream, `GET /api/runs/{runId}/events` (spec `send-to-an-agent`
+ * §9.2): a narrow view of one run for the caller that started it. These never
+ * ride the global stream.
+ */
+const RUN_EVENTS = {
+  'run.status': {
+    area: 'messages',
+    meaning:
+      "The run's status, first and again on every change of status or of why it waits. Sent on a run's own stream only.",
+    payload: '{ status: RunStatus, waiting?: WaitReason }',
+  },
+  'run.text': {
+    area: 'messages',
+    meaning:
+      "Words of the agent's reply as it writes them. With `snapshot: true` it holds the whole reply so far: replace what you have. An agent never gets it: it reads the reply in `run.ended`. Sent on a run's own stream only.",
+    payload: '{ delta: string, snapshot?: true }',
+  },
+  'run.held': {
+    area: 'messages',
+    meaning:
+      "An action of the run waits for a person. Nothing of the action is sent. Sent on a run's own stream only.",
+    payload: '{}',
+  },
+  'run.ended': {
+    area: 'messages',
+    meaning:
+      "The run ended: how, and its reply as `runs.get` reads it. The last frame; the stream then closes. Sent on a run's own stream only.",
+    payload: '{ ending?: RunEnding, reply?: RunReply }',
+  },
+} as const satisfies EventTable;
+
 /** Settings, and how this computer is reached from outside. */
 const SETTINGS_EVENTS = {
   config_changed: {
@@ -335,6 +367,7 @@ export const DORKOS_EVENT_TYPES = {
   ...AGENT_EVENTS,
   ...PACKAGE_EVENTS,
   ...SETTINGS_EVENTS,
+  ...RUN_EVENTS,
 } as const satisfies EventTable;
 
 /** The extension event family, `ext:<extensionId>:<event>`. */

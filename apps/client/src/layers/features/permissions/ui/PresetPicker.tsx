@@ -150,8 +150,11 @@ export function PresetPicker({ surface, changesOnly }: PresetPickerProps) {
         aria-label="Preset"
         className="w-full"
         value={current}
-        onValueChange={(next) => next && choose(next as PermissionPreset)}
-        disabled={write.isPending}
+        // On while a save runs, or the keyboard would lose its place; it dims and ignores picks.
+        aria-busy={write.isPending}
+        onValueChange={(next) => {
+          if (next && !write.isPending) choose(next as PermissionPreset);
+        }}
       >
         {shownPresets(current).map((preset) => (
           <SegmentedControlItem key={preset} value={preset} aria-label={PRESET_LABEL[preset]}>

@@ -38,12 +38,7 @@ import {
   resolveFilesAndCommands,
 } from '@dorkos/shared/permissions';
 import { PERMISSION_STOPS } from '@dorkos/shared/permission-semantics';
-import {
-  extensionDomainName,
-  type ActionConsent,
-  type CapabilitySource,
-  type CapabilityTier,
-} from '@dorkos/shared/capabilities';
+import { extensionDomainName, type CapabilityTier } from '@dorkos/shared/capabilities';
 import type { z } from 'zod';
 
 import {
@@ -81,30 +76,14 @@ import {
 } from './permission-values.js';
 import { narrowArrivedPermissions } from './arrival-narrowing.js';
 
-import type { PermissionServiceDeps } from './permission-service-deps.js';
+import type { PermissionActionInfo, PermissionServiceDeps } from './permission-service-deps.js';
 
 export { ARRIVAL_NOTE, ARRIVAL_WRITE_FAILED_NOTE, PermissionError } from './permission-values.js';
-export type { PermissionServiceDeps, StoredTrustStops } from './permission-service-deps.js';
-
-/** One action as the permission pages list it. */
-export interface PermissionActionInfo {
-  /** Capability id or hand-registered tool name. */
-  id: string;
-  /** The title a person reads. */
-  title: string;
-  /** The action's tier. */
-  tier: CapabilityTier;
-  /** Its area, or `null` for an action with no switch. */
-  area: PermissionAreaId | null;
-  /** The MCP tool name the action is listed under, when it has one. */
-  toolName?: string;
-  /** Its card shows the change it would make, so it is never Allowed (DOR-2328). */
-  alwaysAsks?: true;
-  /** It runs someone else's code, so an area-level Allowed still asks. */
-  consent?: ActionConsent;
-  /** The running extension it came from; absent on DorkOS's own actions (DOR-2685). */
-  source?: CapabilitySource;
-}
+export type {
+  PermissionActionInfo,
+  PermissionServiceDeps,
+  StoredTrustStops,
+} from './permission-service-deps.js';
 
 /** One registered agent, as the service needs it. */
 export interface PermissionAgentRef {
@@ -780,6 +759,7 @@ export class PermissionService {
                   title: a.title,
                   tier: a.tier,
                   ...(a.alwaysAsks ? { alwaysAsks: true as const } : {}),
+                  ...(a.readMayAsk ? { readMayAsk: true as const } : {}),
                   ...(a.source ? { source: { ...a.source } } : {}),
                   resolved: actionResolved,
                 },
