@@ -44,8 +44,8 @@ export type TabStatus = 'needs-you' | 'failed' | 'paused' | 'working' | 'new';
 
 /** How a tab draws its glyph. */
 export type TabIcon =
-  /** An agent's emoji, in its colour when known. */
-  | { kind: 'emoji'; emoji: string; color?: string }
+  /** An agent's emoji, in its colour when known, or its Block Buddy (DOR-3065). */
+  | { kind: 'emoji'; emoji: string; color?: string; nickname?: string }
   /** A person or agent disc: a DM, an open profile. */
   | { kind: 'face'; face: IdentityFace }
   /** The route's own icon. */
@@ -438,7 +438,7 @@ export interface ChatTabInput {
   /** The chat's project folder name, the floor before the agent resolves. */
   projectName?: string | null;
   /** The agent's emoji and colour, once known. */
-  visual?: { emoji: string; color?: string } | null;
+  visual?: { emoji: string; color?: string; nickname?: string } | null;
   /** The chat's own title, once its row resolves. */
   chatTitle?: string | null;
   /** Which agent the chat is with (its id, else its folder). */
@@ -467,7 +467,7 @@ export function chatTabIdentity(input: ChatTabInput): TabIdentity {
   const status = pickTabStatus(input.signals ?? {});
   return identity({
     icon: input.visual
-      ? { kind: 'emoji', emoji: input.visual.emoji, color: input.visual.color }
+      ? { kind: 'emoji', ...input.visual }
       : { kind: 'route', Icon: MessageSquare },
     primary: input.agentName || input.projectName || ROUTE_IDENTITY['/session']!.primary,
     // A DM is named for who it is with; its session says what it is.
