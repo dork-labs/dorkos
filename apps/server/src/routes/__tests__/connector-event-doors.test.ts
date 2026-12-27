@@ -3,10 +3,12 @@
  * answers on their REST paths and on `/invoke`, only for the owner, and the hand routes' own
  * sentences for a bad page link and an unknown failure.
  */
+import { inspect } from 'node:util';
 import { noopLogger } from '@dorkos/shared/logger';
 import { createDb, runMigrations } from '@dorkos/db';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { env } from '../../env.js';
+import { logger } from '../../lib/logger.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { connectionEventDomain } from '../../services/connectors/events/owner-event-capabilities.js';
 import type { ConnectionOwnerDeps } from '../../services/connectors/resources/owner-capabilities.js';
@@ -107,4 +109,32 @@ describe('a connection’s notification doors', () => {
       detail: 'Notifications aren’t available right now. Try again later.',
     });
   });
+
+  it.each([
+    ['connectors.list_event_definitions', 'get', '/definitions', events.subscriptions.discover],
+    ['connectors.list_event_subscriptions', 'get', '/subscriptions', events.store.list],
+    ['connectors.get_event_source', 'get', '/source', events.store.connection],
+    ['connectors.remove_event_subscription', 'delete', '/subscriptions/s-1', events.store.get],
+  ] as const)(
+    'logs only the door and the error’s class when %s fails',
+    async (id, verb, at, work) => {
+      const names = ['error', 'fatal', 'warn', 'log', 'info', 'success', 'debug', 'trace'] as const;
+      const levels = names.map((level) => vi.spyOn(logger, level));
+      const cause = new Error('made-up-cause-words');
+      const failure = Object.assign(new TypeError('made-up-message-words', { cause }), {
+        code: 'made-up-service-code',
+      });
+      (work as ReturnType<typeof vi.fn>).mockImplementationOnce(() => {
+        throw failure;
+      });
+      try {
+        expect((await owner.call(verb, `${C}${at}`)).status).toBe(503);
+        const logged = levels.map((spy) => spy.mock.calls);
+        expect(logged[0]).toEqual([[expect.any(String), { id, error: 'TypeError' }]]);
+        expect(inspect(logged, { depth: null })).not.toContain('made-up');
+      } finally {
+        for (const spy of levels) spy.mockRestore();
+      }
+    }
+  );
 });

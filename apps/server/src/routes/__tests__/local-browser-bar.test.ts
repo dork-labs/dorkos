@@ -2,10 +2,10 @@
  * The `local-browser` bar (DOR-4978, Security's mount-gap conditions 1, 3, 4 and 7): the Agent
  * browser's own decision, never the `this-computer` bar's, run on the real inbound request.
  * Each door answers every caller on its REST path and on `POST /api/capabilities/{id}/invoke` with
- * the status, code and sentence pinned here as literals, and with what a hand route still behind
- * the same functions answers the same caller: `GET /handoff/state` beside a read's REST path,
- * `POST /pause` beside its `/invoke` (a POST, so it asks for the session a write does), and
- * `DELETE /profiles/:id` beside stopping a share, whose person check differs only in its sentence.
+ * the status, code and sentence pinned here as literals. Beside a read's REST path runs
+ * `GET /state`, the hand route still behind the same functions; beside its `/invoke`, `POST /pause`
+ * (a POST, so it asks for the session a write does); and beside stopping a share,
+ * `DELETE /profiles/:id`, whose person check differs only in its sentence.
  * Below the mount a call with no genuine pass is refused, and so is another bar's pass.
  *
  * Real auth over a test database, no mocks of our own: an owner is a row in it.
@@ -14,6 +14,7 @@ import type { IncomingMessage } from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { inspect } from 'node:util';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -21,6 +22,7 @@ import { user as userTable } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 
 import { env } from '../../env.js';
+import { logger } from '../../lib/logger.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { initAuth } from '../../services/core/auth/index.js';
@@ -34,7 +36,7 @@ import {
 } from '../../services/core/capabilities/context/owner-authority.js';
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
 import type { LocalBrowserService } from '../../services/session/local-browser/service.js';
-import { localBrowserDoorDomain } from '../../services/core/runtime-doors/local-browser-doors.js';
+import { localBrowserDoorDomain } from '../../services/core/runtime-doors/local-browser/local-browser-doors.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { createLocalBrowserRoutes } from '../local-browser.js';
@@ -50,17 +52,25 @@ const PROFILE = '11111111-1111-4111-8111-111111111111';
 const MODES = { platform: 'darwin' };
 const unbind = vi.fn();
 const profiles = { list: () => [], get: () => undefined, unbind };
-const registry = composeRegistry([localBrowserDoorDomain], {
-  logger: noopLogger,
-  localBrowserDoorDeps: { modes: () => MODES as never, profiles },
-});
 const done = async () => ({});
-/** The browser, answering at once, for the hand routes a caller gets past the bar on. */
+/** The browser, answering at once, for the controls a caller gets past the bar on. */
 const service = {
   personSession: () => ({ handover: { pause: done } }),
   handover: { state: done },
+  personState: done,
   profileRemoval: { forget: done, delete: done },
 } as unknown as LocalBrowserService;
+const registry = composeRegistry([localBrowserDoorDomain], {
+  logger: noopLogger,
+  localBrowserDoorDeps: {
+    modes: () => MODES as never,
+    profiles,
+    controls: service,
+    removal: { forget: async () => undefined, delete: async () => undefined },
+    refusalOf: () => undefined,
+    audit: () => undefined,
+  },
+});
 
 let home: string;
 let db: ReturnType<typeof createTestDb>;
@@ -313,7 +323,7 @@ const ROWS: readonly Row[] = [
   ],
 ];
 
-/** A share stopped past the bar answers the missing profile, as the hand route's removal does. */
+/** A share stopped past the bar answers the missing profile, as deleting one does. */
 const unshared = (answer: Answer): Answer =>
   answer.status === 200 ? { status: 404, code: 'not_found', detail: GONE } : answer;
 
@@ -322,14 +332,14 @@ describe('every caller, the same on the REST path, on /invoke and on a hand rout
     configManager.set('auth', { enabled: login });
     ownerExists(owner);
     user = who;
-    // The modes, on both doors, and the hand reads and writes behind the same bar.
+    // The modes, on both doors, then the hand read and a mounted write behind the same bar.
     const modes = await send('GET', '/api/local-browser/capabilities', caller);
     expect(modes).toEqual(read);
     expect(await send('POST', invoke('local-browser.get_modes'), caller)).toEqual(readInvoke);
-    const handRead = await send('GET', '/api/local-browser/handoff/state', caller);
-    const handWrite = await send('POST', '/api/local-browser/pause', caller);
+    const handRead = await send('GET', '/api/local-browser/state', caller);
+    const write = await send('POST', '/api/local-browser/pause', caller);
     expect(handRead.status === 200 ? ok : handRead).toEqual(read);
-    expect(handWrite.status === 200 ? ok : handWrite).toEqual(readInvoke);
+    expect(write.status === 200 ? ok : write).toEqual(readInvoke);
     // The list takes the read's answer too.
     const list = await send('GET', '/api/local-browser/profiles', caller);
     expect(list.status === 200 ? ok : list).toEqual(read);
@@ -349,6 +359,16 @@ describe('every caller, the same on the REST path, on /invoke and on a hand rout
       expected
     );
     expect(unbind).not.toHaveBeenCalled();
+  });
+
+  it('refuses a new profile past the bar, whatever the body says', async () => {
+    const refused = {
+      status: 403,
+      code: 'forbidden',
+      detail: 'New browser profiles aren’t available.',
+    };
+    for (const body of [{ label: 'Work' }, {}, []])
+      expect(await send('POST', '/api/local-browser/profiles', {}, body)).toEqual(refused);
   });
 
   it('answers the modes past the bar', async () => {
@@ -385,22 +405,43 @@ describe('a program credential with no account, where only the person check refu
   });
 });
 
-describe('on a hub, where no request is at this computer', () => {
-  it('refuses the owner’s cookie elsewhere, on both doors and the hand route', async () => {
+describe.each(['hub', 'agent-computer'] as const)('on a %s, where no request is here', (role) => {
+  it.each([
+    ['the owner’s cookie', OWNER, {}],
+    ['no session', undefined, {}],
+    ['an agent', undefined, { headers: { 'X-DorkOS-Agent': 'x' } }],
+  ])('refuses %s on every door, on REST and on /invoke', async (_kind, who, caller) => {
     const mutable = env as { DORKOS_SERVER_ROLE?: string };
     const before = mutable.DORKOS_SERVER_ROLE;
-    mutable.DORKOS_SERVER_ROLE = 'hub';
+    mutable.DORKOS_SERVER_ROLE = role;
     try {
       configManager.set('auth', { enabled: true });
       ownerExists(true);
-      user = OWNER;
-      expect(await send('GET', '/api/local-browser/capabilities', {})).toEqual(elsewhere);
-      expect(await send('POST', invoke('local-browser.get_modes'), {})).toEqual(elsewhere);
-      expect(await send('POST', '/api/local-browser/pause', {})).toEqual(elsewhere);
+      user = who;
+      for (const { id, surfaces } of localBrowserDoorDomain.capabilities) {
+        const { method, path: at } = surfaces.http!;
+        const url = at.replace('{id}', PROFILE).replace('{agentId}', 'atlas');
+        expect(await send(method.toUpperCase(), url, caller), id).toEqual(elsewhere);
+        expect(await send('POST', invoke(id), caller), id).toEqual(elsewhere);
+      }
     } finally {
       mutable.DORKOS_SERVER_ROLE = before;
     }
   });
+});
+
+it('logs no page address when a control fails, on either door', async () => {
+  const names = ['error', 'fatal', 'warn', 'log', 'info', 'success', 'debug', 'trace'] as const;
+  const levels = names.map((level) => vi.spyOn(logger, level));
+  const failing = vi.spyOn(service, 'personSession').mockImplementation(() => {
+    throw new Error('page.goto: interrupted at https://shop.example/reset?token=made-up');
+  });
+  for (const url of ['/api/local-browser/pause', invoke('local-browser.pause')])
+    expect((await send('POST', url, {})).status).toBe(500);
+  const logged = levels.map((spy) => spy.mock.calls);
+  expect(logged[0]).toHaveLength(2);
+  expect(inspect(logged, { depth: null })).not.toMatch(/shop\.example|made-up/);
+  for (const spy of [...levels, failing]) spy.mockRestore();
 });
 
 describe('below the mount', () => {

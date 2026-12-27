@@ -31,12 +31,13 @@ import {
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
-import { createRemoteAccessDomain } from '../../services/core/remote/reads/remote-access-report-capability.js';
+import { createRemoteAccessDomains } from '../../services/core/remote/reads/remote-access-report-capability.js';
 import { createTunnelDomain } from '../../services/core/remote/doors/tunnel-close-capability.js';
 import { tunnelManager } from '../../services/core/tunnel-manager.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
-import { closeOwnTunnel } from '../tunnel.js';
+// Loading the tunnel routes installs the running server's own-tunnel close.
+import '../tunnel.js';
 
 const OWNER_ID = 'user-owner';
 const CLOSE_FAILED = 'Couldn’t close your link. DorkOS can’t tell if it’s still on.';
@@ -56,15 +57,13 @@ const coordinator = {
   startEnrolment: vi.fn(async () => ({ ok: true as const })),
   selectMode: vi.fn(async () => ({ ok: true as const })),
 };
-const remoteDomain = createRemoteAccessDomain(coordinator.report, async () => coordinator);
+const [remoteDomain] = createRemoteAccessDomains(coordinator.report, async () => coordinator);
 
 let home: string;
 let db: ReturnType<typeof createTestDb>;
 let user: RequestUser | undefined;
-/** The tunnel's close as the tunnel routes install it. */
-const LIVE_CLOSE = () => ({ closeOwnTunnel });
 /** The tunnel's close the next request runs: the running server's unless a case swaps it. */
-let tunnelDomain = createTunnelDomain(LIVE_CLOSE);
+let tunnelDomain = createTunnelDomain();
 
 /** Make an owner exist, or not: a row in the auth database. */
 function ownerExists(exists: boolean): void {
@@ -97,7 +96,7 @@ beforeEach(() => {
   configManager.set('auth', { enabled: false });
   ownerExists(false);
   user = undefined;
-  tunnelDomain = createTunnelDomain(LIVE_CLOSE);
+  tunnelDomain = createTunnelDomain();
 });
 
 /** The mount and `/invoke`, with no chain in front: the capabilities answer. */
@@ -234,8 +233,6 @@ describe('closing managed remote access', () => {
 
 describe('turning off the person’s own tunnel', () => {
   it('stops only the own tunnel, never managed access, and saves it as off (DOR-2086)', async () => {
-    // The domain's own default: the close the tunnel routes installed when they loaded.
-    tunnelDomain = createTunnelDomain();
     const stop = vi.spyOn(tunnelManager, 'stop');
     const closeManaged = vi.spyOn(tunnelManager, 'closeManaged');
     configManager.set('tunnel', {

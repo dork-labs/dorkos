@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { noopLogger } from '@dorkos/shared/logger';
 import { createRemoteAccessReport } from '@dorkos/test-utils';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
-import { createRemoteAccessDomain } from '../../services/core/remote/reads/remote-access-report-capability.js';
+import { createRemoteAccessDomains } from '../../services/core/remote/reads/remote-access-report-capability.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
@@ -21,7 +21,7 @@ describe('Remote Access confirmation', () => {
     close: vi.fn(),
   };
   const stopOwnTunnel = vi.fn(async () => undefined);
-  const domain = createRemoteAccessDomain(
+  const [domain] = createRemoteAccessDomains(
     coordinator.report,
     async () => coordinator,
     () => ({ canExpose: () => true, stopOwnTunnel })
