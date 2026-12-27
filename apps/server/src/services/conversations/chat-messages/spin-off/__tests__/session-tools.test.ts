@@ -57,7 +57,7 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../../../core/capabilities/index.js';
 import { memoryDomain } from '../../../../memory/memory-capabilities.js';
 import { resetMemoryProvider } from '../../../../memory/index.js';
-import { liveOutsideTurnCheck } from '../../../../session/local-browser/outside-turn.js';
+import { liveOutsideTurnCheck } from '../../../../../startup/steps/permissions/local-browser-outside-turn.js';
 
 const runtimes = vi.hoisted(() => new Map<string, unknown>());
 /** The folders the mocked boundary lets through. */

@@ -6,7 +6,7 @@
  * Each defaults on so an upgrade closes nothing, and each one's off is a person
  * shutting a door: a wipe must never open it again behind their back.
  *
- * @module services/core/safe-defaults/door-carryovers
+ * @module services/core/config/protected/door-carryovers
  */
 import type { ProtectiveCarryover } from './protected-state.js';
 

@@ -36,7 +36,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { turnAgentOf } from '@dorkos/shared/agent-facts';
-import { spaceTurns, TurnRulesRefusedError } from './space-turn-port.js';
+import { spaceTurns, TurnRulesRefusedError } from '@dorkos/shared/space-turn-port';
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 
 /** What the seam hands the builder about one send. */

@@ -30,6 +30,16 @@ import { logger } from '../lib/logger.js';
 import { AGENT_IDENTITY_HEADER } from '../lib/http/agent-identity-header.js';
 
 /**
+ * Who holds an agent token, for the session gate, which imports no identity
+ * service. With no service, nobody does.
+ *
+ * @param token - The token as presented, trimmed.
+ */
+export async function resolveAgentToken(token: string): Promise<AgentIdentity | undefined> {
+  return getAgentIdentityService()?.resolve(token);
+}
+
+/**
  * Resolve `X-DorkOS-Agent` from a set of request headers.
  *
  * One function for both callers because a WebSocket upgrade needs the identical

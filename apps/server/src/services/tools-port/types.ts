@@ -17,38 +17,11 @@ import type { ToolExposure } from '@dorkos/shared/tools-port';
 import type { AgentIdentity } from '../core/agent-identity/index.js';
 import type { CapabilityInvocationContext } from '../core/capabilities/index.js';
 import type { InSessionSurface } from '../core/capabilities/mcp-projection.js';
-import type { ServerPrincipalProof } from '../core/connections-lease/index.js';
+import type { LoopbackCaller } from '../core/connections-lease/index.js';
 import type { WireComputerProof } from '../core/capabilities/wire/wire-proof.js';
 import type { RunRuleView } from '../runs/run-types.js';
 import type { FrozenTurnLevel } from '../runs/turn-levels/run-turn-levels.js';
 import type { SourceCallDoor } from './sub-call.js';
-
-/**
- * Who is calling, as the loopback listener proved it: the bearer's principal,
- * bound to one turn binding, and the agent identity resolved from it. Built by
- * the server from the connection, never from anything the caller sent
- * (security K1), so the run rule checks the call's context against it.
- */
-export interface LoopbackCaller {
-  /** How the call reached the port. */
-  readonly transport: 'loopback';
-  /** The turn-bound principal; its claims are always a runtime's. */
-  readonly principal: ServerPrincipalProof;
-  /** The active agent identity resolved from the principal's path. */
-  readonly identity: AgentIdentity;
-  /**
-   * Tools this caller is not shown: blocked by permission (spec
-   * `agent-permissions` D15) or not yet shown to its runtime (C12). A call to
-   * one by name reads exactly like a missing tool (security M3).
-   */
-  readonly hiddenToolNames: ReadonlySet<string>;
-  /**
-   * The part of {@link hiddenToolNames} the caller's runtime is not shown yet (the C12 groups,
-   * and compaction on a runtime that cannot compact), without the tools a person Blocked. A
-   * tool that reaches another by name refuses these; a Blocked tool goes through its gate.
-   */
-  readonly runtimeHiddenToolNames: ReadonlySet<string>;
-}
 
 /** Resolves the caller facts one in-process call carries, told the capability id and the call's signal. */
 type InProcessCallFacts = (

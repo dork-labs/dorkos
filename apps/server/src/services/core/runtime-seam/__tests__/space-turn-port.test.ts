@@ -14,7 +14,7 @@ import {
   setSpaceTurns,
   spaceTurns,
   type SpaceTurns,
-} from '../space-turn-port.js';
+} from '@dorkos/shared/space-turn-port';
 
 const REFUSED = { code: 'turn_rules_refused', why: 'space turns not wired' };
 const SESSIONS = { storedPermissionModeOf: () => null };

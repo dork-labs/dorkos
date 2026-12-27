@@ -6,7 +6,7 @@
  *
  * @module startup/records/mcp-evidence-cooldown
  */
-import type { McpAuthEvidencePort } from '../../services/mesh/mcp-revocation.js';
+import type { McpAuthEvidencePort } from '@dorkos/shared/mcp-auth-evidence';
 
 /** How long one agent's server is left alone after a probe it asked for. */
 const COOLDOWN_MS = 60_000;

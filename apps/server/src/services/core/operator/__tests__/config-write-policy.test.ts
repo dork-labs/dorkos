@@ -16,7 +16,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { configSchemaLeafPaths } from '../config-disclosure.js';
-import { PROTECTIVE_CARRYOVERS } from '../../safe-defaults/protected-state.js';
+import { PROTECTIVE_CARRYOVERS } from '../../config/protected/protected-state.js';
 import {
   CONFIG_WRITE_POLICY,
   OPERATOR_ONLY_CONFIG_PATHS,

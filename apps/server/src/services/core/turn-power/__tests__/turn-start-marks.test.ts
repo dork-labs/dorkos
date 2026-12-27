@@ -10,7 +10,7 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-
 import { markRunningTurnOutsider, marksOf, recordTurnLevels } from '../turn-levels.js';
 import { turnStartedMarked } from '../turn-start-marks.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
-import { liveOutsideTurnCheck } from '../../../session/local-browser/outside-turn.js';
+import { liveOutsideTurnCheck } from '../../../../startup/steps/permissions/local-browser-outside-turn.js';
 
 let counter = 0;
 const fresh = () => `turn-start-${(counter += 1)}`;

@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AgentIdentity } from '../../connections-lease/index.js';
 import { MOVED_REFUSED } from './agent-writes-census.fixtures.js';
 
 type Role = 'computer' | 'hub' | 'agent-computer';
@@ -22,15 +23,15 @@ vi.mock('../../../../lib/server-role.js', () => ({ currentServerRole: () => role
 vi.mock('../../../../lib/logger.js', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
-vi.mock('../../agent-identity/agent-identity-service.js', () => ({
-  getAgentIdentityService: () => ({
-    resolve: async (token: string) =>
-      token === 'agent-live' ? { agentPath: '/agents/a', displayName: 'A' } : undefined,
-  }),
-}));
 
 const { AGENT_COMPUTER_WRITES, agentComputerRouteRefusal } = await import('../agent-writes.js');
 const { decideAgentComputerGate } = await import('../agent-gate.js');
+
+/** Who holds a token, as the session gate hands it in. */
+const resolveToken = async (token: string): Promise<AgentIdentity | undefined> =>
+  token === 'agent-live'
+    ? { agentPath: '/agents/a', displayName: 'A', createdAt: '2026-01-01T00:00:00.000Z' }
+    : undefined;
 
 const BASELINE = fileURLToPath(
   new URL('../../../../http/__tests__/route-census.baseline.json', import.meta.url)
@@ -623,20 +624,22 @@ describe('the write census', () => {
 describe('the gate, asked about every write route', () => {
   it.each(open)('lets an agent %s', async (route) => {
     for (const [method, path] of requestsFor(route)) {
-      const decision = await decideAgentComputerGate(method, path, AS_AGENT);
+      const decision = await decideAgentComputerGate(method, path, AS_AGENT, resolveToken);
       expect(decision.allowed, `${method} ${path}`).toBe(true);
     }
   });
 
   it.each(refused)('refuses an agent %s', async (route) => {
     for (const [method, path] of requestsFor(route)) {
-      const decision = await decideAgentComputerGate(method, path, AS_AGENT);
+      const decision = await decideAgentComputerGate(method, path, AS_AGENT, resolveToken);
       expect(decision.allowed, `${method} ${path}`).toBe(false);
     }
   });
 
   it('refuses with one code, never asking again', async () => {
-    expect(await decideAgentComputerGate('POST', '/api/relay/adapters', AS_AGENT)).toEqual({
+    expect(
+      await decideAgentComputerGate('POST', '/api/relay/adapters', AS_AGENT, resolveToken)
+    ).toEqual({
       allowed: false,
       refusal: {
         error: 'This is an agent computer. Only its hub makes this change.',
