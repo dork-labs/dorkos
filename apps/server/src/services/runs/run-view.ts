@@ -95,7 +95,7 @@ function viewOf(run: TurnRun, place: number | null, notice: RunNotice | null): C
  * ending and line show until the next turn starts). An earlier original
  * remains visible while its computer still owes Stop confirmation. A waiting run's place is
  * derived now (§4.6): its queue row's order, else the order of its chat's
- * waiting starts.
+ * waiting starts, which are behind every row.
  *
  * @param runs - The run store.
  * @param effects - The outbox, for the order of waiting starts.
@@ -115,9 +115,12 @@ export function chatRunsOf(runs: RunStore, effects: EffectStore, chatId: string)
   const starts = [...keyed, ...unkeyed];
   const placeOf = (run: TurnRun): number | null => {
     if (run.status !== 'queued') return null;
-    const place =
-      run.queueMessageId !== null ? rows.indexOf(run.queueMessageId) : starts.indexOf(run.id);
-    return place === -1 ? null : place + 1;
+    if (run.queueMessageId !== null) {
+      const row = rows.indexOf(run.queueMessageId);
+      return row === -1 ? null : row + 1;
+    }
+    const start = starts.indexOf(run.id);
+    return start === -1 ? null : rows.length + start + 1;
   };
   const pendingStop = (run: TurnRun): RunNotice | null =>
     hasPendingExtensionStop(runs, run) ? 'extension_stop_pending' : null;
