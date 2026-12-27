@@ -23,12 +23,8 @@ import {
 } from '../turn-levels.js';
 import { linkSessionId } from '../../../session/resolution/session-key-registry.js';
 import { ceilingForEntries, ceilingForEntry } from '../../../rooms/limits/turn-ceiling.js';
-import {
-  ceilingForContinuation,
-  lastTurnHeld,
-  noteTurnHold,
-  setContinuationHoldDb,
-} from '../continuation-hold.js';
+import { ceilingForContinuation } from '../carry-on-ceiling.js';
+import { lastTurnHeld, noteTurnHold, setContinuationHoldDb } from '../continuation-hold.js';
 import type { AuthorRegistry } from '../../../rooms/author-registry.js';
 
 const DEFAULT = { asks: 'always', reach: 'edit' };

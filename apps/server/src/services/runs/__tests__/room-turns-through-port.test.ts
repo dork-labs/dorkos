@@ -23,11 +23,13 @@ import { ROOMS } from '../../../config/constants.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import type { DispatchSessionMessageOpts } from '../../session/launch/launch-session.js';
 import { getMessageQueueStore } from '../../session/message-queue-store.js';
+import { clearQueuedMessages } from '../../session/queued-message-edits.js';
 import { noteRuntimeTurnClosed, noteRuntimeTurnOpen } from '../../session/message-dispatcher.js';
 import { createComputerTurnPort } from '../../session/turn-port/computer-turn-port.js';
 import { roomRequestOf } from '../../rooms/__tests__/room-door.fixture.js';
 import { isAgentLaunchCapFull } from '../../session/turn-port/index.js';
 import { countsTowardCap } from '../admission.js';
+import { stopChatTurn } from '../intents/stop-chat-turn.js';
 import { getRunRecord, installRunRecord, type RunRecord } from '../index.js';
 import { TurnStartRefusedError } from '../turn-port.js';
 import {
@@ -213,6 +215,22 @@ describe('a room’s turn through the turn port', () => {
     expect(run).toMatchObject({ status: 'cancelled' });
     expect(run?.endingDetail.cancelledBecause).toBe('stopped');
     expect(run?.endingDetail.stopRequests?.[0]?.via).toBe('stop');
+  });
+
+  it('a Stop on its chat before its words go out sends nothing, and answers that it stopped', async () => {
+    const sessionId = chat();
+    const lock = inner.acquireLock.getMockImplementation();
+    inner.interruptQuery.mockResolvedValue({ outcome: 'not-running', runtime: inner.type });
+    let receipt: Promise<{ outcome: string }> | undefined;
+    inner.acquireLock.mockImplementationOnce((...args) => {
+      clearQueuedMessages(sessionId);
+      receipt = stopChatTurn(sessionId, { via: 'stop' }, inner);
+      return lock ? lock(...args) : true;
+    });
+    await handRoomTurn(sessionId, '@ana is the build green?');
+    await settle();
+    expect(answered).toEqual([]);
+    expect(await receipt).toMatchObject({ outcome: 'acked' });
   });
 
   it('never waits for the launch cap: a full machine still hands it over', async () => {

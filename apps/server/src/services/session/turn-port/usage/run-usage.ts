@@ -192,7 +192,7 @@ export function meterRunUsage(options: RunUsageMeterOptions): RunUsageMeter {
 
 /**
  * Pass a send's hold handshake through, noting when the runtime held the turn
- * back: a held turn never ran.
+ * back, or it was dropped before its words went out: neither turn ever ran.
  *
  * @param opts - The send's options.
  * @param meter - The turn's meter.
@@ -203,7 +203,12 @@ export function noteHolds(opts: MessageOpts, meter: RunUsageMeter): MessageOpts 
   return {
     ...opts,
     dispatchHold: {
-      proceed: () => handshake.proceed(),
+      ...handshake,
+      proceed: () => {
+        const going = handshake.proceed();
+        going?.catch(() => meter.noteHeld());
+        return going;
+      },
       hold: (waitingOn) => {
         const isHeld = handshake.hold(waitingOn);
         if (isHeld) meter.noteHeld();

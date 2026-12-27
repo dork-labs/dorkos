@@ -2,6 +2,7 @@
 import { z } from 'zod';
 import type { CapabilityDefinition } from './capability-definition.js';
 import { assertRefusalSentences } from './declarations/refusal-sentences.js';
+import { httpReadsBody } from './declarations/http-reads-body.js';
 
 /** The object behind an input's outer preprocess pipes, or `undefined` when it is no object. */
 function inputObject(capability: CapabilityDefinition): z.ZodObject<z.ZodRawShape> | undefined {
@@ -37,16 +38,23 @@ export interface PathSplitInput {
  * description) when the input has a field of that name, made required because
  * a path segment is never absent; otherwise it is a plain string.
  *
+ * On a route without `bodyMustMatchPath`, the mount accepts a body that repeats
+ * the input field the path fills, and the path's value wins, so the docs are
+ * stricter there.
+ *
  * @param input - The capability's input object (see {@link capabilityInputObject}).
  * @param path - The capability's HTTP path, with `{name}` segments.
  * @param fields - Which input field a segment fills when the names differ
  *   (the surface's `params`); a segment not listed fills its own name.
+ * @param bodyMayRepeatPath - The surface's `bodyMustMatchPath`: the body may
+ *   carry a path field too, so the rest never says every other field is refused.
  * @returns The path parameters and the remaining fields.
  */
 export function splitPathParams(
   input: z.ZodObject<z.ZodRawShape>,
   path: string,
-  fields: Readonly<Record<string, string>> = {}
+  fields: Readonly<Record<string, string>> = {},
+  bodyMayRepeatPath = false
 ): PathSplitInput {
   const names = [...path.matchAll(/\{([^}]+)\}/g)].map((match) => match[1]!);
   if (names.length === 0) return { params: null, rest: input };
@@ -62,20 +70,23 @@ export function splitPathParams(
   // Only rebuild the object when a field actually moved, so a capability whose
   // path names no input field keeps its own schema (and any registered name).
   const moved = carried.some((name) => name in shape);
-  return { params: z.object(params), rest: moved ? z.object(rest) : input };
+  if (!moved) return { params: z.object(params), rest: input };
+  // A strict input refuses unknown fields, so the rebuilt object says so too.
+  const strict = input.def.catchall instanceof z.ZodNever && !bodyMayRepeatPath;
+  return { params: z.object(params), rest: strict ? z.strictObject(rest) : z.object(rest) };
 }
 
 /**
- * Refuse an HTTP surface whose input a caller could not send: a `get` or
- * `delete` has no body, so when its surface names `query`, every input field
- * must be either a path segment's or on that list.
+ * Refuse an HTTP surface whose input a caller could not send: a `get`, or a
+ * `delete` that declares no `deleteBody`, has no body, so when its surface names
+ * `query`, every input field must be either a path segment's or on that list.
  *
  * @param capability - The capability being composed.
  * @throws Naming the fields no request could carry.
  */
 function assertHttpInputReachable(capability: CapabilityDefinition): void {
   const http = capability.surfaces.http;
-  if (!http?.query || (http.method !== 'get' && http.method !== 'delete')) return;
+  if (!http?.query || httpReadsBody(http)) return;
   const carried = [...http.path.matchAll(/\{([^}]+)\}/g)].map(
     (match) => http.params?.[match[1]!] ?? match[1]!
   );

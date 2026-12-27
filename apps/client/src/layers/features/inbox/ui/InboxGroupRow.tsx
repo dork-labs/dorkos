@@ -143,7 +143,7 @@ export function InboxGroupRow({
         {unread && <span className="sr-only">Unread. </span>}
         <span data-slot="inbox-row-glyph" className={GLYPH_SLOT_CLASS}>
           {visual ? (
-            <AgentAvatar color={visual.color} emoji={visual.emoji} size="xs" badge={null} />
+            <AgentAvatar {...visual} size="xs" badge={null} />
           ) : (
             <Icon
               aria-hidden

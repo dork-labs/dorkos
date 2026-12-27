@@ -141,8 +141,6 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  *   the front door.
  * - `model settings`: the DorkOS model setup (`PUT /api/runtimes/doe/inference`): this computer,
  *   the `account-owner` bar, then the front door.
- * - `chatting from the web`: what the web may do here (`PATCH /api/session-relay/level`): the
- *   owner in person, `operator_only` in two sentences of its own.
  */
 export const FRONT_DOOR_SUBJECTS = [
   'remote access',
@@ -153,7 +151,6 @@ export const FRONT_DOOR_SUBJECTS = [
   'sign-in checks',
   "a runtime's sign-in",
   'model settings',
-  'chatting from the web',
 ] as const;
 
 /** One of {@link FRONT_DOOR_SUBJECTS}. */
@@ -451,6 +448,8 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send `agentsMayPick` as true or false.',
   // Keeping DorkOS credits out of a chat's project (`runtimes.keep_credits_out_of_project`).
   'Send the chat as `sessionId`.',
+  // The Agent browser's human controls (`local-browser.*`, DOR-4978).
+  'Check your browser choice and try again.',
   // Saving settings with a body that is not an object (`config.update`, DOR-4978).
   'Request body must be a JSON object',
   // One mini app's own reads and its server start (`extension-store-capabilities.ts`, DOR-4978).

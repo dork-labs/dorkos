@@ -17,6 +17,8 @@ export interface QueuedCarriedLimits {
   readonly ceiling?: TurnPermissionCeiling;
   /** Nobody is watching the turn, so a card it raises has nobody to answer it. */
   readonly unattended?: true;
+  /** DorkOS started the turn on its own to carry the chat on (`MessageOpts.continues`). */
+  readonly continues?: true;
 }
 
 /** What a row reads as when its stored limits can't be read: marked, held to the default. */
@@ -31,11 +33,13 @@ export function queuedLimitsOf(turn: {
   carriedMarks?: { readonly outsider?: true };
   permissionCeiling?: TurnPermissionCeiling;
   unattended?: boolean;
+  continues?: true;
 }): QueuedCarriedLimits | undefined {
-  const limits: { outsider?: true; ceiling?: TurnPermissionCeiling; unattended?: true } = {};
+  const limits: { -readonly [K in keyof QueuedCarriedLimits]: QueuedCarriedLimits[K] } = {};
   if (turn.carriedMarks?.outsider === true) limits.outsider = true;
   if (turn.permissionCeiling !== undefined) limits.ceiling = turn.permissionCeiling;
   if (turn.unattended === true) limits.unattended = true;
+  if (turn.continues === true) limits.continues = true;
   return Object.keys(limits).length > 0 ? limits : undefined;
 }
 
@@ -107,6 +111,7 @@ export function parseQueuedLimits(
           ...(value.outsider === true ? { outsider: true as const } : {}),
           ...(ceiling !== undefined ? { ceiling } : {}),
           ...(value.unattended === true ? { unattended: true as const } : {}),
+          ...(value.continues === true ? { continues: true as const } : {}),
         };
       }
     }

@@ -455,11 +455,12 @@ export function AgentChipPicker({
                   colour it was given, and `currentColor` is exactly such a
                   colour (DOR-998) — this call site used to re-decide that
                   guard by hand. An explicit visual's colour is a real, opaque
-                  value the primitive fills without hesitation. */}
+                  value the primitive fills. */}
               <IdentityAvatar
                 size="xs"
                 color={candidate.visual?.color ?? 'currentColor'}
                 emoji={candidate.visual?.emoji}
+                nickname={candidate.visual?.nickname}
                 fallback={initialOf(candidate.displayName)}
                 kind="agent"
                 badge={null}

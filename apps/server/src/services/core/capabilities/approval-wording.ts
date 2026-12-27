@@ -48,9 +48,9 @@ const OPEN_THE_PANEL =
   'opens the Schedules panel for them.';
 
 /**
- * What a revoked agent is told when it reaches past reading on an action no
- * permission area governs. It lives with the other words the gate says, and
- * out of `tier-enforcement.ts`, which may not grow past its line baseline.
+ * What a revoked agent is told when it reaches past reading. It lives with the
+ * other words the gate says, and out of `tier-enforcement.ts`, which may not
+ * grow past its line baseline.
  */
 export const REVOKED_ACCESS_MESSAGE =
   "This agent's access was turned off, so it cannot do this. Ask the person.";

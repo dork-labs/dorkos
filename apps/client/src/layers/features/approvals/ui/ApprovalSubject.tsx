@@ -3,7 +3,7 @@ import { Info } from 'lucide-react';
 import type { ApprovalSubject as ApprovalSubjectValue } from '@dorkos/shared/approval-schemas';
 import { AgentAvatar, resolveAgentVisual } from '@/layers/entities/agent';
 import { useConnectorAgentRequest } from '@/layers/entities/connectors';
-import { useRegisteredAgents } from '@/layers/entities/mesh';
+import { useBuddyNickname, useRegisteredAgents } from '@/layers/entities/mesh';
 import { cn } from '@/layers/shared/lib';
 
 /** What each kind of subject is called on the card. */
@@ -136,11 +136,13 @@ function RequesterAvatar({ requestId }: { requestId: string }) {
   const { data } = useRegisteredAgents();
   const agentId = request.data?.agent.id;
   const agent = agentId ? data?.agents.find((candidate) => candidate.id === agentId) : undefined;
+  // Undefined when two agents share a face, so the card keeps the emoji instead.
+  const nickname = useBuddyNickname(agentId);
   if (!agent) return null;
   const visual = resolveAgentVisual(agent);
   return (
     <span data-slot="approval-subject-agent" className="shrink-0">
-      <AgentAvatar color={visual.color} emoji={visual.emoji} size="xs" />
+      <AgentAvatar {...visual} nickname={nickname} size="xs" />
     </span>
   );
 }

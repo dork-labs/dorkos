@@ -67,10 +67,10 @@
  *
  * Revocation means "this agent no longer acts as itself". Every permission area
  * resolves Blocked for a turned-off identity (`permission-enforcement.ts`), and a
- * REVOKED one is also refused every `act` and `destructive` action that has no
- * area, not approvable: it keeps reading, which every caller may, and nothing
- * more. An expired token keeps the tier behaviour of an action with no area, as
- * it did before (it is a session that ran long, not an off switch).
+ * REVOKED one is also refused every `act` and `destructive` action, not
+ * approvable: it keeps reading, which every caller may, and nothing more. An
+ * expired token keeps the tier behaviour of an action with no area (it is a
+ * session that ran long, not an off switch).
 
  * ## Permissions decide whether a call asks (spec `agent-permissions` D6)
  *
@@ -764,11 +764,10 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
   // card like anything else it asked for.
   if (tier === 'observe' && !blockedAsk) return { outcome: 'allowed' };
 
-  // A revoked identity reaches nothing above reading. Its permission areas are
-  // already Blocked (the permission resolved above says so); this covers the
-  // actions with no area, which no permission governs. Not approvable: a person
-  // gives the agent its access back, nobody approves past a revocation.
-  if (permission === null && identity?.inactive === 'revoked') {
+  // A revoked identity reaches nothing above reading, whatever the permission
+  // says. Not approvable: a person gives the agent its access back, nobody
+  // approves past a revocation.
+  if (identity?.inactive === 'revoked') {
     const payload = denied(action, 'permission_blocked', REVOKED_ACCESS_MESSAGE, {
       approvable: false,
     });

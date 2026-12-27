@@ -4,6 +4,7 @@
  * @module features/command-palette/ui/PaletteScopeChip
  */
 import { AgentAvatar, resolveAgentVisual } from '@/layers/entities/agent';
+import { useBuddyRoomFaces } from '@/layers/entities/mesh';
 import { RoomAvatar, RoomTitle } from '@/layers/entities/room';
 import { cn, getAgentDisplayName } from '@/layers/shared/lib';
 import type { PaletteScope } from '../model/palette-scope';
@@ -39,6 +40,7 @@ export interface PaletteScopeChipProps {
  * see.
  */
 export function PaletteScopeChip({ scope, className }: PaletteScopeChipProps) {
+  const faces = useBuddyRoomFaces(scope.kind === 'agent' ? undefined : scope.room.participants);
   return (
     <span
       data-testid="palette-scope-chip"
@@ -54,7 +56,12 @@ export function PaletteScopeChip({ scope, className }: PaletteScopeChipProps) {
         </>
       ) : (
         <>
-          <RoomAvatar room={scope.room} participants={scope.room.participants} size="xs" />
+          <RoomAvatar
+            room={scope.room}
+            participants={scope.room.participants}
+            visuals={faces}
+            size="xs"
+          />
           {/* `RoomTitle`, not the plain label: the mark beside it already draws
               a channel's `#`, and spelling it again is the `# #general` defect
               DOR-583 fixed on every other room row in the cockpit. It keeps the

@@ -357,9 +357,11 @@ describe('main HTTP admission through the real app', () => {
     // 68 -> 69: the owner's own view of a published page, read-only (canvas-html).
     expect(mounts).toContain('/api/page-views');
     // 68 -> 67: remote access's last actions moved there too (DOR-4978).
-    // 67 -> 65: opening a terminal and claiming a waiting chat moved there too (DOR-4978), so
+    // 67 -> 68: one run's stream, `/api/runs` (spec `send-to-an-agent` §9.2).
+    expect(mounts).toContain('/api/runs');
+    // 68 -> 66: opening a terminal and claiming a waiting chat moved there too (DOR-4978), so
     // `/api/terminal` and `/api/relay/unclaimed-chats` are asked for by hand.
-    expect(mounts).toHaveLength(65);
+    expect(mounts).toHaveLength(66);
     const byHand = [
       '/',
       '/x/fixture',

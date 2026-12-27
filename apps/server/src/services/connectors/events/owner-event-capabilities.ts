@@ -40,7 +40,7 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
-import { logError, logger } from '../../../lib/logger.js';
+import { logger } from '../../../lib/logger.js';
 import {
   ConnectionId,
   OWNER_BAR,
@@ -120,21 +120,24 @@ const SERVICE_TIMEOUT_MS = 30_000;
  * did: a schema failure is the bad-input sentence, a notification refusal and a refused DorkOS
  * account call keep their codes, and anything else reads as notifications being unavailable.
  *
+ * That last kind logs only the door and the error's class: a connected service's error can hold
+ * other people's words. It logs no `code` either, since our own coded refusals were answered (and
+ * their codes logged) by `knownConnectionRefusal`, so one here is the service's.
+ *
  * @param deps - The registry's deps, for the managed-cloud reader.
+ * @param id - The door's capability id, for the log.
  * @param error - What the service threw.
- * @param logged - What the log keeps of an unknown failure.
  */
-function eventsRefusal(
-  deps: CapabilityDeps,
-  error: unknown,
-  logged: Record<string, unknown> = logError(error)
-): never {
+function eventsRefusal(deps: CapabilityDeps, id: string, error: unknown): never {
   if (error instanceof CapabilityToolError) throw error;
   if (error instanceof z.ZodError)
     throw new CapabilityToolError({ code: EVENTS_INVALID_TOOL_CODE });
   const known = knownConnectionRefusal(deps, error, [[ConnectorSubscriptionError, 'SUBSCRIPTION']]);
   if (known) throw known;
-  logger.error('[connectors] a notification request failed', logged);
+  logger.error('[connectors] a notification request failed', {
+    id,
+    error: error instanceof Error ? error.constructor.name : typeof error,
+  });
   throw new CapabilityToolError({ code: EVENTS_UNAVAILABLE_TOOL_CODE });
 }
 
@@ -176,7 +179,7 @@ const listDefinitionsCapability = defineCapability({
       );
       return ConnectionEventDefinitionPageSchema.parse(page);
     } catch (error) {
-      eventsRefusal(deps, error);
+      eventsRefusal(deps, 'connectors.list_event_definitions', error);
     }
   },
 });
@@ -206,7 +209,7 @@ const listSubscriptionsCapability = defineCapability({
         subscriptions: page.subscriptions.map(receiverNames(events)),
       });
     } catch (error) {
-      eventsRefusal(deps, error);
+      eventsRefusal(deps, 'connectors.list_event_subscriptions', error);
     }
   },
 });
@@ -249,17 +252,6 @@ function chosenUpdates(
   if (scope === 'needs_dorkbot')
     throw new CapabilityToolError({ code: MINI_APP_NEEDS_DORKBOT_TOOL_CODE });
   return { reviewId, scope };
-}
-
-/**
- * A choice's refusal. An unknown failure logs its class alone: the service's own words may quote
- * what the app sent back.
- */
-function addingRefusal(deps: CapabilityDeps, error: unknown): never {
-  eventsRefusal(deps, error, {
-    capability: ADD_SUBSCRIPTION_ID,
-    error: error instanceof Error ? error.name : typeof error,
-  });
 }
 
 /** `connectors.add_event_subscription`: send one account's updates to an agent or mini app. */
@@ -316,7 +308,7 @@ const addSubscriptionCapability = defineCapability({
           heldState: scope.agentId,
         };
       } catch (error) {
-        addingRefusal(deps, error);
+        eventsRefusal(deps, ADD_SUBSCRIPTION_ID, error);
       }
     },
   },
@@ -346,7 +338,7 @@ const addSubscriptionCapability = defineCapability({
       context.httpAnswer?.status(subscription.state === 'active' ? 201 : 202);
       return ConnectionEventSubscriptionSchema.parse(receiverNames(events)(subscription));
     } catch (error) {
-      addingRefusal(deps, error);
+      eventsRefusal(deps, ADD_SUBSCRIPTION_ID, error);
     }
   },
 });
@@ -375,7 +367,7 @@ const getSourceCapability = defineCapability({
         ...receiversOf(events, connection.toolkit, connectionId),
       });
     } catch (error) {
-      eventsRefusal(deps, error);
+      eventsRefusal(deps, 'connectors.get_event_source', error);
     }
   },
 });
@@ -429,7 +421,7 @@ const removeSubscriptionCapability = defineCapability({
           .catch(() => false);
       }
     } catch (error) {
-      eventsRefusal(deps, error);
+      eventsRefusal(deps, 'connectors.remove_event_subscription', error);
     }
   },
 });

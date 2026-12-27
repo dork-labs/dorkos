@@ -249,7 +249,7 @@ export default async function BlogPost(props: { params: Promise<{ slug: string }
             )}
           </header>
 
-          <div className="prose prose-headings:text-charcoal prose-p:text-warm-gray prose-li:text-warm-gray prose-strong:text-charcoal prose-code:text-charcoal prose-a:text-charcoal prose-a:underline max-w-none">
+          <div className="prose prose-headings:text-charcoal prose-p:text-warm-gray prose-li:text-warm-gray prose-strong:text-charcoal prose-code:text-charcoal prose-a:text-charcoal prose-a:underline max-w-none wrap-break-word">
             <Mdx components={getMDXComponents()} />
           </div>
 

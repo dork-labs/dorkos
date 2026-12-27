@@ -1,12 +1,11 @@
 import { app, powerMonitor } from 'electron';
 import {
-  TELEMETRY_DISABLE_ENV_VARS,
   isEnvFlagOn,
   isTelemetryDisabledByEnv,
   type TelemetryEnv,
 } from '@dorkos/shared/telemetry-consent';
 import { readDesktopEnv } from '../../env';
-import { readLoginShellEnv } from '../shell-path';
+import { OFF_SWITCHES, readLoginShellEnv, whenLoginShellAnswers } from '../shell-path';
 import { updaterLog } from './log';
 
 /**
@@ -19,7 +18,8 @@ import { updaterLog } from './log';
  * and the kill switches `DO_NOT_TRACK` and `DORKOS_TELEMETRY_DISABLED`, which
  * stop their update checks too. On the Mac each is read from the login shell
  * as well, the way the server child gets them, because an app opened from
- * Finder never sees a variable set in `~/.zshrc`.
+ * Finder never sees a variable set in `~/.zshrc`. Until the shell has answered,
+ * nobody knows whether one is set, so the app makes no check of its own.
  *
  * The switch stops only the checks nobody asked for: at launch, on a timer, on
  * coming back to the app and on waking up. "Check for Updates…" in the app menu
@@ -36,19 +36,13 @@ import { updaterLog } from './log';
  * @module main/updater/background-checks
  */
 
-/** The switch that stops update checks, shared with the server and the CLI. */
-const UPDATE_CHECK_DISABLE_ENV_VAR = 'DORKOS_UPDATE_CHECK_DISABLED';
-
-/** Every variable that stops the background checks. */
-const SWITCHES = [UPDATE_CHECK_DISABLE_ENV_VAR, ...TELEMETRY_DISABLE_ENV_VARS];
-
 /**
  * Whether an environment turns the update checks off.
  *
  * @param env - The variables to read.
  */
 function updateChecksDisabledByEnv(env: TelemetryEnv): boolean {
-  return isEnvFlagOn(env[UPDATE_CHECK_DISABLE_ENV_VAR]) || isTelemetryDisabledByEnv(env);
+  return isEnvFlagOn(env.DORKOS_UPDATE_CHECK_DISABLED) || isTelemetryDisabledByEnv(env);
 }
 
 /** How often the timer looks. */
@@ -68,43 +62,46 @@ export type UpdaterActivity = 'idle' | 'busy' | 'staged';
 
 /**
  * Check now, then every half hour, and when the app is focused or the computer
- * wakes, unless a switch is on. Never more often than {@link MIN_GAP_MS}.
+ * wakes, unless a switch is on. Never more often than {@link MIN_GAP_MS}. "Now"
+ * is once the login shell has said whether a switch is on.
  *
  * The timers are unref'd, so they never keep the app running on their own.
  *
  * @param check - Starts one background check.
  * @param activity - What the updater is doing right now.
- * @returns Whether the checks were started.
  */
-export function startBackgroundChecks(check: () => void, activity: () => UpdaterActivity): boolean {
-  const inherited = readDesktopEnv();
-  if (updateChecksDisabledByEnv({ ...readLoginShellEnv(SWITCHES, inherited), ...inherited })) {
-    updaterLog.info(
-      `[updater] Background update checks are off (${SWITCHES.join(', ')}). ` +
-        'Check for Updates in the app menu still works.'
-    );
-    return false;
-  }
+export function startBackgroundChecks(check: () => void, activity: () => UpdaterActivity): void {
+  whenLoginShellAnswers(() => {
+    const inherited = readDesktopEnv();
+    if (
+      updateChecksDisabledByEnv({ ...readLoginShellEnv(OFF_SWITCHES, inherited), ...inherited })
+    ) {
+      updaterLog.info(
+        `[updater] Background update checks are off (${OFF_SWITCHES.join(', ')}). ` +
+          'Check for Updates in the app menu still works.'
+      );
+      return;
+    }
 
-  let lastCheckAt = Date.now();
-  check();
-
-  const checkIfDue = (): void => {
-    const now = activity();
-    if (now === 'busy') return;
-    const gap = now === 'staged' ? STAGED_GAP_MS : MIN_GAP_MS;
-    if (Date.now() - lastCheckAt < gap) return;
-    lastCheckAt = Date.now();
+    let lastCheckAt = Date.now();
     check();
-  };
-  const checkOnReturn = (): void => {
-    if (activity() === 'idle') checkIfDue();
-  };
 
-  setInterval(checkIfDue, CHECK_INTERVAL_MS).unref();
-  app.on('browser-window-focus', checkOnReturn);
-  powerMonitor.on('resume', () => {
-    setTimeout(checkOnReturn, WAKE_DELAY_MS).unref();
+    const checkIfDue = (): void => {
+      const now = activity();
+      if (now === 'busy') return;
+      const gap = now === 'staged' ? STAGED_GAP_MS : MIN_GAP_MS;
+      if (Date.now() - lastCheckAt < gap) return;
+      lastCheckAt = Date.now();
+      check();
+    };
+    const checkOnReturn = (): void => {
+      if (activity() === 'idle') checkIfDue();
+    };
+
+    setInterval(checkIfDue, CHECK_INTERVAL_MS).unref();
+    app.on('browser-window-focus', checkOnReturn);
+    powerMonitor.on('resume', () => {
+      setTimeout(checkOnReturn, WAKE_DELAY_MS).unref();
+    });
   });
-  return true;
 }

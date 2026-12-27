@@ -3960,6 +3960,126 @@
               },
               "type": {
                 "type": "string",
+                "enum": [
+                  "run.status"
+                ]
+              },
+              "payload": {}
+            },
+            "required": [
+              "seq",
+              "at",
+              "type"
+            ],
+            "description": "The run's status, first and again on every change of status or of why it waits. Sent on a run's own stream only."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0,
+                "description": "Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame."
+              },
+              "at": {
+                "type": "string",
+                "description": "When the server emitted the event, ISO 8601. A replayed event keeps its first one."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "run.text"
+                ]
+              },
+              "payload": {}
+            },
+            "required": [
+              "seq",
+              "at",
+              "type"
+            ],
+            "description": "Words of the agent's reply as it writes them. With `snapshot: true` it holds the whole reply so far: replace what you have. An agent never gets it: it reads the reply in `run.ended`. Sent on a run's own stream only."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0,
+                "description": "Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame."
+              },
+              "at": {
+                "type": "string",
+                "description": "When the server emitted the event, ISO 8601. A replayed event keeps its first one."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "run.held"
+                ]
+              },
+              "payload": {}
+            },
+            "required": [
+              "seq",
+              "at",
+              "type"
+            ],
+            "description": "An action of the run waits for a person. Nothing of the action is sent. Sent on a run's own stream only."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0,
+                "description": "Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame."
+              },
+              "at": {
+                "type": "string",
+                "description": "When the server emitted the event, ISO 8601. A replayed event keeps its first one."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "run.ended"
+                ]
+              },
+              "payload": {}
+            },
+            "required": [
+              "seq",
+              "at",
+              "type"
+            ],
+            "description": "The run ended: how, and its reply as `runs.get` reads it. The last frame; the stream then closes. Sent on a run's own stream only."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0,
+                "description": "Position in this stream: it only grows, may skip numbers, and is never compared with another stream's. `null` on a frame outside the numbering (`connected`, the cold-connect snapshot after it, `heartbeat`), which also has no id: never store it as a position, and never use it to order or drop a frame."
+              },
+              "at": {
+                "type": "string",
+                "description": "When the server emitted the event, ISO 8601. A replayed event keeps its first one."
+              },
+              "type": {
+                "type": "string",
                 "pattern": "^ext:[^:]+:.+$",
                 "description": "`ext:<extensionId>:<event>`, an event an extension emits."
               },
@@ -4738,6 +4858,256 @@
           "authEnabled",
           "tokenConfigured",
           "domain"
+        ]
+      },
+      "RunStreamEvent": {
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0,
+                "description": "Place in this run’s stream; `null` on a snapshot frame, which has no `id:`."
+              },
+              "at": {
+                "type": "string",
+                "description": "When the server emitted it, ISO 8601."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "run.status"
+                ]
+              },
+              "payload": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "$ref": "#/components/schemas/RunStatus"
+                  },
+                  "waiting": {
+                    "$ref": "#/components/schemas/RunWaitReason"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            },
+            "required": [
+              "seq",
+              "at",
+              "type",
+              "payload"
+            ],
+            "description": "The run’s status, first and on every change of status or of why it waits."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0,
+                "description": "Place in this run’s stream; `null` on a snapshot frame, which has no `id:`."
+              },
+              "at": {
+                "type": "string",
+                "description": "When the server emitted it, ISO 8601."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "run.text"
+                ]
+              },
+              "payload": {
+                "type": "object",
+                "properties": {
+                  "delta": {
+                    "type": "string"
+                  },
+                  "snapshot": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "required": [
+                  "delta"
+                ]
+              }
+            },
+            "required": [
+              "seq",
+              "at",
+              "type",
+              "payload"
+            ],
+            "description": "Words of the reply as they are written; `snapshot: true` holds the whole reply so far. Never sent to an agent."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0,
+                "description": "Place in this run’s stream; `null` on a snapshot frame, which has no `id:`."
+              },
+              "at": {
+                "type": "string",
+                "description": "When the server emitted it, ISO 8601."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "run.held"
+                ]
+              },
+              "payload": {
+                "type": "object",
+                "properties": {}
+              }
+            },
+            "required": [
+              "seq",
+              "at",
+              "type",
+              "payload"
+            ],
+            "description": "An action of the run waits for a person."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "seq": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "exclusiveMinimum": 0,
+                "description": "Place in this run’s stream; `null` on a snapshot frame, which has no `id:`."
+              },
+              "at": {
+                "type": "string",
+                "description": "When the server emitted it, ISO 8601."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "run.ended"
+                ]
+              },
+              "payload": {
+                "type": "object",
+                "properties": {
+                  "ending": {
+                    "$ref": "#/components/schemas/RunEnding"
+                  },
+                  "reply": {
+                    "$ref": "#/components/schemas/RunReply"
+                  }
+                }
+              }
+            },
+            "required": [
+              "seq",
+              "at",
+              "type",
+              "payload"
+            ],
+            "description": "Last: how the run ended, and its reply. The stream then closes."
+          }
+        ]
+      },
+      "RunStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "starting",
+          "started",
+          "running",
+          "ended",
+          "settled",
+          "cancelled",
+          "superseded"
+        ]
+      },
+      "RunWaitReason": {
+        "type": "string",
+        "enum": [
+          "chat_busy",
+          "agent_busy",
+          "machine_full",
+          "paused",
+          "held_after_restart",
+          "source_deferred",
+          "account_out",
+          "computer_not_ready",
+          "computer_away",
+          "computer_busy",
+          "moving",
+          "bound_elsewhere"
+        ]
+      },
+      "RunEnding": {
+        "type": "string",
+        "enum": [
+          "completed",
+          "failed",
+          "stopped",
+          "limited",
+          "refused",
+          "shutdown",
+          "process_died",
+          "lost_contact"
+        ]
+      },
+      "RunReply": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The last message the agent wrote in the run; null when it wrote none."
+          },
+          "at": {
+            "type": "string",
+            "description": "When that message was written, else when the run ended. ISO 8601."
+          },
+          "moreInChat": {
+            "type": "boolean",
+            "description": "True when the agent wrote more than one message in the run. The chat has the rest."
+          },
+          "outsideWords": {
+            "type": "boolean",
+            "description": "Whether the run’s chat ever held words from outside your team, so the reply may carry them."
+          },
+          "truncated": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "Present when the message was longer than 200,000 characters and was cut."
+          }
+        },
+        "required": [
+          "text",
+          "at",
+          "moreInChat",
+          "outsideWords"
         ]
       },
       "AgentManifest": {
@@ -6947,6 +7317,9 @@
           },
           "hasAgentPath": {
             "type": "boolean"
+          },
+          "requesterAgentId": {
+            "type": "string"
           },
           "area": {
             "type": [
@@ -12215,7 +12588,14 @@
             "exclusiveMinimum": 0
           },
           "waitReason": {
-            "$ref": "#/components/schemas/RunWaitReason"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunWaitReason"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "queueMessageId": {
             "type": [
@@ -12234,7 +12614,14 @@
             "type": "boolean"
           },
           "ending": {
-            "$ref": "#/components/schemas/RunEnding"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunEnding"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "notice": {
             "$ref": "#/components/schemas/RunNotice"
@@ -12285,57 +12672,6 @@
           "createdAt",
           "startedAt",
           "endedAt"
-        ]
-      },
-      "RunStatus": {
-        "type": "string",
-        "enum": [
-          "queued",
-          "starting",
-          "started",
-          "running",
-          "ended",
-          "settled",
-          "cancelled",
-          "superseded"
-        ]
-      },
-      "RunWaitReason": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "chat_busy",
-          "agent_busy",
-          "machine_full",
-          "paused",
-          "held_after_restart",
-          "source_deferred",
-          "account_out",
-          "computer_not_ready",
-          "computer_away",
-          "computer_busy",
-          "moving",
-          "bound_elsewhere",
-          null
-        ]
-      },
-      "RunEnding": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "completed",
-          "failed",
-          "stopped",
-          "limited",
-          "refused",
-          "shutdown",
-          "process_died",
-          "lost_contact",
-          null
         ]
       },
       "RunNotice": {
@@ -23939,7 +24275,14 @@
             "description": "The run’s stream, where `run.ended` reports the outcome."
           },
           "reply": {
-            "$ref": "#/components/schemas/RunReply"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RunReply"
+              },
+              {
+                "description": "Present only when `waitSeconds` was above 0 and the run ended in time."
+              }
+            ]
           }
         },
         "required": [
@@ -24006,44 +24349,6 @@
           "name",
           "level"
         ]
-      },
-      "RunReply": {
-        "type": "object",
-        "properties": {
-          "text": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The last message the agent wrote in the run; null when it wrote none."
-          },
-          "at": {
-            "type": "string",
-            "description": "When that message was written, else when the run ended. ISO 8601."
-          },
-          "moreInChat": {
-            "type": "boolean",
-            "description": "True when the agent wrote more than one message in the run. The chat has the rest."
-          },
-          "outsideWords": {
-            "type": "boolean",
-            "description": "Whether the run’s chat ever held words from outside your team, so the reply may carry them."
-          },
-          "truncated": {
-            "type": "boolean",
-            "enum": [
-              true
-            ],
-            "description": "Present when the message was longer than 200,000 characters and was cut."
-          }
-        },
-        "required": [
-          "text",
-          "at",
-          "moreInChat",
-          "outsideWords"
-        ],
-        "description": "Present only when `waitSeconds` was above 0 and the run ended in time."
       },
       "AgentSendInput": {
         "type": "object",
@@ -38572,6 +38877,91 @@
         },
         "operationId": "events.get",
         "x-stability": "preview"
+      }
+    },
+    "/api/runs/{runId}/events": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "x-stability": "preview",
+        "summary": "One run’s status and reply, as it happens (SSE)",
+        "description": "**Preview.** This operation may change in any release.\n\nA narrow view of one run, for a caller that may read it: the caller that started it, the person, or a key with all-chats reach. Anyone else, and a run that does not exist, get the same `404 not_found`. Each frame’s `data:` is one event, `{ seq, at, type, payload }`, of four types: `run.status` (first, and on every change), `run.text` (words of the reply as they are written), `run.held` (an action waits for a person; nothing of it is sent) and `run.ended` (last, with how it ended and its reply; the stream then closes). No tool call, tool result or thinking is ever sent. `id:` is an opaque cursor: reconnect with it as `Last-Event-ID` to get what you missed. A cursor the server no longer holds gets a snapshot instead: one `run.status`, then, once the reply has begun, one `run.text` with `snapshot: true` holding it so far (replace what you have). An agent gets no `run.text`: it reads the reply once, in `run.ended`. Snapshot frames have `seq: null` and no `id:`. Comment lines keep an idle stream open; the server never ends one for time.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The run id."
+            },
+            "required": true,
+            "description": "The run id.",
+            "name": "runId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The `id:` of the last frame you received, whole and unchanged (it is opaque). Sends the events after it that you may read, then live ones. A cursor older than the window the server keeps, from before a restart, or for another stream starts a fresh connect instead, which is the snapshot to rebuild from."
+            },
+            "required": false,
+            "description": "The `id:` of the last frame you received, whole and unchanged (it is opaque). Sends the events after it that you may read, then live ones. A cursor older than the window the server keeps, from before a restart, or for another stream starts a fresh connect instead, which is the snapshot to rebuild from.",
+            "name": "Last-Event-ID",
+            "in": "header"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "An SSE stream; each frame's `data:` is one run event.",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunStreamEvent"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`forbidden`: the owner blocked this for you.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no run you can read has that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: too many reads; wait and try again.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: too many live connections are open. Try again soon.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "operationId": "runs.getEvents"
       }
     },
     "/api/agents/current": {
@@ -84157,7 +84547,8 @@
                   "installPath",
                   "version",
                   "contentHash"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -89196,7 +89587,8 @@
                     "maxItems": 500,
                     "description": "The agents it skips, in full."
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -95062,7 +95454,8 @@
                     ],
                     "description": "What it may read: `own` its own conversations, `all` every chat."
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -95701,7 +96094,8 @@
                 },
                 "required": [
                   "label"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -105648,7 +106042,8 @@
                 },
                 "required": [
                   "providerInstanceId"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -108093,7 +108488,8 @@
                 "required": [
                   "scope",
                   "teams"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -123924,7 +124320,8 @@
                   "from": {
                     "$ref": "#/components/schemas/TodoState"
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -130079,7 +130476,7 @@
           "Agent"
         ],
         "summary": "Pause an agent everywhere",
-        "description": "**Preview.** This operation may change in any release.\n\nStop an agent everywhere at once: its running turns end, its running scheduled runs stop, and nothing starts a new turn for it (messages, schedules, rooms, relay) until someone resumes it. Messages already waiting in its chats are kept and wait too: pausing does not cancel them. Other held work, such as a skipped scheduled run, is not done later. Anyone may pause any agent, including DorkBot; it never waits for approval. Recorded with who did it and why. Pass the mesh id of the agent and, ideally, a reason.",
+        "description": "**Preview.** This operation may change in any release.\n\nStop an agent everywhere at once: its running turns end, its running scheduled runs stop, and nothing starts a new turn for it (messages, schedules, rooms, relay) until someone resumes it. Messages already waiting in its chats are kept and wait too: pausing does not cancel them. Other held work, such as a skipped scheduled run, is not done later. Any person or agent may pause any agent, including DorkBot, without waiting for approval, and so may a key whose level allows changes. Recorded with who did it and why. Pass the mesh id of the agent and, ideally, a reason.",
         "parameters": [
           {
             "schema": {
@@ -130862,7 +131259,8 @@
                 },
                 "required": [
                   "policy"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -134129,7 +134527,7 @@
           "Runs"
         ],
         "summary": "Stop a run",
-        "description": "**Preview.** This operation may change in any release.\n\nStop a run you started that has not started yet: it is cancelled and leaves its chat’s queue, and the chat’s other waiting messages stay. A run already running is not stopped here yet (`stopped: false`, with a note); an ended run answers its status. Whoever may read a run may stop it, except that a key below Act stops only runs it started.",
+        "description": "**Preview.** This operation may change in any release.\n\nStop a run you started. One still waiting is cancelled and leaves its chat’s queue; one running is stopped. Either way only that run: the chat’s other waiting messages stay, in order. An ended run answers its status. Whoever may read a run may stop it, except that a key below Act stops only runs it started.",
         "parameters": [
           {
             "schema": {
@@ -134758,7 +135156,8 @@
                 },
                 "required": [
                   "runtime"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -135375,7 +135774,8 @@
                 },
                 "required": [
                   "name"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -138909,7 +139309,7 @@
           "Tunnel"
         ],
         "summary": "Turn off your own tunnel",
-        "description": "**Preview.** This operation may change in any release.\n\nStops your own tunnel and saves it as off. It never touches DorkOS managed remote access, which has its own close. Any caller may turn it off: stopping only narrows who can reach this computer.",
+        "description": "**Preview.** This operation may change in any release.\n\nStops your own tunnel and saves it as off. It never touches DorkOS managed remote access, which has its own close. A person or an agent may turn it off at any time; an API key may by its level.",
         "responses": {
           "200": {
             "description": "Turn off your own tunnel result",
@@ -148655,7 +149055,8 @@
                 },
                 "required": [
                   "price"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -149495,7 +149896,8 @@
                 },
                 "required": [
                   "on"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
