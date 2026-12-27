@@ -9,6 +9,7 @@
  *
  * @vitest-environment node
  */
+import { wireTestMarks } from '../../../../core/record-producer/__tests__/wire-test-marks.js';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -45,6 +46,7 @@ import {
   turn,
 } from './spin-off-clearing.fixture.js';
 
+wireTestMarks(ANA.agentPath);
 let dir: string;
 let db: Db;
 beforeEach(() => {

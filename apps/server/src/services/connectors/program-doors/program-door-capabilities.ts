@@ -41,7 +41,8 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
-import { logUnexpectedFailure, UNEXPECTED_FAILURE } from '../../../lib/http/unexpected-failure.js';
+import { UNEXPECTED_FAILURE } from '../../../lib/http/unexpected-failure.js';
+import { logUnknownFailure } from '../unknown-failure.js';
 import { assertPageCursor, pageInOwnOrder } from '../../../lib/paging/keyset-page.js';
 import { ConnectorEventAccessError } from '../events/access-query-service.js';
 import { ConnectorAccessQueryError } from '../execution/access-query-service.js';
@@ -104,7 +105,7 @@ function refuseRead(
   if (error instanceof CapabilityToolError) throw error;
   const known = knownConnectionRefusal(deps, error, families);
   if (known) throw known;
-  logUnexpectedFailure(id, error);
+  logUnknownFailure({ id }, error);
   throw refusals.refuse('UNEXPECTED_FAILURE');
 }
 

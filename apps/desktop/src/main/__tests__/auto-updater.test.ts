@@ -21,6 +21,7 @@ import {
   clearUpdateCheckSwitches,
   getAutoUpdaterMock,
   getElectronMock,
+  loginShellAnswers,
   getUpdaterLog,
 } from './auto-updater.fixtures';
 
@@ -488,6 +489,7 @@ describe('handing the restart to the installer (DOR-1455)', () => {
 
     const { setupAutoUpdater } = await import('../auto-updater');
     setupAutoUpdater(() => null);
+    await loginShellAnswers();
 
     // Purging after the check would delete what the check had just staged.
     expect(order).toEqual(['purge', 'check']);

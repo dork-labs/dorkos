@@ -21,7 +21,7 @@ interface AgentPreviewPanelProps {
  */
 export function AgentPreviewPanel({ agent }: AgentPreviewPanelProps) {
   const { sessionCount, recentSessions, health } = usePreviewData(agent.id, agent.projectPath);
-  const { color, emoji } = resolveAgentVisual(agent);
+  const visual = resolveAgentVisual(agent);
 
   return (
     <motion.div
@@ -37,7 +37,7 @@ export function AgentPreviewPanel({ agent }: AgentPreviewPanelProps) {
           {/* `sm`, where the palette's own rows use `xs`: this line is the
               panel's heading, not another row in the list, and the hand-rolled
               mark it replaces was already drawn a step larger than a row's. */}
-          <AgentAvatar color={color} emoji={emoji} size="sm" className="shrink-0" />
+          <AgentAvatar {...visual} size="sm" className="shrink-0" />
           <span className="truncate text-sm font-semibold">{getAgentDisplayName(agent)}</span>
         </div>
 

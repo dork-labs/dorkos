@@ -75,17 +75,17 @@ async function ran(sessionId: string, stored: string, opts?: MessageOpts) {
 }
 
 /** What the gate decides for one `config_patch` by the writer in this session. */
-async function patch(sessionId: string, body: Record<string, unknown>) {
+async function patch(sessionId: string, body: Record<string, unknown>, identity = AGENT) {
   const action = composeCapabilityRegistryForDocs().capabilities.find(
     (c) => c.id === 'operator.config_patch'
   ) as unknown as GatedAction & PermissionGatedAction;
   const input = { patch: body };
-  const permission = await resolveCallPermission({ action, identity: AGENT, sessionId, input });
+  const permission = await resolveCallPermission({ action, identity, sessionId, input });
   return enforceCapabilityTier({
     action,
     input,
     permission,
-    identity: AGENT,
+    identity,
     retryChannel: 'mcp-argument',
   });
 }
@@ -264,6 +264,52 @@ describe('a patch that only turns a person’s settings down, at the Full preset
     await ran(session, 'acceptEdits');
     expect((await patch(session, TUNNEL_OFF)).outcome).toBe('approval_required');
   });
+});
+
+describe('what Activity says ran, at Full', () => {
+  /** The lines that say a call ran without asking. */
+  const ranLines = () =>
+    emit.mock.calls
+      .map((c) => (c as unknown as [{ summary: string }])[0].summary)
+      .filter((summary) => summary.includes('without asking'));
+  const EXPIRED: AgentIdentity = { ...AGENT, inactive: 'expired' };
+  const TURNED_OFF: AgentIdentity = { ...AGENT, inactive: 'revoked' };
+
+  it.each([
+    ['a live agent', AGENT, 'allowed', 1],
+    ['a token that ran out', EXPIRED, 'allowed', 1],
+    ['a turned-off agent', TURNED_OFF, 'denied', 0],
+  ] as const)('turning a setting down: %s', async (_who, identity, outcome, lines) => {
+    await setPreset('full');
+    const session = fresh();
+    await ran(session, 'acceptEdits');
+    const decision = await patch(session, { tunnel: { enabled: false } }, identity);
+    expect(decision.outcome).toBe(outcome);
+    expect(ranLines()).toHaveLength(lines);
+  });
+
+  it.each([
+    ['a live agent', AGENT, 'allowed', 1],
+    ['a turned-off agent', TURNED_OFF, 'denied', 0],
+  ] as const)(
+    'a connected-app draft in a marked turn: %s',
+    async (_who, identity, outcome, lines) => {
+      const session = fresh();
+      await ran(session, 'bypassPermissions', MARKED);
+      const action = composeCapabilityRegistryForDocs().get(
+        'connectors.execute_write'
+      ) as unknown as GatedAction & PermissionGatedAction;
+      const call = { action, identity, input: {} };
+      const permission = await resolveCallPermission({
+        ...call,
+        sessionId: session,
+        outward: false,
+      });
+      const decision = enforceCapabilityTier({ ...call, permission, retryChannel: 'mcp-argument' });
+      expect(decision.outcome).toBe(outcome);
+      expect(ranLines()).toHaveLength(lines);
+    }
+  );
 });
 
 describe('config_patch to a person’s setting below Full', () => {

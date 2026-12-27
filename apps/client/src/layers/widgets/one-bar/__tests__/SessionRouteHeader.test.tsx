@@ -8,7 +8,7 @@
  */
 import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import { act, render, screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -29,7 +29,8 @@ import type { RoomSummary } from '@dorkos/shared/room-schemas';
 import type { TeamMember } from '@dorkos/shared/team-schemas';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
-import { sessionSearchSchema } from '@/layers/shared/lib';
+import { sessionSearchSchema, setBlockBuddiesEnabled } from '@/layers/shared/lib';
+import { IdentityAvatar } from '@/layers/shared/ui';
 import { SessionRouteHeader } from '../ui/SessionRouteHeader';
 import { BarHarness } from './bar-harness';
 
@@ -60,6 +61,7 @@ beforeAll(() => {
 
 afterEach(() => {
   cleanup();
+  act(() => setBlockBuddiesEnabled(false));
   working.current = false;
   useAppStore.setState({ selectedCwd: null });
 });
@@ -115,6 +117,7 @@ function mountBar(
     noManifest?: boolean;
     manifestFails?: boolean;
     lastKnown?: string;
+    nickname?: string;
   } = {}
 ) {
   const transport = createMockTransport({
@@ -146,6 +149,7 @@ function mountBar(
                   name: 'scout',
                   displayName: 'Scout',
                   description: 'Reviews pull requests',
+                  ...(options.nickname ? { nickname: options.nickname } : {}),
                 }
           ),
     getTeamRoster: vi.fn().mockResolvedValue({ members: [SCOUT_MEMBER] }),
@@ -202,6 +206,11 @@ function mountBar(
       <BarHarness
         sessionId={search.session}
         agentName={options.keptName === null ? undefined : (options.keptName ?? 'Scout')}
+        agentVisual={
+          options.nickname
+            ? { color: '#7c3aed', emoji: '🐙', nickname: options.nickname }
+            : undefined
+        }
       >
         <SessionRouteHeader />
       </BarHarness>
@@ -322,6 +331,35 @@ describe('SessionRouteHeader', () => {
     // The machinery stays behind Show sessions.
     expect(screen.queryByTestId('dm-session-chip')).not.toBeInTheDocument();
     expect(screen.queryByTestId('account-badge')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['dm-header-identity', {}],
+    ['session-bar-pending', { lookupPending: true }],
+    ['session-agent-name', { dmView: false }],
+  ])('gives %s the agent’s own buddy, and only while Block Buddies is on', async (bar, options) => {
+    const nickname = 'Example 1';
+    mountBar(`/session?session=${SESSION}`, { ...options, nickname });
+    render(
+      <IdentityAvatar
+        data-testid="expected"
+        kind="agent"
+        size="xs"
+        color="#888888"
+        nickname={nickname}
+      />
+    );
+    await screen.findByTestId(bar);
+    const faces = () => [...document.querySelectorAll('[data-slot="identity-avatar"]')];
+    await waitFor(() => expect(faces()).toHaveLength(2));
+    expect(faces().map((face) => face.getAttribute('data-face'))).not.toContain('buddy');
+
+    act(() => setBlockBuddiesEnabled(true));
+    await waitFor(() => expect(faces()[0]!.querySelector('svg')).not.toBeNull());
+    const [drawn, expected] = faces().map(
+      (face) => face.querySelector('[data-slot="avatar-view"]')!.innerHTML
+    );
+    expect(drawn).toBe(expected);
   });
 
   it('names nobody while the agent’s name is on its way', async () => {

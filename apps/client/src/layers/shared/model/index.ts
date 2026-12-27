@@ -58,6 +58,7 @@ export {
 export {
   SPACES_EXPERIMENT,
   DOCS_EXPERIMENT,
+  BLOCK_BUDDIES_EXPERIMENT,
   isPublishedPagesEnabled,
   isExperimentEnabled,
   readExperimentEnabled,

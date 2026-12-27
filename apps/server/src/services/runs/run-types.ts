@@ -22,7 +22,7 @@ import type { InterruptReceipt, SessionLaunchWarning } from '@dorkos/shared/sche
 export interface RunStopRequest {
   /** When it was asked, ISO 8601. */
   at: string;
-  /** Who asked, as a `dork:` reference, when the asker is known. */
+  /** Who asked, when known: a `dork:` reference, or a peer's caller key (`peer:<credential>`). */
   by?: string;
   /** Which door asked: the Stop button or a pause. */
   via: 'stop' | 'pause';
@@ -100,6 +100,13 @@ export interface RunEndingDetail {
   /** What recovery decided follows the run after a restart (§7.3), with its line. */
   restart?: RestartDecision;
 }
+
+/**
+ * {@link RunEndingDetail.cancelledBecause} for a direct send whose caller's key
+ * was revoked, disabled or expired before its turn started (spec
+ * `send-to-an-agent` §8.6): cancelled at admission, or when its queue row drains.
+ */
+export const CALLER_REVOKED = 'caller_revoked';
 
 /**
  * What recovery decided follows a run a restart ended (§7.3, step 4), which

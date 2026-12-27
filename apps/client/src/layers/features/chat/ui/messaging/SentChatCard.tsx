@@ -16,6 +16,7 @@ import { ChevronDown, CircleStop, GitBranchPlus, Send } from 'lucide-react';
 import type { SentChatMessage } from '@dorkos/shared/chat-messages';
 import { cn, resolveAgentVisual, toSession } from '@/layers/shared/lib';
 import { AgentAvatar } from '@/layers/entities/agent';
+import { useBuddyAgents } from '@/layers/entities/mesh';
 import { formatTime } from '@/layers/features/conversation';
 import { StreamingText } from '../message/StreamingText';
 import {
@@ -109,6 +110,7 @@ export function SentChatCard({ part, sent, at, sessionId }: SentChatCardProps) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const navigate = useNavigate();
+  const buddyAgents = useBuddyAgents();
   const call = readMessagingCall(part);
   if (!call) return null;
 
@@ -124,7 +126,9 @@ export function SentChatCard({ part, sent, at, sessionId }: SentChatCardProps) {
   const agentName = facts?.agentName ?? 'the agent';
   const chatTitle = facts?.chatTitle;
   // Seeded on the receiver, so the face does not change when the record lands.
-  const visual = resolveAgentVisual({ id: facts?.agentId ?? call.to ?? chatId ?? 'chat' });
+  const agentId = facts?.agentId ?? call.to;
+  const nickname = buddyAgents.find((agent) => agent.id === agentId)?.nickname;
+  const visual = resolveAgentVisual({ id: agentId ?? chatId ?? 'chat', nickname });
   const state =
     call.tool === 'chat_stop'
       ? stopState(call, pending)
@@ -177,7 +181,7 @@ export function SentChatCard({ part, sent, at, sessionId }: SentChatCardProps) {
         {...(open ? { 'aria-controls': bodyId } : {})}
         className="focus-ring hover:bg-muted/40 flex w-full min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-left transition-colors duration-150"
       >
-        <AgentAvatar size="xs" emoji={visual.emoji} color={visual.color} />
+        <AgentAvatar {...visual} size="xs" />
         <Icon aria-hidden className="text-muted-foreground hidden size-3.5 shrink-0 sm:block" />
         <span className="min-w-0 flex-1 truncate">
           <span className="text-muted-foreground">{verb} </span>

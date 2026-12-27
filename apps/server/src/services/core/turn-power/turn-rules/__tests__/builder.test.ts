@@ -35,6 +35,7 @@ const build = (permissionCeiling?: TurnPermissionCeiling) =>
     computerId: 'computer-a',
     runId: 'run-a',
     sessionId: 'chat-a',
+    chatIds: ['chat-a'],
     ...(permissionCeiling !== undefined ? { permissionCeiling } : {}),
     now: 1_000,
   });

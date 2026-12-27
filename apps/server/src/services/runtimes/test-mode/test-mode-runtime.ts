@@ -58,6 +58,7 @@ import {
 import { TEST_MODE_CAPABILITIES } from './runtime-constants.js';
 import type { ReplaySource } from './replay/source.js';
 import { isReplayIsolated } from '../../../lib/replay/isolation.js';
+import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 
 /**
  * Canonical ids a test has declared for a first turn, keyed by the id the client
@@ -445,6 +446,11 @@ export class TestModeRuntime implements AgentRuntime {
    */
   getSessionCwd(sessionId: string): string | undefined {
     return this.registry.get(sessionId)?.cwd;
+  }
+
+  /** Where a turn stands: the folder it is sent with, else the chat's own, else the server's default. */
+  launchFolders(sessionId: string, opts?: MessageOpts) {
+    return { cwd: opts?.cwd ?? this.getSessionCwd(sessionId) ?? DEFAULT_CWD };
   }
 
   /** Discover tracked identities without falling back to another scripted runtime. */

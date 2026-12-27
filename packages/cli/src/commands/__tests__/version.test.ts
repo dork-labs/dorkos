@@ -69,6 +69,16 @@ describe('runVersionCheck', () => {
     });
   });
 
+  it('says when the latest version is the Mac app’s, not the command’s', async () => {
+    apiCallMock.mockResolvedValue({
+      version: '0.55.0',
+      latestVersion: '0.56.0',
+      installKind: 'desktop-mac',
+    });
+    await runVersionCheck('0.55.0', '/tmp/nope', false);
+    expect(logSpy).toHaveBeenCalledWith('Latest:  0.56.0 (Mac app)');
+  });
+
   it('degrades to the local cache when no server is running', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dork-version-'));
     fs.mkdirSync(path.join(dir, 'cache'), { recursive: true });

@@ -23,6 +23,8 @@ import type { TurnRun } from '../run-types.js';
 export interface RecordAgent {
   /** What to call it. */
   name: string;
+  /** What a person called it, when they did: a Full-autonomy line's name for it. */
+  displayName?: string;
   /** Its home folder. */
   path: string;
 }
@@ -95,6 +97,23 @@ export interface RecordPorts {
    * from this Mac's own sink (C11 K5, Security S-A on C13-3, `agentless.ts`).
    */
   chatAgent?: (chatId: string) => ChatAgentState;
+  /**
+   * The agent whose folder the chat runs in, by the space's own record of the chat, for a run that
+   * names no agent: whose trusted sources and "Outside text" setting its reads go by, and what its
+   * Activity line calls it. Never the record's word, and never who the run acts as.
+   */
+  chatFolderAgent?: (chatId: string) => (Partial<RecordAgent> & { path: string }) | undefined;
+  /**
+   * Every agent a chat's reads on this Mac may be judged by, from its launches' own identity checks:
+   * homes, `undefined` for nobody. No list when the chat has launched no turn here.
+   */
+  readers?: (chatId: string) => readonly (string | undefined)[] | undefined;
+  /** A read whose reader is one of several: it takes the strict side of each. */
+  readByAny?: (
+    chatId: string,
+    homes: readonly (string | undefined)[],
+    source: ReadMarkSource | undefined
+  ) => void;
   /** The agent directory: a record's agent actor by its id, or `undefined` when unknown. */
   agentOf?: (agentId: string) => RecordAgent | undefined;
   /** The Activity feed. */
@@ -150,8 +169,15 @@ export interface RecordPorts {
     before: unknown,
     after: unknown
   ) => void;
-  /** `markRunningTurnOutsider`: the chat's running turn read outside text. */
-  outsider?: (chatId: string, agentPath?: string, source?: ReadMarkSource) => void;
+  /**
+   * `markRunningTurnOutsider`: the chat's running turn read outside text. With a call's id, a room's
+   * file may be tied to its post until {@link readEnded}.
+   */
+  outsider?: (chatId: string, agentPath?: string, source?: ReadMarkSource, callId?: string) => void;
+  /** `endRuntimeRead`: a call that read a room's file is over. */
+  readEnded?: (chatId: string, callId: string) => void;
+  /** Marks a cleared chat's turn with its launcher's sources, from the space's own record. */
+  clearedRead?: (chatId: string, agentPath?: string) => void;
   /** `noteRoomTurnWords(chatId, true)`: a room turn answered words from outside. */
   roomWords?: (chatId: string) => void;
   /**
@@ -160,6 +186,16 @@ export interface RecordPorts {
    * computer's own alias, decided from the space's own data (M3); throws to refuse.
    */
   carryLevel?: (fromChatId: string, toChatId: string, source: { local: boolean }) => void;
+  /** Whether the space holds a record of a chat, under any id it answers to. */
+  chatKnown?: (chatId: string) => boolean;
+  /** `aliasTurnLevel`: a renamed chat's level and marks, merged stricter into its new id. */
+  renamed?: (fromChatId: string, toChatId: string) => void;
+  /** `recordMarkRefused`: a gate on the computer refused a tool because the turn is marked. */
+  markRefused?: (
+    turn: { sessionId: string; agentPath?: string },
+    toolRef: string,
+    gate: ComputerRecordOf<'mark_refused'>['gate']
+  ) => void;
   /** `recordFailedSeatTurn`: a room chat's failed turn, kept for one recovery. */
   seatFailed?: (
     chatId: string,

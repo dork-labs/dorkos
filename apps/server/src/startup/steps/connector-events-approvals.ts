@@ -30,6 +30,7 @@ import {
   saveFullAction,
   setMarkedFullActivity,
 } from '../../services/core/turn-power/full-autonomy.js';
+import { setFullLoadWriter } from '../../services/runtimes/claude-code/folder-settings/full-load-line.js';
 import {
   noteChangesSinceLastRun,
   setOwnFolderWriter,
@@ -73,6 +74,7 @@ import {
 } from '../../services/connectors/bootstrap.js';
 import { createRawMcpPendingConnectResolver } from '../../services/connectors/resources/raw-mcp-pending-connect.js';
 import { configManager } from '../../services/core/config-manager.js';
+import { offersNow } from '../../services/core/turn-power/mark-record/card-offers.js';
 import { recordConnectionsClosedByNewLink } from '../../services/connectors/app-connection-way.js';
 import { ManagedCloudConnectorProvider } from '../../services/connectors/providers/managed/managed-cloud.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
@@ -188,6 +190,9 @@ export async function wireConnectorEventsAndApprovals(
       describeApprovalCapability(refs.capabilityRegistry, capabilityId),
     // A card from an agent computer names it by the name this home recorded, read when shown.
     computerNameOf: computerNameOfRef,
+    agentAtPath: (agentPath) => refs.meshCore?.getByPath(agentPath),
+    // What would have kept a card from being raised, judged when it is shown (spec `fewer-asks` §8.4).
+    markOffersNow: offersNow,
   });
   const docChannelMetrics = new DocChannelMetrics(db);
   const docChannelHttp = createDocChannelHttpComposition({
@@ -259,6 +264,8 @@ export async function wireConnectorEventsAndApprovals(
   setOwnFolderWriter((line) => saveFullAction(activityService, line));
   // Then each home's setup against the look the last run saved, while boot goes on.
   void noteChangesSinceLastRun();
+  // And what a launch at Full loads that a launch below it holds, tried again when it isn't saved.
+  setFullLoadWriter((line) => saveFullAction(activityService, line));
   // And the line a prompt kind writes when it lets an agent act with no card (DOR-4794).
   setShouldAskActivity(activityService);
   // The cards computer-side code asks for through the asks port: a package's

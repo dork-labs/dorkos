@@ -3,11 +3,12 @@
  * `DELETE /api/tunnel` (DOR-4978): the same answers the hand route had.
  *
  * **No bar, as on the hand route** (DOR-574): stopping only ever narrows who can reach this
- * computer, so any caller the login gate lets in may turn it off, agents and keys included, with
- * no permission area and no login check. A close gated on `canExpose()` once stranded a running
- * tunnel. The central network list still refuses it on the REST path from the network, and the
- * mount refuses it from the network on `/invoke` (it declares no network mode). There is no MCP
- * tool. Opening the tunnel (`PUT /api/tunnel`) stays a hand route: it waits for "Confirm it's you".
+ * computer, so a person or an agent the login gate lets in may turn it off, with no permission
+ * area and no login check; an API key may by its level (`lib/program-reach/key-writes.ts`). A
+ * close gated on `canExpose()` once stranded a running tunnel. The central network list still
+ * refuses it on the REST path from the network, and the mount refuses it from the network on
+ * `/invoke` (it declares no network mode). There is no MCP tool. Opening the tunnel
+ * (`PUT /api/tunnel`) stays a hand route: it waits for "Confirm it's you".
  *
  * It stops the person's OWN tunnel only and saves `tunnel.enabled: false`; DorkOS managed remote
  * access has its own close (`remote-access.close`). A failure is logged with its stack and
@@ -61,11 +62,12 @@ export function createTunnelDomain(
     title: 'Turn off your own tunnel',
     description:
       'Stops your own tunnel and saves it as off. It never touches DorkOS managed remote ' +
-      'access, which has its own close. Any caller may turn it off: stopping only narrows who ' +
-      'can reach this computer.',
+      'access, which has its own close. A person or an agent may turn it off at any ' +
+      'time; an API key may by its level.',
     tier: 'act',
     area: null,
-    areaNote: 'turning it off only narrows who can reach this computer, so it asks nobody',
+    areaNote:
+      'turning it off only narrows who can reach this computer, so no permission area holds it',
     input: z.object({}),
     output: z.object({ ok: z.literal(true) }),
     surfaces: { http: { method: 'delete', path: '/api/tunnel' } },

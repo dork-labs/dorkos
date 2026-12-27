@@ -153,6 +153,7 @@ describe('the queue a person reads', () => {
       context: null,
       heldToDefault: false,
       carriedLimits: null,
+      originKind: 'chat-message',
     };
     setQueuedChatView((row) => queuedChatViewOf(() => [record()], row));
 

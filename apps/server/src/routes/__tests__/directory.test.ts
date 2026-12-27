@@ -369,6 +369,17 @@ describe('Directory Routes', () => {
       expect(JSON.stringify(res.body)).not.toContain(parentPath);
     });
 
+    it.each(['EEXIST', 'ENOTDIR'])('returns 404 when the parent is a file (%s)', async (code) => {
+      mockValidateBoundary.mockResolvedValue('/home/user/notes.txt');
+      mockAccess.mockRejectedValue(Object.assign(new Error('ENOTDIR'), { code: 'ENOTDIR' }));
+      mockMkdir.mockRejectedValue(Object.assign(new Error(code), { code }));
+      const res = await request(testServer)
+        .post('/api/directory')
+        .send({ parentPath: '/home/user/notes.txt', folderName: 'inside' });
+      expect(res.status).toBe(404);
+      expect(res.body.detail).toBe('The folder to make it in doesn’t exist.');
+    });
+
     it('returns 400 for invalid folder names (uppercase)', async () => {
       const res = await request(testServer)
         .post('/api/directory')

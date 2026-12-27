@@ -1,5 +1,5 @@
 /** Runtime-neutral turn ports shared by immediate and recovered dispatches. */
-import type { AgentRuntime, TurnStarter } from '@dorkos/shared/agent-runtime';
+import type { AgentRuntime, InterruptReceipt, TurnStarter } from '@dorkos/shared/agent-runtime';
 import { AGENT_PAUSED_CODE } from '@dorkos/shared/mesh-schemas';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -9,6 +9,8 @@ import { meterRunUsage, noteHolds, type RunUsageMeter } from '../turn-port/usage
 import type { StreamEnd } from '../../../lib/telemetry-events/turn-usage-fold.js';
 import { reportBackgroundWork } from '../turn-port/background-work.js';
 import { holdLiveRun } from '../turn-port/live-runs.js';
+import { wordsNeverSent } from '../launch/turn-not-started.js';
+import { stopCaughtAStart } from './state.js';
 import { rekeyProjector } from '../session-state-projector.js';
 import type { TriggerTurnDeps } from '../trigger-turn.js';
 import type { TriggerCommandIntentDeps } from '../trigger-command-intent.js';
@@ -16,6 +18,23 @@ import {
   packageCommandTurn,
   prepareQueuedPackageCommand,
 } from '../package-commands/package-command-turn.js';
+
+/**
+ * Interrupt a chat's runtime for a Stop. With nothing in the runtime yet, a turn
+ * the Stop caught before its words went out still counts as stopped.
+ *
+ * @param sessionId - The chat, by any id it answers to.
+ * @param runtime - The chat's runtime.
+ */
+export async function interruptChatOrStart(
+  sessionId: string,
+  runtime: Pick<AgentRuntime, 'type' | 'interruptQuery'>
+): Promise<InterruptReceipt> {
+  const answer = await runtime.interruptQuery(sessionId);
+  return answer.outcome === 'not-running' && stopCaughtAStart(sessionId)
+    ? { outcome: 'acked', runtime: runtime.type }
+    : answer;
+}
 
 /**
  * Build the runtime-neutral port `triggerTurn` needs from a resolved runtime.
@@ -121,7 +140,10 @@ async function* metered(
   let end: StreamEnd = 'abandoned';
   try {
     yield* tapEachEvent(events, (event) => {
-      if (event) meter.see(event);
+      if (!event) return;
+      meter.see(event);
+      // Stopped before its words went out: no turn ran.
+      if (wordsNeverSent(event)) meter.noteHeld();
     });
     end = 'finished';
   } catch (err) {
@@ -242,7 +264,11 @@ export function withRunTurn(
         run,
         () => {
           meter.noteStop();
-          return deps.interruptQuery(sid);
+          // This is the door the app's Stop comes through, so it answers for a starting turn too.
+          return interruptChatOrStart(sid, {
+            type: runtime ?? 'unknown',
+            interruptQuery: deps.interruptQuery,
+          });
         },
         () => sid
       );

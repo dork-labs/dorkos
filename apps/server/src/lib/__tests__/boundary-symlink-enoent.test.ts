@@ -26,6 +26,7 @@ import os from 'os';
 import path from 'path';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { initBoundary, validateBoundary, validateBoundaryOrDorkHome } from '../boundary.js';
+import { resolveWithinCwd } from '../file-route-guards.js';
 
 let tmpRoot: string;
 /** The configured boundary root — the operator's allowed area. */
@@ -189,6 +190,60 @@ describe('a non-existent path is judged by its target, not its spelling', () => 
     await expect(validateBoundary(probe)).rejects.toMatchObject({
       code: 'OUTSIDE_BOUNDARY',
     });
+  });
+});
+
+describe('a path with a part that is missing, or that is a file', () => {
+  /** The answer for a path; one that passes must resolve to itself the second time. */
+  async function answer(probe: string, validate = validateBoundary): Promise<string> {
+    const resolved = await validate(probe).catch((err: { code?: string }) => `${err.code}`);
+    if (path.isAbsolute(resolved)) expect(await validate(resolved), probe).toBe(resolved);
+    return resolved;
+  }
+
+  beforeAll(async () => {
+    for (const dir of [PROJECT, OUTSIDE, path.join(DORK_HOME, 'agents')]) {
+      await fs.writeFile(path.join(dir, 'plain.txt'), 'x');
+    }
+    await fs.symlink('escape/../late', path.join(PROJECT, 'climbs'));
+    await fs.symlink('inner/../late', path.join(PROJECT, 'climbs-within'));
+    await fs.symlink('missing/../loop', path.join(PROJECT, 'loop'));
+  });
+
+  it.each(['missing', 'plain.txt'])('follows a link after `%s/..`', async (part) => {
+    for (const end of ['escape', 'escape/plain.txt', 'escape/new.txt', 'dangling']) {
+      expect(await answer(`${PROJECT}/${part}/../${end}`), end).toBe('OUTSIDE_BOUNDARY');
+    }
+    const agents = path.join(DORK_HOME, 'agents');
+    expect(await answer(`${agents}/${part}/../escape`, validateBoundaryOrDorkHome)).toBe(
+      'OUTSIDE_BOUNDARY'
+    );
+    expect(await answer(`${PROJECT}/${part}/../inner/new.txt`)).toBe(
+      path.join(PROJECT, 'real', 'new.txt')
+    );
+    expect(await answer(`${PROJECT}/${part}/../new.txt`)).toBe(path.join(PROJECT, 'new.txt'));
+  });
+
+  it('follows a link after a missing folder for a file route’s absolute path', async () => {
+    await expect(
+      resolveWithinCwd(PROJECT, `${PROJECT}/missing/../escape/plain.txt`)
+    ).rejects.toMatchObject({ code: 'OUTSIDE_BOUNDARY' });
+  });
+
+  it('follows the links in a dangling link’s own target before its `..`', async () => {
+    expect(await answer(path.join(PROJECT, 'climbs'))).toBe('OUTSIDE_BOUNDARY');
+    expect(await answer(path.join(PROJECT, 'climbs-within'))).toBe(path.join(PROJECT, 'late'));
+  });
+
+  it('stops at a link that leads back to itself through a missing folder', async () => {
+    expect(await answer(path.join(PROJECT, 'loop'))).toBe('OUTSIDE_BOUNDARY');
+  });
+
+  it('answers a path below a file as it answers a missing one', async () => {
+    // Purpose: a raw `ENOTDIR` would reach the caller as a 500.
+    expect(await answer(path.join(OUTSIDE, 'plain.txt', 'below'))).toBe('OUTSIDE_BOUNDARY');
+    const below = path.join(PROJECT, 'plain.txt', 'below', 'deeper');
+    expect(await answer(below)).toBe(below);
   });
 });
 

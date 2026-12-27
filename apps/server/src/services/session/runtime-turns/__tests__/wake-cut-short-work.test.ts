@@ -36,8 +36,10 @@ import { CUT_SHORT_WAKE_MESSAGE, wakeCutShortChat } from '../wake-cut-short-work
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noteTurnHold, setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
 import {
+  LIMITED_AND_MARKED,
   TEAMMATE_LIMIT,
   ranUnder,
+  readUnderLimit,
 } from '../../../core/turn-power/__tests__/teammate-turn.fixture.js';
 
 beforeEach(() => {
@@ -88,6 +90,13 @@ it('keeps a wake inside a teammate’s limit when their room turn started the ch
   await ranUnder('sess-teammate', TEAMMATE_LIMIT);
   await wakeCutShortChat({ sessionId: 'sess-teammate', cwd: '/projects/one' });
   expect(dispatchMessage.mock.calls[0]![0].permissionCeiling).toEqual(TEAMMATE_LIMIT);
+});
+
+it('starts a wake with the limit and the mark of a turn that read outside words', async () => {
+  setContinuationHoldDb(createTestDb());
+  await readUnderLimit('sess-read');
+  await wakeCutShortChat({ sessionId: 'sess-read', cwd: '/projects/one' });
+  expect(dispatchMessage.mock.calls[0]![0]).toMatchObject(LIMITED_AND_MARKED);
 });
 
 describe('one chat’s wake', () => {

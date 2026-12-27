@@ -23,6 +23,7 @@ import { CARRIED_OUTSIDER_LEVEL } from '@dorkos/shared/permission-semantics';
 import { DEV_LINKS_FILE } from '@dorkos/shared/marketplace-schemas';
 import { setUpScopedAuditTrail } from '../../../record/audit/__tests__/tool-use-harness.js';
 import { initConfigManager } from '../../../core/config-manager.js';
+import { holdTestTurnRules, testRunOpts } from '../../../../__tests__/setup/turn-rules-wiring.js';
 import { recordTurnLevels } from '../../../core/turn-power/turn-levels.js';
 import { resetLiveOutsiderTurns } from '../../../core/turn-power/live-outsider-turns.js';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
@@ -138,6 +139,8 @@ describe('a held Doe turn and the held-only folders', () => {
       emit: () => {},
     };
     const channel = new DoeApprovals(shellCheck);
+    const runId = testRunOpts().runId!;
+    holdTestTurnRules({ sessionId, runId, ...(ceiling ? { permissionCeiling: ceiling } : {}) });
     const decision = await channel.callback(
       mode,
       () => {},
@@ -152,7 +155,8 @@ describe('a held Doe turn and the held-only folders', () => {
         agentFolders: [home],
         agentHomes: [home, other],
       },
-      ceiling
+      ceiling,
+      runId
     )(tool(name), args, context);
     channel.close();
     return decision;

@@ -13,6 +13,7 @@
  * The app catalog is one too (`services/connectors/catalog/catalog-capability.ts`).
  */
 import { Hono, type Context } from 'hono';
+import { routePath } from 'hono/route';
 import { ZodError } from 'zod';
 import { ConnectionIdSchema } from '@dorkos/shared/connector-schemas';
 import {
@@ -38,7 +39,7 @@ import { ConnectorOperatorQueryError } from '../services/connectors/resources/op
 import type { CatalogLogoService } from '../services/connectors/resources/catalog-logos.js';
 import { resolveConnectReturnTo } from '../services/connectors/resources/connect-return-to.js';
 import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
-import { logError, logger } from '../lib/logger.js';
+import { logUnknownFailure } from '../services/connectors/unknown-failure.js';
 import { managedCloudErrorResponse } from './managed-cloud-error.js';
 import {
   AUTHENTICATION_FLOW_PROBLEM,
@@ -67,7 +68,8 @@ export interface ConnectorResourcesRouterDeps extends ConnectorOwnerBoundaryDeps
 
 /**
  * The answer for an error a resource route caught. Anything it does not know
- * is logged and answered with a generic 500, never thrown on.
+ * is answered with a generic 500, never thrown on, and logs only the route's
+ * pattern and the error's class.
  */
 function resourceErrorResponse(c: Context<ApiEnv>, error: unknown): Response {
   if (error instanceof ZodError) {
@@ -85,7 +87,7 @@ function resourceErrorResponse(c: Context<ApiEnv>, error: unknown): Response {
   }
   const managed = managedCloudErrorResponse(c, error);
   if (managed) return managed;
-  logger.error('[Connectors] Connection request failed', logError(error));
+  logUnknownFailure({ method: c.req.method, route: routePath(c) }, error);
   return problem(c, 'internal_error', {
     detail: 'DorkOS couldn’t finish that for this app. Try again.',
   });

@@ -96,13 +96,21 @@ describe('the boot registers the record writers’ ports', () => {
       'beatNoted',
       'carryLevel',
       'chatAgent',
+      'chatFolderAgent',
+      'chatKnown',
+      'clearedRead',
       'computerLaunch',
       'computerRelay',
       'configWrite',
       'fullAction',
+      'markRefused',
       'notice',
       'outsideText',
       'outsider',
+      'readByAny',
+      'readEnded',
+      'readers',
+      'renamed',
       'roomWords',
       'seatFailed',
       'toolCall',
@@ -122,13 +130,16 @@ describe('the boot registers the record writers’ ports', () => {
     expect(harness).toMatch(/\bwireRecordPorts\(db, /u);
   });
 
-  it('hands the own-folder watch the Activity log, once it is built', () => {
+  it('hands the own-folder watch and Full loads the Activity log, once it is built', () => {
     const step = fs.readFileSync(
       path.join(SRC, 'startup/steps/connector-events-approvals.ts'),
       'utf8'
     );
     expect(step).toMatch(
       /\bsetOwnFolderWriter\(\(line\) => saveFullAction\(activityService, line\)\);[^;]*\bnoteChangesSinceLastRun\(\)/u
+    );
+    expect(step).toMatch(
+      /\bsetFullLoadWriter\(\(line\) => saveFullAction\(activityService, line\)\)/u
     );
   });
 });
@@ -169,6 +180,32 @@ describe('whether a chat’s own session record names an agent (S-A)', () => {
     registerTestHomes(['/agents/demo']);
     storedIn(db, 'chat-demo-4', '/projects/plain');
     expect(chatAgentOf(db, 'chat-demo-4')).toBe('none');
+  });
+
+  it('gives the agent whose folder a chat runs in, by the directory’s name, and nobody else', () => {
+    const db = createTestDb();
+    registerTestHomes(['/agents/demo', '/agents/unlisted']);
+    const mesh = {
+      getByPath: (home: string) =>
+        home === '/agents/demo' ? { name: 'demo', displayName: 'Demo Day' } : undefined,
+    } as unknown as ReturnType<Parameters<typeof wireRecordPorts>[1]>;
+    try {
+      wireRecordPorts(db, () => mesh);
+    } catch {
+      // As above: only the ports matter here.
+    }
+    storedIn(db, 'chat-demo-6', '/agents/demo');
+    storedIn(db, 'chat-demo-7', '/agents/unlisted');
+    storedIn(db, 'chat-demo-8', '/projects/plain');
+    const read = recordPorts().chatFolderAgent!;
+    expect(read('chat-demo-6')).toEqual({
+      path: '/agents/demo',
+      name: 'demo',
+      displayName: 'Demo Day',
+    });
+    expect(read('chat-demo-7')).toEqual({ path: '/agents/unlisted' });
+    expect(read('chat-demo-8')).toBeUndefined();
+    expect(read('chat-nobody-knows')).toBeUndefined();
   });
 
   it('says unknown for a chat whose folder the resolver refuses (refused)', () => {

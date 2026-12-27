@@ -17,6 +17,7 @@ import { recordProjectInstall } from '../../../marketplace/lib/project-install-i
 import { normalizeTrustedSource } from '../../../marketplace/lib/trusted-source.js';
 import {
   inspectCopy,
+  proveOrigin,
   readTrustedInstalls,
   trustedOriginOf,
   type TrustedInstalls,
@@ -69,20 +70,20 @@ describe('ExtensionDiscovery', () => {
         // What the installer records: each carried folder's digest.
         installDigest: await digestOf(installRoot),
       });
+      if (source) await writeSidecar(installRoot, version, { sourceRepo: source });
       return { root, dir };
     }
 
-    /** A global plugin with its own install sidecar. */
-    async function globalPlugin(
+    /** Write the install metadata the installer leaves in `installRoot`. */
+    async function writeSidecar(
+      installRoot: string,
       version: string,
-      sidecar: Record<string, unknown>,
-      plugin = 'flow'
-    ): Promise<string> {
-      const dir = await carried(path.join(dorkHome, 'plugins'), version, { plugin });
+      fields: Record<string, unknown>
+    ): Promise<void> {
       await fs.writeFile(
-        path.join(dorkHome, 'plugins', plugin, '.dork', 'install-metadata.json'),
+        path.join(installRoot, '.dork', 'install-metadata.json'),
         JSON.stringify({
-          name: plugin,
+          name: path.basename(installRoot),
           version,
           type: 'plugin',
           installedAt: '2026-09-29T00:00:00.000Z',
@@ -92,9 +93,19 @@ describe('ExtensionDiscovery', () => {
             subpath: '',
             ref: 'HEAD',
           },
-          ...sidecar,
+          ...fields,
         })
       );
+    }
+
+    /** A global plugin with its own install sidecar. */
+    async function globalPlugin(
+      version: string,
+      sidecar: Record<string, unknown>,
+      plugin = 'flow'
+    ): Promise<string> {
+      const dir = await carried(path.join(dorkHome, 'plugins'), version, { plugin });
+      await writeSidecar(path.join(dorkHome, 'plugins', plugin), version, sidecar);
       return dir;
     }
 
@@ -159,6 +170,61 @@ describe('ExtensionDiscovery', () => {
         expect(trustedOriginOf(recordedCopy, none, await inspectCopy(recordedCopy))).toBeNull();
       });
 
+      const REPO = `https://github.com/${SOURCE}`;
+      it.each([
+        ['the same source and commit', { sourceRepo: REPO, commitSha: 'a'.repeat(40) }, SOURCE],
+        ['another repo', { sourceRepo: `${REPO}-2`, commitSha: 'a'.repeat(40) }, undefined],
+        [
+          'a pull request ref',
+          {
+            sourceRepo: REPO,
+            commitSha: 'a'.repeat(40),
+            sourceKey: { cloneUrl: REPO, subpath: '', ref: 'refs/pull/1/head' },
+          },
+          undefined,
+        ],
+        ['another commit', { sourceRepo: REPO, commitSha: 'b'.repeat(40) }, undefined],
+        ['no commit', { sourceRepo: REPO }, undefined],
+        [
+          'a malformed address',
+          { sourceRepo: `https://github.com/${SOURCE}?x`, commitSha: 'a'.repeat(40) },
+          undefined,
+        ],
+        ['nothing, because the file is missing', null, undefined],
+        [
+          'nothing, because the file is incomplete',
+          { name: undefined, sourceRepo: REPO, commitSha: 'a'.repeat(40) },
+          undefined,
+        ],
+      ])('reads a saved record against install metadata naming %s', async (_what, fields, want) => {
+        const installRoot = path.join(tmpDir, 'saved', '.dork', 'plugins', 'flow');
+        await carried(path.dirname(installRoot), '1.0.0');
+        await recordProjectInstall(dorkHome, {
+          projectPath: path.join(tmpDir, 'saved'),
+          installRoot,
+          name: 'flow',
+          source: SOURCE,
+          commitSha: 'a'.repeat(40),
+          installDigest: await digestOf(installRoot),
+        });
+        if (fields) await writeSidecar(installRoot, '1.0.0', fields);
+
+        const [install] = (await readTrustedInstalls(dorkHome)).project;
+        expect(install?.source).toBe(want);
+      });
+
+      it('still reports a changed folder when its install metadata changed too', async () => {
+        const { root, dir } = await installedProject('pulled', '1.0.0');
+        const installRoot = path.join(root, '.dork', 'plugins', 'flow');
+        await fs.writeFile(path.join(installRoot, 'new.js'), 'export {};\n');
+        await writeSidecar(installRoot, '1.1.0', { sourceRepo: `${REPO}-2` });
+        const copy = { path: dir, scope: 'local' as const, sourcePlugin: 'flow' };
+
+        expect(
+          proveOrigin(copy, await readTrustedInstalls(dorkHome), await inspectCopy(copy))
+        ).toMatchObject({ origin: null, problem: 'changed' });
+      });
+
       it('gives an unrecorded project copy none, whatever its own sidecar claims', async () => {
         const root = path.join(tmpDir, 'cloned');
         const dir = await carried(path.join(root, '.dork', 'plugins'), '9.9.9');
@@ -180,7 +246,9 @@ describe('ExtensionDiscovery', () => {
       });
 
       it('gives a record written before sources were recorded none (no backfill)', async () => {
-        const { dir } = await installedProject('old', '1.0.0', null);
+        const { root, dir } = await installedProject('old', '1.0.0', null);
+        const installRoot = path.join(root, '.dork', 'plugins', 'flow');
+        await writeSidecar(installRoot, '1.0.0', { sourceRepo: REPO });
         const copy = { path: dir, scope: 'local' as const, sourcePlugin: 'flow' };
 
         expect(

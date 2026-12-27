@@ -156,10 +156,10 @@ export function homeForShortFolders(): string {
 }
 
 /**
- * How many dangling-symlink hops {@link resolveThroughExistingAncestor} will
- * follow before refusing the path outright.
+ * How many times {@link resolveThroughExistingAncestor} starts again, for a
+ * dangling link or a `..` after a missing part, before refusing the path outright.
  *
- * Only a chain of links whose targets do NOT exist gets here. Such a chain
+ * A chain of links whose targets do NOT exist is what runs it out. Such a chain
  * never resolves, so `fs.realpath` reports ENOENT rather than ELOOP no matter
  * how long it is — the kernel's own loop limit is never reached, and this is
  * the only limit standing.
@@ -182,6 +182,9 @@ function joinRaw(base: string, ...segments: string[]): string {
   }
   return joined;
 }
+
+/** Whether a path has nothing at it: a part is missing, or a part that isn't a folder has more below it. */
+const isMissing = (code?: string): boolean => code === 'ENOENT' || code === 'ENOTDIR';
 
 /**
  * The link target if `candidate` is a symlink, or `null` if it is anything else
@@ -213,9 +216,8 @@ async function readlinkOrNull(candidate: string): Promise<string | null> {
  *
  * So: climb until an ancestor resolves, canonicalize THAT, and re-append the
  * missing tail. Every symlink on the existing part is followed, because those
- * are the components a write would actually traverse, and the tail is joined
- * onto a canonical directory — where collapsing `..` as text is finally correct,
- * there being no symlinks left in it to collapse across.
+ * are the components a write would actually traverse. A tail with a `..` in it is
+ * collapsed onto that canonical directory and the result is resolved again.
  *
  * Which is why the climb itself never calls `path.resolve`. Collapsing `..`
  * lexically up front would relocate the path BEFORE any symlink on it were
@@ -230,10 +232,10 @@ async function readlinkOrNull(candidate: string): Promise<string | null> {
  * would still be judged by its name.
  *
  * @param input - Absolute or relative path whose leaf does not exist
- * @param hops - Dangling-symlink hops already taken (budget guard)
+ * @param hops - Times the walk has started again already (budget guard)
  * @returns The deepest existing ancestor, canonicalized, with the missing tail re-appended
  * @throws BoundaryError on EACCES (`PERMISSION_DENIED`) while climbing, or when the
- *   dangling-symlink budget runs out (`OUTSIDE_BOUNDARY`)
+ *   budget runs out (`OUTSIDE_BOUNDARY`)
  */
 async function resolveThroughExistingAncestor(input: string, hops = 0): Promise<string> {
   // Made absolute by concatenation, not `path.resolve` — see the note above.
@@ -255,7 +257,7 @@ async function resolveThroughExistingAncestor(input: string, hops = 0): Promise<
       real = await fs.realpath(ancestor);
     } catch (err: unknown) {
       const code = (err as NodeJS.ErrnoException).code;
-      if (code === 'ENOENT') continue;
+      if (isMissing(code)) continue;
       if (code === 'EACCES') {
         throw new BoundaryError('Permission denied', 'PERMISSION_DENIED');
       }
@@ -266,20 +268,19 @@ async function resolveThroughExistingAncestor(input: string, hops = 0): Promise<
     // absent, or it is a symlink whose target is.
     const [head, ...rest] = missingTail;
     const linkTarget = await readlinkOrNull(path.join(real, head));
-    if (linkTarget === null) return path.join(real, ...missingTail);
+    // A `..` in the tail can lead back to parts that exist, so that path goes again.
+    const joined = path.join(real, ...missingTail);
+    if (linkTarget === null && !missingTail.includes('..')) return joined;
+    const target =
+      linkTarget && !path.isAbsolute(linkTarget) ? joinRaw(real, linkTarget) : linkTarget;
 
-    // Out of budget with a symlink still unfollowed. REFUSE rather than answer:
-    // returning what the walk had reached would name a location one link short
-    // of the link it gave up on, which is a write target on the far side of
-    // whatever that link points at. An unfinished resolution is not an answer.
+    // Out of budget: REFUSE rather than answer. Whatever the walk had reached
+    // may be one link short of where the path leads.
     if (hops >= MAX_DANGLING_SYMLINK_HOPS) {
       throw new BoundaryError('Access denied: path outside directory boundary', 'OUTSIDE_BOUNDARY');
     }
 
-    return resolveThroughExistingAncestor(
-      joinRaw(path.resolve(real, linkTarget), ...rest),
-      hops + 1
-    );
+    return resolveThroughExistingAncestor(target ? joinRaw(target, ...rest) : joined, hops + 1);
   }
 }
 
@@ -319,7 +320,7 @@ export async function resolveCanonicalPath(userPath: string): Promise<string> {
     return await fs.realpath(expanded);
   } catch (err: unknown) {
     const code = (err as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT') {
+    if (isMissing(code)) {
       return resolveThroughExistingAncestor(expanded);
     }
     if (code === 'EACCES') {

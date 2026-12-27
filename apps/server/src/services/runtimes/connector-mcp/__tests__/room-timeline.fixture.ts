@@ -37,7 +37,7 @@ import { peekProjector } from '../../../session/session-state-projector.js';
 import { resetMessageDispatcher } from '../../../session/message-dispatcher.js';
 import { setRunAgentResolver } from '../../../session/turn-port/index.js';
 import type { ConnectorRuntimeTools } from '../../connector-tools.js';
-import { resolveToolVisibilityFor } from '../../shared/permission-tool-filter.js';
+import { resolveToolVisibilityFor } from '../../../core/capabilities/catalog/tool-visibility.js';
 import { resolveTurnRuntimeType } from '../../shared/resolve-agent-runtime-type.js';
 import { agentRuntimeCallerFacts } from '../agent-runtime-server.js';
 import { startConnectorRuntimeMcpListener } from '../listener.js';

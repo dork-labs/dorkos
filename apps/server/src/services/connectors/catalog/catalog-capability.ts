@@ -64,7 +64,7 @@ const listCatalogCapability = defineCapability({
         signal: context.signal ?? new AbortController().signal,
       });
     } catch (error) {
-      return connectionRefusal(deps, error);
+      return connectionRefusal(deps, 'connectors.list_catalog', error);
     }
   },
 });

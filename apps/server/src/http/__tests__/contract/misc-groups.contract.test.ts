@@ -44,6 +44,7 @@ import {
   stepUpAt,
   confirmSetupAt,
 } from './harness.js';
+import { raiseEveryKeyToFull } from '../program-keys.js';
 import { problemBody } from '@dorkos/http-kit';
 
 /** Nothing reaches the site: feedback history reads a closed local port. */
@@ -1543,6 +1544,7 @@ describe('contract: the same groups with login on', () => {
       OWNER.password
     );
     apiKey = { authorization: `Bearer ${created.json.key as string}` };
+    raiseEveryKeyToFull(server.dorkHome);
   }, BOOT_HOOK_TIMEOUT_MS);
   afterAll(async () => {
     await server?.close();
@@ -1603,11 +1605,8 @@ describe('contract: the same groups with login on', () => {
   });
 
   it('lets an API key read, but not change a protected setting', async () => {
-    await check(server, {
-      path: '/api/config',
-      headers: apiKey,
-      expect: { status: 200, schema: LOCAL_CALLER },
-    });
+    const read = { status: 200, schema: LOCAL_CALLER };
+    await check(server, { path: '/api/config', headers: apiKey, expect: read });
     await check(server, {
       method: 'PATCH',
       path: '/api/config',

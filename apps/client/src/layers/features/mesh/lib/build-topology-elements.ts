@@ -173,6 +173,7 @@ export function buildTopologyElements(
           color: typedAgent.color ?? null,
           avatarColor: visual.color,
           emoji: visual.emoji,
+          nickname: visual.nickname,
           projectPath: typedAgent.projectPath ?? '',
           onViewProfile: (id: string) =>
             callbacks.onViewProfile?.(id, typedAgent.projectPath ?? ''),

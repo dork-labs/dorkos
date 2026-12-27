@@ -16,6 +16,7 @@
  * @module startup/agent-tool-reach/in-session-tools
  */
 import type { HomeResolution } from '@dorkos/shared/agent-facts';
+import type { ToolNameTest } from '../../services/runtimes/shared/policy/turn-tools-held.js';
 import { logger } from '../../lib/logger.js';
 import type { PageCaller } from '../../lib/paging/caller-reader-key.js';
 import type { AgentToolDeps } from '../../services/core/agent-tool-kit/agent-tool-kit.js';
@@ -202,7 +203,7 @@ export interface InSessionLaunchDecisions {
   /** Whose identity the session carries (DOR-2091). Defaults to the anchor of `session.cwd`. */
   readonly identity?: HomeResolution;
   /** Tools this agent is not shown because they are Blocked. Defaults to none. */
-  readonly hiddenToolNames?: ReadonlySet<string>;
+  readonly hiddenToolNames?: ToolNameTest;
   /**
    * Whether to list the connection tools (DOR-2685). Defaults to whether the
    * session holds a turn's connector context.
@@ -229,7 +230,7 @@ export function inSessionLaunchOf(
     ...(sessionId !== undefined ? { sessionId } : {}),
     // The agent a room worktree belongs to, not the worktree (DOR-2091).
     identity: decided.identity ?? resolveAgentHome(session?.cwd),
-    hiddenToolNames: decided.hiddenToolNames ?? new Set(),
+    hiddenToolNames: decided.hiddenToolNames ?? new Set<string>(),
     // From facts that hold for the whole session, so a staged warm-up and the
     // turn after it list the same tools (DOR-2685).
     connectorTools: decided.connectorTools ?? session?.connectorTurn !== undefined,
@@ -262,7 +263,7 @@ export function composeDorkOsToolServer(
   sessionId?: string,
   marketplaceDeps?: MarketplaceMcpDeps,
   registry?: CapabilityRegistry | null,
-  hiddenToolNames: ReadonlySet<string> = new Set(),
+  hiddenToolNames: ToolNameTest = new Set<string>(),
   launchIdentity?: HomeResolution,
   connectorTools?: boolean
 ) {

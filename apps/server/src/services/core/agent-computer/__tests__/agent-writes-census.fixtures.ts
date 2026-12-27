@@ -198,6 +198,12 @@ const TURN_USAGE_REFUSED: RefusedGroup = [
   ['DELETE /api/runs/turn-usage'],
 ];
 
+/** Sending to an agent directly and stopping its run (DOR-5319): the space side's, the home's. */
+const DIRECT_SENDS_REFUSED: RefusedGroup = [
+  'a direct send is accepted by the space side, which an agent computer is not; its agents use chat_send',
+  ['POST /api/messages', 'POST /api/runs/:runId/halt'],
+];
+
 /** Published pages (DOR-4841, PS5): the home's, never an agent computer's. */
 const PAGES_REFUSED: RefusedGroup = [
   'published pages are the home’s: it holds the DorkOS Publish key and the page records',
@@ -293,6 +299,7 @@ export const MOVED_REFUSED: readonly RefusedGroup[] = [
   PREPARED_CHAT_CONTROLS_REFUSED,
   TELEMETRY_DESTINATIONS_REFUSED,
   TURN_USAGE_REFUSED,
+  DIRECT_SENDS_REFUSED,
   PAGES_REFUSED,
   PUBLISHING_KEY_REFUSED,
   MEMORY_TIDY_REFUSED,

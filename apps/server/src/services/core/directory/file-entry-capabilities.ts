@@ -37,7 +37,13 @@ import { resolveWithinCwd } from '../../../lib/file-route-guards.js';
 import { logger } from '../../../lib/logger.js';
 import { revealInFileManager } from '../../../lib/reveal-in-file-manager.js';
 import { CapabilityToolError, defineCapability } from '../capabilities/capability-definition.js';
-import { errnoOf, FILE_SENTENCES as S, fileRefusal, pathCheckRefusal } from './file-refusals.js';
+import {
+  errnoOf,
+  FILE_SENTENCES as S,
+  fileRefusal,
+  pathCheckRefusal,
+  throughFileRefusal,
+} from './file-refusals.js';
 import { FILE_WRITE_AREA_NOTE } from './file-deps.js';
 
 /** Both ends of a move, confined to `cwd`. */
@@ -99,6 +105,8 @@ export const filesCreateCapability = defineCapability({
       }
     } catch (err) {
       if (errnoOf(err) === 'EACCES') throw fileRefusal('FILE_CHANGE_NOT_ALLOWED', S.notAllowed);
+      const blocked = throughFileRefusal(err);
+      if (blocked) throw blocked;
       logger.error('[files] create failed', { err, resolved });
       throw fileRefusal('FILE_ACTION_FAILED', S.createFailed);
     }
@@ -154,6 +162,8 @@ export const filesDeleteCapability = defineCapability({
       if (code === 'ENOENT') throw fileRefusal('FILE_GONE', S.gone);
       if (code === 'ENOTEMPTY') throw fileRefusal('FILE_FOLDER_NOT_EMPTY', S.folderNotEmpty);
       if (code === 'EACCES') throw fileRefusal('FILE_CHANGE_NOT_ALLOWED', S.notAllowed);
+      const blocked = throughFileRefusal(err);
+      if (blocked) throw blocked;
       logger.error('[files] delete failed', { err, resolved });
       throw fileRefusal('FILE_ACTION_FAILED', S.deleteFailed);
     }
@@ -195,6 +205,8 @@ export const filesRenameCapability = defineCapability({
       await fs.rename(fromResolved, toResolved);
     } catch (err) {
       if (errnoOf(err) === 'EACCES') throw fileRefusal('FILE_CHANGE_NOT_ALLOWED', S.notAllowed);
+      const blocked = throughFileRefusal(err);
+      if (blocked) throw blocked;
       logger.error('[files] rename failed', { err, fromResolved, toResolved });
       throw fileRefusal('FILE_ACTION_FAILED', S.moveFailed);
     }
@@ -258,6 +270,8 @@ export const filesCopyCapability = defineCapability({
       // The destination was free before and we wrote to it, so removing a partial copy is safe.
       await fs.rm(toResolved, { recursive: true, force: true }).catch(() => {});
       if (code === 'EACCES') throw fileRefusal('FILE_CHANGE_NOT_ALLOWED', S.notAllowed);
+      const blocked = throughFileRefusal(err);
+      if (blocked) throw blocked;
       logger.error('[files] copy failed', { err, fromResolved, toResolved });
       throw fileRefusal('FILE_ACTION_FAILED', S.copyFailed);
     }

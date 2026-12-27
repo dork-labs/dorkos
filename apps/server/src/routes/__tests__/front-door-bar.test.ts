@@ -33,7 +33,7 @@ import {
   thisComputerPassed,
 } from '../../services/core/capabilities/context/owner-authority.js';
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
-import { createRemoteAccessDomain } from '../../services/core/remote/reads/remote-access-report-capability.js';
+import { createRemoteAccessDomains } from '../../services/core/remote/reads/remote-access-report-capability.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 
@@ -61,7 +61,7 @@ const coordinator = {
   selectMode: vi.fn(async () => ({ ok: true as const })),
   close: vi.fn(),
 };
-const domain = createRemoteAccessDomain(
+const [domain] = createRemoteAccessDomains(
   coordinator.report,
   async () => coordinator,
   () => ({ canExpose: () => true, stopOwnTunnel: async () => undefined })

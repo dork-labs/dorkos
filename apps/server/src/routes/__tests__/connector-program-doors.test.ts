@@ -223,10 +223,9 @@ describe('a program’s own reads', () => {
         });
         expect(JSON.stringify(res.body)).not.toContain('marker-private-words');
       }
-      expect(error).toHaveBeenCalledWith('[Capabilities] A capability failed unexpectedly', {
-        capabilityId: id,
+      expect(error).toHaveBeenCalledWith('[Connectors] Connection request failed', {
+        id,
         error: 'TypeError',
-        code: 'UNEXPECTED_FAILURE',
       });
       expect(JSON.stringify(error.mock.calls)).not.toContain('marker-private-words');
       error.mockRestore();
