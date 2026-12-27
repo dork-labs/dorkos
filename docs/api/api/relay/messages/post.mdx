@@ -33,7 +33,10 @@ _openapi:
           folder: a verified agent that Mesh lists gets a chat in its own home,
           run as that agent, and a place that route refuses is refused with its
           answer (`protected_folder`, `desk_not_own`). Reserved server senders,
-          destinations, and reply addresses are refused.
+          destinations, and reply addresses are refused. Only the person and a
+          verified agent may name a chat outside DorkOS (`relay.human.*`, except
+          the app's own `relay.human.console`) as `replyTo`; any other caller,
+          an API key at any level included, is refused with `person_only`.
 
 
           With login off, no app credential is required. The Host allowlist

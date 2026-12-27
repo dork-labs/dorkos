@@ -48,6 +48,9 @@ import {
   installRemoteRunRules,
   type RemoteRunInputs,
 } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
+import { resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
+import { toolsHeldInAMarkedTurn } from '../../services/core/capabilities/catalog/tool-visibility.js';
+import { withBoundNow } from '../../services/core/turn-power/carry-on-ceiling.js';
 import { hasMarks, marksForTurn } from '../../services/core/turn-power/turn-marks.js';
 import { buildTurnRules } from '../../services/core/turn-power/turn-rules/builder.js';
 import { chatFactsOf, sessionAgentNow } from '../../services/core/agent-identity/session-agent.js';
@@ -63,12 +66,14 @@ import { stopRemoteRun } from '../../services/runs/remote-runs/remote-run-face.j
 import { createRunRulesVersion } from '../../services/runs/rules-version/run-rules-version.js';
 import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
 import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
+import { everyIdOf } from '../../services/session/resolution/session-key-registry.js';
 import { sessionAgentFacts } from '../../services/session/turn-port/agent-facts.js';
 import { getComputerTurnPort } from '../../services/session/turn-port/index.js';
 import { turnTrustOf } from '../../services/session/turn-port/intents/command-intent-launch.js';
 import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
+import { turnToolList } from '../runtimes/turn-tool-list.js';
 import { localExtensionSource } from './extension-starts.js';
 import { composeRemoteRunControls, recordUnusedAnswer } from './remote-run-controls.js';
 import { composeRemotePauses } from './remote-pauses.js';
@@ -226,6 +231,19 @@ export function remoteRunInputsOf(request: TurnStartRequest, computerId: string)
 }
 
 /**
+ * A start as this home sends it: a turn that carries its chat on takes the chat's bound as it is
+ * now, here, where the chat's record is. The other computer has none to read, so `continues`
+ * never crosses.
+ *
+ * @param request - The start.
+ * @internal Exported for testing.
+ */
+export function boundAtHome(request: TurnStartRequest): TurnStartRequest {
+  const { continues: _read, ...sent } = withBoundNow(request.sessionId, request);
+  return sent as TurnStartRequest;
+}
+
+/**
  * A remote start's prompt blocks, built when it is sent: the agent's home and
  * manifest as the home's facts port reads them now, so a manifest that turns
  * memory off (`conventions.memory: false`) sends none, as a Mac's turn renders
@@ -272,10 +290,19 @@ function isLiveRun(runId: string): boolean {
 function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept: RemoteRunRules } {
   let home: HomeRules | null = null;
   const kept = new RemoteRunRules({
-    build: (input) => buildTurnRules(input),
+    build: (input) =>
+      buildTurnRules({
+        ...input,
+        chatIds: everyIdOf(input.sessionId),
+        heldTools: toolsHeldInAMarkedTurn(),
+      }),
     rules: () => home!,
     channel: liveChannel,
     levelOf: (_runId, inputs) => homeLevelOf(levels, inputs),
+    toolsOf: async (inputs) => {
+      const home = levels.agentPath(inputs.agentId);
+      return home ? turnToolList(resolveAgentHome(home), inputs.sessionId) : undefined;
+    },
     // A pause rides each live run's copy as `paused: true` (W19).
     paused: (agentId) => agentPause()?.isPaused(agentId) !== undefined,
   });
@@ -378,7 +405,8 @@ function remoteHandOver(
       if (face?.kind !== 'remote') throw new Error('This computer has no remote face.');
       return face.face;
     },
-    startOf: (run, request, computerId) => {
+    startOf: (run, asked, computerId) => {
+      const request = boundAtHome(asked);
       const agentId = request.agentId!;
       const facts = sessionAgentFacts();
       rules.kept.keep(run.id, remoteRunInputsOf(request, computerId));

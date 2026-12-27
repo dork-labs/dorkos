@@ -7,6 +7,7 @@
  *
  * @vitest-environment node
  */
+import { wireTestMarks } from '../../../../core/record-producer/__tests__/wire-test-marks.js';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -43,6 +44,7 @@ import {
 /** The instruction file Claude Code reads from a working folder on its own. */
 const INSTRUCTIONS = ['CLAUDE', 'md'].join('.');
 
+wireTestMarks(ANA.agentPath);
 let dir: string;
 beforeEach(() => {
   setUp();

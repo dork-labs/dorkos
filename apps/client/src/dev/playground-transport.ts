@@ -311,6 +311,13 @@ export function createPlaygroundTransport(): Transport {
           seated: true,
         });
       }
+      // "Ask less next time" on a card reads how to take its change back off the save's answer.
+      if (prop === 'addTrustedSource') {
+        return async () => ({ trustedSources: [], eventId: 'sample-event' });
+      }
+      if (prop === 'setAgentOutsideText') {
+        return async () => ({ changes: [{ before: 'ask', after: 'off' }] });
+      }
       // The work graph's reads are pages, which `null` is not: the chat
       // header's pull request chip reads `items` off every page it is handed.
       if (prop === 'getChatTree') return async (chatId: string) => playgroundChatTree(chatId);

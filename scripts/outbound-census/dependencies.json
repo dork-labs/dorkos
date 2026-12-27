@@ -94,6 +94,7 @@
     "ansi-to-react",
     "better-sqlite3",
     "blintz",
+    "blockbuddies",
     "body-parser",
     "busboy",
     "canvas-confetti",

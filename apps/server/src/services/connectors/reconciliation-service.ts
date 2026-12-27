@@ -77,6 +77,7 @@ import {
 import type { ConnectorOwnerAuthority } from '../core/connections-lease/index.js';
 import type { ConnectorRegistry } from './registry.js';
 import type { ManagedAuthoritySyncService } from './resources/managed-authority-sync-service.js';
+import { errorClass } from './unknown-failure.js';
 
 const DEFAULT_PAGE_SIZE = 100;
 const DEFAULT_MAX_PAGES = 20;
@@ -613,9 +614,7 @@ export class ConnectorReconciliationService {
     followed: { commandIds: string[]; everyAgentChange?: EveryAgentChange },
     signal: AbortSignal
   ): Promise<void> {
-    if (followed.everyAgentChange) {
-      await this.record(followed.everyAgentChange, LEVEL_FOLLOWER);
-    }
+    if (followed.everyAgentChange) await this.record(followed.everyAgentChange, LEVEL_FOLLOWER);
     for (const commandId of followed.commandIds) {
       // The change is staged and retried from the outbox; a slow or failed
       // delivery must not keep the owner from seeing who can use the account.
@@ -624,7 +623,7 @@ export class ConnectorReconciliationService {
       } catch (error) {
         logger.warn('[Connectors] Could not deliver a level change yet', {
           commandId,
-          err: String(error),
+          error: errorClass(error),
         });
       }
     }

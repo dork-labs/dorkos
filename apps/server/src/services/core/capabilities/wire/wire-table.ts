@@ -59,9 +59,10 @@ import { HELD_IN_A_MARKED_TURN } from '../marked-turn-holds.js';
 
 /**
  * Bucket 1: run at the agent's level, as on a Mac. A schedule, a page, the
- * sidebar, a package it writes and its own seat are the agent's work, decided
- * by the same rules wherever the agent runs; the two requests only ask a
- * person. Pausing and resuming an agent never ask, so they are never in bucket 2.
+ * sidebar, a package it writes, its own seat, and sending to another agent or
+ * taking back that run (DOR-5319) are the agent's work, decided by the same
+ * rules wherever the agent runs; the two requests only ask a person. Pausing
+ * and resuming an agent never ask, so they are never in bucket 2.
  *
  * @internal Exported for testing.
  */
@@ -69,6 +70,8 @@ export const WIRE_BUCKET_1: ReadonlySet<string> = new Set([
   'tasks_create',
   'tasks_update',
   'tasks_delete',
+  'agent.send',
+  'runs.halt',
   'permissions.request_access',
   'connectors.request_connection',
   'agent.pause',
@@ -145,6 +148,21 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'relay.ignore_unclaimed_chat',
   'relay.block_unclaimed_chat',
   'relay.leave_unclaimed_chat',
+  'local-browser.create_profile',
+  'local-browser.forget_sign_ins',
+  'local-browser.delete_profile',
+  'local-browser.open_window',
+  'local-browser.select_tab',
+  'local-browser.navigate',
+  'local-browser.take_over',
+  'local-browser.step_history',
+  'local-browser.pause',
+  'local-browser.resume',
+  'local-browser.open_sign_in_window',
+  'local-browser.finish_sign_in',
+  'local-browser.hand_back',
+  'local-browser.stop_handoff',
+  'local-browser.disconnect',
   'relay.test_connection',
   'relay.add_connection',
   'relay.save_connection',

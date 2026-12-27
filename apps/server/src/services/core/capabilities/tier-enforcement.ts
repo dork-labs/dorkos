@@ -67,10 +67,10 @@
  *
  * Revocation means "this agent no longer acts as itself". Every permission area
  * resolves Blocked for a turned-off identity (`permission-enforcement.ts`), and a
- * REVOKED one is also refused every `act` and `destructive` action that has no
- * area, not approvable: it keeps reading, which every caller may, and nothing
- * more. An expired token keeps the tier behaviour of an action with no area, as
- * it did before (it is a session that ran long, not an off switch).
+ * REVOKED one is also refused every `act` and `destructive` action, not
+ * approvable: it keeps reading, which every caller may, and nothing more. An
+ * expired token keeps the tier behaviour of an action with no area (it is a
+ * session that ran long, not an off switch).
 
  * ## Permissions decide whether a call asks (spec `agent-permissions` D6)
  *
@@ -122,8 +122,8 @@ import {
   turnReadOutsideWords,
 } from '../turn-power/mark-record/card-reason.js';
 import { withOutsideWordsNote } from '../approvals/notes/outside-words.js';
-import { cardNotesOutsideWords } from './marked-turn-holds.js';
-import { blockedLimitMessage } from './blocked-limit-message.js';
+import { cardNotesOutsideWords, markGateOf } from './marked-turn-holds.js';
+import { BLOCKED_LIMIT_REASON, blockedLimitMessage } from './blocked-limit-message.js';
 import {
   blockedPermissionMessage,
   callRaisesPermissions,
@@ -161,11 +161,12 @@ import {
 } from './approval-wording.js';
 import type { SpendAsk } from './spend-permission.js';
 import {
+  askerOf,
   describeGatedAttempt,
   detailFor,
-  requesterLabel,
 } from './approval-card/gated-attempt-sentence.js';
 import { approvalBindingInput, gateViewOf } from './declarations/gate-action.js';
+import type { BoundCaller } from './context/bound-caller.js';
 
 export { describeGatedAttempt };
 
@@ -568,6 +569,8 @@ export interface TierEnforcementRequest {
    * folder, so a yes for one agent does not fit a call that reaches another.
    */
   subjectBinding?: SubjectBinding;
+  /** Who the approval is bound to, for a capability with `approvalBindsCaller`. */
+  boundCaller?: BoundCaller;
   /**
    * What a connected-app action would do — its app, account, action and
    * arguments in words (DOR-2504). Built by the connector preflight from the
@@ -659,13 +662,6 @@ export function resetCapabilityTierGate(): void {
   gate = undefined;
 }
 
-/** The refusal reason each rate limit maps to. */
-const BLOCKED_LIMIT_REASON: Record<BlockedRequestLimit['limit'], TierDeniedReason> = {
-  pending: 'request_pending',
-  recently_denied: 'recently_denied',
-  hourly_limit: 'request_limit',
-};
-
 /** Report a gated attempt to the audit hook without ever failing the call. */
 function audit(attempt: TierEnforcementAttempt): void {
   try {
@@ -720,6 +716,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     blockedRequest,
     subject,
     subjectBinding,
+    boundCaller,
     serviceAction,
     origin,
     requestingSession,
@@ -767,11 +764,10 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
   // card like anything else it asked for.
   if (tier === 'observe' && !blockedAsk) return { outcome: 'allowed' };
 
-  // A revoked identity reaches nothing above reading. Its permission areas are
-  // already Blocked (the permission resolved above says so); this covers the
-  // actions with no area, which no permission governs. Not approvable: a person
-  // gives the agent its access back, nobody approves past a revocation.
-  if (permission === null && identity?.inactive === 'revoked') {
+  // A revoked identity reaches nothing above reading, whatever the permission
+  // says. Not approvable: a person gives the agent its access back, nobody
+  // approves past a revocation.
+  if (identity?.inactive === 'revoked') {
     const payload = denied(action, 'permission_blocked', REVOKED_ACCESS_MESSAGE, {
       approvable: false,
     });
@@ -832,7 +828,9 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       capabilityId: action.id,
       // A described change is part of what is approved: the same input against
       // different state is a different change, and must not spend this token.
-      inputHash: hashApprovalInput(approvalBindingInput(action, input, change, subjectBinding)),
+      inputHash: hashApprovalInput(
+        approvalBindingInput(action, input, change, subjectBinding, boundCaller?.key)
+      ),
       ...(connectorAuthority ? { authorityBindingDigest: connectorAuthority.digest } : {}),
     };
   } catch (err) {
@@ -847,7 +845,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     );
   }
 
-  const requestedBy = requesterLabel(identity);
+  const { who, requestedBy } = askerOf(identity, boundCaller);
 
   /**
    * Audit a destructive attempt the approval store itself could not process.
@@ -924,7 +922,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       ticket = gate!.approvals.request({
         ...binding,
         summary: withOutsideWordsNote(
-          describeGatedAttempt(action, input, identity, subject, serviceAction, markTurn.sessionId),
+          describeGatedAttempt(action, input, who, subject, serviceAction, markTurn.sessionId),
           cardNotesOutsideWords(action.id) &&
             turnReadOutsideWords(requestingSession?.sessionId, identity?.agentPath)
         ),
@@ -949,7 +947,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
         ...(callRaisesPermissions(action, input) ? { raisesPermissions: true } : {}),
         // Why it asks, for a card the mark raised (spec `fewer-asks` §8.4). A connector call that
         // came with its principal alone names its chat there.
-        ...(markCaused ? { markReason: markReasonOf(markTurn, permission?.teamWriteWhy) } : {}),
+        ...(markCaused ? { markReason: markReasonOf(markTurn, markGateOf(request)) } : {}),
         // Where to tell the answer, when the surface had a session at all. Not
         // read by any decision here — see the field's own docblock.
         ...(requestingSession ? { requestingSession } : {}),

@@ -27,6 +27,7 @@ import {
   readCompanyCertificatesPath,
 } from './extra-ca-certs';
 import { exitWhenOrphaned } from './orphan-watchdog';
+import { applyLoginShellEnv, type LoginShellEnvMessage } from './shared/login-shell-env';
 import { takeSharingCardKey } from './server-card-key';
 import { installBootHook, waitForServer } from './server-readiness';
 
@@ -117,6 +118,13 @@ async function main() {
   // Listen for shutdown signal from main process
   let shutdownRequested = false;
   onParentMessage((msg) => {
+    // The login shell answered after this server started. Messages wait for
+    // this listener, so one sent while booting is not lost.
+    if (isMessage(msg, 'login-shell-env')) {
+      // eslint-disable-next-line no-restricted-syntax -- agents inherit this environment, so this is where a late PATH has to land
+      applyLoginShellEnv(msg as LoginShellEnvMessage, process.env);
+      return;
+    }
     // The window signs in by itself (F3): the server's mint lives in this
     // process, under a global it sets only when the desktop app runs it.
     if (isMessage(msg, 'mint-sign-in-code')) {

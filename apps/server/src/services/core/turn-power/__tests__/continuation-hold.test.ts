@@ -7,12 +7,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { sessionMetadata } from '@dorkos/db';
 import {
-  ceilingForContinuation,
   chatRanBefore,
   lastTurnHeld,
   noteTurnHold,
   setContinuationHoldDb,
 } from '../continuation-hold.js';
+import { ceilingForContinuation } from '../carry-on-ceiling.js';
 
 afterEach(() => setContinuationHoldDb(undefined));
 

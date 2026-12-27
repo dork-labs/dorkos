@@ -87,9 +87,21 @@ export function resolveAgentIdForPath(cwd: string | undefined): string | undefin
  * @param agentId - The agent's Mesh id.
  */
 export function resolveAgentNameForId(agentId: string): string | undefined {
+  const agent = resolveAgentNamesForId(agentId);
+  return agent && (agent.displayName ?? agent.name);
+}
+
+/**
+ * Both names of the registered agent with this id, or `undefined` when none is known: for words a
+ * person confirms, which show the registered name beside a display name that differs.
+ *
+ * @param agentId - The agent's Mesh id.
+ */
+export function resolveAgentNamesForId(
+  agentId: string
+): { name: string; displayName?: string } | undefined {
   try {
-    const agent = lookup?.get?.(agentId);
-    return agent ? (agent.displayName ?? agent.name) : undefined;
+    return lookup?.get?.(agentId);
   } catch (err) {
     logger.debug('[Mesh] Could not name an agent', { agentId, err: String(err) });
     return undefined;

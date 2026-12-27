@@ -12,8 +12,8 @@ import {
  * with nobody newly asking — an approval's answer delivered, an automatic
  * resume or handoff after a usage limit, a nudge after a sign-in, a wake after
  * a restart cut background work short — would otherwise run at the agent's own
- * level on that turn's words. {@link ceilingForContinuation} is the one answer
- * those paths ask.
+ * level on that turn's words. `ceilingForCarryOn` is the one answer those paths ask,
+ * from this hold and the limit the held turn started with ({@link turnHoldOf}).
  *
  * Written by the turn-level seam on every turn a person, an agent or a stranger
  * starts (`recordTurnLevels`), and only when the answer changes, so the hot path
@@ -32,22 +32,37 @@ import {
  */
 import {
   eq,
+  inArray,
   sessionBirthAllocations,
   sessionMetadata,
   sql,
   type Db,
   type DbTransaction,
 } from '@dorkos/db';
-import type { TurnPermissionBound } from '@dorkos/shared/agent-runtime';
 import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 import { logger } from '../../../lib/logger.js';
 import { env } from '../../../env.js';
-import { mergedHolds } from './chat-row/merged-holds.js';
+import { mergedSender } from './chat-row/merged-holds.js';
 
 let db: Db | undefined;
 
+/** Whether a chat's latest turn was held, and the limit it started with when it was. */
+interface TurnHold {
+  readonly held: boolean;
+  readonly limit: string | null;
+}
+
 /** What this process last wrote per chat, so an unchanged answer writes nothing. */
-const written = new Map<string, boolean>();
+const written = new Map<string, TurnHold>();
+
+/** The limit each chat's latest turn started with, for a hold a read sets midway. */
+const limits = new Map<string, string>();
+
+/** What could not be saved of a chat's latest turn: until it is, the row is an earlier turn's. */
+const unsaved = new Map<string, TurnHold>();
+
+/** How long after a failed save each retry waits, in milliseconds. */
+const HOLD_RETRY_MS = [250, 1_000, 5_000, 30_000, 120_000];
 
 /** Chats this process recorded as holding a stranger's words; the record never clears. */
 const strangers = new Set<string>();
@@ -63,6 +78,8 @@ const WRITTEN_MAX = 10_000;
 export function setContinuationHoldDb(handle: Db | undefined): void {
   db = handle;
   written.clear();
+  limits.clear();
+  unsaved.clear();
   strangers.clear();
 }
 
@@ -314,12 +331,7 @@ export function carryBridgedSender(fromId: string, toId: string): void {
       const from = senderOf(fromId);
       if (!from) return;
       const to = senderOf(toId);
-      const merged = to
-        ? mergedHolds(
-            { lastTurnHeld: null, bridgedSender: from.sender },
-            { lastTurnHeld: null, bridgedSender: to.sender }
-          ).bridgedSender
-        : from.sender;
+      const merged = to ? mergedSender(from.sender, to.sender) : from.sender;
       if (to && to.sender === merged) return;
       tx.insert(sessionMetadata)
         .values({
@@ -343,19 +355,73 @@ export function carryBridgedSender(fromId: string, toId: string): void {
 }
 
 /**
- * Record whether a chat's latest turn was held. Never throws: a failed write
- * leaves the last answer.
+ * Keep the limit a chat's turn started with, for {@link noteTurnHold} at its start or midway.
+ *
+ * @param sessionId - The id the turn was sent under.
+ * @param limit - The limit (`storedLimitOf`).
+ */
+export function noteTurnLimit(sessionId: string, limit: string): void {
+  remember(limits, primaryOf(sessionId), limit);
+}
+
+/**
+ * Record whether a chat's latest turn was held, with the limit it started with, in one write.
+ * Never throws. After a failed write this process reads the chat as held when either this turn or
+ * the last answer was, with a limit that is not known. It is saved again shortly ({@link
+ * retryHold}), and by the next call.
  *
  * @param sessionId - The id the turn was sent under.
  * @param held - Whether a hold bound the turn.
  */
 export function noteTurnHold(sessionId: string, held: boolean): void {
   const key = primaryOf(sessionId);
-  if (!db || written.get(key) === held) return;
-  if (!writeChatRow(sessionId, { lastTurnHeld: held }, 'the turn hold')) return;
-  written.delete(key);
-  written.set(key, held);
-  if (written.size > WRITTEN_MAX) written.delete(written.keys().next().value as string);
+  const now: TurnHold = { held, limit: held ? (limits.get(key) ?? null) : null };
+  const last = written.get(key);
+  const saved = last?.held === now.held && last.limit === now.limit && !unsaved.has(key);
+  if (!db || saved) return;
+  const set = { lastTurnHeld: now.held, lastTurnLimit: now.limit };
+  if (!writeChatRow(sessionId, set, 'the turn hold')) {
+    remember(unsaved, key, now);
+    retryHold(sessionId, key, now);
+    return;
+  }
+  unsaved.delete(key);
+  remember(written, key, now);
+}
+
+/**
+ * Save a hold again that could not be saved, so a restart does not trust the earlier turn's row.
+ * Only rows that exist are changed: a chat with none has nothing to trust, and its birth is not
+ * this write's to make. Stops once saved, once a newer turn takes over, or after the last retry.
+ */
+function retryHold(sessionId: string, key: string, hold: TurnHold, tries = 0): void {
+  const wait = HOLD_RETRY_MS[tries];
+  const handle = db;
+  if (wait === undefined || !handle) return;
+  const timer = setTimeout(() => {
+    if (db !== handle || unsaved.get(key) !== hold) return;
+    const keys = chatKeys(sessionId);
+    try {
+      const { changes } = handle
+        .update(sessionMetadata)
+        .set({ lastTurnHeld: hold.held, lastTurnLimit: hold.limit })
+        .where(inArray(sessionMetadata.sessionId, keys))
+        .run();
+      if (changes < new Set(keys).size) return;
+      unsaved.delete(key);
+      remember(written, key, hold);
+    } catch {
+      retryHold(sessionId, key, hold, tries + 1);
+    }
+  }, wait);
+  timer.unref();
+}
+
+/** Keep one chat's value, the oldest dropped first. */
+function remember<V>(map: Map<string, V>, key: string, value: V): void {
+  map.delete(key);
+  map.set(key, value);
+  if (map.size > WRITTEN_MAX) map.delete(map.keys().next().value as string);
 }
 
 /**
@@ -371,7 +437,10 @@ export function noteTurnHold(sessionId: string, held: boolean): void {
  */
 export function writeChatRow(
   sessionId: string,
-  set: Pick<typeof sessionMetadata.$inferInsert, 'lastTurnHeld' | 'lastTurnTeammates'>,
+  set: Pick<
+    typeof sessionMetadata.$inferInsert,
+    'lastTurnHeld' | 'lastTurnLimit' | 'lastTurnTeammates'
+  >,
   what: string
 ): boolean {
   const handle = db;
@@ -424,6 +493,8 @@ export function writeMovedChatHold(
   if (!db) throw new Error('The chat hold store is not wired.');
   const hold = {
     lastTurnHeld: true,
+    // The new chat reads the old one's words, so it carries no limit of its own on.
+    lastTurnLimit: null,
     ...(stranger ? { bridgedSender: 'stranger' as const } : {}),
   };
   tx.insert(sessionMetadata)
@@ -436,8 +507,7 @@ export function writeMovedChatHold(
     })
     .onConflictDoUpdate({ target: sessionMetadata.sessionId, set: hold })
     .run();
-  written.delete(toId);
-  written.set(toId, true);
+  remember(written, toId, { held: true, limit: null });
   if (stranger) strangers.add(toId);
 }
 
@@ -450,23 +520,34 @@ export function writeMovedChatHold(
  * @param sessionId - The chat.
  */
 export function lastTurnHeld(sessionId: string): boolean {
+  return turnHoldOf(sessionId).held;
+}
+
+/**
+ * {@link lastTurnHeld}, with the limit the held turn started with: `null` when it is not known.
+ *
+ * @param sessionId - The chat.
+ */
+export function turnHoldOf(sessionId: string): TurnHold {
   const key = primaryOf(sessionId);
+  const lost = unsaved.get(key);
+  if (lost?.held === true) return { held: true, limit: null };
   const cached = written.get(key);
-  if (cached !== undefined) return cached;
-  if (!db) return false;
+  if (cached !== undefined) return lost === undefined ? cached : { held: cached.held, limit: null };
+  if (!db) return { held: false, limit: null };
   try {
     const row = db
-      .select({ held: sessionMetadata.lastTurnHeld })
+      .select({ held: sessionMetadata.lastTurnHeld, limit: sessionMetadata.lastTurnLimit })
       .from(sessionMetadata)
       .where(eq(sessionMetadata.sessionId, key))
       .get();
-    return row?.held === true;
+    return { held: row?.held === true, limit: lost === undefined ? (row?.limit ?? null) : null };
   } catch (err) {
     logger.warn('[continuation-hold] could not read the turn hold; holding the turn', {
       sessionId: key,
       err: err instanceof Error ? err.message : String(err),
     });
-    return true;
+    return { held: true, limit: null };
   }
 }
 
@@ -502,31 +583,4 @@ export function chatRanBefore(sessionId: string): boolean {
   } catch {
     return true;
   }
-}
-
-/**
- * The ceiling a turn that picks a chat up on its own carries, as the spread a
- * dispatch takes: the runtime's default when the chat's latest turn was held,
- * nothing otherwise. The hold is named as a continuation's
- * (`continuationHold`), so the turn it clamps is held in power only: it
- * neither records itself as held nor marks what it posts as an outsider's.
- *
- * @param sessionId - The chat.
- */
-export function ceilingForContinuation(sessionId: string): {
-  permissionCeiling?: TurnPermissionBound;
-  continuationHold?: true;
-} {
-  if (!lastTurnHeld(sessionId)) return {};
-  return { permissionCeiling: 'runtime-default', continuationHold: true };
-}
-
-/**
- * The bound a turn that READS a held chat's words in its seed carries (an automatic carry-over):
- * the runtime's default, and nothing when its latest turn was not held.
- *
- * @param sessionId - The chat whose words are carried over.
- */
-export function heldBoundFor(sessionId: string): TurnPermissionBound | undefined {
-  return lastTurnHeld(sessionId) ? 'runtime-default' : undefined;
 }

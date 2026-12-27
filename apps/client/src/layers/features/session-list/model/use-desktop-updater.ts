@@ -36,7 +36,7 @@ const ACTIONABLE_STATES: ReadonlySet<DesktopUpdateStatus['state']> = new Set([
  * truthful**.
  *
  * A transient status (`checking`/`available`/`not-available`) must not clear an
- * already-showing card — the 4h background re-check emits
+ * already-showing card — the background re-check emits
  * `checking`→`available`, which would otherwise blink a `downloaded` card out.
  *
  * Two things that used to be swallowed no longer are. An `error` replaces a

@@ -30,6 +30,8 @@ export interface AgentNodeData extends Record<string, unknown> {
   /** Resolved agent visual color (from resolveAgentVisual) for the AgentAvatar. */
   avatarColor: string;
   emoji: string;
+  /** The stored nickname its Block Buddy is drawn from (DOR-3065). */
+  nickname?: string;
   /** Absolute filesystem path for the agent's project directory. */
   projectPath?: string;
   /** View this agent's profile — the toolbar's door to everything about it. */
@@ -90,7 +92,7 @@ function CardHeader({ d }: { d: AgentNodeData }) {
     <>
       {/* Header row: avatar + name */}
       <div className="flex items-center gap-2">
-        <AgentAvatar color={d.avatarColor} emoji={d.emoji} size="sm" />
+        <AgentAvatar color={d.avatarColor} emoji={d.emoji} nickname={d.nickname} size="sm" />
         <span className="text-foreground truncate text-sm font-medium">{d.label}</span>
         <HealthDot status={d.healthStatus} />
       </div>
@@ -126,7 +128,7 @@ function CompactPill({ d, selected }: { d: AgentNodeData; selected?: boolean }) 
       style={borderColor ? { borderLeft: `3px solid ${borderColor}` } : undefined}
     >
       <Handle type="target" position={Position.Left} className="bg-muted-foreground!" />
-      <AgentAvatar color={d.avatarColor} emoji={d.emoji} size="xs" />
+      <AgentAvatar color={d.avatarColor} emoji={d.emoji} nickname={d.nickname} size="xs" />
       <span className="text-foreground truncate text-xs font-medium">{d.label}</span>
       <HealthDot status={d.healthStatus} />
       <Handle type="source" position={Position.Right} className="bg-muted-foreground!" />

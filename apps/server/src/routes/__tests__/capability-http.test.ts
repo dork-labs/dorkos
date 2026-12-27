@@ -47,12 +47,12 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import {
   HAND_SERVED_CAPABILITIES,
   NOT_ON_THIS_COMPUTER,
-  SKIPPABLE_MIDDLEWARE,
   assertNoCapabilityRouteCollisions,
   compareRouteSpecificity,
   createCapabilityHttpRoutes,
   mountedCapabilities,
 } from '../capability-http.js';
+import { SKIPPABLE_MIDDLEWARE } from '../capability-mount-skips.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setTeammateSpaceGate } from '../teammate-mark.js';
 afterEach(() => setTeammateSpaceGate(null));
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
-import { UNPROVEN_TEAMMATE_ORIGIN } from '@dorkos/shared/permission-semantics';
+import { stricterLevel, UNPROVEN_TEAMMATE_ORIGIN } from '@dorkos/shared/permission-semantics';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import {
   recordTurnLevels,
@@ -151,12 +151,13 @@ describe('recorded current transferable handoff capture', () => {
         ).rejects.toThrow('monthly limit');
         setTeammateSpaceGate(null);
       } else carryTurnLevel(source, target);
-      const sourceLevel = lastTurnLevelOf(source);
+      const [sourceLevel, theirs] = [lastTurnLevelOf(source), lastTurnLevelOf(target)];
       expect(captureCurrentTransfer(source, sourceSerial).state).toBe('recorded-transfer');
       aliasTurnLevel(source, target);
       expect(captureCurrentTransfer(target, sourceSerial).state).toBe('unknown');
       expect(captureCurrentTransfer(source, sourceSerial).state).toBe('unknown');
-      expect(lastTurnLevelOf(target)).toEqual(sourceLevel);
+      // Never looser than what the target held: a rename only adds (C23b part 3, Security B3).
+      expect(lastTurnLevelOf(target)).toEqual(stricterLevel(theirs!, sourceLevel!));
       expect(turnSerialOf(target)).toBe(sourceSerial);
     }
   );

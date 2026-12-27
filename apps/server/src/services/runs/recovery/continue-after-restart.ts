@@ -19,7 +19,6 @@
  * @module services/runs/recovery/continue-after-restart
  */
 import { z } from 'zod';
-import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { personTyped } from '@dorkos/shared/turn-port';
 import { RUNS } from '../../../config/constants.js';
 import type { EffectStore, NewEffect } from '../effects/effect-store.js';
@@ -81,16 +80,34 @@ export function continueAfterRestartEffect(dead: TurnRun, now: number): NewEffec
   };
 }
 
+/** The start fields a continuation's bound may set. */
+export type ContinuationBound = Pick<
+  StartPayload,
+  'permissionCeiling' | 'continuationHold' | 'carriedMarks' | 'continues'
+>;
+
+/**
+ * A chat's bound as a turn continued after a restart starts with it. A continuation's hold limits
+ * power and marks nothing, because a wake in the same process still knows what the held turn read.
+ * After a restart the hold carries the mark itself.
+ *
+ * @param bound - The chat's bound (`ceilingForCarryOn`).
+ * @internal Exported for testing.
+ */
+export function boundAfterRestart(bound: ContinuationBound): ContinuationBound {
+  return bound.continuationHold === true ? { ...bound, carriedMarks: { outsider: true } } : bound;
+}
+
 /** What the handler needs. */
 export interface ContinueAfterRestartDeps {
   runs: RunStore;
   effects: EffectStore;
   /**
    * The bound a turn that picks a chat up on its own carries (`ceilingForCarryOn`):
-   * the runtime's default when the chat's latest turn was held (DOR-3037), and
-   * a teammate's limit when one's room turn started its chain; else none.
+   * what the chat's latest turn ran under when it was held (DOR-3037), and a
+   * teammate's limit when one's room turn started its chain; else none.
    */
-  ceilingOf?: (sessionId: string) => TurnPermissionCeiling | undefined;
+  ceilingOf?: (sessionId: string) => ContinuationBound;
   /** The folder a chat runs in, as this computer knows it: where the continuation runs. */
   cwdOf?: (sessionId: string) => string | undefined;
   /**
@@ -153,7 +170,7 @@ export function continueAfterRestartHandler(deps: ContinueAfterRestartDeps): Eff
       const dead = parsed.success ? runs.get(parsed.data.deadRunId) : undefined;
       if (!dead) return { kind: 'drop', reason: 'run_gone' };
       const startKey = `continue:${dead.id}`;
-      const ceiling = deps.ceilingOf?.(dead.sessionId);
+      const bound = boundAfterRestart(deps.ceilingOf?.(dead.sessionId) ?? {});
       const cwd = deps.cwdOf?.(dead.sessionId);
       const sourceRef = deps.continuationRef?.(dead) ?? `${RESTART_SOURCE}:${dead.id}`;
       const continuationId = runs.transaction(() => {
@@ -179,9 +196,11 @@ export function continueAfterRestartHandler(deps: ContinueAfterRestartDeps): Eff
         const payload: StartPayload = {
           ...carried,
           ...(carried.cwd === undefined && cwd !== undefined ? { cwd } : {}),
-          ...(carried.permissionCeiling === undefined && ceiling !== undefined
-            ? { permissionCeiling: ceiling }
-            : {}),
+          // The dead run's own ceiling stands, with the chat's mark; the chat's bound is joined to
+          // it as the turn starts (`continues`).
+          ...(carried.permissionCeiling === undefined ? bound : {}),
+          ...(bound.carriedMarks ? { carriedMarks: bound.carriedMarks } : {}),
+          continues: true,
           ...(dead.runtime !== null ? { runtime: dead.runtime } : {}),
         };
         effects.insert({

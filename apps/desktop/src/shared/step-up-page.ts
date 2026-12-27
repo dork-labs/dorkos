@@ -47,6 +47,10 @@ export interface StepUpWindowView {
   reason: string;
   requestCode?: string;
   notes: string[];
+  /** The notes to look at twice. Each one is in `notes` too. */
+  warnings?: string[];
+  /** The confirm button's words, when the server names them. */
+  confirmLabel?: string;
   /** Why no password is offered, when it is not. */
   unavailable?:
     'insecure-connection' | 'no-password' | 'extension-risk' | 'stale-sign-in' | 'stale-page';

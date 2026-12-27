@@ -1,5 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { motion } from 'motion/react';
+import { useBlockBuddies } from '@/layers/shared/lib';
+import { IdentityAvatar } from '@/layers/shared/ui';
 import { MENTION_LISTBOX_ID, mentionRowId } from '../model/use-mention-autocomplete';
 import { SECTION_LABELS, type MentionRow, type MentionSection } from '../lib/mention-rows';
 
@@ -28,6 +30,7 @@ interface RenderedSection {
  * about.
  */
 export function MentionPalette({ rows, selectedIndex, onSelect }: MentionPaletteProps) {
+  const buddies = useBlockBuddies();
   // Group by section while preserving each row's FLAT index. Built by walking
   // the list in order, so a section break never renumbers anything after it.
   const sections = useMemo(() => {
@@ -114,9 +117,23 @@ export function MentionPalette({ rows, selectedIndex, onSelect }: MentionPalette
                   >
                     {/* Decoration: the row is already named by its text, and an
                         emoji read aloud before every name is noise. */}
-                    <span aria-hidden className="size-4 shrink-0 text-center text-sm leading-none">
-                      {row.emoji}
-                    </span>
+                    {buddies.draws(row.nickname) ? (
+                      <IdentityAvatar
+                        aria-hidden
+                        size="xs"
+                        kind="agent"
+                        color={row.color ?? 'var(--color-muted)'}
+                        emoji={row.emoji}
+                        nickname={row.nickname}
+                      />
+                    ) : (
+                      <span
+                        aria-hidden
+                        className="size-4 shrink-0 text-center text-sm leading-none"
+                      >
+                        {row.emoji}
+                      </span>
+                    )}
                     <span className="text-foreground truncate text-sm font-medium">
                       {row.label}
                     </span>

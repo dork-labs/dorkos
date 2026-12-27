@@ -55,6 +55,7 @@ import {
   stepUpAt,
   confirmSetupAt,
 } from './harness.js';
+import { raiseEveryKeyToFull } from '../program-keys.js';
 import { problemBody } from '@dorkos/http-kit';
 
 const JSON_TYPE = { 'content-type': /^application\/json\b/ };
@@ -965,13 +966,11 @@ describe('contract: the same groups with login on', () => {
       'POST',
       '/api/auth/api-key/create',
       { name: 'c' },
-      {
-        ...cookie,
-        ...origin,
-      },
+      { ...cookie, ...origin },
       OWNER.password
     );
     apiKey = { authorization: `Bearer ${created.json.key as string}` };
+    raiseEveryKeyToFull(server.dorkHome);
   }, BOOT_HOOK_TIMEOUT_MS);
   afterAll(async () => {
     await server?.close();

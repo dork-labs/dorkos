@@ -58,7 +58,7 @@ export default function TelemetryPage() {
       <article className="space-y-8">
         <header className="space-y-2">
           <h1 className="text-charcoal font-mono text-3xl font-bold">Telemetry</h1>
-          <p className="text-warm-gray text-lg">Last updated: December 23, 2026</p>
+          <p className="text-warm-gray text-lg">Last updated: December 26, 2026</p>
           <p className="text-warm-gray leading-relaxed">
             DorkOS is made by {company.legalName}. From version 0.148.0, the builds we publish share
             a little anonymous data by default, after telling you first, so we can see roughly how
@@ -469,8 +469,7 @@ export default function TelemetryPage() {
             one: its usage events, daily pings and install counts. It never deletes feedback you
             sent, and it does not cover crash reports. It sends only the old id, only to dorkos.ai,
             and only when you press it. Deleting can take several days or more. It is not available
-            yet for a computer that is or was linked to a DorkOS account; deleting the account
-            removes that data.
+            yet for a computer that is or was linked to a DorkOS account.
           </p>
         </section>
 
@@ -483,10 +482,11 @@ export default function TelemetryPage() {
           </p>
           <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
             <li>
-              The Mac and Windows apps ask GitHub for updates when they open and every 4 hours. Set{' '}
+              The Mac and Windows apps ask GitHub for updates when they open, about every half hour,
+              when you come back to them, and when the computer wakes. Set{' '}
               <span className="font-mono">DORKOS_UPDATE_CHECK_DISABLED=1</span> to stop it;{' '}
-              <span className="font-mono">DO_NOT_TRACK=1</span> stops it too. Check for Updates in
-              the app menu still asks when you choose it.
+              <span className="font-mono">DO_NOT_TRACK=1</span> stops it too. Check for updates
+              still asks when you choose it.
             </li>
             <li>
               A font you pick in settings, other than the default Inter or System default, loads

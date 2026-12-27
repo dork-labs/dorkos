@@ -18,6 +18,8 @@ export const EXPERIMENT_SWITCH_DISCLOSURE = {
   'remoteComputers.enabled': 'expose',
   // Whether the Docs experiment is on (DOR-2993): a plain boolean.
   'docs.enabled': 'expose',
+  // Whether agents are drawn as Block Buddies (DOR-3065): a plain boolean.
+  'avatars.blockBuddies.enabled': 'expose',
   // Whether the published pages screen shows (DOR-5302): a plain boolean.
   'publishedPages.enabled': 'expose',
   // Whether agents may set a scheduled task's mode or approve one (DOR-3703): a plain boolean.

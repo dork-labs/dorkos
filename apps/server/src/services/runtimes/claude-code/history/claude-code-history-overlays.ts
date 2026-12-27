@@ -10,6 +10,7 @@ import {
   overlayApprovalReceipts,
   overlayModelSubstitutions,
   overlayPermissionDenials,
+  overlayUnsentMessages,
   overlayWorkLeftRunning,
 } from '../../../session/index.js';
 import { overlayTurnCutoffs } from './turn-cutoff-overlay.js';
@@ -33,6 +34,9 @@ import { overlayTurnCutoffs } from './turn-cutoff-overlay.js';
  *    take back the "declined" step 1 and the parser inferred from the CLI's
  *    refusal text.
  *
+ * 7. Messages the agent never got (DOR-5295): their turn was stopped or refused
+ *    before the CLI had the words, so its transcript has no trace of them.
+ *
  * @param sessionId - The DorkOS session id.
  * @param messages - History as the transcript parser assembled it.
  */
@@ -49,5 +53,5 @@ export function overlayClaudeCodeHistory(
     sessionId,
     overlayModelSubstitutions(sessionId, stopped)
   );
-  return overlayTurnCutoffs(sessionId, annotated);
+  return overlayUnsentMessages(sessionId, overlayTurnCutoffs(sessionId, annotated));
 }
