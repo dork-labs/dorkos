@@ -44,8 +44,6 @@ import { initBoundary } from './lib/boundary.js';
 import { claimDataHome, openSettings } from './startup/compose/infra.js';
 import * as computer from './startup/compose/computer.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
-import { setAgentHomeRegistry } from './services/core/agent-identity/agent-home.js';
-import type { AgentHomeRegistry } from './services/core/agent-identity/agent-home.js';
 import { requireSpaceTurns, setSpaceTurns } from '@dorkos/shared/space-turn-port';
 import {
   computerSpaceTurns,
@@ -69,10 +67,6 @@ import {
   liveRunReadReady,
   runlessRenameWriterReady,
 } from './services/core/record-producer/record-producer.js';
-import { markedFullActivityReady } from './services/core/turn-power/full-autonomy.js';
-import { turnMarkedSinkReady } from './services/core/turn-power/mark-record/mark-record.js';
-import { auditTrail } from './services/record/audit/audit-trail.js';
-import { toolCallReporterReady } from './services/record/audit/tool-call-report.js';
 import {
   launchAuditWriterReady,
   launchChangeReporterReady,
@@ -115,8 +109,6 @@ export interface ComputerSpacePorts {
     getProjectPath(agentId: string): string | undefined;
     listWithPaths(): { id: string; name: string; projectPath: string }[];
   };
-  /** P3, the agent homes a turn's folder resolves against. */
-  homes: AgentHomeRegistry;
   /** P3, what turn code reads about an agent: its home, its desk, its prompt facts. */
   agentFacts: AgentFactsPort;
   /** P5 and the space face of the turn port: where run facts and records go. */
@@ -266,7 +258,8 @@ const PROOF_RUNTIME = 'test-mode';
 /**
  * The rows and Activity lines a real runtime leaves beside its run's own records, each through a
  * slot its entry fills. A new slot of that kind is added here; one a runtime holds itself is read
- * in {@link requireHomeWriters}.
+ * in {@link requireHomeWriters}. What marked a turn and what a chat at Full did go home through
+ * the turn port, which `requireSpaceTurns` checks.
  */
 const HOME_WRITERS: readonly (readonly [ready: () => boolean, line: string])[] = [
   [ownFolderWriterReady, "an agent's changes to its own folder (setOwnFolderWriter)"],
@@ -274,16 +267,11 @@ const HOME_WRITERS: readonly (readonly [ready: () => boolean, line: string])[] =
   [runlessRefusalWriterReady, 'a refusal in a chat with no run (setRunlessRefusalWriter)'],
   [runlessRenameWriterReady, 'a rename in a chat with no run (setRunlessRenameWriter)'],
   [liveRunReadReady, 'what a chat’s run did, on that run (setLiveRunRead)'],
-  // The stream observer names a call's actor from the trail, and skips the row without one.
-  [() => auditTrail() !== undefined, 'the audit trail (initAuditTrail)'],
-  [toolCallReporterReady, 'a tool call (setToolCallReporter)'],
-  [turnMarkedSinkReady, 'what marked a turn (setTurnMarkedSink)'],
   [launchChangeReporterReady, 'a launch, at its home (setLaunchChangeReporter)'],
   [launchAuditWriterReady, 'a launch its home could not read (setLaunchAuditWriter)'],
   [projectConfigActivityReady, "a folder's own Codex settings (setProjectConfigActivity)"],
   [codexAccountFolderActivityReady, 'a Codex folder warning (setCodexAccountFolderActivity)'],
   [pluginRestartActivityReady, 'an OpenCode restart (setPluginRestartActivity)'],
-  [markedFullActivityReady, 'what a chat at Full did (setMarkedFullActivity)'],
   [turnHeldSinkReady, 'a turn a pause held back (setTurnHeldSink)'],
   [turnContextStoreReady, 'what a turn was sent (setTurnContextStore)'],
   [() => getSessionEventStore() !== undefined, 'the chat’s own log (setSessionEventStore)'],
@@ -353,7 +341,6 @@ export async function startComputer(
     setComputerTurnPort(undefined);
     setTurnFactsSink(undefined);
     setMessageQueueStore(undefined);
-    setAgentHomeRegistry(undefined);
     setSpaceTurns(null);
     computer.fillAgentFacts(UNWIRED_AGENT_FACTS);
     db?.$client.close();
@@ -367,7 +354,6 @@ export async function startComputer(
     // The space side's seams, before any runtime or dispatcher can start (R4, C17).
     setTurnFactsSink(ports.facts);
     requireRecordSink();
-    setAgentHomeRegistry(ports.homes);
     computer.fillAgentFacts(ports.agentFacts);
     computer.holdPausesHere(ports.pauses());
     setMessageQueueStore(new MessageQueueStore(db));

@@ -57,6 +57,8 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     'A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): a runtime reports which MCP servers failed in a turn, and the space probes them. Both sides live in the server today.',
   'merged-holds':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): a chat's rename merges its row on the computer and its holds in the space by the same rules. Both sides live in the server today.",
+  'empty-stream-guard':
+    "What counts as a turn that said nothing (DOR-3606): the runtimes' streams and the seam every turn passes ask one rule, so it lives outside both (C23b, DOR-5158). Only the server runs turns today.",
   'space-turn-port':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer's session and workspace code asks the space about a turn through it, and each boot fills it. Both sides live in the server today.",
   'agent-send-schemas':

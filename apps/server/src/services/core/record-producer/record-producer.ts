@@ -149,7 +149,8 @@ export function liveRunReadReady(): boolean {
  * @param warn - The producer's own logger.
  * @param now - The computer's clock.
  * @param opts - `ended`: report on the run that ended last too, until the chat's next turn;
- *   `'stored'` also when only the chat's record still knows it.
+ *   `'stored'` also when only the chat's record still knows it. `unreadable: 'runless'`: with a
+ *   run that cannot be read, send the record with no run rather than nothing.
  * @returns Report one record about a chat, built on its live run, or with `runless` the record
  *   its home keeps with no run (Security's R1 ruling: a helper's tool call after its turn
  *   ended); never throws. It answers whether the record was handed to the sink, so a caller
@@ -161,7 +162,7 @@ export function runRecordProducer(
   kinds: readonly ComputerRecordKind[],
   warn: NoticeWarn,
   now: () => number = Date.now,
-  opts: { ended?: boolean | 'stored' } = {}
+  opts: { ended?: boolean | 'stored'; unreadable?: 'runless' } = {}
 ): (
   chatId: string,
   build: (run: ChatRun & { at: number }) => ComputerRecord,
@@ -175,11 +176,13 @@ export function runRecordProducer(
       run = liveRunRead?.(chatId, opts.ended === 'stored');
     } catch (error) {
       // A run record that cannot be read never fails the gate or the turn that reported.
-      warn('[record-producer] the chat’s run could not be read; the record is not sent', {
+      const kept = opts.unreadable === 'runless' && runless !== undefined;
+      const left = kept ? 'names no run' : 'is not sent';
+      warn(`[record-producer] the chat’s run could not be read; the record ${left}`, {
         producer: name,
         error: error instanceof Error ? error.message : String(error),
       });
-      return false;
+      if (!kept) return false;
     }
     const named = run && (!run.ended || opts.ended) ? run : undefined;
     if (!named && runless !== undefined && liveRunRead !== undefined) {
