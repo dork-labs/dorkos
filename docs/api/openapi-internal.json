@@ -40868,7 +40868,7 @@
           "Remote-access"
         ],
         "summary": "Close managed remote access now",
-        "description": "Closes DorkOS managed remote access at once: new requests are refused, and requests already running get a short time to finish. It changes no choice and no consent, so it may be opened again later. Answers with where remote access stands. Any caller may close it: closing only narrows who can reach this computer.",
+        "description": "Closes DorkOS managed remote access at once: new requests are refused, and requests already running get a short time to finish. It changes no choice and no consent, so it may be opened again later. Answers with where remote access stands. A person or an agent may close it at any time; an API key may by its level.",
         "responses": {
           "200": {
             "description": "Close managed remote access now result",

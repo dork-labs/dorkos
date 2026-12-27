@@ -6727,7 +6727,7 @@ export interface paths {
          * Pause an agent everywhere
          * @description **Preview.** This operation may change in any release.
          *
-         *     Stop an agent everywhere at once: its running turns end, its running scheduled runs stop, and nothing starts a new turn for it (messages, schedules, rooms, relay) until someone resumes it. Messages already waiting in its chats are kept and wait too: pausing does not cancel them. Other held work, such as a skipped scheduled run, is not done later. Anyone may pause any agent, including DorkBot; it never waits for approval. Recorded with who did it and why. Pass the mesh id of the agent and, ideally, a reason.
+         *     Stop an agent everywhere at once: its running turns end, its running scheduled runs stop, and nothing starts a new turn for it (messages, schedules, rooms, relay) until someone resumes it. Messages already waiting in its chats are kept and wait too: pausing does not cancel them. Other held work, such as a skipped scheduled run, is not done later. Any person or agent may pause any agent, including DorkBot, without waiting for approval, and so may a key whose level allows changes. Recorded with who did it and why. Pass the mesh id of the agent and, ideally, a reason.
          */
         post: operations["agent.pause"];
         delete?: never;
@@ -7702,7 +7702,7 @@ export interface paths {
          * Turn off your own tunnel
          * @description **Preview.** This operation may change in any release.
          *
-         *     Stops your own tunnel and saves it as off. It never touches DorkOS managed remote access, which has its own close. Any caller may turn it off: stopping only narrows who can reach this computer.
+         *     Stops your own tunnel and saves it as off. It never touches DorkOS managed remote access, which has its own close. A person or an agent may turn it off at any time; an API key may by its level.
          */
         delete: operations["tunnel.close_tunnel"];
         options?: never;
@@ -13952,7 +13952,7 @@ export interface paths {
         put?: never;
         /**
          * Close managed remote access now
-         * @description Closes DorkOS managed remote access at once: new requests are refused, and requests already running get a short time to finish. It changes no choice and no consent, so it may be opened again later. Answers with where remote access stands. Any caller may close it: closing only narrows who can reach this computer.
+         * @description Closes DorkOS managed remote access at once: new requests are refused, and requests already running get a short time to finish. It changes no choice and no consent, so it may be opened again later. Answers with where remote access stands. A person or an agent may close it at any time; an API key may by its level.
          */
         post: operations["remote-access.close"];
         delete?: never;
