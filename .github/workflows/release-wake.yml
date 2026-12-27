@@ -1,0 +1,154 @@
+name: release-wake
+
+# Wakes the daily release when a run it dispatched finishes (ledger
+# 261227-154500). daily-release.yml takes one step per wake. A run that
+# GITHUB_TOKEN dispatched starts no workflow_run when it ends, so its finish
+# wakes nothing, and GitHub drops many of the 20-minute net's ticks. And npm
+# shows a published version 10 to 20 minutes after Release Publish ends, so a
+# wake at that finish is too early whatever token dispatched it.
+#
+# daily-release.yml's `advance` job dispatches this file on main once per run it
+# started and confirmed. It waits, then dispatches daily-release.yml with
+# action=advance, which only moves a release in flight and never starts a cut:
+#   1. until the run has completed, whatever its conclusion: a failed step is
+#      a REFUSE the next plan has to say out loud;
+#   2. for a successful Release Publish (wait_npm), until npm shows the version,
+#      asked the way scripts/daily-release.sh `facts` asks, then five minutes
+#      more: npm's caches keep an answer that long, so the plan could still
+#      read the old one;
+#   3. until no daily-release run is waiting to start. GitHub keeps one pending
+#      run per concurrency group, the newest, so a dispatch now would replace
+#      it: the day's 12:07 cut, or a person's rollback.
+# Out of time in any of them, this run ends red, so a stuck release shows. In 1
+# or 2 it wakes the release first: the plan reads the state fresh, waits on a
+# run still going, and refuses in public a publish npm has not shown for an
+# hour. In 3 it dispatches nothing: the run that is waiting reads the same state
+# when it starts.
+#
+# No step runs twice: a wake dispatches no step itself. daily-release runs one
+# at a time, each reads the state fresh, and waits on a run still going.
+#
+# No loop: only a dispatched step starts this file, and this file starts one
+# advance. No secret, no environment, no checkout. The cron net and the
+# workflow_run wakes stay as the backup.
+# Fixtures: scripts/test-release-wake.sh.
+
+run-name: release-wake v${{ inputs.version }} run ${{ inputs.run_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'The run to wait for, by id'
+        required: true
+        type: string
+      version:
+        description: 'The release in flight, X.Y.Z'
+        required: true
+        type: string
+      wait_npm:
+        description: 'true for Release Publish: once it succeeds, wait until npm shows the version'
+        default: false
+        type: boolean
+
+permissions: {}
+
+env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
+
+jobs:
+  wake:
+    # Main's copy only: a dispatch on another ref would run that ref's file.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # The waits below (180 + 65 + 5 + 60 minutes), with room.
+    timeout-minutes: 330
+    permissions:
+      # Reads the runs, and dispatches daily-release.yml.
+      actions: write
+    steps:
+      - name: Wait for the run, then wake the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ inputs.run_id }}
+          VERSION: ${{ inputs.version }}
+          WAIT_NPM: ${{ inputs.wait_npm }}
+        run: |
+          set -euo pipefail
+          # Every input is checked before anything reads, and never echoed back.
+          [[ "$RUN_ID" =~ ^[1-9][0-9]{0,19}$ ]] || { echo '::error::release-wake: run_id must be a run id. Nothing was read.'; exit 1; }
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo '::error::release-wake: version must be a plain X.Y.Z. Nothing was read.'; exit 1; }
+          [[ "$WAIT_NPM" =~ ^(true|false)$ ]] || { echo '::error::release-wake: wait_npm must be true or false. Nothing was read.'; exit 1; }
+
+          conclusion='' late=0
+          # ask <question>: yes (0) or no (1). A read that fails is a no: the next
+          # one asks again.
+          ask() {
+            local got
+            case "$1" in
+              run-finished)
+                got=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '"\(.status) \(.conclusion)"' 2>/dev/null) || return 1
+                [[ "$got" == 'completed '* ]] || return 1
+                conclusion=${got#completed }
+                ;;
+              on-npm)
+                got=$(npm view "dorkos@$VERSION" version 2>/dev/null) || return 1
+                [ "$got" = "$VERSION" ]
+                ;;
+              none-waiting)
+                # Only runs created in the last six hours: GitHub can leave a dead
+                # run `queued` for weeks.
+                got=$(gh api "repos/$REPO/actions/workflows/daily-release.yml/runs?per_page=50" \
+                  --jq '[.workflow_runs[] | select(.status != "completed" and .status != "in_progress"
+                    and (.created_at | fromdateiso8601) > now - 21600)] | length' 2>/dev/null) || return 1
+                [ "$got" = 0 ]
+                ;;
+              *) return 1 ;;
+            esac
+          }
+          # until_yes <minutes> <question>: asks every 30 s; 1 when the time is
+          # up. WAKE_POLL_SECONDS is for the fixtures only.
+          until_yes() {
+            local i
+            for ((i = 0; i < $1 * 2; i++)); do
+              if ask "$2"; then return 0; fi
+              sleep "${WAKE_POLL_SECONDS:-30}"
+            done
+            return 1
+          }
+
+          # Longer than any release workflow's own time limits add up to.
+          if until_yes 180 run-finished; then
+            echo "Run $RUN_ID finished: $conclusion."
+          else
+            echo "::error::release-wake: run $RUN_ID has not finished after 180 minutes; waking the release anyway."
+            late=1
+          fi
+          # Past the hour after which the plan refuses a publish npm never showed.
+          if [ "$WAIT_NPM" = true ] && [ "$conclusion" = success ]; then
+            if until_yes 65 on-npm; then
+              echo "npm shows dorkos $VERSION; waiting five minutes for its caches to agree."
+              sleep "${WAKE_SETTLE_SECONDS:-300}"
+            else
+              echo "::error::release-wake: npm does not show dorkos $VERSION after 65 minutes; waking the release anyway."
+              late=1
+            fi
+          fi
+          # Longer than one daily-release run.
+          if ! until_yes 60 none-waiting; then
+            echo '::error::release-wake: a daily-release run is still waiting to start, or could not be read, after 60 minutes. Nothing was dispatched: that run reads the state when it starts.'
+            exit 1
+          fi
+          # A lost wake can cost hours, so one failed call is asked again.
+          for try in 1 2 3; do
+            if gh workflow run daily-release.yml --repo "$REPO" --ref main -f action=advance; then
+              echo "Woke the release for v$VERSION."
+              exit "$late"
+            fi
+            echo "Dispatch $try of 3 failed."
+            sleep "${WAKE_POLL_SECONDS:-30}"
+          done
+          echo '::error::release-wake: could not dispatch daily-release.yml; the cron net carries the next step.'
+          exit 1

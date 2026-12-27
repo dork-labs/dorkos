@@ -77,9 +77,11 @@ name: daily-release
 # finish would never wake this workflow. That token lives only in `advance`'s
 # last step, which runs nothing but the literal `gh workflow run` lines; the
 # step before it says what to dispatch. Until the merge-tail app has Actions:
-# write that mint fails, and the step dispatches with GITHUB_TOKEN and warns:
-# the finish wakes nothing, and the 20-minute net carries the next step. This
-# file never edits
+# write that mint fails, and the step dispatches with GITHUB_TOKEN and warns.
+# Either way it then dispatches release-wake.yml, with GITHUB_TOKEN, for each run
+# it confirmed: that waits for the run to finish, and for npm to show a
+# published version, then dispatches this file with action=advance (ledger
+# 261227-154500). The net below is only its backup. This file never edits
 # release-publish.yml; it only dispatches it on main, where its own proofs and
 # gates run.
 
@@ -97,6 +99,8 @@ name: daily-release
 #     one of those still runs dispatches nothing: `decide` waits on a running
 #     artifact build or publish, and counts a running surface or Homebrew run
 #     as a run;
+#   - release-wake.yml, for a run this file dispatched: an action=advance
+#     dispatch, which never starts a cut;
 #   - a finished run of a few other scheduled workflows (ledger
 #     261221-151944, DOR-5739): GitHub drops many scheduled ticks repo-wide,
 #     and on Dec 21 this file's own crons fired 7 times in 26 h, so no 12:07
@@ -619,9 +623,9 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      # Reads the surface and Homebrew runs, and dispatches when the dispatch
-      # app token cannot be minted (the fallback). Drop to `read` once the
-      # merge-tail app has Actions: write.
+      # Reads the surface and Homebrew runs, dispatches release-wake.yml, and
+      # dispatches the step when the dispatch app token cannot be minted (the
+      # fallback).
       actions: write
       # The one issue a refused surfaces or back-merge step opens.
       issues: write
@@ -825,8 +829,13 @@ jobs:
       # URL printed (an older gh), it waits until GitHub lists the new run
       # where `facts` looks for it. A run that never shows fails the step; the
       # next wake reads the state afresh. With no app token (the
-      # mint failed) it dispatches with the workflow token and warns: that
-      # run's finish wakes nothing, and the 20-minute net carries the next step.
+      # mint failed) it dispatches with the workflow token and warns.
+      # Once a run is confirmed by its id, it dispatches release-wake.yml to
+      # wait for it, one per run, so the back-merge never waits for the slower
+      # surface. Also when the app token was minted: npm shows a version only
+      # minutes after Release Publish ends, and a second wake only reads the
+      # state again. A wake that does not start is a warning, never a failed or
+      # repeated step: the net still comes.
       - name: Dispatch the step's workflows
         if: >-
           contains(fromJSON('["qa","tag","publish","surfaces","homebrew"]'), needs.plan.outputs.step) &&
@@ -845,7 +854,7 @@ jobs:
           # some shells.
           [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
           if [ "$APP_TOKEN_MINTED" != true ]; then
-            echo "::warning::daily-release: no dispatch app token (the merge-tail app needs Actions: write), so this dispatches with the workflow token. Its run's finish will not wake the release; the 20-minute net carries the next step."
+            echo "::warning::daily-release: no dispatch app token (the merge-tail app needs Actions: write), so this dispatches with the workflow token. Its run's finish will not wake the release; release-wake.yml does."
           fi
           # listed <workflow> <since>: does the run list `facts` reads for that
           # workflow hold a run created at or after <since>? true or false.
@@ -918,6 +927,15 @@ jobs:
             echo "::error::daily-release: dispatched $1 for v$VERSION as run $2, but GitHub showed no such run within 90 s; the next wake reads the state again."
             exit 1
           }
+          # wake_after <workflow> <id>: release-wake.yml waits for run <id>,
+          # and after a publish for npm. The workflow token starts it.
+          wake_after() {
+            local npm=false
+            [ "$1" != release-publish.yml ] || npm=true
+            GH_TOKEN=$READ_TOKEN gh workflow run release-wake.yml --repo "$REPO" --ref main \
+              -f run_id="$2" -f version="$VERSION" -f wait_npm="$npm" ||
+              echo "::warning::daily-release: could not start release-wake.yml for run $2 ($1); the 20-minute net carries the next step."
+          }
           # What gh prints for each dispatch: the new run's URL.
           dout=$(mktemp)
           # Split the names on spaces only: no glob expands.
@@ -961,9 +979,11 @@ jobs:
             if [ -n "$id" ]; then
               wait_run "$wf" "$id"
               echo "Dispatched $wf for v$VERSION; GitHub shows its run $id."
+              wake_after "$wf" "$id"
             else
               wait_listed "$wf" "$since"
               echo "Dispatched $wf for v$VERSION; GitHub lists its run."
+              echo "::warning::daily-release: gh printed no run id for $wf, so release-wake.yml has nothing to wait for; the 20-minute net carries the next step."
             fi
           done
 

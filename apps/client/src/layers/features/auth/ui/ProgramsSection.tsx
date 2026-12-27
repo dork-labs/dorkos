@@ -54,6 +54,9 @@ export function ProgramsSection({ loginRequired = true }: ProgramsSectionProps =
         <p className="text-muted-foreground text-xs">
           API keys for scripts and apps. Each has its own level and reach.
         </p>
+        <p className="text-muted-foreground text-xs">
+          Any key can claim work for itself, and release it, at any level.
+        </p>
         {!loginRequired && (
           <p className="text-muted-foreground text-xs">
             Keys still work with login off. Revoke any you don’t need.

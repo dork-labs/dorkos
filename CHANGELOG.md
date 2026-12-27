@@ -13,6 +13,69 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Only /system:release compiles fragments into a version section below.
 -->
 
+## [0.165.0] - 2026-12-27
+
+### Added
+
+- Try Block Buddies avatars: a new experiment in Settings gives each agent its own small block face in your sidebar, agent list, team page and chats. Each agent gets a nickname that decides its face, so the face stays the same. It's off by default.
+- A program can now send words to one of your agents with `POST /api/messages`, naming the agent by its id. DorkOS picks the chat: send the same `conversationKey` to keep one conversation going, or leave it out to start a new chat each time. A chat it opens is titled "From" and the program's name. The answer comes at once with the run's id; read the reply later with `GET /api/runs/{runId}`. Send an `idempotencyKey` so a retry never starts the work twice. This is a preview: its shape may still change.
+- A program's message runs at the program's own level (Read only until you change it in Settings, under Login & security → Programs) and never above the agent's. Its words reach the agent marked as coming from outside unless you turned on **Trust its words**. By default only you and your own programs may send to an agent.
+- `POST /api/runs/{runId}/halt` stops a run: one still waiting leaves the line, and one running is stopped. Only that run stops; messages waiting behind it in the same chat stay in line. A program below Act can stop only the runs it started.
+- A reply comes back to the program that sent the message. At Read only an agent still reads files without asking, so what it read can be in its reply. Give a program a key of its own, and only the reach it needs.
+- A program that sent a message can now watch its run as it happens, at `GET /api/runs/{runId}/events`. The stream gives the run's status, the agent's reply as it is written, a note when an action waits for you, and how the run ended. It never shows tool calls or thinking. If the connection drops, it picks up where it left off.
+- When an agent asks for your OK because it read text from outside, the card now has "Ask less next time". From there you can trust the place it read, or let that one agent stop asking about outside text. You confirm each change first, it only counts from then on, and you can undo it. The request itself still waits for your answer.
+
+### Changed
+
+- Previewing a package you run from a folder (`POST /api/marketplace/dev-links/previews`) and checking one package for an update (`POST /api/marketplace/packages/{name}/update-checks`) now go through the same door as DorkOS's other actions. Their addresses, operation names and results stay the same. The app, the terminal and agents can still call them. Each call by an agent is recorded in Activity, and an agent whose access you turned off can't use either.
+- A Read only API key can't check a package for an update. A key with no level counts as Read only. To keep using a key for this, give it a higher level in Settings → Login & security → Programs, or check for updates in the app. An Ask first key waits for your yes each time.
+- API: the Agent browser’s controls (open, choose a tab, go to a page, take over, pause, resume, sign in, hand back, disconnect, forget sign-ins) keep their paths and answers. Their operation ids now start with `local-browser.`.
+- `POST /api/relay/messages` no longer takes a program's message to an agent. Send to an agent with `POST /api/messages` instead. You in the app, and your agents, use the route as before.
+- Settings → Permissions is now a short list in two groups, Everyday work and Setup and tools. Each area starts closed. Click its name to see its actions, each with its own switch. An agent's own Permissions page works the same way.
+- A closed area says when one of its actions is set differently, such as "Except Open a room: Ask". Where a setting came from, how many agents it reaches and the "Why?" link show when you open it.
+- Type in "Find an action" to go straight to one. "Show changes" lists only what you changed from your preset.
+- The permission switches now read Block, Ask and Allow.
+- Hardening for API keys. On DorkOS's web API, a key set to **All chats** now needs **Full autonomy** to edit an agent or to do more than read through a mini app. To change a key's level, open Settings → Login & security → Programs. The command line's own saved key still works on the computer DorkOS runs on. `dorkos agent update` with another key in `DORKOS_API_KEY` needs Full autonomy too.
+- An API key's level decides what a script can change when it calls a DorkOS action at its own web address, such as `POST /api/agents/{agentId}/pause`. A key with no level set, or set to **Read only**, gets a `403` when it tries to change something there. A key set to **Ask first** waits for your yes each time, and a key set to **Act** waits only for risky changes. To fix a script that stops working, open Settings → Login & security → Programs, pick its key, and set the level it needs.
+- API key levels cover turning off remote access. You and your agents can turn it off as before.
+- The key saved for the command line keeps working at these addresses on the computer DorkOS runs on, except for room changes. From another device it can only read there.
+- When an action fails, the audit log now records the error's code, or its type when it has no code. The caller still gets the full message.
+- With the Block Buddies experiment on, an agent now has the same face on every screen: the room panel, tabs, profiles, search, tasks, approvals, mentions and messages from other chats. Before, some screens still showed its emoji. With the experiment off, nothing changes.
+- When several chats an agent started report back while its room chat is busy, the agent now reads them all at once instead of one by one. That uses less of your plan.
+- The Mac and Windows apps notice a new version within about half an hour, and when you come back to the app, instead of every four hours
+- Hardening for API keys: opening a terminal with a key needs **Full autonomy**. With any other level, `POST /api/terminal` answers `403`. If a script gets that answer, open Settings → Login & security → Programs and set its key to **Full autonomy**, or open the terminal in the app. The key saved for the command line works on the computer DorkOS runs on.
+- Lowering a key's level closes the terminals it opened.
+- Terminal log lines use a short label.
+
+### Fixed
+
+- Trying to run a package from a folder DorkOS may not use now always gets the same answer. A shortcut that sits in, or leads to, such a folder gets it too.
+- When a connection request fails in a way DorkOS doesn’t recognize, the line it logs for that failure holds only the request’s id and the kind of error
+- API: the docs now say when a request body refuses extra fields on paths that carry an id. What the API accepts is unchanged
+- Press Stop while your agent is still starting, and it stops. Before, the message went to the agent anyway. Your message stays in the chat, marked as stopped, and a note you added with Add context goes with your next one.
+- When this computer's disk is too full to save the start of a turn, the chat now says your message didn't reach your agent. Your message stays in the chat, and you can send the next one right away.
+- The log lines DorkOS writes when it checks your connections name the kind of error
+- Spaces and line breaks around a connection key are removed when you save it, and a key with a line break or other control character inside it is refused
+- When an agent's chat in a room switches to another account, reports from the chats it started still reach it.
+- A message that waited for a chat and then couldn't reach it now shows as failed, with the reason.
+- Forget this install no longer says that deleting your DorkOS account removes all of a linked computer's usage data
+- A folder or file path now resolves the same way when part of it doesn't exist. A path that runs through a file, such as `notes.txt/project`, gets a clear answer instead of a server error. Paths that don't exist yet are also checked more strictly.
+- When you say yes after an agent has stopped waiting, such as after DorkOS restarts, the agent can now use that yes to post in a room or change a canvas. Before, it always had to ask you again. If someone posted in the room while it waited, it may still ask once more.
+- Check for updates in the Mac or Windows app now finds the app's own new version, starts the download and shows the update card. Before, it could say a version was available while the card stayed away for hours
+- Update messages now match how you installed DorkOS. A browser or phone connected to the Mac app is told to update on that Mac, not to run an npm command
+- GitHub addresses are now read with a URL parser. Malformed ones, such as an address with a space or a `?` in it, are refused. If DorkOS can't confirm where a package in a project came from, it may ask you to approve it again.
+- When DorkOS picks up an agent's work by itself, such as after a restart or after you answer a card, the agent keeps the permissions it had before, instead of asking about nearly everything
+- **The Mac app finds your tools after a restart.** If your Mac was still busy starting up, the app could give up on finding tools like `gh`, `node` and `npx`, and no chat could use them until you quit and reopened it. Now it keeps looking in the background, and new chats get your tools as soon as it finds them. If it still can't, it tells you and offers one button to try again. Until it knows whether you turned off usage data in your shell profile, it sends none.
+- The agent map now matches your light or dark setting in DorkOS, even when your computer is set the other way.
+- When your copy of a published page differs from the one online, the note above it now says to publish to update it. A page whose files were moved or deleted no longer offers a Reload that can't bring them back.
+- On the Permissions page, the Outside text setting no longer disappears while it loads or when it can’t load. It now offers Try again.
+- Changing a permission with the keyboard keeps your place, and Escape clears the search before it closes Settings.
+- Actions that only read now show Allow when their group is set to Ask, unless some of their calls do ask. When you change a permission for everyone, DorkOS only asks about agents set to something else.
+- An agent whose access you turned off is refused every change right away, and you get no card about it
+- Posts on the dorkos.ai blog no longer slide sideways on a phone when they hold a long code name
+- On the Permissions page, actions that shared a name now have their own. What an agent promised is called a promise, so you can tell it from a to-do.
+- Pressing "Reset to Trusted" with the keyboard now moves you to the Trusted button, so you no longer lose your place.
+
 ## [0.164.0] - 2026-12-26
 
 ### Added
@@ -350,22 +413,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - If you share usage data, the daily setup summary now counts only schedules that would run, and counts packages installed for one agent too. A summary dropped before sending is now tried again the same day.
 - A spin-off chat waiting on one approval card now tells the chat that started it once, not every time it asks again. A new card still sends a new report. If that report can't be sent, the next check sends it.
 
-## [0.156.0] - 2026-12-18
+Older releases (v0.1.0 – v0.156.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.156.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.156.0.md).
 
-### Added
-
-- The DorkOS and DorkOS Community Docker images now include `env-names.json`, a list of every setting they read, with what each does. Compare your settings with it to catch a mistyped name. It never holds a value.
-
-### Changed
-
-- Linking this computer to your DorkOS account no longer has a separate "Link usage counts to your account" checkbox. Your usage data is tied to your account only while usage sharing is on, so turning usage sharing off, or unlinking, stops it (it does not undo an earlier link). If you turned account linking off before, it stays off. (DOR-5008)
-- When an agent asks you to approve a new version of its mini app, the update card now lists only what the app can newly do: new server code, new sites it connects to, new programs, new secrets, new places it shows. If nothing is new, the card says "No new power." Below that, the card lists which files were added, changed or removed (DOR-4852).
-- A mini app that only had screens and now adds server code asks again in Activity before that code runs (DOR-4852).
-- The paperclip leaves out Camera when your computer has no camera. The camera window says "Starting camera…" while it waits, shows a mirrored preview, and takes the photo with one round button. Space or Enter takes the photo, and Esc cancels. When the camera is blocked, it says where to turn it on: System Settings in the Mac app, or your browser's site settings (DOR-4220).
-
-Older releases (v0.1.0 – v0.155.0) are archived in [changelog/archive/CHANGELOG-v0.1.0-to-v0.155.0.md](changelog/archive/CHANGELOG-v0.1.0-to-v0.155.0.md).
-
-[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.164.0...HEAD
+[Unreleased]: https://github.com/dork-labs/dorkos/compare/v0.165.0...HEAD
+[0.165.0]: https://github.com/dork-labs/dorkos/compare/v0.164.0...v0.165.0
 [0.164.0]: https://github.com/dork-labs/dorkos/compare/v0.163.0...v0.164.0
 [0.163.0]: https://github.com/dork-labs/dorkos/compare/v0.162.1...v0.163.0
 [0.162.1]: https://github.com/dork-labs/dorkos/compare/v0.162.0...v0.162.1
@@ -375,5 +426,4 @@ Older releases (v0.1.0 – v0.155.0) are archived in [changelog/archive/CHANGELO
 [0.158.1]: https://github.com/dork-labs/dorkos/compare/v0.158.0...v0.158.1
 [0.158.0]: https://github.com/dork-labs/dorkos/compare/v0.157.0...v0.158.0
 [0.157.0]: https://github.com/dork-labs/dorkos/compare/v0.156.0...v0.157.0
-[0.156.0]: https://github.com/dork-labs/dorkos/compare/v0.155.0...v0.156.0
 [0.140.0]: https://github.com/dork-labs/dorkos/compare/v0.139.0...v0.140.0

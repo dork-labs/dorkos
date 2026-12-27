@@ -213,7 +213,8 @@ export const PERSON_ONLY_AGENT_HINTS = [
  * when only the person may use one: where its owner widens it (spec `send-to-an-agent` §8.7, DOR-5325).
  */
 export const KEY_REACH_REFUSAL =
-  'This key reaches only its own chats. Widen it in Settings → Login & security → Programs.';
+  'This key reaches only its own chats. Its owner can set What it may read to All chats in ' +
+  'DorkOS: Settings → Login & security → Programs.';
 
 /** One of {@link PERSON_ONLY_AGENT_HINTS}. */
 export type PersonOnlyAgentHint = (typeof PERSON_ONLY_AGENT_HINTS)[number];
