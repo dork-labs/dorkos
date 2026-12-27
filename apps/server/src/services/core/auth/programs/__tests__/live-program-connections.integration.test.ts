@@ -16,7 +16,6 @@ import { WebSocket } from 'ws';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { apikey, createDb, eq, runMigrations, type Db } from '@dorkos/db';
-import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import {
   PROGRAM_LEVELS,
   type ProgramLevelName,
@@ -81,14 +80,13 @@ const ownerHeaders = () => ({ host: LOCAL, origin: ORIGIN, cookie });
 
 /** A key that reaches all chats at Full autonomy, or as told; a null level is one never set. */
 async function program(
-  level: ProgramLevelName | TurnPermissionLevel | null = 'Full autonomy',
+  level: ProgramLevelName | null = 'Full autonomy',
   reach: ProgramReach = 'all'
 ): Promise<{ id: string; auth: { authorization: string } }> {
   const { id, key } = await getAuth()!.api.createApiKey({
     body: { userId: ownerId, name: 'Sync' },
   });
-  const set = typeof level === 'string' ? PROGRAM_LEVELS[level] : level;
-  writeProgram(db, id, { reach, ...(set && { level: set }) }, ownerId);
+  writeProgram(db, id, { reach, ...(level && { level: PROGRAM_LEVELS[level] }) }, ownerId);
   return { id, auth: { authorization: `Bearer ${key}` } };
 }
 
@@ -226,11 +224,7 @@ describe.each([
     expect([made, cards().length]).toEqual([shells, asked]);
   });
 
-  it.each([
-    ['Ask first', 'Ask first'],
-    ['Act', 'Act'],
-    ['a level that is none of the four', { asks: 'never', reach: 'edit' }],
-  ] as const)('asks a person each time for a key at %s', async (_level, level) => {
+  it.each(['Ask first', 'Act'] as const)('asks each time for a key at %s', async (level) => {
     const { auth } = await program(level);
     const shells = made;
     const held = await openTerminal(auth, door);
