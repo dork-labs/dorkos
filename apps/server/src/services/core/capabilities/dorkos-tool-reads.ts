@@ -347,20 +347,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   ...MESH_READS,
   ...PERSON_TOOL_READS,
   ...TEMPLATE_READS,
-  // The person's extension doors (DOR-4978): agents are refused; extension records only.
-  'extensions.dismiss_approval': 'local',
-  'extensions.remove': 'local',
-  'extensions.forget_approval': 'local',
-  'extensions.restart': 'local',
-  'extensions.approve_run': 'local',
-  'extensions.approve_set': 'local',
-  'extensions.set_project_settings': 'local',
-  'extensions.enable_extension': 'local',
-  'extensions.disable_extension': 'local',
-  'extensions.revoke_run_approval': 'local',
-  'extensions.move_out': 'local',
-  'extensions.trust_source': 'local',
-  'extensions.stop_trusting_source': 'local',
   // Which mini app ids a folder change loaded and put away (DOR-4978).
   'extensions.follow_folder': 'local',
   // Whether a mini app's server half started, never why not (DOR-4978).
