@@ -13442,6 +13442,9 @@
               }
             }
           },
+          "204": {
+            "description": "Read the data a mini app’s server half keeps result"
+          },
           "400": {
             "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
             "content": {
@@ -13680,6 +13683,9 @@
                 }
               }
             }
+          },
+          "204": {
+            "description": "Read the data a mini app’s screens keep result"
           },
           "400": {
             "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
@@ -45515,6 +45521,26 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "Save a folder to start chats in result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The saved folder’s id."
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "201": {
             "description": "Save a folder to start chats in result",
             "content": {

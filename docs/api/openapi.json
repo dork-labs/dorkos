@@ -117457,6 +117457,16 @@
               }
             }
           },
+          "429": {
+            "description": "`rate_limited`: “Too many tests. Wait a minute, then try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "500": {
             "description": "`internal_error`: the test could not run.",
             "content": {
@@ -123549,6 +123559,16 @@
           }
         ],
         "responses": {
+          "200": {
+            "description": "Open a canvas document’s discussion result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasThreadResponse"
+                }
+              }
+            }
+          },
           "201": {
             "description": "Open a canvas document’s discussion result",
             "content": {

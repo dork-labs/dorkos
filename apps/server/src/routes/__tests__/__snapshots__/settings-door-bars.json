@@ -595,7 +595,11 @@
       "code": "person_only",
       "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
     },
-    "an agent computer, a cookie": "past the bar",
+    "an agent computer, a cookie": {
+      "status": 403,
+      "code": "forbidden",
+      "detail": "This caller’s permissions block this action."
+    },
     "an agent computer, a key": {
       "status": 403,
       "code": "person_only",
@@ -728,7 +732,11 @@
       "code": "person_only",
       "detail": "Only a person signed in to DorkOS can change agent files, in the DorkOS app."
     },
-    "an agent computer, a cookie": "past the bar",
+    "an agent computer, a cookie": {
+      "status": 403,
+      "code": "forbidden",
+      "detail": "This caller’s permissions block this action."
+    },
     "an agent computer, a key": {
       "status": 403,
       "code": "person_only",
