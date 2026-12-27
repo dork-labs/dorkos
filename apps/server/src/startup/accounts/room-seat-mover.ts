@@ -13,7 +13,6 @@
  */
 import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { sessionPath } from '@dorkos/shared/session-link';
-import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { requiredLaunchStore } from '../../services/rooms/reseat/required-launch-owner.js';
 import { coreRanking } from '../../services/core/usage/account-ranking.js';
@@ -43,6 +42,7 @@ import {
   type ReseatActivity,
 } from '../../services/rooms/reseat/seat-mover.js';
 import { failedSeatCandidate } from './room-failed-seat-candidate.js';
+import type { MoveActivityWriter } from '../../services/session/fleet/notices/move-activity.js';
 import { reseatSettings } from '../../services/session/fleet/carry-over-power.js';
 import {
   hasTestAccountWorld,
@@ -69,7 +69,7 @@ const TRIGGER_WORDS: Record<ReseatActivity['trigger'], string> = {
  * @internal Exported for testing.
  */
 export function recordReseatActivity(
-  activity: ActivityService | undefined,
+  activity: MoveActivityWriter | undefined,
   entry: ReseatActivity
 ): void {
   if (!activity) return;
@@ -137,7 +137,7 @@ function capabilitiesOf(runtime: string): RuntimeCapabilities | undefined {
 export function createRoomSeatMover(opts: {
   store: Pick<RoomStore, 'rebindRoomSession' | 'sessionLedger'>;
   transcripts: RoomBindingTranscriptDeps | undefined;
-  activity: () => ActivityService | undefined;
+  activity: () => MoveActivityWriter | undefined;
   /** Whether an agent's own move may land its work on the main sign-in (DOR-5190). */
   mainForAgents?: () => boolean;
   turns?: () => Pick<SpaceTurnPort, 'previewAccount'> | undefined;

@@ -24,6 +24,7 @@ import type {
   TurnPermissionBound,
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
+import { parseTeammates, storedLimitOf } from '@dorkos/shared/merged-holds';
 import { levelOfMode, mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../../lib/logger.js';
 import {
@@ -34,7 +35,6 @@ import {
   setContinuationHoldDb,
   writeChatRow,
 } from '../continuation-hold.js';
-import { parseTeammates, storedLimitOf } from './merged-holds.js';
 
 let db: Db | undefined;
 

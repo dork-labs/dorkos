@@ -34,10 +34,9 @@ import { getAccountUsageStore } from '../../core/usage/current-usage-store.js';
 import { configReader } from '../../core/config-port.js';
 import { assertAccountEligible, projectOfFolder } from '../../core/usage/account-eligibility.js';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
-import { ceilingForAutomaticMove } from '../../core/turn-power/carry-on-ceiling.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import { CarryOverError } from './carry-over-error.js';
 import { startCarriedTurn, type CarryOverTurns } from './carry-over-launch.js';
-import { carryAccountMoveMarks } from '../../core/turn-power/seat-marks.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import {
   CarriedStarterTaken,
@@ -446,7 +445,7 @@ async function launchCarriedSession(
   const automatic = by !== 'person';
   // The seed carries the old chat's words, strangers' included, so the new chat starts with every
   // mark the old one carried, as a moved room seat does (DOR-3204, Security).
-  launched.forgetCarriedWords = carryAccountMoveMarks(source.sessionId, newId);
+  launched.forgetCarriedWords = spaceTurns().carryAccountMoveMarks(source.sessionId, newId);
   // Held to the default when asked from the network, or, for the advisor's own move,
   // when the chat's latest turn was (DOR-3037): nobody asked, and the seed
   // carries that turn's words on. A person's own continue here runs as asked.
@@ -456,7 +455,7 @@ async function launchCarriedSession(
   // a ceiling it was asked with; a person's own move runs at what it was asked with.
   // A chat that only carried outside words on moves marked, at its own level (DOR-3390).
   const ceiling = automatic
-    ? ceilingForAutomaticMove(source.sessionId, launch.permissionCeiling)
+    ? spaceTurns().ceilingForAutomaticMove(source.sessionId, launch.permissionCeiling)
     : launch.permissionCeiling;
   // Past this point only the launch path can distinguish refusal from a lost receipt.
   const onNotStarted = launched.onNotStarted;

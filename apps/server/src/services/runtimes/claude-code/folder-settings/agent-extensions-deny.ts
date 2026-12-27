@@ -32,7 +32,7 @@
 import path from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
-import type { ExtensionsConfig } from '../../../extensions/extension-enable-resolution.js';
+import type { UserConfig } from '@dorkos/shared/config-schema';
 import { logger } from '../../../../lib/logger.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { configReader } from '../../../core/config-port.js';
@@ -236,7 +236,7 @@ export function ownExtensionsWritable(
  */
 export function otherAgentHomesOf(
   registry: Partial<Pick<AgentRegistryPort, 'listWithPaths'>> | null | undefined,
-  approvals: Partial<Pick<ExtensionsConfig, 'approvedSources'>> = {}
+  approvals: Partial<Pick<UserConfig['extensions'], 'approvedSources'>> = {}
 ): string[] {
   const registered =
     typeof registry?.listWithPaths === 'function'

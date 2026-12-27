@@ -210,7 +210,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
   },
   {
     // Same reasoning, opposite verb. `reset` puts a section — or the whole file
-    // — back to defaults, which `safe-defaults/protected-state.ts` makes mostly
+    // — back to defaults, which `config/protected/protected-state.ts` makes mostly
     // protective but not entirely: `reset('telemetry')` is documented as
     // literal, so a named section really does go back, and a caller that could
     // name one could undo a person's answer. No server module reaches it; the

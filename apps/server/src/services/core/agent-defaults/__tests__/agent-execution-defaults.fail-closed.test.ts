@@ -42,7 +42,11 @@ describe('the agent-defaults reader before the permission gate loads', () => {
   it('refuses a turn that starts before the gate loads', async () => {
     // Purpose: fails if a launch before the gate's module loads runs at the
     // defaults (dropping the agent's own stop) instead of being refused.
-    const { PermissionGateNotLoadedError } = await import('../agent-execution-defaults.js');
+    // The space's answer is set by hand: the real wiring would load the gate.
+    const { PermissionGateNotLoadedError, readAgentExecutionDefaults } =
+      await import('../agent-execution-defaults.js');
+    const { setSpaceTurns, spaceTurns } = await import('@dorkos/shared/space-turn-port');
+    setSpaceTurns({ ...spaceTurns(), executionDefaults: readAgentExecutionDefaults });
     const { resolveAgentLaunchLevel } =
       await import('../../../session/resolution/agent-launch-level.js');
 

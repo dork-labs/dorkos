@@ -29,7 +29,7 @@ let gatePathEntries = #"""
 ^apps/server/src/(harness-boot|startup/steps/config-and-database)\.ts$
 ^apps/server/src/services/runtimes/connect/(credentials|doe-credentials|persist-provider-credential)\.ts$
 ^apps/server/src/services/core/(protected-paths|untrusted-text)/
-^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings|session-birth-write|bind-session-write|recovery-birth-source|fresh-dm-birth|attach-turn-rules|space-turn-port|computer-space-turns|decorate-runtime)\.ts$
+^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings|session-birth-write|bind-session-write|recovery-birth-source|fresh-dm-birth|attach-turn-rules|computer-space-turns|decorate-runtime)\.ts$
 ^apps/server/src/startup/runtimes/(turn-(rules-wiring|tool-list)|space-turn-wiring)\.ts$
 ^apps/server/src/services/runtimes/claude-code/messaging/launch/(required-launch|launch-base-options)\.ts$
 ^apps/server/src/services/runtimes/(claude-code/(turn-bounds|connector-turn-context|tool-turn/live-tool-turn)|codex/tool-turn/prepared-turn-settings)\.ts$
@@ -47,7 +47,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/runtimes/opencode/events/session-event-mapper\.ts$
 ^apps/server/src/services/runtimes/opencode/(messaging/(project-plugin-(guard|recheck)|keep-asks)|server-manager|sidecar-custody|tool-turn/prompt)\.ts$
 ^packages/shared/src/(git-hardening|directory-grants)\.ts$
-^apps/server/src/services/core/(child-bundle|room-turn-ref|skills-ledger|room-conventions|room-worktree-name|connections-lease|agent-tool-kit|tool-names|request-code|sign-in-notices)/
+^apps/server/src/services/core/(child-bundle|room-turn-ref|skills-ledger|room-conventions|room-worktree-name|connections-lease|agent-tool-kit|tool-names|sign-in-notices)/
 ^packages/shared/src/(chat-client-id|heartbeat-schemas|room-attachment-paths|connections-lease|computer-asks|approval-text|consent-entries|folder-allows-card|agent-facts|session-relay|session-relay-agent-computer)\.ts$
 ^packages/shared/src/session-relay-link\.ts$
 ^packages/shared/src/space-computers\.ts$
@@ -60,7 +60,7 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/agent-tool-reach/
 ^apps/server/src/services/session/turn-context/index\.ts$
 ^apps/server/src/services/runs/(recovery/continue-after-restart|effects/start-payload)\.ts$
-^packages/shared/src/(turn-port|account-projects)\.ts$
+^packages/shared/src/(turn-port|space-turn-port|account-projects)\.ts$
 ^packages/shared/src/turn-(origin|origin-marks|command-intent)\.ts$
 ^packages/shared/src/(turn-rules|session-folders|send-policy-schemas|mark-source)\.ts$
 ^packages/shared/src/(tools-port|computer-records|computer-kit|mcp-limits|secret-text)\.ts$
@@ -80,7 +80,7 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/records/(record-ports|live-run-read|runless-marks)\.ts$
 ^apps/server/src/services/runtimes/claude-code/sessions/identity/sdk-session-rebind\.ts$
 ^apps/server/src/startup/records/relay-audit-writer\.ts$
-^packages/shared/src/(package-runtime-state|file-digest|path-refusal|tree-disclosures)\.ts$
+^packages/shared/src/(package-runtime-state|file-digest|path-refusal|tree-disclosures|confirmation|mcp-auth-evidence|merged-holds)\.ts$
 ^apps/server/src/services/conversations/chat-origin/carried-level\.ts$
 ^apps/server/src/services/notifications/computer-records/
 ^apps/server/src/services/session/turn-port/computer-turn-port\.ts$
@@ -149,7 +149,7 @@ let gatePathEntries = #"""
 ^apps/server/src/services/core/member-checks/
 ^apps/server/src/services/work-queue/
 ^apps/server/src/services/todos/
-^apps/server/src/startup/steps/computer-owner\.ts$
+^apps/server/src/startup/steps/(computer-owner|permissions/local-browser-outside-turn)\.ts$
 ^apps/server/src/services/core/computer-owner/
 ^apps/server/src/services/rooms/(author-registry|operator-author|room-trigger/turn-starter|service/room-caller-author)\.ts$
 ^tools/security-approve/
@@ -273,6 +273,7 @@ let gatePathEntries = #"""
 ^packages/shared/src/(permission-semantics|config-permissions|agent-browser|agent-runtime|untrusted-text|approval-schemas|extension-approval-schemas|cloud-origin|activity-schemas|capabilities|work-graph-reads|audit-schemas)\.ts$
 ^packages/shared/src/program-schemas\.ts$
 ^apps/server/src/services/publishing/
+^apps/server/src/lib/publishing/
 ^packages/shared/src/(dork-ref|publishing-schemas)\.ts$
 ^packages/shared/src/telemetry-(consent|region)\.ts$
 ^apps/server/src/lib/distribution/

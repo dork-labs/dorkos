@@ -19,7 +19,7 @@
  */
 import type { CapabilityTier } from '@dorkos/shared/capabilities';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
-import type { TierDeniedPayload } from './tier-enforcement.js';
+import type { TierDeniedPayload } from '@dorkos/shared/tools-port';
 
 /** What a pre-gate check knows about the call, all of it from the surface, never the arguments. */
 export interface PreGateCaller {

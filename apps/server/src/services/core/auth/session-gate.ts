@@ -79,8 +79,8 @@ import { isGateExemptPath, isSessionGatedPath } from './gated-paths.js';
 import { gateAccessFor, type GateAccess } from './gate-policy.js';
 import { currentServerRole } from '../../../lib/server-role.js';
 import { publicComputerSessionExpired } from '../hub/public-computer.js';
-import { decideAgentComputerGate } from '../agent-computer/agent-gate.js';
-import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
+import { decideAgentComputerGate, type ResolveAgentToken } from '../agent-computer/agent-gate.js';
+import type { AgentIdentity } from '../connections-lease/index.js';
 import type { AgentComputerWriteRefusal } from '../agent-computer/agent-writes.js';
 import {
   mayCarrySessionCookie,
@@ -427,18 +427,18 @@ export type SessionGateDecision =
  * @param request - The request's facts: headers (raw ones too, to count a
  *   repeated `Authorization`), TCP peer and ingress.
  * @param access - What the request needs; computed from `request` when omitted.
+ * @param resolveToken - Who holds an agent token. Absent, an agent computer refuses every agent.
  * @returns The decision.
  */
 export async function decideSessionGate(
   method: string,
   path: string,
   request: PresentedKeyRequest,
-  access: GateAccess = gateAccessFor(request)
+  access: GateAccess = gateAccessFor(request),
+  resolveToken?: ResolveAgentToken
 ): Promise<SessionGateDecision> {
-  // Normalize case before the gate checks. The router matches case-sensitively
-  // today, but the server ran on Express for years, where `/API/sessions`
-  // reached the same handler as `/api/sessions`; a gate that trusts the router's
-  // case rule is one router change away from letting an uppercased prefix slip
+  // Normalize case before the gate checks. The router matches case-sensitively today, but a gate
+  // that trusts its case rule is one router change away from letting an uppercased prefix slip
   // past `isSessionGatedPath` to a gated route.
   const lowered = path.toLowerCase();
 
@@ -446,19 +446,19 @@ export async function decideSessionGate(
   // exemptions below, which exist so a person can load the app and sign in.
   // It is handed the path as the router matches it, not `lowered`: it reads
   // what it refuses loosely and what it lets through exactly, case and all.
-  if (access === 'agent') return decideAgentComputerGate(method, path, request.headers);
+  if (access === 'agent') {
+    return decideAgentComputerGate(method, path, request.headers, resolveToken);
+  }
 
-  // Only the API surface and the MCP endpoint are gated; SPA assets pass so the
-  // login screen can load. The Better Auth endpoints and the health probe are
-  // always reachable.
+  // Only the API surface and the MCP endpoint are gated; SPA assets pass so the login screen can
+  // load. The Better Auth endpoints and the health probe are always reachable.
   if (!isSessionGatedPath(lowered) || isGateExemptPath(lowered, path, currentServerRole())) {
     return { allowed: true };
   }
 
   if (access === 'refused') return { allowed: false };
 
-  // A signed cache may outlive a revoked session. Writes must observe the current
-  // server row; GET/HEAD/OPTIONS keep the existing cache behavior for stream reads.
+  // A signed cache may outlive a revoked session, so writes read the current server row.
   const readOnly = ['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase());
   const freshness = readOnly ? {} : { sessionFreshness: 'server-store' as const };
 

@@ -35,7 +35,7 @@ import {
 } from '@dorkos/shared/account-usage';
 import { creditsCanBeHad } from '../../core/cloud/credits-availability.js';
 import { logger } from '../../../lib/logger.js';
-import type { ActivityService } from '../../record/activity/activity-service.js';
+import type { MoveActivityWriter } from './notices/move-activity.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { accountAdvisorOwner, invokeAdvisor } from '../../core/usage/account-advisor.js';
 import {
@@ -127,7 +127,7 @@ export interface ContinueLaunchDeps extends CarryOverLaunchDeps {
   requestId?: string;
 }
 
-let activity: ActivityService | undefined;
+let activity: MoveActivityWriter | undefined;
 
 /** A session with no limit: nothing to continue, wait for or cancel. */
 function noLimit(): ContinueError {
@@ -643,7 +643,7 @@ async function markContinuedOnce(
  * The Activity writer moves are recorded with, once the service is installed.
  * Shared with the room seat mover, so every move lands in the same feed.
  */
-export function continueActivity(): ActivityService | undefined {
+export function continueActivity(): MoveActivityWriter | undefined {
   return activity;
 }
 
@@ -657,7 +657,7 @@ export function continueActivity(): ActivityService | undefined {
  * @returns A function that uninstalls it and clears every timer.
  */
 export function installContinueService(opts: {
-  activity?: ActivityService;
+  activity?: MoveActivityWriter;
   launchDeps?: () => CarryOverLaunchDeps;
 }): () => void {
   activity = opts.activity;

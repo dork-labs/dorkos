@@ -3,7 +3,7 @@
  * imports these and spreads {@link TELEMETRY_CARRYOVERS} into
  * `PROTECTIVE_CARRYOVERS`.
  *
- * @module services/core/safe-defaults/telemetry-protections
+ * @module services/core/config/protected/telemetry-protections
  */
 import { z } from 'zod';
 import type { ProtectiveCarryover } from './protected-state.js';

@@ -34,7 +34,7 @@ import {
   resetPermissionGate,
   resolveCallPermission,
 } from '../../../capabilities/permission-enforcement.js';
-import { liveOutsideTurnCheck } from '../../../../session/local-browser/outside-turn.js';
+import { liveOutsideTurnCheck } from '../../../../../startup/steps/permissions/local-browser-outside-turn.js';
 import { standInFor } from '../../../../rooms/handoff/seat-stand-in.js';
 import { holdMarkedRoomRaises } from '../../../../heartbeats/raises/marked-room-raises.js';
 import { heartbeatTurnMarks } from '../../../../../startup/steps/capability-wiring/heartbeat-turn-marks.js';
