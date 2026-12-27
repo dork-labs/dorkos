@@ -193,7 +193,7 @@ describe('a saved Block or Ask', () => {
  */
 const NO_ROW: Record<string, string[]> = {
   'talking in a room it belongs to': ['rooms.discuss_canvas_document', 'rooms.post', 'rooms.react'],
-  'the room’s own merge rules decide who may': ['rooms.merge_work'],
+  'the merge service checks membership and ownership': ['rooms.merge_work'],
   'its own notes, claims, records and wakes': [
     'heartbeat.end_beat',
     'memory.write',
