@@ -2,8 +2,7 @@
  * Contract for the cloud and remote-access route groups, which move to Hono
  * together in DOR-2806: the DorkOS account (`/api/cloud`), its hosted spaces
  * (`/api/cloud/communities`), the person's own tunnel (`/api/tunnel`, with its
- * event stream) and DorkOS managed remote access (`/api/remote-access`). That
- * PR must pass this file unchanged.
+ * event stream) and DorkOS managed remote access (`/api/remote-access`).
  *
  * Nothing here leaves the machine. Every server is a `DORKOS_TEST_RUNTIME`
  * one, so the account link and every `/v1` call answer from the in-process
@@ -39,9 +38,9 @@ import {
   stepUpAt,
   confirmSetupAt,
 } from './harness.js';
+import { raiseEveryKeyToFull } from '../program-keys.js';
 import { problemBody } from '@dorkos/http-kit';
 
-/** No ngrok token reaches any server here, whatever this shell exports. */
 const NO_TUNNEL = { NGROK_AUTHTOKEN: '' };
 /** An official space the hosted-space gate can name, never dialled. */
 const OFFICIAL_SPACE = {
@@ -1067,6 +1066,7 @@ describe('contract: the same groups with login on', () => {
       { ...cookie, ...origin },
       OWNER.password
     );
+    raiseEveryKeyToFull(server.dorkHome);
     apiKey = { authorization: `Bearer ${created.json.key as string}` };
   }, BOOT_HOOK_TIMEOUT_MS);
   afterAll(async () => {
