@@ -26,7 +26,8 @@ Rows:
   old-on-seed   the last published version boots on the big made-up home (proves the seed, not P)
   migrations, rows-kept, integrity, audit, config, second-boot, going-back-direct, going-back-restore
                 the upgrade from the last published version over that home
-  memory        the candidate's resident memory on that home, against the old build's
+  memory        the candidate's resident memory on that home 5 s after boot, against the old build's; every
+                reading is printed by process, with a later one that is not judged
   turn          one turn on the fake runtime, start to finish
   browser       the app's page loads in Chromium with no page errors
   timing-boot   steady cold start: the candidate's second boot <= 1.10x the old build's, interleaved
@@ -77,6 +78,7 @@ PLANT = {x for x in a.plant.split(',') if x}
 assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', a.version), 'version must be X.Y.Z'
 assert re.fullmatch(r'[0-9a-f]{40}', a.p), 'p must be a full sha'
 RES = []
+LATER_S = 30   # the memory row's second, unjudged reading comes this long after the judged one
 
 
 def out(s):
@@ -170,8 +172,11 @@ class Server:
             time.sleep(0.25)
         return None
 
-    def rss_kb(self):
-        try: return sum(int(x) for x in sh(['ps', '-o', 'rss=', '-g', str(self.p.pid)]).stdout.split())
+    def rss_procs(self):
+        """One `ps` snapshot of the server's process group, [(pid, resident kB, short name)], or None.
+        `comm` is the process's name only, never its command line, which can hold a token. One `-o` a
+        column: Linux's ps may read `pid=,rss=` as a single column titled `,rss=`."""
+        try: return rowlib.parse_rss(sh(['ps', '-o', 'pid=', '-o', 'rss=', '-o', 'comm=', '-g', str(self.p.pid)]).stdout)
         except Exception: return None
 
     def stop(self):
@@ -290,12 +295,7 @@ def snap(home, label):
         schema = '\n'.join(r[0] or '' for r in c.execute("select sql from sqlite_master where name not like 'sqlite_%' order by type, name"))
         integ = [r[0] for r in c.execute('pragma integrity_check')]
         fk = len(c.execute('pragma foreign_key_check').fetchall())
-        # Rows inside a retention window, with a day's margin so the minutes between snapshots don't count.
-        recent = {}
-        for t, (col, days) in RETENTION.items():
-            if t in have:
-                cut = time.strftime('%Y-%m-%dT%H:%M:%S', time.gmtime(time.time() - (days - 1) * 86400))
-                recent[t] = c.execute(f'select count(*) from "{t}" where "{col}" >= ?', (cut,)).fetchone()[0]
+        recent = rowlib.recent_rows(c, have, rowlib.RETENTION, RUN_START)
     finally:
         c.close()
     cfgp = home / 'config.json'
@@ -314,12 +314,11 @@ def snap(home, label):
 SNAPSHOT_SCRUBBED = {'turn_context_bodies'}
 
 
-# Tables a sweep empties by age, by design: (time column, days kept). Their rows past the window
-# may go on any boot; every row inside it, with a day's margin, must stay.
-RETENTION = {'turn_context_bodies': ('created_at', 30)}
+# The retention cut in every snapshot is measured from here (see rowlib.RETENTION).
+RUN_START = time.time()
 
 
-SHRUNK_RULES = {'shrinks': EXPECT.get('shrinks', {}), 'scrubbed': SNAPSHOT_SCRUBBED, 'retention': RETENTION, 'grows': GROWS}
+SHRUNK_RULES = {'shrinks': EXPECT.get('shrinks', {}), 'scrubbed': SNAPSHOT_SCRUBBED, 'retention': rowlib.RETENTION, 'grows': GROWS}
 
 
 def shrunk(before, after, append_only_ok=False, restored=False):
@@ -695,7 +694,6 @@ try:
             gap_new = watch_health() if v else None
             if v: info(f'{a.version} settled {settle(srv)} s after its 3-min /health watch')
             aw1 = audit_walk(pseq, phash, H) if v else (False, 'not booted')
-            rss_new = srv.rss_kb() if v else None
             if srv.p.poll() is None: srv.stop()
             if 'rows' in PLANT:
                 with sqlite3.connect(H / 'dork.db') as c: c.execute('delete from todos where rowid=(select max(rowid) from todos)')
@@ -764,7 +762,7 @@ try:
                 diffs = [n for n, same in [('version', v2 == a.version), ('migrations', again['migrations'] == after['migrations']),
                                            ('schema', again['schema'] == after['schema']), ('config bytes', again['cfg_sha'] == after['cfg_sha']),
                                            ('backups', again['backups'] == after['backups']), ('rows', not shrunk(after, again))] if not same]
-                row(not diffs, 'second-boot', f'{v2} in {srv2.boot_s and round(srv2.boot_s, 1)} s; ' + ('identical: migrations, schema, config bytes, backups; nothing shrank' if not diffs else f'DIFFERS: {diffs}'))
+                row(not diffs, 'second-boot', f'{v2} in {srv2.boot_s and round(srv2.boot_s, 1)} s; ' + ('identical: migrations, schema, config bytes, backups; nothing shrank' + rowlib.aged_out(after, again, rowlib.RETENTION) if not diffs else f'DIFFERS: {diffs}'))
                 # Going back, directly: the old build on the upgraded home.
                 srv3, v3 = boot(OLD, H, 'back-direct', timeout=900)
                 st3 = call('/config')[0] if v3 else None
@@ -772,7 +770,7 @@ try:
                 back = snap(H, 'going-back-direct')
                 bad3 = shrunk(again, back)
                 row(v3 == OLD['version'] and st3 == 200 and not bad3 and back['integrity'] == ['ok'], 'going-back-direct',
-                    f'{OLD["version"]} on the upgraded home: {v3}, /config {st3}, integrity {back["integrity"][:2]}' + (f'; SHRANK {bad3}' if bad3 else '; rows kept'))
+                    f'{OLD["version"]} on the upgraded home: {v3}, /config {st3}, integrity {back["integrity"][:2]}' + (f'; SHRANK {bad3}' if bad3 else '; rows kept') + rowlib.aged_out(again, back, rowlib.RETENTION))
                 # Going back by restoring the backup the upgrade made.
                 if newb:
                     for sfx in ('', '-wal', '-shm'): (H / f'dork.db{sfx}').unlink(missing_ok=True)
@@ -786,7 +784,7 @@ try:
                         'going-back-restore',
                         f'restored {newb[0]}: {OLD["version"]} boots {v4}, migrations {rest["migrations"]} (baseline {before["migrations"]}); '
                         f'recorded turn text in the restored home {scrubbed} (the backup empties it, DOR-4001)'
-                        + (f'; SHRANK {bad4}' if bad4 else '; every other row = baseline'))
+                        + (f'; SHRANK {bad4}' if bad4 else '; every other row = baseline') + rowlib.aged_out(before, rest, rowlib.RETENTION, skip=SNAPSHOT_SCRUBBED))
                 elif not pending:
                     row(True, 'going-back-restore', 'nothing pending, so the upgrade made no backup to restore (direct going-back is the path)')
                 else:
@@ -823,8 +821,14 @@ try:
                             sx, vx = boot(build, home, f'timing-{build["label"]}-{i}', timeout=900)
                             if vx:
                                 bag.append(sx.boot_s); time.sleep(5)
-                                kb = sx.rss_kb()
+                                procs = sx.rss_procs()   # one snapshot: the split printed is the number judged
+                                kb = rowlib.rss_total(procs or [])
                                 if kb: rbag.append(kb)   # a reading of nothing is no reading, never 0 MB
+                                # Information only: does memory settle once start-up work is over? Never judged,
+                                # so it goes into no bag, and one that fails prints as no reading.
+                                time.sleep(LATER_S)
+                                info(f'memory {build["version"]} boot {i + 1}: judged, 5 s after /health: {rowlib.rss_detail(procs)}; '
+                                     f'not judged, {LATER_S} s later: {rowlib.rss_detail(sx.rss_procs())}')
                             if sx.p.poll() is None: sx.stop()
                     sx, vx = boot(OLD, seed_copy, 'timing-old-last', timeout=900)   # old/new/.../old: the run ends on the old build
                     if vx: olds.append(sx.boot_s)
@@ -835,13 +839,8 @@ try:
                             f'{statistics.median(olds):.2f} s = {ratio:.2f}x (bar 1.10x); runs new {[round(x, 2) for x in news]} old {[round(x, 2) for x in olds]}')
                     else:
                         row(False, 'timing-boot', f'not every timed boot came up: new {len(news)}/{a.timing_rounds}, old {len(olds)}/{a.timing_rounds + 1}')
-                    if len(rss_o) == len(rss_n) == a.timing_rounds:
-                        mr = statistics.median(rss_n) / statistics.median(rss_o)
-                        row(mr <= 1.5, 'memory', f'resident memory after boot on the same home: candidate {statistics.median(rss_n) // 1024} MB vs '
-                            f'{OLD["version"]} {statistics.median(rss_o) // 1024} MB = {mr:.2f}x (bar 1.5x: a leak, not noise)')
-                    else:
-                        row(False, 'memory', f'not every boot gave a memory reading: candidate {len(rss_n)}/{a.timing_rounds}, '
-                            f'{OLD["version"]} {len(rss_o)}/{a.timing_rounds}')
+                    ok, detail = rowlib.memory_verdict(rss_n, rss_o, a.timing_rounds, OLD['version'])
+                    row(ok, 'memory', detail)
                     shutil.rmtree(up_home)
                 shutil.rmtree(seed_copy)
 

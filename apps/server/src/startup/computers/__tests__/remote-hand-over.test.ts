@@ -163,7 +163,7 @@ function signer(levels: HomeLevelSources) {
   let version = 0;
   let home: HomeRules | null = null;
   const kept = new RemoteRunRules({
-    build: (input) => buildTurnRules(input),
+    build: (input) => buildTurnRules({ ...input, chatIds: [input.sessionId] }),
     rules: () => home!,
     channel: () => channel,
     levelOf: (_runId, inputs) => homeLevelOf(levels, inputs),

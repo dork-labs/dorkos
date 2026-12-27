@@ -97,22 +97,29 @@ function useAddWaiting(addPending: boolean) {
  * Pick a kind, name the place, and trust it. The answers are checked against the server's own
  * shape before anything is sent. Trusting waits on the owner's confirmation, and the list above
  * changes only when the server's list says so.
+ *
+ * @param props.accountId - The connected account to start on, from a card. The person still picks a
+ *   team or the whole account: nothing is chosen for them.
  */
-export function TrustedSourceAddForm() {
+export function TrustedSourceAddForm({ accountId }: { accountId?: string | undefined }) {
   const baseId = useId();
   const add = useAddTrustedSource();
   const accounts = usePickableConnections();
   const { connections } = accounts;
   const after = useAddWaiting(add.isPending);
-  const [kind, setKind] = useState<PickableTrustedSourceKind>('host');
+  const [kind, setKind] = useState<PickableTrustedSourceKind>(
+    accountId === undefined ? 'host' : 'connection'
+  );
   // The same read the picker makes: Trust source stays off while there is nothing to pick.
   const mcp = useMcpTrustCandidates(kind === 'mcp-server');
-  const [connectionId, setConnectionId] = useState('');
+  const [connectionId, setConnectionId] = useState(accountId ?? '');
   const [host, setHost] = useState('');
   const [path, setPath] = useState('');
   const [folder, setFolder] = useState('');
   const [candidate, setCandidate] = useState('');
-  const [scope, setScope] = useState<TrustedSourceScopeValue>({ value: '' });
+  const [scope, setScope] = useState<TrustedSourceScopeValue>(
+    accountId === undefined ? { value: '' } : { value: '', unpicked: true }
+  );
   const [error, setError] = useState<{ message: string; field?: 'scope' | undefined } | null>(null);
 
   const warning = OUTSIDE_WRITERS[kind];
@@ -197,7 +204,10 @@ export function TrustedSourceAddForm() {
               value={connectionId}
               onValueChange={(next) => {
                 setConnectionId(next);
-                setScope({ value: '' });
+                // From a card, another Linear account is not trusted whole until they say so either.
+                const toolkit = connections.find((c) => c.connectionId === next)?.toolkit;
+                const asks = accountId !== undefined && narrowableToolkit(toolkit) === 'linear';
+                setScope({ value: '', ...(asks ? { unpicked: true } : {}) });
                 setError(null);
               }}
             >
@@ -300,7 +310,11 @@ export function TrustedSourceAddForm() {
         <Button
           type="submit"
           size="sm"
-          disabled={add.isPending || (kind === 'mcp-server' && !mcp.data?.length)}
+          disabled={
+            add.isPending ||
+            (kind === 'mcp-server' && !mcp.data?.length) ||
+            (kind === 'connection' && scope.unpicked === true)
+          }
         >
           {TRUSTED_SOURCE_ADD}
         </Button>

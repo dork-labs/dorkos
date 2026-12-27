@@ -10,6 +10,7 @@ import { TransportProvider } from '@/layers/shared/model';
 import { ApprovalCard } from '../ui/ApprovalCard';
 import { DeclinedHookReviews } from '../ui/DeclinedHookReviews';
 import { discardSettlingApprovals } from '../model/settling-approvals';
+import { pressAnswer } from '@/test-helpers/press-answer';
 
 const hash = 'a'.repeat(64);
 const directory = '/workspaces/' + 'cedar-'.repeat(30);
@@ -43,6 +44,17 @@ function mount(card = approval, history = false, overrides = {}) {
     </QueryClientProvider>
   );
   return { ...view, transport };
+}
+/**
+ * Wait until the card has moved focus to its title, which it does a frame after it opens. A key
+ * pressed before that can land on the title instead of the answer.
+ */
+async function titleFocused() {
+  await waitFor(() =>
+    expect(
+      screen.getByRole('heading', { name: 'lunar-hooks wants to run code on this computer' })
+    ).toHaveFocus()
+  );
 }
 afterEach(() => {
   cleanup();
@@ -155,7 +167,8 @@ describe('complete hook review', () => {
       ...approval,
       detail: detail.replace(/\n\nHook 2[\s\S]*?\n\nFile:/u, '\n\nFile:'),
     });
-    await userEvent.click(screen.getByRole('button', { name: 'Allow this hook' }));
+    await titleFocused();
+    await pressAnswer(screen.getByRole('button', { name: 'Allow this hook' }));
     expect(transport.grantApproval).toHaveBeenCalledWith('hook-review', undefined);
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByText('Hooks allowed')).toBeVisible();
@@ -165,7 +178,8 @@ describe('complete hook review', () => {
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(screen.queryByText(/echo 40 spaces/)).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Decline' }));
+    await titleFocused();
+    await pressAnswer(screen.getByRole('button', { name: 'Decline' }));
     expect(transport.denyApproval).toHaveBeenCalled();
   });
   it('never offers a yes when a detail cannot be read as the whole server format', () => {

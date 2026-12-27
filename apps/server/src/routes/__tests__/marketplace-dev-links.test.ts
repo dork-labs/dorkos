@@ -349,6 +349,28 @@ describe('POST /api/marketplace/dev-links/previews', () => {
       realPath: work,
     });
   });
+
+  it.each(['/api/marketplace/dev-links/previews', '/api/marketplace/dev-links'])(
+    'gives a path outside one answer on %s, whether or not a folder is there',
+    async (route) => {
+      // Purpose: both doors give the one refusal for a folder DorkOS may not use.
+      const outside = await realpath(await mkdtemp(path.join(tmpdir(), 'devlink-outside-')));
+      const alias = path.join(base, 'leads-out');
+      await symlink(outside, alias);
+      const answerFor = async (folder: string) => {
+        const res = await request(server).post(route).send({ path: folder, scope: 'global' });
+        return { status: res.status, body: res.body };
+      };
+      try {
+        const there = await answerFor(outside);
+        expect(there).toMatchObject({ status: 403, body: { code: 'forbidden' } });
+        expect(await answerFor(path.join(outside, 'missing'))).toEqual(there);
+        expect(await answerFor(alias)).toEqual(there);
+      } finally {
+        await rm(outside, { recursive: true, force: true });
+      }
+    }
+  );
 });
 
 describe('GET and unlink', () => {

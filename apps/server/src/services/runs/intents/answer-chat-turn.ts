@@ -15,7 +15,8 @@
  * runtime its turn runs on. A turn the port did not start (one its runtime
  * opened by itself) has nothing there to answer, so the caller's own runtime
  * is asked instead, with exactly the call it made before (§3.6 item 3, as for
- * a stop). Nothing is written on the run: the turn's own `resumed_from_person`
+ * a stop). A run another computer owns is answered there, over `turn.answer`,
+ * against the home's own card (W16, `remote-run-face.ts`). Nothing is written on the run: the turn's own `resumed_from_person`
  * fact records that its ask closed.
  *
  * @module services/runs/intents/answer-chat-turn
@@ -23,6 +24,7 @@
 import type { TurnAnswer } from '@dorkos/shared/turn-answer';
 import { answerAtRuntime, type AnswerRuntime } from '../../../lib/computer/answer-at-runtime.js';
 import { getRunRecord } from '../index.js';
+import { answerRemoteRun, isRemoteRun } from '../remote-runs/remote-run-face.js';
 
 /**
  * Answer what a chat's live turn waits on, through the turn port, falling back
@@ -46,6 +48,23 @@ export function answerChatTurn(
   // runs to the computer face startup wired (`RunRecord.computer`).
   const record = getRunRecord();
   const live = record?.store.liveRunOf(sessionId);
+  // A run another computer owns is answered there, against the home's card (W16).
+  if (record && live && isRemoteRun(record.store, live.id)) {
+    return answerRemoteRun(record.store, live.id, interactionId, response).then((ok) => !!ok);
+  }
   const viaPort = live ? record?.computer()?.answer?.(live.id, interactionId, response) : undefined;
   return viaPort ?? answerAtRuntime(runtime, sessionId, interactionId, response);
+}
+
+/**
+ * Whether a chat's live turn runs on another computer, so its asks are that
+ * computer's native asks: a standing yes never crosses to it, and an answer
+ * there is a one-time yes or no (W16).
+ *
+ * @param sessionId - The chat, by the id its caller knows it by.
+ */
+export function answersOnAnotherComputer(sessionId: string): boolean {
+  const record = getRunRecord();
+  const live = record?.store.liveRunOf(sessionId);
+  return !!(record && live && isRemoteRun(record.store, live.id));
 }

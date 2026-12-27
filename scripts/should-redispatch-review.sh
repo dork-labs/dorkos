@@ -88,7 +88,9 @@
 # attempt count mean something: a new push is new code and starts its own ladder,
 # which is the same unit `review-completes` is keyed by. `conclusion` is read,
 # not decoration: a `skipped` or `cancelled` run never reviewed anything and must
-# not count against the ceiling (see `def runs`).
+# not count against the ceiling (see `def runs`). The workflow sends a run that
+# hit its job time limit as `failure`: GitHub calls it `cancelled`, but it is an
+# attempt that died.
 #
 # `reviewClass` is the newest attempt's `review-outcome-class`, as the review
 # workflow records it. Only the `quota_*` values change anything; everything
@@ -261,7 +263,7 @@ verdict=$(jq -r \
   elif ((review_buckets) | length) == 0               then "SKIP no-review-check"
   elif ((review_buckets) | any(. == "pass"))          then "SKIP review-green"
   elif ((review_buckets) | any(. == "pending"))       then "SKIP review-in-flight"
-  elif ((review_buckets) | any(. == "fail" or . == "skipping") | not)
+  elif ((review_buckets) | any(. == "fail" or . == "skipping" or . == "cancel") | not)
                                                       then "SKIP review-not-failed"
 
   # An unfinished run on this SHA means a review is already happening; the check
@@ -270,8 +272,8 @@ verdict=$(jq -r \
 
   elif (runs | length) == 0                           then "SKIP no-runs"
 
-  # gh pr checks can expose only a later skipped label check. The real attempts
-  # above ignore that noise; only a genuine completed failure may recover it.
+  # gh pr checks can expose only a later skipped label check, or a cancelled one.
+  # The real attempts above ignore that noise; only a genuine completed failure may recover it.
   # A newer successful attempt also wins over a stale red check.
   elif ((newest_attempt.conclusion // "") | ascii_downcase) == "success"
                                                       then "SKIP review-green"

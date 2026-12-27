@@ -120,6 +120,8 @@ import {
 } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from './capability-definition.js';
 import { CapabilityToolError } from './mcp-envelope.js';
+import type { KeyWrites } from '../../../lib/program-reach/key-writes.js';
+import type { SeatScope } from '../../../lib/program-reach/program-reach.js';
 import {
   resolveDecisionAuthority,
   type DecisionAuthorityRequest,
@@ -299,6 +301,10 @@ export interface SuppliedCallerProofs {
   readonly person?: unknown;
   /** The agent the call came from, when one identified itself. */
   readonly identity?: { readonly agentPath: string };
+  /** Whose seats bound the caller's chat reads, when any do. */
+  readonly seatScope?: SeatScope;
+  /** What the program's key behind the call may change, when a key is. */
+  readonly keyWrites?: KeyWrites;
 }
 
 /**
@@ -313,17 +319,23 @@ export interface SuppliedCallerProofs {
  * - A person-only capability (`surfaces.http.audience: 'person'`) runs only
  *   with a {@link PersonCaller} or a trusted marker, whatever door the call
  *   came through (ADR 261123-170830); anything else is refused `PERSON_ONLY`.
+ * - A seat-bound caller reaches only its own chats (`SeatScope.refusal`,
+ *   by the table in `lib/program-reach/chat-doors.ts`).
+ * - A program's key changes only what its level allows (`KeyWrites.refusal`,
+ *   by the table in `lib/program-reach/key-writes.ts`).
  *
  * @param id - The capability id, for the error.
  * @param capability - The capability, for its audience.
  * @param supplied - The invocation context's proofs.
+ * @param input - The call's input, for the chat a seat-bound caller names.
  * @throws An `Error` for a forged or contradictory proof, a
  *   {@link CapabilityToolError} `PERSON_ONLY` for a caller that is not a person.
  */
 export function assertCallerProofs(
   id: string,
-  capability: Pick<CapabilityDefinition, 'surfaces'>,
-  supplied: SuppliedCallerProofs
+  capability: Pick<CapabilityDefinition, 'surfaces' | 'tier'>,
+  supplied: SuppliedCallerProofs,
+  input?: unknown
 ): void {
   if (supplied.trusted !== undefined && !isTrustedCaller(supplied.trusted)) {
     throw new Error(
@@ -348,4 +360,10 @@ export function assertCallerProofs(
     const error = capability.surfaces.http?.agentsUse ?? PERSON_ONLY_MESSAGE;
     throw new CapabilityToolError({ error, code: PERSON_ONLY_CODE });
   }
+  // A chat past a seat-bound caller's seats answers as missing; a person-only one refuses.
+  const seatRefusal = supplied.seatScope?.refusal(id, input);
+  if (seatRefusal) throw new CapabilityToolError(seatRefusal);
+  // A program's key changes only what its level allows.
+  const keyRefusal = supplied.keyWrites?.refusal(id, capability.tier);
+  if (keyRefusal) throw new CapabilityToolError({ ...keyRefusal });
 }

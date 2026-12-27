@@ -96,10 +96,18 @@ export function writeFixtureRepo(root: string): void {
  * promise under test on every run. Undone by the `vi.unstubAllEnvs()` these
  * suites already call.
  *
+ * The person's own git settings and ignore file are shut out for the same
+ * reason: the sync reads both to say which paths git already ignores (DOR-2063),
+ * and Claude Code itself writes a line into that file.
+ *
  * @param under - a temp directory this test already owns and will remove.
  */
 export function pinEmptyClaudeRoot(under: string): void {
   vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(under, 'claude-root'));
+  vi.stubEnv('GIT_CONFIG_GLOBAL', '/dev/null');
+  // Not on Windows, where the system file is what lets a clone make symlinks.
+  if (process.platform !== 'win32') vi.stubEnv('GIT_CONFIG_SYSTEM', '/dev/null');
+  vi.stubEnv('XDG_CONFIG_HOME', path.join(under, 'xdg-config'));
 }
 
 /**

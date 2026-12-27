@@ -81,6 +81,7 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['push.remove_subscription', 'handler-rules'],
   ['errors.report', 'handler-rules'],
   ['workbench.check_port', 'handler-rules'],
+  ['workbench.check_frame_scripts', 'handler-rules'],
   // The account bucket (DOR-4978): behind the account-decision bar, each keeping no rule.
   ['connectors.revoke_mini_app_access', 'handler-rules'],
   ['connectors.set_chat_connection', 'handler-rules'],
@@ -90,6 +91,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['connectors.remove_event_subscription', 'handler-rules'],
   // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
   ['sessions.report_stream_health', 'handler-rules'],
+  // Showing a tool server's app inside a chat (DOR-4978): its signed row keeps no rule.
+  ['sessions.read_app_resource', 'handler-rules'],
   // The claim feed's quiet answers (DOR-4978): `handler-rules` rows whose handler keeps no rule.
   ['relay.ignore_unclaimed_chat', 'handler-rules'],
   ['relay.block_unclaimed_chat', 'handler-rules'],
@@ -109,6 +112,7 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['marketplace.prune_cache', 'handler-rules'],
   ['marketplace.review_held_back', 'handler-rules'],
   ['marketplace.check_files', 'handler-rules'],
+  ['shapes.fork', 'handler-rules'],
   ['config.set_default_agent', 'handler-rules'],
   ['config.update', 'handler-rules'],
   // DorkBot's first-run welcome (DOR-4978): its signed row keeps only the owner bar, no rule.
@@ -120,6 +124,7 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['computers.open_sign_in_window', 'handler-rules'],
   ['computers.start_chat', 'handler-rules'],
   ['computers.take_control', 'handler-rules'],
+  ['computers.return_control', 'handler-rules'],
   ['computers.send_input', 'handler-rules'],
   // The DorkOS account's owner writes that take no hold (DOR-4978): their signed rows keep only
   // the owner bar, now the declared `account-owner` bar, and no rule.
@@ -315,7 +320,9 @@ function assertCallerBar(
   if (http?.personCopy !== undefined && !runsPersonBar(bar)) {
     fail('names person bar copy but not the person bar');
   }
-  if (http?.accountOwnerCopy !== undefined && bar !== 'account-owner') {
+  // A `hold` that rechecks the owner on the confirm words that refusal with the same sentences.
+  const rechecksOwner = http?.stepUp?.kind === 'hold' && http.stepUp.recheck === 'account-owner';
+  if (http?.accountOwnerCopy !== undefined && bar !== 'account-owner' && !rechecksOwner) {
     fail('names account-owner sentences but not the account-owner bar');
   }
   if (http?.personAtThisComputerCopy !== undefined && bar !== 'person-at-this-computer') {

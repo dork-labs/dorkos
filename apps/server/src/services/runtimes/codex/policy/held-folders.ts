@@ -28,12 +28,12 @@ import {
   recordHeldTurn,
   recordRuntimeRefusal,
 } from '../../claude-code/audit-tool-hooks.js';
+import { watchTurnMark } from '../../shared/policy/turn-marks-held.js';
 import type { CodexToolTurnContext } from '../tool-turn/tool-turn-context.js';
 import { isInsideAnyFolder } from '../../claude-code/folder-settings/agent-extensions-deny.js';
 import {
   folderHold,
   heldFolderNames,
-  watchRunningTurnMark,
   type FolderHold,
   type HeldFolders,
 } from '../../claude-code/folder-settings/dev-link-deny.js';
@@ -89,8 +89,11 @@ export async function codexHeldWrites(
 ): Promise<{ heldWrites?: CodexHeldWrites; held?: string[] }> {
   const { sessionId, opts } = turn;
   const ceiling = opts?.permissionCeiling;
-  const session = ceiling !== undefined ? { turnPermissionCeiling: ceiling } : {};
-  const holdNow = () => folderHold(session, sessionId, home);
+  const session = {
+    ...(ceiling !== undefined ? { turnPermissionCeiling: ceiling } : {}),
+    ...(opts?.runId !== undefined ? { turnRunId: opts.runId } : {}),
+  };
+  const holdNow = () => folderHold(session, sessionId);
   let folders: CodexHeldWrites['folders'];
   try {
     folders = await heldFolderNames({ agentHome: home, registry: mesh, dorkHome });
@@ -151,7 +154,7 @@ function stopWhenHeld(
     unwatch();
     if (watches.get(sessionId) === stop) watches.delete(sessionId);
   };
-  const unwatch = watchRunningTurnMark(sessionId, () => {
+  const unwatch = watchTurnMark(sessionId, () => {
     const heldBy = holdNow();
     const open = controller.toolTurn?.isOpen() ?? !controller.signal.aborted;
     if (!open) return stop();

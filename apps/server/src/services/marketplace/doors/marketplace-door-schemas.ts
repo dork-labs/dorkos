@@ -221,7 +221,7 @@ const UpdateCheckResultSchema = z.object({
 });
 
 /** One npm library a package downloads, as its package.json declares it (DOR-2393). */
-const NpmLibrarySchema = z.object({
+export const NpmLibrarySchema = z.object({
   name: z.string(),
   range: z.string(),
   optional: z.boolean().optional(),

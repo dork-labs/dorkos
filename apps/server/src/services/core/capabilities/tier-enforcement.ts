@@ -116,13 +116,14 @@ import type { PermissionAreaId, PermissionSource } from '@dorkos/shared/permissi
 import { isTrustedCaller } from './trusted-caller.js';
 import { nobodyToAskMessage, turnHasNobodyToAsk } from '../turn-power/full-autonomy.js';
 import {
+  markReasonOf,
   recordMarkCard,
   recordMarkRefused,
   turnReadOutsideWords,
-} from '../turn-power/outsider-turn.js';
+} from '../turn-power/mark-record/card-reason.js';
 import { withOutsideWordsNote } from '../approvals/notes/outside-words.js';
-import { cardNotesOutsideWords } from './marked-turn-holds.js';
-import { blockedLimitMessage } from './blocked-limit-message.js';
+import { cardNotesOutsideWords, markGateOf } from './marked-turn-holds.js';
+import { BLOCKED_LIMIT_REASON, blockedLimitMessage } from './blocked-limit-message.js';
 import {
   blockedPermissionMessage,
   callRaisesPermissions,
@@ -136,8 +137,6 @@ import type { CapabilityInvocationContext, CapabilityRegistry } from './registry
 import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
 import {
   hashApprovalInput,
-  readApprovalInputPath,
-  renderRequesterLabel,
   type ApprovalConsumeResult,
   type ApprovalConnectorAuthority,
   type ApprovalRequestingSession,
@@ -161,8 +160,13 @@ import {
   REVOKED_ACCESS_MESSAGE,
 } from './approval-wording.js';
 import type { SpendAsk } from './spend-permission.js';
-import { describeGatedAttempt } from './approval-card/gated-attempt-sentence.js';
+import {
+  askerOf,
+  describeGatedAttempt,
+  detailFor,
+} from './approval-card/gated-attempt-sentence.js';
 import { approvalBindingInput, gateViewOf } from './declarations/gate-action.js';
+import type { BoundCaller } from './context/bound-caller.js';
 
 export { describeGatedAttempt };
 
@@ -565,6 +569,8 @@ export interface TierEnforcementRequest {
    * folder, so a yes for one agent does not fit a call that reaches another.
    */
   subjectBinding?: SubjectBinding;
+  /** Who the approval is bound to, for a capability with `approvalBindsCaller`. */
+  boundCaller?: BoundCaller;
   /**
    * What a connected-app action would do — its app, account, action and
    * arguments in words (DOR-2504). Built by the connector preflight from the
@@ -656,45 +662,6 @@ export function resetCapabilityTierGate(): void {
   gate = undefined;
 }
 
-/**
- * The verbatim value the card shows beside the summary, when the action declares
- * a detail field and the input actually carries a string there. Otherwise the
- * action's own `approvalViewDetail`, when it declares one and it says anything
- * (DOR-4775: the full list of settings a config patch changes).
- *
- * Only a string qualifies. An object or a number rendered into a card would be
- * `[object Object]` or a bare digit sitting under a heading promising the full
- * text, which is worse than showing nothing — and the conformance suite already
- * requires the declared field to be a real one, so a non-string here means the
- * caller simply did not send it (every detail field is optional today).
- *
- * Not swept or capped here: `ApprovalService.request` owns both, so every
- * producer of a detail passes through one place, exactly as summaries do.
- *
- * @param action - The action being gated.
- * @param input - The parsed input the approval binds to.
- * @returns The value to store, or `undefined`.
- */
-function detailFor(action: GatedAction, input: unknown): string | undefined {
-  const value = action.approvalDetailField
-    ? readApprovalInputPath(input, action.approvalDetailField)
-    : undefined;
-  return typeof value === 'string' ? value : action.approvalViewDetail?.(input) || undefined;
-}
-
-/** The label an approval records for who asked, or its absence for an anonymous one. */
-function requesterLabel(identity?: AgentIdentity): string | undefined {
-  if (!identity) return undefined;
-  return renderRequesterLabel(identity.displayName || identity.agentPath);
-}
-
-/** The refusal reason each rate limit maps to. */
-const BLOCKED_LIMIT_REASON: Record<BlockedRequestLimit['limit'], TierDeniedReason> = {
-  pending: 'request_pending',
-  recently_denied: 'recently_denied',
-  hourly_limit: 'request_limit',
-};
-
 /** Report a gated attempt to the audit hook without ever failing the call. */
 function audit(attempt: TierEnforcementAttempt): void {
   try {
@@ -749,6 +716,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     blockedRequest,
     subject,
     subjectBinding,
+    boundCaller,
     serviceAction,
     origin,
     requestingSession,
@@ -861,7 +829,9 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       capabilityId: action.id,
       // A described change is part of what is approved: the same input against
       // different state is a different change, and must not spend this token.
-      inputHash: hashApprovalInput(approvalBindingInput(action, input, change, subjectBinding)),
+      inputHash: hashApprovalInput(
+        approvalBindingInput(action, input, change, subjectBinding, boundCaller?.key)
+      ),
       ...(connectorAuthority ? { authorityBindingDigest: connectorAuthority.digest } : {}),
     };
   } catch (err) {
@@ -876,7 +846,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     );
   }
 
-  const requestedBy = requesterLabel(identity);
+  const { who, requestedBy } = askerOf(identity, boundCaller);
 
   /**
    * Audit a destructive attempt the approval store itself could not process.
@@ -905,7 +875,11 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
    * and is built inline below, so the compiler now keeps the two apart.
    */
   // A card the turn's mark raised, recorded with the reads that caused it (spec `fewer-asks` §5.2).
-  const markTurn = { sessionId: requestingSession?.sessionId, agentPath: identity?.agentPath };
+  const markTurn = {
+    sessionId: requestingSession?.sessionId,
+    sessionIds: [requestingSession?.sessionId, connectorAuthority?.sessionId],
+    agentPath: identity?.agentPath,
+  };
   const markCaused =
     permission?.forOutsideWords === true || serviceAction?.keptCardBecause === 'outside-words';
   const ask = (reason: FreshAskReason, note?: string): TierEnforcementDecision => {
@@ -949,7 +923,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
       ticket = gate!.approvals.request({
         ...binding,
         summary: withOutsideWordsNote(
-          describeGatedAttempt(action, input, identity, subject, serviceAction, markTurn.sessionId),
+          describeGatedAttempt(action, input, who, subject, serviceAction, markTurn.sessionId),
           cardNotesOutsideWords(action.id) &&
             turnReadOutsideWords(requestingSession?.sessionId, identity?.agentPath)
         ),
@@ -972,6 +946,9 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
         area: permission?.area ?? null,
         ...(blockedAsk && blockedRequest ? { blockedRequest } : {}),
         ...(callRaisesPermissions(action, input) ? { raisesPermissions: true } : {}),
+        // Why it asks, for a card the mark raised (spec `fewer-asks` §8.4). A connector call that
+        // came with its principal alone names its chat there.
+        ...(markCaused ? { markReason: markReasonOf(markTurn, markGateOf(request)) } : {}),
         // Where to tell the answer, when the surface had a session at all. Not
         // read by any decision here — see the field's own docblock.
         ...(requestingSession ? { requestingSession } : {}),

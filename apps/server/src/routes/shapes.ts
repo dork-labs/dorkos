@@ -1,15 +1,12 @@
 /**
- * Shape routes (DOR-355, spec §9) — apply and fork installed Shapes. The list,
- * `GET /api/shapes`, is `shapes.list` on the capability mount
+ * Shape routes (DOR-355, spec §9) — apply an installed Shape. The list,
+ * `GET /api/shapes`, and the fork, `POST /api/shapes/:name/fork`, are
+ * `shapes.list` and `shapes.fork` on the capability mount
  * (`services/shapes/shape-list-capability.ts`, DOR-4978).
  *
  * - `POST /api/shapes/:name/applications` — apply a Shape; returns the exact §5 value
  *   `{ ok, applied, warnings[], offeredAgents[] }` so the client restores the
  *   chrome (`applied.layout`) without a second fetch.
- * - `POST /api/shapes/:name/fork` — fork a Shape (body
- *   `{ as?, captureCurrent?, liveLayout? }`). `liveLayout` is the client's
- *   partial chrome snapshot; the fork service merges it field-wise over the
- *   source Shape's layout.
  *
  * The router holds no I/O of its own — every collaborator is injected, so it is
  * driven with fakes in tests and the real singletons in `index.ts`.
@@ -18,7 +15,7 @@
  *
  * `apply` answers to the permission gate ({@link APPLY_SHAPE_ACTION}, DOR-625),
  * because it writes files, rewrites config, and creates and deletes scheduled
- * work. `fork` does not: it copies a manifest into
+ * work. A fork does not: it copies a manifest into
  * `{dorkHome}/shapes/<name>/` and nothing else — no schedule, no extension, no
  * permission mode, and the copy is inert until somebody applies it, which is the
  * gated step. Said explicitly so the asymmetry reads as a decision
@@ -27,11 +24,9 @@
  * @module routes/shapes
  */
 import { Hono, type Context } from 'hono';
-import { ZodError } from 'zod';
-import { ForkShapeRequestSchema } from '@dorkos/shared/schemas';
 import { readCallerAuthority } from '../lib/caller-authority.js';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
+import { problem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { gateResponse } from './capability-refusals.js';
 import { APPROVAL_TOKEN_HEADER, trustedCaller } from '../services/core/capabilities/index.js';
@@ -45,7 +40,8 @@ import {
   ShapeNotInstalledError,
   type ApplyShapeDeps,
 } from '../services/shapes/apply-shape.js';
-import { forkShape, ShapeForkConflictError, type ForkShapeDeps } from '../services/shapes/fork.js';
+import type { ForkShapeDeps } from '../services/shapes/fork.js';
+import { isShapeName, notAShapeName, shapeNotInstalled } from '../services/shapes/shape-names.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 
 /** Constructor dependencies for {@link createShapesRoutes}. */
@@ -54,38 +50,26 @@ export interface ShapesRouterDeps {
   dorkHome: string;
   /** Injected collaborators for the apply flow. */
   applyDeps: ApplyShapeDeps;
-  /** Injected collaborators for the fork flow. */
+  /** Injected collaborators for the fork flow, which `shapes.fork` runs. */
   forkDeps: ForkShapeDeps;
 }
 
 /**
- * Kebab-case Shape-name shape (mirrors the manifest `name` constraint).
- *
- * SECURITY: `:name` is interpolated into filesystem paths downstream
- * (`{dorkHome}/shapes/<name>/...`), and route params arrive URL-decoded, so a
- * crafted `..%2F..%2Fsecret` segment reaches the handler as `../../secret`.
- * Every handler that takes a `:name` rejects non-slug values with a 400 before
- * any resolution; a well-formed-but-absent name still 404s as before.
- */
-const SHAPE_NAME_RE = /^[a-z][a-z0-9-]*$/;
-
-/**
- * Validate a `:name` route param (or a fork target name) as a Shape slug.
+ * Validate a `:name` route param as a Shape slug, before any resolution
+ * (`services/shapes/shape-names.ts` says why).
  *
  * @param c - The request, for building the 400.
  * @param name - The raw, URL-decoded name to validate.
  * @returns The 400 to answer with when malformed, or `null` when it is a slug.
  */
 function refuseNonSlug(c: Context<ApiEnv>, name: string): Response | null {
-  if (SHAPE_NAME_RE.test(name)) return null;
-  return problem(c, 'invalid_request', {
-    detail: `'${name}' isn’t a Shape name. Use lowercase letters, digits and dashes.`,
-  });
+  if (isShapeName(name)) return null;
+  return problem(c, 'invalid_request', { detail: notAShapeName(name) });
 }
 
 /** The answer for a Shape that is not installed. */
 function notInstalled(c: Context<ApiEnv>, name: string): Response {
-  return problem(c, 'not_found', { detail: `No Shape called '${name}' is installed.` });
+  return problem(c, 'not_found', { detail: shapeNotInstalled(name) });
 }
 
 /**
@@ -161,7 +145,7 @@ export const APPLY_SHAPE_ACTION: GatedAction = {
 /**
  * The Shapes routes.
  *
- * @param deps - Injected data directory + apply/fork collaborators.
+ * @param deps - Injected data directory and collaborators.
  * @returns The routes, for `app.route('/api/shapes', …)`.
  */
 export function createShapesRoutes(deps: ShapesRouterDeps): Hono<ApiEnv> {
@@ -239,41 +223,7 @@ export function createShapesRoutes(deps: ShapesRouterDeps): Hono<ApiEnv> {
     });
   });
 
-  // POST /api/shapes/:name/fork — fork a Shape.
-  router.post('/:name/fork', async (c) => {
-    const name = c.req.param('name');
-    const malformed = refuseNonSlug(c, name);
-    if (malformed) return malformed;
-    // An empty POST has no body at all; every field is optional, so default to
-    // `{}` (fork with all defaults).
-    const parsed = ForkShapeRequestSchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) return validationProblem(c, parsed.error);
-    const body = parsed.data;
-    // A malformed target name is a client error (400), not a conflict (409) —
-    // the fork service's own slug check stays as defense in depth.
-    const malformedTarget = body.as === undefined ? null : refuseNonSlug(c, body.as);
-    if (malformedTarget) return malformedTarget;
-    try {
-      const result = await forkShape(name, body, deps.forkDeps);
-      return c.json(result, 201);
-    } catch (err) {
-      if (err instanceof ShapeNotInstalledError) return notInstalled(c, name);
-      if (err instanceof ShapeForkConflictError) {
-        return problem(c, 'conflict', {
-          detail: 'That name is taken or matches the source Shape. Pick another name.',
-        });
-      }
-      // Belt: the fork re-validates the forked manifest through the marketplace
-      // union. A refused manifest is a client-visible input problem, not a
-      // server fault — surface it as a 400.
-      if (err instanceof ZodError) {
-        return problem(c, 'invalid_request', {
-          detail: 'The forked Shape’s manifest isn’t valid.',
-        });
-      }
-      throw err;
-    }
-  });
+  // POST /api/shapes/:name/fork is `shapes.fork` on the capability mount (DOR-4978).
 
   return router;
 }

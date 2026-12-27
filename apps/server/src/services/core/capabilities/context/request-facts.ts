@@ -222,6 +222,12 @@ export interface CapabilityRequestFacts {
    */
   readonly personOnRestPath: boolean;
   /**
+   * Whether the caller is the person at this computer, or on an encrypted connection, with no
+   * program credential (a key, token or bearer): `requirePersonAtThisComputer`. Who goes on with
+   * no sheet while no owner exists, as the chat connection routes asked (DOR-4978).
+   */
+  readonly personAtThisComputer: boolean;
+  /**
    * The app window's id (`X-Client-Id`), validated, only for a capability that declares the
    * `clientId` request fact (`http.requestFacts`, DOR-4978). The mount refuses such a call
    * without one before it runs, so a handler finds it absent only below the mount, and fails closed.

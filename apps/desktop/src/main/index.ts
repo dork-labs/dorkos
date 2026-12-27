@@ -26,6 +26,7 @@ import {
   setupAutoUpdater,
   restartToUpdate,
   retryUpdateDownload,
+  checkForUpdatesInApp,
   getLastUpdateStatus,
   isRestartingToUpdate,
   consumeUpdateRestart,
@@ -472,6 +473,12 @@ if (refusedSwitch !== null) {
     if (!isOwnMainFrame(event)) return;
     retryUpdateDownload();
   });
+
+  // "Check for updates" in the page's header menu. Answers what the updater
+  // found, so the page's message and the card come from the same check.
+  ipcMain.handle('update:check', (event) =>
+    isOwnMainFrame(event) ? checkForUpdatesInApp() : null
+  );
 
   // Replay the last `downloading`/`downloaded` status — called once by the
   // client's useDesktopUpdater hook right after it subscribes on mount, so a

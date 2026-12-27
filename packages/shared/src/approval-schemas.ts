@@ -16,7 +16,11 @@ import { PERMISSION_AREA_IDS } from './permissions/permission-ids.js';
 import { ProjectRefSchema } from './project-schemas.js';
 import { nextCursorOutput } from './paging.js';
 import { MarketplaceFileChangesSchema } from './approval-file-changes.js';
+import { ApprovalAskLessSchema } from './approval-mark-offers.js';
+import { ApprovalMarkReasonSchema } from './approval-mark-reason.js';
 export * from './approval-file-changes.js';
+export * from './approval-mark-offers.js';
+export * from './approval-mark-reason.js';
 
 extendZodWithOpenApiOnce();
 
@@ -705,6 +709,19 @@ export const PendingApprovalSchema = z
      * a tool whose extension has since stopped.
      */
     source: z.object({ kind: z.literal('extension'), id: z.string(), name: z.string() }).optional(),
+    /**
+     * Why it asks, when the turn's outside text is what made it ask (spec `fewer-asks` §8.4).
+     * Absent on a card nothing outside caused. Names in it reach only a caller who may read the
+     * person's notifications; everyone else gets the kinds alone.
+     */
+    markReason: ApprovalMarkReasonSchema.optional(),
+    /**
+     * With `markReason`: the lasting changes that would have kept this card from being raised
+     * (spec `fewer-asks` §8.4), judged again each time the card is read. Only on the person's own
+     * read of what waits: never on the live event, a chat's stream or an agent's read. Absent when
+     * there are none. None of them answers the request.
+     */
+    askLess: ApprovalAskLessSchema.optional(),
     /** When the request was made. ISO 8601 UTC. */
     requestedAt: z.string(),
     /** When the request stops being honored. ISO 8601 UTC. */

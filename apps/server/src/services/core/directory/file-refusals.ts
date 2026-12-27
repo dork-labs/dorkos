@@ -164,6 +164,20 @@ export function pathCheckRefusal(
   return fileRefusal('FILE_ACTION_FAILED', S.pathCheckFailed);
 }
 
+/**
+ * The refusal for a change whose path runs through a file, or `null` when the
+ * failure is something else. Making the folders above a path reports a file in
+ * the way as `EEXIST`; the other steps report `ENOTDIR`.
+ *
+ * @param err - What the file system threw.
+ */
+export function throughFileRefusal(err: unknown): CapabilityToolError | null {
+  const code = errnoOf(err);
+  return code === 'ENOTDIR' || code === 'EEXIST'
+    ? pathToolError(Object.assign(new Error(), { code: 'ENOTDIR' }))
+    : null;
+}
+
 /** The errno an operating-system failure carries, if any. */
 export function errnoOf(err: unknown): string | undefined {
   return (err as NodeJS.ErrnoException | null)?.code;

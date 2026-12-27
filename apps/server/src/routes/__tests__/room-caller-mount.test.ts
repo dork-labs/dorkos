@@ -12,7 +12,7 @@
  *
  * @vitest-environment node
  */
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { noopLogger } from '@dorkos/shared/logger';
@@ -54,6 +54,12 @@ import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { parseOrRefuse, roomRoute } from '../room-route.js';
 import { ANA_PATH, roomAuthorInstall, type CallerKind } from './room-author-harness.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+
+// Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key reaches all chats.
+beforeEach(() => everyKeyReachesAll());
+afterEach(() => installProgramReach(null));
 
 /** A merge service whose only room has no files: membership decides, then "no files". */
 const mergeDeps: Pick<RoomMergeServiceDeps, 'enabled' | 'requireMembership'> = {

@@ -298,6 +298,9 @@ export const AGENT_FOLDER_SECRET_PATHS = group(
  *   agent that could rewrite it could make unseen code read as its own edit.
  * - `cache/shell-guard/` holds the development child that checks shell commands.
  *   Rewriting it could disable that check for every agent (DOR-3300).
+ * - `own-folder-looks/` holds the last look at each agent's own folder setup, as
+ *   paths and hashes (`runtimes/shared/policy/own-folder.ts`). Activity's line about
+ *   a change comes from comparing with it; only the server writes it.
  * - `marketplace/` holds what DorkOS's installer recorded, `project-installs.json`
  *   among it: which plugin came from where (DOR-3068).
  * - `plugins/` holds the plugins installed for every project. A plugin's
@@ -354,6 +357,7 @@ export const PERSON_ONLY_DATA_PATHS: readonly ProtectedPath[] = [
     ['cache/extensions', 'folder'],
     ['extension-data/path-trust-seen.json*', 'file'],
     ['cache/shell-guard', 'folder'],
+    ['own-folder-looks', 'folder'],
     ['marketplace', 'folder'],
     ['plugins', 'folder'],
     ['config.json*', 'file'],

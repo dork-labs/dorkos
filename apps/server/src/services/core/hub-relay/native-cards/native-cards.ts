@@ -28,8 +28,7 @@
  *   any cleaning, so a yes approves exactly what the runtime will run.
  * - **Once, in time.** {@link NativeCards.consume} succeeds once, with the
  *   matching digest, before the hold cap runs out on the home's steady clock,
- *   counted from when the ask was first seen. Nothing calls it until W16
- *   sends the answer.
+ *   counted from when the ask was first seen. W16's answer path calls it.
  *
  * Memory only: a restart forgets every card.
  *
@@ -224,6 +223,19 @@ export class NativeCards {
     const card = this.cards.get(keyOf(key));
     if (!card) return undefined;
     return { ...card, expired: card.expired || this.steady() >= card.expiresAt };
+  }
+
+  /**
+   * Every card of one computer a person can still answer: not past its time,
+   * and not left by a restart (W16: each is shown on Needs you).
+   *
+   * @param hostId - The computer record's id.
+   */
+  cardsOf(hostId: string): NativeCard[] {
+    const now = this.steady();
+    return [...this.cards.values()].filter(
+      (card) => card.hostId === hostId && !card.expired && now < card.expiresAt
+    );
   }
 
   /**

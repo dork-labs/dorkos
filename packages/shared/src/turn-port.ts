@@ -281,10 +281,15 @@ const TaskTurnSchema = z.strictObject({
   accountPinned: z.literal(true).optional(),
 });
 
-/** Who chose where a chat runs (`SessionLauncher` in the server's launch path). */
+/**
+ * Who chose where a chat runs (`SessionLauncher` in the server's launch path).
+ * A program is one of the person's API keys, by its record id (spec
+ * `send-to-an-agent` §12.1).
+ */
 const TurnLauncherSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('person') }),
   z.strictObject({ kind: z.literal('agent'), agentPath: z.string().min(1) }),
+  z.strictObject({ kind: z.literal('program'), keyId: z.string().min(1) }),
   z.strictObject({ kind: z.literal('unidentified') }),
 ]);
 

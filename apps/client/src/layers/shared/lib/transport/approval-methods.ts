@@ -50,7 +50,10 @@ export function createApprovalMethods(baseUrl: string) {
     },
 
     async getApprovalFullDetail(approvalId: string): Promise<ApprovalFullDetailResponse> {
-      return api.call('approvals.getFullDetail', { path: { id: approvalId } });
+      // An observe read with no permission area: it never answers `202 approval_required`.
+      return (await api.call('approvals.get_full_detail', {
+        path: { id: approvalId },
+      })) as ApprovalFullDetailResponse;
     },
 
     async grantApproval(

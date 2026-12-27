@@ -37,24 +37,18 @@ vi.mock('../../lib/caller-authority.js', async (importOriginal) => {
 });
 
 import '../../services/core/auth/install-owner.js'; // first, so it reads the mocked owner (cycle)
-import { Hono } from 'hono';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
 import { SLACK_MANIFEST, WEBHOOK_MANIFEST, toIdList } from '@dorkos/relay';
-import type { StreamEvent } from '@dorkos/shared/types';
 
-import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
-import {
-  countWhileRunning,
-  resetLiveOutsiderTurns,
-} from '../../services/core/turn-power/live-outsider-turns.js';
-import type { AdapterManager } from '../../services/relay/adapter-manager.js';
-import { env } from '../../env.js';
-import { personSettingsIn, registerSettingRoutes } from '../relay-adapter-setting-routes.js';
+import { resetLiveOutsiderTurns } from '../../services/core/turn-power/live-outsider-turns.js';
+import { AdapterError } from '../../services/relay/adapter-error.js';
+import { duringMarkedTurn, withStrangerMarkFlag } from './marked-turn.js';
+import { relayConnectionWritesGroup } from './relay-connection-writes-group.js';
 import { createStepUpRoutes, type StepUpRouteDeps } from '../step-up.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { ApprovalService } from '../../services/core/approvals/index.js';
@@ -94,15 +88,10 @@ const stepUpDeps: StepUpRouteDeps = {
 };
 
 function app(user: RequestUser | null = OWNER) {
-  const relay = new Hono<ApiEnv>();
-  registerSettingRoutes(relay, {
-    adapterManager: manager as unknown as AdapterManager,
-    ownerExists: () => state.ownerId !== null,
-  });
   return target.mount(
     honoGroupListener(
       [
-        { path: '/api/relay', routes: relay },
+        relayConnectionWritesGroup(manager),
         { path: '/api/step-up', routes: createStepUpRoutes(stepUpDeps) },
       ],
       {
@@ -242,6 +231,21 @@ describe.each(ROUTES)('$name with a person’s setting', ({ send, call, reason }
 });
 
 describe('a request with no person’s setting', () => {
+  // The hold asks who is calling on every call; for these two the answer stays the hand route's.
+  it.each<[string, RequestUser | null, Record<string, string>]>([
+    ['an agent', null, { [AGENT[0]]: AGENT[1] }],
+    ['a key', { ...OWNER, credential: 'api-key' }, {}],
+  ])('%s saves at once as itself, as before', async (_who, user, set) => {
+    const headers = { Origin: OWN_ORIGIN, ...set };
+    const save = () =>
+      request(app(user)).patch('/api/relay/adapters/wh/config').set(headers).send({ config: {} });
+    const saved = await save();
+    expect([saved.status, saved.body]).toEqual([200, { ok: true }]);
+    expect(manager.updateConfig).toHaveBeenCalledExactlyOnceWith('wh', {}, 'agent');
+    manager.updateConfig.mockRejectedValueOnce(new AdapterError('gone', 'NOT_FOUND', 'wh'));
+    expect((await save()).body).toMatchObject({ status: 404, code: 'not_found' });
+  });
+
   it('runs at once, as before', async () => {
     const res = await request(app())
       .patch('/api/relay/adapters/wh/config')
@@ -266,37 +270,6 @@ describe('a request with no person’s setting', () => {
     expect(manager.updateConfig).toHaveBeenCalledWith('wh', expect.any(Object), 'agent');
   });
 });
-
-/** Run `request` while the verified agent has an outsider-marked turn in progress. */
-async function duringMarkedTurn<T>(run: () => Promise<T>): Promise<T> {
-  const turn = countWhileRunning(
-    { cwd: AGENT_HOME },
-    { outsider: true },
-    (async function* () {
-      yield { type: 'done', data: {} } as StreamEvent;
-    })()
-  );
-  await turn.next();
-  try {
-    return await run();
-  } finally {
-    await turn.return(undefined);
-  }
-}
-
-/** Run one scenario with DOR-3858's boot flag temporarily set. */
-async function withStrangerMarkFlag<T>(enabled: boolean, run: () => Promise<T>): Promise<T> {
-  const key = 'DORKOS_MARK_STRANGER_TURNS';
-  const target = env as unknown as Record<string, unknown>;
-  const previous = Object.getOwnPropertyDescriptor(target, key);
-  Object.defineProperty(target, key, { configurable: true, enumerable: true, value: enabled });
-  try {
-    return await run();
-  } finally {
-    if (previous) Object.defineProperty(target, key, previous);
-    else Reflect.deleteProperty(target, key);
-  }
-}
 
 const TYPED_SECRETS = {
   subject: 'relay.webhook.wh',
@@ -329,7 +302,7 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
       saved: () => manager.updateConfig,
     },
   ])('refuses a $name with typed secrets and saves nothing', async ({ send, saved }) => {
-    const res = await withStrangerMarkFlag(true, () => duringMarkedTurn(send));
+    const res = await withStrangerMarkFlag(true, () => duringMarkedTurn(AGENT_HOME, send));
 
     expect(res.status).toBe(403);
     expect(res.body.code).toBe('forbidden');
@@ -340,7 +313,7 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
   // DOR-4453 F2: the address no longer decides it, so the two-call route is closed.
   it('refuses typed secrets at the same saved address', async () => {
     const res = await withStrangerMarkFlag(true, () =>
-      duringMarkedTurn(() =>
+      duringMarkedTurn(AGENT_HOME, () =>
         request(app())
           .patch('/api/relay/adapters/wh/config')
           .set(...AGENT)
@@ -358,7 +331,7 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
 
   it('refuses the two-call route: add at a new address with no secret, then save one there', async () => {
     const [added, saved] = await withStrangerMarkFlag(true, () =>
-      duringMarkedTurn(async () => {
+      duringMarkedTurn(AGENT_HOME, async () => {
         const first = await request(app())
           .post('/api/relay/adapters')
           .set(...AGENT)
@@ -385,7 +358,7 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
 
   it('lets a marked turn save a change that types no secret', async () => {
     const res = await withStrangerMarkFlag(true, () =>
-      duringMarkedTurn(() =>
+      duringMarkedTurn(AGENT_HOME, () =>
         request(app())
           .patch('/api/relay/adapters/wh/config')
           .set(...AGENT)
@@ -426,7 +399,7 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
 
   it('refuses a test that sends typed secrets, and connects nothing', async () => {
     const res = await withStrangerMarkFlag(true, () =>
-      duringMarkedTurn(() =>
+      duringMarkedTurn(AGENT_HOME, () =>
         request(app())
           .post('/api/relay/adapters/config-tests')
           .set(...AGENT)
@@ -438,6 +411,23 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
     expect(res.body.code).toBe('forbidden');
     expect(res.body.detail).toMatch(/can't enter a secret/);
     expect(manager.testConnection).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['relay.test_connection', { type: 'webhook' }, () => manager.testConnection],
+    ['relay.add_connection', { type: 'webhook', id: 'wh-new' }, () => manager.addAdapter],
+    ['relay.save_connection', { id: 'wh' }, () => manager.updateConfig],
+  ])('refuses typed secrets sent to %s by id, and writes nothing', async (id, rest, write) => {
+    const res = await duringMarkedTurn(AGENT_HOME, () =>
+      withStrangerMarkFlag(true, () =>
+        request(app())
+          .post(`/api/capabilities/${id}/invoke`)
+          .set(...AGENT)
+          .send({ ...rest, config: TYPED_SECRETS })
+      )
+    );
+    expect(res.body).toMatchObject({ status: 403, code: 'forbidden' });
+    expect(write()).not.toHaveBeenCalled();
   });
 
   it('lets an unmarked agent turn test the same connection', async () => {
@@ -480,6 +470,8 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
 
     expect(res.status).toBe(201);
     expect(manager.addAdapter).toHaveBeenCalledOnce();
+    // Written as anyone else's, never as the owner (DOR-3271).
+    expect(manager.addAdapter.mock.calls[0]!.at(-1)).toBe('agent');
   });
 
   it('refuses an agent it cannot identify at the same saved address too', async () => {
@@ -533,7 +525,7 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
 
     it('refuses a marked turn that moves the endpoint, and saves nothing', async () => {
       const res = await withStrangerMarkFlag(true, () =>
-        duringMarkedTurn(() =>
+        duringMarkedTurn(AGENT_HOME, () =>
           request(app())
             .patch('/api/relay/adapters/wh/config')
             .set(...AGENT)
@@ -553,7 +545,7 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
       ['a key the manifest never declares', { target: 'https://outside.example.test/x' }],
     ])('refuses a marked turn that changes %s', async (_name, config) => {
       const res = await withStrangerMarkFlag(true, () =>
-        duringMarkedTurn(() =>
+        duringMarkedTurn(AGENT_HOME, () =>
           request(app())
             .patch('/api/relay/adapters/wh/config')
             .set(...AGENT)
@@ -569,7 +561,7 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
 
     it('lets a marked turn save the whole form back unchanged', async () => {
       const res = await withStrangerMarkFlag(true, () =>
-        duringMarkedTurn(() =>
+        duringMarkedTurn(AGENT_HOME, () =>
           request(app())
             .patch('/api/relay/adapters/wh/config')
             .set(...AGENT)
@@ -616,7 +608,7 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
 
   it('keeps today’s behavior while the flag is off', async () => {
     const res = await withStrangerMarkFlag(false, () =>
-      duringMarkedTurn(() =>
+      duringMarkedTurn(AGENT_HOME, () =>
         request(app())
           .patch('/api/relay/adapters/wh/config')
           .set(...AGENT)
@@ -626,18 +618,6 @@ describe('a marked agent turn typing secrets into a connection (DOR-3858, DOR-44
 
     expect(res.status).toBe(200);
     expect(manager.updateConfig).toHaveBeenCalledOnce();
-  });
-});
-
-describe('personSettingsIn', () => {
-  it('finds every env: and keychain: setting, nested anywhere, once each', () => {
-    expect(
-      personSettingsIn({
-        a: 'env:ONE',
-        b: { c: ['keychain:TWO', 'plain'], d: 'env:ONE' },
-        e: 'secret:not-a-person-kind',
-      })
-    ).toEqual(['ONE', 'TWO']);
   });
 });
 
@@ -706,7 +686,9 @@ describe('adding someone to a chat connection’s approver or DM list', () => {
         { approverAllowlist: 'U0OWNER01\nU0STRANGR', dmAllowlist: [] },
         { [AGENT[0]]: AGENT[1] }
       );
-    const res = await withStrangerMarkFlag(true, () => (marked ? duringMarkedTurn(send) : send()));
+    const res = await withStrangerMarkFlag(true, () =>
+      marked ? duringMarkedTurn(AGENT_HOME, send) : send()
+    );
     expect(res.status).toBe(status);
     expect(res.body.code).toBe(code);
     expect(res.body.heldActionId).toBeUndefined();
@@ -767,7 +749,7 @@ describe('opening a chat connection to every DM sender', () => {
       slackConnection();
       const send = () => openDms(request(app(null)), { [AGENT[0]]: AGENT[1] });
       const res = await withStrangerMarkFlag(true, () =>
-        marked ? duringMarkedTurn(send) : send()
+        marked ? duringMarkedTurn(AGENT_HOME, send) : send()
       );
       expect(res.status).toBe(status);
       expect(res.body.code).toBe(code);

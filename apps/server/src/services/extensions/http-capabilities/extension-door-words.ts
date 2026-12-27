@@ -50,6 +50,13 @@ export const EXTENSION_TOGGLE_BAR = {
   agent: 'Nothing changed. Only a person turns extensions on or off, in Settings.',
 } as const satisfies PersonBarCopy;
 
+/** Moving a mini app out of an agent's folder: an agent could move code it wrote anywhere. */
+export const MOVE_BAR = {
+  code: 'person_only',
+  subject: 'where a mini app’s code lives',
+  agent: 'Nothing moved. Only a person moves a mini app, in Settings.',
+} as const satisfies PersonBarCopy;
+
 /** One refusal: its problem code, its sentence, and any other sentence it may say. */
 export interface ExtensionDoorRefusal {
   /** The problem code. */
@@ -149,6 +156,33 @@ export const EXTENSION_DOOR_TOOL_REFUSALS = {
   EXTENSION_FOLDER_FAILED: {
     code: 'internal_error',
     detail: 'Couldn’t load this folder’s extensions. Try again.',
+  },
+  // One mini app's own reads and its server start (`extension-store-capabilities.ts`) kept their
+  // hand routes' sentences.
+  EXTENSION_SECRETS_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t list the extension’s secrets. Try again.',
+  },
+  EXTENSION_SETTINGS_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t list the extension’s settings. Try again.',
+  },
+  EXTENSION_INBOX_NOT_READY: {
+    code: 'temporarily_unavailable',
+    detail: 'The inbox isn’t ready yet. Try again in a moment.',
+  },
+  EXTENSION_FOLDER_OUTSIDE: { code: 'outside_boundary', detail: 'Pick a folder DorkOS may read.' },
+  EXTENSION_PROJECT_SETTINGS_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t read project settings. Try again.',
+  },
+  EXTENSION_SERVER_DID_NOT_START: {
+    code: 'upstream_unavailable',
+    detail: 'Its server didn’t start. Check Settings.',
+  },
+  EXTENSION_INIT_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t start the extension’s server. Try again.',
   },
   // Before the first extension scan is done, or after it failed (`boot/extension-readiness.ts`).
   EXTENSIONS_STARTING: { code: 'temporarily_unavailable', detail: EXTENSIONS_WAIT_WORDS.starting },

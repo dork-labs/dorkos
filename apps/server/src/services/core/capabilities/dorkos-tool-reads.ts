@@ -114,6 +114,13 @@ const anyRow =
     return Array.isArray(list) && list.length > 0;
   };
 
+/** Whether a bare list holds any row: one mini app's labels, its author's own words. */
+const anyListed: ReturnsOutsideText = (returned) => Array.isArray(returned) && returned.length > 0;
+
+/** Whether a mini app's project settings hold a value: its own page may have written it. */
+const anyStoredValue: ReturnsOutsideText = (returned) =>
+  ((returned as { value?: unknown } | null)?.value ?? null) !== null;
+
 /**
  * Whether any source's last fetch carries a `reason`: git's or the remote's own words when a
  * fetch failed.
@@ -242,6 +249,10 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The marketplace's reads on `/api/marketplace/*` (DOR-4978) mark the same way.
   'marketplace.list_installations': orAuditFinding(anyInstalledFromOutside('packages')),
   'marketplace.read_installed': orAuditFinding(anyInstalledFromOutside('installations')),
+  // A fork answers the source Shape's manifest (DOR-4978), its publisher's words on the same rule.
+  'shapes.fork': (returned) =>
+    (returned as { forkedFrom?: string } | null)?.forkedFrom?.replace(/^[^@]*@/, '') !==
+    PERSONAL_MARKETPLACE_NAME,
   // A security fix's summary is the marketplace's words (DOR-3069).
   'marketplace.list_update_notices': anySecuritySummary('security', 'skipped'),
   // A failed fetch's `reason` can carry git's stderr or a remote's `remote:` lines.
@@ -269,6 +280,12 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.list_trusted_sources': 'local',
   // The rescan answers the same list, bare (DOR-4978).
   'extensions.rescan': anyRescannedFromPlugin,
+  // One mini app's own reads (DOR-4978): its manifest's labels, the questions its code asks, and
+  // what its page saved. None says who wrote the app, so any row marks.
+  'extensions.list_secrets': anyListed,
+  'extensions.list_settings': anyListed,
+  'extensions.list_decisions': anyRow('decisions'),
+  'extensions.get_project_settings': anyStoredValue,
   // The kinds of chat connection on `/api/relay` (DOR-4978): one a plugin brought marks.
   'relay.list_connection_kinds': anyConnectionKindFromPlugin,
   // ── Only what DorkOS, this computer or the team wrote ──────────────────────
@@ -328,8 +345,16 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.remove': 'local',
   'extensions.forget_approval': 'local',
   'extensions.restart': 'local',
+  'extensions.enable_extension': 'local',
+  'extensions.disable_extension': 'local',
+  'extensions.revoke_run_approval': 'local',
+  'extensions.move_out': 'local',
+  'extensions.trust_source': 'local',
+  'extensions.stop_trusting_source': 'local',
   // Which mini app ids a folder change loaded and put away (DOR-4978).
   'extensions.follow_folder': 'local',
+  // Whether a mini app's server half started, never why not (DOR-4978).
+  'extensions.init_server': 'local',
   // Relay's doors on `/api/relay` (DOR-4978): `declarations/relay-reads.ts`.
   ...RELAY_READS,
   ...FRONT_DOOR_READS,
@@ -509,6 +534,13 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runs.clear_turn_usage': 'local',
   // Usage totals: numbers, ids, model ids and the names of agents the space knows.
   'runs.turn_usage': 'local',
+  // A direct send may answer with its run's reply, and a run read is that reply:
+  // another agent's words. Each marks the calling turn itself when the run's chat
+  // ever held words from outside (`chatHoldsOutsideText`, spec §9.1).
+  'agent.send': 'self',
+  'runs.get': 'self',
+  // Stopping a run answers its id and status: no words.
+  'runs.halt': 'local',
   // The computer record: names a person set and ids the home minted (W5).
   'space-computers.list': 'local',
   'space-computers.get': 'local',
@@ -562,6 +594,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The settings write answers with DorkOS's own settings, secrets withheld (DOR-4978).
   'config.update': 'local',
   'config.list_backups': 'local',
+  'config.remove_backup': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',

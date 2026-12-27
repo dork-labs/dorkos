@@ -9,14 +9,21 @@
  * any of them. It answers `rules_missing` when the computer's rules copies
  * (W10's `ComputerRules`, which checks a copy's life, run and version) hold
  * no valid copy for the run, and binds the copy to the run when it accepts.
+ * For W16 it answers a stop with `closed` for a run it holds and
+ * `not-running` otherwise, applies an answer once per run, ask and digest,
+ * and ends the chats it is asked to.
  */
 import type { RelayComputerFrame } from '@dorkos/shared/session-relay';
 import type { TurnStartAnswer } from '@dorkos/shared/turn-port';
 import type { RulesRequestFrame, SignedRulesCopy } from '@dorkos/shared/wire/rules';
+import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import {
+  encodeTurnControlFrame,
   encodeTurnStartFrame,
+  parseTurnControlAnswer,
   parseTurnStartAnswer,
-  type TurnStartFrame,
+  type TurnControlRequest,
+  type TurnRequestFrame,
   type TurnStartRun,
 } from '@dorkos/shared/wire/turns';
 import type {
@@ -72,27 +79,68 @@ export async function sendTurnStart(
   return { sent, answer };
 }
 
+/**
+ * Send a `turn.stop`, `turn.answer` or `sessions.end` on the home's control
+ * lane, under its own feature (W16).
+ *
+ * @param channel - The live connection's control lane.
+ * @param request - The request.
+ */
+export function sendTurnControl(channel: WireRulesChannel, request: TurnControlRequest) {
+  return channel.sendControl(
+    [request.op],
+    (id) => encodeTurnControlFrame(id, request),
+    parseTurnControlAnswer(request as never) as (body: unknown) => unknown
+  );
+}
+
 /** A computer process's rules copies, and the starts it takes after them. */
 export class FakeTurnComputer implements WireRulesComputer {
   private readonly held = new Set<string>();
   private readonly accepted: TurnStartRun[] = [];
+  /** Each answered ask, by run, ask and digest: an answer is applied once (W16, D8). */
+  private readonly spent = new Set<string>();
 
   /** @param rules - This process's real rules copies. */
   constructor(private readonly rules: ComputerRules) {}
 
   features(): readonly string[] {
-    return [...this.rules.features(), 'turn.start', 'turn.start.run'];
+    return [
+      ...this.rules.features(),
+      'turn.start',
+      'turn.start.run',
+      'turn.stop',
+      'turn.answer',
+      'sessions.end',
+    ];
   }
 
   handle(
-    frame: RulesRequestFrame | TurnStartFrame,
+    frame: RulesRequestFrame | TurnRequestFrame,
     emit: (frame: RelayComputerFrame) => void
   ): void {
-    if (frame.request.op !== 'turn.start') {
+    const request = frame.request;
+    if (request.op === 'rules.put' || request.op === 'rules.drop') {
       this.rules.handle(frame as RulesRequestFrame, emit);
       return;
     }
-    emit({ type: 'result', id: frame.id, ok: true, body: this.start(frame.request) });
+    emit({ type: 'result', id: frame.id, ok: true, body: this.serve(request) });
+  }
+
+  /** A start, a stop, an answer or the end of chats. */
+  private serve(request: TurnStartRun | TurnControlRequest): unknown {
+    if (request.op === 'turn.start') return this.start(request);
+    if (request.op === 'turn.stop') {
+      const outcome: InterruptReceipt['outcome'] = this.held.has(request.runId)
+        ? 'closed'
+        : 'not-running';
+      return { outcome, runtime: 'test-mode' };
+    }
+    if (request.op === 'sessions.end') return { ended: request.sessionIds };
+    const key = `${request.runId} ${request.askId} ${request.inputDigest}`;
+    if (!this.held.has(request.runId) || this.spent.has(key)) return { ok: false };
+    this.spent.add(key);
+    return { ok: true };
   }
 
   renew(renewals: readonly SignedRulesCopy[]): void {

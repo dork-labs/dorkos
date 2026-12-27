@@ -14,6 +14,11 @@
  * bodies are never included; a client that needs those still calls
  * `GET /api/sessions/:id/messages`.
  *
+ * A seat-bound caller (a program key with `own` reach, or a peer on `/mcp`)
+ * reads only the chats seated under it: the list leaves the rest out, and a
+ * read of one answers exactly as a chat that does not exist (spec
+ * `send-to-an-agent` §8.7).
+ *
  * @module services/core/mcp-resources/session-resources
  */
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -23,6 +28,11 @@ import { SessionSchema } from '@dorkos/shared/schemas';
 import type { RuntimeRegistry } from '../runtime-registry.js';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
 import { aggregateSessionList } from '../../session/catalog/aggregate-session-list.js';
+import {
+  holdsSeat,
+  seatedChats,
+  type SeatScope,
+} from '../../../lib/program-reach/program-reach.js';
 import {
   firstVar,
   jsonResourceContents,
@@ -75,11 +85,13 @@ function requireRuntimeRegistry(deps: AgentToolDeps): RuntimeRegistry {
  * @param server - The `McpServer` instance to register resources against.
  * @param deps - Shared MCP tool dependencies.
  * @param projectDir - Absolute directory the reads are scoped to.
+ * @param seatScope - Whose seats bound the reads, for a seat-bound caller.
  */
 export function registerSessionResources(
   server: McpServer,
   deps: AgentToolDeps,
-  projectDir: string
+  projectDir: string,
+  seatScope?: SeatScope
 ): void {
   server.registerResource(
     'sessions',
@@ -94,10 +106,17 @@ export function registerSessionResources(
     },
     async () => {
       const registry = requireRuntimeRegistry(deps);
-      const { sessions, warnings } = await aggregateSessionList({
+      const { sessions: all, warnings } = await aggregateSessionList({
         runtimes: registry.listRuntimes(),
         projectDir,
       });
+      const seated =
+        seatScope &&
+        seatedChats(
+          seatScope,
+          all.map((session) => session.id)
+        );
+      const sessions = seated ? all.filter((session) => seated.has(session.id)) : all;
       return jsonResourceContents(
         'dorkos://sessions',
         SessionListResourceSchema.parse({
@@ -126,16 +145,19 @@ export function registerSessionResources(
       const registry = requireRuntimeRegistry(deps);
       const sessionId = firstVar(id);
 
-      let session;
-      try {
-        const runtime = await registry.resolveForSession(sessionId);
-        const internalId = runtime.getInternalSessionId(sessionId) ?? sessionId;
-        session = await runtime.getSession(projectDir, internalId);
-        if (session && !session.runtime) session.runtime = runtime.type;
-      } catch {
-        // Unregistered/unresolvable runtime for this id — treat the same as
-        // "not found" rather than leaking the routing error.
-        session = null;
+      let session = null;
+      // A chat outside a seat-bound caller's seats answers as one that does not exist.
+      if (!seatScope || holdsSeat(seatScope, sessionId)) {
+        try {
+          const runtime = await registry.resolveForSession(sessionId);
+          const internalId = runtime.getInternalSessionId(sessionId) ?? sessionId;
+          session = await runtime.getSession(projectDir, internalId);
+          if (session && !session.runtime) session.runtime = runtime.type;
+        } catch {
+          // Unregistered/unresolvable runtime for this id — treat the same as
+          // "not found" rather than leaking the routing error.
+          session = null;
+        }
       }
       if (!session) resourceNotFound(`Session not found: ${sessionId}`);
 

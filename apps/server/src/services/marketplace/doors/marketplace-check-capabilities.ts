@@ -97,7 +97,12 @@ const marketplaceDevLinkPreviewCapability = defineCapability({
   input: DevLinkPreviewInputSchema,
   output: DevLinkPreviewResponseSchema,
   surfaces: {
-    http: { method: 'post', path: '/api/marketplace/dev-links/previews', precheck: 'marketplace' },
+    http: {
+      method: 'post',
+      path: '/api/marketplace/dev-links/previews',
+      stability: 'stable',
+      precheck: 'marketplace',
+    },
   },
   httpErrors: {
     403: {
@@ -109,8 +114,8 @@ const marketplaceDevLinkPreviewCapability = defineCapability({
   invoke: async (deps, body) => {
     const { devLinks } = marketplaceOf(deps);
     if (!devLinks) throw marketplaceRefusal('MARKETPLACE_DEV_LINKS_UNAVAILABLE');
-    const project = await confinedProject(body.projectPath);
     try {
+      const project = await confinedProject(body.projectPath);
       return await devLinks.preview({
         path: body.path,
         scope: body.scope,
@@ -118,6 +123,7 @@ const marketplaceDevLinkPreviewCapability = defineCapability({
         ...(body.replaceInstalled ? { replaceInstalled: true } : {}),
       });
     } catch (err) {
+      if (err instanceof CapabilityToolError) throw err;
       if (err instanceof DevLinkError) throw devLinkFailure(err);
       logger.error('[Marketplace] Failed to preview the dev link', err);
       throw marketplaceRefusal('MARKETPLACE_DEV_LINK_NOT_PREVIEWED');
@@ -143,6 +149,7 @@ const marketplaceUpdateCheckCapability = defineCapability({
     http: {
       method: 'post',
       path: '/api/marketplace/packages/{name}/update-checks',
+      stability: 'stable',
       // The hand route's strict body took no `name`: one that disagrees is still a 400.
       bodyMustMatchPath: true,
       precheck: 'marketplace',

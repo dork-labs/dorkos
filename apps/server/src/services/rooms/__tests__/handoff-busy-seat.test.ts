@@ -46,6 +46,15 @@ const BO: AgentIdentity = {
   createdAt: new Date().toISOString(),
 };
 
+/** Admission's answer when it carried a turn on in a new chat on another account. */
+const MOVED = {
+  fromChat: 'bo-seat',
+  toChat: 'bo-seat-moved',
+  from: { id: 'spent', label: 'spent-label' },
+  to: { id: 'fresh', label: 'fresh-label' },
+  why: 'out' as const,
+};
+
 interface HandoffStatus {
   status: 'pending' | 'posted' | 'declined' | 'unknown';
   waiting?: string;
@@ -92,6 +101,11 @@ describe('a hand-off to a busy room chat (DOR-4252)', () => {
   let runtimeBusy: boolean;
   /** Whether the room chat answers its first hand-off without posting it. */
   let declineFirst: boolean;
+  /** Which of Bo's turns admission carries on in a new chat on another account. */
+  let carriesOn: 'long' | 'handoff' | null;
+  /** Lets the long turn's new chat take it. */
+  let carryNow: () => void;
+  let carry: Promise<void>;
   /** Holds Bo's ordinary room turn open: the long turn the room chat is busy with. */
   let releaseLong: () => void;
   let longTurn: Promise<void>;
@@ -180,6 +194,10 @@ describe('a hand-off to a busy room chat (DOR-4252)', () => {
     notified = 0;
     runtimeBusy = false;
     declineFirst = false;
+    carriesOn = null;
+    carry = new Promise<void>((resolve) => {
+      carryNow = resolve;
+    });
     longTurn = new Promise<void>((resolve) => {
       releaseLong = resolve;
     });
@@ -192,22 +210,27 @@ describe('a hand-off to a busy room chat (DOR-4252)', () => {
       ...roomVoice(),
       interrupt: () => Promise.resolve(mockInterruptReceipt('not-running')),
       async run(request) {
-        const sessionId = request.sessionId ?? 'bo-seat';
-        request.onSessionBound(sessionId);
-        if (!request.prompt.includes('BEGIN HANDED-OFF DRAFT')) {
+        const isHandoff = request.prompt.includes('BEGIN HANDED-OFF DRAFT');
+        const from = request.sessionId ?? 'bo-seat';
+        const moves = from === 'bo-seat' && carriesOn === (isHandoff ? 'handoff' : 'long');
+        const sessionId = moves ? 'bo-seat-moved' : from;
+        const ran = moves ? { sessionId, continued: MOVED } : { sessionId };
+        if (moves && !isHandoff) await carry;
+        request.onSessionBound(sessionId, ran.continued);
+        if (!isHandoff) {
           await longTurn;
-          return { sessionId, text: null };
+          return { ...ran, text: null };
         }
         entered.push(request.prompt);
-        if (runtimeBusy) return { sessionId, text: null, unanswered: 'busy' as const };
+        if (runtimeBusy) return { ...ran, text: null, unanswered: 'busy' as const };
         if (entered.length === 1) await firstHandoff;
-        if (entered.length === 1 && declineFirst) return { sessionId, text: 'Not now.' };
+        if (entered.length === 1 && declineFirst) return { ...ran, text: 'Not now.' };
         await postAsBo(sessionId, {
           roomId: room.id,
           text: `seat answer ${entered.length}`,
           confirm: true,
         });
-        return { sessionId, text: null };
+        return { ...ran, text: null };
       },
     };
     harness = createRoomHarness({ agents, runner, operatorName: () => 'Casey' });
@@ -229,6 +252,7 @@ describe('a hand-off to a busy room chat (DOR-4252)', () => {
   });
 
   afterEach(async () => {
+    carryNow();
     releaseLong();
     releaseFirstHandoff();
     resetAgentPause();
@@ -429,5 +453,27 @@ describe('a hand-off to a busy room chat (DOR-4252)', () => {
     await vi.advanceTimersByTimeAsync(SEAT_WAIT_MS * 2);
     expect((await statusOf(id)).status).toBe('pending');
     expect(bosPosts()).toHaveLength(0);
+  });
+
+  it('posts from the new chat when the hand-off’s own turn is carried on there (DOR-5677)', async () => {
+    carriesOn = 'handoff';
+    releaseFirstHandoff();
+    const id = await handOff('The release notes are ready.');
+    await service.handoffs.idle();
+    expect(store.getRoomSession(room.id, bo)).toBe('bo-seat-moved');
+    expect(firstLines()).toEqual(['seat answer 1']);
+    expect(await statusOf(id)).toMatchObject({ status: 'posted' });
+  });
+
+  it('posts a draft that waited behind a turn carried on in a new chat (DOR-5677)', async () => {
+    carriesOn = 'long';
+    await startLongTurn();
+    await readRoomAs('bo-direct-chat');
+    const id = await handOff('Sent before the new chat took the turn.');
+    carryNow();
+    await reached(() => store.getRoomSession(room.id, bo) === 'bo-seat-moved', 'the seat moved');
+    await vi.advanceTimersByTimeAsync(SEAT_WAIT_MS);
+    await reached(() => bosPosts().length === 1, 'the draft is posted');
+    expect(await statusOf(id)).toMatchObject({ status: 'posted' });
   });
 });

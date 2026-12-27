@@ -324,7 +324,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/sessions/:id/devtools/ingest',
       'POST /api/sessions/:id/devtools/recording',
       'POST /api/sessions/:id/fork',
-      'POST /api/sessions/:id/mcp-app/resource',
+      'POST /api/sessions/:sessionId/mcp-app/resource',
       'POST /api/sessions/:id/opened',
       'POST /api/sessions/:id/process/switch',
       'POST /api/sessions/:id/queue/:messageId/steer',
@@ -422,8 +422,8 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'PATCH /api/agents/:agentId/permissions',
       'PUT /api/agents/:agentId/send-policy',
       'PATCH /api/agents/current',
-      // Pausing stays open (anyone may stop any agent); resuming one a person
-      // paused is that person's call, never an agent's.
+      // Whether an agent is paused is the home's to say; an agent here asks its home.
+      'POST /api/agents/:agentId/pause',
       'POST /api/agents/:agentId/resume',
       'PATCH /api/mesh/agents/:id',
       'POST /api/agents',
@@ -471,7 +471,6 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/rooms/:id/repo/main/repair',
       'POST /api/rooms/:id/repo/merge',
       'PUT /api/rooms/:id/canvas/documents/:documentId/diff',
-      'PUT /api/rooms/:id/files/content',
       'PUT /api/rooms/:id/follow',
       'POST /api/rooms/:id/members/:authorId/reseat',
     ],

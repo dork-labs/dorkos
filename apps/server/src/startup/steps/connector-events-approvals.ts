@@ -6,7 +6,7 @@
  *
  * @module startup/steps/connector-events-approvals
  */
-import { describeApprovalCapability } from '../describe-approval-capability.js';
+import { describeApprovalCapability, endCleanStartCards } from '../describe-approval-capability.js';
 import { computerNameOfRef } from '../space-computers.js';
 import { ConnectorSubscriptionStore } from '../../services/connectors/events/subscription-store.js';
 import { ConnectorEventInboxStore } from '../../services/connectors/event-inbox-store.js';
@@ -26,15 +26,22 @@ import {
 import { env } from '../../env.js';
 import { wakeChat } from '../../services/runs/index.js';
 import { createAlwaysSuggestion } from '../../services/core/permissions/index.js';
-import { setMarkedFullActivity } from '../../services/core/turn-power/full-autonomy.js';
+import {
+  saveFullAction,
+  setMarkedFullActivity,
+} from '../../services/core/turn-power/full-autonomy.js';
+import { setFullLoadWriter } from '../../services/runtimes/claude-code/folder-settings/full-load-line.js';
+import {
+  noteChangesSinceLastRun,
+  setOwnFolderWriter,
+} from '../../services/runtimes/claude-code/folder-settings/own-folder-watch.js';
 import { setShouldAskActivity } from '../../services/core/prompts/should-ask.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import {
   createComputerAsks,
   setAskApprovals,
 } from '../../services/core/approvals/computer-asks/index.js';
-import { setSpinOffClearApprovals } from '../../services/conversations/chat-messages/spin-off/spin-off-clearing.js';
-import { familyInputHash } from '../../services/core/approvals/approval-retirement.js';
+import { setNativeCardApprovals } from '../computers/native-card-approvals.js';
 import {
   aliasClearedSpinOff,
   setClearedStartRecord,
@@ -67,6 +74,7 @@ import {
 } from '../../services/connectors/bootstrap.js';
 import { createRawMcpPendingConnectResolver } from '../../services/connectors/resources/raw-mcp-pending-connect.js';
 import { configManager } from '../../services/core/config-manager.js';
+import { offersNow } from '../../services/core/turn-power/mark-record/card-offers.js';
 import { recordConnectionsClosedByNewLink } from '../../services/connectors/app-connection-way.js';
 import { ManagedCloudConnectorProvider } from '../../services/connectors/providers/managed/managed-cloud.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
@@ -182,6 +190,8 @@ export async function wireConnectorEventsAndApprovals(
       describeApprovalCapability(refs.capabilityRegistry, capabilityId),
     // A card from an agent computer names it by the name this home recorded, read when shown.
     computerNameOf: computerNameOfRef,
+    // What would have kept a card from being raised, judged when it is shown (spec `fewer-asks` §8.4).
+    markOffersNow: offersNow,
   });
   const docChannelMetrics = new DocChannelMetrics(db);
   const docChannelHttp = createDocChannelHttpComposition({
@@ -249,6 +259,12 @@ export async function wireConnectorEventsAndApprovals(
   // The one line a marked turn in a chat set to Full writes when it runs a send or a standing
   // change with no card (DOR-3394).
   setMarkedFullActivity(activityService);
+  // An agent's change to its own folder, on every run; the watch looks again when it isn't saved.
+  setOwnFolderWriter((line) => saveFullAction(activityService, line));
+  // Then each home's setup against the look the last run saved, while boot goes on.
+  void noteChangesSinceLastRun();
+  // And what a launch at Full loads that a launch below it holds, tried again when it isn't saved.
+  setFullLoadWriter((line) => saveFullAction(activityService, line));
   // And the line a prompt kind writes when it lets an agent act with no card (DOR-4794).
   setShouldAskActivity(activityService);
   // The cards computer-side code asks for through the asks port: a package's
@@ -256,9 +272,10 @@ export async function wireConnectorEventsAndApprovals(
   // computer-side-starts-alone §5.7). The runtime starts before this step, so
   // the asks are handed the service here.
   setAskApprovals(approvalService);
-  // The card a marked chat's spin-off raises to start unmarked (Fewer asks item 12).
-  setSpinOffClearApprovals(approvalService, familyInputHash);
-  // And, across a restart, which chats such a card cleared: each chat's own row says so.
+  // Another computer's native asks, shown on Needs you and answered there (W16).
+  setNativeCardApprovals(approvalService);
+  // Which chats a person let start without their starting chat's mark, before DorkOS stopped
+  // asking (DOR-3349): each chat's own row says so, and its file reads still answer for it.
   setClearedStartRecord(spinOffStartRecord(db));
   setChatAliasListener(aliasClearedSpinOff);
   // A quiet Needs-you row a restart left open is waited on again, so a yes given
@@ -275,6 +292,8 @@ export async function wireConnectorEventsAndApprovals(
     if (released > 0) {
       logger.info(`[Approvals] Released ${released} verdict claim(s) stranded by a restart`);
     }
+    // After the claims are free, so the chat that asked hears that its card ended.
+    endCleanStartCards(approvalService);
   } catch (err) {
     logger.warn('[Approvals] Failed to release stranded verdict claims (non-fatal)', {
       error: err instanceof Error ? err.message : String(err),

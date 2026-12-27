@@ -85,6 +85,16 @@ export function linkSessionId(oldId: string, newId: string): void {
   projectorIds.set(primary, newId);
 }
 
+/**
+ * Every id a session's state may be kept under: the one in hand, the one it was born with and the
+ * one its rows moved to. For a reader that must miss nothing kept under any of them.
+ *
+ * @param sessionId - Any id a caller might hold.
+ */
+export function everyIdOf(sessionId: string): string[] {
+  return [...new Set([sessionId, primaryOf(sessionId), queueKeyOf(sessionId)])];
+}
+
 /** The projector for a filing id, following the canonical-id rename. */
 export function projectorFor(sessionKey: string): SessionStateProjector | undefined {
   return peekProjector(projectorIds.get(sessionKey) ?? sessionKey);

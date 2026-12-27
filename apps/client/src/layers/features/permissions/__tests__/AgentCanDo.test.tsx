@@ -170,7 +170,7 @@ describe('AgentCanDo', () => {
 
     await waitFor(() => expect(levelOf('rooms')).toBe('Allowed'));
     const roomsRow = await screen.findByTestId('permission-row-rooms');
-    await userEvent.click(within(roomsRow).getByRole('radio', { name: 'Blocked' }));
+    await userEvent.click(within(roomsRow).getByRole('radio', { name: 'Block' }));
 
     await waitFor(() => expect(levelOf('rooms')).toBe('Blocked'));
   });

@@ -9,7 +9,7 @@
 import { unclearWriteDetail, type ShellCall } from './exact-targets.js';
 import { checkShellCommand, type ShellCheckAnswer, type ShellGuardRoots } from './shell-check.js';
 import type { ShellWriteVerdict } from './verdict.js';
-import type { UnclearWhy } from './word-exactness.js';
+import type { EnvPart, UnclearWhy } from './word-exactness.js';
 
 /** What a refused write is about, when its words should say more than the reason does. */
 type RefusalAbout = NonNullable<ShellCheckAnswer['about']>;
@@ -18,6 +18,8 @@ type RefusalAbout = NonNullable<ShellCheckAnswer['about']>;
 export interface RefusalDetail {
   write: ShellWriteVerdict;
   why?: UnclearWhy;
+  /** The part of an `env` call that couldn't be read, when that is why. */
+  part?: EnvPart;
   about?: RefusalAbout;
 }
 
@@ -44,14 +46,16 @@ export function refusalDetail(
     return { write, about: 'database' };
   }
   if (write !== 'none' || !roots.unclearRefuses) return { write };
-  let why: UnclearWhy | undefined;
+  let unclear: ReturnType<typeof unclearWriteDetail>;
   try {
-    why = unclearWriteDetail(command, roots, call)?.why;
+    unclear = unclearWriteDetail(command, roots, call);
   } catch {
     // The rule never throws on a word; anything else it can't read is unclear too.
-    why = 'unmodelled-form';
+    unclear = { why: 'unmodelled-form' };
   }
-  return why ? { write: 'unclear', why } : { write };
+  if (!unclear) return { write };
+  const { why, part } = unclear;
+  return { write: 'unclear', why, ...(part ? { part } : {}) };
 }
 
 /** What the agent is told for each reason a write target is unclear, with how to go on. */
@@ -66,6 +70,16 @@ const UNCLEAR_WORDS: Readonly<Record<UnclearWhy, string>> = {
     'DorkOS couldn’t tell which file this command writes: part of the path comes from another command, so it didn’t run. Run that command first, then write the path out in full.',
   'unclear-folder':
     'DorkOS couldn’t tell which folder this command writes from, so it didn’t run. Write the path in full, from the root.',
+};
+
+/** What the agent is told for each part of an `env` call the reader can't follow. */
+const ENV_WORDS: Readonly<Record<EnvPart, string>> = {
+  'env -S':
+    'DorkOS doesn’t read the command inside “env -S”, so it didn’t run. Write that command out after env, without -S.',
+  'env -C':
+    'DorkOS doesn’t follow the folder “env -C” moves to, so it didn’t run. Use cd first, or full paths.',
+  'env option':
+    'DorkOS doesn’t know one of the options given to env here, so it didn’t run. Leave that option out.',
 };
 
 /**
@@ -84,6 +98,7 @@ export const SHELL_DATABASE_WRITE_REASON =
  */
 export function refusalWords(detail: RefusalDetail): string | undefined {
   if (detail.about === 'database') return SHELL_DATABASE_WRITE_REASON;
+  if (detail.write === 'unclear' && detail.part) return ENV_WORDS[detail.part];
   if (detail.write === 'unclear' && detail.why) return UNCLEAR_WORDS[detail.why];
   return undefined;
 }
@@ -112,8 +127,14 @@ export async function checkShellCall(
 ): Promise<ShellCheckAnswer> {
   const answer = await checkShellCommand(command, roots, reads);
   const detail = refusalDetail(command, roots, answer.write);
-  const { write, why } = detail;
+  const { write, why, part } = detail;
   // A held-only folder (DOR-5023) says more than the database does: it is why the write was refused.
   const about = answer.about ?? detail.about;
-  return { ...answer, write, ...(why ? { why } : {}), ...(about ? { about } : {}) };
+  return {
+    ...answer,
+    write,
+    ...(why ? { why } : {}),
+    ...(part ? { part } : {}),
+    ...(about ? { about } : {}),
+  };
 }

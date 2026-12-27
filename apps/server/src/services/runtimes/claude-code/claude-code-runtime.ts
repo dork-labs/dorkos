@@ -1627,11 +1627,9 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    * registry entry serves the live turn.
    */
   async getSessionSnapshot(ctx: SessionOpts, sessionId: string): Promise<SessionSnapshot> {
-    const projectDir = ctx.cwd ?? this.cwd;
     const historyId = this.getInternalSessionId(sessionId) ?? sessionId;
-    const projector =
-      this.resolveLiveProjector(sessionId) ?? getOrCreateProjector(sessionId, projectDir);
-    return projector.buildSnapshot(() => this.getMessageHistory(projectDir, historyId));
+    const projector = this.streamProjector(ctx, sessionId);
+    return projector.buildSnapshot(() => this.getMessageHistory(ctx.cwd ?? this.cwd, historyId));
   }
 
   /**
@@ -1685,9 +1683,8 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    * @param sessionId - Target session ID, canonical or retired.
    */
   private streamProjector(ctx: SessionOpts, sessionId: string): SessionStateProjector {
-    return (
-      this.resolveLiveProjector(sessionId) ?? getOrCreateProjector(sessionId, ctx.cwd ?? this.cwd)
-    );
+    const cwd = ctx.cwd ?? this.cwd;
+    return this.resolveLiveProjector(sessionId) ?? getOrCreateProjector(sessionId, cwd);
   }
 
   /**
@@ -1722,6 +1719,11 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   /** @inheritdoc */
   getSessionCwd(sessionId: string): string | undefined {
     return this.sessionStore.findSession(sessionId)?.cwd;
+  }
+
+  /** @inheritdoc */
+  launchFolders(sessionId: string, opts?: MessageOpts) {
+    return this.sessionStore.launchFolders(sessionId, opts?.cwd, this.cwd);
   }
 
   /**

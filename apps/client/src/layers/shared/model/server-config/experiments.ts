@@ -23,6 +23,13 @@ export const SPACES_EXPERIMENT = 'spaces.enabled';
 export const DOCS_EXPERIMENT = 'docs.enabled';
 
 /**
+ * The experiment every agent face reads (DOR-3065): each agent drawn as its
+ * Block Buddy. Off by default; while it is off the package never loads and every
+ * avatar is drawn exactly as before.
+ */
+export const BLOCK_BUDDIES_EXPERIMENT = 'avatars.blockBuddies.enabled';
+
+/**
  * Whether published pages are on (DOR-5302), from a config answer. Not an
  * experiment since 0.153.2: on by default, read from the config's own
  * `publishedPages` block, with its switch in the Control Center. While it is

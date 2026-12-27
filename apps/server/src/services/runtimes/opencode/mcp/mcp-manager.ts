@@ -39,7 +39,7 @@ import type { OpencodeClient } from '@opencode-ai/sdk';
 import type { McpServerEntry } from '@dorkos/shared/transport';
 import type { AgentRegistryPort, ManagedMcpServerResolver } from '@dorkos/shared/agent-runtime';
 import { partitionReservedMcpServers } from '@dorkos/shared/global-mcp-schemas';
-import { managedConfigHeld } from '../../shared/policy/managed-config.js';
+import { managedConfigHeld, type ManagedConfigTurn } from '../../shared/policy/managed-config.js';
 import { logger, logError } from '../../../../lib/logger.js';
 import { resolveDorkosMcpInjection } from '../../shared/dorkos-mcp-injection.js';
 import { DORKOS_MCP_SERVER_NAME } from '../../../core/tool-names/tool-names.js';
@@ -296,15 +296,16 @@ export class OpenCodeMcpManager {
    * @param agentCwd - Whose managed servers and `dorkos` entry this turn gets:
    *   the agent path the runtime anchored the turn to (DOR-2091), defaulting to
    *   `cwd`; `null` when the turn anchors to nobody, which gets neither.
+   * @param turn - Whether the turn runs at Full, and its chat.
    */
   async ensureManaged(
     client: OpencodeClient,
     cwd: string,
     connectorTools?: ConnectorRuntimeMcpInjection,
     agentCwd: string | null = cwd,
-    full = false
+    turn: ManagedConfigTurn = { full: false }
   ): Promise<EnsureManagedResult> {
-    const held = await managedConfigHeld(agentCwd ?? undefined, cwd, full, this.meshCore);
+    const held = await managedConfigHeld(agentCwd ?? undefined, cwd, turn, this.meshCore);
     // DorkOS's own names never reach OpenCode as a managed server (DOR-3600).
     const managed =
       !held && this.resolver && agentCwd !== null

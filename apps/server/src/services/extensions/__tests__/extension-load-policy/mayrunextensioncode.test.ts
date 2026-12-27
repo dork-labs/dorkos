@@ -14,7 +14,10 @@ import {
 } from './harness.js';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Hono } from 'hono';
+import request from '@dorkos/test-utils/supertest';
+import { swappableServer } from '@dorkos/test-utils/listening-server';
 import type { ApiEnv } from '../../../../http/api-chain.js';
+import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
 import { extensionDoorRoutes } from '../../http-capabilities/__tests__/extension-doors-fixture.js';
 import {
   approvedSourceOf,
@@ -22,6 +25,8 @@ import {
   describeExtensionLoadRefusal,
 } from '../../extension-load-policy.js';
 import { ExtensionManager } from '../../extension-manager.js';
+
+const target = swappableServer();
 
 describe('mayRunExtensionCode', () => {
   /** The copy of `my-ext` installed directly, and an approval of exactly it. */
@@ -202,6 +207,33 @@ describe('the load gate, at every path that runs extension code', () => {
     expect(result.error).toContain('Settings > Extensions');
     expect(mockCompileServer).not.toHaveBeenCalled();
     expect(manager.getServerHandler('my-ext')).toBeNull();
+  });
+
+  it('refuses the start by id (/invoke) as the REST route does, and starts nothing', async () => {
+    await seedServerExtension();
+    target.mount(honoGroupListener({ path: '/', routes: extensionDoorRoutes(manager) }));
+    const byId = () =>
+      request(target.server)
+        .post('/api/capabilities/extensions.init_server/invoke')
+        .send({ id: 'my-ext' });
+
+    const rest = await request(target.server).post('/api/extensions/my-ext/init-server');
+    const refused = await byId();
+
+    expect(rest.body).toMatchObject({
+      code: 'upstream_unavailable',
+      detail: 'Its server didn’t start. Check Settings.',
+    });
+    expect(refused.status).toBe(rest.status);
+    expect(refused.body).toEqual(rest.body);
+    expect(mockCompileServer).not.toHaveBeenCalled();
+    expect(manager.getServerHandler('my-ext')).toBeNull();
+
+    // The same call starts it once a person says yes, so the missing yes is what refused it.
+    await manager.approveToRun('my-ext');
+    await manager.shutdownServer('my-ext');
+    expect((await byId()).status).toBe(200);
+    expect(manager.getServerHandler('my-ext')).not.toBeNull();
   });
 
   it('refuses the server half of enable(), which is what the marketplace and Shapes reach', async () => {

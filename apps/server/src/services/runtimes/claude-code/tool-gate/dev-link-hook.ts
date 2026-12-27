@@ -27,7 +27,7 @@ import { isInsideAnyFolder } from '../folder-settings/agent-extensions-deny.js';
 import {
   devLinkFolderNames,
   devLinkReadOnlyMessage,
-  folderHoldOfTurn,
+  folderHold,
   type FolderHold,
   openHomePath,
   type turnHoldsFolders,
@@ -36,16 +36,16 @@ import { failClosed } from './mcp-tool-guards.js';
 import { ownExtensionsMatcher } from './own-extensions-hook.js';
 
 /** The session's ceilings and its runtime id once known, as `turnHoldsFolders` reads them. */
-type HookSession = Parameters<typeof turnHoldsFolders>[0] & { sdkSessionId?: string };
+type HookSession = Parameters<typeof turnHoldsFolders>[0];
 
 /** What the hook knows about the launching turn. */
-export interface DevLinkHookTurn {
+interface DevLinkHookTurn {
   /** The launching session's id. */
   sessionId: string;
   /** The folder the turn stands in, for relative paths. */
   cwd: string;
-  /** The turn's agent's home, when it runs as one. */
-  agentHome: string | null | undefined;
+  /** The session as the launch read it, when that is not `session`: a launch only to stage a note. */
+  launchedAs?: HookSession;
   /** Every spelling of every dev-linked folder, read at each call. */
   devLinkFolders: () => Promise<readonly string[]>;
 }
@@ -63,11 +63,10 @@ export function createDevLinkHook(
   turn: DevLinkHookTurn,
   recordRefusal?: FileRefusalRecorder
 ): HookCallback {
-  const home = turn.agentHome ?? undefined;
   /** What holds the turn now, under either id it is known by, or `'unreadable'`. */
-  const readHold = (): FolderHold | 'unreadable' | undefined => {
+  const readHold = (of = session): FolderHold | 'unreadable' | undefined => {
     try {
-      return folderHoldOfTurn(session, turn.sessionId, home);
+      return folderHold(of, turn.sessionId);
     } catch {
       return 'unreadable';
     }
@@ -77,10 +76,11 @@ export function createDevLinkHook(
     const hold = readHold();
     return hold === 'unreadable' ? undefined : hold;
   };
+  const holdAtLaunch = readHold(turn.launchedAs);
   // Unreadable counts as held: it is asked only for a write into a dev-linked folder, so refuse it.
   const heldNow = (): boolean => readHold() !== undefined;
-  const heldAtLaunch = heldNow();
-  const launchHold = holdNow();
+  const heldAtLaunch = holdAtLaunch !== undefined;
+  const launchHold = holdAtLaunch === 'unreadable' ? undefined : holdAtLaunch;
   // The folders linked when a held launch began: the ones its deny rules name. Those rules
   // normally keep the process from carrying an unheld turn (a changed rule set relaunches), so
   // the launch's hold covers these for the process's life; a folder linked since is refused while
@@ -153,7 +153,7 @@ function devLinkMatcher(
  */
 export function heldFolderMatchers(
   session: HookSession,
-  turn: Omit<DevLinkHookTurn, 'devLinkFolders'>,
+  turn: Parameters<typeof ownExtensionsMatcher>[1],
   recordRefusal?: FileRefusalRecorder
 ): HookCallbackMatcher[] {
   return [

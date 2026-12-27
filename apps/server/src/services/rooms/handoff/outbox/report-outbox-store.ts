@@ -1,6 +1,5 @@
 /** Completed-work reports share the hand-off outbox's database and the worker's lease. */
 import { createHash } from 'node:crypto';
-import { z } from 'zod';
 import {
   and,
   asc,
@@ -18,75 +17,14 @@ import {
   reportStartedAtFromStore,
   reportTargetFromStore,
 } from '../../../conversations/chat-messages/report-back/report-target.js';
-import { reportSeatScope } from './report-seat-scope.js';
+import { epoch, payload, type ReportCarry, type SavedReport } from './report-payload.js';
+import { reportSeatScope, type ReportSeatScope } from './report-seat-scope.js';
+import { RoomSessionLedger } from '../../session-bindings/room-session-ledger.js';
 import { OUTBOX_RETENTION_MS } from './outbox-retention.js';
 import { mergeMarks } from '../../../core/turn-power/turn-marks.js';
 import { heldHere, outboxLeases, settleLease } from './outbox-leases.js';
 
-const marks = z
-  .object({
-    outsider: z.literal(true).optional(),
-    teammate: z
-      .array(z.object({ roomId: z.string().min(1), authorId: z.string().min(1) }).strict())
-      .readonly()
-      .optional(),
-  })
-  .strict();
-const epoch = z
-  .object({
-    createdAt: z.string().datetime({ offset: true }),
-    agentId: z.string().min(1),
-    agentPath: z.string().min(1),
-    runtime: z.string().min(1),
-  })
-  .strict();
-const payload = z
-  .object({
-    version: z.literal(1),
-    kind: z.enum(['turn', 'waiting', 'startup']),
-    reason: z.enum([
-      'finished',
-      'failed',
-      'stopped',
-      'limit',
-      'needs-you',
-      'holding',
-      'never-started',
-    ]),
-    window: z
-      .object({ from: z.number().finite().optional(), to: z.number().finite().optional() })
-      .strict(),
-    marks,
-    outsideWords: z.boolean(),
-    // An unbound startup can only leave a notice, never authorize a delivery.
-    source: epoch.nullable(),
-    parent: epoch,
-    seat: z.union([
-      z.null(),
-      z.literal('unavailable'),
-      z
-        .object({
-          roomId: z.string().min(1),
-          authorId: z.string().min(1),
-          joinedAt: z.string().datetime({ offset: true }),
-          agentPath: z.string().min(1),
-        })
-        .strict(),
-    ]),
-    attempt: z.number().int().nonnegative(),
-    retryAt: z.number().finite().optional(),
-    detail: z.string().optional(),
-    earliestFrom: z.number().finite().optional(),
-    since: z.number().finite(),
-    message: z.string().optional(),
-  })
-  .strict()
-  .refine(
-    (saved) =>
-      saved.source !== null || (saved.kind === 'startup' && saved.reason === 'never-started'),
-    'Only a startup failure may lack a bound source.'
-  );
-export type SavedReport = z.infer<typeof payload>;
+export type { ReportCarry, SavedReport };
 export type ReportOutboxRow = typeof roomReportOutbox.$inferSelect;
 type State = ReportOutboxRow['state'];
 const WAITING: State[] = ['collecting', 'deferred', 'ready'];
@@ -170,19 +108,7 @@ export class ReportOutboxStore {
           .digest('hex');
         const prior = this.get(id);
         if (prior) return prior;
-        const earlier =
-          input.kind === 'turn'
-            ? this.db
-                .select()
-                .from(roomReportOutbox)
-                .where(
-                  and(
-                    eq(roomReportOutbox.sourceSessionId, sourceSessionId),
-                    inArray(roomReportOutbox.state, ['collecting', 'deferred'])
-                  )
-                )
-                .all()
-            : [];
+        const earlier = input.kind === 'turn' ? this.unsent(sourceSessionId) : [];
         let saved = payload.parse({
           ...input,
           version: 1,
@@ -223,6 +149,70 @@ export class ReportOutboxStore {
           })
           .returning()
           .get();
+      },
+      { behavior: 'immediate' }
+    );
+  }
+
+  /**
+   * A chat's saved reports that have no message yet, oldest first.
+   *
+   * @param sourceSessionId - The chat.
+   */
+  unsent(sourceSessionId: string): ReportOutboxRow[] {
+    return this.db
+      .select()
+      .from(roomReportOutbox)
+      .where(
+        and(
+          eq(roomReportOutbox.sourceSessionId, sourceSessionId),
+          inArray(roomReportOutbox.state, ['collecting', 'deferred'])
+        )
+      )
+      .orderBy(asc(roomReportOutbox.enqueuedAt), asc(roomReportOutbox.id))
+      .all();
+  }
+
+  /**
+   * End a chat's waits on the person that have not gone, because one report now speaks for them.
+   *
+   * @param sourceSessionId - The chat.
+   * @param now - Epoch ms.
+   * @param into - The report that does, when it is one of them: it carries what they carried.
+   * @returns What they carried, for a report not saved yet.
+   */
+  dropWaits(sourceSessionId: string, now: number, into?: string): ReportCarry {
+    return this.db.transaction(
+      () => {
+        let carry: ReportCarry = { marks: {}, outsideWords: false };
+        for (const row of this.unsent(sourceSessionId)) {
+          const saved = this.decode(row);
+          if (row.id === into || saved.kind !== 'waiting') continue;
+          carry = {
+            marks: mergeMarks(carry.marks, saved.marks),
+            outsideWords: carry.outsideWords || saved.outsideWords,
+          };
+          this.set(row.id, { state: 'superseded', settledAt: now });
+          settleLease(KIND, row.id);
+        }
+        if (into !== undefined) this.carryMore(into, carry);
+        return carry;
+      },
+      { behavior: 'immediate' }
+    );
+  }
+
+  /**
+   * End one wait that has not gone, because a newer try for the same card takes it over.
+   *
+   * @param id - The waiting report.
+   * @param now - Epoch ms.
+   */
+  dropWait(id: string, now: number): void {
+    this.db.transaction(
+      () => {
+        this.set(id, { state: 'superseded', settledAt: now });
+        settleLease(KIND, id);
       },
       { behavior: 'immediate' }
     );
@@ -276,31 +266,56 @@ export class ReportOutboxStore {
   }
 
   /**
-   * Save a report checked for a seat as no seat's once that seat is gone: the agent left the room
-   * or the room was removed while the report waited (DOR-3753). It then goes to the chat that
-   * started its spin-off as a chat message, as a live report, or one saved after the leave, does.
-   * Only a seat that is gone: any other change of scope still fails {@link valid}.
+   * Put a waiting report where it belongs now, when that changed in one of the two ways that may
+   * change it: its seat is gone, or it was saved before its chat's account moves were followed and
+   * they lead to a seat (DOR-5677). Any other change of scope still fails {@link valid}: a chat
+   * that has since become a room's seat itself never takes what was saved for the chat.
+   *
+   * A seat is gone when the agent left the room or the room was removed while the report waited
+   * (DOR-3753). The report then goes to the chat that started its spin-off as a chat message, as a
+   * live report, or one saved after the leave, does.
    *
    * @param row - A waiting report.
    * @returns The report as saved now, or null when nothing changed.
    */
-  releaseGoneSeat(row: ReportOutboxRow): SavedReport | null {
+  followSeat(row: ReportOutboxRow): SavedReport | null {
     try {
       const saved = this.decode(row);
-      if (saved.seat === null || saved.seat === 'unavailable') return null;
+      if (saved.seat === 'unavailable') return null;
       const parent = reportTargetFromStore(this.starts, row.sourceSessionId)?.parentSessionId;
-      if (parent !== row.parentSessionId || this.seatScope(row.sourceSessionId, parent) !== null)
-        return null;
-      const released = { ...saved, seat: null };
-      return this.update(row.id, row.state === 'deferred' ? 'deferred' : 'ready', released)
-        ? released
+      if (parent !== row.parentSessionId) return null;
+      const seat = this.seatScope(row.sourceSessionId, parent);
+      const changed = saved.seat === null ? this.linkedOnly(row, seat) : seat === null;
+      if (!changed) return null;
+      const followed = { ...saved, seat };
+      return this.update(row.id, row.state === 'deferred' ? 'deferred' : 'ready', followed)
+        ? followed
         : null;
     } catch {
       return null;
     }
   }
 
-  update(id: string, state: 'deferred' | 'ready', saved: SavedReport, deadline?: number): boolean {
+  /**
+   * Whether `seat` was found through the chat's account moves alone, not held or recorded here, and
+   * was a seat already when the report was saved: what was saved for a private chat stays private
+   * when a room takes that chat on later.
+   */
+  private linkedOnly(row: ReportOutboxRow, seat: ReportSeatScope): boolean {
+    if (seat === null || seat === 'unavailable') return false;
+    const ledger = new RoomSessionLedger(this.db);
+    const parent = row.parentSessionId;
+    if (ledger.bindingForSession(parent) || ledger.seatMovedFrom(parent)) return false;
+    const madeAt = ledger.seatMadeAt(seat.roomId, seat.authorId);
+    return madeAt !== undefined && madeAt <= row.enqueuedAt;
+  }
+
+  update(
+    id: string,
+    state: 'collecting' | 'deferred' | 'ready',
+    saved: SavedReport,
+    deadline?: number
+  ): boolean {
     return this.db.transaction(
       () =>
         heldHere(KIND, id) &&
@@ -314,6 +329,24 @@ export class ReportOutboxStore {
           .where(and(eq(roomReportOutbox.id, id), inArray(roomReportOutbox.state, WAITING)))
           .run().changes === 1
     );
+  }
+
+  /**
+   * Add to what a report still waiting carries, never taking anything away. Any other state is past
+   * waiting: its words are saved with their own marks.
+   *
+   * @param id - The waiting report.
+   * @param more - What it now carries too.
+   */
+  carryMore(id: string, more: ReportCarry): void {
+    const row = this.get(id);
+    if (row?.state !== 'collecting' && row?.state !== 'deferred') return;
+    const saved = this.decode(row);
+    this.update(id, row.state, {
+      ...saved,
+      marks: mergeMarks(saved.marks, more.marks),
+      outsideWords: saved.outsideWords || more.outsideWords,
+    });
   }
 
   /** Seat callers claim at beforeRun, after placement; private sends claim before their first effect. */
@@ -352,6 +385,11 @@ export class ReportOutboxStore {
   /** Shutdown: hand this boot's waiting reports to the next boot at once (`OutboxLeases.letGo`). */
   letGo(): void {
     outboxLeases()?.letGo(KIND);
+  }
+
+  /** Whether this boot may carry the report out. */
+  holds(id: string): boolean {
+    return heldHere(KIND, id);
   }
 
   /** A busy runtime's retry under the worker that claimed it: still this boot's, running, valid. */
@@ -448,8 +486,8 @@ export class ReportOutboxStore {
             continue;
           }
           leases?.hold(KIND, row.id, row.enqueuedAt + REPORT_NOT_AFTER_MS);
-          // A seat gone while the server was down: the chat that started it takes it (DOR-3753).
-          const current = this.releaseGoneSeat(row) ? (this.get(row.id) ?? row) : row;
+          // Its seat went, or was found, while the server was down (DOR-3753, DOR-5677).
+          const current = this.followSeat(row) ? (this.get(row.id) ?? row) : row;
           if (!this.valid(current)) {
             this.set(row.id, {
               state: 'quarantined',

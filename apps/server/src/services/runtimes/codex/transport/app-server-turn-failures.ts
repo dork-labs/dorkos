@@ -1,6 +1,7 @@
 /**
  * How the app-server transport closes a turn or a compaction that could not
- * start: the events the chat reads instead of a reply, each ending the turn.
+ * start, or a turn that may not go on: the events the chat reads instead of a
+ * reply, each ending the turn.
  *
  * @module services/runtimes/codex/transport/app-server-turn-failures
  */
@@ -12,6 +13,8 @@ import { creditsRefusalEvent } from '../../../core/cloud/credits-protocols.js';
 import { auditProducer } from '../../../core/record-producer/record-producer.js';
 import { CodexCrashLoopError } from '../app-server/process-pool.js';
 import { codexErrorCopy } from '../event-mapper.js';
+import { UnmarkedReadError } from '../../shared/policy/mark-report.js';
+import type { ServerNotification } from '../app-server/protocol/methods.js';
 import type { AppServerTurnMapper } from '../app-server/notification-mapper.js';
 import {
   APPARMOR_MOUNT_REFUSAL,
@@ -36,6 +39,9 @@ const PROTECTED_FILE_SETUP_COPY =
 const LINKED_FOLDER_COPY =
   'Codex couldn’t start because of a folder link. Replace it with a regular folder.';
 const START_RETRY_COPY = 'Codex could not start this reply. Send your message again to retry.';
+
+const UNMARKED_TURN_COPY =
+  'This reply was stopped. DorkOS could not record that it reads outside text.';
 
 /** The DorkOS guide section for Codex in Docker, linked from both Docker copies. */
 const DOCKER_GUIDE_LINE = `Running Codex in Docker: ${docsUrl('/self-hosting/docker#running-codex-in-docker')}`;
@@ -259,4 +265,32 @@ export function failedStart(
   if (err instanceof CodexGitMetadataPolicyError)
     return mapper.closeQuietly({ message: err.message, code: 'codex_git_metadata_unavailable' });
   return mapper.closeQuietly(refusedStartCopy(err));
+}
+
+/**
+ * What one notification means for its turn. When the model typed something that reads outside text
+ * and the turn could not be marked for it, the turn ends here with an error and Codex is stopped,
+ * so nothing after that read runs in it.
+ *
+ * @param mapper - The turn's mapper.
+ * @param notification - The notification.
+ * @param turn - The open turn, left to the next one to settle while Codex winds it down.
+ * @param turn.abandoned - Whether DorkOS let go of the turn before Codex ended it.
+ * @param interrupt - Stops the turn in Codex.
+ */
+export function mapTurn(
+  mapper: AppServerTurnMapper,
+  notification: ServerNotification,
+  turn: { abandoned: boolean },
+  interrupt: () => Promise<unknown>
+): StreamEvent[] {
+  try {
+    return mapper.map(notification);
+  } catch (err) {
+    if (!(err instanceof UnmarkedReadError)) throw err;
+    logger.warn('[CodexAppServer] ended a turn that could not be marked');
+    void interrupt();
+    turn.abandoned = true;
+    return mapper.closeQuietly({ message: UNMARKED_TURN_COPY, code: 'turn_unmarked' });
+  }
 }

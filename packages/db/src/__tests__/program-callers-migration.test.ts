@@ -183,3 +183,95 @@ describe('the shared MCP key from before sign-in goes (DOR-5614)', () => {
     ).toEqual([]);
   });
 });
+
+describe('keys with no reach set keep all chats (DOR-5325)', () => {
+  /** The migration's tag ends so; the lead numbers it when the change opens. */
+  const TAG_SUFFIX = '_dor5325_keys_keep_all_chats';
+
+  /** The journal index of that migration. */
+  function reachIdx(): number {
+    const journal = JSON.parse(readFileSync(join(MIGRATIONS, 'meta/_journal.json'), 'utf8'));
+    const entry = (journal.entries as { idx: number; tag: string }[]).find((each) =>
+      each.tag.endsWith(TAG_SUFFIX)
+    );
+    if (!entry) throw new Error(`No migration whose tag ends ${TAG_SUFFIX}`);
+    return entry.idx;
+  }
+
+  it('gives a carried-over `all` row only to a key with none, and leaves every row as it was', () => {
+    const idx = reachIdx();
+    const db = createDb(':memory:');
+    migrateThrough(db, idx - 1);
+    insertKey(db, { id: 'key-no-row', name: 'Made between', start: 'dk_aa', prefix: 'dk_' });
+    insertKey(db, { id: 'key-own', name: 'Narrow', start: 'dk_bb', prefix: 'dk_' });
+    insertKey(db, { id: 'key-all', name: 'Wide', start: 'dk_cc', prefix: 'dk_' });
+    const write = db.$client.prepare(
+      `INSERT INTO program_callers (key_id, level_json, words_trusted, reach, carried_over, set_by, updated_at)
+       VALUES (?, ?, ?, ?, 0, 'owner-1', 'then')`
+    );
+    write.run('key-own', '{"asks":"always","reach":"edit"}', 1, 'own');
+    write.run('key-all', null, 0, 'all');
+    migrateThrough(db, idx);
+
+    expect(
+      db.$client
+        .prepare(
+          'SELECT key_id, level_json, words_trusted, reach, carried_over, set_by, updated_at = ? AS kept FROM program_callers ORDER BY key_id'
+        )
+        .all('then')
+    ).toEqual([
+      {
+        key_id: 'key-all',
+        level_json: null,
+        words_trusted: 0,
+        reach: 'all',
+        carried_over: 0,
+        set_by: 'owner-1',
+        kept: 1,
+      },
+      {
+        key_id: 'key-no-row',
+        level_json: null,
+        words_trusted: 0,
+        reach: 'all',
+        carried_over: 1,
+        set_by: null,
+        kept: 0,
+      },
+      {
+        key_id: 'key-own',
+        level_json: '{"asks":"always","reach":"edit"}',
+        words_trusted: 1,
+        reach: 'own',
+        carried_over: 0,
+        set_by: 'owner-1',
+        kept: 1,
+      },
+    ]);
+  });
+
+  it('runs after the legacy MCP key is deleted, so that key never gets a row', () => {
+    const journal = JSON.parse(readFileSync(join(MIGRATIONS, 'meta/_journal.json'), 'utf8'));
+    const tags = (journal.entries as { idx: number; tag: string }[]).map((each) => each.tag);
+    const dropIdx = tags.findIndex((tag) => tag.endsWith('_dor5614_drop_legacy_mcp_key'));
+    const seatsIdx = tags.findIndex((tag) => tag.endsWith('_dor5318_agent_send_seats'));
+    const reach = reachIdx();
+    expect(dropIdx).toBeGreaterThanOrEqual(0);
+    expect(seatsIdx).toBeGreaterThan(dropIdx);
+    expect(reach).toBeGreaterThan(seatsIdx);
+
+    const db = createDb(':memory:');
+    migrateThrough(db, dropIdx - 1);
+    insertKey(db, { id: 'key-legacy', name: 'Legacy MCP key', start: null });
+    insertKey(db, { id: 'key-named', name: 'Nightly report', start: 'dk_ab', prefix: 'dk_' });
+    db.$client
+      .prepare("INSERT INTO credential_marks (key_id, mark) VALUES ('key-legacy', 'legacy-mcp')")
+      .run();
+    migrateThrough(db, reach);
+
+    expect(db.$client.prepare('SELECT id FROM apikey').all()).toEqual([{ id: 'key-named' }]);
+    expect(db.$client.prepare('SELECT key_id, reach FROM program_callers').all()).toEqual([
+      { key_id: 'key-named', reach: 'all' },
+    ]);
+  });
+});

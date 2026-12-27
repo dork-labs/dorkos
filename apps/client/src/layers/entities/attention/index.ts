@@ -31,7 +31,11 @@ export type { AttentionSignal } from './model/attention-signal';
 // surface the `Task` its approve/reject card is built from. Exactly the split
 // `usePendingApprovals` already has beside `permission-prompt`.
 export { usePendingScheduleApprovals } from './model/use-pending-schedule-approvals';
-export { usePendingApprovals, PENDING_APPROVALS_QUERY_KEY } from './model/use-pending-approvals';
+export {
+  useListedAskLess,
+  usePendingApprovals,
+  PENDING_APPROVALS_QUERY_KEY,
+} from './model/use-pending-approvals';
 export {
   usePendingInteractions,
   pendingInteractionsQueryOptions,

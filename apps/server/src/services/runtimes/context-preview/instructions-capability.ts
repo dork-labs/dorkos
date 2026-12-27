@@ -27,7 +27,8 @@ import {
 } from '@dorkos/shared/agent-instructions-schemas';
 import type { AgentRegistryPort } from '@dorkos/shared/agent-runtime';
 import { defineKitTool } from '../../core/capability-kit/capability-kit.js';
-import { homeOf } from '@dorkos/shared/agent-facts';
+import { homeOf, type HomeResolution } from '@dorkos/shared/agent-facts';
+import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
 import { runtimeFacts } from '../agent-facts.js';
 
 /** The MCP tool name. */
@@ -39,6 +40,8 @@ export interface InstructionsReader {
   meshCore(): AgentRegistryPort | undefined;
   /** The runtime an agent at a folder runs on. */
   runtimeType(agentPath: string): Promise<string>;
+  /** The list the space computes for an agent's turns; `undefined` when it could not. */
+  tools(home: HomeResolution): Promise<Omit<TurnRulesTools, 'held'> | undefined>;
 }
 
 let reader: InstructionsReader | undefined;
@@ -113,8 +116,9 @@ export const agentInstructionsKitTool = defineKitTool({
     const agentPath = context.callerFacts.agentPath;
     const meshCore = reader.meshCore();
     const agent = agentPath ? meshCore?.getByPath(agentPath) : undefined;
-    const home = agentPath ? homeOf(runtimeFacts().home(agentPath)) : undefined;
-    if (!agentPath || !agent || !home) {
+    const anchor = agentPath ? runtimeFacts().home(agentPath) : undefined;
+    const home = anchor && homeOf(anchor);
+    if (!agentPath || !agent || !anchor || !home) {
       return {
         ok: false as const,
         code: 'NO_AGENT',
@@ -128,7 +132,7 @@ export const agentInstructionsKitTool = defineKitTool({
       place,
       level,
       audience: 'agent',
-      agent: { id: agent.id, home, cwd: agentPath },
+      agent: { id: agent.id, home, cwd: agentPath, tools: await reader.tools(anchor) },
       meshCore: meshCore ?? null,
     });
     return { ok: true as const, view };

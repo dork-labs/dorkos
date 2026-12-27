@@ -15,10 +15,10 @@
  * (`personBarActivityActor`), never as the person.
  *
  * Every refusal is a fixed sentence (`extension-door-words.ts`). The rest of
- * the group stays a hand route for now (`routes/extensions*.ts`): approving and
- * "Allow all" (they wait on "Confirm it's you"), turning one on and the trusted
- * sources (front-door writes), taking a yes back and turning one off (their
- * paths' verbs are an API-lint ratchet that may not rise), and the reads. A
+ * the group's person doors are beside this file: turning one on or off, taking a
+ * yes back and moving one out (`extension-switch-capabilities.ts`), and the
+ * trusted sources (`extension-trust-capabilities.ts`). Approving and "Allow all"
+ * stay hand routes for now (`routes/extensions-approval*.ts`). A
  * network sign-in is refused all four before the mount, by the network level's
  * refused-route list, as on the hand routes.
  *
@@ -62,6 +62,11 @@ export interface ExtensionPersonDeps {
   /** The Activity feed each change is recorded in, when the server has one. */
   readonly activity?: Pick<ActivityService, 'emit'>;
   /**
+   * How the feed names the person on an action only a person can take. Handed in, so
+   * extensions do not reach into the record.
+   */
+  readonly personActor: () => ActivityActor;
+  /**
    * The code sources a person trusts, in the settings file's order
    * (`extensions.list_trusted_sources`). Absent, as in a suite that reads no
    * settings, nothing is trusted.
@@ -73,6 +78,21 @@ export interface ExtensionPersonDeps {
    * the list carries none.
    */
   readonly approvalRequestCode?: (id: string) => string;
+  /**
+   * The data directory a mini app's secrets, settings and project settings are kept
+   * in (`extension-store-capabilities.ts`). Absent, as in a suite that reads no store,
+   * those reads fault.
+   */
+  readonly dorkHome?: string;
+  /**
+   * The project a folder belongs to, asked for one mini app: its root, null when there is
+   * none, or `'outside'` past the folders DorkOS may read. Handed in, so extensions do not
+   * reach into the project registry. Absent, the project-settings read faults.
+   */
+  readonly resolveProject?: (
+    dir: string,
+    extensionId: string
+  ) => Promise<{ readonly root: string } | null | 'outside'>;
 }
 
 declare module '../../core/capabilities/capability-definition.js' {

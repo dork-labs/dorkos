@@ -65,7 +65,7 @@ let folderRulesToHome: FolderRulesNotice | undefined;
  * `undefined`. Unset, as on a Mac, the notice is raised here as today.
  *
  * @param next - {@link computerFolderRulesNotices}'s reporter.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function setFolderRulesNoticeReporter(next: FolderRulesNotice | undefined): void {
   folderRulesToHome = next;
@@ -83,7 +83,7 @@ recordProducer(FOLDER_RULES, ['notice']);
  *
  * @param warn - Where a notice that cannot be sent is said.
  * @param now - The computer's clock.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it.
  */
 export function computerFolderRulesNotices(
   warn: NoticeWarn,

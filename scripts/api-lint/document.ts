@@ -62,6 +62,8 @@ export interface OperationNode {
   parameters?: ParameterNode[];
   /** Status code to response. */
   responses?: Record<string, ResponseNode>;
+  /** What it promises outside callers: `stable`, `preview` or `internal`. */
+  'x-stability'?: string;
 }
 
 /** The OpenAPI document, as far as the rules read it. */

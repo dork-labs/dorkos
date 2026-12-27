@@ -38,7 +38,9 @@ const getSpendingCapability = defineCapability({
   areaNote: PERSON_ONLY_NOTE,
   input: z.object({}),
   output: SpendingSummarySchema,
-  surfaces: { http: { method: 'get', path: '/api/connectors/spending', ...OWNER_BAR } },
+  surfaces: {
+    http: { method: 'get', path: '/api/connectors/spending', stability: 'stable', ...OWNER_BAR },
+  },
   invoke: async () => {
     const port = connectorSpending();
     // Only before boot has wired the connected apps, which wires spending with them.

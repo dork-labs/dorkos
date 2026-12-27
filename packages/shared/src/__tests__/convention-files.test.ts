@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'fs/promises';
 import path from 'path';
 import os from 'os';
+import { format } from 'prettier';
 import {
   buildSoulContent,
   composeSoulFile,
@@ -9,6 +10,9 @@ import {
   soulProseBudget,
   defaultSoulTemplate,
   SOUL_MAX_CHARS,
+  defaultNopeTemplate,
+  frameHeartbeatFile,
+  HEARTBEAT_MAX_CHARS,
   TRAIT_SECTION_START,
   TRAIT_SECTION_END,
   CONVENTION_FILES,
@@ -18,6 +22,7 @@ import {
   writeConventionFile,
   writeConventionFileIfAbsent,
 } from '../convention-files-io.js';
+import { DEFAULT_TRAITS, renderTraits, TRAIT_ORDER } from '../trait-renderer.js';
 
 describe('convention-files', () => {
   describe('constants', () => {
@@ -163,7 +168,7 @@ describe('composeSoulFile is the one way SOUL.md is put together', () => {
     expect(soul).toContain(TRAIT_SECTION_END);
     expect(soul).toContain('**Verbosity** (Chatty)');
     expect(soul).toContain('**Spice** (Corporate)');
-    expect(soul.endsWith('I guard the changelog.')).toBe(true);
+    expect(soul.endsWith('I guard the changelog.\n')).toBe(true);
   });
 
   // Red when: the fence is found by looking for an END anywhere, the way
@@ -210,5 +215,92 @@ describe('soulProseBudget is the number an author can act on', () => {
     // Exact at the boundary, in both directions.
     expect(composeSoulFile('x'.repeat(budget), traits).length).toBe(SOUL_MAX_CHARS);
     expect(composeSoulFile('x'.repeat(budget + 1), traits).length).toBe(SOUL_MAX_CHARS + 1);
+  });
+});
+
+/**
+ * An agent can live in somebody's repo, and that repo may check formatting in
+ * CI. A file DorkOS writes there must already be what prettier would write, on
+ * the first write and on every rewrite (DOR-3025).
+ */
+describe('the files DorkOS writes pass a prettier check', () => {
+  /** What prettier, on its own defaults, makes of a markdown file. */
+  const formatted = (text: string) => format(text, { parser: 'markdown' });
+
+  it('SOUL.md, as a new agent gets it', async () => {
+    const soul = defaultSoulTemplate('Scout', renderTraits(DEFAULT_TRAITS));
+
+    expect(await formatted(soul)).toBe(soul);
+  });
+
+  it.each([1, 2, 3, 4, 5])('SOUL.md, with every dial at %i', async (level) => {
+    const traits = Object.fromEntries(TRAIT_ORDER.map((name) => [name, level]));
+    const soul = composeSoulFile('I guard the changelog.', traits);
+
+    expect(await formatted(soul)).toBe(soul);
+  });
+
+  it('SOUL.md, with no prose at all', async () => {
+    const soul = composeSoulFile('');
+
+    expect(await formatted(soul)).toBe(soul);
+  });
+
+  it('SOUL.md, rewritten from the shape older versions wrote', async () => {
+    const older = [
+      TRAIT_SECTION_START,
+      '## Personality Traits\n',
+      renderTraits(DEFAULT_TRAITS),
+      TRAIT_SECTION_END,
+      '',
+      'I guard the changelog.',
+    ].join('\n');
+    expect(await formatted(older)).not.toBe(older);
+
+    const soul = composeSoulFile(older);
+
+    expect(await formatted(soul)).toBe(soul);
+    expect(composeSoulFile(soul)).toBe(soul);
+  });
+
+  it('NOPE.md, as a new agent gets it', async () => {
+    expect(await formatted(defaultNopeTemplate())).toBe(defaultNopeTemplate());
+  });
+});
+
+describe('frameHeartbeatFile', () => {
+  it.each([
+    ['no final newline', '- watch CI'],
+    ['no blank line after the header', '---\nwake: timed\n---\nnew body'],
+    ['several blank lines after the header', '---\nwake: timed\n---\n\n\n- watch CI\n'],
+    ['an empty header', '---\n---\n- watch CI'],
+    ['a header alone', '---\nwake: timed\n---'],
+    ['blank lines at the end', '- watch CI\n\n\n'],
+    ['blank lines at the start', '\n  \n- watch CI\n'],
+    ['a rule further down', '- watch CI\n\n---\n\n- rest'],
+  ])('writes a file prettier would not change: %s', async (_case, text) => {
+    const file = frameHeartbeatFile(text);
+
+    expect(await format(file, { parser: 'markdown' })).toBe(file);
+    expect(frameHeartbeatFile(file)).toBe(file);
+  });
+
+  it('keeps the words as they were typed', () => {
+    expect(frameHeartbeatFile('---\nwake: timed\n---\n*  odd   spacing')).toBe(
+      '---\nwake: timed\n---\n\n*  odd   spacing\n'
+    );
+  });
+
+  it('leaves an emptied file empty', () => {
+    expect(frameHeartbeatFile('')).toBe('');
+    expect(frameHeartbeatFile(' \n\n')).toBe('');
+  });
+
+  // Red when: the frame is added past the limit, which makes the saved file one
+  // the next save of the same words is refused for.
+  it('never takes a file over its limit', () => {
+    const full = 'x'.repeat(HEARTBEAT_MAX_CHARS);
+    expect(frameHeartbeatFile(full)).toBe(full);
+    expect(frameHeartbeatFile(full.slice(1))).toBe(`${full.slice(1)}\n`);
   });
 });

@@ -240,24 +240,25 @@ jobs:
               fi
             fi
 
-            # A label's skipped check can hide an earlier real failure. Ask for
-            # same-head runs in that case; the classifier still proves the failure.
+            # A label's skipped check can hide an earlier real failure, and a review
+            # that hit its time limit shows as cancelled. Ask for same-head runs in
+            # those cases; the classifier still proves the failure.
             # Green/pending checks and obviously ineligible noops need no API read.
             review_bucket=$(jq -r --slurpfile meta "$work/meta.json" '
                 [.[]? | select(.name == "review") | .bucket] as $b |
                 if ($b | index("pass")) then "pass"
                 elif ($b | index("pending")) then "pending"
                 elif ($b | index("fail")) then "fail"
-                elif ($b | index("skipping"))
+                elif (($b | index("cancel")) or ($b | index("skipping")))
                   and ([.[]? | select(.name == "pr-gates") | .bucket] | index("pass") | not)
                   and (($meta[0].isDraft // false) | not)
                   and ([$meta[0].labels[]? | if type == "object" then .name else . end | ascii_downcase]
                        | any(. == "skip-review" or . == "re-review") | not)
-                  then "skipping" else "" end' \
+                  then (if ($b | index("cancel")) then "cancel" else "skipping" end) else "" end' \
                 "$work/checks.json" 2>/dev/null) || review_bucket=
             head_sha=$(jq -r '.headRefOid // ""' "$work/meta.json" 2>/dev/null) || head_sha=
 
-            # A red or skipped review check may hide a failed attempt. The other way in is
+            # A red, skipped or cancelled review check may hide a failed attempt. The other way in is
             # a PR that is CONFLICTING and still carries `re-review`: GitHub
             # builds no run at all while a PR conflicts, so that label can never
             # be cleared from inside a run and the human button stays pressed
@@ -270,7 +271,7 @@ jobs:
                        "$work/meta.json" 2>/dev/null) || stranded=no
             if [[ "$CAN_READ_RUNS" != "yes" ]]; then
               : # the probe already said why, once; do not repeat it per PR
-            elif [[ ( "$review_bucket" == "fail" || "$review_bucket" == "skipping" || "$stranded" == "yes" ) && -n "$head_sha" ]]; then
+            elif [[ ( "$review_bucket" == "fail" || "$review_bucket" == "skipping" || "$review_bucket" == "cancel" || "$stranded" == "yes" ) && -n "$head_sha" ]]; then
               # Every review run for THIS head, which is what the ladder counts.
               # `actions: read` on the app token is what makes this call work; if
               # it is missing, the call fails and the block below says so loudly
@@ -286,6 +287,34 @@ jobs:
                    > "$work/runs.json" 2>/dev/null \
                  && jq -e 'type == "array"' "$work/runs.json" >/dev/null 2>&1; then
 
+                # A job that hits its time limit ends `cancelled`, like a run a
+                # newer one replaced or a person stopped, so the ladder never
+                # retried it (Dec 25: a checkout hung for 45 minutes). GitHub marks
+                # only the timeout, with a failure annotation on the job, so such a
+                # run is counted as the failed attempt it is. Every other cancelled
+                # run stays ignored, and so does one that cannot be read.
+                cancelled_ids=$(jq -r '
+                      [ .[] | select(.id != null)
+                            | select(((.conclusion // "") | ascii_downcase) == "cancelled") ]
+                      | sort_by(.updated_at // "") | reverse | .[:5][] | .id' \
+                               "$work/runs.json" 2>/dev/null) || cancelled_ids=
+                for cancelled_id in $cancelled_ids; do
+                  if ! cancelled_job=$(gh api "repos/$REPO/actions/runs/$cancelled_id/jobs" \
+                         --jq '.jobs[0].id // ""' 2>/dev/null) \
+                     || ! timed_out=$([[ -z "$cancelled_job" ]] || gh api "repos/$REPO/check-runs/$cancelled_job/annotations" \
+                         --jq 'any(.[]; .annotation_level == "failure"
+                                and ((.message // "") | startswith("The job has exceeded the maximum execution time of ")))' \
+                         2>/dev/null); then
+                    echo "PR #$pr -> review-retry could-not-read-cancelled-run $cancelled_id"
+                    review_unreadable=$(( review_unreadable + 1 ))
+                  elif [[ "$timed_out" == true ]] \
+                       && jq --arg id "$cancelled_id" 'map(if (.id | tostring) == $id then .conclusion = "failure" else . end)' \
+                            "$work/runs.json" > "$work/runs-timeouts.json" 2>/dev/null; then
+                    mv "$work/runs-timeouts.json" "$work/runs.json"
+                    echo "PR #$pr -> review run $cancelled_id hit its time limit; counted as a failed attempt"
+                  fi
+                done
+
                 newest_run=$(jq -r '
                       [ .[]
                         | select(.id != null)
@@ -295,7 +324,7 @@ jobs:
                                "$work/runs.json" 2>/dev/null) || newest_run=
                 # A skipped-only or post-success label run needs no file/annotation
                 # reads. Reuse the same newest real attempt the class lookup uses.
-                if [[ "$review_bucket" == "skipping" && "$stranded" != "yes" ]] && ! jq -e --arg id "$newest_run" '
+                if [[ ( "$review_bucket" == "skipping" || "$review_bucket" == "cancel" ) && "$stranded" != "yes" ]] && ! jq -e --arg id "$newest_run" '
                     all(.[]; .status == "completed") and
                     any(.[]; (.id | tostring) == $id and .conclusion == "failure")' \
                     "$work/runs.json" >/dev/null 2>&1; then
