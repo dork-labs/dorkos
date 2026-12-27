@@ -15,16 +15,32 @@ import type { AvatarExpression, AvatarPackage } from './types';
 /** The most drawings kept: one agent in several states and sizes costs several. */
 const MAX_DRAWINGS = 512;
 
+const hashes = new Map<string, ReturnType<typeof nameHash> | null>();
 const buddies = new Map<string, BuddyGenome | null>();
 const drawings = new Map<string, string>();
+
+/** A nickname's hash, or null when it has nothing to hash, such as `!!!`. */
+function hashOf(nickname: string): ReturnType<typeof nameHash> | null {
+  const known = hashes.get(nickname);
+  if (known !== undefined) return known;
+  let hash: ReturnType<typeof nameHash> | null = null;
+  try {
+    hash = nameHash(nickname);
+  } catch (error) {
+    console.warn('[block-buddies] could not hash a nickname', error);
+  }
+  hashes.set(nickname, hash);
+  return hash;
+}
 
 /** The buddy a nickname names: `genome(nameHash(nickname))`, and nothing else ever. */
 function buddyOf(nickname: string): BuddyGenome | null {
   const known = buddies.get(nickname);
   if (known !== undefined) return known;
+  const hash = hashOf(nickname);
   let buddy: BuddyGenome | null = null;
   try {
-    buddy = genome(nameHash(nickname));
+    buddy = hash === null ? null : genome(hash);
   } catch (error) {
     console.warn('[block-buddies] could not build a buddy', error);
   }
@@ -35,6 +51,12 @@ function buddyOf(nickname: string): BuddyGenome | null {
 function ground(nickname: string): string | null {
   const buddy = buddyOf(nickname);
   return buddy && css(buddy.derived.palette.ground);
+}
+
+/** The hash is all a face is drawn from, so it alone says whether two are one. */
+function sameFace(nickname: string, other: string): boolean {
+  const hash = hashOf(nickname);
+  return hash !== null && hash === hashOf(other);
 }
 
 /**
@@ -67,4 +89,4 @@ function draw(nickname: string, size: number, expression: AvatarExpression): str
 }
 
 /** The Block Buddies package. */
-export const blockBuddies: AvatarPackage = { id: 'block-buddies', ground, draw };
+export const blockBuddies: AvatarPackage = { id: 'block-buddies', ground, sameFace, draw };

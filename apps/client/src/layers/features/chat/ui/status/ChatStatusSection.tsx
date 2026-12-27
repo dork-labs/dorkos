@@ -81,6 +81,8 @@ interface ChatStatusSectionProps {
   agentColor?: string;
   /** Agent emoji for the identity chip. */
   agentEmoji?: string;
+  /** The agent's stored nickname, for its Block Buddy (DOR-3065). */
+  agentNickname?: string;
   /** Agent working directory path (used for context menu actions). */
   agentPath?: string;
   /**
@@ -116,6 +118,7 @@ export function ChatStatusSection({
   agentName,
   agentColor,
   agentEmoji,
+  agentNickname,
   agentPath,
   lineHidden = false,
 }: ChatStatusSectionProps) {
@@ -401,7 +404,13 @@ export function ChatStatusSection({
 
   const nodes = buildStatusItemNodes({
     sessionId,
-    agent: { name: agentName, color: agentColor, emoji: agentEmoji, path: agentPath },
+    agent: {
+      name: agentName,
+      color: agentColor,
+      emoji: agentEmoji,
+      nickname: agentNickname,
+      path: agentPath,
+    },
     status,
     onUpdateSession: status.updateSession,
     onChangeMode: handleChangeMode,

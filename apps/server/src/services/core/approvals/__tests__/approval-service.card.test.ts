@@ -23,6 +23,36 @@ afterEach(() => {
 });
 
 describe('the card is described by the registry, not by the requester', () => {
+  // DOR-5800: the face on the card. An agent writes its own name, so only the path counts.
+  it('names the agent at the recorded path, whatever name the request gave', () => {
+    let registeredAt = '2026-01-01T00:00:00.000Z';
+    const placed = new ApprovalService(db, {
+      agentAtPath: (path) => (path === '/w/ops' ? { id: 'agent-ops', registeredAt } : undefined),
+    });
+    placed.request({
+      capabilityId: 'marketplace.install',
+      inputHash: BINDING.inputHash,
+      summary: 'Install "sentry-monitor"',
+      requestedBy: 'Finance',
+      requestedByPath: '/w/ops',
+    });
+    expect(placed.listPending()[0]).toMatchObject({
+      requestedBy: 'Finance',
+      requesterAgentId: 'agent-ops',
+    });
+    // Another agent took the folder after the request: it never asked.
+    registeredAt = '2999-01-01T00:00:00.000Z';
+    expect(placed.listPending()[0]).not.toHaveProperty('requesterAgentId');
+    placed.request({
+      capabilityId: 'marketplace.install',
+      inputHash: 'another-input',
+      summary: 'Install "other"',
+      requestedBy: 'Finance',
+    });
+    const unplaced = placed.listPending().find((card) => card.summary.includes('other'));
+    expect(unplaced).not.toHaveProperty('requesterAgentId');
+  });
+
   it('takes the title and tier from the capability registry', () => {
     const described = new ApprovalService(db, {
       describeCapability: (id) =>

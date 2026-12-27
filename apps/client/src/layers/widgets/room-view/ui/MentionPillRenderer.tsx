@@ -108,6 +108,7 @@ export function MentionPillRenderer({ authorId, children, cc, ccWord }: MentionP
   const faceColor = face?.color;
   const faceEmoji = face?.emoji;
   const faceImage = face?.imageUrl;
+  const faceNickname = face?.nickname;
   const identity = useMemo<IdentityHoverCardDescriptor | null>(
     () =>
       author
@@ -121,6 +122,7 @@ export function MentionPillRenderer({ authorId, children, cc, ccWord }: MentionP
             // climb the same ladder. Omitting this is how a photo would show
             // beside somebody's message and an emoji inside the card.
             imageUrl: faceImage,
+            nickname: faceNickname,
             origin: author.origin,
             // A chip per fact the card is handed and nothing for one it is not,
             // so an agent whose manifest never resolved reads as name and handle
@@ -128,7 +130,7 @@ export function MentionPillRenderer({ authorId, children, cc, ccWord }: MentionP
             agent: agent && { runtime: agent.runtime, ...(agent.model && { model: agent.model }) },
           }
         : null,
-    [author, faceColor, faceEmoji, faceImage, agent]
+    [author, faceColor, faceEmoji, faceImage, faceNickname, agent]
   );
   // With the DM view on, an agent's pill opens its card on a click, and the
   // card's Message opens its DM (DOR-3074). `null` otherwise.

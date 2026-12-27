@@ -175,6 +175,7 @@ function useRoomTabInput(target: TabTarget, enabled: boolean) {
               ...(other.emoji ? { emoji: other.emoji } : {}),
               ...(other.color ? { color: other.color } : {}),
               ...(other.imageUrl ? { imageUrl: other.imageUrl } : {}),
+              ...(other.nickname ? { nickname: other.nickname } : {}),
             },
           })
         : null,

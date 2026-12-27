@@ -105,6 +105,7 @@ export function GroupDmMemberPicker({ members }: GroupDmMemberPickerProps) {
               kind="agent"
               color={member.color ?? hashToHslColor(member.authorId)}
               emoji={member.emoji}
+              nickname={member.nickname}
               badge={null}
               fallback={initialOf(member.displayName)}
             />

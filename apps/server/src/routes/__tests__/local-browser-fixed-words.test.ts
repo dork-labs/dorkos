@@ -1,14 +1,20 @@
 /**
- * The browser routes forward a `LocalBrowserError`'s words as a problem's
- * `detail`, so every one must be a fixed sentence from DorkOS's own code. A
- * refusal whose words are built from a template (a page's title, a site) must
- * be in `PAGE_WORDED_REFUSALS`, which answers a fixed sentence instead.
+ * A browser refusal reaches a person only as a fixed sentence from the closed
+ * table (`local-browser-refusals.ts`), on the mount and on the hand routes alike.
+ * A refusal whose words are built from a template (a page's title, a site) must
+ * answer a fixed sentence, never its own words.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
-import { PAGE_WORDED_REFUSALS, browserRefusalSentence } from '../local-browser.js';
+import { inspect } from 'node:util';
+import { describe, expect, it, vi } from 'vitest';
+import { logger } from '../../lib/logger.js';
+import {
+  BROWSER_CONTROL_ERRORS,
+  browserAnswer,
+  browserRefusalSentence,
+} from '../../services/core/runtime-doors/local-browser/local-browser-refusals.js';
 import { LocalBrowserError } from '../../services/session/local-browser/service.js';
 
 const SERVER_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -33,7 +39,10 @@ describe('browser refusals in a problem’s detail', () => {
       }
     }
     expect(templated.size).toBeGreaterThan(0);
-    for (const reason of templated) expect(Object.keys(PAGE_WORDED_REFUSALS)).toContain(reason);
+    for (const reason of templated) {
+      const words = 'A page’s own words';
+      expect(browserRefusalSentence(new LocalBrowserError(reason, words))).not.toBe(words);
+    }
   });
 });
 
@@ -74,5 +83,59 @@ describe('the sentence a person reads for a browser refusal', () => {
     ['some_new_refusal', 'internal words', 'Couldn’t reach the browser. Try again.'],
   ])('words %s (%s) safely', (code, message, sentence) => {
     expect(browserRefusalSentence(new LocalBrowserError(code, message))).toBe(sentence);
+  });
+});
+
+describe('a browser refusal on the capability mount', () => {
+  const says = Object.values(BROWSER_CONTROL_ERRORS).flatMap((error) =>
+    Object.entries(error?.says ?? {})
+  );
+
+  it.each([
+    ['load_failed', 'Example Shop didn’t load. Read the page again.'],
+    ['signing_in', 'Finish signing in first.'],
+    ['signing_in', 'Words no table holds.'],
+    ['profiles_folder_changed', 'Something else.'],
+    ['unsupported', 'Open DorkOS on a computer with a display.'],
+    ['some_new_refusal', 'internal words'],
+  ])(
+    'answers %s (%s) with a declared sentence, the one the hand routes send',
+    async (code, message) => {
+      const refusal = new LocalBrowserError(code, message);
+      const thrown = await browserAnswer(
+        'local-browser.navigate',
+        () => {
+          throw refusal;
+        },
+        (error) => (error instanceof LocalBrowserError ? error : undefined)
+      ).catch((error: { payload: { code: string } }) => error);
+      const declared = says.find(([tool]) => tool === thrown.payload.code)?.[1];
+      expect(declared?.detail).toBe(browserRefusalSentence(refusal));
+    }
+  );
+});
+
+describe('a failure that is no browser refusal', () => {
+  it('logs the door and the error’s class, never a page’s address', async () => {
+    const levels = (['error', 'warn', 'info', 'debug'] as const).map((level) =>
+      vi.spyOn(logger, level).mockImplementation(() => undefined)
+    );
+    try {
+      const address = 'https://shop.example/reset?token=made-up-secret';
+      const error = new TypeError(`page.goto: Navigation to "${address}" is interrupted`);
+      const thrown = await browserAnswer('local-browser.step_history', () => {
+        throw error;
+      }).catch((refused: Error) => refused);
+      const [log] = levels;
+      expect(log!.mock.calls).toEqual([
+        [expect.any(String), { id: 'local-browser.step_history', error: 'TypeError' }],
+      ]);
+      // `inspect` reads an Error's message and stack too, which JSON would drop.
+      const said = inspect([levels.map((spy) => spy.mock.calls), thrown], { depth: null });
+      expect(said).not.toContain('shop.example');
+      expect(said).not.toContain('made-up-secret');
+    } finally {
+      for (const spy of levels) spy.mockRestore();
+    }
   });
 });

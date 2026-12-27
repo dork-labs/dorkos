@@ -54,7 +54,6 @@
  *
  * @module services/core/remote/managed-remote-coordinator
  */
-import { randomUUID } from 'node:crypto';
 import {
   RemoteCredentialConfirmResponseSchema,
   RemoteEnrolmentRequestSchema,
@@ -68,24 +67,15 @@ import type { RemoteAccessMode } from '@dorkos/shared/config-schema';
 import type { RemoteAccessReport } from '@dorkos/shared/types';
 
 import { logger } from '../../../lib/logger.js';
-import { configManager } from '../config-manager.js';
-import { tunnelManager } from '../tunnel-manager.js';
-import {
-  captureCloudV1Context,
-  isAbsent,
-  resolveCloudIdentity,
-  type CloudIdentity,
-  type CloudV1Context,
-} from '../cloud/v1-client.js';
-import { managedAvailability, type ManagedAvailability } from './managed-availability.js';
-import { managedRemoteCommands, type ManagedCommandService } from './managed-command-service.js';
-import { remoteCredentials, type RemoteCredentials } from './remote-credentials.js';
+import type { tunnelManager } from '../tunnel-manager.js';
+import type { ManagedAvailability, ManagedAvailabilityDeps } from './managed-availability.js';
+import type { ManagedCommandService } from './managed-command-service.js';
+import type { RemoteCredentials } from './remote-credentials.js';
 import { buildRemoteAccessReport, setupViewOf } from './remote-access-report.js';
 import {
-  abortableSleep,
+  enrolmentRequestEnded,
   errorName,
   issueRemoteCredential,
-  unreadable,
 } from './managed-remote-support.js';
 import {
   CLOUD_MAY_REMAIN_NOTE,
@@ -103,8 +93,6 @@ import {
   isEnrolledUnder,
   isForeignEnrolment,
   isRemoteEnrolmentActive,
-  readRemoteState,
-  updateRemoteState,
   clearedRemoteState,
   withdrawnRemoteState,
   type RemoteState,
@@ -120,11 +108,15 @@ const POLL_JITTER_MS = 1_000;
 /** What Cloud knows after a withdrawal. */
 type CloudCleanup = 'done' | 'may_remain';
 
+/** The link reads, as the availability check takes them. */
+type LinkReads = Required<Pick<ManagedAvailabilityDeps, 'captureContext' | 'resolveIdentity'>>;
+
+/** A captured Cloud link. */
+type CloudV1Context = NonNullable<ReturnType<LinkReads['captureContext']>>;
+
 /** What the coordinator touches, injectable for tests. */
-interface ManagedRemoteCoordinatorDeps {
+interface ManagedRemoteCoordinatorDeps extends LinkReads {
   availability: Pick<ManagedAvailability, 'enabled' | 'read' | 'markAbsent' | 'invalidate'>;
-  captureContext: () => CloudV1Context | null;
-  resolveIdentity: (context: CloudV1Context) => Promise<CloudIdentity>;
   readRemoteState: () => RemoteState;
   updateRemoteState: (subsystem: string, patch: Partial<RemoteState>) => RemoteState;
   remoteCredentials: Pick<RemoteCredentials, 'put' | 'delete'>;
@@ -157,11 +149,7 @@ interface Setup {
   controller: AbortController;
 }
 
-/**
- * A person's managed remote access on this computer. See the module doc.
- *
- * @internal Exported for testing.
- */
+/** A person's managed remote access on this computer. See the module doc. */
 export class ManagedRemoteCoordinator {
   /** Bumped by every new setup and every withdrawal; older work keeps nothing. */
   private epoch = 0;
@@ -177,7 +165,7 @@ export class ManagedRemoteCoordinator {
   /**
    * Build the coordinator.
    *
-   * @param deps - Everything it touches; {@link managedRemoteCoordinator} wires the real ones.
+   * @param deps - Everything it touches; `live/managed-remote.ts` wires the real ones.
    */
   constructor(private readonly deps: ManagedRemoteCoordinatorDeps) {}
 
@@ -493,7 +481,7 @@ export class ManagedRemoteCoordinator {
         if (!this.owns(setup)) return;
         // A request Cloud no longer holds, or an answer this build cannot
         // read, ended without enrolment: the person may ask again.
-        if (isAbsent(error) || unreadable(error)) return this.settle(setup, 'expired');
+        if (enrolmentRequestEnded(error)) return this.settle(setup, 'expired');
         failures += 1;
         continue;
       }
@@ -661,20 +649,3 @@ export class ManagedRemoteCoordinator {
     }
   }
 }
-
-/** The process's coordinator, over the live link, config, store and tunnel. */
-export const managedRemoteCoordinator = new ManagedRemoteCoordinator({
-  availability: managedAvailability,
-  captureContext: captureCloudV1Context,
-  resolveIdentity: resolveCloudIdentity,
-  readRemoteState,
-  updateRemoteState,
-  remoteCredentials,
-  commands: managedRemoteCommands,
-  tunnel: tunnelManager,
-  ownTunnelEnabled: () => configManager.get('tunnel')?.enabled === true,
-  sleep: abortableSleep,
-  random: Math.random,
-  now: Date.now,
-  newIdempotencyKey: randomUUID,
-});

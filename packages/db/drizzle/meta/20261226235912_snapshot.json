@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "943d3534-ee23-46f4-bf12-7d48dba28bc5",
+  "id": "40edebc7-7e62-440c-af7e-743d129d3712",
   "prevId": "fb901004-9848-4615-9b0d-c572b2f7f09f",
   "tables": {
     "a2a_tasks": {
@@ -2605,13 +2605,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "paused_by_key_id": {
-          "name": "paused_by_key_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "paused_at": {
           "name": "paused_at",
           "type": "text",
@@ -3131,6 +3124,13 @@
         "last_turn_held": {
           "name": "last_turn_held",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_turn_limit": {
+          "name": "last_turn_limit",
+          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false

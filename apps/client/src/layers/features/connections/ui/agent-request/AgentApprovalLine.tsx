@@ -1,5 +1,6 @@
 import type { ConnectorAgentApproval } from '@dorkos/shared/connector-schemas';
 import { AgentAvatar, resolveAgentVisual } from '@/layers/entities/agent';
+import { useBuddyNickname } from '@/layers/entities/mesh';
 import { bucketElapsedMs, cn, formatCompactAge } from '@/layers/shared/lib';
 
 /** How long ago, in words a screen reader says: "2 minutes ago". */
@@ -27,6 +28,7 @@ export function AgentApprovalLine({
   className?: string;
 }) {
   const name = approval.displayName ?? 'an agent';
+  const nickname = useBuddyNickname(approval.agentId);
   if (approval.undoneAt !== undefined) {
     return (
       <span
@@ -46,6 +48,7 @@ export function AgentApprovalLine({
     id: approval.agentId,
     ...(approval.color ? { color: approval.color } : {}),
     ...(approval.icon ? { icon: approval.icon } : {}),
+    nickname,
   });
   return (
     <span data-slot="agent-approval" className={cn('flex min-w-0 items-center gap-1.5', className)}>
@@ -54,7 +57,7 @@ export function AgentApprovalLine({
         {`Approved by ${name}, an agent, read only, ${spokenAge(approval.approvedAt)}`}
       </span>
       <span data-slot="agent-approval-approver" aria-hidden className="shrink-0">
-        <AgentAvatar color={visual.color} emoji={visual.emoji} size="xs" />
+        <AgentAvatar {...visual} size="xs" />
       </span>
       {/* Wraps rather than cuts: on a phone the approver's name is the news. */}
       <span aria-hidden className="min-w-0 break-words">

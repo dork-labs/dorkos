@@ -3,6 +3,7 @@ import {
   clearUpdateCheckSwitches,
   getAutoUpdaterMock,
   getElectronMock,
+  loginShellAnswers,
 } from './auto-updater.fixtures';
 
 vi.mock('electron', () => import('./electron-mock'));
@@ -18,16 +19,9 @@ vi.mock('node:child_process', () => import('./child-process-mock'));
 
 /** Make the login shell answer with `vars` exported, NUL-separated as `env -0` prints. */
 async function loginShellExports(vars: string[]): Promise<void> {
-  const { LOGIN_SHELL_PATH_MARKER } = await import('../../shared/login-shell-path');
   const childProcess = await import('node:child_process');
-  const { spawnSync } = childProcess as unknown as typeof import('./child-process-mock');
-  const dump = ['PATH=/opt/homebrew/bin:/usr/bin', ...vars].map((v) => `${v}\0`).join('');
-  spawnSync.mockReturnValue({
-    status: 0,
-    signal: null,
-    stdout: `${LOGIN_SHELL_PATH_MARKER}${dump}${LOGIN_SHELL_PATH_MARKER}`,
-    stderr: '',
-  });
+  const mock = childProcess as unknown as typeof import('./child-process-mock');
+  mock.setLoginShell(mock.shellOutput('PATH=/opt/homebrew/bin:/usr/bin', ...vars));
 }
 
 /** An hour later, wake the computer and focus the app: both would check. */
@@ -49,6 +43,7 @@ async function startUpdater(): Promise<{ checked: boolean; scheduled: boolean }>
   resetAutoUpdaterMock();
   const { setupAutoUpdater } = await import('../auto-updater');
   setupAutoUpdater(() => null);
+  await loginShellAnswers();
   await comeBackLater();
   return {
     checked: vi.mocked(autoUpdater.checkForUpdatesAndNotify).mock.calls.length > 0,
@@ -95,6 +90,24 @@ describe('the desktop updater off switch', () => {
       expect(await startUpdater()).toEqual({ checked: false, scheduled: false });
     }
   );
+
+  it.each([
+    ['LANG=en', 1],
+    ['DORKOS_UPDATE_CHECK_DISABLED=1', 0],
+    ['DO_NOT_TRACK=1', 0],
+    ['DORKOS_TELEMETRY_DISABLED=1', 0],
+  ])('makes no check until a slow login shell answers, then obeys %s', async (line, checks) => {
+    vi.stubEnv(line.split('=')[0]!, undefined);
+    const childProcess = await import('node:child_process');
+    const mock = childProcess as unknown as typeof import('./child-process-mock');
+    mock.setLoginShell(null);
+    expect(await startUpdater()).toEqual({ checked: false, scheduled: false });
+
+    mock.loginShells[0]!.answer(mock.shellOutput('PATH=/usr/bin', line));
+    await loginShellAnswers();
+    const { autoUpdater } = await getAutoUpdaterMock();
+    expect(autoUpdater.checkForUpdatesAndNotify).toHaveBeenCalledTimes(checks);
+  });
 
   it('reads a switch set to 0 as off', async () => {
     vi.stubEnv('DORKOS_UPDATE_CHECK_DISABLED', '0');

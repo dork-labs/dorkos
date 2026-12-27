@@ -23,7 +23,7 @@ import { currentServerRole } from '../../../../../lib/server-role.js';
 import { createBrowserViewerRoutes } from '../../../../../routes/browser-viewers.js';
 import { createLocalBrowserRoutes } from '../../../../../routes/local-browser.js';
 import { capabilityGroup } from '../../../../../http/__tests__/capability-group.js';
-import { localBrowserDoorDomain } from '../../../runtime-doors/local-browser-doors.js';
+import { localBrowserDoorDomain } from '../../../runtime-doors/local-browser/local-browser-doors.js';
 import { createYourBrowserRoutes } from '../../../../../routes/your-browser.js';
 import type { BrowserViewerRegistry } from '../../../../session/browser-viewers/viewer-registry.js';
 import { LocalBrowserError } from '../../../../session/local-browser/errors.js';
@@ -137,7 +137,14 @@ export function g10Routes() {
   // The modes and stopping a share are on the capability mount (DOR-4978), mounted first as the
   // app mounts it, behind the same `local-browser` bar.
   const doors = capabilityGroup(localBrowserDoorDomain, {
-    localBrowserDoorDeps: { modes: () => service.capabilities(), profiles },
+    localBrowserDoorDeps: {
+      modes: () => service.capabilities(),
+      profiles,
+      controls: service,
+      removal: { forget: async () => undefined, delete: async () => undefined },
+      refusalOf: (error) => (error instanceof LocalBrowserError ? error : undefined),
+      audit: () => undefined,
+    },
   });
   app.route(doors.path, doors.routes);
   app.route(LB, createLocalBrowserRoutes(service, local, viewers));

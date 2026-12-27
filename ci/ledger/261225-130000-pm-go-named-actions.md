@@ -17,7 +17,7 @@ named member check a tier in the same shape, but defines no capability, so a new
 
 The case now excludes that one file. `exclude` skips the whole file, so a capability `id:` written there
 would not count either. It has none today, and capabilities are defined elsewhere. Only the label workflow
-reads the list on main today. When the release gate starts reading it, it gets the same rule.
+reads the list.
 
 Pinned in `scripts/test-pm-go-paths.sh`: a tier in that file is no hit; a capability tier changed in the
 same PR still is; the file's neighbours still count; the excluded path still exists.

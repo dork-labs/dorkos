@@ -66,7 +66,8 @@ function startChild(parent: string, startedAt: number): void {
 type ToRoomSeat = NonNullable<ChatReportBackDeps['toRoomSeat']>;
 
 /** A seat hand-in that takes the report when the outbox lets the seat's turn run. */
-const seatTakes: ToRoomSeat = async (_parent, report) => report.beforeRun?.() ?? false;
+const seatTakes: ToRoomSeat = async (_parent, report) =>
+  report.stillReady?.() === true && report.beforeRun?.() === true;
 
 /** Report-back for `child`, over a fresh outbox store as each server lifetime has. */
 function reportBack(

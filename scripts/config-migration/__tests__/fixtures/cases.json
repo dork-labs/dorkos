@@ -291,6 +291,44 @@
         }
       ],
       "fails": ["added ui.composer.formatting"]
+    },
+    {
+      "name": "a field moved by a key above the last release, taken back out",
+      "delete": ["ui.composer.richText"],
+      "releases": [
+        {
+          "ui.composer.formatting": "boolean (default)",
+          "ui.composer.richText": null
+        }
+      ],
+      "releaseVersion": "0.20.0",
+      "releaseLacks": "0.21.0",
+      "fails": ["removed ui.composer.richText"]
+    },
+    {
+      "name": "a type converted by a key above the last release, changed back",
+      "set": {
+        "ui.theme": "boolean (default)"
+      },
+      "releases": [
+        {
+          "ui.theme": "boolean (default)"
+        }
+      ],
+      "releaseVersion": "0.20.0",
+      "releaseLacks": "0.21.0",
+      "fails": ["retyped ui.theme"]
+    },
+    {
+      "name": "a field moved by a key merged after the release was cut, taken back out",
+      "delete": ["ui.composer.richText"],
+      "releases": [
+        {
+          "ui.composer.richText": null
+        }
+      ],
+      "releaseLacks": "0.21.0",
+      "fails": ["removed ui.composer.richText"]
     }
   ]
 }

@@ -81,6 +81,12 @@ export interface ApprovalCardLookups {
    * longer linked. Never a name the computer reports about itself.
    */
   computerNameOf?: (hostRef: string) => string | undefined;
+  /**
+   * The agent registered at a path now, so the card can wear its face. One registered
+   * after the request never asked, so the card leaves it out.
+   * A label could not say: an agent writes its own name, and may copy another's.
+   */
+  agentAtPath?: (agentPath: string) => { id: string; registeredAt: string } | undefined;
   /** What a card the turn's outside text raised may offer now; without it, cards offer nothing. */
   markOffersNow?: MarkOffersNow;
 }
@@ -128,7 +134,11 @@ export function toPendingApproval(
   context: ApprovalCardContext = {}
 ): PendingApproval {
   const { roomId, suggestAlways, lookups = {} } = context;
-  const { describeCapability, projectForFolder, computerNameOf, markOffersNow } = lookups;
+  const { describeCapability, projectForFolder, computerNameOf, agentAtPath, markOffersNow } =
+    lookups;
+  const placed = row.requestedByPath ? agentAtPath?.(row.requestedByPath) : undefined;
+  const requesterAgentId =
+    placed && Date.parse(placed.registeredAt) <= Date.parse(row.createdAt) ? placed.id : undefined;
   // Read live from the capability, like the source: a badge that says what a
   // yes does, for the cards that name one (DOR-3359).
   const consequence = describeCapability?.(row.capabilityId)?.consequence;
@@ -190,6 +200,7 @@ export function toPendingApproval(
     // The raw path stays off the wire (see `requestedByPath`'s own comment); what
     // goes out is the one bit a surface needs, which is whether there is one.
     hasAgentPath: row.requestedByPath !== null,
+    ...(requesterAgentId ? { requesterAgentId } : {}),
     area: recordedArea(row.area),
     alwaysOffered,
     ...(suggestion
