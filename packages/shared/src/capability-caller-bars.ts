@@ -265,6 +265,9 @@ export const ACCOUNT_OWNER_SENTENCES = [
   'Only you can unlink this computer from its DorkOS account, from the DorkOS app.',
   'Only the owner of this DorkOS can unlink this computer from its DorkOS account.',
   'Only the owner can change model settings.',
+  // Running a message that waits for a chat's background work now (`POST /api/sessions/:id/process/switch`).
+  'Only you can switch now, from the DorkOS app.',
+  'Only the owner of this DorkOS can switch a chat now.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */
@@ -342,6 +345,10 @@ export interface PersonAtThisComputerCopy {
  *   link and a yes to a held-back package (`routes/marketplace/`).
  * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
  * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`).
+ * - `connected apps`: the connection routes that stay by hand (`routes/connector-events.ts`,
+ *   `routes/connector-writes-back.ts`).
+ * - `the keys DorkOS uses to reach apps`: saving one (`routes/connector-providers.ts`).
+ * - `the DorkOS account`: what runs on its credits by default (`PUT /api/cloud/credits/default`).
  * - `which document routes are on`: allowing a document's event route
  *   (`routes/canvas-doc-route-controls.ts`).
  */
@@ -360,6 +367,9 @@ export const STEP_UP_SUBJECTS = [
   'which code runs here',
   'where packages come from',
   'chatting from the web',
+  'connected apps',
+  'the keys DorkOS uses to reach apps',
+  'the DorkOS account',
   'which document routes are on',
 ] as const;
 
@@ -458,6 +468,19 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send ?project=<folder>.',
   // Confirming a chat connection's settings (`relay.confirm_connection_settings`).
   'Say which settings you confirmed.',
+  // The first run's one choice (`POST /api/onboarding/first-run`).
+  'Choose how your agents run.',
+  // A runtime's key (`routes/runtimes.ts`, `routes/runtimes-doe-setup.ts`), never with the key.
+  'An API key is required.',
+  'An OpenRouter key is required.',
+  'Send the service name and its API key.',
+  'Enter an API key and model settings.',
+  // A key DorkOS reaches apps with (`PUT /api/connectors/providers/:provider/credential`).
+  'DorkOS doesn’t use a key of this kind. Nothing was saved.',
+  // What runs on DorkOS credits by default (`PUT /api/cloud/credits/default`).
+  'Name a runtime and whether to use credits.',
+  // Linking this computer to a hub (`POST /api/session-relay/hub-link`).
+  'That isn’t a link code. Copy it again from your hub.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

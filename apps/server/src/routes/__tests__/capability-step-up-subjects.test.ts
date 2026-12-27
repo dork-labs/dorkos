@@ -26,6 +26,10 @@ const SUBJECTS = [
   ['which code runs here', 'marketplace.install'],
   ['where packages come from', 'marketplace.source'],
   ['chatting from the web', 'session-relay.level'],
+  ['connected apps', 'connection.grant'],
+  ['the keys DorkOS uses to reach apps', 'connection.credential'],
+  ['the DorkOS account', 'cloud.credits'],
+  ['which document routes are on', 'canvas.route-approve'],
 ] as const satisfies readonly (readonly [StepUpSubject, string])[];
 
 const STATEMENT = { target: 'made-up', input: { made: 'up' }, reason: 'Change a made-up thing.' };
