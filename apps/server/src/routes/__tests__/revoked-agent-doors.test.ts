@@ -75,7 +75,17 @@ const server = listeningServer(
       }),
       capabilityGroup(chatWindowDomain),
       capabilityGroup(sessionLocationDomain, {
-        sessionLocationDeps: { store: { findByCwd: ran, countFor: ran, save: ran } },
+        sessionLocationDeps: {
+          store: {
+            findByCwd: ran,
+            countFor: ran,
+            save: ran,
+            owned: ran,
+            allocateLocationChat: ran,
+            allocateAgentChat: ran,
+          },
+          agentPath: ran,
+        },
       }),
       capabilityGroup(terminalCloseDomain, { terminalCloseDeps: { destroy: ran } }),
       // Reads the hand routes answered whoever asked (DOR-4978): they still do.
@@ -152,6 +162,8 @@ describe('a revoked agent on the moved doors', () => {
     ['delete', '/api/terminal/t-1', {}],
     ['post', '/api/relay/unclaimed-chats/c-1/ignore', {}],
     ['post', '/api/session-locations', { cwd: '/nowhere' }],
+    ['post', '/api/session-locations/chats', { kind: 'registered-agent', agentId: 'made-up' }],
+    ['post', '/api/session-locations/00000000-0000-4000-8000-000000000001/chats', {}],
     ['post', '/api/shapes/made-up/fork', { name: 'my-copy' }],
   ] as const)('%s %s is refused before its handler runs', async (method, path, body) => {
     const res = await request(server)[method](path).send(body);

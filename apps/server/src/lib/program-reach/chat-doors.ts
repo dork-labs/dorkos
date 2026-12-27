@@ -317,6 +317,8 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'extensions.get_data': 'person',
   'extensions.get_prefs': 'person',
   'sessions.save_location': 'person',
+  'sessions.create_location_chat': 'person',
+  'sessions.create_agent_chat': 'person',
   // What an agent is told every turn: its files and its persona.
   'agent.current': 'person',
   'agent.migrate_persona': 'person',

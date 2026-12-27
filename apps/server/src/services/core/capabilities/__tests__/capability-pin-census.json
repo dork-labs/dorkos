@@ -559,6 +559,8 @@
   "sessions.close_canvas_document tier=act area=- audience=- mcp=-",
   "sessions.continue tier=act area=- audience=- mcp=-",
   "sessions.continue_on_runtime tier=act area=- audience=person mcp=-",
+  "sessions.create_agent_chat tier=act area=- audience=- mcp=-",
+  "sessions.create_location_chat tier=act area=- audience=- mcp=-",
   "sessions.fork tier=act area=- audience=- mcp=-",
   "sessions.get tier=observe area=- audience=- mcp=-",
   "sessions.get_chat_activity tier=observe area=- audience=- mcp=-",

@@ -317,7 +317,7 @@ runtime-control: cancel, capabilities, prepare, release, status
 runtimes: openrouter_sign_in_status, read_account_usage_breakdown
 session-relay: status
 session: compact
-sessions: fork, get, get_chat_activity, get_limit_history, get_runtime_type, get_settings, hand_in_browser_result, hand_in_page_captures, list, list_daily_counts, list_pending_interactions, list_recent, read_app_resource, reload_plugins, report_stream_health, save_location
+sessions: create_agent_chat, create_location_chat, fork, get, get_chat_activity, get_limit_history, get_runtime_type, get_settings, hand_in_browser_result, hand_in_page_captures, list, list_daily_counts, list_pending_interactions, list_recent, read_app_resource, reload_plugins, report_stream_health, save_location
 shapes: fork, list
 space-computers: get, list
 subagents: list

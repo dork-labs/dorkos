@@ -321,6 +321,20 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
   ],
   ['sessions.save_location', 'handler-rules', 'post', '/api/session-locations', undefined],
   [
+    'sessions.create_location_chat',
+    'handler-rules',
+    'post',
+    '/api/session-locations/{id}/chats',
+    undefined,
+  ],
+  [
+    'sessions.create_agent_chat',
+    'handler-rules',
+    'post',
+    '/api/session-locations/chats',
+    undefined,
+  ],
+  [
     'sessions.set_canvas_editing',
     'handler-rules',
     'post',

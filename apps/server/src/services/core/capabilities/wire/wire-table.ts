@@ -238,6 +238,8 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'sessions.wait_for_reset',
   'sessions.cancel_continue',
   'sessions.save_location',
+  'sessions.create_location_chat',
+  'sessions.create_agent_chat',
   'errors.report',
   'workbench.check_port',
   'workspaces.read_ports',

@@ -459,4 +459,6 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'workbench.check_frame_scripts',
   'terminal.close',
   'sessions.save_location',
+  'sessions.create_location_chat',
+  'sessions.create_agent_chat',
 ];

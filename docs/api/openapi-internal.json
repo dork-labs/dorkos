@@ -1,204 +1,5 @@
 {
   "paths": {
-    "/api/session-locations/{id}/chats": {
-      "post": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Acknowledge a new chat in a saved folder",
-        "description": "Allocates a fresh chat id for a person’s own saved folder. The acknowledgement starts no turn and sets no runtime or settings.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Acknowledged chat id and its saved folder reference.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "sessionId": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "launchRef": {
-                      "type": "string",
-                      "format": "uuid"
-                    }
-                  },
-                  "required": [
-                    "sessionId",
-                    "launchRef"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid chat allocation request.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Caller, request origin or filesystem boundary refused.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Saved folder not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The issued chat id was already in use.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessionLocations.createChats",
-        "x-stability": "internal"
-      }
-    },
-    "/api/session-locations/chats": {
-      "post": {
-        "operationId": "sessionLocations.createAgentChat",
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Acknowledge a new chat with a registered agent",
-        "description": "Reserves a chat id without starting a turn or setting a runtime.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "registered-agent"
-                    ]
-                  },
-                  "agentId": {
-                    "type": "string",
-                    "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
-                    "description": "ULID assigned at registration (DOR-5604)"
-                  }
-                },
-                "required": [
-                  "kind",
-                  "agentId"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Acknowledged chat id.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "sessionId": {
-                      "type": "string",
-                      "format": "uuid"
-                    }
-                  },
-                  "required": [
-                    "sessionId"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid chat allocation request.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Caller or request origin refused.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Registered agent not found.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The issued chat id was already in use.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      }
-    },
     "/api/session-locations/{id}": {
       "get": {
         "tags": [
@@ -45755,6 +45556,330 @@
           },
           "409": {
             "description": "`conflict`: the saved folder limit is reached.\n\nSays:\n\n- `conflict` (`CHAT_FOLDERS_FULL`): “Too many saved chat folders.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/session-locations/{id}/chats": {
+      "post": {
+        "operationId": "sessions.create_location_chat",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Start a chat in a saved folder",
+        "description": "Sets a new chat’s id aside for the person’s own saved folder, and answers it. It starts no turn and picks no runtime or settings. Only a person may.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The saved folder, by its id."
+            },
+            "required": true,
+            "description": "The saved folder, by its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Start a chat in a saved folder result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The new chat’s id."
+                    },
+                    "launchRef": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The saved folder’s id."
+                    }
+                  },
+                  "required": [
+                    "sessionId",
+                    "launchRef"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body is anything but an empty object.\n\nSays:\n\n- `invalid_request` (`CHAT_REQUEST_NOT_EMPTY`): “Send an empty chat request.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: only a person may, from DorkOS itself. `outside_boundary`: the folder is outside the folders DorkOS may use.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the caller has no saved folder with that id.\n\nSays:\n\n- `not_found` (`CHAT_FOLDER_NOT_FOUND`): “Chat folder not found.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the new chat’s id was already in use, so nothing was started.\n\nSays:\n\n- `conflict` (`CHAT_ID_TAKEN`): “Couldn’t start a new chat. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/session-locations/chats": {
+      "post": {
+        "operationId": "sessions.create_agent_chat",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Start a chat with a registered agent",
+        "description": "Sets a new chat’s id aside for an agent registered here, and answers it. It starts no turn and picks no runtime or settings. Only a person may.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "registered-agent"
+                    ]
+                  },
+                  "agentId": {
+                    "type": "string",
+                    "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$",
+                    "description": "ULID assigned at registration (DOR-5604)"
+                  }
+                },
+                "required": [
+                  "kind",
+                  "agentId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Start a chat with a registered agent result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "sessionId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The new chat’s id."
+                    }
+                  },
+                  "required": [
+                    "sessionId"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body names no registered agent.\n\nSays:\n\n- `invalid_request` (`CHAT_AGENT_INVALID`): “Choose a registered agent.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: only a person may, from DorkOS itself.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no agent with that id is registered here.\n\nSays:\n\n- `not_found` (`CHAT_AGENT_NOT_FOUND`): “That agent isn’t registered here.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the new chat’s id was already in use, so nothing was started.\n\nSays:\n\n- `conflict` (`CHAT_ID_TAKEN`): “Couldn’t start a new chat. Try again.”",
             "content": {
               "application/problem+json": {
                 "schema": {

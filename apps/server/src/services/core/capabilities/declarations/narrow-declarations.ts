@@ -104,8 +104,11 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['sessions.wait_for_reset', 'handler-rules'],
   // Going on with a chat on another account (DOR-4978): the turn a held caller starts stays bounded.
   ['sessions.continue', 'handler-rules'],
-  // Saving a chat folder: a signed `handler-rules` row whose handler keeps no rule.
+  // Saving a chat folder, and starting a chat in one or with an agent: signed `handler-rules` rows
+  // whose handlers keep no rule.
   ['sessions.save_location', 'handler-rules'],
+  ['sessions.create_location_chat', 'handler-rules'],
+  ['sessions.create_agent_chat', 'handler-rules'],
   // Showing a tool server's app inside a chat (DOR-4978): its signed row keeps no rule.
   ['sessions.read_app_resource', 'handler-rules'],
   // Forking a chat, reloading its plugins, Switch now, and what its preview page reported

@@ -399,10 +399,19 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       ),
     ])
   ),
-  // Saving a chat folder (`runtime-doors/session-locations/session-location-capability.ts`).
-  'POST /api/session-locations skips ALL /api/session-locations/*': covers(
-    1,
-    'The capability asks the same first-Send bar before anything else (`callerFacts: personChat`).'
+  // Saving a chat folder and starting a chat (`runtime-doors/session-locations/`).
+  ...Object.fromEntries(
+    [
+      'POST /api/session-locations',
+      'POST /api/session-locations/:id/chats',
+      'POST /api/session-locations/chats',
+    ].map((door) => [
+      `${door} skips ALL /api/session-locations/*`,
+      covers(
+        1,
+        'The capability asks the same first-Send bar before anything else (`callerFacts: personChat`).'
+      ),
+    ])
   ),
   // A canvas document's reads (DOR-5595): the document group's catch-all answers only a path no
   // route serves, and its body limit is the chain's own rule, which runs before the mount.

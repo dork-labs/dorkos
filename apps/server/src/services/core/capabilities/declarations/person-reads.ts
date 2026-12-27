@@ -44,8 +44,10 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.update_canvas_document': 'local',
   'sessions.close_canvas_document': 'local',
   'sessions.set_canvas_editing': 'local',
-  // Saving a chat folder: an id, and an agent is refused.
+  // Saving a chat folder, and starting a chat there or with an agent: ids, and an agent is refused.
   'sessions.save_location': 'local',
+  'sessions.create_location_chat': 'local',
+  'sessions.create_agent_chat': 'local',
   // A person's views of what agents are told (DOR-4978): DorkOS's own blocks, as `instructions.read`.
   'instructions.view_template': 'local',
   'instructions.view_agent': 'local',

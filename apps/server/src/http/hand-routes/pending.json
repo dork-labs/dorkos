@@ -122,8 +122,6 @@
     "POST /api/runtimes/opencode/openrouter/oauth-flows",
     "POST /api/runtimes/opencode/provider/credential",
     "POST /api/runtimes/opencode/provider/credential/checks",
-    "POST /api/session-locations/:id/chats",
-    "POST /api/session-locations/chats",
     "POST /api/session-relay/hub-link",
     "POST /api/sessions/:id/answers",
     "POST /api/sessions/:id/command-intents/:intent",

@@ -205,8 +205,11 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // Syncing a project's agent files and moving a skill are a person's.
   'harness.create_sync': 'person',
   'harness.move_skill': 'person',
-  // A person's own choice: which folder a chat link opens. Its path asks for the person too.
+  // A person's own choice: which folder a chat link opens, and starting a chat there or with an
+  // agent. Their paths ask for the person too.
   'sessions.save_location': 'person',
+  'sessions.create_location_chat': 'person',
+  'sessions.create_agent_chat': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
   // Only a program may call these, and only for its own claims.
   'work-claims.create_program_claim': 'own',

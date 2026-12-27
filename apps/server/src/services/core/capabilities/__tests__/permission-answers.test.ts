@@ -281,6 +281,8 @@ const NO_ROW: Record<string, string[]> = {
     'sessions.cancel_continue',
     'sessions.close_canvas_document',
     'sessions.continue',
+    'sessions.create_agent_chat',
+    'sessions.create_location_chat',
     'sessions.list_canvas',
     'sessions.open_canvas_document',
     'sessions.read_canvas_document',

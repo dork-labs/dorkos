@@ -208,8 +208,10 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['sessions.continue', 'chat moves'],
   ['sessions.wait_for_reset', 'chat moves'],
   ['sessions.cancel_continue', 'chat moves'],
-  // The folders a person starts chats in, kept by the home.
+  // The folders a person starts chats in, and the chats started there, kept by the home.
   ['sessions.save_location', 'chat folders'],
+  ['sessions.create_location_chat', 'chat folders'],
+  ['sessions.create_agent_chat', 'chat folders'],
   ['errors.report', 'crash reports'],
   ['workbench.check_port', 'port checks'],
   ['workspaces.read_ports', 'workspace ports'],

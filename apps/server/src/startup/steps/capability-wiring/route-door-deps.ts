@@ -216,6 +216,7 @@ export function routeDoorDeps(
     | 'agentInstructions'
     | 'approvals'
     | 'sessionLocations'
+    | 'sessions'
   >
 ): Pick<
   CapabilityDeps,
@@ -249,8 +250,13 @@ export function routeDoorDeps(
     ...(deps.terminal && {
       terminalCloseDeps: { destroy: deps.terminal.destroy.bind(deps.terminal) },
     }),
-    // Saving a folder to start chats in, where the saved folders' routes are mounted.
-    ...(deps.sessionLocations && { sessionLocationDeps: { store: deps.sessionLocations } }),
+    // The folders a person starts chats in, and the chats started there or with an agent.
+    ...(deps.sessionLocations && {
+      sessionLocationDeps: {
+        store: deps.sessionLocations,
+        agentPath: (agentId) => deps.sessions?.meshCore?.getProjectPath(agentId),
+      },
+    }),
     // A project's agent files: the status, Sync now, and moving a skill (DOR-4978).
     ...(deps.harness && {
       harnessStatusDeps: { read: harnessStatusReader({ dorkHome: deps.harness.dorkHome }) },

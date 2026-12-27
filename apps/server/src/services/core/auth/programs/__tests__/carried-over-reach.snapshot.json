@@ -227,6 +227,8 @@
   "sessions.cancel_continue DELETE /api/sessions/{sessionId}/continue (act)",
   "sessions.close_canvas_document DELETE /api/sessions/{sessionId}/canvas/{documentId} (act)",
   "sessions.continue POST /api/sessions/{sessionId}/continue (act)",
+  "sessions.create_agent_chat POST /api/session-locations/chats (act)",
+  "sessions.create_location_chat POST /api/session-locations/{id}/chats (act)",
   "sessions.fork POST /api/sessions/{sessionId}/fork (act)",
   "sessions.get GET /api/sessions/{sessionId} (observe)",
   "sessions.get_chat_activity GET /api/sessions/{sessionId}/chat-messages (observe)",

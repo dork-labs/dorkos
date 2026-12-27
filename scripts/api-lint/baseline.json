@@ -39,7 +39,7 @@
       "apps/server/src/services/extensions/inbox/extension-decisions-openapi.ts": 4,
       "apps/server/src/services/session/asks/session-approval-openapi.ts": 1,
       "apps/server/src/services/session/local-browser/openapi.ts": 2,
-      "apps/server/src/services/session/resolution/session-locations-openapi.ts": 3
+      "apps/server/src/services/session/resolution/session-locations-openapi.ts": 1
     },
     "list-paging": {},
     "operation-id": {},

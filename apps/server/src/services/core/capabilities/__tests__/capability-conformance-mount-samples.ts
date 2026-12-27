@@ -195,6 +195,11 @@ export function conformanceMountMoveSamples(
     },
     // Saving a chat folder: HTTP only, so below the mount it refuses, structured.
     'sessions.save_location': { cwd: '/made-up/conformance-project' },
+    // Starting a chat, on the same terms.
+    'sessions.create_location_chat': { id: '00000000-0000-4000-8000-000000000009', request: {} },
+    'sessions.create_agent_chat': {
+      request: { kind: 'registered-agent', agentId: '01JAKNXY392V20MYAZJ6Q5GD6T' },
+    },
     'extensions.enable_extension': { id: 'conformance-ext' },
     'extensions.disable_extension': { id: 'conformance-ext' },
     'extensions.revoke_run_approval': { id: 'conformance-ext' },

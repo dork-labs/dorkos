@@ -140,9 +140,16 @@ export const conformancePersonDoorDeps: Pick<
   },
   // `DELETE /api/terminal/{id}`: no terminal is open, so it closes nothing.
   terminalCloseDeps: { destroy: () => undefined },
-  // `POST /api/session-locations`: a call with no request is refused before the store.
+  // `/api/session-locations`: a call with no request is refused before the store.
   sessionLocationDeps: {
-    store: { findByCwd: () => undefined, countFor: () => 0, save: () => undefined },
+    store: {
+      findByCwd: () => undefined,
+      countFor: () => 0,
+      save: () => undefined,
+      owned: () => undefined,
+      allocateLocationChat: () => ({ kind: 'missing' }),
+      allocateAgentChat: () => ({ kind: 'missing' }),
+    },
   },
   // `/api/harness/status`: no project folder is there.
   harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
