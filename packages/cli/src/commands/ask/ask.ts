@@ -25,6 +25,7 @@ export const ASK_HELP = `Usage: dorkos ask <agent> [words] [options]
        dorkos ask --attach <run>
 
 Send words to an agent and print its reply as it is written.
+<agent> is its id, as \`dorkos agent list\` shows it, or its dork:agent: reference.
 The words come from the argument, else from stdin.
 
 Options:
@@ -38,8 +39,8 @@ Ctrl-C stops following; the run goes on.
 Exit codes: 0 a reply, 1 the run ended without one, 2 nothing was sent.
 
 Examples:
-  dorkos ask --key standup nightly-bot "What changed today?"
-  git diff | dorkos ask --key review reviewer
+  dorkos ask --key standup dork:agent:<id> "What changed today?"
+  git diff | dorkos ask --key review dork:agent:<id>
   dorkos run show dork:turn:<id>`;
 
 /** The exit code for a send that was never accepted. */
