@@ -65,12 +65,6 @@ const SPACE_NOT_LINKED = { ok: false, message: 'This DorkOS is not linked to a D
 const SPACES_DISABLED = problemBody('spaces_disabled', {
   detail: 'Spaces are switched off. Turn them on in Settings → Advanced → Experiments.',
 });
-const OPERATOR_ONLY = z
-  .object({ code: z.literal('operator_only_config'), error: z.string() })
-  .strict();
-const EXPOSURE_NEEDS_LOGIN = z
-  .object({ code: z.literal('AUTH_REQUIRED_FOR_EXPOSURE'), error: z.string() })
-  .strict();
 /** The account owner bar's refusal of an agent: a problem document on every account write. */
 const PERSON_ONLY_ERROR = (detail: string) => problemBody('person_only', { detail });
 const PERSON_ONLY_ENVELOPE = PERSON_ONLY_ERROR;
@@ -1068,6 +1062,7 @@ describe('contract: the same groups with login on', () => {
       { ...cookie, ...origin },
       OWNER.password
     );
+    raiseEveryKeyToFull(server.dorkHome);
     apiKey = { authorization: `Bearer ${created.json.key as string}` };
     raiseEveryKeyToFull(server.dorkHome);
   }, BOOT_HOOK_TIMEOUT_MS);

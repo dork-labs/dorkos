@@ -50,6 +50,7 @@ import {
 } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
 import { toolsHeldInAMarkedTurn } from '../../services/core/capabilities/catalog/tool-visibility.js';
+import { withBoundNow } from '../../services/core/turn-power/carry-on-ceiling.js';
 import { hasMarks, marksForTurn } from '../../services/core/turn-power/turn-marks.js';
 import { buildTurnRules } from '../../services/core/turn-power/turn-rules/builder.js';
 import { chatFactsOf, sessionAgentNow } from '../../services/core/agent-identity/session-agent.js';
@@ -230,6 +231,19 @@ export function remoteRunInputsOf(request: TurnStartRequest, computerId: string)
 }
 
 /**
+ * A start as this home sends it: a turn that carries its chat on takes the chat's bound as it is
+ * now, here, where the chat's record is. The other computer has none to read, so `continues`
+ * never crosses.
+ *
+ * @param request - The start.
+ * @internal Exported for testing.
+ */
+export function boundAtHome(request: TurnStartRequest): TurnStartRequest {
+  const { continues: _read, ...sent } = withBoundNow(request.sessionId, request);
+  return sent as TurnStartRequest;
+}
+
+/**
  * A remote start's prompt blocks, built when it is sent: the agent's home and
  * manifest as the home's facts port reads them now, so a manifest that turns
  * memory off (`conventions.memory: false`) sends none, as a Mac's turn renders
@@ -391,7 +405,8 @@ function remoteHandOver(
       if (face?.kind !== 'remote') throw new Error('This computer has no remote face.');
       return face.face;
     },
-    startOf: (run, request, computerId) => {
+    startOf: (run, asked, computerId) => {
+      const request = boundAtHome(asked);
       const agentId = request.agentId!;
       const facts = sessionAgentFacts();
       rules.kept.keep(run.id, remoteRunInputsOf(request, computerId));

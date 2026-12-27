@@ -29,6 +29,8 @@ export interface TeamBoardAgent {
   name: string;
   color: string;
   emoji: string;
+  /** The stored nickname its Block Buddy is drawn from (DOR-3065). */
+  nickname?: string;
   projectPath: string;
 }
 

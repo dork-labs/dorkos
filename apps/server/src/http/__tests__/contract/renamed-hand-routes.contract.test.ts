@@ -126,7 +126,7 @@ describe('the renamed hand routes answer every caller as the old paths did', () 
     const person = await stepUpAt(server.baseUrl, OWNER.password);
     await setup('PATCH', '/api/config', { auth: { enabled: true } }, person);
     const { key } = await setup('POST', '/api/auth/api-key/create', { name: 'parity' }, person);
-    // The paths are the subject here, so the key's level never answers first.
+    // A key's level is not this test's subject, so the key gets one that can make changes.
     raiseEveryKeyToFull(server.dorkHome);
     await ask('no session', {});
     await ask('program', { authorization: `Bearer ${String(key)}` });

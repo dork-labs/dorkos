@@ -61,6 +61,11 @@ export const sessionMetadata = sqliteTable(
     // answer, a resume, a wake) is held the same way, after a restart too.
     // NULL = no turn recorded since this column existed: read as held.
     lastTurnHeld: integer('last_turn_held', { mode: 'boolean' }),
+    // The limit a held latest turn started with, as JSON, or `none`: what a turn
+    // that picks the chat up on its own runs under, so it is no weaker and no
+    // stronger than the turn it carries on. NULL = not known: read as the
+    // runtime's default. Written with `last_turn_held`, never alone.
+    lastTurnLimit: text('last_turn_limit'),
     // Whose words a bridged Telegram or Slack chat holds (DOR-4593): `vouched`
     // once a turn from a sender on the connection's approver list in a
     // one-to-one chat ran with stranger marking on, `stranger` once any marked

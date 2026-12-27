@@ -12,6 +12,7 @@
  */
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
+import { carriesOnHeldTurn } from '../turn-marks.js';
 import type { MarkStartKind, ReadMarkSource } from './mark-source.js';
 
 /** How many spin-off launches are remembered; the oldest is forgotten first. */
@@ -92,7 +93,7 @@ export function startKindOf(opts: MessageOpts | undefined, spinOff = false): Mar
     return 'stranger';
   }
   if (fromOutside) return 'stranger';
-  if (opts?.continuationHold === true) return 'restart';
+  if (carriesOnHeldTurn(opts)) return 'restart';
   if (spinOff) return 'spin-off';
   if (opts?.roomTurn !== undefined) return 'room-turn';
   if (opts?.contextPlace === 'task') return 'task';

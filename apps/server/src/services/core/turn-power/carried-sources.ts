@@ -33,6 +33,7 @@
 import type { MessageOpts, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import type { CarriedHoldRead } from '@dorkos/shared/computer-records';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
+import { carriesOnHeldTurn } from './turn-marks.js';
 import { chatRanBefore, lastTurnHeld } from './continuation-hold.js';
 import {
   addEverSources,
@@ -148,7 +149,7 @@ function explainStart(
   carried: readonly ReadMarkSource[] | null
 ): readonly ReadMarkSource[] | null {
   if (carried === null || carried.length === 0) return null;
-  if (opts?.carriedMarks?.outsider !== true || opts.continuationHold === true) return null;
+  if (opts?.carriedMarks?.outsider !== true || carriesOnHeldTurn(opts)) return null;
   if (opts.roomTurn !== undefined || OUTSIDE_STARTERS.has(opts.turnStarter ?? '')) return null;
   if (opts.permissionCeiling !== undefined && ceilingHoldsForOutsider(opts.permissionCeiling)) {
     return null;
@@ -178,7 +179,7 @@ function ownRoomStart(opts: MessageOpts | undefined): string | undefined {
   const roomId = takeRoomOwnWords(roomTurn?.turnId);
   if (roomTurn === undefined || roomId === undefined || roomId !== roomTurn.roomId)
     return undefined;
-  if (opts?.continuationHold === true || OUTSIDE_STARTERS.has(opts?.turnStarter ?? '')) {
+  if (carriesOnHeldTurn(opts) || OUTSIDE_STARTERS.has(opts?.turnStarter ?? '')) {
     return undefined;
   }
   if (opts?.additionalContext?.some((entry) => entry.kind === 'staged_context')) return undefined;

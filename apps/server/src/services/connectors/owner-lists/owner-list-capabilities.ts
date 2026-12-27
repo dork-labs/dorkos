@@ -41,6 +41,7 @@ import {
   heldTo,
   managementRefusal,
 } from '../resources/owner-capabilities.js';
+import { orUnknownFailure } from '../unknown-failure.js';
 
 /** Why an account list can repeat or miss one across pages, said in every description. */
 const MOVES =
@@ -51,17 +52,21 @@ const MOVES =
  * One page of accounts, newest connected first.
  *
  * @param deps - The registry's deps, for when each account was connected.
+ * @param id - The door's capability id, for the log.
  * @param list - The list's name, bound into its cursor.
  * @param rows - Every account the owner may see on this list.
  * @param query - The cursor and page size.
  */
-function accountPage<T extends { connectionId: string }>(
+async function accountPage<T extends { connectionId: string }>(
   deps: CapabilityDeps,
+  id: string,
   list: string,
   rows: readonly T[],
   query: PageQuery
-): KeysetPage<T> {
-  const ages = connectionOwnerDepsOf(deps).query.createdAtOf(rows.map((row) => row.connectionId));
+): Promise<KeysetPage<T>> {
+  const ages = await orUnknownFailure(id, () =>
+    connectionOwnerDepsOf(deps).query.createdAtOf(rows.map((row) => row.connectionId))
+  );
   return keysetPage(
     list,
     rows,
@@ -78,18 +83,20 @@ function accountPage<T extends { connectionId: string }>(
  *
  * @param deps - The registry's deps.
  * @param context - The handler's context, for the owner the bar resolved.
+ * @param id - The door's capability id, for the log.
  * @param read - Reads the whole list for that owner.
  */
 async function ownerList<T>(
   deps: CapabilityDeps,
   context: CapabilityHandlerContext,
+  id: string,
   read: (owner: ReturnType<typeof ownerOf>) => T | Promise<T>
 ): Promise<T> {
   const owner = ownerOf(context);
   try {
     return await read(owner);
   } catch (error) {
-    connectionRefusal(deps, error);
+    connectionRefusal(deps, id, error);
   }
 }
 
@@ -108,8 +115,16 @@ const everyAgentGrantsCapability = defineCapability({
   surfaces: { http: { method: 'get', path: '/api/connectors/every-agent-grants', ...OWNER_BAR } },
   invoke: async (deps, query, context) => {
     const reads = connectionOwnerDepsOf(deps).query;
-    const all = await ownerList(deps, context, (owner) => reads.everyAgentGrants(owner));
-    const page = accountPage(deps, 'every-agent-grants', all.connections, query);
+    const all = await ownerList(deps, context, 'connectors.list_every_agent_grants', (owner) =>
+      reads.everyAgentGrants(owner)
+    );
+    const page = await accountPage(
+      deps,
+      'connectors.list_every_agent_grants',
+      'every-agent-grants',
+      all.connections,
+      query
+    );
     return { connections: page.items, nextCursor: page.nextCursor };
   },
 });
@@ -131,8 +146,16 @@ const agentConnectionsCapability = defineCapability({
   },
   invoke: async (deps, { agentId, ...query }, context) => {
     const reads = connectionOwnerDepsOf(deps).query;
-    const all = await ownerList(deps, context, (owner) => reads.agentConnections(owner, agentId));
-    const page = accountPage(deps, `agent:${agentId}`, all.connections, query);
+    const all = await ownerList(deps, context, 'connectors.list_agent_connections', (owner) =>
+      reads.agentConnections(owner, agentId)
+    );
+    const page = await accountPage(
+      deps,
+      'connectors.list_agent_connections',
+      `agent:${agentId}`,
+      all.connections,
+      query
+    );
     return { agentId: all.agentId, connections: page.items, nextCursor: page.nextCursor };
   },
 });
@@ -154,10 +177,16 @@ const sessionConnectionsCapability = defineCapability({
   },
   invoke: async (deps, { sessionId, ...query }, context) => {
     const reads = connectionOwnerDepsOf(deps).query;
-    const all = await ownerList(deps, context, (owner) =>
+    const all = await ownerList(deps, context, 'connectors.list_session_connections', (owner) =>
       reads.sessionConnections(owner, sessionId)
     );
-    const page = accountPage(deps, `session:${sessionId}`, all.connections, query);
+    const page = await accountPage(
+      deps,
+      'connectors.list_session_connections',
+      `session:${sessionId}`,
+      all.connections,
+      query
+    );
     return { ...all, connections: page.items, nextCursor: page.nextCursor };
   },
 });
@@ -187,7 +216,7 @@ const reviewsCapability = defineCapability({
     try {
       all = connectionOwnerDepsOf(deps).reviews.list(owner, state);
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.list_reviews', error);
     }
     const page = keysetPage(
       `reviews:${state ?? 'all'}`,
@@ -225,7 +254,7 @@ const exclusionsCapability = defineCapability({
     try {
       all = connectionOwnerDepsOf(deps).exclusions.list(owner, connectionId);
     } catch (error) {
-      managementRefusal(deps, error);
+      managementRefusal(deps, 'connectors.list_exclusions', error);
     }
     const page = keysetPage(
       `exclusions:${connectionId}`,

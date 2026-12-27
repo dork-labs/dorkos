@@ -12,6 +12,7 @@
  */
 import { useState } from 'react';
 import { seedAgentFace } from '@dorkos/shared/agent-face';
+import { useBlockBuddies } from '@/layers/shared/lib';
 import { IdentityAvatar, Skeleton } from '@/layers/shared/ui';
 import { AvatarPickerPanel, PersonalityPicker } from '@/layers/entities/agent';
 import { teamMemberFace } from '@/layers/entities/team';
@@ -41,6 +42,7 @@ function SectionLabel({ children }: { children: string }) {
 export function AppearancePage({ member }: ProfilePageContentProps) {
   const { agent, isPending, update } = useProfileAgent(member);
   const personality = usePersonalityCommit(agent, update);
+  const buddies = useBlockBuddies();
   const [preview, setPreview] = useState<string | null>(null);
 
   if (isPending) return <Skeleton className="h-64 w-full" />;
@@ -65,10 +67,17 @@ export function AppearancePage({ member }: ProfilePageContentProps) {
           kind={face.kind}
           color={color}
           emoji={emoji}
+          nickname={agent.nickname}
           fallback={face.fallback}
           origin={face.origin}
         />
       </div>
+      {/* The pickers below still save, but a buddy ignores both, so say so. */}
+      {buddies.draws(agent.nickname) && (
+        <p className="text-muted-foreground -mt-3 text-center text-xs text-balance">
+          Block Buddies draws this face. Your color and icon return when you turn it off.
+        </p>
+      )}
 
       <AvatarPickerPanel agent={agent} onUpdate={update} onPreviewColor={setPreview} />
 

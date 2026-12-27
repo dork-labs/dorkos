@@ -18,6 +18,7 @@ import { Hono } from 'hono';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { noopLogger } from '@dorkos/shared/logger';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { createDb, runMigrations, user } from '@dorkos/db';
 
 import type { ApiEnv } from '../api-chain.js';
@@ -45,6 +46,8 @@ import {
 } from '../../routes/computers.js';
 import { computerDoorDomain } from '../../services/core/runtime-doors/agent-computer-capabilities.js';
 import { env } from '../../env.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
 import '../../__tests__/wire-member-directory.js';
 import '../../startup/__tests__/wire-person-gate.js';
 
@@ -251,6 +254,8 @@ async function signInAs(userId: string, ingress: RequestIngress): Promise<string
 }
 
 beforeAll(async () => {
+  // The paths are the subject here, so the key's level never answers first.
+  everyKeyReachesAll(PROGRAM_LEVELS['Full autonomy']);
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-renamed-verb-paths-'));
   initConfigManager(home);
   // Login on: a request with no session is nobody; the person proves a sign-in.
@@ -282,7 +287,10 @@ beforeAll(async () => {
   strangerNetworkCookie = await signInAs('stranger', 'lan');
 });
 
-afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
+afterAll(() => {
+  installProgramReach(null);
+  fs.rmSync(home, { recursive: true, force: true });
+});
 
 describe('the renamed paths answer every caller as the old paths did', () => {
   it.each(RENAMES)('%s is now %s', async (_old, renamed) => {

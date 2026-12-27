@@ -57,7 +57,6 @@ const COMPUTER_SIDE: Record<string, number> = {
   // "Stop all background work", and the face's stop of one background item of a
   // run (`turn.stop { runId, backgroundWorkId }`).
   'services/session/turn-port/stop-background-work.ts': 1,
-  'services/session/turn-port/room-launch.ts': 1,
   'services/session/message-dispatcher/turn-deps.ts': 5,
   'services/session/runtime-turns/runtime-turn.ts': 1,
   'services/session/trigger-turn.ts': 1,

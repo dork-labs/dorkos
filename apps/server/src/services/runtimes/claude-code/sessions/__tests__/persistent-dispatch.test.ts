@@ -1272,7 +1272,7 @@ describe("a stranger's turn on a warm process (official-community-space D10)", (
     for await (const _event of runtime.sendMessage(sessionId, 'the owner again', {
       cwd: CWD,
       dispatchHold: {
-        proceed: () => answers.push('proceed'),
+        proceed: () => void answers.push('proceed'),
         hold: () => {
           answers.push('hold');
           return true;
@@ -2648,7 +2648,7 @@ describe('a restart that would end background work is held (DOR-2065)', () => {
     for await (const event of runtime.sendMessage(sessionId, content, {
       cwd: CWD,
       dispatchHold: {
-        proceed: () => answers.push('proceed'),
+        proceed: () => void answers.push('proceed'),
         hold: (w) => {
           answers.push(accepts ? 'hold' : 'hold refused');
           waitingOn = w;
@@ -2700,7 +2700,7 @@ describe('a restart that would end background work is held (DOR-2065)', () => {
     for await (const _ of runtime.sendMessage(sessionId, 'over there', {
       cwd: '/projects/dorkos-cloud',
       dispatchHold: {
-        proceed: () => answers.push('proceed'),
+        proceed: () => void answers.push('proceed'),
         hold: (w) => {
           answers.push('hold');
           waitingOn = w;

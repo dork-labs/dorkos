@@ -241,6 +241,15 @@ describe('codex-binary-macos scope step', () => {
     expect(decide(repo, 'push', '0'.repeat(40))).toMatchObject({ code: 0, codex: 'false' });
   });
 
+  it('runs them when the commit before a push cannot be fetched', () => {
+    const repo = repoWithBase();
+    commit(repo, [CODEX_FILE], 'first merge in the push');
+    commit(repo, ['docs/x.md'], 'second merge in the push');
+    const r = decide(repo, 'push', 'a'.repeat(40));
+    expect(r).toMatchObject({ code: 0, codex: 'true' });
+    expect(r.log).toContain('could not be fetched');
+  });
+
   it('always runs them on a dispatch, whatever changed', () => {
     const repo = pullRequest({ changes: ['docs/x.md'] });
     expect(decide(repo, 'workflow_dispatch')).toMatchObject({ code: 0, codex: 'true' });

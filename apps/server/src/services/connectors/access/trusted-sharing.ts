@@ -81,11 +81,12 @@ import {
 } from '@dorkos/db';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import { trustPosture } from '@dorkos/shared/permissions';
-import { logger, logError } from '../../../lib/logger.js';
+import { logger } from '../../../lib/logger.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
 import type { TrustedStoreStep } from '../../mesh/seed-open-mesh.js';
 import { recordAccessLevel } from '../execution/access-levels.js';
 import type { ConnectorReconciliationService } from '../reconciliation-service.js';
+import { errorClass } from '../unknown-failure.js';
 
 /** How long one catalog read may take before the share waits for the next follow. */
 const FOLLOW_TIMEOUT_MS = 60_000;
@@ -188,7 +189,7 @@ export class TrustedConnectionSharing {
     } catch (err) {
       logger.warn('[Connectors] Could not read the app for a new share yet', {
         connectionId,
-        ...logError(err),
+        error: errorClass(err),
       });
     }
   }

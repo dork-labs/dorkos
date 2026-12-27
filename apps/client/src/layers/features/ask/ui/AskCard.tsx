@@ -219,15 +219,7 @@ interface AskCardFaceProps {
  */
 function AskCardFace({ cwd, agent, size = 'sm', className }: AskCardFaceProps) {
   const visual = useAgentVisual(agent ?? null, cwd);
-  return (
-    <AgentAvatar
-      color={visual.color}
-      emoji={visual.emoji}
-      size={size}
-      badge={null}
-      className={className}
-    />
-  );
+  return <AgentAvatar {...visual} size={size} badge={null} className={className} />;
 }
 
 /** The one sentence: who wants what. */
