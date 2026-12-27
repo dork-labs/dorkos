@@ -3,6 +3,7 @@ covers:
   - "refactor(server): give a program's connector doors a caller bar of their own"
   - "feat(api): a program's reads of its connected apps, and the app catalog, move onto the capability mount"
   - 'refactor(server): only a capability that changes nothing may use the connector-program bar'
+  - 'refactor(server): leave out a front-door subject nothing on this branch uses'
 ---
 
 ### Changed
