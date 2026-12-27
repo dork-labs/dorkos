@@ -26,6 +26,10 @@ import {
   roomErrorProblem,
   roomErrorStatus,
 } from '../room-error-response.js';
+import {
+  refusingSafely,
+  RoomRepoExistsError,
+} from '../../services/rooms/repo/room-write-refusals.js';
 import { PROBLEM_CODES, type ProblemCode } from '@dorkos/shared/problem';
 import {
   ROOM_REPO_CONFIG_UNSAFE_MEMBER_MESSAGE,
@@ -99,6 +103,21 @@ describe('roomErrorProblem', () => {
       status: 409,
       code: 'room_repo_config_unsafe',
       detail: ROOM_REPO_CONFIG_UNSAFE_MEMBER_MESSAGE,
+    });
+  });
+
+  it('answers a room that already has files with the ones it has, and records only the code', async () => {
+    const repo = { roomId: 'room-1' } as unknown as RoomRepoExistsError['repo'];
+    const refused = await refusingSafely('testrooms.start_files', async () => {
+      throw new RoomRepoExistsError(repo);
+    }).catch((err: unknown) => err);
+    expect((refused as Error).message).toBe('ROOM_REPO_EXISTS');
+    // As `POST /api/rooms/:id/repo` answers it by hand.
+    expect(reply(refused)).toMatchObject({
+      status: 409,
+      code: 'room_repo_exists',
+      detail: 'This room already has files of its own.',
+      repo,
     });
   });
 
