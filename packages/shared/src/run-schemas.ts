@@ -115,7 +115,8 @@ export type WaitReason = z.infer<typeof WaitReasonSchema>;
  *   the home lost touch with it, so how it ended is unknown. "Lost touch
  *   with <computer> during this reply. How it ended is unknown."
  * - `computer_restarted`: the other computer it ran on restarted, so it
- *   ended. "<computer> restarted, so this run ended."
+ *   ended. "<computer> restarted during this reply, so it stopped. Send a
+ *   message to continue."
  * - `waiting_on_computer`: a live run on another computer the home cannot
  *   hear about right now (away, or restarted and still sending what it owes);
  *   it is kept as live meanwhile. "Waiting to hear from <computer>."

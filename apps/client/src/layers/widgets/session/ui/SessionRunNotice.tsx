@@ -11,7 +11,7 @@ const COMPUTER_LINES = {
   lost_contact_unknown: (name?: string) =>
     `Lost touch with ${name ?? 'the other computer'} during this reply. How it ended is unknown.`,
   computer_restarted: (name?: string) =>
-    `${name ?? 'The other computer'} restarted, so this run ended.`,
+    `${name ?? 'The other computer'} restarted during this reply, so it stopped. Send a message to continue.`,
   waiting_on_computer: (name?: string) => `Waiting to hear from ${name ?? 'the other computer'}.`,
 } satisfies Partial<Record<RunNotice, (name?: string) => string>>;
 

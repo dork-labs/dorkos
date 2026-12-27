@@ -146,7 +146,16 @@ describe('the lines of a run on another computer (W17)', () => {
       undefined,
       'Lost touch with the other computer during this reply. How it ended is unknown.',
     ],
-    ['computer_restarted', 'Studio box', 'Studio box restarted, so this run ended.'],
+    [
+      'computer_restarted',
+      'Studio box',
+      'Studio box restarted during this reply, so it stopped. Send a message to continue.',
+    ],
+    [
+      'computer_restarted',
+      undefined,
+      'The other computer restarted during this reply, so it stopped. Send a message to continue.',
+    ],
     ['waiting_on_computer', 'Studio box', 'Waiting to hear from Studio box.'],
   ])('%s with %s reads as the home names it', (notice, computerName, line) => {
     const run: ChatRun = { ...DIED, notice, ...(computerName ? { computerName } : {}) };
