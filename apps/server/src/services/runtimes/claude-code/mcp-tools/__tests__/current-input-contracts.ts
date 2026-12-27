@@ -85,10 +85,12 @@ export function registerCurrentInputContractTests({ payloadOf }: McpContractHarn
         // +1 relevant/ordinary/inSession for `page_list_add` (DOR-5714), likewise.
         // +2 relevant/ordinary/inSession for `wakes_list` and `wakes_cancel` (DOR-3563), in
         // session only; `wakes_list`'s page size is the one new default.
-        relevant: 189,
-        ordinary: 177,
+        // +3 relevant/ordinary/external for `agent_send`, `runs_get` and `runs_halt` (DOR-5323),
+        // on the outside server only, so not in session; none has a default.
+        relevant: 192,
+        ordinary: 180,
         inSession: 176,
-        external: 133,
+        external: 136,
         private: 12,
         defaultNodes: 40,
         topDefaultFields: 26,
