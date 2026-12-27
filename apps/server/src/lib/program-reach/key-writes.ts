@@ -189,7 +189,7 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A room shows who wrote each thing, and a key has no name there. The room
   // routes refuse every key's write too (`PERSON_SESSION_REQUIRED`).
   'rooms.*': 'person',
-  // Syncing a project's agent files and moving a skill are a person's, by id.
+  // Syncing a project's agent files and moving a skill are a person's.
   'harness.create_sync': 'person',
   'harness.move_skill': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),

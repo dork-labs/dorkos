@@ -24,13 +24,12 @@ import {
   expectParity,
   type HandRoute,
 } from './bar-parity-harness.js';
-import { harnessWriteBarRoutes, instructionsViewRoutes } from './settings-door-routes.js';
+import { instructionsViewRoutes } from './settings-door-routes.js';
 
 const marketplace = () =>
   createMarketplaceRoutes({ dorkHome: '/nowhere', heldBackCards: {} } as never);
 const AT_MARKETPLACE = { at: '/api/marketplace', routes: marketplace } as const;
 const AT_RUNTIMES = { at: '/api/runtimes', routes: createRuntimesRoutes } as const;
-const AT_HARNESS = { at: '', routes: harnessWriteBarRoutes } as const;
 
 /** Each subject's own route, and what it answers an agent and an API key with login on. */
 const SUBJECTS: Record<DecisionSubject, HandRoute & { agent: string; key: string }> = {
@@ -42,20 +41,6 @@ const SUBJECTS: Record<DecisionSubject, HandRoute & { agent: string; key: string
     routes: instructionsViewRoutes,
     agent: 'person_only',
     key: 'person_only',
-  },
-  'syncing agent files': {
-    method: 'POST',
-    url: '/api/harness/syncs',
-    ...AT_HARNESS,
-    agent: 'person_only',
-    key: 'past the bar',
-  },
-  'moving a skill': {
-    method: 'POST',
-    url: '/api/harness/adopt',
-    ...AT_HARNESS,
-    agent: 'person_only',
-    key: 'past the bar',
   },
   'unlinking a dev link': {
     method: 'DELETE',
@@ -156,7 +141,7 @@ describe('compose', () => {
     expect(
       compose({ callerBar: 'decision-authority', decisionSubject: 'the lights' as never })
     ).toThrow(/subject is from the closed list/);
-    expect(compose({ decisionSubject: 'moving a skill' })).toThrow(
+    expect(compose({ decisionSubject: 'keeping changed files' })).toThrow(
       /names a decision subject but not the decision-authority bar/
     );
   });

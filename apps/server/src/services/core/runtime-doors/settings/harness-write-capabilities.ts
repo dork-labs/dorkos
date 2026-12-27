@@ -3,14 +3,14 @@
  * `POST /api/harness/syncs` and `POST /api/harness/adopt` (spec `harness-sync-status` §2.2,
  * DOR-4978).
  *
- * **A person, not an agent** (`http.callerBar: 'decision-authority'`, one `decisionSubject` each,
- * `lib/http/decision-subject-bar.ts`): a caller naming itself an agent or holding an approval
- * token is refused `person_only`, before the body is read, so a caller that may not do this at all
- * gets one answer whatever it sent. With login on somebody has to be signed in, and an API key
- * counts on the REST path, as it did on the hand routes: the cookie bar would lock out a person's
- * own terminal (DOR-502). By id every key is refused, whatever its level: `KEY_WRITES`
- * (`lib/program-reach/key-writes.ts`) answers `person` for both. The central network list refuses
- * both from the network, and they declare no network mode.
+ * **A person, never an agent or an API key** (`http.callerBar: 'person'`, `lib/http/person-bar.ts`):
+ * a caller naming itself an agent, holding an approval token or using a key is refused
+ * `person_only`, before the body is read, so a caller that may not do this at all gets one answer
+ * whatever it sent. Wherever somebody can sign in, only their browser session passes. That holds on
+ * the REST path and by id; `KEY_WRITES` (`lib/program-reach/key-writes.ts`) answers `person` for
+ * both too. A project's owner syncs from their own terminal with `dorkos harness sync`, which
+ * writes the files itself. The central network list refuses both from the network, and they declare
+ * no network mode.
  *
  * If either is ever given to agents it is `act`, never `destructive`: an approval card in front of
  * every routine re-sync is the harm DOR-504 and DOR-506 refused twice. The card that matters is on
@@ -31,6 +31,7 @@ import {
   type HarnessAdoptResponse,
   type HarnessSyncResponse,
 } from '@dorkos/shared/harness-schemas';
+import type { PersonBarCopy } from '@dorkos/shared/capabilities';
 
 import {
   CapabilityToolError,
@@ -106,6 +107,18 @@ const MoveSkillInputSchema = HarnessAdoptBodySchema.refine(
   ABSOLUTE
 );
 
+/** What each write says to a caller that is not a person. */
+const SYNC_BAR = {
+  code: 'person_only',
+  subject: 'agent files',
+  agent: 'Only a person can sync agent files, in DorkOS.',
+} as const satisfies PersonBarCopy;
+const MOVE_BAR = {
+  code: 'person_only',
+  subject: 'agent files',
+  agent: 'Only a person can move a skill, in DorkOS.',
+} as const satisfies PersonBarCopy;
+
 const AREA_NOTE = 'a person’s own yes to files changing in a project; no agent can call it';
 const WHERE =
   ' `projectPath` must be absolute, and inside the configured directory boundary or under ' +
@@ -116,8 +129,8 @@ const writeErrors = (conflict: string) => ({
   400: { description: '`invalid_request` or `not_a_folder`: a missing, relative or file path.' },
   403: {
     description:
-      '`person_only`: an agent, an approval token, or nobody signed in. `outside_boundary`: ' +
-      'outside the boundary and `{dorkHome}/agents`.',
+      '`person_only`: an agent, an approval token, an API key, or nobody signed in. ' +
+      '`outside_boundary`: outside the boundary and `{dorkHome}/agents`.',
   },
   404: { description: '`not_found`: no folder there.' },
   409: { description: `\`conflict\`: no \`.agents/harness.manifest.json\`, so ${conflict}.` },
@@ -136,7 +149,7 @@ const createSyncCapability = defineCapability({
     'comes back in `swept`, with why it went in `removals`. The same list is readable before the ' +
     'call, as `sweepPreview` and `removals` on `GET /api/harness/status`. One path there is not ' +
     'a deletion: `.claude/settings.local.json` keeps every key you own and loses only the hook ' +
-    'entries DorkOS added. A person, not an agent. A package whose hooks nobody has allowed does ' +
+    'entries DorkOS added. Only a person, never an agent or an API key. A package whose hooks nobody has allowed does ' +
     'not hold up the answer: its commands are left out, an approval card goes up, and the ' +
     'package is named in `askedAbout`. When somebody allows it, the projection runs again.' +
     WHERE,
@@ -150,8 +163,8 @@ const createSyncCapability = defineCapability({
       method: 'post',
       path: '/api/harness/syncs',
       audience: 'person',
-      callerBar: 'decision-authority',
-      decisionSubject: 'syncing agent files',
+      callerBar: 'person',
+      personCopy: SYNC_BAR,
     },
   },
   httpErrors: writeErrors('there is nothing to share yet'),
@@ -169,7 +182,7 @@ const moveSkillCapability = defineCapability({
     'Code turned on. It answers with the status recomputed after the move, in the same lock. ' +
     '**A refusal is a `200`**: a skill that is not there, one already shared, one whose settings ' +
     'only Claude Code understands, or a target that already holds something comes back in ' +
-    '`refusals` with one sentence saying what to do. A person, not an agent. With ' +
+    '`refusals` with one sentence saying what to do. Only a person, never an agent or an API key. With ' +
     '`claudeOnly: true` nothing moves: the skill is recorded as belonging to Claude Code, and ' +
     'the other tools are told why they do not get it.' +
     WHERE,
@@ -183,8 +196,8 @@ const moveSkillCapability = defineCapability({
       method: 'post',
       path: '/api/harness/adopt',
       audience: 'person',
-      callerBar: 'decision-authority',
-      decisionSubject: 'moving a skill',
+      callerBar: 'person',
+      personCopy: MOVE_BAR,
     },
   },
   httpErrors: writeErrors('there is nothing to move a skill within'),

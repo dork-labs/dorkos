@@ -63,16 +63,5 @@ export function allOwnerFactorRoutes(): Hono<ApiEnv> {
 }
 /** `POST /api/harness/syncs` and `POST /api/harness/adopt`. */
 export const harnessWriteRoutes = served(harnessWriteDomain);
-/**
- * The two harness writes declared as reads, as a made-up capability behind a bar is
- * (`bar-parity-harness.ts`), so the mount's network line for changes stays out of the way of it.
- */
-export const harnessWriteBarRoutes = served({
-  ...harnessWriteDomain,
-  capabilities: harnessWriteDomain.capabilities.map((one) => ({
-    ...one,
-    tier: 'observe' as const,
-  })),
-});
 /** The two instructions views. */
 export const instructionsViewRoutes = served(instructionsViewDomain);

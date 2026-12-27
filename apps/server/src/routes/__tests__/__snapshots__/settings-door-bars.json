@@ -501,35 +501,47 @@
     "a foreign page, first run": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can sync agent files, in DorkOS."
+      "detail": "Open this from the DorkOS app."
     },
     "a null Origin, first run": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can sync agent files, in DorkOS."
+      "detail": "Open this from the DorkOS app."
     },
     "an unread bearer, first run": "past the bar",
-    "the network, first run": "past the bar",
+    "the network, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files."
+    },
     "a caller with no session, login off": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can sync agent files, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     },
-    "a verified key, login off": "past the bar",
+    "a verified key, login off": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files."
+    },
     "the owner’s cookie, login off": "past the bar",
     "nobody signed in, login on": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can sync agent files, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     },
     "the owner’s cookie, login on": "past the bar",
     "the owner’s cookie with no session id": "past the bar",
     "a member’s cookie": "past the bar",
-    "a verified key, login on": "past the bar",
+    "a verified key, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files."
+    },
     "an agent, login on": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can sync agent files, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     },
     "an agent beside the owner’s cookie": {
       "status": 403,
@@ -541,14 +553,26 @@
       "code": "person_only",
       "detail": "Only a person can sync agent files, in DorkOS."
     },
-    "a foreign page with the owner’s cookie": "past the bar",
-    "a null Origin with the owner’s cookie": "past the bar",
+    "a foreign page with the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Open this from the DorkOS app."
+    },
+    "a null Origin with the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Open this from the DorkOS app."
+    },
     "a container port with the owner’s cookie": "past the bar",
     "the network with the owner’s cookie": "past the bar",
     "the relay with the owner’s cookie": "past the bar",
     "the owner over their own tunnel": "past the bar",
     "the owner over managed remote access": "past the bar",
-    "a key over their own tunnel": "past the bar",
+    "a key over their own tunnel": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files."
+    },
     "the app’s window with no session, login off": {
       "status": 401,
       "code": "person_session_required",
@@ -557,22 +581,26 @@
     "the app’s window with no session, login on": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can sync agent files, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     },
     "an unread X-Api-Key, first run": "past the bar",
     "an unread bearer beside the owner’s cookie": "past the bar",
     "an agent computer, nobody signed in": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can sync agent files, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     },
     "an agent computer, an agent": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can sync agent files, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     },
     "an agent computer, a cookie": "past the bar",
-    "an agent computer, a key": "past the bar",
+    "an agent computer, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files."
+    },
     "a hub, the owner’s cookie": "past the bar",
     "a hub, a member’s cookie": "past the bar",
     "a hub, an agent": {
@@ -580,11 +608,15 @@
       "code": "person_only",
       "detail": "Only a person can sync agent files, in DorkOS."
     },
-    "a hub, a key": "past the bar",
+    "a hub, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files."
+    },
     "a hub, nobody signed in": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can sync agent files, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     }
   },
   "harness.move_skill": {
@@ -602,35 +634,47 @@
     "a foreign page, first run": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can move a skill, in DorkOS."
+      "detail": "Open this from the DorkOS app."
     },
     "a null Origin, first run": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can move a skill, in DorkOS."
+      "detail": "Open this from the DorkOS app."
     },
     "an unread bearer, first run": "past the bar",
-    "the network, first run": "past the bar",
+    "the network, first run": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files."
+    },
     "a caller with no session, login off": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can move a skill, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     },
-    "a verified key, login off": "past the bar",
+    "a verified key, login off": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files."
+    },
     "the owner’s cookie, login off": "past the bar",
     "nobody signed in, login on": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can move a skill, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     },
     "the owner’s cookie, login on": "past the bar",
     "the owner’s cookie with no session id": "past the bar",
     "a member’s cookie": "past the bar",
-    "a verified key, login on": "past the bar",
+    "a verified key, login on": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files."
+    },
     "an agent, login on": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can move a skill, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     },
     "an agent beside the owner’s cookie": {
       "status": 403,
@@ -642,14 +686,26 @@
       "code": "person_only",
       "detail": "Only a person can move a skill, in DorkOS."
     },
-    "a foreign page with the owner’s cookie": "past the bar",
-    "a null Origin with the owner’s cookie": "past the bar",
+    "a foreign page with the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Open this from the DorkOS app."
+    },
+    "a null Origin with the owner’s cookie": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Open this from the DorkOS app."
+    },
     "a container port with the owner’s cookie": "past the bar",
     "the network with the owner’s cookie": "past the bar",
     "the relay with the owner’s cookie": "past the bar",
     "the owner over their own tunnel": "past the bar",
     "the owner over managed remote access": "past the bar",
-    "a key over their own tunnel": "past the bar",
+    "a key over their own tunnel": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files."
+    },
     "the app’s window with no session, login off": {
       "status": 401,
       "code": "person_session_required",
@@ -658,22 +714,26 @@
     "the app’s window with no session, login on": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can move a skill, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     },
     "an unread X-Api-Key, first run": "past the bar",
     "an unread bearer beside the owner’s cookie": "past the bar",
     "an agent computer, nobody signed in": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can move a skill, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     },
     "an agent computer, an agent": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can move a skill, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     },
     "an agent computer, a cookie": "past the bar",
-    "an agent computer, a key": "past the bar",
+    "an agent computer, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files."
+    },
     "a hub, the owner’s cookie": "past the bar",
     "a hub, a member’s cookie": "past the bar",
     "a hub, an agent": {
@@ -681,11 +741,15 @@
       "code": "person_only",
       "detail": "Only a person can move a skill, in DorkOS."
     },
-    "a hub, a key": "past the bar",
+    "a hub, a key": {
+      "status": 403,
+      "code": "person_only",
+      "detail": "Only a person signed in to DorkOS can change agent files."
+    },
     "a hub, nobody signed in": {
       "status": 403,
       "code": "person_only",
-      "detail": "Only a person can move a skill, in DorkOS."
+      "detail": "Only a person signed in to DorkOS can change agent files."
     }
   },
   "instructions.view_template": {
