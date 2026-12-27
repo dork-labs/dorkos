@@ -5,7 +5,7 @@
  * world): (a) here, every capability of the composed registry, for each of the ten caller
  * kinds, through the real private-space directory in that kind's posture, is allowed,
  * writes nothing, and is handed exactly the member or `outside` the ladder gives;
- * (b) here, no production file but the member checks and the attribution observer reads
+ * (b) here, no production file but the member checks, the attribution observer and the audit opt-out reads
  * a handler context's `member`, so the one value the gate adds is read by no handler;
  * (c) every existing capability test in the server suite passes unchanged with the gate
  * wired into `registry.invoke` (stated in the PR). `capabilities/__tests__/member-gate-scan.test.ts`
@@ -180,7 +180,7 @@ async function productionSources(dir: string): Promise<string[]> {
 }
 
 describe('V3 (b): no handler reads the value the gate adds', () => {
-  it("only the member checks and the attribution observer read a context's member", async () => {
+  it("only the member checks, the attribution observer and the audit opt-out read a context's member", async () => {
     // Purpose: fails if a handler could branch on context.member, so the gate could change
     // an answer; a moved owner check asks memberMay instead.
     const files = await productionSources(SERVER_SRC);
