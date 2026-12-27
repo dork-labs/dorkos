@@ -15,8 +15,12 @@
  */
 import { isDeepStrictEqual } from 'node:util';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
-import type { DeclaredModes } from '@dorkos/shared/permission-semantics';
-import { chosenModeWithinRules, type TurnRules } from '@dorkos/shared/turn-rules';
+import { ceilingBounds, type DeclaredModes } from '@dorkos/shared/permission-semantics';
+import {
+  chosenModeWithinCarriedBound,
+  chosenModeWithinRules,
+  type TurnRules,
+} from '@dorkos/shared/turn-rules';
 
 /** Reads the rules object one run in a chat holds, if any. */
 export type TurnRulesReader = (sessionId: string, runId: string) => TurnRules | undefined;
@@ -70,8 +74,8 @@ export type ChosenModeRead = { readonly chosenMode: string | undefined } | undef
 
 /**
  * Whether a held object may answer for this turn: it is for the turn's chat
- * and the same run record (both known), still good, and at the turn's own
- * bound. Checked here as well as in the holder, so a reader handed in without
+ * and the same run record (both known), still good, and at a level the turn's
+ * own bound holds it to. Checked here as well as in the holder, so a reader handed in without
  * those checks is never trusted.
  */
 function matchesTurn(rules: TurnRules, turn: ChosenModeTurn, now: number): boolean {
@@ -80,7 +84,22 @@ function matchesTurn(rules: TurnRules, turn: ChosenModeTurn, now: number): boole
     turn.runId !== undefined &&
     rules.runId === turn.runId &&
     now < rules.notAfter &&
-    isDeepStrictEqual(rules.level, turn.ceiling ?? null)
+    heldToLevel(rules.level, turn.ceiling)
+  );
+}
+
+/**
+ * Whether a turn runs under every bound its rules object names. On a Mac the
+ * two are the same. A computer apart from its home sends a turn at the object's
+ * level and its own ceiling together, so the turn may carry more bounds, never
+ * fewer.
+ */
+function heldToLevel(level: TurnRules['level'], ceiling: TurnPermissionCeiling | undefined) {
+  if (level === null) return true;
+  if (ceiling === undefined) return false;
+  const sentUnder = ceilingBounds(ceiling);
+  return ceilingBounds(level).every((bound) =>
+    sentUnder.some((sent) => isDeepStrictEqual(sent, bound))
   );
 }
 
@@ -104,5 +123,8 @@ export function chosenModeOfTurn(
   if (!turn.sessionId || turn.runId === undefined) return undefined;
   const rules = readRules(turn.sessionId, turn.runId);
   if (!rules || !matchesTurn(rules, turn, now)) return undefined;
-  return { chosenMode: chosenModeWithinRules(declared, mode, rules) };
+  const chosenMode = chosenModeWithinRules(declared, mode, rules);
+  if (isDeepStrictEqual(rules.level, turn.ceiling ?? null)) return { chosenMode };
+  // A bound the object does not name still holds what the chat is set to.
+  return { chosenMode: chosenModeWithinCarriedBound(declared, chosenMode, turn.ceiling) };
 }

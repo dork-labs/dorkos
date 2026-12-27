@@ -3,6 +3,8 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { onTestFinished } from 'vitest';
 import { RuntimeRegistry } from '../../../../core/runtime-registry.js';
 import type { RequiredLaunchOwner } from '../launch/required-launch.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../../rooms/reseat/required-launch-store.js';
 
 /** Each direct launch fixture owns isolated storage, as an app composition root does. */
 export function isolatedRequiredLaunchOwner(): RequiredLaunchOwner {

@@ -17,6 +17,7 @@ import {
   registerTestHomes,
 } from '../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
+import '../../rooms/reseat/required-launch-store.js';
 import { interruptChatTurn } from '../../conversations/chat-messages/chat-message-wiring.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../runs/index.js';
 import { overlayClaudeCodeHistory } from '../../runtimes/claude-code/history/claude-code-history-overlays.js';

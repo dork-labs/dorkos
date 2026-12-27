@@ -21,12 +21,16 @@ import path from 'node:path';
 import { and, authors, eq, isNull, type Db } from '@dorkos/db';
 import { canonicalDir, type AgentFactsPort } from '@dorkos/shared/agent-facts';
 import { logger } from '../lib/logger.js';
+import { resolveAgentsDirectory } from '../lib/agents-home.js';
+import { configManager } from '../services/core/config-manager.js';
 import { setAgentHomeRegistry } from '../services/core/agent-identity/agent-home.js';
 import {
   agentIdentityFacts,
   setAgentFactSources,
 } from '../services/core/agent-identity/facts/index.js';
 import { setSessionAgentSources } from '../services/core/agent-identity/session-agent.js';
+import { setGitGuardRoots } from '../services/core/agent-identity/may-run-git.js';
+import { resolveWorkspaceRoot } from '../services/workspace/index.js';
 import { liveRuntimeCwd } from '../services/core/runtime-seam/live-runtime-cwd.js';
 import { scanAgentLocalInstalls } from '../services/marketplace/installed-scanner.js';
 import { canvasDocumentFilePath } from '../services/canvas/canvas-document-subject.js';
@@ -95,6 +99,20 @@ export const agentFacts: AgentFactsPort = {
  */
 export function wireAgentFacts(facts: AgentFactsPort = agentFacts): void {
   fillAgentFacts(facts);
+}
+
+/**
+ * Tell the git kill switch the agent folders config can move out of the data
+ * directory (DOR-3343): the workspace root and the agents directory, read per
+ * call. Handed in with the other space ports, before anything can ask for git.
+ *
+ * @param dorkHome - The DorkOS data directory.
+ */
+export function wireGitGuardRoots(dorkHome: string): void {
+  setGitGuardRoots(() => [
+    resolveWorkspaceRoot({ dorkHome, config: configManager.get('workspace') }),
+    resolveAgentsDirectory(configManager.get('agents').defaultDirectory),
+  ]);
 }
 
 /**

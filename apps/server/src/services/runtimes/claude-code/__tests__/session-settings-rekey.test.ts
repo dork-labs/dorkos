@@ -29,6 +29,8 @@ import { RuntimeRegistry } from '../../../core/runtime-registry.js';
 import { overlayStoredSettings } from '../../../session/resolution/session-settings-overlay.js';
 import { SESSIONS } from '../../../../config/constants.js';
 import type { Session } from '@dorkos/shared/types';
+// Hands the registry a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 // Same hoisted stubs the sibling runtime tests use — context assembly and tool
 // filtering are irrelevant here and must not touch the filesystem.
@@ -131,6 +133,9 @@ describe('claude-code session-settings re-key on canonical-id rebind (DOR-493)',
     registry = new RuntimeRegistry();
     registry.setDb(db);
 
+    // The fresh graph's account rules find projects, as boot hands them in.
+    const { setAccountProjects } = await import('@dorkos/shared/account-projects');
+    setAccountProjects((await import('../../../projects/project-registry.js')).projectRegistry);
     const mod = await import('../claude-code-runtime.js');
     runtime = new mod.ClaudeCodeRuntime('/mock/path');
     registry.register(runtime);

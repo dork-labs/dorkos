@@ -60,6 +60,8 @@ import {
 import { RUN_LEASE_MS, type TurnRun } from '../run-store.js';
 import { EFFECT_LEASE_MS } from '../effects/worker.js';
 import { admit as admitReal, type AdmissionVerdict } from '../admission.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 /** A made-up agent and its home. */
 const AGENT = { id: '01KPRTAGENTVXD000000000000', home: '/demo/agents/porter' } as const;
@@ -69,8 +71,7 @@ const LATER_EPOCH = '01BOOTEPOCHPORT00000000001';
 let db: Db;
 let inner: FakeAgentRuntime;
 let record: RunRecord;
-let sessionId: string;
-let clock: number;
+let sessionId: string, clock: number;
 let trail: string[];
 let errors: { mock: { calls: unknown[][] } };
 let releaseLongTurn: (() => void) | undefined;

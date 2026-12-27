@@ -34,6 +34,27 @@ const pairs = [
     'apps/server/src/startup/runtimes/turn-rules-wiringx.ts',
   ],
   [
+    'apps/server/src/services/core/runtime-seam/space-turn-port.ts',
+    'apps/server/src/services/core/runtime-seam/space-turn-portx.ts',
+  ],
+  [
+    'apps/server/src/services/core/runtime-seam/computer-space-turns.ts',
+    'apps/server/src/services/core/runtime-seam/computer-space-turnsx.ts',
+  ],
+  [
+    'apps/server/src/services/core/runtime-seam/decorate-runtime.ts',
+    'apps/server/src/services/core/runtime-seam/decorate-runtimex.ts',
+  ],
+  [
+    'apps/server/src/startup/runtimes/space-turn-wiring.ts',
+    'apps/server/src/startup/runtimes/space-turn-wiringx.ts',
+  ],
+  ['packages/shared/src/account-projects.ts', 'packages/shared/src/account-projectsx.ts'],
+  [
+    'apps/server/src/services/runtimes/shared/policy/turn-chosen-mode.ts',
+    'apps/server/src/services/runtimes/shared/policyx/turn-chosen-mode.ts',
+  ],
+  [
     'apps/server/src/services/runtimes/claude-code/sessions/dispatch/per-turn-state.ts',
     'apps/server/src/services/runtimes/claude-code/sessions/dispatch/per-turn-statex.ts',
   ],

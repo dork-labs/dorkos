@@ -41,6 +41,8 @@ import {
 } from '../index.js';
 import { RUN_LEASE_MS } from '../run-store.js';
 import { EFFECT_LEASE_MS } from '../effects/worker.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 /** A turn that answers at once, noting what the agent read. */
 export function quickTurn(answered: string[]) {

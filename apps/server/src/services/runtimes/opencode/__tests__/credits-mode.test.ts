@@ -43,6 +43,8 @@ import {
   planSidecarWithoutCloud,
   planTurnWithoutCloud,
 } from '../credits-sidecar.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const TOKEN: InferenceToken = {
   ...tokenFixture,

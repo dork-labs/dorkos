@@ -49,6 +49,8 @@ import {
   pendingAgentRunBirth,
 } from '../../../startup/computers/agent-run-starts.js';
 import { isBeatTurn, registerBeatTurn, resetBeatTurns } from '../beat-turns.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 /** Two made-up agents and their homes. */
 const JUNO = { id: '01KBEATAGENTJ0000000000000', home: '/demo/agents/juno' } as const;

@@ -18,6 +18,8 @@ import { createComputerTurnPort } from '../../services/session/turn-port/compute
 import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
 import type { TurnRun } from '../../services/runs/run-store.js';
 import { handOverIntent } from '../session-command-intent-handover.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../services/rooms/reseat/required-launch-store.js';
 
 const FOLDER = '/demo/agents/compact-route';
 

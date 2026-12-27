@@ -48,6 +48,11 @@ export function setToolCallReporter(next: ToolCallReporter | undefined): void {
   reporter = next;
 }
 
+/** Whether a tool call row has a way to this computer’s home. */
+export function toolCallReporterReady(): boolean {
+  return reporter !== undefined;
+}
+
 /**
  * Write one tool call row: today's audit row, or a record to this computer's
  * home when its half is installed and sent it.
