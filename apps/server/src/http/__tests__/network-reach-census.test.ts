@@ -34,6 +34,7 @@ import { mountRefusesNetwork } from '../../routes/capability-network.js';
 import { matchNetworkRefusedRoute } from '../../services/core/auth/sessions/network-level.js';
 import { NETWORK_MODE_CAPABILITY_IDS } from '../../services/core/capabilities/declarations/narrow-declarations.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
+import type { HttpSurface } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from '../../services/core/capabilities/capability-definition.js';
 import {
   definesRunnableTest,
@@ -89,15 +90,55 @@ function isOwnerBarShape(shape: string): boolean {
   return [...OWNER_BAR_ROWS].some((key) => routeKey(...splitEntry(key)) === shape);
 }
 /**
+ * The room writes whose hand route checked its body before it asked who was calling, by row key
+ * (DOR-4978): the only rows a capability may serve with `roomCaller: 'after-input'` and still keep
+ * the `room-caller` bar. The room's own check still answers every caller, after the body's.
+ */
+const AFTER_INPUT_ROOM_ROWS: ReadonlySet<string> = new Set([
+  'POST /api/rooms',
+  'PATCH /api/rooms/:id',
+  'POST /api/rooms/:id/canvas',
+  'PATCH /api/rooms/:id/canvas/:documentId',
+  'POST /api/rooms/:id/canvas/:documentId/editing',
+  'POST /api/rooms/:id/canvas/viewing',
+  'PUT /api/rooms/:id/follow',
+  'POST /api/rooms/:id/follow/view',
+  'POST /api/rooms/:id/entries',
+  'POST /api/rooms/:id/entries/:entryId/reactions',
+  'POST /api/rooms/:id/threads',
+  'POST /api/rooms/:id/members',
+  'PATCH /api/rooms/:id/members/:authorId',
+  'POST /api/rooms/:id/members/:authorId/reseat',
+  'PATCH /api/rooms/authors/:authorId/handle',
+]);
+const AFTER_INPUT_ROOM_SHAPES: ReadonlySet<string> = new Set(
+  [...AFTER_INPUT_ROOM_ROWS].map((key) => routeKey(...splitEntry(key)))
+);
+
+/**
+ * Whether a route may keep the `room-caller` bar with this declaration: the room routes' caller
+ * first, or after the input on one of {@link AFTER_INPUT_ROOM_ROWS}.
+ *
+ * @param shape - The route's shape (`routeKey`).
+ * @param roomCaller - What its surface declares.
+ */
+function keepsRoomCaller(shape: string, roomCaller: HttpSurface['roomCaller']): boolean {
+  if (roomCaller === 'after-input') return AFTER_INPUT_ROOM_SHAPES.has(shape);
+  return roomCaller === true;
+}
+
+/**
  * The bar a moved capability keeps, as a row names it: its caller bar, or `room-caller` for one
  * that takes the room routes' own caller (`http.roomCaller`) and no caller bar (DOR-4978), so a
- * room row's bar is the room's own check, which answers a non-member 404 before anything else.
+ * room row's bar is the room's own check, which answers a non-member 404.
  *
  * @param capability - The capability now serving the row.
  */
 function declaredBar(capability: CapabilityDefinition): string | undefined {
   const http = capability.surfaces.http;
-  if (http?.roomCaller === true && http.callerBar === undefined) return 'room-caller';
+  if (http?.callerBar === undefined && keepsRoomCaller(shapeOf(capability), http?.roomCaller)) {
+    return 'room-caller';
+  }
   return http?.callerBar;
 }
 const pending = new Set(pendingFile.routes);
@@ -338,7 +379,11 @@ describe('a moved route keeps its network reach', () => {
     const ownerBarRow = OWNER_BAR_ROWS.has(entry) && bar === 'account-owner';
     expect(bar === row.bar || ownerBarRow || row.reach !== 'handler-rules').toBe(true);
     // A `room-caller` row is served only by a capability that takes the room routes' caller.
-    if (row.bar === 'room-caller') expect(capability.surfaces.http?.roomCaller).toBe(true);
+    if (row.bar === 'room-caller') {
+      expect(
+        keepsRoomCaller(routeKey(...splitEntry(entry)), capability.surfaces.http?.roomCaller)
+      ).toBe(true);
+    }
   });
 
   it('pins the rows allowed a bar of their own to refused rows of the signed baseline', () => {
@@ -456,6 +501,29 @@ describe('the owner-bar rows match by shape', () => {
         (entry) => !OWNER_BAR_ROWS.has(entry) && isOwnerBarShape(routeKey(...splitEntry(entry)))
       );
     expect(extra).toEqual([]);
+  });
+});
+
+describe('the room writes that check their body first', () => {
+  it('are 15 routes, each served by hand or by one capability', () => {
+    expect(AFTER_INPUT_ROOM_ROWS.size).toBe(15);
+    expect(AFTER_INPUT_ROOM_SHAPES.size).toBe(15);
+    const gone = [...AFTER_INPUT_ROOM_ROWS].filter(
+      (key) => !pending.has(key) && movedTo(key) === undefined
+    );
+    expect(gone).toEqual([]);
+  });
+
+  it('keep the room-caller bar after the input, and no other route does', () => {
+    const own = routeKey('PATCH', honoPath('/api/rooms/{roomId}'));
+    expect(keepsRoomCaller(own, 'after-input')).toBe(true);
+    expect(keepsRoomCaller(own, true)).toBe(true);
+    expect(keepsRoomCaller(own, undefined)).toBe(false);
+    for (const other of ['DELETE /api/rooms/:id/members/:authorId', 'POST /api/rooms/:id/halt']) {
+      const shape = routeKey(...splitEntry(other));
+      expect(keepsRoomCaller(shape, 'after-input'), other).toBe(false);
+      expect(keepsRoomCaller(shape, true), other).toBe(true);
+    }
   });
 });
 
