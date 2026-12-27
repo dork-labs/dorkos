@@ -70,6 +70,11 @@ export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
  *   same network can copy what it carries. It says nothing about who sent it.
  * - `turnLaunch`: what limits a turn this caller starts, worked out by the server, and where it may
  *   start one: each an answer, never the request.
+ * - `commandScope`: which installed commands a chat may run for this caller: the agent bar's answer,
+ *   the first-Send bar's, and the owner key, each asked when it is called.
+ * - `workspaceCaller`: who asks for a new workspace: trusted or not, and an agent's name.
+ * - `modelSettings`: the DorkOS model setup's own refusal of this caller, if any.
+ * - `messageSender`: record an accepted message, so signing out what sent it takes it back.
  */
 export const HTTP_CALLER_FACTS = [
   'clientIdAsSent',
@@ -87,6 +92,10 @@ export const HTTP_CALLER_FACTS = [
   'credentialLifetime',
   'connectionEncrypted',
   'turnLaunch',
+  'commandScope',
+  'workspaceCaller',
+  'modelSettings',
+  'messageSender',
 ] as const;
 
 /** One of {@link HTTP_CALLER_FACTS}. */

@@ -11,8 +11,9 @@
  */
 import type { MeshCore } from '@dorkos/mesh';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import type { Problem } from '@dorkos/shared/problem';
 
-import type { PersonRefusal } from '../../../../lib/http/person-bar.js';
+import type { FirstSendBarWord, PersonRefusal } from '../../../../lib/http/person-bar.js';
 import type { LiveConnectionKind } from '../../auth/sessions/live-holds.js';
 import type { LaunchPlaceRefusal, SessionLauncher } from '../../../session/launch/launch-caller.js';
 
@@ -110,6 +111,39 @@ interface TurnLaunchFact {
   readonly byPerson: () => boolean;
 }
 
+/** Which installed commands a chat may run for this caller, as the send route asks it. */
+interface CommandScopeFact {
+  /** Whether the caller clears the agent bar. Only `true` gets a folder. */
+  readonly clearsAgentBar: boolean;
+  /** The first-Send bar on a chat folder. */
+  readonly firstSendBar: () => FirstSendBarWord;
+  /** The owner key their saved folders and chats are kept under. */
+  readonly ownerKey: () => string;
+}
+
+/** Record what an accepted message says about its sender, without ever naming the sign-in. */
+interface MessageSenderFact {
+  /**
+   * Note that a person wrote here, and tie the message to the sign-in that sent it, so signing
+   * that device out takes it back (`recordAccepted`).
+   *
+   * @param message - The answer, the chat and the window it came from.
+   * @param withdraw - Takes back a waiting run by its id, when it went through the turn port.
+   */
+  readonly accepted: (
+    message: {
+      readonly accepted: {
+        readonly canonicalId?: string;
+        readonly outcome: { readonly messageId: string };
+      };
+      readonly sessionId: string;
+      readonly clientId: string;
+      readonly runId?: string;
+    },
+    withdraw?: (runId: string) => boolean
+  ) => void;
+}
+
 /** The declared answers about one call's caller. See `HTTP_CALLER_FACTS` for each. */
 export interface HttpCallerFacts {
   /** The app window's id exactly as sent, unchecked: which window, never who. */
@@ -157,4 +191,15 @@ export interface HttpCallerFacts {
   readonly connectionEncrypted?: boolean;
   /** What limits a turn this caller starts, and where it may start one. */
   readonly turnLaunch?: TurnLaunchFact;
+  /** Which installed commands a chat may run for this caller (`commandScopeCallerOf`). */
+  readonly commandScope?: CommandScopeFact;
+  /** Who asks for a new workspace, with the name its card shows (`workspaceCallerOf`). */
+  readonly workspaceCaller?: { readonly trusted: boolean; readonly requestedBy?: string };
+  /** The DorkOS model setup's refusal of this caller, for a chat on a model account. */
+  readonly modelSettings?: {
+    /** The bar's own problem, or `null` when the owner is asking at the front door. */
+    readonly refusal: () => Problem | null;
+  };
+  /** Record a message this caller sent, once it was accepted. */
+  readonly messageSender?: MessageSenderFact;
 }

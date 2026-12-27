@@ -20,7 +20,7 @@ import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { ProgramLevelSchema, PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { agentSendSeats, and, eq, inArray, programCallers, type Db } from '@dorkos/db';
 import { readCallerPrincipal } from '../caller-principal.js';
-import { chatCapabilityAnswer } from './chat-doors.js';
+import { chatCapabilityAnswer, opensNamedChat } from './chat-doors.js';
 import type { RequestFacts } from '../../http/request-facts.js';
 
 /** What a key may read: its own conversations, or all chats. */
@@ -264,6 +264,7 @@ function scopeFor(callerKey: string): SeatScope {
       const answer = chatCapabilityAnswer(capabilityId);
       if (answer === undefined) return undefined;
       if (answer === 'person') return PERSON_ONLY;
+      if (answer.mayOpenChat && opensNamedChat(input)) return answer.missing ?? NO_SUCH_CHAT;
       const chatId = (input as Record<string, unknown> | null | undefined)?.[answer.seat];
       if (answer.ifNamed && chatId === undefined) return undefined;
       if (typeof chatId === 'string' && holdsSeat(scope, chatId)) return undefined;

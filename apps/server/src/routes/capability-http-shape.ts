@@ -70,7 +70,8 @@ export function assertHttpShape(id: string, http: HttpSurface, holds = false): v
     fail('asks for a caller fact off the closed list');
   }
   // The bar answers by the arriving request's method, and `/invoke` is always a POST.
-  if (http.callerFacts?.includes('personChat') && http.method === 'get') {
+  const asksFirstSend = http.callerFacts?.some((n) => n === 'personChat' || n === 'commandScope');
+  if (asksFirstSend && http.method === 'get') {
     fail('asks the first-Send bar, so it is a write');
   }
   const rate = http.rateLimit;

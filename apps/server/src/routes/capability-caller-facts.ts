@@ -21,6 +21,7 @@ import { PERSON_APP_HEADER } from '@dorkos/shared/person-session';
 
 import type { RequestFacts } from '../http/request-facts.js';
 import { isPersonAtTheApp, isPersonTurn } from '../lib/caller-authority.js';
+import { assessFrontDoor } from '../lib/http/front-door-bar.js';
 import { isPersonWithoutSession, notePersonSessionMissing } from '../lib/person-without-session.js';
 import { credentialGated, isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { registerWithCredential } from '../services/core/auth/programs/live-program-connections.js';
@@ -28,6 +29,7 @@ import { registerLiveConnection } from '../services/core/auth/sessions/live-conn
 import type { LiveConnectionKind } from '../services/core/auth/sessions/live-holds.js';
 import { remoteAnswerDevice } from '../services/core/auth/sessions/remote-answer-device.js';
 import type { HttpCallerFacts } from '../services/core/capabilities/context/caller-facts.js';
+import { commandScopeCallerOf } from '../startup/steps/capability-wiring/command-chat-scope.js';
 import { deskGoesOnWithoutSheet } from './step-up-guard.js';
 import { personTurnBound, roomPostBound } from './room-post-bound.js';
 import {
@@ -36,7 +38,9 @@ import {
   limitedTurnQueueRefusal,
   sessionLauncherOf,
 } from './session-launcher.js';
+import { recordAccepted } from './session-message-accepted.js';
 import { personChatCallerOf } from './session-person-birth.js';
+import { workspaceCallerOf } from './session-workspace-caller.js';
 
 /**
  * Whether the caller is the person missing only their session, and from the app, recorded for the
@@ -99,6 +103,15 @@ const FACTS: {
       roomPostBound: (roomKind: string | undefined, callerKind: string) =>
         roomPostBound(facts, roomKind, callerKind),
       byPerson: () => isPersonTurn(facts),
+    }),
+  commandScope: (facts) => Object.freeze(commandScopeCallerOf(facts)),
+  workspaceCaller: (facts) => Object.freeze(workspaceCallerOf(facts)),
+  modelSettings: (facts) =>
+    Object.freeze({ refusal: () => assessFrontDoor(facts, 'model settings') }),
+  messageSender: (facts) =>
+    Object.freeze<NonNullable<HttpCallerFacts['messageSender']>>({
+      accepted: ({ accepted, sessionId, clientId, runId }, withdraw) =>
+        recordAccepted(facts, accepted, sessionId, clientId, withdraw, runId),
     }),
 };
 
