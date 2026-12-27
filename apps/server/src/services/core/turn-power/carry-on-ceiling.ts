@@ -92,6 +92,7 @@ export function ceilingForCarryOn(sessionId: string): CarryOnBound {
  *
  * @param a - One bound.
  * @param b - The other.
+ * @internal Exported for testing.
  */
 export function bothHold(a: CarryOnBound, b: CarryOnBound): CarryOnBound {
   const permissionCeiling = joinCeilings(a.permissionCeiling, b.permissionCeiling);
