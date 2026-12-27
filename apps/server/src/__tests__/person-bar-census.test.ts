@@ -38,6 +38,8 @@ const CREDENTIAL_GATED_ALLOWED: Record<string, string> = {
   'lib/caller-authority.ts': 'isPersonAtTheApp: only ordering rides on it, never power',
   'lib/person-without-session.ts': 'tells the open gate apart, to answer with the step-up',
   'routes/relay-delivery-receipts.ts': 'a read: whose receipts a view shows',
+  'routes/capability-caller-facts.ts':
+    '`signInAsked`: whose receipts a view shows, never who may call',
   'routes/capability-prechecks.ts':
     'signInFirst only refuses, before the bars: a caller it lets by still meets every bar',
 };
