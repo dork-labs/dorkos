@@ -34,6 +34,7 @@ vi.mock('../../../lib/boundary.js', async (importOriginal) => ({
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { dispatchSessionMessage } from '../launch/launch-session.js';
 import { onDispatchLifecycle, type DispatchLifecycleEvent } from '../message-dispatcher.js';
+import { SessionStateProjector } from '../session-state-projector.js';
 import { TURN_NO_ANSWER, turnNotStarted } from '../launch/turn-not-started.js';
 
 const SESSION = '00000000-0000-4000-8000-0000000000d2';
@@ -139,6 +140,41 @@ describe('a turn the runtime refused before the agent saw it', () => {
 
     expect(await send('hello')).toEqual(['ok', undefined]);
     expect(settled[0]).not.toHaveProperty('reason');
+  });
+});
+
+// W20, D20: a runtime answers the handshake, then waits for its turn's start before it sends.
+describe('a turn whose start fails after the runtime said go', () => {
+  const heard: string[] = [];
+  const answers = async function* (words: string): AsyncGenerator<StreamEvent> {
+    heard.push(words);
+    yield { type: 'text_delta', data: { text: 'Done' } } as StreamEvent;
+    yield { type: 'done', data: { sessionId: SESSION } } as StreamEvent;
+  };
+  beforeEach(() => {
+    heard.length = 0;
+    runtime.withScenarios([answers, answers]);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('ends the waiting runtime without the words, and the chat takes its next message', async () => {
+    const ingest = SessionStateProjector.prototype.ingest;
+    const failing = vi
+      .spyOn(SessionStateProjector.prototype, 'ingest')
+      .mockImplementation(function (this: SessionStateProjector, event) {
+        if (event.type === 'turn_start') throw new Error('the projector failed');
+        return ingest.call(this, event);
+      });
+    expect((await send('hello'))[0]).toBe('failed');
+    // Its turn is open from the moment it said go until its stream ends.
+    await vi.waitFor(() => expect(runtime.isTurnOpen(SESSION)).toBe(false));
+    expect(heard).toEqual([]);
+
+    failing.mockRestore();
+    expect(await send('again')).toEqual(['ok', undefined]);
+    expect(heard).toEqual(['again']);
   });
 });
 

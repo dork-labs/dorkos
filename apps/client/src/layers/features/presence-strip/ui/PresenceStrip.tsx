@@ -172,6 +172,7 @@ function PresenceRowButton({
         color: row.face.color,
         ...(row.face.emoji !== undefined ? { emoji: row.face.emoji } : {}),
         ...(row.face.imageUrl !== undefined ? { imageUrl: row.face.imageUrl } : {}),
+        nickname: row.face.nickname,
         ...(row.face.origin !== undefined ? { origin: row.face.origin } : {}),
         // A chip per fact in hand and nothing for one that is not: an agent the
         // fleet could not name reads as a name alone rather than as an invented
@@ -218,6 +219,8 @@ function PresenceRowButton({
           color={row.face.color}
           {...(row.face.emoji !== undefined ? { emoji: row.face.emoji } : {})}
           {...(row.face.imageUrl !== undefined ? { imageUrl: row.face.imageUrl } : {})}
+          nickname={row.face.nickname}
+          buddyDot
           {...(row.face.origin !== undefined ? { origin: row.face.origin } : {})}
           fallback={row.face.fallback}
           // The pulsing dot IS the claim: every row on this strip is live by

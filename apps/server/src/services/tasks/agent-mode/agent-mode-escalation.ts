@@ -117,6 +117,10 @@ export function escalationFor(
   // The turn's mark is the only thing that asked, so the card says so (spec `fewer-asks` §8.4).
   if (forced && decision.asks.every((reason) => reason === 'marked-turn')) {
     own.forOutsideWords = true;
+    // Unmarked, neither the settings nor the tool's own permission would have asked.
+    if (decision.permission.state === 'allowed' && (outer?.state ?? 'allowed') === 'allowed') {
+      own.markAlone = 'kept';
+    }
   }
   const permission = outer && STATE_RANK[outer.state] > STATE_RANK[own.state] ? outer : own;
   const fields = CARD_FIELDS[action.id as keyof typeof CARD_FIELDS] ?? action.approvalDisplayFields;

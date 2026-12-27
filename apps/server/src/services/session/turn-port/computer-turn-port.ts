@@ -355,6 +355,7 @@ export function createComputerTurnPort(deps: ComputerTurnPortDeps): ComputerTurn
         !personsOwnStart(request) && request.origin.kind !== 'room' && !(composer && chatBusy),
       ...(request.unattended || wakeBounds ? { unattended: true } : {}),
       ...(request.continuationHold ? { continuationHold: true as const } : {}),
+      ...(request.continues ? { continues: true as const } : {}),
       // The space side's rule over the origin it sent: the computer adds, never sources (§6.4).
       // A wake's own bounds tighten the ceiling, never loosen it (one-wake §4.6).
       ...turnTrustOf(request, ceiling),

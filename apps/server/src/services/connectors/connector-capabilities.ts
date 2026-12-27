@@ -14,11 +14,11 @@ import { z } from 'zod';
 import type { ConnectorCatalogResourcePage } from '@dorkos/shared/connector-resource-schemas';
 
 import {
+  CapabilityToolError,
   defineCapability,
   type CapabilityDomain,
 } from '../core/capabilities/capability-definition.js';
 import type { CapabilityDeps } from '../core/capabilities/index.js';
-import { CapabilityToolError } from '../core/capabilities/mcp-envelope.js';
 import { SERVICE_CATALOG_TOOL_NAME } from '@dorkos/shared/connections-lease';
 import { agentAppSetupNote, appReachProblem } from './app-connection-way.js';
 import type { RelayAdapterCatalog } from './routing.js';
@@ -28,6 +28,7 @@ import {
   recommendService,
 } from './recommend/connector-recommend.js';
 import type { ConnectorRegistry } from './registry.js';
+import { orUnknownHttpFailure } from './unknown-failure.js';
 
 /** The nonprivate connector discovery services available to capability callers. */
 export interface ConnectorCapabilityDeps {
@@ -101,48 +102,49 @@ export const connectorDomain: CapabilityDomain = {
           annotations: { idempotentHint: true, openWorldHint: true },
         },
       },
-      invoke: async (deps, input, context) => {
-        // `appConnections` is the owner's setup (which way new apps use, and its
-        // route ids): agents get the catalog, never the plumbing behind it —
-        // only the one plain note it decides for an app no way reaches.
-        const connectorDeps = requireConnectorDeps(deps);
-        const { appConnections, ...page } = await connectorDeps.catalog({
-          ...input,
-          signal: context.signal ?? AbortSignal.timeout(30_000),
-        });
-        const problem = appConnections
-          ? appReachProblem(appConnections.newApps, page.warnings.length > 0)
-          : connectorDeps.registry.listProviders().length > 0
-            ? 'app_not_reached'
-            : 'nothing_set_up';
-        return {
-          ...page,
-          // A popular app no way reaches yet can still be requested (DOR-2494);
-          // the note says why DorkOS cannot reach it and what the person does.
-          services: page.services.map((service) => {
-            const account = service.intents.find((intent) => intent.kind === 'account');
-            return account?.kind === 'account' && account.routes.length === 0
-              ? { ...service, setupNote: agentAppSetupNote(problem, service.displayName) }
-              : service;
-          }),
-          // Keep the original toolkit fields for callers that predate pagination.
-          // Messaging-only entries remain in services, without inventing account support.
-          toolkits: page.services.flatMap((service) => {
-            const account = service.intents.find((intent) => intent.kind === 'account');
-            const route = account?.routes[0];
-            return route
-              ? [
-                  {
-                    slug: service.serviceSlug,
-                    displayName: service.displayName,
-                    authKind: route.authKind,
-                  },
-                ]
-              : [];
-          }),
-          warnings: page.warnings.map((warning) => ({ ...warning, provider: 'catalog' })),
-        };
-      },
+      invoke: async (deps, input, context) =>
+        orUnknownHttpFailure('connector.list_toolkits', context, async () => {
+          // `appConnections` is the owner's setup (which way new apps use, and its
+          // route ids): agents get the catalog, never the plumbing behind it —
+          // only the one plain note it decides for an app no way reaches.
+          const connectorDeps = requireConnectorDeps(deps);
+          const { appConnections, ...page } = await connectorDeps.catalog({
+            ...input,
+            signal: context.signal ?? AbortSignal.timeout(30_000),
+          });
+          const problem = appConnections
+            ? appReachProblem(appConnections.newApps, page.warnings.length > 0)
+            : connectorDeps.registry.listProviders().length > 0
+              ? 'app_not_reached'
+              : 'nothing_set_up';
+          return {
+            ...page,
+            // A popular app no way reaches yet can still be requested (DOR-2494);
+            // the note says why DorkOS cannot reach it and what the person does.
+            services: page.services.map((service) => {
+              const account = service.intents.find((intent) => intent.kind === 'account');
+              return account?.kind === 'account' && account.routes.length === 0
+                ? { ...service, setupNote: agentAppSetupNote(problem, service.displayName) }
+                : service;
+            }),
+            // Keep the original toolkit fields for callers that predate pagination.
+            // Messaging-only entries remain in services, without inventing account support.
+            toolkits: page.services.flatMap((service) => {
+              const account = service.intents.find((intent) => intent.kind === 'account');
+              const route = account?.routes[0];
+              return route
+                ? [
+                    {
+                      slug: service.serviceSlug,
+                      displayName: service.displayName,
+                      authKind: route.authKind,
+                    },
+                  ]
+                : [];
+            }),
+            warnings: page.warnings.map((warning) => ({ ...warning, provider: 'catalog' })),
+          };
+        }),
     }),
     defineCapability({
       id: 'connector.recommend',
@@ -181,26 +183,27 @@ export const connectorDomain: CapabilityDomain = {
           annotations: { idempotentHint: true, openWorldHint: true },
         },
       },
-      invoke: async (deps, input, context) => {
-        if ((input.service === undefined) === (input.intent === undefined)) {
-          throw new CapabilityToolError({
-            error:
-              'Pass exactly one of service (an exact service id) or intent (the task in ' +
-              'plain words), not both or neither.',
-            code: 'INVALID_INPUT',
-          });
-        }
-        const connectorDeps = requireConnectorDeps(deps);
-        const toolkits = await callerConnectedToolkits(deps, context);
-        return input.service !== undefined
-          ? recommendService(input.service, connectorDeps, toolkits)
-          : recommendByIntent(
-              input.intent!,
-              connectorDeps,
-              toolkits,
-              context.signal ?? AbortSignal.timeout(30_000)
-            );
-      },
+      invoke: async (deps, input, context) =>
+        orUnknownHttpFailure('connector.recommend', context, async () => {
+          if ((input.service === undefined) === (input.intent === undefined)) {
+            throw new CapabilityToolError({
+              error:
+                'Pass exactly one of service (an exact service id) or intent (the task in ' +
+                'plain words), not both or neither.',
+              code: 'INVALID_INPUT',
+            });
+          }
+          const connectorDeps = requireConnectorDeps(deps);
+          const toolkits = await callerConnectedToolkits(deps, context);
+          return input.service !== undefined
+            ? recommendService(input.service, connectorDeps, toolkits)
+            : recommendByIntent(
+                input.intent!,
+                connectorDeps,
+                toolkits,
+                context.signal ?? AbortSignal.timeout(30_000)
+              );
+        }),
     }),
   ],
 };

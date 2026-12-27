@@ -1,3 +1,4 @@
+import { stoppedBeforeStart } from '@dorkos/shared/dispatch-hold';
 import { credentialInitDeadline } from '../sessions/diagnostics/credential-init-guard.js';
 import { CredentialsUnreadableError } from '../tooling/credential-read-health.js';
 /**
@@ -181,6 +182,8 @@ export async function* executeSdkQuery(
   // The swap a credits launch made is saved only once its notice has gone out
   // (`deliverStatusEvents`), so a turn that never gets this far saves nothing.
   yield* deliverStatusEvents(resolved);
+  if (retryDepth === 0 && messageOpts?.dispatchHold?.stopAsked?.())
+    return yield* stoppedBeforeStart(sessionId);
 
   // Hold the input stream open so the subprocess survives past the result message
   // and can answer getContextUsage() (closed below once the turn completes).

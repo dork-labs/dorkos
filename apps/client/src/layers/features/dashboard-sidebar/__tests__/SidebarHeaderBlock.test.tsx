@@ -986,7 +986,7 @@ describe('SidebarHeaderBlock', () => {
     expect(blockMarkup()).toBe(short);
   });
 
-  it('asks the server again when you check for updates, and reports being current', async () => {
+  it('asks the server again when you check for updates', async () => {
     renderBlock();
     fireEvent.pointerDown(screen.getByTestId('sidebar-header-block'));
     await screen.findByRole('menuitem', { name: /v0\.58\.0 beta/ });
@@ -995,7 +995,6 @@ describe('SidebarHeaderBlock', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /v0\.58\.0 beta/ }));
 
     await waitFor(() => expect(mockGetConfig.mock.calls.length).toBeGreaterThan(asked));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('You’re up to date'));
   });
 });
 

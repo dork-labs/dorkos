@@ -5,6 +5,7 @@ const KNOWN_LABELS: Readonly<Record<string, string>> = Object.freeze({
   completed: 'Completed',
   aborted_tools: 'Tool stopped',
   aborted_streaming: 'Reply stopped',
+  stopped_before_start: 'Stopped before it started',
   max_turns: 'Turn limit reached',
   blocking_limit: 'Blocking limit',
   rapid_refill_breaker: 'Rate limit',

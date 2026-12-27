@@ -11,6 +11,7 @@ import { activityEvents, auditEvents, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import { ActivityService } from '../../../record/activity/activity-service.js';
 import {
+  CapabilityToolError,
   composeRegistry,
   defineCapability,
   type CapabilityRegistry,
@@ -34,6 +35,8 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 describe('capability calls in the audit log', () => {
   let db: Db;
   let registry: CapabilityRegistry;
+  /** What `demo.fail` throws. */
+  let thrown: unknown;
 
   beforeEach(() => {
     db = createTestDb();
@@ -73,6 +76,19 @@ describe('capability calls in the audit log', () => {
               output: z.object({ ok: z.boolean() }),
               surfaces: {},
               invoke: async () => ({ ok: true }),
+            }),
+            defineCapability({
+              id: 'demo.fail',
+              title: 'Fail at a thing',
+              description: 'Throws what the test hands it.',
+              tier: 'act',
+              area: null,
+              input: z.object({}),
+              output: z.object({ ok: z.boolean() }),
+              surfaces: {},
+              invoke: async () => {
+                throw thrown;
+              },
             }),
             // Behind the person bar (DOR-4978): records its own Activity row from the pass.
             defineCapability({
@@ -170,6 +186,27 @@ describe('capability calls in the audit log', () => {
       ['demo.wrote', 'agent'],
       ['capability.invoked', 'agent'],
     ]);
+  });
+
+  const said = 'notes/plan.md could not be saved';
+  it.each([
+    ['its own code', Object.assign(new Error(said), { code: 'FILE_TOO_LARGE' }), 'FILE_TOO_LARGE'],
+    [
+      'the code in a tool refusal',
+      new CapabilityToolError({ error: said, code: 'conflict' }),
+      'conflict',
+    ],
+    ['its class, with no code', new TypeError(said), 'TypeError'],
+    ['its class, when the code is prose', Object.assign(new Error('x'), { code: said }), 'Error'],
+    ['unknown, for what is no error', said, 'unknown'],
+  ])('records a failed change by %s', async (_name, error, recorded) => {
+    thrown = error;
+    await expect(registry.invoke('demo.fail', {})).rejects.toBe(error);
+    await flush();
+
+    const [row] = db.select().from(auditEvents).all();
+    expect(row).toMatchObject({ action: 'capability.failed', outcome: 'failed', error: recorded });
+    expect(JSON.stringify(row)).not.toContain(said);
   });
 
   it('records an unidentified read as nothing', async () => {

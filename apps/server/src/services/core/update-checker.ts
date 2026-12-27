@@ -1,5 +1,10 @@
 /**
- * Server-side npm registry check with in-memory cache.
+ * Server-side check for a newer DorkOS, with in-memory cache.
+ *
+ * **It asks where this install gets its updates.** The Mac and Windows apps
+ * read the same release file their own updater reads, so an npm version whose
+ * app is not built yet is never offered there. Everything else reads npm:
+ * Homebrew and Docker are built from the npm release.
  *
  * Key differences from CLI update check:
  * - In-memory cache only (no file I/O — server is long-running)
@@ -18,7 +23,9 @@
  */
 
 import { isEnvFlagOn, isTelemetryDisabledByEnv } from '@dorkos/shared/telemetry-consent';
+import { repoUrl } from '@dorkos/shared/links';
 import { env } from '../../env.js';
+import { currentDistribution, type DistributionKind } from '../../lib/distribution/index.js';
 import { IS_DEV_BUILD } from '../../lib/version.js';
 import { isPersonalComputer } from './server-role/role-checks.js';
 
@@ -36,6 +43,14 @@ const VERSION_PATTERN =
 /** The longest version string believed. */
 const MAX_VERSION_LENGTH = 64;
 
+const NPM_LATEST_URL = 'https://registry.npmjs.org/dorkos/latest';
+
+/** The release file each desktop app's own updater reads, on the newest release. */
+const APP_RELEASE_FILES: Partial<Record<DistributionKind, string>> = {
+  'desktop-mac': repoUrl('/releases/latest/download/latest-mac.yml'),
+  'desktop-windows': repoUrl('/releases/latest/download/latest.yml'),
+};
+
 let cachedLatest: string | null = null;
 /** When the next refresh is due, epoch ms. `0` means now. */
 let nextCheckAt = 0;
@@ -43,7 +58,7 @@ let nextCheckAt = 0;
 let refreshing: Promise<void> | null = null;
 
 /**
- * Whether this server may ask the registry at all.
+ * Whether this server may look for a newer version at all.
  *
  * A dev build never phones home. A hub never updates itself: DorkOS Cloud
  * upgrades hubs in waves, so an "update available" there would ask a person
@@ -62,23 +77,33 @@ export function checksRegistry(): boolean {
   return !isEnvFlagOn(env.DORKOS_UPDATE_CHECK_DISABLED);
 }
 
-/** Ask the registry once, and record the answer or the failure. */
+/**
+ * Read the newest version published for this kind of install.
+ *
+ * @param signal - Aborts the request.
+ */
+async function fetchPublishedVersion(signal: AbortSignal): Promise<unknown> {
+  const appReleaseFile = APP_RELEASE_FILES[currentDistribution().kind];
+  const res = await fetch(appReleaseFile ?? NPM_LATEST_URL, { signal });
+  if (!res.ok) throw new Error(`the update source answered ${res.status}`);
+  if (appReleaseFile === undefined) return ((await res.json()) as { version?: unknown }).version;
+  // One top-level line of the file, so no YAML parser is needed.
+  return /^version:[ \t]*['"]?([^\s'"]+)/m.exec(await res.text())?.[1];
+}
+
+/** Ask once, and record the answer or the failure. */
 async function refresh(): Promise<void> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), FETCH_TIMEOUT);
   try {
-    const res = await fetch('https://registry.npmjs.org/dorkos/latest', {
-      signal: controller.signal,
-    });
-    if (!res.ok) throw new Error(`registry answered ${res.status}`);
-    const { version } = (await res.json()) as { version?: unknown };
+    const version = await fetchPublishedVersion(controller.signal);
     // An answer that is not a version is a failed check, with the same back-off.
     if (
       typeof version !== 'string' ||
       version.length > MAX_VERSION_LENGTH ||
       !VERSION_PATTERN.test(version)
     )
-      throw new Error('registry answered no version');
+      throw new Error('the update source answered no version');
     cachedLatest = version;
     nextCheckAt = Date.now() + CACHE_TTL;
   } catch {
@@ -91,7 +116,7 @@ async function refresh(): Promise<void> {
 }
 
 /**
- * Get the latest published version of dorkos from the npm registry.
+ * Get the latest version of DorkOS published for this kind of install.
  *
  * Answers from the in-memory cache at once, and starts a background refresh
  * when the cache is due. So the first read after start answers `null`, and the

@@ -56,7 +56,7 @@ export interface StatusItemNodesInput {
   /** Session id; empty until the route has one. */
   sessionId: string;
   /** Agent identity for the left-cluster anchor. */
-  agent: { name?: string; color?: string; emoji?: string; path?: string };
+  agent: { name?: string; color?: string; emoji?: string; nickname?: string; path?: string };
   /** Derived session status — directory, model, effort, fast mode, permissions. */
   status: SessionStatusData;
   /** Apply a session change (model, effort, fast mode). */
@@ -196,6 +196,7 @@ export function buildStatusItemNodes(
         agentName={agent.name}
         agentColor={agent.color}
         agentEmoji={agent.emoji}
+        agentNickname={agent.nickname}
         agentPath={agent.path}
         nameHidden={input.density === 'avatar'}
       />

@@ -75,6 +75,13 @@ function blockedLineOf(entry: unknown): string[] {
   return [];
 }
 
+/** The strings in a list the server sent, or none. */
+function linesOf(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((line): line is string => typeof line === 'string')
+    : [];
+}
+
 interface ServerFailure {
   code?: unknown;
   detail?: unknown;
@@ -147,9 +154,8 @@ export class StepUpConfirmation {
       };
     }
     const reason = typeof body?.reason === 'string' ? body.reason : '';
-    const notes = Array.isArray(body?.notes)
-      ? body.notes.filter((note): note is string => typeof note === 'string')
-      : [];
+    const notes = linesOf(body?.notes);
+    const warnings = linesOf(body?.warnings);
     const unavailable = UNAVAILABLE.find((value) => value === body?.passwordUnavailable);
     const blockedLines =
       unavailable === 'extension-risk' && Array.isArray(body?.blockedBy)
@@ -159,6 +165,8 @@ export class StepUpConfirmation {
       reason,
       ...(typeof body?.requestCode === 'string' ? { requestCode: body.requestCode } : {}),
       notes,
+      ...(warnings.length > 0 ? { warnings } : {}),
+      ...(typeof body?.confirmLabel === 'string' ? { confirmLabel: body.confirmLabel } : {}),
       ...(unavailable ? { unavailable } : {}),
       ...(blockedLines.length > 0 ? { blockedLines } : {}),
     };

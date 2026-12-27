@@ -108,6 +108,21 @@ export function BlockBuddyShowcases() {
           })}
         </div>
       </ShowcaseDemo>
+      <ShowcaseLabel>Tile edge: the colour rim stops above 48px (28, 48, 72)</ShowcaseLabel>
+      <ShowcaseDemo>
+        <div data-testid="buddy-rim" className="flex items-center gap-4">
+          {(['size-7', 'size-12', 'size-18'] as const).map((side) => (
+            <IdentityAvatar
+              key={side}
+              kind="agent"
+              size="lg"
+              color="#888888"
+              nickname={NICKNAMES[0]}
+              className={side}
+            />
+          ))}
+        </div>
+      </ShowcaseDemo>
       <ShowcaseLabel>State × surface</ShowcaseLabel>
       <ShowcaseDemo>
         <div data-testid="buddy-states" className="flex flex-col gap-2">
