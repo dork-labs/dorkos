@@ -104,7 +104,7 @@ export function createDeviceMethods(baseUrl: string) {
       });
     },
     async listOwnerFactors(): Promise<OwnerFactorList> {
-      return (await api.call('ownerFactors.list', {})) as OwnerFactorList;
+      return (await api.call('owner-factors.list', {})) as OwnerFactorList;
     },
     async startAddingPasskey(label: string, passkey?: unknown): Promise<PasskeyStartStep> {
       try {

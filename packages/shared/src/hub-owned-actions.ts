@@ -51,6 +51,10 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['marketplace.update', 'packages'],
   ['marketplace.uninstall', 'packages'],
   ['marketplace.link', 'packages'],
+  // The dev link preview and the one-package update check (DOR-4978): their REST paths are
+  // refused to agents on an agent computer, and these keep `/invoke` the same.
+  ['marketplace.create_dev_link_preview', 'packages'],
+  ['marketplace.create_update_check', 'packages'],
   ['permissions.change', 'permissions'],
   ['permissions.request_access', 'permissions'],
   ['operator.config_patch', 'settings'],
@@ -191,6 +195,11 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['cloud.keep_community', 'DorkOS account'],
   ['cloud.restore_community', 'DorkOS account'],
   ['cloud.cancel_move', 'DorkOS account'],
+  // A person's own settings and agent files (DOR-4978): their paths are refused to an agent there.
+  ['cloud.unlink_account', 'DorkOS account'],
+  ['tunnel.open_tunnel', 'remote access'],
+  ['harness.create_sync', 'agent files'],
+  ['harness.move_skill', 'agent files'],
 ]);
 
 /**

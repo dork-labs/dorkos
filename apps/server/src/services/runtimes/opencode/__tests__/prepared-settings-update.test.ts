@@ -14,6 +14,8 @@ import { OpenCodeSessionRegistry } from '../sessions/session-registry.js';
 import { OpenCodeSessionMapper, type OpenCodeClientProvider } from '../sessions/session-mapper.js';
 import { OpenCodeSessionMap } from '../sessions/session-map.js';
 import { prepareOpenCodeSettingsUpdate } from '../sessions/prepared-settings-update.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 function deferred() {
   let resolve!: () => void;

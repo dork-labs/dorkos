@@ -12,6 +12,8 @@ import type { TelemetryEventInput } from '@dorkos/shared/telemetry-events';
 import { RuntimeRegistry } from '../../runtime-registry.js';
 import { setProductEventSink } from '../../../../lib/telemetry-events/product-events.js';
 import { A_PERSON, createMockRuntime } from './runtime-registry.fixtures.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 describe('chat_opened usage event', () => {
   let db: Db;

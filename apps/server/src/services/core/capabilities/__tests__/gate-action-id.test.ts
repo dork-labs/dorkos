@@ -222,6 +222,10 @@ describe('term 2: one lookup', () => {
     const rows = permissionActions(registry).filter((row) => row.area === 'tasks');
     expect(rows.map((row) => row.id).sort()).toEqual([...TASKS_AGENT_TOOL_NAMES].sort());
     for (const row of rows) expect(row.toolName).toBe(row.id);
+    // The one read whose calls can ask, so the page must not say it never does.
+    expect(rows.filter((row) => row.readMayAsk).map((row) => row.id)).toEqual([
+      'tasks_get_run_history',
+    ]);
   });
 
   it('keeps a capability that declares none exactly as it is', () => {

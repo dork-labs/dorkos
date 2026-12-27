@@ -15,15 +15,14 @@
  *
  * @module services/harness/status-read
  */
-import { stat } from 'node:fs/promises';
 import type { HarnessId, HarnessStatusResponse } from '@dorkos/shared/harness-schemas';
-import { BoundaryError, validateBoundaryOrDorkHome } from '../../lib/boundary.js';
 import { logger } from '../../lib/logger.js';
 import { storedHookDecisions, type HookDecisions } from './hook-consent.js';
 import { collectClaudeOnlyPlugins } from './claude-enabled-plugins.js';
 import { buildHarnessStatus } from './status.js';
 import { dorkosHarness } from './dorkos-harness.js';
 import { provenDorkosInstallsIfFull } from './dorkos-installed.js';
+import { resolveProjectFolder, type ProjectFolderRefusal } from './agent-files/project-folder.js';
 
 /** What the read reads. */
 export interface HarnessStatusReadOptions {
@@ -35,21 +34,8 @@ export interface HarnessStatusReadOptions {
   readonly dorkosHarness?: () => HarnessId | undefined;
 }
 
-/**
- * Why the read did not answer, each the hand route's own refusal: the
- * boundary's three (`null-byte`, `outside`, `not-readable`), a check that
- * failed, a file where a folder was asked for, no folder there, a folder that
- * would not stat, and a status read that failed.
- */
-type HarnessStatusRefusal =
-  | 'null-byte'
-  | 'outside'
-  | 'not-readable'
-  | 'check-failed'
-  | 'not-a-folder'
-  | 'missing'
-  | 'unreadable'
-  | 'failed';
+/** Why the read did not answer: no folder to answer about, or a status read that failed. */
+type HarnessStatusRefusal = ProjectFolderRefusal | 'failed';
 
 /** The status, or why there is none. */
 export type HarnessStatusOutcome =
@@ -58,40 +44,6 @@ export type HarnessStatusOutcome =
 
 /** A refusal, as the outcome carries it. */
 const refused = (refusal: HarnessStatusRefusal): HarnessStatusOutcome => ({ ok: false, refusal });
-
-/**
- * The canonical folder the read may answer about, or why not.
- *
- * @param projectPath - The absolute path the caller sent.
- */
-async function resolveProject(
-  projectPath: string
-): Promise<{ path: string } | { refusal: HarnessStatusRefusal }> {
-  let resolved: string;
-  try {
-    resolved = await validateBoundaryOrDorkHome(projectPath);
-  } catch (err: unknown) {
-    if (err instanceof BoundaryError) {
-      if (err.code === 'NULL_BYTE') return { refusal: 'null-byte' };
-      return { refusal: err.code === 'OUTSIDE_BOUNDARY' ? 'outside' : 'not-readable' };
-    }
-    logger.error('[harness] GET /status boundary check failed', { err, projectPath });
-    return { refusal: 'check-failed' };
-  }
-  try {
-    if (!(await stat(resolved)).isDirectory()) return { refusal: 'not-a-folder' };
-  } catch (err: unknown) {
-    const code = (err as NodeJS.ErrnoException).code;
-    if (code === 'ENOENT') return { refusal: 'missing' };
-    if (code === 'EACCES') return { refusal: 'not-readable' };
-    logger.error('[harness] GET /status could not read the project directory', {
-      err,
-      projectPath: resolved,
-    });
-    return { refusal: 'unreadable' };
-  }
-  return { path: resolved };
-}
 
 /**
  * Read one project's status, or say why not.
@@ -106,7 +58,7 @@ async function readHarnessStatus(
   const { dorkHome } = options;
   const readHookDecisions = options.readHookDecisions ?? storedHookDecisions;
   const readDorkosHarness = options.dorkosHarness ?? dorkosHarness;
-  const project = await resolveProject(projectPath);
+  const project = await resolveProjectFolder(projectPath, 'GET /status');
   if ('refusal' in project) return refused(project.refusal);
   const resolved = project.path;
   try {

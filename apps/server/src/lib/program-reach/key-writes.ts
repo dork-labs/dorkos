@@ -75,6 +75,7 @@ const BY_LEVEL = [
   'marketplace.clear_cache',
   'marketplace.create_package',
   'marketplace.create_source_refresh',
+  'marketplace.create_update_check',
   'marketplace.install',
   'marketplace.link',
   'marketplace.prune_cache',
@@ -187,6 +188,9 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A room shows who wrote each thing, and a key has no name there. The room
   // routes refuse every key's write too (`PERSON_SESSION_REQUIRED`).
   'rooms.*': 'person',
+  // Syncing a project's agent files and moving a skill are a person's.
+  'harness.create_sync': 'person',
+  'harness.move_skill': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
   // Only a program may call these, and only for its own claims.
   'work-claims.create_program_claim': 'own',
@@ -202,6 +206,7 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A report of what the caller saw go wrong; it changes nothing else.
   'errors.report': 'records',
   'sessions.report_stream_health': 'records',
+  'marketplace.create_dev_link_preview': 'reads',
   'relay.test_binding': 'reads',
   'sessions.read_app_resource': 'reads',
   'work-queue.read_agent': 'reads',

@@ -14,6 +14,8 @@ import {
 import { setSessionAgentSources } from '../../services/core/agent-identity/session-agent.js';
 import { chatPlaceRefusal } from '../session-launcher.js';
 import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../services/rooms/reseat/required-launch-store.js';
 
 // The protected-path roots fail closed until the startup registers them (DOR-4928).
 registerClaudeCodeFacts();

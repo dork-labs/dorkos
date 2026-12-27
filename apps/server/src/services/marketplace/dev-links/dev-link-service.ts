@@ -20,17 +20,7 @@
  *
  * @module services/marketplace/dev-links/dev-link-service
  */
-import {
-  lstat,
-  mkdir,
-  readdir,
-  realpath,
-  rename,
-  rmdir,
-  stat,
-  symlink,
-  unlink,
-} from 'node:fs/promises';
+import { lstat, mkdir, readdir, realpath, rename, rmdir, symlink, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import type { ApprovedPermissionSet, ExtensionApprovedSource } from '@dorkos/shared/config-schema';
 import { narrowestPermissionSet } from './permission-card-line.js';
@@ -62,7 +52,8 @@ import {
   planLinkConsent,
   type DevLinkConsentStore,
 } from './consent.js';
-import { DevLinkError, notItsRealPath } from './errors.js';
+import { DevLinkError } from './errors.js';
+import { checkLinkFolder } from './link-folder.js';
 import { canonicalSlotPath, devLinkStateOf, readDevLinks, updateDevLinks } from './registry.js';
 import { describePlan, onlyNarrowed, type LinkCardSets } from './permission-card-description.js';
 
@@ -488,7 +479,10 @@ export class DevLinkService {
    * @internal
    */
   private async plan(target: DevLinkTarget): Promise<LinkPlan> {
-    const folder = await this.realFolder(target.path);
+    const folder = await checkLinkFolder(target.path, {
+      boundary: (this.deps.boundary ?? getBoundary)(),
+      dorkHome: this.deps.dorkHome,
+    });
     const identity = await readInstalledIdentity(folder);
     if (!identity) {
       throw new DevLinkError('dev_link_not_a_package', 400, 'No package found in this folder.');
@@ -603,50 +597,6 @@ export class DevLinkService {
       servers,
       appSecrets,
     };
-  }
-
-  /**
-   * The folder to link, checked: absolute and its own real path, a readable
-   * directory, inside the boundary, and not inside DorkOS's own data.
-   *
-   * @internal
-   */
-  private async realFolder(candidate: string): Promise<string> {
-    if (!path.isAbsolute(candidate)) {
-      throw new DevLinkError('dev_link_path_not_real', 400, 'Use the full path to the folder.');
-    }
-    const real = await realpath(candidate).catch(() => null);
-    if (real === null) {
-      throw new DevLinkError('dev_link_path_not_allowed', 400, "That folder doesn't exist.");
-    }
-    if (real !== candidate) throw notItsRealPath(real, (this.deps.boundary ?? getBoundary)());
-    const isDir = await stat(real)
-      .then((stats) => stats.isDirectory())
-      .catch(() => false);
-    if (!isDir || !(await readable(real))) {
-      throw new DevLinkError(
-        'dev_link_path_not_allowed',
-        400,
-        "That path isn't a folder DorkOS can read."
-      );
-    }
-    const boundary = (this.deps.boundary ?? getBoundary)();
-    if (!isContained(real, boundary)) {
-      throw new DevLinkError(
-        'dev_link_path_not_allowed',
-        403,
-        'That folder is outside the folders DorkOS may use.'
-      );
-    }
-    const home = await realpath(this.deps.dorkHome).catch(() => path.resolve(this.deps.dorkHome));
-    if (isContained(real, home)) {
-      throw new DevLinkError(
-        'dev_link_path_not_allowed',
-        403,
-        "A folder inside DorkOS's own data can't be linked."
-      );
-    }
-    return real;
   }
 
   /**
@@ -905,14 +855,6 @@ function sameLink(a: DevLinkRecord, b: DevLinkRecord): boolean {
 /** Whether anything is at `target`, links included (dangling ones too). */
 async function exists(target: string): Promise<boolean> {
   return lstat(target).then(
-    () => true,
-    () => false
-  );
-}
-
-/** Whether a directory can be listed. */
-async function readable(dir: string): Promise<boolean> {
-  return readdir(dir).then(
     () => true,
     () => false
   );

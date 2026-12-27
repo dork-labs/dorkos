@@ -78,6 +78,29 @@ export function conformanceMountMoveSamples(
     'rooms.list_canvas': { roomId },
     'rooms.read_canvas_document': { roomId, documentId: 'a-conformance-document' },
     'rooms.read_canvas_diff': { roomId, documentId: 'a-conformance-document' },
+    // The person's marketplace writes: below the mount, with no bar's pass, each refuses.
+    'marketplace.add_source': {
+      name: 'conformance-source',
+      source: 'https://northwind.example.test/packages',
+    },
+    'marketplace.remove_source': { name: 'conformance-source' },
+    'marketplace.decide_held_back': {
+      name: 'conformance-package',
+      decision: 'refuse',
+      effects: {
+        hooks: [],
+        schedules: [],
+        mcpServers: [],
+        lspServers: [],
+        monitors: [],
+        executables: [],
+        skillTools: [],
+        skillCommands: [],
+      },
+      bindsTo: 'sha256:conformance',
+    },
+    'marketplace.keep_files': { name: 'conformance-package', keepKey: 'sha256:conformance' },
+    'marketplace.delete_dev_link': { name: 'conformance-package', scope: 'global' },
     // Which Claude accounts work in which projects (DOR-4978).
     'runtimes.set_project_accounts': { project: '/made-up/conformance-project', allow: null },
     'runtimes.set_account_only_projects': { id: 'conformance-account', projects: null },
@@ -146,6 +169,14 @@ export function conformanceMountMoveSamples(
     'relay.test_connection': { type: 'webhook', config: {} },
     'relay.add_connection': { type: 'webhook', id: 'conformance-connection', config: {} },
     'relay.save_connection': { id: 'conformance-connection', config: {} },
+    // No dev link service here, so the preview answers its own unavailable refusal.
+    'marketplace.create_dev_link_preview': { path: '/made-up/conformance-folder', scope: 'global' },
+    // Nothing is installed in the sandbox, so the check answers its own not-installed refusal.
+    'marketplace.create_update_check': { name: 'nonexistent-conformance-pkg' },
+    // A person's instructions view and agent-file writes: behind their bar, so each refuses.
+    'instructions.view_agent': { agentId: 'conformance-agent' },
+    'harness.create_sync': { projectPath: '/conformance-no-such-project' },
+    'harness.move_skill': { projectPath: '/conformance-no-such-project', name: 'made-up' },
     // One mailbox and one chat route (DOR-4978): none exists here.
     'relay.read_mailbox': { subject: 'conformance.mailbox' },
     'relay.remove_mailbox': { subject: 'conformance.mailbox' },

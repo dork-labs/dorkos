@@ -11,6 +11,8 @@ import type { SessionBirthWriteContext } from '../../../core/runtime-seam/sessio
 import { MessageQueueStore } from '../../../session/message-queue-store.js';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { ChatMessageStore, type NewChatMessage } from '../chat-message-store.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 let db: Db;
 let store: ChatMessageStore;

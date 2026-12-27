@@ -4,6 +4,8 @@ import { RuntimeRegistry } from '../../../core/runtime-registry.js';
 import { protocolFixture } from '../../../../../../../packages/doe/src/__tests__/protocol-fixture.js';
 import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
 import { makeRuntime, drain, collect, model, projectDir } from './runtime-fixture.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 /** Whether credits are chosen, and every agent the payer rule was asked about. */
 const credits = vi.hoisted(() => ({

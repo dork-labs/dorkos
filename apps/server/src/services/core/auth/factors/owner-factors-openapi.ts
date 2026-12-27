@@ -1,5 +1,5 @@
 /**
- * OpenAPI entries for the owner's sign-in checks (DOR-3647, `routes/owner-factors.ts`),
+ * OpenAPI entries for changing the owner's sign-in checks (DOR-3647, `routes/owner-factors.ts`),
  * and for signing in with a passkey (`http/sign-in/owner-passkey-sign-in.ts`).
  *
  * @module services/core/auth/factors/owner-factors-openapi
@@ -16,11 +16,6 @@ const json = (schema: z.ZodType, description: string) => ({
   description,
   content: { 'application/json': { schema } },
 });
-
-const OWNER_ONLY = problemResponse(
-  'Not the owner, in the app, at the computer DorkOS runs on or signed in over https ' +
-    '(`operator_only`), or not signed in as the owner (`owner_only`)'
-);
 
 /** A change, refused anywhere but the computer DorkOS runs on. */
 const AT_THIS_COMPUTER = problemResponse(
@@ -46,16 +41,6 @@ const PASSKEY_REFUSED = problemResponse('The passkey check did not pass (`passke
 const NOT_SIGNED_OUT = problemResponse(
   'Other devices could not be signed out, so nothing was added (`internal_error`)'
 );
-
-const FactorSchema = z.object({
-  id: z.string(),
-  kind: z.enum(['totp', 'passkey']),
-  label: z.string(),
-  host: z.string().optional(),
-  addedAt: z.string(),
-  lastUsedAt: z.string().optional(),
-  worksFromAway: z.boolean(),
-});
 
 /**
  * What `POST /api/owner-factors/authenticators` takes: the setup
@@ -84,23 +69,6 @@ const LabelBody = {
  * @param registry - The server's OpenAPI registry.
  */
 export function registerOwnerFactorsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/owner-factors',
-    tags: TAGS,
-    summary: 'Your sign-in checks',
-    description:
-      'The passkeys and authenticator apps that prove a sign-in from another device. ' +
-      'Never a secret or a key.',
-    responses: {
-      200: json(
-        z.object({ factors: z.array(FactorSchema), everHadAway: z.boolean() }),
-        'The sign-in checks, each saying whether it works from another device'
-      ),
-      403: OWNER_ONLY,
-    },
-  });
-
   registry.registerPath({
     method: 'post',
     path: '/api/owner-factors/passkeys/options',

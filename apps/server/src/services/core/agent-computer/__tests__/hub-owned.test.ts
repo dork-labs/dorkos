@@ -263,8 +263,21 @@ describe('the gates that run actions', () => {
       input,
       'connections',
     ]),
+    // A person's own settings and agent files, whose paths no agent there may call (DOR-4978).
+    ['tunnel.open_tunnel', {}, 'remote access'],
+    ['cloud.unlink_account', {}, 'DorkOS account'],
+    ['harness.create_sync', { projectPath: '/made-up' }, 'agent files'],
+    ['harness.move_skill', { projectPath: '/made-up', name: 'made-up' }, 'agent files'],
     // An agent on an agent computer leaves what its home owns alone.
     ...HOME_OWNED,
+    // The dev link preview and the one-package update check; their REST paths are refused in
+    // `agent-writes-census.test.ts`.
+    [
+      'marketplace.create_dev_link_preview',
+      { path: '/made-up/folder', scope: 'global' },
+      'packages',
+    ],
+    ['marketplace.create_update_check', { name: 'made-up-package' }, 'packages'],
   ])('refuses %s through invoke, not approvable', async (id, input, what) => {
     expect(HUB_OWNED_ACTIONS.get(id)).toBe(what);
     const registry = composeCapabilityRegistryForDocs();

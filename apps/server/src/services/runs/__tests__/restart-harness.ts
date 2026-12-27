@@ -58,6 +58,8 @@ import {
 import { RUN_LEASE_MS, type RunStore, type TurnRun } from '../run-store.js';
 import { EFFECT_LEASE_MS } from '../effects/worker.js';
 import type { BootFacts, RunRecoveryDeps } from '../recovery/run-recovery.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 /**
  * A made-up agent, and a real folder for its home: a person's turn checks its

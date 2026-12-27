@@ -24,6 +24,8 @@ import { CodexThreadMap } from '../../thread-map.js';
 import { makeAppServerHarness, PERSON_HOME } from '../app-server-harness.js';
 import type { RuntimeToolCaller } from '../../../../core/connections-lease/index.js';
 import { throughTestSeam } from '../../../../../__tests__/setup/turn-rules-wiring.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../../rooms/reseat/required-launch-store.js';
 
 interface ToolTurnFixture {
   home: string;

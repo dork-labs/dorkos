@@ -10,6 +10,8 @@ import { sessionMetadata } from '@dorkos/db';
 import { RuntimeRegistry } from '../../runtime-registry.js';
 import { applyConfiguredDefaultRuntime } from '../../runtime-seam/runtime-defaults.js';
 import { createMockRuntime } from './runtime-registry.fixtures.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const REMOTE = 'remote:01KJXYKJYW4N8QGQ5W4GB6YH05:claude-code';
 const CHAT = '3f1c2b7a-8d4e-4f6a-9b0c-1d2e3f4a5b6c';

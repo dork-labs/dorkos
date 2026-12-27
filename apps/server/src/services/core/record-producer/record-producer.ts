@@ -129,6 +129,11 @@ export function setLiveRunRead(read: LiveRunRead | undefined): void {
   liveRunRead = read;
 }
 
+/** Whether a record about a chat can be put on its run. */
+export function liveRunReadReady(): boolean {
+  return liveRunRead !== undefined;
+}
+
 /**
  * Declare a producer of records about a chat's live run (spec
  * `space-computer-contract` §5.7, step W14), and get the function it reports
@@ -335,6 +340,11 @@ let carryRunless: ((from: string, to: string) => void) | undefined;
  */
 export function setRunlessRenameWriter(next: typeof carryRunless): void {
   carryRunless = next;
+}
+
+/** Whether a rename with no known run has somewhere to go. */
+export function runlessRenameWriterReady(): boolean {
+  return carryRunless !== undefined;
 }
 
 /**

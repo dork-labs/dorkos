@@ -145,6 +145,41 @@ export function createSpaceDouble(agent: DoubleAgent): SpaceDouble {
       takes: () => true,
     },
     pauses: () => [],
+    // The home knows no chat of this computer's: every answer is the strict one.
+    spaceTurns: {
+      lastTurnLevel: () => undefined,
+      chatRunsAtFull: () => false,
+      noteTurnWords: nothing,
+      ownersCleanSend: { note: nothing, forget: nothing },
+      ceilingForCarryOn: () => ({ permissionCeiling: 'runtime-default' }),
+      ceilingForAutomaticMove: (_chat, asked) => asked ?? 'runtime-default',
+      carryAccountMoveMarks: () => nothing,
+      compactionBlocked: async () => true,
+      executionDefaults: async () => ({}),
+      inheritsLevel: async () => false,
+      markOutsideText: nothing,
+    },
+    // No room, no saved draft, one agent: what a chat's birth and a rekey read.
+    turnStartHooks: {
+      spinOffObserver: () => undefined,
+      carriedStarter: () => null,
+      requiredLaunches: {
+        open: () => ({ forSession: () => null, hasOwnedAttempt: () => false }),
+        forSessionIn: () => null,
+        rekeyIn: nothing,
+        roomHoldsSessionIn: () => false,
+      },
+      chatBirthSources: {
+        agent: () => undefined,
+        sessionHasRoomSeat: () => false,
+        roomSeat: () => undefined,
+        author: () => undefined,
+        chatReceipt: () => undefined,
+        draftSource: () => undefined,
+        recordDraftSource: () => 0,
+        retireDraftSource: () => 0,
+      },
+    },
   };
   return {
     ports,

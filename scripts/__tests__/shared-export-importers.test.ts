@@ -43,6 +43,8 @@ const TYPE_ONLY_KEYS: Record<string, string> = {
 const SERVER_ONLY_KEYS: Record<string, string> = {
   'package-runtime-state':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer hashes a package's files and the space decides what a package may ship, by the same paths and refusals. Both sides live in the server today.",
+  'account-projects':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer's account rules ask which project a folder is in, and the space hands in its project list. Both sides live in the server today.",
   'file-digest':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer's package hash and the space's installed-tree scan take one per-file digest. Both sides live in the server today.",
   'path-refusal':

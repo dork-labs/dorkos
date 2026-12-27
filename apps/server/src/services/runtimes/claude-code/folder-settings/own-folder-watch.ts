@@ -67,6 +67,11 @@ export function setOwnFolderWriter(
   writeLine = next;
 }
 
+/** Whether the home's Activity writer was handed in. */
+export function ownFolderWriterReady(): boolean {
+  return writeLine !== undefined;
+}
+
 /** What a line says it did, and DorkOS's own sentence unless the agent's turn did it. */
 function wordsFor(
   found: LookFinding,

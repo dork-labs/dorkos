@@ -155,7 +155,7 @@ function knownProblem(err: unknown): Problem | null {
  *
  * @returns The problem document.
  */
-export function unsupportedSourceProblem(): Problem {
+function unsupportedSourceProblem(): Problem {
   return problemBody('invalid_request', {
     detail: "DorkOS can't fetch from that address. Use an https:// or file:// address.",
   });
