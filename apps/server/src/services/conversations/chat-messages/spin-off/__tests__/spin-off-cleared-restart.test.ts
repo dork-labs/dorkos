@@ -45,6 +45,8 @@ import {
   tearDown,
   turn,
 } from './spin-off-clearing.fixture.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../../rooms/reseat/required-launch-store.js';
 
 wireTestMarks(ANA.agentPath);
 let dir: string;

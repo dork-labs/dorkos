@@ -113,9 +113,9 @@ const BASELINE: Record<string, number> = {
   'server/services/session/fleet/limit-state.ts': 5,
   'server/services/session/launch/launch-session.ts': 8,
   'server/services/session/launch/protected-launch.ts': 1,
-  'server/services/session/local-browser/outside-turn.ts': 3,
   // A drain join never starts from a direct send's row, nor takes one in (DOR-5319, §18.1 item 7).
   'server/services/session/message-dispatcher/join-chat-rows.ts': 2,
+  'server/startup/steps/permissions/local-browser-outside-turn.ts': 3,
   'server/services/session/origin/turn-origin.ts': 45, // + wordsFromOrigin, Security 12-23/24
   'server/services/session/package-commands/package-command-turn.ts': 1,
   'server/services/session/turn-port/chat-box-launch.ts': 2,

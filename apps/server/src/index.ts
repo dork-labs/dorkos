@@ -180,7 +180,7 @@ async function start() {
   // Nothing removes them until that capture is done.
   const standingGrantLicence = readStandingGrantLicence(dorkHome);
   openSettings(dorkHome, { onBadSettings: 'exit' });
-  space.wireSpacePorts();
+  space.wireSpacePorts(dorkHome);
   space.wireClaudeAccountApplier(computer.onClaudeAccountChanged);
   const upToDatabase = {
     ...upToDataDirectory,
@@ -484,7 +484,7 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
   refs.stopApprovalExpirySweep = undefined;
   refs.stopConnectorFreshness?.();
   refs.stopConnectorFreshness = undefined;
-  space.stopAgentMessages(computer.stopRuns);
+  space.stopAgentMessages();
   // Kill any live PTYs so shutdown never leaves an orphaned shell.
   refs.terminalManager?.destroyAll();
   // A Mac home's pipes close with the main listener: every listener and connection (W6).
@@ -603,7 +603,7 @@ start().catch(async (err) => {
     );
   }
   bootProgress.stop(err);
-  space.stopAgentMessages(computer.stopRuns);
+  space.stopAgentMessages();
   // A later startup failure must not leave the owned offline listener running.
   await testComposioFixture?.close();
   testComposioFixture = undefined;

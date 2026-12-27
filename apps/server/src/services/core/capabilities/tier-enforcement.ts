@@ -67,10 +67,10 @@
  *
  * Revocation means "this agent no longer acts as itself". Every permission area
  * resolves Blocked for a turned-off identity (`permission-enforcement.ts`), and a
- * REVOKED one is also refused every `act` and `destructive` action that has no
- * area, not approvable: it keeps reading, which every caller may, and nothing
- * more. An expired token keeps the tier behaviour of an action with no area, as
- * it did before (it is a session that ran long, not an off switch).
+ * REVOKED one is also refused every `act` and `destructive` action, not
+ * approvable: it keeps reading, which every caller may, and nothing more. An
+ * expired token keeps the tier behaviour of an action with no area (it is a
+ * session that ran long, not an off switch).
 
  * ## Permissions decide whether a call asks (spec `agent-permissions` D6)
  *
@@ -112,6 +112,7 @@ import type {
   ApprovalSubject,
 } from '@dorkos/shared/approval-schemas';
 import type { PermissionAreaId, PermissionSource } from '@dorkos/shared/permissions';
+import type { TierDeniedPayload, TierDeniedReason } from '@dorkos/shared/tools-port';
 
 import { isTrustedCaller } from './trusted-caller.js';
 import { nobodyToAskMessage, turnHasNobodyToAsk } from '../turn-power/full-autonomy.js';
@@ -343,58 +344,6 @@ export function isFreshApprovalAsk(payload: ApprovalRequiredPayload): boolean {
  * person will decide, and exactly how to retry.
  */
 export type { ApprovalRequiredPayload } from './approval-required-payload.js';
-
-/**
- * Why a call was refused outright rather than queued for approval.
- *
- * - `operator_denied` — a person said no to this exact action.
- * - `enforcement_unavailable` — the gate was never wired to an approval service,
- *   so there is nobody to ask. Refused rather than allowed (see the module TSDoc).
- * - `input_not_bindable` — the input cannot be canonicalized without losing
- *   information, so no approval could honestly cover it. Refused, because an
- *   approval bound to a hash that ignores part of the action is worse than none.
- * - `permission_blocked` — the action's permission area (or the action itself)
- *   resolved to Blocked for this caller (spec `agent-permissions` D3). Not a tier
- *   answer; it shares this union so every surface that already renders a refusal
- *   renders this one too, with no second shape to teach anybody.
- * - `request_pending` — the agent asked past Blocked with `request_permission`
- *   while an earlier request in the same area is still waiting on a person
- *   (spec `agent-permissions` D8). No second card.
- * - `recently_denied` — a person denied this agent this action in the last day.
- * - `request_limit` — the agent made five blocked requests in the last hour.
- */
-export type TierDeniedReason =
-  | 'operator_denied'
-  | 'enforcement_unavailable'
-  | 'input_not_bindable'
-  | 'permission_blocked'
-  | 'request_pending'
-  | 'recently_denied'
-  | 'request_limit';
-
-/** The result a refused caller receives instead of the capability's output. */
-export interface TierDeniedPayload {
-  /** Discriminator. Always `denied`. */
-  status: 'denied';
-  /** The capability that did NOT run. */
-  capabilityId: string;
-  /** Its human-facing title. */
-  capabilityTitle: string;
-  /** Its permission tier, from the registry. */
-  tier: CapabilityTier;
-  /** Why it was refused. */
-  reason: TierDeniedReason;
-  /**
-   * Whether asking a person could ever change this answer. `false` for a refusal
-   * nobody can approve past, so an agent does not loop on a request that can
-   * never be granted.
-   */
-  approvable: boolean;
-  /** One plain sentence a model can act on. */
-  message: string;
-  /** The approval a person denied, when that is why this was refused. */
-  approvalId?: string;
-}
 
 /**
  * Proof that a person already said yes to this exact call, threaded onto the
@@ -764,11 +713,10 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
   // card like anything else it asked for.
   if (tier === 'observe' && !blockedAsk) return { outcome: 'allowed' };
 
-  // A revoked identity reaches nothing above reading. Its permission areas are
-  // already Blocked (the permission resolved above says so); this covers the
-  // actions with no area, which no permission governs. Not approvable: a person
-  // gives the agent its access back, nobody approves past a revocation.
-  if (permission === null && identity?.inactive === 'revoked') {
+  // A revoked identity reaches nothing above reading, whatever the permission
+  // says. Not approvable: a person gives the agent its access back, nobody
+  // approves past a revocation.
+  if (identity?.inactive === 'revoked') {
     const payload = denied(action, 'permission_blocked', REVOKED_ACCESS_MESSAGE, {
       approvable: false,
     });

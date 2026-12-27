@@ -30,6 +30,7 @@ import { authorizeStreamUpgrade, upgradeCaller } from '../../streams/stream-upgr
 import { wirePersonGate } from '../../../../startup/person-gate.js';
 import { ownerOnlyAudience, readCallerPrincipal } from '../../../../lib/caller-principal.js';
 import { logger } from '../../../../lib/logger.js';
+import { LOWEST_LEVEL } from '../../../../lib/program-reach/program-reach.js';
 import { presentsProgramCredential } from '../../../../lib/http/program-credential.js';
 import { isPersonTurn, requireOperatorCookieUnderLogin } from '../../../../lib/caller-authority.js';
 import { composedListener } from '../../../../http/__tests__/composed-listener.js';
@@ -168,7 +169,12 @@ describe.each(POSTURES)('a presented key, %s', (posture) => {
       const decision = await gate({ authorization: `${scheme} ${keys.good}` });
       expect(decision).toEqual({
         allowed: true,
-        user: { userId: ownerId, credential: 'api-key', credentialId: keyIds.good },
+        user: {
+          userId: ownerId,
+          credential: 'api-key',
+          credentialId: keyIds.good,
+          levelThen: LOWEST_LEVEL,
+        },
       });
     }
   );

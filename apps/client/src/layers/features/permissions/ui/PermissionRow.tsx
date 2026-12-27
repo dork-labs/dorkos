@@ -35,7 +35,9 @@ export interface PermissionRowProps extends RowDisclosure {
   onReset?: () => void;
   /** The Reset link's words, when "Reset" alone doesn't say what comes back. */
   resetLabel?: string;
-  /** Disable the controls while a write is in flight. */
+  /**
+   * A write is in flight: the switch is busy and the Reset link is off.
+   */
   disabled?: boolean;
   /** The "agents differ" chip. */
   chip?: ReactNode;
@@ -90,8 +92,8 @@ export function PermissionRow({
         <PermissionStateSwitch
           value={value}
           onChange={onChange}
+          busy={disabled}
           floor={floor}
-          disabled={disabled}
           aria-label={label}
         />
       }

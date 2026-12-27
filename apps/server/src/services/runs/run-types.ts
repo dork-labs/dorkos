@@ -22,7 +22,7 @@ import type { InterruptReceipt, SessionLaunchWarning } from '@dorkos/shared/sche
 export interface RunStopRequest {
   /** When it was asked, ISO 8601. */
   at: string;
-  /** Who asked, as a `dork:` reference, when the asker is known. */
+  /** Who asked, when known: a `dork:` reference, or a peer's caller key (`peer:<credential>`). */
   by?: string;
   /** Which door asked: the Stop button or a pause. */
   via: 'stop' | 'pause';

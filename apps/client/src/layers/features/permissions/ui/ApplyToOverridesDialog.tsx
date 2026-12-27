@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { PermissionState } from '@dorkos/shared/permissions';
 import {
   Button,
@@ -71,6 +71,12 @@ export function ApplyToOverridesDialog({
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const nextLabel = next in STATE_LABEL ? STATE_LABEL[next as PermissionState] : next;
   const count = agents.length;
+  // No trigger opens this dialog, so it has nowhere to send focus back to. Note what had it,
+  // before the dialog takes it.
+  const opener = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (open) opener.current = document.activeElement as HTMLElement | null;
+  }, [open]);
 
   const toggle = (agentId: string, on: boolean) => {
     const copy = new Set(selected);
@@ -89,7 +95,13 @@ export function ApplyToOverridesDialog({
         }
       }}
     >
-      <ResponsiveDialogContent className="!min-h-0 sm:max-w-md">
+      <ResponsiveDialogContent
+        className="!min-h-0 sm:max-w-md"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          opener.current?.focus();
+        }}
+      >
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>
             {title ?? `Set ${subject} to ${nextLabel} for everyone?`}

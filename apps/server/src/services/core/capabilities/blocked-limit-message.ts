@@ -6,7 +6,7 @@
  */
 import { getPermissionArea, type PermissionAreaId } from '@dorkos/shared/permissions';
 import type { BlockedRequestLimit } from '../approvals/index.js';
-import type { TierDeniedReason } from './tier-enforcement.js';
+import type { TierDeniedReason } from '@dorkos/shared/tools-port';
 
 /** The refusal reason each rate limit maps to. */
 export const BLOCKED_LIMIT_REASON: Record<BlockedRequestLimit['limit'], TierDeniedReason> = {

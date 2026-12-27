@@ -19,16 +19,17 @@ import type {
   SessionSettings,
   SessionListWarning,
   MessageDisposition,
-  QueuedWaitingOn,
 } from './types.js';
 import type { AdditionalContext, ContextKind } from './additional-context.js';
 import type { SessionSnapshot, SessionEvent, SessionListEvent } from './session-stream.js';
 import type { RuntimeCommandIntentId } from './command-intents.js';
 import type { InterruptReceipt } from './types.js';
 import type { ProcessCapacity } from './running-chats.js';
+import type { DispatchHoldHandshake } from './dispatch-hold.js';
 import type { SessionFolders } from './session-folders.js';
 import type { PackageCommandAttachment, PackageCommandRetryInput } from './schemas.js';
 
+export type { DispatchHoldHandshake } from './dispatch-hold.js';
 export type { LaunchFolders } from './session-folders.js';
 
 /**
@@ -1433,23 +1434,6 @@ export interface MessageOpts extends SessionSettings {
    * ignores it.
    */
   dispatchHold?: DispatchHoldHandshake;
-}
-
-/**
- * The two answers a runtime gives {@link MessageOpts.dispatchHold}.
- */
-export interface DispatchHoldHandshake {
-  /** The turn may start: nothing running would be ended by it. */
-  proceed(): void;
-  /**
-   * Starting the turn now would end background work: keep the message queued.
-   *
-   * @param waitingOn - What it waits on, for the person to see
-   * @returns False when the caller has stopped waiting for an answer and the
-   *   turn is already under way; the runtime must then go on with the turn
-   *   (or yield an error), never end its stream silently
-   */
-  hold(waitingOn: QueuedWaitingOn): boolean;
 }
 
 /**

@@ -23,7 +23,7 @@
  */
 import type { ExtensionRecord } from '@dorkos/extension-api';
 import { hashApprovalInput } from '../services/core/approvals/approval-input-hash.js';
-import { requestCodeForHash } from '../services/core/request-code/request-code.js';
+import { requestCodeForHash } from '@dorkos/shared/approval-text';
 import { holdExtensionPowerChange } from './extension-decision-step-up.js';
 import type { RequestFacts } from '../http/request-facts.js';
 import type { Context, Hono } from 'hono';

@@ -131,6 +131,8 @@ Through `/mcp`, a personal API key changes only what its level allows:
 | Act           | They run. You're asked first for risky ones and for an agent's instructions |
 | Full autonomy | They run, within your permission settings                                   |
 
+The same levels hold when a script calls one of these actions with `dorkos call` or at its own web address, such as `POST /api/agents/{agentId}/pause`.
+
 A key can't change rooms at any level. An agent that connects with its own DorkOS token runs at its own level instead.
 
 The table below gives examples, not a complete inventory. Read-only resources also let clients browse sessions, agents, skills, and the capability catalog.

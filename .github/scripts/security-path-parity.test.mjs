@@ -433,6 +433,11 @@ for (const [match, miss, deep] of [
   [`${S}/core/safe-defaults/default-verdicts.ts`, `${S}/safe-defaults/default-verdicts.ts`, true],
   [`${S}/core/remote/command-dispatcher.ts`, `${S}/core/remote-notes/command-dispatcher.ts`, true],
   [`${S}/terminal/terminal-manager.ts`, `${S}/terminals/terminal-manager.ts`, true],
+  [
+    `${S}/core/config/protected/protected-state.ts`,
+    `${S}/core/configs/protected/protected-state.ts`,
+    true,
+  ],
   [`${S}/core/config/backups.ts`, `${S}/core/configs/backups.ts`, true],
   [`${S}/core/secret-file-scan/scan-folder.ts`, `${S}/core/secret-file-scans/scan-folder.ts`, true],
   [`${S}/core/hub-relay/link-codes.ts`, `${S}/core/hub-relays/link-codes.ts`, false],

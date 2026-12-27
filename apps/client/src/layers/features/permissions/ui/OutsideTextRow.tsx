@@ -7,7 +7,14 @@ import {
   useSetOutsideText,
   type PermissionScope,
 } from '@/layers/entities/permissions';
-import { Button, SegmentedControl, SegmentedControlItem } from '@/layers/shared/ui';
+import {
+  Button,
+  SegmentedControl,
+  SegmentedControlItem,
+  Skeleton,
+  TOUCH_TARGET_MIN_H,
+} from '@/layers/shared/ui';
+import { cn } from '@/layers/shared/lib';
 import { PermissionWhy } from './PermissionWhy';
 import {
   NOT_OWNER_MADE_INHERITED,
@@ -24,11 +31,12 @@ import { reportPermissionFailure } from '../lib/report-failure';
 /** The three-stop control, and what the chosen stop does under it. */
 function StopControl({
   value,
-  disabled,
+  saving,
   onPick,
 }: {
   value: OutsideTextStop;
-  disabled: boolean;
+  /** A save is running: picks are ignored, but the control stays on, so focus stays put. */
+  saving: boolean;
   onPick: (stop: OutsideTextStop) => void;
 }) {
   return (
@@ -36,13 +44,18 @@ function StopControl({
       aria-label={OUTSIDE_TEXT_LABEL}
       className="w-full @lg:w-auto"
       value={value}
-      disabled={disabled}
+      aria-busy={saving}
       onValueChange={(next) => {
-        if (next && next !== value) onPick(next as OutsideTextStop);
+        if (next && next !== value && !saving) onPick(next as OutsideTextStop);
       }}
     >
       {OUTSIDE_TEXT_STOPS.map((stop) => (
-        <SegmentedControlItem key={stop} value={stop} aria-label={OUTSIDE_TEXT_STOP_LABEL[stop]}>
+        <SegmentedControlItem
+          key={stop}
+          value={stop}
+          aria-label={OUTSIDE_TEXT_STOP_LABEL[stop]}
+          className={cn(TOUCH_TARGET_MIN_H, 'md:@sm:min-h-0')}
+        >
           <span className="truncate">{OUTSIDE_TEXT_STOP_LABEL[stop]}</span>
         </SegmentedControlItem>
       ))}
@@ -57,10 +70,10 @@ function StrangerTurnsRow() {
       <div className="flex flex-col gap-1 py-3 @lg:flex-row @lg:items-start @lg:justify-between @lg:gap-6">
         <div className="min-w-0 space-y-1">
           <span className="text-sm font-medium">{STRANGER_TURNS_LABEL}</span>
-          <p className="text-muted-foreground text-xs">{STRANGER_TURNS_NOTE}</p>
+          <p className="text-muted-foreground text-sm">{STRANGER_TURNS_NOTE}</p>
         </div>
         <span className="text-muted-foreground flex shrink-0 items-center gap-1.5 text-sm">
-          <Lock className="size-(--size-icon-xs)" aria-hidden />
+          <Lock className="size-(--size-icon-sm)" aria-hidden />
           {OUTSIDE_TEXT_STOP_LABEL.ask}
         </span>
       </div>
@@ -109,7 +122,7 @@ function OutsideTextLayout({
           ) : null}
         </div>
         <div className="flex shrink-0 flex-col gap-2 @lg:items-end">
-          <StopControl value={value} disabled={disabled} onPick={onPick} />
+          <StopControl value={value} saving={disabled} onPick={onPick} />
           {own && onReset ? (
             <Button
               variant="ghost"
@@ -118,7 +131,7 @@ function OutsideTextLayout({
               onClick={onReset}
               disabled={disabled}
             >
-              <RotateCcw className="size-(--size-icon-xs)" aria-hidden />
+              <RotateCcw className="size-(--size-icon-sm)" aria-hidden />
               Reset to default
             </Button>
           ) : null}
@@ -130,13 +143,38 @@ function OutsideTextLayout({
 }
 
 /**
+ * What shows in place of the setting while there is no answer: a placeholder, or why it isn't
+ * here and a way to ask again. The setting never just goes missing.
+ */
+function OutsideTextMissing({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+  if (!failed) {
+    return (
+      <div role="status" aria-label="Loading Outside text" data-testid="outside-text-loading">
+        <Skeleton className="h-20 w-full" />
+      </div>
+    );
+  }
+  return (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-2 py-3">
+      <div className="space-y-1">
+        <p className="text-sm font-medium">{OUTSIDE_TEXT_LABEL}</p>
+        <p className="text-muted-foreground text-sm">Couldn’t load this setting.</p>
+      </div>
+      <Button variant="secondary" size="sm" className="max-sm:h-11" onClick={onRetry}>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
+/**
  * Outside text for everyone (spec `fewer-asks` §7.1), with the fixed row for messages from
  * outside the team under it. Sits under Files & commands in Settings → Permissions.
  */
 export function DefaultOutsideTextRow() {
-  const { data } = useOutsideText();
+  const { data, isError, refetch } = useOutsideText();
   const write = useSetOutsideText({ kind: 'default' });
-  if (!data) return null;
+  if (!data) return <OutsideTextMissing failed={isError} onRetry={() => void refetch()} />;
   const differ = data.agentsSetDifferently;
   return (
     <div>
@@ -169,10 +207,10 @@ export interface AgentOutsideTextRowProps {
  * @param props - See {@link AgentOutsideTextRowProps}.
  */
 export function AgentOutsideTextRow({ agentId }: AgentOutsideTextRowProps) {
-  const { data } = useAgentOutsideText(agentId);
+  const { data, isError, refetch } = useAgentOutsideText(agentId);
   const scope: PermissionScope = { kind: 'agent', agentId };
   const write = useSetOutsideText(scope);
-  if (!data) return null;
+  if (!data) return <OutsideTextMissing failed={isError} onRetry={() => void refetch()} />;
   const own = data.own !== null;
   const save = (stop: OutsideTextStop | null) =>
     write.mutate({ stop, surface: 'agent-page' }, { onError: reportPermissionFailure });

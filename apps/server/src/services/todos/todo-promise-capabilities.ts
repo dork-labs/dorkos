@@ -227,7 +227,7 @@ export const todoPromisesDomain: CapabilityDomain = {
   capabilities: [
     defineCapability({
       id: 'todo_promises.add',
-      title: 'Add a to-do',
+      title: 'Record a promise',
       description:
         'Record something you promised, once you have promised it, so it never lives only in a ' +
         'chat. Everyone on the team can read your list. `what` is the promise in one plain line ' +
@@ -288,7 +288,7 @@ export const todoPromisesDomain: CapabilityDomain = {
           marksHold(marks) &&
           !markedTurnRunsAtFull({
             actionId: 'todo_promises.add',
-            title: 'Make a promise',
+            title: 'Record a promise',
             ...(context.identity ? { agentPath: context.identity.agentPath } : {}),
             ...(context.identity?.displayName ? { agentName: context.identity.displayName } : {}),
             ...(context.sessionId ? { sessionId: context.sessionId } : {}),
@@ -326,7 +326,7 @@ export const todoPromisesDomain: CapabilityDomain = {
     }),
     defineCapability({
       id: 'todo_promises.update',
-      title: 'Change a to-do',
+      title: 'Change a promise',
       description:
         'Change one of your promises. `state: "kept"` when you have done it, with `delivered` ' +
         'linking what you delivered when there is one; a person you promised is asked to ' +
@@ -413,7 +413,7 @@ export const todoPromisesDomain: CapabilityDomain = {
     }),
     defineCapability({
       id: 'todo_promises.list',
-      title: 'Read to-dos',
+      title: 'Read promises',
       description:
         "Read what agents have promised: yours, or any agent's. Open promises only by default, " +
         'soonest due first; `overdue` marks one past its date. `state: "all"` adds closed ones, ' +

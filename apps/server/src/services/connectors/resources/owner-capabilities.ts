@@ -44,7 +44,7 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../../core/capabilities/registry.js';
 import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
-import { logError, logger } from '../../../lib/logger.js';
+import { logger } from '../../../lib/logger.js';
 import {
   ConnectorAuthenticationFlowError,
   type ConnectorAuthenticationFlowService,
@@ -69,6 +69,7 @@ import { ConnectorSubscriptionError } from '../events/subscription-store.js';
 import type { ConnectionEventDoorDeps } from '../events/owner-event-capabilities.js';
 import { ConnectorManagementReviewError } from '../management-review-service.js';
 import { ConnectorReconciliationError } from '../reconciliation/reconciliation-error.js';
+import { logUnknownFailure, throwUnknownFailure } from '../unknown-failure.js';
 
 /** What the owner's connection doors read: the services the hand routes hold. */
 export interface ConnectionOwnerDeps extends ConnectionManagementDeps {
@@ -213,14 +214,17 @@ export function knownConnectionRefusal(
 
 /**
  * A service refusal as a tool refusal with the hand routes' code and sentence.
- * Only the code is logged; anything unknown is logged and answered as a
- * generic failure, as the hand routes did. A schema error is thrown on, so
- * the mount answers it as the hand routes did (`invalid_request`).
+ * Only the code is logged; anything unknown is answered as a generic failure,
+ * as the hand routes did, and logs only the door and the error's class: a
+ * connected service's error can hold other people's words, its `code` included.
+ * A schema error is thrown on, so the mount answers it as the hand routes did
+ * (`invalid_request`).
  *
  * @param deps - The registry's deps, for the managed-cloud reader.
+ * @param id - The door's capability id, for the log.
  * @param error - What the service threw.
  */
-export function connectionRefusal(deps: CapabilityDeps, error: unknown): never {
+export function connectionRefusal(deps: CapabilityDeps, id: string, error: unknown): never {
   if (error instanceof z.ZodError) throw error;
   if (error instanceof ConnectorLifecycleError) {
     logger.info('[connectors] a request was refused', { code: error.code });
@@ -234,7 +238,7 @@ export function connectionRefusal(deps: CapabilityDeps, error: unknown): never {
     [ConnectorAuthenticationFlowError, 'SIGN_IN'],
   ]);
   if (known) throw known;
-  logger.error('[Connectors] Connection request failed', logError(error));
+  logUnknownFailure({ id }, error);
   throw new CapabilityToolError({ code: 'CONNECTION_REQUEST_FAILED', error: 'failed' });
 }
 
@@ -276,7 +280,7 @@ const disconnectImpactCapability = defineCapability({
     try {
       return connectionOwnerDepsOf(deps).query.disconnectImpact(ownerOf(context), connectionId);
     } catch (error) {
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.disconnect_impact', error);
     }
   },
 });
@@ -298,7 +302,7 @@ const renameConnectionCapability = defineCapability({
     try {
       return connectionOwnerDepsOf(deps).lifecycle.rename(ownerOf(context), connectionId, label);
     } catch (error) {
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.rename_connection', error);
     }
   },
 });
@@ -327,7 +331,7 @@ const removeConnectionCapability = defineCapability({
     try {
       connectionOwnerDepsOf(deps).lifecycle.remove(ownerOf(context), connectionId);
     } catch (error) {
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.remove_connection', error);
     }
   },
 });
@@ -351,7 +355,7 @@ const signInCapability = defineCapability({
     try {
       return await connectionOwnerDepsOf(deps).authentication.poll(ownerOf(context), flowId);
     } catch (error) {
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.get_sign_in', error);
     }
   },
 });
@@ -369,25 +373,27 @@ export const connectionOwnerDomain: CapabilityDomain = {
 };
 
 /**
- * A management refusal as the hand routes answered it; anything else is
- * thrown on, as they threw it on to the error handler. A service's own schema
- * error stays a fault (a 500), never a 400 naming its internal fields, as the
- * hand routes' error handler answered it.
+ * A management refusal as the hand routes answered it; anything else is a
+ * fault (a 500). A fault leaves here as a fixed sentence, with only the door
+ * and the error's class logged. A service's own schema error is a fault too,
+ * never a 400 naming its internal fields.
  *
  * @param deps - The registry's deps.
+ * @param id - The door's capability id, for the log.
  * @param error - What the service threw.
  */
-export function managementRefusal(deps: CapabilityDeps, error: unknown): never {
+export function managementRefusal(deps: CapabilityDeps, id: string, error: unknown): never {
   if (error instanceof z.ZodError) throw new Error('A connection service failed a schema check.');
-  throw (
-    knownConnectionRefusal(deps, error, [
-      [ConnectorAgentRequestError, 'AGENT_REQUEST'],
-      [ConnectorSubscriptionError, 'SUBSCRIPTION'],
-      [ConnectorManagementReviewError, 'REVIEW'],
-      [ConnectorGrantExclusionError, 'EXCLUSION'],
-      [ConnectorReconciliationError, 'RECONCILIATION'],
-    ]) ?? error
-  );
+  const known = knownConnectionRefusal(deps, error, [
+    [ConnectorAgentRequestError, 'AGENT_REQUEST'],
+    [ConnectorSubscriptionError, 'SUBSCRIPTION'],
+    [ConnectorManagementReviewError, 'REVIEW'],
+    [ConnectorGrantExclusionError, 'EXCLUSION'],
+    [ConnectorReconciliationError, 'RECONCILIATION'],
+  ]);
+  if (known) throw known;
+  // A refusal passes: a door reads its owner inside the same `try` (`ownerOf`).
+  throwUnknownFailure(id, error);
 }
 
 /**

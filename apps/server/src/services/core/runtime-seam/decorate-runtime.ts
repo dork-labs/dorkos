@@ -10,9 +10,6 @@ import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { recordTurnStarters } from '../../session/origin/active-turn-starter.js';
 import { traceRuntime, watchRuntimeSignin } from '../../telemetry/index.js';
 import { holdAwakeDuringTurns } from '../keep-awake/hold-during-turn.js';
-import { recordTurnLevels } from '../turn-power/turn-levels.js';
-import { boundToAgentLevel } from '../turn-power/agent-level-bound.js';
-import { meterTeammateTurns } from '../turn-power/teammate-turn-cost.js';
 import { recordToolUse } from '../../record/audit/record-tool-use.js';
 import {
   holdPausedAgents,
@@ -22,6 +19,7 @@ import { keepAwakeService } from '../keep-awake/keep-awake-service.js';
 import { reportEmptyTurns } from './report-empty-turns.js';
 import { waitForTurnTools } from './wait-for-turn-tools.js';
 import { attachTurnRules } from './attach-turn-rules.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 
 /** What the seam reads about a session from the registry that stores it. */
 export interface SessionReads {
@@ -81,6 +79,10 @@ export interface SessionReads {
  *    and records no tool use, and every turn that does run can be stopped by a
  *    pause (spec `audit-trail` PR5).
  *
+ * The level record, the agent's level and the teammate meter are the space
+ * side's (`space-turn-port.ts`), filled before any runtime registers. A runtime
+ * registered with nothing filled in refuses every turn.
+ *
  * @param runtime - The runtime being registered.
  * @param sessions - What the registry knows about each session: its stored
  *   permission mode (synchronously), and the agent recorded for it at launch.
@@ -90,14 +92,15 @@ export function decorateRuntime(runtime: AgentRuntime, sessions: SessionReads): 
   const recordedAgentOf = sessions.getSessionAgentPath
     ? (sessionId: string) => sessions.getSessionAgentPath!(sessionId)
     : undefined;
+  const space = spaceTurns();
   return holdPausedAgents(
     holdAwakeDuringTurns(
       recordToolUse(
         watchRuntimeSignin(
           traceRuntime(
-            meterTeammateTurns(
-              boundToAgentLevel(
-                recordTurnLevels(
+            space.meterTeammates(
+              space.boundToAgentLevel(
+                space.recordLevels(
                   attachTurnRules(recordTurnStarters(reportEmptyTurns(waitForTurnTools(runtime)))),
                   storedModeOf
                 ),

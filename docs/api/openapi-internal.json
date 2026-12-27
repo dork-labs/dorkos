@@ -2749,7 +2749,7 @@
           "Terminal"
         ],
         "summary": "Open a terminal in a folder",
-        "description": "Starts a shell in `cwd` and answers its `id`. Attach to it with the WebSocket at `/api/terminal/{id}/socket`. Signing out the sign-in that opened it closes it. Served only where this computer runs terminals, and never to a sign-in on your network.",
+        "description": "Starts a shell in `cwd` and answers its `id`. Attach to it with the WebSocket at `/api/terminal/{id}/socket`. Signing out the sign-in that opened it closes it. An API key needs Full autonomy to open one, and lowering its level closes the ones it opened. Served only where this computer runs terminals, and never to a sign-in on your network.",
         "requestBody": {
           "required": true,
           "content": {
@@ -2818,7 +2818,7 @@
             }
           },
           "403": {
-            "description": "`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder) or `not_from_network` (a sign-in on your network)",
+            "description": "`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder, or the API key is below Full autonomy) or `not_from_network` (a sign-in on your network)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20186,7 +20186,8 @@
                   "v",
                   "sessionId",
                   "leaseSecret"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -20388,7 +20389,8 @@
                   "v",
                   "sessionId",
                   "leaseSecret"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -20590,7 +20592,8 @@
                   "v",
                   "sessionId",
                   "leaseSecret"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -40865,7 +40868,7 @@
           "Remote-access"
         ],
         "summary": "Close managed remote access now",
-        "description": "Closes DorkOS managed remote access at once: new requests are refused, and requests already running get a short time to finish. It changes no choice and no consent, so it may be opened again later. Answers with where remote access stands. Any caller may close it: closing only narrows who can reach this computer.",
+        "description": "Closes DorkOS managed remote access at once: new requests are refused, and requests already running get a short time to finish. It changes no choice and no consent, so it may be opened again later. Answers with where remote access stands. A person or an agent may close it at any time; an API key may by its level.",
         "responses": {
           "200": {
             "description": "Close managed remote access now result",

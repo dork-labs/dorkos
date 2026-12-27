@@ -24,6 +24,7 @@ import { outsideAuditScope } from '../../record/audit/audit-context.js';
 import { logger } from '../../../lib/logger.js';
 import type { ConnectorProviderBootstrapper } from '../bootstrap.js';
 import type { ConnectorRegistry } from '../registry.js';
+import { errorClass } from '../unknown-failure.js';
 
 /** How often every way's accounts are listed while nobody is looking. */
 export const SIGN_IN_REFRESH_INTERVAL_MS = 15 * 60_000;
@@ -137,7 +138,7 @@ export class SignInRefresher {
         failures.map((failure) => {
           logger.warn('[Connectors] Could not list accounts to refresh sign-ins', {
             provider: failure.provider,
-            message: failure.message,
+            error: failure.error,
           });
           return this._ways.recheckWay(failure.providerInstanceId);
         })
@@ -145,7 +146,7 @@ export class SignInRefresher {
     } catch (err) {
       // The connection store may be unavailable after a failed migration; the
       // next refresh tries again.
-      logger.warn('[Connectors] Sign-in refresh failed', { err: String(err) });
+      logger.warn('[Connectors] Sign-in refresh failed', { error: errorClass(err) });
     }
   }
 }

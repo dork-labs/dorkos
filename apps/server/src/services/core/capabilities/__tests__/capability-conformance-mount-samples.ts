@@ -129,5 +129,9 @@ export function conformanceMountMoveSamples(
     'relay.test_connection': { type: 'webhook', config: {} },
     'relay.add_connection': { type: 'webhook', id: 'conformance-connection', config: {} },
     'relay.save_connection': { id: 'conformance-connection', config: {} },
+    // No dev link service here, so the preview answers its own unavailable refusal.
+    'marketplace.create_dev_link_preview': { path: '/made-up/conformance-folder', scope: 'global' },
+    // Nothing is installed in the sandbox, so the check answers its own not-installed refusal.
+    'marketplace.create_update_check': { name: 'nonexistent-conformance-pkg' },
   };
 }

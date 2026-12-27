@@ -95,13 +95,20 @@ import type {
 import { resolveStopMode } from '@dorkos/shared/permission-semantics';
 import { resolveFilesAndCommands } from '@dorkos/shared/permissions';
 import { configReader } from '../../core/config-port.js';
-import {
-  agentInheritsLevel,
-  readAgentExecutionDefaults,
-  type AgentExecutionDefaults,
-} from '../../core/agent-defaults/agent-execution-defaults.js';
+import type { AgentExecutionDefaults } from '@dorkos/shared/agent-execution-defaults';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 
-export { agentInheritsLevel, readAgentExecutionDefaults, type AgentExecutionDefaults };
+export type { AgentExecutionDefaults };
+
+/** An agent's saved execution defaults, as the space side reads them. */
+export function readAgentExecutionDefaults(agentHome?: string): Promise<AgentExecutionDefaults> {
+  return spaceTurns().executionDefaults(agentHome);
+}
+
+/** Whether an agent takes its level from its runtime or the global default. */
+export function agentInheritsLevel(agentHome: string): Promise<boolean> {
+  return spaceTurns().inheritsLevel(agentHome);
+}
 
 /** The `runtimes.*` config keys that actually exist in {@link UserConfig}. */
 const RUNTIMES_CONFIG_SECTIONS = ['claudeCode', 'codex', 'opencode', 'doe'] as const;

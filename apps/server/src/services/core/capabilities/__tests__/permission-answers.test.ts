@@ -267,6 +267,7 @@ const NO_ROW: Record<string, string[]> = {
   ],
   'a look at this computer that changes nothing': [
     'accounts_probe',
+    'marketplace.create_dev_link_preview',
     'workbench.check_frame_scripts',
     'workbench.check_port',
     'workspaces.read_ports',
@@ -276,6 +277,7 @@ const NO_ROW: Record<string, string[]> = {
     'marketplace.check_files',
     'marketplace.clear_cache',
     'marketplace.create_source_refresh',
+    'marketplace.create_update_check',
     'marketplace.prune_cache',
     'relay.add_mailbox',
     'runs.clear_turn_usage',

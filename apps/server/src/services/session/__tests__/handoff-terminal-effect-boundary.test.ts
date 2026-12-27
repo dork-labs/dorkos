@@ -60,6 +60,7 @@ beforeEach(async () => {
   });
   projector = await import('../session-state-projector.js');
   trigger = await import('../trigger-turn.js');
+  (await import('../../../startup/runtimes/space-turn-wiring.js')).wireSpaceTurns();
   const { captureAdmissionRecipient } =
     await import('../../rooms/handoff/outbox/admission-recipient.js');
   const { HandoffOutboxStore } = await import('../../rooms/handoff/outbox/handoff-outbox-store.js');

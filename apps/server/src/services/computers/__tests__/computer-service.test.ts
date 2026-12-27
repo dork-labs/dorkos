@@ -18,6 +18,8 @@ import { randomUUID } from 'node:crypto';
 import { ComputerService, type ComputerServiceOptions } from '../computer-service.js';
 import { ComputerStore } from '../store.js';
 import type { ComputerBackend } from '../backend/types.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 const roots: string[] = [];
 const services: ComputerService[] = [];
