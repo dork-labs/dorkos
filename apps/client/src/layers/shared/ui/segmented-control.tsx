@@ -87,7 +87,7 @@ function SegmentedControl({
           }}
           className={cn(
             'bg-muted border-border flex w-full items-stretch gap-0.5 rounded-lg border p-0.5',
-            'data-[disabled]:opacity-50',
+            'aria-busy:opacity-50 data-[disabled]:opacity-50',
             className
           )}
           {...props}

@@ -26,8 +26,15 @@ export interface PermissionStateSwitchProps {
    * `agent-permissions` D3).
    */
   floor?: boolean;
+  /** Ask never stops this one (a read), so only Block and Allow are offered. */
+  neverAsks?: boolean;
   /** Disable the whole control, e.g. while a write is in flight. */
   disabled?: boolean;
+  /**
+   * A save is running: picks are ignored and the control dims, but it stays on, so the
+   * keyboard keeps its place.
+   */
+  busy?: boolean;
   /** What the control is about, for assistive technology. */
   'aria-label': string;
   /** Extra classes for the row. */
@@ -49,16 +56,23 @@ export function PermissionStateSwitch({
   value,
   onChange,
   floor = false,
+  neverAsks = false,
   disabled = false,
+  busy = false,
   className,
   'aria-label': ariaLabel,
 }: PermissionStateSwitchProps) {
-  const states = floor ? STATES.filter((s) => s.value !== 'allowed') : STATES;
+  const states = STATES.filter(
+    (s) => !(floor && s.value === 'allowed') && !(neverAsks && s.value === 'ask')
+  );
   return (
     <SegmentedControl
       aria-label={ariaLabel}
       value={value ?? ''}
-      onValueChange={(next) => onChange(next as PermissionState)}
+      aria-busy={busy}
+      onValueChange={(next) => {
+        if (!busy) onChange(next as PermissionState);
+      }}
       disabled={disabled}
       className={cn('w-full @sm:w-auto', className)}
     >

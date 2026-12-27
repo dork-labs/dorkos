@@ -15314,6 +15314,12 @@
               true
             ]
           },
+          "readMayAsk": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
           "resolved": {
             "$ref": "#/components/schemas/ResolvedPermission"
           },

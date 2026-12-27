@@ -105,7 +105,7 @@ export function RowShell({
           <span className="min-w-0 text-sm font-medium">{label}</span>
           {floor ? (
             <Lock
-              className="text-muted-foreground size-(--size-icon-xs) shrink-0"
+              className="text-muted-foreground size-(--size-icon-sm) shrink-0"
               role="img"
               aria-label={BLOCK_OR_ASK}
             />

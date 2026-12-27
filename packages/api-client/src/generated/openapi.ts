@@ -18505,6 +18505,8 @@ export interface components {
             tier: "observe" | "act" | "destructive";
             /** @enum {boolean} */
             alwaysAsks?: true;
+            /** @enum {boolean} */
+            readMayAsk?: true;
             resolved: components["schemas"]["ResolvedPermission"];
             lastChange?: components["schemas"]["PermissionLastChange"];
             source?: {
