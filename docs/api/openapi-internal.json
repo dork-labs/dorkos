@@ -43425,7 +43425,7 @@
           "Terminal"
         ],
         "summary": "Open a terminal in a folder",
-        "description": "Starts a shell in `cwd` and answers its `id`. Attach to it with the WebSocket at `/api/terminal/{id}/socket`. Signing out the sign-in that opened it closes it. Served only where this computer runs terminals, and never to a sign-in on your network.",
+        "description": "Starts a shell in `cwd` and answers its `id`. Attach to it with the WebSocket at `/api/terminal/{id}/socket`. Signing out the sign-in that opened it closes it. An API key below Full autonomy waits for a person to approve each one, a Read only key is refused, and lowering a key’s level closes the ones it opened. Served only where this computer runs terminals, and never to a sign-in on your network.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -43513,7 +43513,7 @@
             }
           },
           "403": {
-            "description": "`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder) or `not_from_network` (a sign-in on your network).",
+            "description": "`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder, or the API key is Read only) or `not_from_network` (a sign-in on your network).",
             "content": {
               "application/problem+json": {
                 "schema": {

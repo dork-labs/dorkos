@@ -5701,7 +5701,7 @@ export interface paths {
          * Claim a chat for an agent
          * @description **Preview.** This operation may change in any release.
          *
-         *     Adds a chat route from a waiting chat to an agent, through the same one-chat-one-agent check as any new chat route. `bridge: true` also answers the chat in a channel. A `201` means the claim stands; a channel that could not be made is reported as `bridgeError`. A `permissionMode` looser than a new chat route’s default waits for the owner to confirm it’s them (`428`).
+         *     Adds a chat route from a waiting chat to an agent, through the same one-chat-one-agent check as any new chat route. `bridge: true` also answers the chat in a channel. A `201` means the claim stands; a channel that could not be made is reported as `bridgeError`. A `permissionMode` looser than a new chat route’s default waits for the owner to confirm it’s them (`428`), and is refused to an API key.
          */
         post: operations["relay.claim_chat"];
         delete?: never;
@@ -14196,7 +14196,7 @@ export interface paths {
         put?: never;
         /**
          * Open a terminal in a folder
-         * @description Starts a shell in `cwd` and answers its `id`. Attach to it with the WebSocket at `/api/terminal/{id}/socket`. Signing out the sign-in that opened it closes it. Served only where this computer runs terminals, and never to a sign-in on your network.
+         * @description Starts a shell in `cwd` and answers its `id`. Attach to it with the WebSocket at `/api/terminal/{id}/socket`. Signing out the sign-in that opened it closes it. An API key below Full autonomy waits for a person to approve each one, a Read only key is refused, and lowering a key’s level closes the ones it opened. Served only where this computer runs terminals, and never to a sign-in on your network.
          */
         post: operations["terminal.create"];
         delete?: never;
@@ -119328,7 +119328,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder) or `not_from_network` (a sign-in on your network). */
+            /** @description `outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder, or the API key is Read only) or `not_from_network` (a sign-in on your network). */
             403: {
                 headers: {
                     [name: string]: unknown;
