@@ -68,6 +68,8 @@ export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
  * - `credentialLifetime`: the same, for a sign-in or an API key, whichever opened it.
  * - `connectionEncrypted`: whether the request came over an encrypted connection, so nobody on the
  *   same network can copy what it carries. It says nothing about who sent it.
+ * - `turnLaunch`: what limits a turn this caller starts, worked out by the server, and where it may
+ *   start one: each an answer, never the request.
  */
 export const HTTP_CALLER_FACTS = [
   'clientIdAsSent',
@@ -84,6 +86,7 @@ export const HTTP_CALLER_FACTS = [
   'signInLifetime',
   'credentialLifetime',
   'connectionEncrypted',
+  'turnLaunch',
 ] as const;
 
 /** One of {@link HTTP_CALLER_FACTS}. */

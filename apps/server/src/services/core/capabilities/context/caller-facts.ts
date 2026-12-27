@@ -9,9 +9,12 @@
  *
  * @module services/core/capabilities/context/caller-facts
  */
+import type { MeshCore } from '@dorkos/mesh';
+import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+
 import type { PersonRefusal } from '../../../../lib/http/person-bar.js';
 import type { LiveConnectionKind } from '../../auth/sessions/live-holds.js';
-import type { SessionLauncher } from '../../../session/launch/launch-caller.js';
+import type { LaunchPlaceRefusal, SessionLauncher } from '../../../session/launch/launch-caller.js';
 
 /** Ask the app for the person's session, when that is all the caller is missing. */
 interface PersonSessionFact {
@@ -56,6 +59,55 @@ interface CredentialLifetimeFact {
    * @returns Untie it, for when it ends by itself. Safe to call twice.
    */
   readonly closeWith: (close: () => void, kind: LiveConnectionKind) => () => void;
+}
+
+/** What a launch carries from its caller: who chose the place, and the limits its turn runs under. */
+interface CallerLaunch {
+  readonly launcher: SessionLauncher;
+  readonly permissionCeiling?: TurnPermissionCeiling;
+  readonly carriedMarks?: { outsider: true };
+}
+
+/**
+ * What limits a turn this caller starts, each worked out on the real request by the function the
+ * hand routes call, when it is asked. A handler that starts a turn reads it here, so it never
+ * learns why: no header, key or network address is among the answers.
+ */
+interface TurnLaunchFact {
+  /**
+   * What a message into a chat hands the launch service (`httpLaunchOf`).
+   *
+   * @param sessionId - The chat, to tell whether it is a Direct chat's own.
+   */
+  readonly launchOf: (sessionId?: string) => CallerLaunch;
+  /** Why this caller may not change a waiting message, or `null` (`limitedTurnQueueRefusal`). */
+  readonly queueRefusal: () => string | null;
+  /**
+   * Why this caller may not touch this chat, or `null` (`chatPlaceRefusal`). A refusal is recorded.
+   *
+   * @param meshCore - Mesh, which lists the registered homes.
+   * @param sessionId - The chat.
+   * @param action - What a refusal is recorded as.
+   */
+  readonly placeRefusal: (
+    meshCore: Pick<MeshCore, 'listWithPaths'> | undefined,
+    sessionId: string,
+    action?: string
+  ) => Promise<LaunchPlaceRefusal | null>;
+  /** The bound a person's turn in one session carries (`personTurnBound`). */
+  readonly personTurnBound: (directChat: boolean) => 'runtime-default' | undefined;
+  /**
+   * The bound a room post's turn starts at (`roomPostBound`).
+   *
+   * @param roomKind - The room's kind, or `undefined` when it can't be read.
+   * @param callerKind - Who is posting: an agent or a person.
+   */
+  readonly roomPostBound: (
+    roomKind: string | undefined,
+    callerKind: string
+  ) => 'runtime-default' | undefined;
+  /** Whether the person themselves starts it (`isPersonTurn`). */
+  readonly byPerson: () => boolean;
 }
 
 /** The declared answers about one call's caller. See `HTTP_CALLER_FACTS` for each. */
@@ -103,4 +155,6 @@ export interface HttpCallerFacts {
    * Renaming an agent from the network asks for it (`no-plain-agent-rename`).
    */
   readonly connectionEncrypted?: boolean;
+  /** What limits a turn this caller starts, and where it may start one. */
+  readonly turnLaunch?: TurnLaunchFact;
 }

@@ -20,7 +20,7 @@ import {
 import { PERSON_APP_HEADER } from '@dorkos/shared/person-session';
 
 import type { RequestFacts } from '../http/request-facts.js';
-import { isPersonAtTheApp } from '../lib/caller-authority.js';
+import { isPersonAtTheApp, isPersonTurn } from '../lib/caller-authority.js';
 import { isPersonWithoutSession, notePersonSessionMissing } from '../lib/person-without-session.js';
 import { credentialGated, isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { registerWithCredential } from '../services/core/auth/programs/live-program-connections.js';
@@ -29,7 +29,13 @@ import type { LiveConnectionKind } from '../services/core/auth/sessions/live-hol
 import { remoteAnswerDevice } from '../services/core/auth/sessions/remote-answer-device.js';
 import type { HttpCallerFacts } from '../services/core/capabilities/context/caller-facts.js';
 import { deskGoesOnWithoutSheet } from './step-up-guard.js';
-import { sessionLauncherOf } from './session-launcher.js';
+import { personTurnBound, roomPostBound } from './room-post-bound.js';
+import {
+  chatPlaceRefusal,
+  httpLaunchOf,
+  limitedTurnQueueRefusal,
+  sessionLauncherOf,
+} from './session-launcher.js';
 import { personChatCallerOf } from './session-person-birth.js';
 
 /**
@@ -80,6 +86,20 @@ const FACTS: {
         registerWithCredential(facts.user, () => close(), kind),
     }),
   connectionEncrypted: (facts) => facts.connectionEncrypted,
+  turnLaunch: (facts) =>
+    Object.freeze({
+      launchOf: (sessionId?: string) => httpLaunchOf(facts, sessionId),
+      queueRefusal: () => limitedTurnQueueRefusal(facts),
+      placeRefusal: (
+        meshCore: Parameters<typeof chatPlaceRefusal>[1],
+        sessionId: string,
+        action?: string
+      ) => chatPlaceRefusal(facts, meshCore, sessionId, action),
+      personTurnBound: (directChat: boolean) => personTurnBound(facts, directChat),
+      roomPostBound: (roomKind: string | undefined, callerKind: string) =>
+        roomPostBound(facts, roomKind, callerKind),
+      byPerson: () => isPersonTurn(facts),
+    }),
 };
 
 /**
