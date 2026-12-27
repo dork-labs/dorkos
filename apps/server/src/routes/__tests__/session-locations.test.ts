@@ -18,7 +18,8 @@ import {
 } from '../../services/core/runtime-seam/session-location-store.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
-import { honoPath, mountedCapabilities, SKIPPABLE_MIDDLEWARE } from '../capability-http.js';
+import { honoPath, mountedCapabilities } from '../capability-http.js';
+import { SKIPPABLE_MIDDLEWARE } from '../capability-mount-skips.js';
 import { logger } from '../../lib/logger.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
