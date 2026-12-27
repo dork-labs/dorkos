@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261226-224724",
+ "file": "ci/ledger/261226-224724-stalled-checkout-retry.md",
+ "pr": 6346,
+ "merged_at": "2026-12-27T00:19:02Z",
+ "sha": "0bad8f6effff8d592df7c40920361e63328ccffe",
+ "resolved_at": "2026-12-27T02:13:38.127Z"
+}
