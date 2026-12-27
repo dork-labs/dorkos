@@ -77,6 +77,8 @@ describe('a standing Full-autonomy default, end to end', () => {
     const { runtimeRegistry } = await import('../../services/core/runtime-registry.js');
     fake = new FakeAgentRuntime();
     fake.updateSession.mockReturnValue({ updated: true });
+    // Each case has a fresh module graph: fill the turn port, as each boot does.
+    (await import('../../startup/runtimes/space-turn-wiring.js')).wireSpaceTurns();
     fake.getSession.mockResolvedValue(null);
     runtimeRegistry.register(fake);
     runtimeRegistry.setDefault('fake');

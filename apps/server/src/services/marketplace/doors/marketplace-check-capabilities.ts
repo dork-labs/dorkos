@@ -21,7 +21,6 @@ import {
   CapabilityToolError,
   defineCapability,
 } from '../../core/capabilities/capability-definition.js';
-import { BoundaryError, validateBoundary } from '../../../lib/boundary.js';
 import { logger } from '../../../lib/logger.js';
 import { DEV_LINK_PATH_MAX, DevLinkError } from '../dev-links/errors.js';
 import { scanInstallationRecords } from '../installed-scanner.js';
@@ -30,6 +29,7 @@ import {
   PackageNotInstalledForUpdateError,
   pickInstallation,
 } from '../flows/update-selection.js';
+import { confinedProject } from './marketplace-confined-project.js';
 import {
   devLinkFailure,
   marketplaceFailure,
@@ -41,24 +41,6 @@ import {
   DevLinkPreviewResponseSchema,
   UpdateCheckResultsSchema,
 } from './marketplace-door-schemas.js';
-
-/**
- * The project a check names, at the canonical path the boundary resolved, or
- * none. A folder outside the boundary is refused with the field's name.
- *
- * @param projectPath - The body's `projectPath`.
- */
-export async function confinedProject(
-  projectPath: string | undefined
-): Promise<string | undefined> {
-  if (!projectPath) return undefined;
-  try {
-    return await validateBoundary(projectPath);
-  } catch (err) {
-    if (err instanceof BoundaryError) throw marketplaceRefusal('MARKETPLACE_PROJECT_PATH_OUTSIDE');
-    throw err;
-  }
-}
 
 /** Why these checks have no permission area. */
 const CHECK_NOTE = 'a check that changes nothing; agents run the same with `dorkos` commands';

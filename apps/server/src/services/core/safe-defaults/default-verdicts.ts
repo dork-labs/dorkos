@@ -39,7 +39,7 @@
  *
  * ## Not the same question as carryover
  *
- * `protected-state.ts` asks what must SURVIVE a wipe; this asks what a default
+ * `config/protected/protected-state.ts` asks what must SURVIVE a wipe; this asks what a default
  * IS. They overlap but do not coincide: `auth.enabled` defaults `permissive`
  * and a protective value carries, while `rooms.maxTurnsPerAgentPerCascade`
  * defaults to a real bound (`safe`) and still needs one, because a person may
@@ -370,7 +370,7 @@ export const NO_RISK_DEFAULTS: readonly string[] = [
  * to the value `USER_CONFIG_DEFAULTS` really carries, so the drift guard fails
  * when a `.default(...)` flips underneath the verdict.
  *
- * Most need no carryover rule in `protected-state.ts` — a wipe lands on them for
+ * Most need no carryover rule in `config/protected/protected-state.ts` — a wipe lands on them for
  * free. **Several do have one anyway**, and the distinction matters: the
  * `rooms.*` bounds all ship at a real bound, and a person can tighten PAST
  * them. Landing back on the shipped default would still loosen

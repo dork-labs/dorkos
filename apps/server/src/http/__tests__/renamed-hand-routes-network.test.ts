@@ -35,6 +35,7 @@ import { setWorkspaceManager, type GatedWorkspaceManager } from '../../services/
 import { workspacesDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { createCloudOwnerWriteDomain } from '../../services/core/cloud/doors/cloud-owner-writes.js';
+import { createSignInLandingDomain } from '../../services/core/sign-in-landing/sign-in-landing-capabilities.js';
 import { communityMoveUploads } from '../../services/core/cloud/community-move-upload.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { env } from '../../env.js';
@@ -99,16 +100,23 @@ beforeAll(async () => {
   // Admin and Relay need running services and are not mounted: the central list
   // answers a network device on each of their renamed paths before any route.
   // The workspace path lookup is `workspaces.lookup` on the capability mount (DOR-4978), and so
-  // is handing a seat back, `cloud.release_seat`; nothing here reaches the link.
+  // is handing a seat back, `cloud.release_seat`; nothing here reaches the link. So is Try again
+  // on the sign-in page, `sign-in-landings.retry`.
   const unused = async () => ({}) as never;
   const cloudOwnerWrites = createCloudOwnerWriteDomain({
     cancelLink: unused,
     checkLink: unused,
+    unlink: unused,
     uploads: communityMoveUploads,
   });
   const app: RequestListener = frontDoorListener(
     composeFrontDoor(new MainRequestAdmission(), {
-      capabilities: composeRegistry([workspacesDomain, cloudOwnerWrites], { logger: noopLogger }),
+      capabilities: composeRegistry(
+        [workspacesDomain, cloudOwnerWrites, createSignInLandingDomain()],
+        {
+          logger: noopLogger,
+        }
+      ),
       extensions: {
         manager: { get: () => undefined } as unknown as ExtensionManager,
         dorkHome: home,

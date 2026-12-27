@@ -51,10 +51,10 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { dispatchCapability, type CapabilityDoorPorts } from './capability-dispatch.js';
 import { problem, sendProblem } from '@dorkos/http-kit';
 import { experimentOffProblem } from './capability-prechecks.js';
-import { assertHttpShape } from './capability-http-shape.js';
-import { bodyDisagreesWithPath, requestInput } from './capability-http-input.js';
 import { precheckOf } from './cloud-account-prechecks.js';
 import { SKIPPABLE_MIDDLEWARE } from './capability-mount-skips.js';
+import { assertHttpShape } from './capability-http-shape.js';
+import { bodyDisagreesWithPath, requestInput } from './capability-http-input.js';
 
 /**
  * Capabilities whose declared path a hand route still serves, each with the
@@ -65,7 +65,6 @@ import { SKIPPABLE_MIDDLEWARE } from './capability-mount-skips.js';
  * @internal Exported for testing.
  */
 export const HAND_SERVED_CAPABILITIES: Readonly<Record<string, string>> = Object.freeze({
-  'rooms.reseat': 'routes/room-reseat.ts; moves onto the mount with the rooms domain',
   'capabilities.list':
     'routes/capabilities-catalog.ts; a health-docs hand route (A1 ruling R14): its member view differs on the mount',
 });
@@ -159,7 +158,7 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
     );
   for (const capability of ordered) {
     const surface = capability.surfaces.http;
-    assertHttpShape(capability.id, surface, !!(capability.confirmFirst ?? capability.stepUpHold));
+    assertHttpShape(capability.id, surface);
     const path = surfacePath(surface);
     const key = routeKey(surface.method, path);
     const other = claimed.get(key);
@@ -209,7 +208,7 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
 
 /**
  * Refuse to start when the registry holds a capability behind the account-decision
- * bar (`http.callerBar: 'account-decision'`) and the doors were given no policy to
+ * or the connector-program bar (`http.callerBar`) and the doors were given no policy to
  * run it with (the person bar needs none: the mount runs `assessPerson` itself).
  * Without one the mount mints no proof and the registry refuses every such call:
  * a wiring fault, said at boot rather than as a refusal on each request.
@@ -222,15 +221,21 @@ export function assertCallerBarWired(
   registry: Pick<CapabilityRegistry, 'capabilities'>,
   ports: CapabilityDoorPorts | undefined
 ): void {
-  if (ports?.accountDecision) return;
-  const barred = registry.capabilities
-    .filter((capability) => capability.surfaces.http?.callerBar === 'account-decision')
-    .map((capability) => capability.id);
-  if (barred.length > 0) {
-    throw new Error(
-      `Capabilities ${barred.join(', ')} declare the account-decision bar, but the HTTP ` +
-        'doors were given no policy for it (`capabilityPorts.accountDecision`).'
-    );
+  const policies = [
+    ['account-decision', 'accountDecision'],
+    ['connector-program', 'connectorProgram'],
+  ] as const;
+  for (const [bar, port] of policies) {
+    if (ports?.[port]) continue;
+    const barred = registry.capabilities
+      .filter((capability) => capability.surfaces.http?.callerBar === bar)
+      .map((capability) => capability.id);
+    if (barred.length > 0) {
+      throw new Error(
+        `Capabilities ${barred.join(', ')} declare the ${bar} bar, but the HTTP ` +
+          `doors were given no policy for it (\`capabilityPorts.${port}\`).`
+      );
+    }
   }
 }
 

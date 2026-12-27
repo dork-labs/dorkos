@@ -43,7 +43,6 @@ import {
 } from './openapi/security-schemes.js';
 import { SERVER_VERSION } from '../../lib/version.js';
 import { registerExtensionDecisionsOpenApi } from '../extensions/inbox/extension-decisions-openapi.js';
-import { registerExtensionApprovalSetOpenApi } from '../extensions/groups/extension-approval-set-openapi.js';
 import { registerExtensionMediaOpenApi } from '../extensions/http/media-openapi.js';
 import { registerConfigBackupsOpenApi } from './config/backups/backups-openapi.js';
 import {
@@ -76,48 +75,26 @@ import {
   RelayDeliveryReceiptSchema,
   RelayMessageIdSchema,
   RelaySendMessageRequestSchema,
-  InboxQuerySchema,
   RelayFlowEventSchema,
   RelayFlowDirectionSchema,
   ClaimUnclaimedChatRequestSchema,
   ClaimUnclaimedChatResponseSchema,
 } from '@dorkos/shared/relay-schemas';
-import {
-  HarnessAdoptBodySchema,
-  HarnessAdoptResponseSchema,
-  HarnessSyncBodySchema,
-  HarnessSyncResponseSchema,
-} from '@dorkos/shared/harness-schemas';
+import {} from '@dorkos/shared/harness-schemas';
 import { AgentManifestSchema, UpdateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
 import {
-  AddRoomMemberRequestSchema,
-  AuthorRefSchema,
-  CreateRoomRequestSchema,
-  MergeRoomRepoRequestSchema,
-  PostThreadReplyRequestSchema,
-  PostToRoomRequestSchema,
   RoomAttachmentUploadResponseSchema,
-  PostToRoomResponseSchema,
-  RoomRosterEntrySchema,
   CanvasDocumentSchema,
   CanvasEditingRequestSchema,
   CanvasViewingRequestSchema,
   CanvasEditingResponseSchema,
-  CanvasThreadResponseSchema,
   FollowRoomMemberRequestSchema,
   PublishRoomViewRequestSchema,
   PublishRoomViewResponseSchema,
   OpenCanvasDocumentRequestSchema,
   UpdateCanvasDocumentRequestSchema,
-  RoomWithRosterSchema,
-  SetAuthorHandleRequestSchema,
-  ToggleReactionRequestSchema,
-  ToggleReactionResponseSchema,
-  UpdateMembershipRequestSchema,
-  UpdateRoomRequestSchema,
 } from '@dorkos/shared/room-schemas';
 import { ROOM_EXPORT_CONTENT_TYPE, RoomExportLineSchema } from '@dorkos/shared/room-export-schemas';
-import { RoomMergeResultSchema as SharedRoomMergeResultSchema } from '@dorkos/shared/room-repo';
 import {
   RoomFileChangeResponseSchema,
   RoomFileConflictResponseSchema,
@@ -133,10 +110,6 @@ import {
 } from '@dorkos/shared/search-schemas';
 import { DeepHealthResponseSchema } from '@dorkos/shared/health-schemas';
 import { registerApprovalsOpenApi } from './approvals/approval-openapi.js';
-import {
-  ApproveExtensionRequestSchema,
-  ExtensionTrustOfferSchema,
-} from '@dorkos/shared/extension-approval-schemas';
 import { registerCapabilitiesInOpenApi } from './capabilities/index.js';
 import { composeCapabilityRegistryForDocs } from './self-description/dorkos-registry.js';
 import { ConnectorProviderStatusSchema } from '@dorkos/shared/connector-provider';
@@ -147,12 +120,10 @@ import {
   ConnectorManagementReviewDecisionSchema,
   ConnectorManagementReviewItemSchema,
   ConnectorProgramReviewStatusSchema,
-  ConnectorUsagePageSchema,
 } from '@dorkos/shared/connector-schemas';
 import {
   ConnectorAuthenticationFlowCreateRequestSchema,
   ConnectorAuthenticationFlowStateSchema,
-  ConnectorCatalogResourcePageSchema,
   CONNECTOR_LOGO_SERVICE_ID,
   ConnectorLifecycleResultSchema,
   ConnectorReconnectRequestSchema,
@@ -168,7 +139,6 @@ import {
   TrustedSourcesChangeResponseSchema,
 } from '@dorkos/shared/permissions';
 import { z } from 'zod';
-import { AccountUsageSchema, DismissFoundFolderRequestSchema } from '@dorkos/shared/account-usage';
 import { PackageTypeSchema } from '@dorkos/marketplace';
 import {
   ConflictReportSchema,
@@ -340,13 +310,6 @@ const LocalInstallationUpdateCheckSchema = UpdateCheckResultSchema.extend({
 /** Simplified documentation mirror of the update flow's `InstallationUpdatesResult`. */
 const InstallationUpdatesResultSchema = z.object({
   checks: z.array(LocalInstallationUpdateCheckSchema),
-});
-
-const MarketplaceSourceSchema = z.object({
-  name: z.string(),
-  source: z.string(),
-  enabled: z.boolean(),
-  addedAt: z.string(),
 });
 
 const DevLinkStateSchema = z.enum(['active', 'folder-missing', 'link-missing', 'link-replaced']);
@@ -916,65 +879,8 @@ registry.registerPath({
 // `POST /api/sessions/{sessionId}/mcp-app/resource` is `sessions.read_app_resource`, described by
 // the mount (DOR-4978).
 
-// --- Account usage ---
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/runtimes/claude-code/accounts/{id}/usage-checks',
-  operationId: 'runtimes.check_account_usage',
-  tags: ['Runtimes'],
-  summary: "Check a Claude account's usage without running a turn",
-  description:
-    "Starts Claude Code in the account's own folder on a prompt that never sends a message, " +
-    'asks it for the account usage, and closes it: no turn runs, nothing is billed, and no ' +
-    'transcript is kept. On demand only, one probe per account at a time and at most one a ' +
-    'minute. `probe` says how it went: `ok` recorded new readings; `unavailable` (the account ' +
-    'has no plan limits), `failed` (with a `reason`) and `throttled` recorded nothing.',
-  request: {
-    params: z.object({
-      id: z
-        .string()
-        .openapi({ description: "A registry id, or `default` for this computer's own sign-in." }),
-    }),
-  },
-  responses: {
-    200: {
-      description: "The account's usage after the probe, and how the probe went",
-      content: {
-        'application/json': {
-          schema: z.object({
-            account: AccountUsageSchema,
-            probe: z.enum(['ok', 'unavailable', 'failed', 'throttled']),
-            reason: z.string().optional(),
-          }),
-        },
-      },
-    },
-    404: problemResponse('`not_found`: no Claude Code account has that id'),
-    503: problemResponse('`temporarily_unavailable`: the usage store is not running yet'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/runtimes/claude-code/accounts/found/dismiss',
-  tags: ['Runtimes'],
-  summary: 'Stop offering one found Claude account folder',
-  description:
-    'Adds the folder, in comparable form, to `runtimes.claudeCode.dismissedFolders` in one ' +
-    'read-modify-write, so it stays hidden across restarts. A folder that is already registered ' +
-    'or dismissed answers 204 as well.',
-  request: {
-    body: { content: { 'application/json': { schema: DismissFoundFolderRequestSchema } } },
-  },
-  responses: {
-    204: { description: 'The folder is hidden' },
-    400: problemResponse('`invalid_request`: no path, or a folder the found list does not offer'),
-    403: problemResponse(
-      '`person_only`: an agent, or (with login on) a caller that is not signed in'
-    ),
-  },
-});
+// An account's usage check and hiding a found folder are `runtimes.check_account_usage` and
+// `runtimes.dismiss_found_folder`, described by the mount (DOR-4978).
 
 // --- Workbench (embedded browser; DOR-216, DOR-1260; ADR 260708-185519) ---
 
@@ -1322,68 +1228,6 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'delete',
-  path: '/api/relay/endpoints/{subject}',
-  tags: ['Relay'],
-  summary: 'Unregister an endpoint',
-  request: {
-    params: z.object({ subject: z.string() }),
-  },
-  responses: {
-    200: {
-      description: 'Endpoint removed',
-      content: {
-        'application/json': { schema: z.object({ success: z.boolean() }) },
-      },
-    },
-    404: problemResponse('Endpoint not found'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/endpoints/{subject}/inbox',
-  tags: ['Relay'],
-  summary: 'Read inbox for an endpoint',
-  description:
-    'Defaults to `pending` messages only, so budget-rejected `failed` messages never surface ' +
-    'next to deliverables unless a caller explicitly opts in via `?status=`.',
-  request: {
-    params: z.object({ subject: z.string() }),
-    query: InboxQuerySchema,
-  },
-  responses: {
-    200: {
-      description: 'Inbox messages with cursor',
-      content: {
-        'application/json': {
-          schema: z.object({
-            messages: z.array(
-              z.object({
-                id: z.string(),
-                subject: z.string(),
-                endpointHash: z.string(),
-                status: z.enum(['pending', 'delivered', 'failed']),
-                createdAt: z.string(),
-                expiresAt: z.string().nullable(),
-                sender: z.string().nullable().optional(),
-                payload: z
-                  .unknown()
-                  .describe(
-                    'Envelope payload read from Maildir; null once the message is acknowledged'
-                  ),
-              })
-            ),
-            nextCursor: z.string().optional(),
-          }),
-        },
-      },
-    },
-    404: problemResponse('Endpoint not found'),
-  },
-});
-
 // --- Mesh ---
 
 registry.registerPath({
@@ -1408,98 +1252,8 @@ registry.registerPath({
 
 // --- Marketplace ---
 
-/**
- * How the one listing fetch `POST /api/marketplace/sources` makes after saving
- * went (DOR-2304). Hand-mirrors `SourceListingOutcome` in
- * `@dorkos/shared/marketplace-schemas`, the way every marketplace schema in
- * this file mirrors its interface: that module is interfaces-only by design.
- */
-const SourceListingOutcomeSchema = z
-  .discriminatedUnion('fetched', [
-    z.object({ fetched: z.literal(true), packageCount: z.number().int().nonnegative() }),
-    z.object({ fetched: z.literal(false), reason: z.string() }),
-  ])
-  .describe(
-    "The first fetch of the new source's listing. `fetched: true` means fetched just now from " +
-      'this source, never an older cached copy. `fetched: false` never undoes the add: the ' +
-      'source is saved, `reason` says in plain words why the listing is not there yet (including ' +
-      'a source added with `enabled: false`, which is not fetched), and a refresh tries again.'
-  );
-
-const AddedMarketplaceSourceSchema = MarketplaceSourceSchema.extend({
-  listing: SourceListingOutcomeSchema,
-});
-
-const AddMarketplaceSourceBodySchema = z.object({
-  name: z
-    .string()
-    .min(1)
-    .max(128)
-    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/)
-    .describe(
-      'Letters, numbers, dots, dashes and underscores, starting with a letter or number. ' +
-        'Checked by the server on add; names saved before the check still load.'
-    ),
-  source: z.string().min(1),
-  enabled: z.boolean().optional(),
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/sources',
-  tags: ['Marketplace'],
-  summary: 'Add a marketplace source (operator only)',
-  description:
-    'Only the person running DorkOS may add a package source. Any caller that could not decide ' +
-    'an approval is refused with 403, which includes one presenting an agent identity, one ' +
-    'presenting an approval token, and (with local login on) one with no signed-in identity. ' +
-    'There is no approval that unlocks it. After saving, the server fetches the new ' +
-    "source's listing once, the same way the refresh route does but without falling back to a " +
-    'cached copy; a failed fetch is reported in `listing` and never fails the add.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: AddMarketplaceSourceBodySchema } },
-    },
-  },
-  responses: {
-    201: {
-      description: 'Source added, with how the first fetch of its listing went',
-      content: { 'application/json': { schema: AddedMarketplaceSourceSchema } },
-    },
-    400: problemResponse(
-      '`invalid_request`: validation error, a name DorkOS cannot use, or an address it will not fetch'
-    ),
-    403: problemResponse(
-      '`operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app)'
-    ),
-    409: problemResponse('`conflict`: duplicate source name'),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/marketplace/sources',
-  operationId: 'marketplace.deleteSourcesByQuery',
-  tags: ['Marketplace'],
-  summary: 'Remove a marketplace source (operator only)',
-  description:
-    'The name goes in the `name` query parameter, never the path: a name saved by an older ' +
-    'DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. ' +
-    'Only the person running DorkOS may remove a package source. Any caller that could not ' +
-    'decide an approval is refused with 403, which includes one presenting an agent identity, ' +
-    'one presenting an approval token, and (with local login on) one with no signed-in ' +
-    "identity. There is no approval that unlocks it. The source's cached listing is removed " +
-    'with it, so a later source given the same name starts clean.',
-  request: {
-    query: z.object({ name: z.string().describe('The source name') }),
-  },
-  responses: {
-    204: { description: 'Source removed' },
-    403: problemResponse(
-      '`operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app)'
-    ),
-  },
-});
+// `POST` and `DELETE /api/marketplace/sources` are `marketplace.add_source` and
+// `marketplace.remove_source`, described by the mount (DOR-4978).
 
 // `POST /api/marketplace/sources/refreshes` is `marketplace.create_source_refresh`, and
 // `DELETE /api/marketplace/cache` and `POST /api/marketplace/cache/prune` are
@@ -1601,65 +1355,8 @@ registry.registerPath({
   },
 });
 
-// `POST /api/marketplace/packages/{name}/check-files` is `marketplace.check_files`, described
-// by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/packages/{name}/keep-files',
-  tags: ['Marketplace'],
-  summary: "Keep the files an update couldn't sort as the person's",
-  description:
-    "Make the files an update kept, because it could not tell whether they were the person's " +
-    "or left over from the earlier version, the person's: the record stops listing them, and " +
-    'nothing is moved or deleted (DOR-2341). Only a person may do this: an agent is refused ' +
-    '(`operator_only`), and under login so is anything but a signed-in session ' +
-    '(`person_only`). Bound to `keepKey` as the installed list showed it: when a ' +
-    'kept file or the installed version changed since, the answer is 409 `conflict` ' +
-    'and nothing is written. For a global package held back from sessions, `review` (exactly as ' +
-    '`GET /held-back` listed it) also approves what the package discloses now, like a Review.',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z.object({
-            projectPath: z.string().optional(),
-            installRoot: z.string().optional(),
-            keepKey: z
-              .string()
-              .describe('`integrity.unproven.keepKey` from `GET /installed?verify=true`.'),
-            review: z
-              .object({ effects: DisclosedEffectsSchema, bindsTo: z.string() })
-              .optional()
-              .describe('For a held-back global package: what it runs and what a decision binds.'),
-          }),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'What was kept, and one sentence saying so',
-      content: {
-        'application/json': {
-          schema: z.object({
-            outcome: z.enum(['kept', 'not-needed']),
-            message: z.string(),
-            files: z.array(z.string()).optional(),
-            approved: z.boolean().optional(),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: validation error or an invalid package name'),
-    403: problemResponse(
-      '`operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session)'
-    ),
-    404: problemResponse('`not_found`: package not installed'),
-    412: problemResponse('`precondition_failed`: the kept files changed since they were shown'),
-  },
-});
+// `POST /api/marketplace/packages/{name}/check-files` and `/keep-files` are
+// `marketplace.check_files` and `marketplace.keep_files`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -1775,45 +1472,9 @@ registry.registerPath({
   },
 });
 
-// `POST /api/marketplace/held-back/{name}/review` is `marketplace.review_held_back`, described
-// by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/held-back/{name}/decision',
-  tags: ['Marketplace'],
-  summary: "Record the person's allow or refuse for a held-back package",
-  description:
-    'The person only: the same bar as deciding an approval card. An agent is refused, and with ' +
-    'sign-in on, so is anything but a signed-in session (decide on the Review card instead). ' +
-    'Send back `effects` and `bindsTo` exactly as listed; a package that changed since is not ' +
-    'decided by it.',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z
-            .object({
-              decision: z.enum(['allow', 'refuse']),
-              effects: DisclosedEffectsSchema,
-              bindsTo: z.string().min(1),
-            })
-            .strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    204: { description: 'Recorded' },
-    403: problemResponse(
-      '`operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session)'
-    ),
-    412: problemResponse(
-      '`precondition_failed`: not held back, unreadable, or changed since it was shown'
-    ),
-  },
-});
+// `POST /api/marketplace/held-back/{name}/review` and `/decision` are
+// `marketplace.review_held_back` and `marketplace.decide_held_back`, described by the mount
+// (DOR-4978).
 
 // `GET /api/marketplace/update-notices` and `POST /api/marketplace/update-notices/skip` are
 // `marketplace.list_update_notices` and `marketplace.skip_security_update`, described by the
@@ -1881,81 +1542,13 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'delete',
-  path: '/api/marketplace/dev-links/{name}',
-  operationId: 'marketplace.delete_dev_link',
-  tags: ['Marketplace'],
-  summary: 'Unlink a dev link',
-  description:
-    'The person only: the same bar as deciding an approval card. Takes the link out (never the ' +
-    'folder) and puts a set-aside installed copy back with its approvals.',
-  request: {
-    params: z.object({ name: z.string() }),
-    query: z.object(DevLinkScopeBody).strict(),
-  },
-  responses: {
-    200: {
-      description: 'Unlinked',
-      content: {
-        'application/json': {
-          schema: z.object({
-            restored: z.enum(['installed', 'removed']),
-            parkedLeftAt: z.string().optional(),
-            leftInPlace: z
-              .literal(true)
-              .optional()
-              .describe(
-                "Set when something else had already taken the link's place; it was left as it is."
-              ),
-          }),
-        },
-      },
-    },
-    403: problemResponse(
-      '`operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session)'
-    ),
-    404: problemResponse('`not_found`: no such dev link'),
-  },
-});
+// `DELETE /api/marketplace/dev-links/{name}` is `marketplace.delete_dev_link`, described by the
+// mount (DOR-4978).
 
 // --- Cloud (device-link) ---
 
-/** The owner bar's 403 on a DorkOS account write (`routes/cloud-owner-bar.ts`, DOR-2652). */
-const CLOUD_OWNER_ONLY = {
-  403: problemResponse(
-    'Only the owner of this DorkOS may do this: never an agent (`person_only`), and with ' +
-      'login on never an API key or another signed-in account (`owner_only`).'
-  ),
-};
-
-/** A hub's account link belongs to DorkOS Cloud, so it is never linked or unlinked here. */
-const HUB_LINKED_BY_CLOUD_409 = {
-  409: problemResponse('This DorkOS is a hub, linked by DorkOS Cloud (`hub_linked_by_cloud`)'),
-};
-
-// `POST /api/cloud/link-flows` and `GET /api/cloud/account-link` are `cloud.start_link_flow` and
-// `cloud.get_account_link`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/cloud/account-link',
-  operationId: 'cloud.unlink_account',
-  tags: ['Cloud'],
-  summary: 'Unlink this instance (best-effort cloud revoke, then clear local state)',
-  responses: {
-    200: {
-      description: 'Unlinked',
-      content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } },
-    },
-    ...CLOUD_OWNER_ONLY,
-    ...HUB_LINKED_BY_CLOUD_409,
-    500: problemResponse('Unlinking failed on this computer (`internal_error`)'),
-  },
-});
-
-// `GET /api/cloud/status`, `DELETE /api/cloud/link-flows/current` and
-// `POST /api/cloud/account-link/checks` are capabilities the mount describes (DOR-4978).
+// Starting and cancelling a link, reading, checking and removing the account link, and the account's
+// status are capabilities the mount describes (DOR-4978).
 
 // The billing page, export and deletion writes are account doors the mount describes
 // (`services/core/cloud/cloud-account-capabilities.ts`, DOR-4978).
@@ -2081,31 +1674,6 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/connectors/catalog',
-  tags: ['Connectors'],
-  summary: 'List the provider-neutral connector catalog',
-  description:
-    'Returns one bounded account-free page. Hand-picked popular apps are always listed, even ' +
-    'before any way to reach apps is set up; live services merge into them by service id. ' +
-    'Native message adapters remain distinct from account routes.',
-  request: {
-    query: z.object({
-      q: z.string().max(200).optional(),
-      cursor: z.string().min(1).max(500).optional(),
-      limit: z.coerce.number().int().min(1).max(100).optional(),
-    }),
-  },
-  responses: {
-    200: {
-      description: 'Account-free connector catalog page',
-      content: { 'application/json': { schema: ConnectorCatalogResourcePageSchema } },
-    },
-    400: problemResponse('Invalid catalog query or cursor'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
   path: '/api/connectors/catalog/logos/{serviceSlug}',
   tags: ['Connectors'],
   summary: 'Get one catalog app’s logo',
@@ -2217,21 +1785,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/program/reviews/{reviewRequestId}',
-  tags: ['Connectors'],
-  summary: 'Read requester-safe status for one program review',
-  request: { params: z.object({ reviewRequestId: z.string().min(1) }) },
-  responses: {
-    200: {
-      description: 'Requester-safe lifecycle and outcome',
-      content: { 'application/json': { schema: ConnectorProgramReviewStatusSchema } },
-    },
-    404: problemResponse('Review absent or belongs to another requester'),
-  },
-});
-
-registry.registerPath({
   method: 'post',
   path: '/api/connectors/reviews/{reviewRequestId}/decision',
   tags: ['Connectors'],
@@ -2277,27 +1830,6 @@ for (const surface of ['executions', 'cli/executions'] as const) {
   });
 }
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/usage/agent',
-  tags: ['Connectors'],
-  summary: 'List connector usage for one owned agent',
-  request: {
-    query: z.object({
-      agentId: z.string().min(1),
-      cursor: z.string().min(1).optional(),
-      limit: z.coerce.number().int().min(1).max(100).optional(),
-    }),
-  },
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Agent-scoped connector usage page',
-      content: { 'application/json': { schema: ConnectorUsagePageSchema } },
-    },
-  },
-});
-
 // --- Adding, changing, widening and moving a chat route are capabilities on the mount
 // (`services/relay/chat-routes/`, A1 ruling R6). ---
 
@@ -2336,52 +1868,8 @@ registry.registerPath({
 
 registerApprovalsOpenApi(registry);
 
-registry.registerPath({
-  method: 'put',
-  path: '/api/extensions/{id}/run-approval',
-  operationId: 'extensions.approve_run',
-  tags: ['Extensions'],
-  summary: 'Turn on an extension waiting to run',
-  description:
-    'Records that a person allowed this extension to run code inside DorkOS, bound to the copy on ' +
-    'disk (its folder and the plugin that carried it), and starts it. The body is optional: send ' +
-    'the path, version and plugin of the copy the person was shown (the Activity inbox always ' +
-    'does), and the approval is refused with `412 precondition_failed` unless the copy on disk is still ' +
-    'exactly that one, so an old row can never turn on a copy that took its place. Clears any ' +
-    '"Not now" for this id. A caller naming itself an agent is refused in every posture, and a ' +
-    'signed-in person is required when login is on. There is no MCP tool for this. When the ' +
-    'copy provably came from a source the person does not trust yet (DorkOS’s own installer ' +
-    'recorded where it fetched it from), the response carries `trustOffer`: the app shows ' +
-    '"Next time, trust everything from <source>?" once, right after the answer.',
-  request: {
-    params: z.object({ id: z.string() }),
-    body: {
-      required: false,
-      content: { 'application/json': { schema: ApproveExtensionRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Turned on; the updated extension record, and a one-time trust offer if any',
-      content: {
-        'application/json': {
-          schema: z.object({
-            extension: z.record(z.string(), z.unknown()),
-            trustOffer: ExtensionTrustOfferSchema.optional(),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: an invalid extension id or body'),
-    401: problemResponse('`unauthenticated`: login is on and the caller is not signed in'),
-    403: problemResponse('`person_only`: an agent or another site cannot turn an extension on'),
-    404: problemResponse('`not_found`: no such extension'),
-    409: problemResponse(
-      '`conflict`: the extension ships with DorkOS, or its copy cannot be checked (`detail` says which)'
-    ),
-    412: problemResponse('`precondition_failed`: the copy changed since the person saw it'),
-  },
-});
+// `PUT /api/extensions/{id}/run-approval` and `POST /api/extensions/approve-set` are
+// `extensions.approve_run` and `extensions.approve_set`, described by the mount (DOR-4978).
 
 // The trusted sources (`/api/extensions/trusted-sources`) are capabilities the mount describes
 // (`extensions.trust_source` and its siblings, DOR-4978).
@@ -2620,10 +2108,6 @@ registry.registerPath({
 /** `:id` on every room path. A ULID, not a UUID — rooms are minted by `ulidx`. */
 const RoomIdParams = z.object({ id: z.string().min(1) });
 
-/** `:id` plus the `:authorId` the membership routes address. */
-const RoomMemberParams = RoomIdParams.extend({ authorId: z.string().min(1) });
-/** `:id` plus the `:entryId` a reaction attaches to — the entry's ULID, not its seq. */
-const RoomEntryParams = RoomIdParams.extend({ entryId: z.string().min(1) });
 /** `:id` plus the `:attachmentId` a stored file is served under. */
 const RoomAttachmentParams = RoomIdParams.extend({ attachmentId: z.string().min(1) });
 
@@ -2643,9 +2127,6 @@ const roomAgentUnverified = problemResponse(
     'expired, or never minted here (`agent_identity_unverified`)'
 );
 const roomValidationError = problemResponse('Validation error');
-const roomOperatorOnly = problemResponse(
-  'Only the local human may change a roster; an agent caller is refused'
-);
 
 /**
  * The documentation shape of a room's repo binding — one of the `Local*Schema`
@@ -2683,52 +2164,6 @@ export const LocalRoomRepoSchema = z
   .openapi('RoomRepo');
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/rooms',
-  tags: ['Rooms'],
-  summary: 'Open a channel or a DM',
-  description:
-    'The room and its seeded roster are written in one transaction, including any agent named by `agentPaths` — so creating a DM is one call and a failed resolve leaves no room behind. A DM may name any number of agents; one gives a one-to-one conversation and several give a group. **Creating a DM is idempotent on its member set**: when a direct message already holds exactly these authors (the creator included, order irrelevant, neither a superset nor a subset), that room is returned instead of a second one being minted, and an archived match is un-archived first. The existing room keeps its own title and its place in the activity order — opening a conversation is not activity in it. Read the status to tell the two apart: **201** means a room was created, **200** means one was already there. The body is identical either way, so the status is the only signal.',
-  request: { body: { content: { 'application/json': { schema: CreateRoomRequestSchema } } } },
-  responses: {
-    201: {
-      description: 'A new room, with its roster',
-      content: { 'application/json': { schema: RoomWithRosterSchema } },
-    },
-    200: {
-      description:
-        'The direct message that already held exactly these members, returned instead of a second one being created (un-archived first if it was archived)',
-      content: { 'application/json': { schema: RoomWithRosterSchema } },
-    },
-    400: roomValidationError,
-    403: problemResponse('An agent caller tried to seed the room with a SECOND agent'),
-    409: problemResponse('A live channel already holds that slug'),
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/rooms/{id}',
-  tags: ['Rooms'],
-  summary: 'Update a room title, topic, or archived flag',
-  description:
-    'Archiving a channel releases its slug. Un-archiving reclaims it, and is refused with 409 when another channel took it meanwhile.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: UpdateRoomRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The updated room with its roster',
-      content: { 'application/json': { schema: RoomWithRosterSchema } },
-    },
-    400: roomValidationError,
-    404: roomNotFound,
-    409: problemResponse('Un-archiving would collide with a live channel holding the slug'),
-  },
-});
-
-registry.registerPath({
   method: 'get',
   path: '/api/rooms/{id}/history',
   operationId: 'rooms.view_history',
@@ -2753,29 +2188,6 @@ registry.registerPath({
       content: { [ROOM_EXPORT_CONTENT_TYPE]: { schema: RoomExportLineSchema } },
     },
     404: roomNotFound,
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/entries',
-  tags: ['Rooms'],
-  summary: 'Post to a room (trigger-only)',
-  description:
-    'Returns 202 with the entry identity only. The entry itself reaches every reader — including the poster — over `GET /api/rooms/{id}/events`, mirroring `POST /api/sessions/{sessionId}/messages` (ADR-0264). The author is resolved server-side from the caller identity and is never read from the body — an agent presenting a valid `X-DorkOS-Agent` posts as itself, and one presenting a token this machine cannot verify is refused with 401 rather than posting as the operator. Every agent member the post addresses is then triggered, bounded by the cascade guard; their replies arrive on the same stream.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: PostToRoomRequestSchema } } },
-  },
-  responses: {
-    202: {
-      description: 'Accepted; delivery rides the room SSE stream',
-      content: { 'application/json': { schema: PostToRoomResponseSchema } },
-    },
-    400: roomValidationError,
-    401: roomAgentUnverified,
-    404: roomNotFound,
-    409: problemResponse('The room is archived'),
   },
 });
 
@@ -2836,125 +2248,6 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/rooms/{id}/entries/{entryId}/reactions',
-  tags: ['Rooms'],
-  summary: 'React to an entry, or take a reaction back',
-  description:
-    'Keyed on `(you, this entry, this emoji)`, which holds at most one reaction however many times anyone asks. With no `on` in the body this is a TOGGLE — the same emoji again removes it — which is what a click means and is exactly not idempotent, hence POST rather than PUT. **Do not retry a bare toggle**: a timeout does not say whether the write landed, and re-sending the flip undoes it. Send `{"emoji": "👍", "on": true}` or `on: false` instead, which names the state you want and is safe to repeat; `on: true` on a reaction you already have does not restamp it, so the pill keeps its place in a row ordered by first appearance. Returns 202 with which way it went and your recomputed quick row — but **treat the event stream as authoritative, not this body**: the entry\'s new reaction set reaches every reader, this one included, over `GET /api/rooms/{id}/events` as a `reaction` frame carrying the WHOLE current set, while this body says only what YOUR call did and somebody else may have reacted in between. **A reaction is costless by design**: it takes no turn, writes no entry, sends no notice, starts no cascade and does not move the room in the activity order. When it lands on an agent-authored entry the agent is told on its next turn, in its room context, as an acknowledgment it never replies to. **An agent may react too** — ADR 260814-195522 reverses etiquette E16b, and ADR 261006-225605 removes the hourly count it once had, so the pill it leaves carries the AGENT\'s id and nothing caps how many. A caller presenting an `X-DorkOS-Agent` token this machine cannot verify is refused with 401: a revoked agent cannot react.',
-  request: {
-    params: RoomEntryParams,
-    body: { content: { 'application/json': { schema: ToggleReactionRequestSchema } } },
-  },
-  responses: {
-    202: {
-      description: "Accepted; the entry's new reaction set rides the room SSE stream",
-      content: { 'application/json': { schema: ToggleReactionResponseSchema } },
-    },
-    400: problemResponse('Validation error, including anything that is not a single emoji'),
-    401: roomAgentUnverified,
-    404: problemResponse('No such room, not a member of it, or no such entry in it'),
-    409: problemResponse('The room is archived'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/members',
-  tags: ['Rooms'],
-  summary: 'Add a member to a room',
-  description:
-    'Add by `authorId`, or by `agentPath` to mint an agent author on first use. `responseMode` is seeded from the room kind when omitted. Operator-only: an agent that could widen a room-mate addressing could drive replies nobody asked for.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: AddRoomMemberRequestSchema } } },
-  },
-  responses: {
-    201: {
-      description: 'The stored membership with its author resolved',
-      content: { 'application/json': { schema: RoomRosterEntrySchema } },
-    },
-    400: roomValidationError,
-    403: roomOperatorOnly,
-    404: problemResponse('No such room, no such author, or no agent registered at that path'),
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/rooms/{id}/members/{authorId}',
-  tags: ['Rooms'],
-  summary: "Change a member's per-room response mode",
-  description:
-    'Operator-only. `responseMode` decides when an agent answers without being addressed, so an agent able to turn it up on a room-mate could manufacture a conversation.',
-  request: {
-    params: RoomMemberParams,
-    body: { content: { 'application/json': { schema: UpdateMembershipRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The updated membership',
-      content: { 'application/json': { schema: RoomRosterEntrySchema } },
-    },
-    400: roomValidationError,
-    403: roomOperatorOnly,
-    404: problemResponse('No such room, or not a member of it'),
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/rooms/authors/{authorId}/handle',
-  tags: ['Rooms'],
-  summary: "Set or clear an author's handle",
-  description:
-    'A handle is what somebody types after an `@` to reach exactly one author: lowercase, 2–32 characters of `[a-z0-9._-]`, starting and ending alphanumeric, and unique across this install (case-folded). The server normalizes what it is given, so a client that skipped its own check cannot store something the grammar forbids, and an empty string clears the handle. **Human-initiated only** — any caller presenting `X-DorkOS-Agent` is refused, 403 when the token resolves to a live agent and 401 when it does not. There is no MCP tool and no capability for this: an agent able to rename itself in a loop would grow the tombstone table a row at a time forever, and removing the mechanism beats throttling it. A released handle stays reserved to the author who gave it up; they may take it back, and nobody else may take it at all.',
-  request: {
-    params: z.object({ authorId: z.string().min(1) }),
-    body: { content: { 'application/json': { schema: SetAuthorHandleRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The author, with its handle as stored',
-      content: { 'application/json': { schema: AuthorRefSchema } },
-    },
-    400: problemResponse(
-      'The handle fails the grammar (`invalid_handle`), or the body is malformed'
-    ),
-    401: roomAgentUnverified,
-    403: problemResponse(
-      "An agent caller tried to change a handle (`operator_only`), or a person on a plain-http network sign-in tried to change an agent's (`not_from_network`)"
-    ),
-    404: problemResponse('No author carries that id (`not_found`)'),
-    409: problemResponse(
-      'The handle is live on another author (`handle_taken`), or reserved to one — a handle they released, or one of the seeded words `everyone`/`here`/`channel`/`room` (`handle_reserved`), or reads as one of those once case-folded and skeletoned by Unicode TR39 (`handle_lookalike`)'
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/threads',
-  tags: ['Rooms'],
-  summary: 'Reply inside a thread',
-  description:
-    'A thread is a relation between entries in this room, not a room of its own, so there is nothing to create first: this posts the first reply and every later one. The reply keeps the room roster, the room read cursor and the room budget, and answers to the same rules any post does — the caller must be a member, and an archived room refuses. One level only: a reply whose root is itself a reply is refused with 400 (`invalid_request`). Trigger-only, like `POST /api/rooms/{id}/entries`: 202 with the entry identity, while the entry itself rides the room event stream to every reader.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: PostThreadReplyRequestSchema } } },
-  },
-  responses: {
-    202: {
-      description: 'Accepted; the entry reaches readers over the room event stream',
-      content: { 'application/json': { schema: PostToRoomResponseSchema } },
-    },
-    400: problemResponse('Validation error, or the root entry is itself a reply'),
-    404: problemResponse('No such room, not a member of it, or no such entry in it'),
-    409: problemResponse('The room is archived'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
   path: '/api/rooms/{id}/repo',
   tags: ['Rooms'],
   summary: 'Give a room files of its own',
@@ -2974,58 +2267,6 @@ registry.registerPath({
     409: problemResponse(
       'The room already has files (`room_repo_exists`, with the existing binding as `repo`), is archived (`room_archived`), or room files are switched off on this install (`room_repos_disabled`)'
     ),
-  },
-});
-
-/**
- * What a completed merge answers.
- *
- * **Derived from `@dorkos/shared/room-repo` rather than restated here**, so a
- * field added in shared flows through. **Rebuilt from `.shape` rather than
- * annotated in place**: `.openapi()` is a method this package teaches `zod`,
- * and the shared schemas reach the server through `packages/shared/dist`,
- * which vitest loads with its own `zod` instance, so calling `.openapi()` on
- * an imported schema throws there. Re-wrapping the shape keeps the anti-drift
- * property whole while the annotated object is one this module made.
- */
-const RoomMergeResultSchema = z
-  .object(SharedRoomMergeResultSchema.shape)
-  .openapi('RoomMergeResult');
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/repo/merge',
-  tags: ['Rooms'],
-  summary: 'Bring an agent’s work into the room',
-  description:
-    'Merges an agent’s branch into the room’s `main`, in the room’s own checkout, and posts one line in the room saying what landed. Merges into one room run **one at a time**: a second caller waits its turn, and is refused 429 `merge_in_flight` only if the wait runs out. Every other refusal is a 409 and says which: `conflict` (the working copy has changes nobody committed), `conflict` (the room has moved on — sync in your own copy first; the message says how far), `conflict`, `conflict` (a shortcut pointing outside the room’s files), `file_too_large`, `repo_cap_exceeded`, `main_checkout_dirty` (something outside DorkOS wrote in the room’s own copy), `conflict` (nothing was changed). Nothing here can rewrite history: there is no force, no reset and no push on this surface or under it. Naming a `worktree` merges somebody else’s working copy and is owner-only (403 `operator_only`); an agent omits it and merges its own.',
-  request: {
-    params: RoomIdParams,
-    body: {
-      content: { 'application/json': { schema: MergeRoomRepoRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The work is on the room’s `main`, and the room has been told once',
-      content: { 'application/json': { schema: RoomMergeResultSchema } },
-    },
-    400: problemResponse('The request did not carry a summary anybody could read'),
-    401: roomAgentUnverified,
-    403: problemResponse('Only the owner may merge somebody else’s working copy (`operator_only`)'),
-    404: roomNotFound,
-    409: problemResponse('The merge was refused; `code` says which of the reasons above it was'),
-    429: {
-      ...problemResponse(
-        'Another merge held the room’s queue and the wait ran out, or the queue was already full when this call arrived — both `merge_in_flight`, with a message saying which. `Retry-After` carries the room’s own queue wait in seconds, so a client does not have to guess a backoff.'
-      ),
-      headers: {
-        'Retry-After': {
-          description: 'Seconds to wait before merging again.',
-          schema: { type: 'integer' },
-        },
-      },
-    },
   },
 });
 
@@ -3229,29 +2470,6 @@ registry.registerPath({
     401: roomAgentUnverified,
     404: canvasDocumentNotFound,
     409: problemResponse('The room is archived, or somebody else already holds this lock'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/canvas/{documentId}/thread',
-  tags: ['Rooms'],
-  summary: 'Open a canvas document’s discussion, or re-open it',
-  description:
-    'The first call posts one message from the room naming the document and records which message heads the discussion; every call after that hands back the discussion that is already there and posts nothing. So two people pressing "Discuss" at the same moment — or the same person pressing it next week, on another device — all end up in one conversation. It wakes nobody: the message addresses no one and starts no agent’s turn, exactly as putting the document on the table did. Replies are ordinary thread replies.',
-  request: { params: RoomCanvasParams },
-  responses: {
-    200: {
-      description: 'The discussion was already open',
-      content: { 'application/json': { schema: CanvasThreadResponseSchema } },
-    },
-    201: {
-      description: 'The discussion was opened by this call',
-      content: { 'application/json': { schema: CanvasThreadResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    404: canvasDocumentNotFound,
-    409: problemResponse('The room is archived'),
   },
 });
 
@@ -3514,112 +2732,7 @@ registry.registerPath({
 
 // --- Harness Sync status (spec `harness-sync-status` §2.1) ---
 
-// `GET /api/harness/status` is `harness.status`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/harness/syncs',
-  operationId: 'harness.create_sync',
-  tags: ['Harness'],
-  summary: 'Share this project’s agent files with every agent tool it has turned on',
-  description:
-    'Writes what is missing and rewrites what is out of date, then answers with the status ' +
-    'recomputed after the write — so the caller renders the tree this call left, not the one it ' +
-    'found. ' +
-    '**It also removes files.** Links whose skill is gone, a generated hooks file nothing ' +
-    'projects hooks to any more, the command wrappers of a package that is no longer installed: ' +
-    'each is removed only when DorkOS can prove it wrote it, and every path it takes comes back ' +
-    'in `swept` — with the sentence saying why it went in `removals`. The exact same list is ' +
-    'readable BEFORE the call, as `sweepPreview` and `removals` on ' +
-    '`GET /api/harness/status`, and the two are equal rather than one being a sample of the ' +
-    'other. One path in the list is not a deletion: `.claude/settings.local.json` keeps every ' +
-    'key you own and loses only the hook entries DorkOS added, and its reason says so. ' +
-    '**A person, not an agent.** A caller naming itself an agent, or holding an approval token, ' +
-    'is refused: this writes into somebody’s project, so it is a decision a person makes. ' +
-    '**A package whose hooks nobody has allowed does not hold up the answer.** Its commands are ' +
-    'left out, an approval card goes up, and the package is named in `askedAbout`; the status ' +
-    'carries the same packages under `pendingApproval`. When somebody allows one, the projection ' +
-    'runs again on its own. ' +
-    '`projectPath` must be absolute, and inside the configured directory boundary or under ' +
-    '`{dorkHome}/agents`.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: HarnessSyncBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'What the sync did, and the status recomputed after it',
-      content: { 'application/json': { schema: HarnessSyncResponseSchema } },
-    },
-    400: problemResponse(
-      '`invalid_request`: `projectPath` was missing, blank or relative. `not_a_folder`: it named ' +
-        'something that is not a directory'
-    ),
-    403: problemResponse(
-      '`person_only`: the caller named itself an agent or held an approval token. ' +
-        '`outside_boundary`: `projectPath` resolves outside the boundary and `{dorkHome}/agents`'
-    ),
-    404: problemResponse('`not_found`: no directory there'),
-    409: problemResponse(
-      '`conflict`: this project has no `.agents/harness.manifest.json`, so ' +
-        'there is nothing to share yet. `dorkos harness sync --fix` in the folder sets it up'
-    ),
-    500: problemResponse('`internal_error`: the sync failed. The reason is logged, never echoed'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/harness/adopt',
-  tags: ['Harness'],
-  summary: 'Move one skill into `.agents/skills`, where every agent reads it',
-  description:
-    'Moves one skill, by name, out of the folder only some agent tools look in and into ' +
-    '`.agents/skills` — one `rename(2)`, plus the link Claude Code reads it through when this ' +
-    'project has Claude Code turned on. It answers with the status recomputed after the move, ' +
-    'inside the same lock the move ran in, so the caller renders the tree this call left. ' +
-    '**A refusal is a `200`.** A skill that is not there, one that is already canonical, one ' +
-    'whose settings only Claude Code understands, a target that already has something in it: ' +
-    'each comes back in `refusals` with one plain sentence saying what to do about it, because a ' +
-    'refusal is an answer rather than a failure. ' +
-    '**A person, not an agent.** A caller naming itself an agent, or holding an approval token, ' +
-    'is refused: this moves a file a person wrote. ' +
-    'With `claudeOnly: true` nothing moves — the skill is recorded in the manifest as belonging ' +
-    'to Claude Code, with the reason written out in words, and the other tools are told why they ' +
-    'do not get it. ' +
-    '`projectPath` must be absolute, and inside the configured directory boundary or under ' +
-    '`{dorkHome}/agents`.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: HarnessAdoptBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description:
-        'What the adopt did — or the one sentence saying why it did not — and the status ' +
-        'recomputed after it',
-      content: { 'application/json': { schema: HarnessAdoptResponseSchema } },
-    },
-    400: problemResponse(
-      '`invalid_request`: `projectPath` was missing, blank or relative, or `name` was missing. ' +
-        '`not_a_folder`: `projectPath` named something that is not a directory'
-    ),
-    403: problemResponse(
-      '`person_only`: the caller named itself an agent or held an approval token. ' +
-        '`outside_boundary`: `projectPath` resolves outside the directory boundary and outside ' +
-        '`{dorkHome}/agents`'
-    ),
-    404: problemResponse('`not_found`: no directory there'),
-    409: problemResponse(
-      '`conflict`: this project has no `.agents/harness.manifest.json`, so ' +
-        'there is nothing to move a skill within. `dorkos harness sync --fix` in the folder sets ' +
-        'it up'
-    ),
-    500: problemResponse('`internal_error`: the adopt failed. The reason is logged, never echoed'),
-  },
-});
+// `/api/harness` is the `harness` domain, described by the mount (DOR-4978).
 
 // --- Notifications (spec `notification-system`) ---
 
@@ -3638,7 +2751,6 @@ const capabilityRoutes = registerCapabilitiesInOpenApi(
 
 // Extension decisions and per-project settings (spec `flow-multiproject` §7).
 registerExtensionDecisionsOpenApi(registry);
-registerExtensionApprovalSetOpenApi(registry);
 registerExtensionMediaOpenApi(registry);
 registerConfigBackupsOpenApi(registry);
 registerLateDomainOpenApi(registry);

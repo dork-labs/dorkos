@@ -34,6 +34,7 @@ import { mountRefusesNetwork } from '../../routes/capability-network.js';
 import { matchNetworkRefusedRoute } from '../../services/core/auth/sessions/network-level.js';
 import { NETWORK_MODE_CAPABILITY_IDS } from '../../services/core/capabilities/declarations/narrow-declarations.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
+import type { HttpSurface } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from '../../services/core/capabilities/capability-definition.js';
 import {
   definesRunnableTest,
@@ -89,21 +90,62 @@ function isOwnerBarShape(shape: string): boolean {
   return [...OWNER_BAR_ROWS].some((key) => routeKey(...splitEntry(key)) === shape);
 }
 /**
+ * The room writes whose hand route checked its body before it asked who was calling, by row key
+ * (DOR-4978): the only rows a capability may serve with `roomCaller: 'after-input'` and still keep
+ * the `room-caller` bar. The room's own check still answers every caller, after the body's.
+ */
+const AFTER_INPUT_ROOM_ROWS: ReadonlySet<string> = new Set([
+  'POST /api/rooms',
+  'PATCH /api/rooms/:id',
+  'POST /api/rooms/:id/canvas',
+  'PATCH /api/rooms/:id/canvas/:documentId',
+  'POST /api/rooms/:id/canvas/:documentId/editing',
+  'POST /api/rooms/:id/canvas/viewing',
+  'PUT /api/rooms/:id/follow',
+  'POST /api/rooms/:id/follow/view',
+  'POST /api/rooms/:id/entries',
+  'POST /api/rooms/:id/entries/:entryId/reactions',
+  'POST /api/rooms/:id/threads',
+  'POST /api/rooms/:id/members',
+  'PATCH /api/rooms/:id/members/:authorId',
+  'POST /api/rooms/:id/members/:authorId/reseat',
+  'PATCH /api/rooms/authors/:authorId/handle',
+]);
+const AFTER_INPUT_ROOM_SHAPES: ReadonlySet<string> = new Set(
+  [...AFTER_INPUT_ROOM_ROWS].map((key) => routeKey(...splitEntry(key)))
+);
+
+/**
+ * Whether a route may keep the `room-caller` bar with this declaration: the room routes' caller
+ * first, or after the input on one of {@link AFTER_INPUT_ROOM_ROWS}.
+ *
+ * @param shape - The route's shape (`routeKey`).
+ * @param roomCaller - What its surface declares.
+ */
+function keepsRoomCaller(shape: string, roomCaller: HttpSurface['roomCaller']): boolean {
+  if (roomCaller === 'after-input') return AFTER_INPUT_ROOM_SHAPES.has(shape);
+  return roomCaller === true;
+}
+
+/**
  * The bar a moved capability keeps, as a row names it: its caller bar, or `room-caller` for one
  * that takes the room routes' own caller (`http.roomCaller`) and no caller bar (DOR-4978), so a
- * room row's bar is the room's own check, which answers a non-member 404 before anything else.
+ * room row's bar is the room's own check, which answers a non-member 404.
  *
  * @param capability - The capability now serving the row.
  */
 function declaredBar(capability: CapabilityDefinition): string | undefined {
   const http = capability.surfaces.http;
-  if (http?.roomCaller === true && http.callerBar === undefined) return 'room-caller';
+  if (http?.callerBar === undefined && keepsRoomCaller(shapeOf(capability), http?.roomCaller)) {
+    return 'room-caller';
+  }
   return http?.callerBar;
 }
 const pending = new Set(pendingFile.routes);
 /**
  * The rows held by hand: until a ruled ticket lands, or for good (DOR-4978: cookies, the
- * viewer protocol, a 304 by ETag, a computer's link). Each keeps its signed row, unchanged.
+ * viewer protocol, a 304 by ETag, a computer's link, an answer on the caller's own address).
+ * Each keeps its signed row, unchanged.
  */
 const heldByHand = new Set(
   HAND_ROUTE_ALLOWLIST.filter((entry) =>
@@ -115,6 +157,7 @@ const heldByHand = new Set(
         'viewer-protocol',
         'conditional-read',
         'callback',
+        'request-address',
       ] as const
     ).some((c) => c === entry.category)
   ).map((entry) => `${entry.method} ${entry.path}`)
@@ -127,6 +170,7 @@ const RULES: ReadonlySet<string> = new Set<NetworkHandlerRule>([
   'no-reason-on-held-deny',
   'own-sign-out-only',
   'owner-lowers',
+  'no-plain-agent-rename',
 ]);
 
 /**
@@ -172,6 +216,13 @@ const PERSON_AT_THIS_COMPUTER_ROWS: ReadonlySet<string> = new Set([
   'DELETE /api/config/backups/:name',
 ]);
 
+/**
+ * The only refused row whose capability may declare the `place` bar, by row key: Try again on the
+ * page a sign-in ends on, whose group middleware refused every caller not at this computer
+ * `operator_only` before anything else, as the bar does (DOR-4978).
+ */
+const PLACE_ROWS: ReadonlySet<string> = new Set(['POST /api/sign-in-landings/:id/retries']);
+
 /** A route with every parameter filled in, as a request would name it. */
 function samplePath(route: string): string {
   return route.replace(/:[A-Za-z]+(?:\{[^}]*\})?/g, 'x');
@@ -209,11 +260,14 @@ const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 describe('the network reach baseline', () => {
   // The 8 new agent computer rows, the 6 DorkOS account rows whose bar is now `account-owner`, the
   // 4 room control rows behind the room caller and the dead-letter removal behind the account-owner
-  // bar (DOR-4978) are in the digest below, which Security signed at 152 rows. The three
-  // permission writes' rows name the decision-authority bar they keep (DOR-4978). Row 153, putting
-  // a reviewed canvas file back, which the central list still refuses (DOR-4978), and row 154, the
-  // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), await Security.
-  it('holds its rows: 154, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // bar (DOR-4978) are in the digest below, which Security signed at 164 rows. The three
+  // permission writes' rows name the decision-authority bar they keep (DOR-4978). Row 153 puts a
+  // reviewed canvas file back, which the central list still refuses (DOR-4978), row 154 is the
+  // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), and row 155 opens
+  // a canvas document's discussion behind the room caller (DOR-4978). Rows 156 to 164 (DOR-4978)
+  // are opening and changing a room, its members and handles, and talking in one, behind the same
+  // room caller.
+  it('holds its rows: 164, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -224,12 +278,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 154,
+      all: 164,
       list: 9,
       refused: 45,
       observe: 19,
-      handlerRules: 81,
-      barred: 31,
+      handlerRules: 91,
+      barred: 41,
       movesWith: 2,
     });
   });
@@ -257,7 +311,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '64322b39bff82a2a705a8037e9c1d1a4c684ea4854fe9894ba55467296740f2f'
+      'b4e0063f029f06432da6d0d0b1b35e30dac4e5145e34a34e72268406d7463fe8'
     );
   });
 
@@ -289,6 +343,7 @@ describe('the network reach baseline', () => {
     const stepUp = HAND_ROUTE_ALLOWLIST.filter((entry) => entry.path.startsWith('/api/step-up/'));
     expect(stepUp.map((entry) => `${entry.method} ${entry.path}`).sort()).toEqual([
       'DELETE /api/step-up/:heldActionId',
+      'GET /api/step-up/:heldActionId',
       'POST /api/step-up/:heldActionId/change-password',
       'POST /api/step-up/:heldActionId/password',
     ]);
@@ -319,6 +374,9 @@ describe('a moved route keeps its network reach', () => {
       const backup =
         PERSON_AT_THIS_COMPUTER_ROWS.has(entry) &&
         row.reason.startsWith('Backups: the handler’s own person bar refuses');
+      const place =
+        PLACE_ROWS.has(entry) &&
+        row.reason.startsWith('This computer only: the group middleware refuses');
       const bar = capability.surfaces.http?.callerBar;
       // The permission writes' bar runs after the network line, so every network caller of a
       // refused row it names still hears `not_from_network` first (`capability-dispatch.ts`).
@@ -327,6 +385,7 @@ describe('a moved route keeps its network reach', () => {
         (exempt && bar === 'this-computer') ||
         (browser && bar === 'local-browser') ||
         (backup && bar === 'person-at-this-computer') ||
+        (place && bar === 'place') ||
         afterNetwork;
       expect(allowed ? undefined : bar, 'caller bar').toBeUndefined();
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
@@ -338,12 +397,21 @@ describe('a moved route keeps its network reach', () => {
     const ownerBarRow = OWNER_BAR_ROWS.has(entry) && bar === 'account-owner';
     expect(bar === row.bar || ownerBarRow || row.reach !== 'handler-rules').toBe(true);
     // A `room-caller` row is served only by a capability that takes the room routes' caller.
-    if (row.bar === 'room-caller') expect(capability.surfaces.http?.roomCaller).toBe(true);
+    if (row.bar === 'room-caller') {
+      expect(
+        keepsRoomCaller(routeKey(...splitEntry(entry)), capability.surfaces.http?.roomCaller)
+      ).toBe(true);
+    }
   });
 
   it('pins the rows allowed a bar of their own to refused rows of the signed baseline', () => {
     const byKey = new Map(rows);
-    const pinned = [...THIS_COMPUTER_ROWS, ...LOCAL_BROWSER_ROWS, ...PERSON_AT_THIS_COMPUTER_ROWS];
+    const pinned = [
+      ...THIS_COMPUTER_ROWS,
+      ...LOCAL_BROWSER_ROWS,
+      ...PERSON_AT_THIS_COMPUTER_ROWS,
+      ...PLACE_ROWS,
+    ];
     for (const key of pinned) expect(byKey.get(key)?.reach, key).toBe('refused');
   });
 
@@ -456,6 +524,29 @@ describe('the owner-bar rows match by shape', () => {
         (entry) => !OWNER_BAR_ROWS.has(entry) && isOwnerBarShape(routeKey(...splitEntry(entry)))
       );
     expect(extra).toEqual([]);
+  });
+});
+
+describe('the room writes that check their body first', () => {
+  it('are 15 routes, each served by hand or by one capability', () => {
+    expect(AFTER_INPUT_ROOM_ROWS.size).toBe(15);
+    expect(AFTER_INPUT_ROOM_SHAPES.size).toBe(15);
+    const gone = [...AFTER_INPUT_ROOM_ROWS].filter(
+      (key) => !pending.has(key) && movedTo(key) === undefined
+    );
+    expect(gone).toEqual([]);
+  });
+
+  it('keep the room-caller bar after the input, and no other route does', () => {
+    const own = routeKey('PATCH', honoPath('/api/rooms/{roomId}'));
+    expect(keepsRoomCaller(own, 'after-input')).toBe(true);
+    expect(keepsRoomCaller(own, true)).toBe(true);
+    expect(keepsRoomCaller(own, undefined)).toBe(false);
+    for (const other of ['DELETE /api/rooms/:id/members/:authorId', 'POST /api/rooms/:id/halt']) {
+      const shape = routeKey(...splitEntry(other));
+      expect(keepsRoomCaller(shape, 'after-input'), other).toBe(false);
+      expect(keepsRoomCaller(shape, true), other).toBe(true);
+    }
   });
 });
 

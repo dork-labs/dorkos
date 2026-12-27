@@ -1,7 +1,6 @@
 /**
- * Cloud-link route — local HTTP API the client Settings panel uses to link this
- * instance to a DorkOS account, and unlink
- * (accounts-and-auth P2, task 2.4).
+ * Cloud-link routes: choosing a credits default and the hosted-space routes, and what the read of
+ * this instance's link to a DorkOS account answers (accounts-and-auth P2, task 2.4).
  *
  * Thin over {@link getCloudLinkManager}: each handler validates nothing beyond
  * the empty bodies these endpoints take, delegates to the manager, and shapes
@@ -10,8 +9,8 @@
  *
  * ## What is left by hand (DOR-4978)
  *
- * Unlinking (the owner bar, then the front-door bar), and choosing a credits default (held only
- * when it turns credits on). Every other account read and write is a capability the mount serves
+ * Choosing a credits default (held only when it turns credits on). Every other account read and
+ * write is a capability the mount serves
  * (`services/core/cloud/doors/cloud-domains.ts`). Each write here acts as the DorkOS account, on the
  * one key this computer holds, so it is for the owner of this DorkOS and nobody else: never an
  * agent, and with login on never an API key or another signed-in account
@@ -23,7 +22,6 @@
  *
  * @module routes/cloud
  */
-import type { MiddlewareHandler } from 'hono';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { runtimeDisplayName, type RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
@@ -42,11 +40,8 @@ import {
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { refuseFrontDoorChange } from '../lib/caller-authority.js';
-import { logger, logError } from '../lib/logger.js';
 import { createCloudCommunitiesRoutes } from './cloud-communities.js';
 import { gateCloudCommunities } from '../middleware/spaces-enabled.js';
-import { hubAccountLinkRefusal } from './cloud-account-prechecks.js';
 
 const router = new Hono<ApiEnv>();
 
@@ -58,10 +53,6 @@ const router = new Hono<ApiEnv>();
  * credential and change nothing.
  */
 const OWNER_ONLY = {
-  unlink: {
-    personOnly: 'Only you can unlink this computer from its DorkOS account, from the DorkOS app.',
-    action: 'unlink this computer from its DorkOS account',
-  },
   credits: {
     personOnly: 'Only you can choose what runs on your DorkOS credits, from the DorkOS app.',
     action: 'choose what runs on DorkOS credits',
@@ -77,23 +68,9 @@ const OWNER_ONLY = {
 router.use('/communities/*', gateCloudCommunities());
 router.route('/communities', createCloudCommunitiesRoutes());
 
-/**
- * A hub belongs to DorkOS Cloud's assignment, through a key from its
- * environment (`DORKOS_HUB_INSTANCE_KEY`, DOR-2935), and is never linked to an
- * account the way a person's computer is: nobody links or unlinks it from
- * here. Reads, and the link check, stay open and report it unlinked. Starting
- * and stopping a link flow are `cloud.start_link_flow` and `cloud.cancel_link_flow`,
- * whose `hub-account-link` precheck says the same.
- */
-const hubLinkWriteBar: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  const refusal = hubAccountLinkRefusal();
-  if (refusal) return sendProblem(c, refusal);
-  await next();
-};
-router.delete('/account-link', hubLinkWriteBar);
-
 // POST /api/cloud/link-flows and DELETE /api/cloud/link-flows/current are
-// `cloud.start_link_flow` and `cloud.cancel_link_flow` on the capability mount (DOR-4978).
+// `cloud.start_link_flow` and `cloud.cancel_link_flow` on the capability mount, and
+// DELETE /api/cloud/account-link is `cloud.unlink_account` (DOR-4978).
 
 /**
  * What `cloud.get_account_link` (`GET /api/cloud/account-link`, DOR-4978) answers.
@@ -111,23 +88,6 @@ setAccountLinkReader((request) => {
   // Before a link starts, the name it would send, for the form to show (DOR-4991).
   const awaitsLink = status.state === 'idle' || status.state === 'expired';
   return awaitsLink ? { ...status, suggestedDeviceName: manager.suggestedDeviceName() } : status;
-});
-
-/** DELETE /api/cloud/account-link — withdraw locally before best-effort server-side revoke. */
-router.delete('/account-link', async (c) => {
-  const refusal = problemRefusalUnlessOwner(honoRequestFacts(c), OWNER_ONLY.unlink);
-  if (refusal) return sendProblem(c, refusal);
-  // Linking mints, and unlinking clears, the account key this computer holds:
-  // a front-door change, made by the owner at this computer (DOR-2969).
-  const frontDoor = refuseFrontDoorChange(honoRequestFacts(c), 'the DorkOS account link');
-  if (frontDoor) return problem(c, 'operator_only', { detail: frontDoor.error });
-  try {
-    await getCloudLinkManager().unlink();
-    return c.json({ ok: true });
-  } catch (err) {
-    logger.error('[Cloud] Unlink failed', logError(err));
-    return problem(c, 'internal_error', { detail: 'Couldn’t unlink this computer. Try again.' });
-  }
 });
 
 // The account's other reads and writes are capabilities on the mount (DOR-4978): status, plan,

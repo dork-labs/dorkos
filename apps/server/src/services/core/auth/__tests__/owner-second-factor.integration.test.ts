@@ -24,7 +24,7 @@ import { mountBetterAuth } from '../../../../http/better-auth.js';
 import { mountOwnerPasskeySignIn } from '../../../../http/sign-in/owner-passkey-sign-in.js';
 import { frontDoorListener } from '../../../../http/front-door.js';
 import { createDevicesRoutes } from '../../../../routes/devices.js';
-import { createOwnerFactorRoutes } from '../../../../routes/owner-factors.js';
+import { allOwnerFactorRoutes } from '../../../../routes/__tests__/settings-door-routes.js';
 import { createStepUpRoutes } from '../../../../routes/step-up.js';
 import { APPROVAL_TOKEN_HEADER } from '../../capabilities/index.js';
 import { AuditLog } from '../../../record/audit/audit-log.js';
@@ -75,7 +75,8 @@ function buildApp(): RequestListener {
     },
   });
   app.route('/api/devices', createDevicesRoutes());
-  app.route('/api/owner-factors', createOwnerFactorRoutes());
+  // Reading the checks is `owner-factors.list` on the capability mount (DOR-4978).
+  app.route('/', allOwnerFactorRoutes());
   app.route('/api/step-up', createStepUpRoutes());
   const chain = frontDoorListener(app);
   return (req, res) => {

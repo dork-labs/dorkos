@@ -123,12 +123,12 @@ export class MeshCore {
    */
   constructor(options: MeshOptions) {
     const logger = options.logger ?? console;
-    // Per-callback try/catch inside `notifyAgentsChanged`, and the registry
-    // catches a throw from this arrow too — an identity write must never fail
-    // because something downstream of it did.
+    // `notifyAgentsChanged` catches per callback, and the registry catches this arrow's
+    // throw too: an identity write must never fail because something downstream did.
     const registry = new AgentRegistry(options.db, {
       logger,
       onIdentityChange: (change) => this.notifyAgentsChanged(change),
+      namer: options.nicknames?.namer,
     });
     const denialList = new DenialList(options.db);
     const relayBridge = new RelayBridge(options.relayCore, options.signalEmitter);

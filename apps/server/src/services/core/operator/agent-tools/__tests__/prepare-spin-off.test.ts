@@ -97,6 +97,8 @@ const input = {
 };
 let starts: PreparedStartOwner;
 function setup(managed = false) {
+  // The settings give the agent its stop; with none, its starts are held to the lowest level.
+  initConfigManager(join(ROOT, 'test-config'));
   setSpinOffTurnPort({ handOver: record.handOver, port: () => record.port });
   inner.getCapabilities.mockReturnValue({
     ...inner.getCapabilities(),
@@ -267,7 +269,6 @@ it('refuses a new Ask or changed owner before handover, leaving the ordinary cap
 });
 
 it('makes a prepared chat available for ordinary messages after its own release', async () => {
-  initConfigManager(join(ROOT, 'test-config'));
   const { prepare } = setup();
   wireSessionVisibility({ db, accounts: { agentAccountId: () => AGENT.id } });
   const app = createApiApp({ admission: new MainRequestAdmission() });
@@ -345,7 +346,6 @@ let listener: RequestListener;
 const server = listeningServer((req, res) => listener(req, res));
 
 it('keeps managed starts on the registered agent REST path and approves only the original action', async () => {
-  initConfigManager(join(ROOT, 'test-config'));
   const identities = initAgentIdentityService(db);
   const f = setup(true);
   const absent = wirePreparedStarts({ mcpToolDeps: undefined, capabilityRegistry: undefined }, db);

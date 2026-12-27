@@ -143,11 +143,11 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/config.ts':
         'writeDefaultAgent, behind `config.set_default_agent` on PUT /agents/defaultAgent (DOR-4978) — a name, not a posture, and the operator-only paths on this router go through the guarded step instead (logConfigWrite: "the default-agent route")',
       'routes/tunnel.ts':
-        'start/stop — `tunnel.*` IS operator-only, so start runs the cookie bar then the agent bar before reaching here; stop (`tunnel.close_tunnel` on the mount) runs neither on purpose, because stopping only narrows exposure (DOR-1738). Also the host `remote-access.select_mode` runs for `off`: it writes `tunnel.enabled: false` only after the front-door bar the mount runs first; it only ever narrows (logConfigWrite: "turning remote access off")',
+        'start/stop — `tunnel.*` IS operator-only, so start (`tunnel.open_tunnel` on the mount, DOR-4978) runs the front-door bar, the cookie bar then the agent bar first, and "Confirm it\'s you", before reaching here; stop (`tunnel.close_tunnel` on the mount) runs neither on purpose, because stopping only narrows exposure (DOR-1738). Also the host `remote-access.select_mode` runs for `off`: it writes `tunnel.enabled: false` only after the front-door bar the mount runs first; it only ever narrows (logConfigWrite: "turning remote access off")',
       'services/core/lan-access/index.ts':
         '`writeLanAccessSetting`, the one writer of `server.lanAccess` (DOR-2930), operator-only. Two callers: `POST /api/lan-access`, which runs the cookie bar, the trusted-caller bar, the environment bar and `canExpose` before writing `true` and no bar for `false` (it only narrows, as `DELETE /api/tunnel`); and the controller, which only ever writes `false` when login is off. logConfigWrite: "Network access"',
-      'routes/runtimes-doe-setup.ts':
-        'PUT /api/runtimes/doe/inference writes only the fixed DorkOS inference metadata leaf after the loopback and refuseUnlessAccountOwner bars: identified agents and approval-token requesters are refused in every posture; under login an install-owner cookie is required. logConfigWrite records the before/after runtimes section as the DorkOS model setup. Moved with its routes from services/runtimes/connect/doe-setup-router.ts when they left Express (DOR-2802); the bars run on the request facts the Hono chain resolved, the same ones the Express pair carried',
+      'routes/runtime-settings-reader.ts':
+        '`runtimes.set_doe_inference` on `PUT /api/runtimes/doe/inference` (DOR-4978) writes only the fixed DorkOS inference metadata leaf, behind the `front-door` caller bar the mount runs first: this computer, then the install owner; identified agents and approval-token requesters are refused in every posture, and under login an owner cookie is required. `registry.invoke` refuses it with no pass from that bar. logConfigWrite records the before/after runtimes section as the DorkOS model setup',
       'services/core/agent-creator.ts':
         'records the agent it just created as the default (logConfigWrite: "the agent creator")',
       'services/core/auth/cloud-link/cloud-link-config.ts':
@@ -167,7 +167,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/mesh/seed-open-mesh.ts':
         'a boot step no request reaches: once per install it opens the mesh between our own agents and stamps `permissions.trustedStoresAppliedAt`, a bookkeeping leaf that grants nothing (spec `trusted-by-default-flip` §5.3)',
       'services/extensions/extension-manager.ts':
-        'four writes into `extensions`, all three of whose leaves are operator-only, so each is listed with the gate that stands in front of it: enable/disable are reached only from the three callers on the `extensionManager.enable(` and `.disable(` entries below, every one of them gated; approveToRun only from `routes/extensions-approval.ts`, which runs the strictest bar in this file, and a yes to another copy or other files also drops the old copy\'s rooms and forward agents (DOR-4573); forgetRunApproval only from that same route and from a marketplace uninstall, and it only ever REMOVES an approval and the rooms granted with it (logConfigWrite: "the extensions manager" / "approving an extension to run" / "withdrawing an extension run approval")',
+        'four writes into `extensions`, all three of whose leaves are operator-only, so each is listed with the gate that stands in front of it: enable/disable are reached only from the three callers on the `extensionManager.enable(` and `.disable(` entries below, every one of them gated; approveToRun only from `extensions.approve_run` and `extensions.approve_set` (`services/extensions/http-capabilities/extension-approve-capabilities.ts`), behind the person bar, and a yes to another copy or other files also drops the old copy\'s rooms and forward agents (DOR-4573); forgetRunApproval only from the person-only extension capabilities beside them and from a marketplace uninstall, and it only ever REMOVES an approval and the rooms granted with it (logConfigWrite: "the extensions manager" / "approving an extension to run" / "withdrawing an extension run approval")',
       'services/extensions/pin/extension-approval-upkeep.ts':
         'three scan-time writes into `extensions` (operator-only) that no request reaches: binding an id-only approval the 0.126.1 migration listed to the direct install (DOR-2383), ratcheting a full-access approval down to the set a subprocess copy declares (DOR-2686), and pinning a pre-DOR-3068 path-only approval to the digest of the files it runs, once. None widens what an approval covers. And "Stop trusting" (`untrustSourceApprovals`), reached only from `ExtensionManager.untrustSource`, whose only caller is the person-bar `DELETE /api/extensions/trusted-sources` route: it only narrows, pinning each running copy to its own files. Moved out of extension-manager.ts (Hard Rule 9) (logConfigWrite: "recording which copy an earlier extension approval was for" / "recording what an extension approved for full access now declares" / "pinning earlier extension approvals to the files they run" / "no longer trusting a code source")',
       'services/extensions/pin/slots-backfill.ts':
@@ -204,13 +204,13 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'writes ANY config path the caller names, with no bar, no consent door and no audit line — a general-purpose door with none of what a door owes',
     call: 'configManager.setDot(',
     allowed: {
-      'routes/runtimes.ts':
-        'POST /claude-code/accounts/found/dismiss, which names ONE fixed path, `runtimes.claudeCode.dismissedFolders`, never a caller-supplied one, so it is not the general-purpose door this entry watches. That leaf is operator-only, so the route runs both bars from `PATCH /api/config` for such a leaf, in the same order (the cookie bar under login, then the agent bar), before reaching here. It is a purpose-built writer in the sense `config-write.ts` defines (one fixed leaf, its own gate, a log line), and it only ever hides a folder from a prompt (logConfigWrite: "the found-folders route")',
+      'routes/runtime-settings-reader.ts':
+        '`runtimes.dismiss_found_folder` on `POST /api/runtimes/claude-code/accounts/found/dismiss` (DOR-4978), which names ONE fixed path, `runtimes.claudeCode.dismissedFolders`, never a caller-supplied one, so it is not the general-purpose door this entry watches. That leaf is operator-only, so the `decision-authority` caller bar runs both checks `PATCH /api/config` runs for such a leaf, in the same order (the cookie bar under login, then the agent bar), before the input is read. It is a purpose-built writer in the sense `config-write.ts` defines (one fixed leaf, its own gate, a log line), and it only ever hides a folder from a prompt (logConfigWrite: "the found-folders route")',
     },
   },
   {
     // Same reasoning, opposite verb. `reset` puts a section — or the whole file
-    // — back to defaults, which `safe-defaults/protected-state.ts` makes mostly
+    // — back to defaults, which `config/protected/protected-state.ts` makes mostly
     // protective but not entirely: `reset('telemetry')` is documented as
     // literal, so a named section really does go back, and a caller that could
     // name one could undo a person's answer. No server module reaches it; the
@@ -368,8 +368,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'points this install at a package feed it will fetch and run code from',
     call: 'sourceManager.add(',
     allowed: {
-      'routes/marketplace/sources.ts':
-        'the cockpit + CLI REST route — refuses any caller the agent bar (resolveDecisionAuthority) turns away, with no approval that could unlock it (DOR-502). Deliberately NOT the cookie bar: `dorkos marketplace add` is a terminal verb whose only credential is an API key, so demanding a cookie is a lockout (source-write-policy.ts)',
+      'services/marketplace/doors/marketplace-source-write-capabilities.ts':
+        '`marketplace.add_source` on `POST /api/marketplace/sources` (DOR-4978) — behind the `package-source` caller bar the mount runs first, with no approval that could unlock it (DOR-502), then "Confirm it\'s you"; `registry.invoke` refuses it with no pass from that bar',
       'services/marketplace-mcp/personal-marketplace.ts':
         'the boot-time bootstrap of the local personal marketplace; no request reaches it and the source it registers is always a file:// URL under this dork home',
     },
@@ -378,8 +378,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'drops a package feed, silently taking away every package it served',
     call: 'sourceManager.remove(',
     allowed: {
-      'routes/marketplace/sources.ts':
-        'the cockpit + CLI REST route — refuses any caller the agent bar (resolveDecisionAuthority) turns away (DOR-502); see the add entry above for why the cookie bar is not copied here',
+      'services/marketplace/doors/marketplace-source-write-capabilities.ts':
+        '`marketplace.remove_source` on `DELETE /api/marketplace/sources` (DOR-4978) — behind the same `package-source` caller bar as the add above; it runs at once',
     },
   },
   {
@@ -663,9 +663,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/marketplace/updates.ts':
         'a person applying the updates they were shown in their own cockpit, which asks no second time',
       'routes/marketplace/dev-links.ts':
-        'a person unlinking a dev link (the same bar as deciding an approval card), and recording that a link the gate let through was made by the person rather than on an agent card',
-      'routes/marketplace/held-back.ts':
-        'a person deciding a held-back package in their own terminal or app, the same bar as deciding an approval card (`routes/approvals.ts`)',
+        'recording that a link the gate let through was made by the person rather than on an agent card',
       'routes/agents.ts':
         'a person creating an agent from a template or a marketplace package in their own app (DOR-2325). It does not skip a gate: a person is SHOWN what a template brings (409 `needs_review`) and creates it with the hash they saw, and a package is held to the preview they saw. Everyone else gets an approval card for a template and is refused a package',
       'routes/workspaces.ts':
@@ -677,14 +675,10 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
         'a person clicking a Shape in their own cockpit — applying one writes files, rewrites config and creates and deletes scheduled work, so an agent is asked first (DOR-625)',
       'lib/http/person-bar.ts':
         "the one person bar every WRITE on the extensions router runs, the hand routes and the capability mount (`http.callerBar: 'person'`, DOR-4978) alike — approving an extension to run its code inside DorkOS (DOR-516) and, since DOR-1507, turning one on or off. Gated: both bars from `PATCH /api/config` for an operator-only setting, in the same order — the cookie bar under login, then this one — because every leaf those four routes write (`extensions.approvedToRun`, `extensions.enabled`, `extensions.disabled`) IS operator-only, plus a trusted-`Origin` bar the config route does not need because these routes are reachable by a plain cross-site POST. It is ONE module rather than a copy per route file precisely so a fifth write route cannot arrive with two of the three bars",
-      'routes/runtimes.ts':
-        "two person bars on this router, each for a person in their own app. (1) `POST /claude-code/accounts/:id/probe`: checking an idle Claude account's usage (DOR-2381). Gated: the cookie bar under login, then this one, because the route starts the Claude binary in a registered account's folder; agents check usage with the `accounts_probe` MCP tool, which runs through the tool gate at the act tier. (2) `POST /claude-code/accounts/found/dismiss`: hiding a found Claude account folder, which writes the operator-only `runtimes.claudeCode.dismissedFolders`, so it runs both bars from `PATCH /api/config` for such a leaf, in the same order: the cookie bar under login, then this one. It writes only that fixed leaf (see its `configManager.setDot(` entry) and takes a JSON body, so a plain cross-site form POST cannot reach the write (it is refused at parsing)",
-      'routes/tunnel.ts':
-        'a person turning Remote Access on in their own cockpit, which publishes this machine and writes `tunnel.enabled` (DOR-1738). Gated: both bars from `PATCH /api/config` for an operator-only setting, in the same order — the cookie bar under login, then this one — because `tunnel.*` IS operator-only in config-write-policy and this route writes the flag straight through `configManager`, around the door that enforces that. `DELETE /api/tunnel` deliberately runs neither bar and reaches no effect on this list: stopping only ever narrows exposure, and gating it stranded a running tunnel once already (DOR-574)',
       'lib/http/front-door-bar.ts':
-        "a person starting DorkOS remote access setup, choosing a remote access mode or withdrawing it on this computer (DOR-2086), the one bar the capability mount runs for them (`http.callerBar: 'front-door'`, DOR-4978). Gated: the cookie bar under login, then this one, then the at-this-computer-or-encrypted check, then `refuseFrontDoorChange`; `canExpose` for anything managed stays in the setup capabilities. Withdrawal runs these bars but never `canExpose`, so it works with login or Cloud down; `remote-access.close` runs no bar on purpose: it only narrows",
+        "a person starting DorkOS remote access setup, choosing a remote access mode or withdrawing it on this computer (DOR-2086), or turning their own tunnel on, which publishes this machine and writes the operator-only `tunnel.enabled` (DOR-1738), the one bar the capability mount runs for them (`http.callerBar: 'front-door'`, DOR-4978). Gated: the cookie bar under login, then this one, then the at-this-computer-or-encrypted check, then `refuseFrontDoorChange`; `canExpose` for anything managed stays in the setup capabilities. Withdrawal runs these bars but never `canExpose`, so it works with login or Cloud down; `remote-access.close` runs no bar on purpose: it only narrows",
       'routes/lan-access.ts':
-        'a person turning on "Let devices on my network in", which opens this computer to its network and writes `server.lanAccess` (DOR-2930). Gated like `routes/tunnel.ts`: the cookie bar under login, then this one, because `server.lanAccess` IS operator-only and this route writes it around the door that enforces that, then the environment bar and `canExpose`. Turning it off runs no bar: it only narrows',
+        'a person turning on "Let devices on my network in", which opens this computer to its network and writes `server.lanAccess` (DOR-2930). Gated like turning on the own tunnel (`lib/http/front-door-bar.ts`): the cookie bar under login, then this one, because `server.lanAccess` IS operator-only and this route writes it around the door that enforces that, then the environment bar and `canExpose`. Turning it off runs no bar: it only narrows',
       'services/core/capabilities/trusted-caller.ts': 'the definition itself',
     },
   },
@@ -800,8 +794,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: "approves an extension's code to run in the server",
     call: 'approveToRun(',
     allowed: {
-      'routes/extensions-approval.ts':
-        '`PUT /api/extensions/:id/run-approval`: held in DOR-3648 (remote approval step-up), which merges first or in the same release',
+      'services/extensions/http-capabilities/extension-approve-capabilities.ts':
+        '`PUT /api/extensions/{id}/run-approval`: a person\'s yes, held for "Confirm it\'s you" (DOR-3648)',
       'services/extensions/groups/extension-approval-set.ts':
         '`POST /api/extensions/approve-set`: held in DOR-3648, which merges first or in the same release',
       'services/extensions/extension-manager.ts': 'the definition itself',

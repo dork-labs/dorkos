@@ -15,7 +15,7 @@
  * | ------------------------------------------- | ---------------------------------- |
  * | `PUT …/:id/enabled` (mount)                 | `extensions.enabled` / `.disabled` |
  * | `DELETE …/:id/enabled` (mount)              | `extensions.enabled` / `.disabled` |
- * | `PUT /api/extensions/:id/run-approval`      | `extensions.approvedToRun`         |
+ * | `PUT …/:id/run-approval` (mount)            | `extensions.approvedToRun`         |
  * | `DELETE …/:id/run-approval` (mount)         | `extensions.approvedToRun`         |
  * | `…/:id/dismiss-approval` (mount)            | `extensions.dismissedApprovals`    |
  * | `POST …/trusted-sources` (mount)            | `extensions.trustedSources`        |

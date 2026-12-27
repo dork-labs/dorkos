@@ -66,6 +66,10 @@ import {
 } from '../services/core/agent-templates/template-gate.js';
 import type { ConfirmationProvider } from '../services/marketplace-mcp/confirmation-provider.js';
 import { DisclosedEffectsSchema } from '../services/marketplace/preview/disclosed-effects.js';
+import {
+  withRegisteredNickname,
+  type RegisteredAgents,
+} from '../lib/identity/registered-nickname.js';
 import { computeTargetDir } from '../services/marketplace/flows/install-agent.js';
 import { templateFromTrustedSource } from '../services/core/agent-templates/trusted-template-source.js';
 import { type MarketplaceInstaller } from '../services/marketplace/installer/marketplace-installer.js';
@@ -81,6 +85,7 @@ interface MeshCoreLike {
   syncFromDisk(projectPath: string): Promise<SyncFromDiskResult>;
   /** Gives every agent its nickname before its face is served (DOR-3065). */
   ensureNicknames?(): Promise<void>;
+  getByPath?: RegisteredAgents['getByPath'];
 }
 
 /**
@@ -212,7 +217,9 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
         result.data.paths.map(async (p) => {
           try {
             const resolvedP = await validateBoundaryOrDorkHome(p);
-            agents[p] = await readManifest(resolvedP);
+            const manifest = await readManifest(resolvedP);
+            const home = homeOf(resolveAgentHome(resolvedP)) ?? resolvedP;
+            agents[p] = manifest && withRegisteredNickname(manifest, home, meshCore);
           } catch {
             agents[p] = null;
           }
@@ -285,7 +292,8 @@ export function createAgentsRoutes(deps: AgentsRouterDeps = {}): Hono<ApiEnv> {
       });
       const manifest = await readManifest(result.installPath);
       if (!manifest) throw new Error('The agent was installed, but its manifest could not be read');
-      return c.json({ ...manifest, _path: result.installPath }, 201);
+      const agent = withRegisteredNickname(manifest, result.installPath, meshCore);
+      return c.json({ ...agent, _path: result.installPath }, 201);
     } catch (err) {
       if (err instanceof DisclosureChangedError) {
         return problem(c, 'precondition_failed', {

@@ -14,7 +14,7 @@ import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:
 import { ulid } from 'ulidx';
 import { and, eq, gte, isNotNull, isNull, or, ownerFactors, type Db } from '@dorkos/db';
 
-import { getAuth, readAuthDb } from '../index.js';
+import { getAuth, readAuthDb, readOwnerAccount } from '../index.js';
 
 /** One factor, as routes and the sign-in checks read it. Never the secret itself. */
 export type OwnerFactorRow = typeof ownerFactors.$inferSelect;
@@ -30,6 +30,17 @@ export interface OwnerFactorView {
   readonly lastUsedAt?: string;
   /** Whether it proves a sign-in from another device: the same rule the sign-in step uses. */
   readonly worksFromAway: boolean;
+}
+
+/**
+ * Whose sign-in checks these are: this install's owner, from the server's own record and never
+ * from a request. The hand routes that change them and the read behind `owner-factors.list` both
+ * ask here.
+ *
+ * @returns The owner's account, or `null` when there is none.
+ */
+export function readFactorOwner(): ReturnType<typeof readOwnerAccount> {
+  return readOwnerAccount();
 }
 
 const SEAL_LABEL = 'dorkos-owner-factor-seal:v1';

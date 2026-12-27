@@ -230,9 +230,24 @@ describe('a login shell that is slow or silent', () => {
     expect((await getElectronMock()).dialog.showMessageBox).toHaveBeenCalledTimes(1);
   });
 
+  it('hears a repaired shell while the warning is still open, and closes the warning', async () => {
+    await loginShell(new Error('spawn /bin/zsh EAGAIN'));
+    const { dialog, shownMessageBox } = await getElectronMock();
+    dialog.showMessageBox.mockImplementationOnce(() => new Promise(() => {}));
+    const { resolveChildPath } = await launch();
+    await vi.advanceTimersByTimeAsync(QUESTION_MS);
+    expect(shownMessageBox().signal?.aborted).toBe(false);
+
+    await loginShell([`PATH=${LOGIN_PATH}`]);
+    await vi.advanceTimersByTimeAsync(QUESTION_MS);
+
+    expect(resolveChildPath(LAUNCHD_PATH)).toBe(LOGIN_PATH);
+    expect(shownMessageBox().signal?.aborted).toBe(true);
+  });
+
   it('asks at once when the person presses Try Again, and says when it worked', async () => {
     await loginShell(new Error('spawn /bin/zsh EAGAIN'));
-    const { dialog } = await getElectronMock();
+    const { dialog, shownMessageBox } = await getElectronMock();
     let pressTryAgain = (): void => {};
     dialog.showMessageBox.mockImplementationOnce(
       () =>
@@ -250,9 +265,7 @@ describe('a login shell that is slow or silent', () => {
 
     expect(resolveChildPath(LAUNCHD_PATH)).toBe(LOGIN_PATH);
     expect(dialog.showMessageBox).toHaveBeenCalledTimes(2);
-    expect(dialog.showMessageBox).toHaveBeenLastCalledWith(
-      expect.objectContaining({ title: 'Tools found' })
-    );
+    expect(shownMessageBox(1).title).toBe('Tools found');
   });
 });
 

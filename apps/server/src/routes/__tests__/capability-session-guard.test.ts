@@ -8,7 +8,10 @@ import { z } from 'zod';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { HttpSurface } from '@dorkos/shared/capabilities';
 import type { ApiEnv } from '../../http/api-chain.js';
-import { composeRegistry } from '../../services/core/capabilities/index.js';
+import {
+  composeRegistry,
+  type CapabilityDefinition,
+} from '../../services/core/capabilities/index.js';
 import {
   initSessionVisibility,
   resetSessionVisibility,
@@ -16,6 +19,7 @@ import {
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { guardSessionParam } from '../session-read-guard.js';
+import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 import { probe } from './mount-piece-harness.js';
 import { CALLER_KINDS, roomAuthorInstall, type CallerKind } from './room-author-harness.js';
 
@@ -159,11 +163,60 @@ describe('http.sessionReadGuard', () => {
       createCapabilityHttpRoutes({ registry: () => undefined, capabilities: [bad] });
     expect(build).toThrow(message);
   });
+});
 
-  it('refuses to build a mount for a guarded action that holds its calls', () => {
-    const held = { ...guarded, stepUpHold: { statement: () => ({}) } } as unknown as typeof guarded;
-    const build = () =>
-      createCapabilityHttpRoutes({ registry: () => undefined, capabilities: [held] });
-    expect(build).toThrow(/holds no call/);
+describe('http.sessionReadGuard on an action that holds its calls', () => {
+  const Held = z.object({ sessionId: z.string(), title: z.string() });
+  const capability = {
+    ...probe(
+      'probe.held',
+      {
+        ...surface,
+        path: '/api/probe-held/{chat}/canvas',
+        stepUp: { kind: 'setting', subject: 'which code runs here' },
+      },
+      run,
+      Held
+    ),
+    stepUpHold: {
+      action: 'marketplace.install' as const,
+      statement: () => ({ target: 'made-up', input: {}, reason: 'Change a made-up thing.' }),
+    },
+  } as CapabilityDefinition;
+  const held = composeRegistry([{ name: 'probe', capabilities: [capability] }], {
+    logger: noopLogger,
   });
+  const owner = frontDoorStepUpHarness(() => [
+    {
+      path: '/',
+      routes: createCapabilityHttpRoutes({ registry: () => held, capabilities: [capability] }),
+    },
+    { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(held) },
+  ]);
+  const DOORS = [
+    ['its own path', `/api/probe-held/${WORK}/canvas`, { title: 'x' }],
+    ['/invoke', '/api/capabilities/probe.held/invoke', { sessionId: WORK, title: 'x' }],
+  ] as const;
+
+  it.each(DOORS)('holds the call, then runs it once confirmed, on %s', async (_door, url, body) => {
+    const asked = await owner.call('post', url).send(body);
+    expect([asked.status, ran]).toEqual([428, 0]);
+    expect((await owner.confirm(asked.body.heldActionId)).status).toBe(200);
+    expect(ran).toBe(1);
+  });
+
+  it.each(DOORS)(
+    'runs nothing when the confirming person may no longer read the chat, on %s',
+    async (_door, url, body) => {
+      const asked = await owner.call('post', url).send(body);
+      expect(asked.status).toBe(428);
+      initSessionVisibility(
+        () => new Map(),
+        (ids) => new Set(ids)
+      );
+      const confirmed = await owner.confirm(asked.body.heldActionId);
+      expect(confirmed.body.result).toMatchObject({ status: 404, code: 'session_not_found' });
+      expect(ran).toBe(0);
+    }
+  );
 });

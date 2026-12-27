@@ -4,8 +4,10 @@
  *
  * @module capability-caller-bars
  */
+export * from './capability-connector-program.js';
 export * from './capability-decision-subjects.js';
 export * from './capability-package-source.js';
+export * from './capability-place-bar.js';
 
 /**
  * The caller bars a capability may declare on its HTTP surface
@@ -65,6 +67,15 @@ export * from './capability-package-source.js';
  *   the function `/api/marketplace/sources` runs, for the declared write
  *   (`HttpSurface.packageSourceWrite`): the person's session (`person_only`), then never an agent or
  *   the holder of an approval token, then this computer (both `operator_only`).
+ * - `place`: only where the caller is, never who (`lib/http/place-bar.ts`, DOR-4978): at this
+ *   computer (`isAtThisComputer`), else `operator_only` in the capability's own sentence
+ *   (`HttpSurface.placeSentence`). A person, an agent and a program here all pass, so it proves
+ *   nobody's authority: never with an audience, a network mode, a hold or an MCP surface. Not the
+ *   `this-computer` bar, which is a person's: this one admits a container-port request with a cookie.
+ * - `connector-program`: only a program, by its own verified API key, at the connector doors made
+ *   for one (`lib/http/connector-program-bar.ts`): the check their hand routes run, for the declared
+ *   door (`HttpSurface.connectorProgramDoor`), in its order and words. Not the `program` bar, which
+ *   refuses every other caller with one sentence and never takes an approval token beside a key.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -78,7 +89,9 @@ export type HttpCallerBar =
   | 'front-door'
   | 'local-browser'
   | 'decision-authority'
-  | 'package-source';
+  | 'package-source'
+  | 'place'
+  | 'connector-program';
 
 /** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
 export const DECISION_AUTHORITY_REFUSAL =
@@ -265,6 +278,9 @@ export const ACCOUNT_OWNER_SENTENCES = [
   'Only you can unlink this computer from its DorkOS account, from the DorkOS app.',
   'Only the owner of this DorkOS can unlink this computer from its DorkOS account.',
   'Only the owner can change model settings.',
+  // Running a message that waits for a chat's background work now (`POST /api/sessions/:id/process/switch`).
+  'Only you can switch now, from the DorkOS app.',
+  'Only the owner of this DorkOS can switch a chat now.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */
@@ -342,6 +358,12 @@ export interface PersonAtThisComputerCopy {
  *   link and a yes to a held-back package (`routes/marketplace/`).
  * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
  * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`).
+ * - `connected apps`: the connection routes that stay by hand (`routes/connector-events.ts`,
+ *   `routes/connector-writes-back.ts`).
+ * - `the keys DorkOS uses to reach apps`: saving one (`routes/connector-providers.ts`).
+ * - `the DorkOS account`: what runs on its credits by default (`PUT /api/cloud/credits/default`).
+ * - `which document routes are on`: allowing a document's event route
+ *   (`routes/canvas-doc-route-controls.ts`).
  */
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
@@ -358,6 +380,10 @@ export const STEP_UP_SUBJECTS = [
   'which code runs here',
   'where packages come from',
   'chatting from the web',
+  'connected apps',
+  'the keys DorkOS uses to reach apps',
+  'the DorkOS account',
+  'which document routes are on',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
@@ -459,6 +485,32 @@ export const INPUT_REFUSAL_SENTENCES = [
   // `sessions.cancel_continue`, DOR-4978).
   'That chat id isn’t valid.',
   'Say which document, by its id.',
+  // The runtime setup screens (`runtimes.list_doe_credits_models`, `runtimes.set_doe_inference`,
+  // `runtimes.start_login`, `runtimes.dismiss_found_folder`, DOR-4978), with the failure's `issues`.
+  'Choose a model protocol.',
+  'Check the model, endpoint, and token limits.',
+  'Choose an account from Runtimes.',
+  'Send the folder to hide as `path`.',
+  // A person's yes to a mini app's code (`extensions.approve_run`, `extensions.approve_set`).
+  'Send the path and version of the extension you were shown.',
+  'Send the plugin and the extensions you were shown.',
+  // A mini app's settings for one project (`extensions.set_project_settings`).
+  'Send { project, value }.',
+  // Saving a folder to start chats in (`sessions.save_location`).
+  'Choose a valid chat folder.',
+  // The first run's one choice (`POST /api/onboarding/first-run`).
+  'Choose how your agents run.',
+  // A runtime's key (`routes/runtimes.ts`, `routes/runtimes-doe-setup.ts`), never with the key.
+  'An API key is required.',
+  'An OpenRouter key is required.',
+  'Send the service name and its API key.',
+  'Enter an API key and model settings.',
+  // A key DorkOS reaches apps with (`PUT /api/connectors/providers/:provider/credential`).
+  'DorkOS doesn’t use a key of this kind. Nothing was saved.',
+  // What runs on DorkOS credits by default (`PUT /api/cloud/credits/default`).
+  'Name a runtime and whether to use credits.',
+  // Linking this computer to a hub (`POST /api/session-relay/hub-link`).
+  'That isn’t a link code. Copy it again from your hub.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

@@ -16,7 +16,10 @@ import type {
   Workspace,
   WorkspaceManager,
 } from '@dorkos/shared/workspace';
-import type { ConfirmationProvider } from '../marketplace-mcp/confirmation-provider.js';
+import type {
+  ConfirmationProvider,
+  WorkspaceConfirmationRequest,
+} from '@dorkos/shared/confirmation';
 import {
   cardWorkspaceGate,
   personWorkspaceGate,
@@ -26,7 +29,7 @@ import {
 } from './workspace-gate.js';
 import { storedHookDecisions } from '../harness/hook-consent.js';
 import { workspaceAsks } from './computer-asks.js';
-import { choseFullAutonomy } from '../core/turn-power/full-autonomy.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import { WorkspaceStore } from './workspace-store.js';
 import { PortAllocator } from './port-allocator.js';
 import { WorktreeProvider } from './providers/worktree.js';
@@ -131,7 +134,8 @@ const worktreeHookMemory: WorktreeHookMemory = {
   record: (entry) => workspaceAsks().record({ kind: 'workspace_hooks_approved', entry }),
 };
 
-let approvals: () => ConfirmationProvider | undefined = () => undefined;
+let approvals: () => ConfirmationProvider<WorkspaceConfirmationRequest> | undefined = () =>
+  undefined;
 const rememberedCards = new RememberedWorkspaceCards();
 
 /**
@@ -140,7 +144,9 @@ const rememberedCards = new RememberedWorkspaceCards();
  *
  * @param getter - Reads the provider; `undefined` while there is none.
  */
-export function setWorkspaceApprovals(getter: () => ConfirmationProvider | undefined): void {
+export function setWorkspaceApprovals(
+  getter: () => ConfirmationProvider<WorkspaceConfirmationRequest> | undefined
+): void {
   approvals = getter;
 }
 
@@ -211,7 +217,7 @@ export function fullChatOf(
   sessionId: string | undefined,
   agentPath?: string
 ): WorkspaceCaller['fullChat'] {
-  if (!sessionId || !choseFullAutonomy(sessionId)) return undefined;
+  if (!sessionId || !spaceTurns().chatRunsAtFull(sessionId)) return undefined;
   return { sessionId, ...(agentPath ? { agentPath } : {}) };
 }
 

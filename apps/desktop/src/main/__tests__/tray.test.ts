@@ -5,7 +5,8 @@ vi.mock('../diagnostics', () => ({ saveDiagnosticReportInteractive: vi.fn() }));
 
 import { hasTray, resetTray, setTrayActivity, setupTray } from '../tray';
 import { saveDiagnosticReportInteractive } from '../diagnostics';
-import { app, Tray, nativeImage, resetElectronMock } from './electron-mock';
+import { showMessageBox } from '../message-box';
+import { app, BaseWindow, Tray, nativeImage, resetElectronMock } from './electron-mock';
 
 const originalPlatform = process.platform;
 
@@ -38,6 +39,18 @@ function clickItem(label: string): void {
 }
 
 const options = { showWindow: vi.fn(), openActivity: vi.fn() };
+
+describe('message boxes with no window', () => {
+  it('get a hidden parent on macOS once the tray exists, and not before', async () => {
+    onPlatform('darwin');
+    await showMessageBox(null, { message: 'Before' });
+    expect(BaseWindow.instances).toHaveLength(0);
+
+    setupTray(options);
+    await showMessageBox(null, { message: 'After' });
+    expect(BaseWindow.instances).toHaveLength(1);
+  });
+});
 
 describe('setupTray', () => {
   beforeEach(() => {

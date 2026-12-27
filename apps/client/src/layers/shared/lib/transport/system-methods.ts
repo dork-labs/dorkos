@@ -390,8 +390,8 @@ export function createSystemMethods(baseUrl: string) {
     },
     async setDoeInference(inference: DoeInferenceConfig): Promise<{ ok: true }> {
       // The cast: the app's setup type carries the key fields the route refuses.
-      const body = inference as OperationInput<'runtimes.updateDoeInference'>['body'];
-      return (await api.call('runtimes.updateDoeInference', { body })) as { ok: true };
+      const body = inference as OperationInput<'runtimes.set_doe_inference'>['body'];
+      return (await api.call('runtimes.set_doe_inference', { body })) as { ok: true };
     },
     storeDoeCredential(
       inference: DoeInferenceConfig,
@@ -405,7 +405,7 @@ export function createSystemMethods(baseUrl: string) {
     async getDoeCreditsModels(
       protocol: DoeInferenceConfig['protocol']
     ): Promise<DoeCreditsCatalog> {
-      return (await api.call('runtimes.getDoeCreditsModels', {
+      return (await api.call('runtimes.list_doe_credits_models', {
         query: { protocol },
       })) as DoeCreditsCatalog;
     },
@@ -467,11 +467,11 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     async detectOllama(): Promise<OllamaStatus> {
-      return (await api.call('runtimes.getOpencodeOllama', {})) as OllamaStatus;
+      return (await api.call('runtimes.find_ollama', {})) as OllamaStatus;
     },
 
     async getOllamaModelCatalog(): Promise<OllamaModelCatalog> {
-      return (await api.call('runtimes.getOpencodeOllamaModels', {})) as OllamaModelCatalog;
+      return (await api.call('runtimes.list_ollama_models', {})) as OllamaModelCatalog;
     },
 
     pullOllamaModel(

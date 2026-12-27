@@ -18,7 +18,7 @@ import {
 } from '@dorkos/shared/safe-git';
 import type { WorkspaceCreateRequest } from '@dorkos/shared/workspace';
 import { workspaceFacts } from '../agent-facts.js';
-import { recordFullAction } from '../../core/turn-power/full-autonomy.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import {
   gitConfigArgs,
   internalGitConfig,
@@ -222,7 +222,7 @@ export function fullChatAuditReporter(
   return () => {
     if (recorded) return;
     recorded = true;
-    recordFullAction({
+    spaceTurns().recordFullAction({
       actionId: 'workspace.create',
       did,
       limit: "a repository whose settings fail DorkOS's check is refused",

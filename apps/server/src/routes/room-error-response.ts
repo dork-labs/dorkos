@@ -21,8 +21,10 @@ import {
 } from '../services/rooms/index.js';
 import {
   RoomFileChangedError,
+  RoomRepoExistsError,
   RoomWriteRefusal,
 } from '../services/rooms/repo/room-write-refusals.js';
+import { ROOM_REPO_EXISTS_CODE } from '../services/rooms/repo/index.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import { logger } from '../lib/logger.js';
 import { problemBody, sendProblem, type ProblemStatus } from '@dorkos/http-kit';
@@ -268,6 +270,13 @@ export function roomErrorProblem(
     return problemBody(ROOM_FILE_CHANGED_CODE, {
       detail: err.message,
       extensions: { conflict: err.conflict },
+    });
+  }
+  if (err instanceof RoomRepoExistsError) {
+    // It carries the files the room has, so a retry can go on as if its first call had answered.
+    return problemBody(ROOM_REPO_EXISTS_CODE, {
+      detail: err.message,
+      extensions: { repo: err.repo },
     });
   }
   if (err instanceof DocumentFileSaveCloseBlockedError) {

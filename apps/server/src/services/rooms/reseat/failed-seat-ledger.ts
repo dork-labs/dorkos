@@ -35,7 +35,7 @@ import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { z } from 'zod';
 import { and, eq, isNull, lt, ne, roomSeatFailures, type Db, type DbTransaction } from '@dorkos/db';
-import type { AsideCarry } from '../room-trigger/aside.js';
+import type { FailedSeatRecord } from '@dorkos/shared/turn-start-carries';
 
 /**
  * How long after a failure a later process may still restore it: the hand-off wait bound
@@ -83,17 +83,6 @@ const payloadSchema = z
       .strict(),
   })
   .strict();
-
-/** What the server saw when a room chat's turn failed, with nothing a caller supplied. */
-export interface FailedSeatRecord {
-  dispatchId: string;
-  entryId: string;
-  root: string;
-  inference: 'credits' | 'own-account';
-  billing: 'subscription' | 'per-token';
-  /** The failed turn's carry, its level joined into the ceiling. */
-  carry: AsideCarry & { permissionCeiling: NonNullable<AsideCarry['permissionCeiling']> };
-}
 
 /** Durable, one-shot restart records for failed room chats. */
 export class FailedSeatLedger {

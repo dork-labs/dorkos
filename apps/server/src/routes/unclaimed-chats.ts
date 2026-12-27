@@ -192,8 +192,8 @@ export function createUnclaimedChatsRoutes(deps: UnclaimedChatsRouterDeps): Hono
         chatType: typed.chatType,
         channelType: typed.channelType,
         // Prefer the sighting's own platform title over the raw chat id — the
-        // only reason the claim route (unlike the PATCH-based "Bridge to a
-        // channel" toggle in `relay-adapters.ts`) can afford to: `chat` is
+        // only reason the claim route (unlike the "Bridge to a channel"
+        // toggle on a saved chat route) can afford to: `chat` is
         // this row's own unclaimed-chat sighting, still in hand here, and it
         // carries `chatTitle` off the adapter's payload (`extractChannelName`
         // in `inbound.ts`) whenever the platform gave one — a group's real

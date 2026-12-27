@@ -2,7 +2,6 @@
  * `/api/owner-factors`: the owner's second ways to prove a sign-in from
  * another device, a passkey or an authenticator app (DOR-3647).
  *
- * - `GET /`: the ones set up. Never a secret or a key.
  * - `POST /passkeys/options`: `{ label }`. After "Confirm it's you", a
  *   challenge to make a passkey on the origin the browser is on.
  * - `POST /passkeys`: `{ response }`. Stores it, writes an Activity line and
@@ -14,7 +13,8 @@
  * - `DELETE /:id`: after "Confirm it's you", removes one.
  *
  * Every route is the owner in person, never the network, an agent, an API key or an
- * approval token ({@link refuseFrontDoorChange}), reads included. Every change
+ * approval token ({@link refuseFrontDoorChange}). Reading the ones set up (`GET /`) is
+ * `owner-factors.list` on the capability mount, behind the same check (DOR-4978). Every change
  * is at this computer only, by the request classifier's verdict: a sign-in
  * check is added or removed only where the owner sits, never from another
  * device with a password alone.
@@ -32,15 +32,15 @@ import { classifyRequest } from '../lib/request-classifier.js';
 import { currentServerRole } from '../lib/server-role.js';
 import { isOwnOriginJsonWrite } from '../lib/http/own-origin-write.js';
 import { passkeyChecked } from '../http/sign-in/passkey-check.js';
-import { getAuth, getUserById, readOwnerAccount } from '../services/core/auth/index.js';
+import { getAuth, getUserById } from '../services/core/auth/index.js';
 import { recordSignInTrustChange } from '../services/core/auth/auth-audit.js';
 import {
   addPendingTotp,
   confirmTotp,
   discardOwnerFactor,
   findOwnerFactor,
-  listOwnerFactors,
   openSecret,
+  readFactorOwner,
   removeOwnerFactor,
 } from '../services/core/auth/factors/owner-factors.js';
 import {
@@ -67,17 +67,16 @@ const MAX_LABEL = 60;
  */
 function ownerOf(
   c: Context<ApiEnv>,
-  change: boolean,
   facts: RequestFacts = honoRequestFacts(c)
 ): { userId: string; sessionId: string } | Response {
   const refusal = refuseFrontDoorChange(facts, SUBJECT);
   if (refusal) return frontDoorProblem(c, refusal);
-  if (change && classifyRequest(facts, currentServerRole()).kind !== 'this-computer') {
+  if (classifyRequest(facts, currentServerRole()).kind !== 'this-computer') {
     return problem(c, 'operator_only', {
       detail: 'Change sign-in checks on the computer DorkOS runs on.',
     });
   }
-  const owner = readOwnerAccount();
+  const owner = readFactorOwner();
   const sessionId = facts.user?.sessionId;
   if (!owner || facts.user?.userId !== owner.id || !sessionId) {
     return problem(c, 'owner_only', { detail: 'Sign in to change sign-in checks.' });
@@ -161,17 +160,8 @@ export function createOwnerFactorRoutes(): Hono<ApiEnv> {
     await next();
   });
 
-  router.get('/', (c) => {
-    const owner = ownerOf(c, false);
-    if (owner instanceof Response) return owner;
-    return c.json({
-      factors: listOwnerFactors(owner.userId, worksFromOtherDevices),
-      everHadAway: everHadRemoteFactor(owner.userId),
-    });
-  });
-
   router.post('/passkeys/options', async (c) => {
-    const owner = ownerOf(c, true);
+    const owner = ownerOf(c);
     if (owner instanceof Response) return owner;
     const body = (readJsonBody(c) ?? null) as { label?: unknown; passkey?: unknown } | null;
     const label = labelOf(body, 'Passkey');
@@ -189,7 +179,7 @@ export function createOwnerFactorRoutes(): Hono<ApiEnv> {
       reason: 'Add a passkey to your DorkOS account.',
       subject: SUBJECT,
       run: async (confirming) => {
-        const who = ownerOf(c, true, confirming);
+        const who = ownerOf(c, confirming);
         if (who instanceof Response) return who;
         const options = await startAddingPasskey({
           userId: who.userId,
@@ -209,7 +199,7 @@ export function createOwnerFactorRoutes(): Hono<ApiEnv> {
   });
 
   router.post('/passkeys', async (c) => {
-    const owner = ownerOf(c, true);
+    const owner = ownerOf(c);
     if (owner instanceof Response) return owner;
     const body = (readJsonBody(c) ?? null) as { response?: unknown } | null;
     if (!body?.response || typeof body.response !== 'object') {
@@ -240,7 +230,7 @@ export function createOwnerFactorRoutes(): Hono<ApiEnv> {
   });
 
   router.post('/authenticator-setups', async (c) => {
-    const owner = ownerOf(c, true);
+    const owner = ownerOf(c);
     if (owner instanceof Response) return owner;
     const body = (readJsonBody(c) ?? null) as { label?: unknown; passkey?: unknown } | null;
     const label = labelOf(body, 'Authenticator app');
@@ -263,7 +253,7 @@ export function createOwnerFactorRoutes(): Hono<ApiEnv> {
       reason: 'Add an authenticator app to your DorkOS account.',
       subject: SUBJECT,
       run: async (confirming) => {
-        const who = ownerOf(c, true, confirming);
+        const who = ownerOf(c, confirming);
         if (who instanceof Response) return who;
         const secret = newTotpSecret();
         const id = await addPendingTotp(who.userId, label, secret);
@@ -274,7 +264,7 @@ export function createOwnerFactorRoutes(): Hono<ApiEnv> {
   });
 
   router.post('/authenticators', async (c) => {
-    const owner = ownerOf(c, true);
+    const owner = ownerOf(c);
     if (owner instanceof Response) return owner;
     const body = OwnerAuthenticatorBodySchema.safeParse(readJsonBody(c));
     if (!body.success) {
@@ -308,7 +298,7 @@ export function createOwnerFactorRoutes(): Hono<ApiEnv> {
   });
 
   router.delete('/:id', async (c) => {
-    const owner = ownerOf(c, true);
+    const owner = ownerOf(c);
     if (owner instanceof Response) return owner;
     const id = c.req.param('id');
     const factor = findOwnerFactor(owner.userId, id);
@@ -327,7 +317,7 @@ export function createOwnerFactorRoutes(): Hono<ApiEnv> {
       reason: 'Remove this sign-in check.',
       subject: SUBJECT,
       run: async (confirming) => {
-        const who = ownerOf(c, true, confirming);
+        const who = ownerOf(c, confirming);
         if (who instanceof Response) return who;
         if (!removeOwnerFactor(who.userId, id)) {
           return problem(c, 'not_found', { detail: 'That sign-in check is already gone.' });

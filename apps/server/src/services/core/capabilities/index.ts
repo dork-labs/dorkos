@@ -95,13 +95,12 @@ export {
   type AutoApprovedAttempt,
   type CapabilityTierGateOptions,
   type GrantedApproval,
-  type TierDeniedPayload,
-  type TierDeniedReason,
   type TierEnforcementAttempt,
   type AuthorizeDecision,
   type TierEnforcementDecision,
   type TierEnforcementRequest,
 } from './tier-enforcement.js';
+export type { TierDeniedPayload } from '@dorkos/shared/tools-port';
 export { readOnlyCarveOutToolNames } from './mcp-projection.js';
 export { movedToolOf } from './declarations/gate-action.js';
 // The in-session hold seam. On the barrel because BOTH halves of the tool

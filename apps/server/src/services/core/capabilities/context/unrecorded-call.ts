@@ -1,6 +1,7 @@
 /**
  * A person's own successful call that leaves no audit row (`personCallsUnrecorded`): for a signal
- * an app window sends by itself, many times a minute, whose hand route wrote none.
+ * an app window sends by itself, many times a minute, or a message whose room keeps it, where the
+ * hand route wrote none.
  *
  * The registry reports every `act` call for the audit log. This is the one way past that, and it
  * is narrow on purpose:
@@ -23,10 +24,14 @@ import type { CapabilityDefinition } from '../capability-definition.js';
 import { roomAuthorRefusalOf } from './room-author.js';
 
 /**
- * The only capabilities that may declare `personCallsUnrecorded`. Empty until a route that needs
- * it moves; each id joins with its route, in a reviewed edit.
+ * The only capabilities that may declare `personCallsUnrecorded`; each id joins with its route,
+ * in a reviewed edit. Talking in a room: the room's own log is the record of it.
  */
-export const UNRECORDED_CAPABILITY_IDS: ReadonlySet<string> = new Set<string>();
+export const UNRECORDED_CAPABILITY_IDS: ReadonlySet<string> = new Set<string>([
+  'rooms.post_message',
+  'rooms.reply_in_thread',
+  'rooms.toggle_reaction',
+]);
 
 /**
  * Whether one call leaves no row. Every doubt answers no.

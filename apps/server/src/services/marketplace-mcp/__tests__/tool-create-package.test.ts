@@ -7,7 +7,8 @@ import type { Logger } from '@dorkos/shared/logger';
 import { ensurePersonalMarketplace, PERSONAL_MARKETPLACE_NAME } from '../personal-marketplace.js';
 import { personalMarketplaceRoot } from '../../../lib/dork-home.js';
 import { TokenConfirmationProvider } from '../confirmation-provider.js';
-import type { ConfirmationProvider, ConfirmationResult } from '../confirmation-provider.js';
+import type { ConfirmationResult } from '@dorkos/shared/confirmation';
+import type { ConfirmationProvider } from '../confirmation-provider.js';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { ApprovalService } from '../../core/approvals/index.js';
 

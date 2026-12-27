@@ -49,7 +49,9 @@ const TOOLS = {
 } as const;
 type Tool = keyof typeof TOOLS;
 const EVERY_TOOL = Object.keys(TOOLS) as Tool[];
-const BY_LEVEL = EVERY_TOOL.filter((tool) => tool !== 'post_to_room');
+/** What no key may do, whatever its level. */
+const NEVER = ['todo_promise_update', 'post_to_room'] as const satisfies readonly Tool[];
+const BY_LEVEL = EVERY_TOOL.filter((tool) => !(NEVER as readonly Tool[]).includes(tool));
 
 const DOORS = ['/mcp', '/invoke'] as const;
 type Door = (typeof DOORS)[number];
@@ -181,7 +183,7 @@ describe.each(DOORS)('a key on %s', (door) => {
 
   it('changes nothing at Read only with an approval token it made up, or a dead agent’s', async () => {
     keyAt('Read only');
-    for (const tool of ['update_agent', 'todo_promise_update'] as const) {
+    for (const tool of ['update_agent', 'page_take_down'] as const) {
       expect(await call(door, tool, { approvalToken: 'made-up' }), tool).toContain(
         'This key is Read only'
       );
@@ -199,15 +201,25 @@ describe.each(DOORS)('a key on %s', (door) => {
 
   it('makes the one call a person allowed at Ask first, and no other', async () => {
     keyAt('Ask first');
-    const asked = await call(door, 'todo_promise_update');
+    const asked = await call(door, 'update_agent');
     const approvalToken = /approvalToken\\*":\s*\\*"([^"\\]+)/.exec(asked)![1]!;
     approvals.grant(approvals.listPending()[0]!.approvalId);
-    const other = { approvalToken, input: { id: 'promise-2' } };
-    await call(door, 'todo_promise_update', other);
+    const other = { approvalToken, input: { displayName: 'Bea' } };
+    await call(door, 'update_agent', other);
     expect(ran).toEqual([]);
-    await call(door, 'todo_promise_update', { approvalToken });
-    expect(ran).toEqual([{ tool: 'todo_promise_update', by: 'program' }]);
+    await call(door, 'update_agent', { approvalToken });
+    expect(ran).toEqual([{ tool: 'update_agent', by: 'program' }]);
   });
+
+  it.each(['Ask first', 'Act', 'Full autonomy'] as const)(
+    'refuses what no key may do at %s, with no card',
+    async (level) => {
+      keyAt(level);
+      for (const tool of NEVER) expect(await call(door, tool), tool).toContain('person_only');
+      expect(approvals.listPending()).toEqual([]);
+      expect(ran).toEqual([]);
+    }
+  );
 
   it('waits for a person at Act only to change an agent’s instructions', async () => {
     keyAt('Act');
@@ -218,7 +230,7 @@ describe.each(DOORS)('a key on %s', (door) => {
     expect(ran).toHaveLength(1);
   });
 
-  it('keeps its power at Full autonomy, named as the key, but writes in no room', async () => {
+  it('keeps its power at Full autonomy, named as the key, but not over what no key may do', async () => {
     keyAt('Full autonomy');
     for (const tool of EVERY_TOOL) await call(door, tool);
     expect(ran).toEqual(BY_LEVEL.map((tool) => ({ tool, by: 'program' })));
@@ -232,11 +244,11 @@ describe.each(DOORS)('a key on %s', (door) => {
 });
 
 describe('the command line’s saved key', () => {
-  it('works as its owner’s command line on /invoke at this computer, but writes in no room', async () => {
+  it('works as its owner’s command line on /invoke at this computer, but not over what no key may do', async () => {
     keyAt('no level', { saved: true });
     for (const tool of BY_LEVEL) await call('/invoke', tool);
     expect(ran.map(({ tool }) => tool)).toEqual(BY_LEVEL);
-    expect(await call('/invoke', 'post_to_room')).toContain('person_only');
+    for (const tool of NEVER) expect(await call('/invoke', tool), tool).toContain('person_only');
     expect(ran).toHaveLength(BY_LEVEL.length);
   });
 

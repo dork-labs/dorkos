@@ -44,9 +44,9 @@ import {
   type InstalledUpdatesDeps,
 } from '../marketplace/flows/update-installed.js';
 
+import type { ConfirmationResult } from '@dorkos/shared/confirmation';
 import type {
   ConfirmationRequest,
-  ConfirmationResult,
   MarketplaceConfirmationContext,
 } from './confirmation-provider.js';
 import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';

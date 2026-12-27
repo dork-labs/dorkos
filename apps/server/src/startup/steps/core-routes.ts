@@ -64,6 +64,7 @@ import { ShapeScheduleService } from '../../services/shapes/shape-schedule-servi
 import { createEveryAgentArrivalReaction } from '../../services/connectors/every-agent-activity.js';
 import {
   createArrivalStep,
+  createDepartureStep,
   createPermissionService,
   seedPersonSetOnBoot,
 } from '../../services/core/permissions/index.js';
@@ -117,6 +118,7 @@ export interface MountCoreRoutesInput {
   catalogLogos: WireConnectorServicesResult['catalogLogos'];
   connectorAuthenticationFlows: WireConnectorServicesResult['connectorAuthenticationFlows'];
   connectorLifecycle: WireConnectorServicesResult['connectorLifecycle'];
+  connectorProgramPrincipals: WireConnectorServicesResult['connectorProgramPrincipals'];
   db: OpenConfigAndDatabaseResult['db'];
   sessionConnectorAttachmentStore: WireCoreStoresResult['sessionConnectorAttachmentStore'];
   connectorHolds: WireDocDeliveryResult['connectorHolds'];
@@ -157,11 +159,11 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     managedEventConsent,
     connectorRegistry,
     connectorManagementReviews,
-    connectorReconciliation,
     connectorOperatorQueries,
     catalogLogos,
     connectorAuthenticationFlows,
     connectorLifecycle,
+    connectorProgramPrincipals,
     db,
     sessionConnectorAttachmentStore,
     connectorHolds,
@@ -230,7 +232,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       ...connectorOwnerBoundary,
     },
     resources: {
-      query: connectorOperatorQueries,
       logos: catalogLogos,
       authentication: connectorAuthenticationFlows,
       lifecycle: connectorLifecycle,
@@ -243,10 +244,11 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     miniAppAccess: { access: miniAppAccess, ...connectorOwnerBoundary },
   };
   deps.connectors = connectorRoutes;
-  // The account-decision bar and the connector store's 503 for the capabilities
-  // that declare them, on their REST paths and on `/invoke` (DOR-4978).
+  // The account-decision and connector-program bars and the connector store's 503 for the
+  // capabilities that declare them, on their REST paths and on `/invoke` (DOR-4978).
   deps.capabilityPorts = {
     accountDecision: connectorOwnerBoundary,
+    connectorProgram: { ...connectorOwnerBoundary, programPrincipals: connectorProgramPrincipals },
     prechecks: { 'connector-store': () => connectorStoreUnavailable(connectorRegistry) },
   };
   mountedRouters.push('connectors');
@@ -597,14 +599,17 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   // routes are handed over.
   // The one owner of every permission write (spec `agent-permissions` D10):
   // the permissions pages and the request card's Always allow both write here.
+  const agentRecords = {
+    observer: permissionObserver,
+    arrivals: arrivalRecord,
+    personSet: personSetPermissions,
+  };
   const permissionService = createPermissionService({
     config: configManager,
     mesh: () => refs.meshCore,
     registry: () => refs.capabilityRegistry,
     activity: activityService,
-    observer: permissionObserver,
-    arrivals: arrivalRecord,
-    personSet: personSetPermissions,
+    ...agentRecords,
     levelReach: levelReachFor(db, configManager),
   });
   // The owner's trusted sources (spec `fewer-asks` §7.2).
@@ -614,9 +619,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     config: configManager,
     mesh: () => refs.meshCore,
     registry: () => refs.capabilityRegistry,
-    observer: permissionObserver,
-    arrivals: arrivalRecord,
-    personSet: personSetPermissions,
+    ...agentRecords,
     activity: activityService,
     audit: recordAudit,
   });
@@ -652,13 +655,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       })
       .catch(() => undefined);
   }
-  // An agent that leaves is forgotten by these records, so a later folder
-  // reusing its id is screened as the newcomer it is, and is not owner-made.
-  refs.meshCore?.onUnregister((agentId) => {
-    arrivalRecord.clear(agentId);
-    void permissionObserver.forget(agentId);
-    ownerMadeRecord()?.forget(agentId);
-  });
+  refs.meshCore?.onUnregister(createDepartureStep({ ...agentRecords, ownerMade: ownerMadeRecord }));
   deps.permissions = { permissions: permissionService };
   mountedRouters.push('permissions');
   // One agent's permissions, the profile's Level row (the launch rule itself) and the

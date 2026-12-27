@@ -46,7 +46,7 @@ import * as computer from './startup/compose/computer.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { setAgentHomeRegistry } from './services/core/agent-identity/agent-home.js';
 import type { AgentHomeRegistry } from './services/core/agent-identity/agent-home.js';
-import { requireSpaceTurns, setSpaceTurns } from './services/core/runtime-seam/space-turn-port.js';
+import { requireSpaceTurns, setSpaceTurns } from '@dorkos/shared/space-turn-port';
 import {
   computerSpaceTurns,
   type HomeTurnAnswers,

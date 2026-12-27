@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
+import { z } from 'zod';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { HttpRoomCallerDoor, HttpSurface } from '@dorkos/shared/capabilities';
 import type { Test } from '@dorkos/test-utils/supertest';
@@ -33,6 +34,13 @@ const capabilities = [
   door('write', 'post', { roomCallerDoor: 'session-canvas' }),
   door('continue', 'post', { roomCallerDoor: 'session-continue' }),
   door('room', 'get', {}),
+  // As a room write whose hand route checked its body first.
+  probe(
+    'probe.body-first',
+    { method: 'post', path: '/api/probe-body-first', roomCaller: 'after-input' },
+    who,
+    z.object({ text: z.string() })
+  ),
 ];
 
 /** The resolver as the chat routes call it by hand. */
@@ -107,6 +115,17 @@ describe('http.roomCallerDoor', () => {
     expect((await asked('/api/probe-room')).status).toBe((await asked('/api/hand/room')).status);
     expect((await asked('/api/probe-room')).status).toBeGreaterThanOrEqual(400);
     expect((await asked('/api/probe-read')).status).toBe((await asked('/api/hand/read')).status);
+  });
+
+  it('checks the body first, then asks the room for the caller, before a key meets its level', async () => {
+    // A made-up write has no key answer, so a key that got as far as its level would hear that.
+    for (const url of ['/api/probe-body-first', '/api/capabilities/probe.body-first/invoke']) {
+      const send = (body: object) => install.as('program key', 'post', url).send(body);
+      const bad = await send({});
+      expect([bad.status, bad.body.code]).toEqual([400, 'invalid_request']);
+      const good = await send({ text: 'hello' });
+      expect([good.status, good.body.code]).toEqual([401, 'person_session_required']);
+    }
   });
 
   it('refuses to build a mount for a door with no caller, or off the list', () => {

@@ -7,32 +7,7 @@ import { problemResponse } from '../../core/openapi/problem-openapi.js';
 /** Register launch-location reads and reservations without exposing paths in links. */
 export function registerSessionLocationsOpenApi(registry: OpenAPIRegistry): void {
   const error = problemResponse;
-  registry.registerPath({
-    method: 'post',
-    path: '/api/session-locations',
-    tags: ['Sessions'],
-    summary: 'Reserve a private session folder reference',
-    description:
-      'Returns a durable opaque reference scoped to the caller. Reuses an existing canonical folder reference. Only a person may reserve a folder; filesystem boundaries and cross-site checks apply.',
-    request: {
-      body: {
-        content: { 'application/json': { schema: z.object({ cwd: z.string().min(1) }).strict() } },
-      },
-    },
-    responses: {
-      200: {
-        description: 'Existing reference.',
-        content: { 'application/json': { schema: z.object({ id: z.uuid() }) } },
-      },
-      201: {
-        description: 'New reference.',
-        content: { 'application/json': { schema: z.object({ id: z.uuid() }) } },
-      },
-      400: error('Invalid folder request.'),
-      403: error('Caller, request origin or filesystem boundary refused.'),
-      409: error('Saved folder limit reached.'),
-    },
-  });
+  // POST /api/session-locations is `sessions.save_location` on the capability mount (DOR-4978).
   registry.registerPath({
     method: 'post',
     path: '/api/session-locations/{id}/chats',

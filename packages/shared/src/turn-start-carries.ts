@@ -151,3 +151,19 @@ export interface RecoveryLaunchInput extends RecoveryAuthority {
 export interface RequiredRoomLaunch extends RecoveryLaunchInput {
   state: 'pending' | 'settled' | 'refused';
 }
+
+// A failed room chat's record (DOR-4626): the space side keeps it (`rooms/reseat/failed-seat-ledger.ts`,
+// which validates it with its own schema) and Claude Code reads it to offer the one recovery.
+
+/** What the server saw when a room chat's turn failed, with nothing a caller supplied. */
+export interface FailedSeatRecord {
+  dispatchId: string;
+  entryId: string;
+  root: string;
+  inference: 'credits' | 'own-account';
+  billing: 'subscription' | 'per-token';
+  /** The failed turn's carry, its level joined into the ceiling. */
+  carry: ProtectedHandoffCarry & {
+    permissionCeiling: NonNullable<ProtectedHandoffCarry['permissionCeiling']>;
+  };
+}

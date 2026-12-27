@@ -51,11 +51,8 @@ import {
 } from '../../core/capabilities/index.js';
 import type { CapabilityDeps } from '../../core/capabilities/index.js';
 import type { MarketplaceMcpDeps } from '../marketplace-mcp-tools.js';
-import type {
-  ConfirmationProvider,
-  ConfirmationRequest,
-  ConfirmationResult,
-} from '../confirmation-provider.js';
+import type { ConfirmationResult } from '@dorkos/shared/confirmation';
+import type { ConfirmationProvider, ConfirmationRequest } from '../confirmation-provider.js';
 import type {
   UninstallRequest,
   UninstallResult,

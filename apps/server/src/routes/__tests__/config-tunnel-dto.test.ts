@@ -46,9 +46,11 @@ vi.mock('../../services/core/config-manager.js', () => ({
 import { env } from '../../env.js';
 import configRouter from '../config.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { configGroups } from './config-doors.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
+const groups = await configGroups(configRouter);
 
 /**
  * Writable handle on the env values this block resolves from.
@@ -80,7 +82,7 @@ describe('GET /api/config — the tunnel block', () => {
     Object.assign(tunnelStatus, NOT_RUNNING);
     storedTunnel = undefined;
 
-    fixtureTarget.mount(honoGroupListener({ path: '/api/config', routes: configRouter }));
+    fixtureTarget.mount(honoGroupListener(groups));
   });
 
   afterEach(() => {
