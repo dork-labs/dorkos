@@ -27,6 +27,7 @@ import { createCanUseTool } from '../../messaging/interactive-handlers.js';
 import type { InteractiveSession, PendingInteraction } from '../../messaging/interaction-wait.js';
 import { allowanceSkipsClaudeCard } from '../allowance-skips-card.js';
 import { DORKOS_AGENT_TOOLS } from '../auto-allow.js';
+import { createHeldTurnHook } from '../held-turn-hook.js';
 import { recordTurnLevels } from '../../../../core/turn-power/turn-levels.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtime-constants.js';
 
@@ -167,6 +168,27 @@ describe('Claude Code’s card for an allowed Linear write (DOR-5645)', () => {
     setAllowanceCardCheck(asked);
     expect(await call(WRITE, CREATE, 'bypassPermissions')).toMatchObject({ behavior: 'allow' });
     expect(asked).not.toHaveBeenCalled();
+  });
+
+  // Never ask calls no `canUseTool`, so the hook that asks about a kept rule answers there.
+  it('lets an allowed write run at Never ask beside a kept rule, and asks about any other', async () => {
+    const hook = createHeldTurnHook(
+      session('dontAsk'),
+      IDENTITY,
+      noopLog,
+      { cwd: '/agents/wren', roots: ['/agents/wren'] },
+      { mustAsk: async () => true }
+    );
+    const decide = (tool_input: unknown) =>
+      hook(
+        { hook_event_name: 'PreToolUse', tool_name: WRITE, tool_input, mcp_server: SDK } as never,
+        'use-1',
+        { signal: new AbortController().signal }
+      );
+    expect(await decide(CREATE)).toEqual({});
+    expect(await decide(QUERY)).toMatchObject({
+      hookSpecificOutput: { permissionDecision: 'ask' },
+    });
   });
 
   it('never skips the card in Plan', async () => {
