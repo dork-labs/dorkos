@@ -50,12 +50,13 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { createRoomSubsystem, getRoomService, setRoomService } from '../../services/rooms/index.js';
-import roomsRouter from '../rooms.js';
+import { roomDoorGroup } from '../../http/__tests__/composed-listener.js';
 import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 const target = swappableServer();
 let roomId: string;
 let rootEntryId: string;
+let direct: string;
 
 /**
  * A person who is not the owner, signed in on their phone and a member here.
@@ -82,27 +83,28 @@ beforeEach(() => {
     authorId: human,
     text: 'start of a thread',
   }).id;
+  direct = service.createRoom(
+    { kind: 'dm', title: 'Sam', members: [phone], agentPaths: [] },
+    viewerOf(service, human)
+  ).id;
   vi.spyOn(service, 'post');
   target.mount(
-    honoGroupListener(
-      { path: '/api/rooms', routes: roomsRouter },
-      {
-        before: async (c, next) => {
-          if (c.req.header('x-test-via') === 'lan') markIngress(c.env.incoming, 'lan');
-          // Whose sign-in the gate verified on the network route, when one did.
-          const signedIn = c.req.header('x-test-signed-in');
-          if (signedIn) {
-            c.set('user', {
-              userId: signedIn,
-              credential: 'cookie',
-              sessionId: 's',
-              route: 'lan',
-            });
-          }
-          await next();
-        },
-      }
-    )
+    honoGroupListener(roomDoorGroup(), {
+      before: async (c, next) => {
+        if (c.req.header('x-test-via') === 'lan') markIngress(c.env.incoming, 'lan');
+        // Whose sign-in the gate verified on the network route, when one did.
+        const signedIn = c.req.header('x-test-signed-in');
+        if (signedIn) {
+          c.set('user', {
+            userId: signedIn,
+            credential: 'cookie',
+            sessionId: 's',
+            route: 'lan',
+          });
+        }
+        await next();
+      },
+    })
   );
 });
 
@@ -137,6 +139,24 @@ describe('a person’s room post', () => {
       .send({ rootEntryId, text: 'replying from the phone' });
     expect(res.status).toBe(202);
     expect(vi.mocked(getRoomService().post).mock.calls[0]![4]).toBe('runtime-default');
+  });
+
+  // DOR-3088: at this computer too, a direct message that does not prove the owner is held.
+  it('is held in a direct message from anyone but the owner, and only there', async () => {
+    const send = (who: string, room: string) =>
+      request(target.server)
+        .post(`/api/rooms/${room}/entries`)
+        .set(signedIn(who))
+        .send({ text: 'hello' });
+    for (const [who, room] of [
+      [PHONE_PERSON, direct],
+      ['owner', direct],
+      [PHONE_PERSON, roomId],
+    ] as const) {
+      expect((await send(who, room)).status).toBe(202);
+    }
+    const calls = vi.mocked(getRoomService().post).mock.calls;
+    expect(calls.map((call) => call[4])).toEqual(['runtime-default', undefined, undefined]);
   });
 
   // DOR-3330: with an owner, a write with no person's session is any program

@@ -15,6 +15,7 @@
  * | The capability ran | the route's success status (`200` unless declared), or the declared one its handler picked (`http.successes`) |
  * | A person must approve first | `202`, the approval payload (not an error) |
  * | Its experiment is off (`http.experiment`), or a declared precheck refused (`http.precheck`): a part of DorkOS not started, spaces off, a hub | the `/api` 404, or its problem (`503`, `404`, `409`), first |
+ * | The caller may not read the chat it names (`http.sessionReadGuard`) | the chat routes' `404`, `session_not_found` |
  * | Its own rate limit is spent (`http.rateLimit`) | `429` problem, `rate_limited` |
  * | A caller signed in as nobody where the gate asks for a sign-in (`http.signInFirst`) | the session gate's `401` |
  * | A caller that is not a person called a person-only capability (`http.audience: 'person'`) | `403` problem, `person_only` (from `registry.invoke`) |
@@ -28,6 +29,7 @@
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
  * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`network`) | `403` problem, `not_from_network` |
  * | A network sign-in that doesn't prove the owner asked for a `lowers-power` one behind the account-decision bar | `403` problem, `not_from_network` |
+ * | Its own path was sent a query field it does not read (`http.refuseUnknownQuery`) | the same `400` as the next row, before the body is read |
  * | The input failed the capability's schema | `400` problem, `invalid_request` |
  * | The capability refused (`CapabilityToolError`) | problem, {@link toolRefusalProblem} |
  * | The caller's room author refused when the handler read it (`context.roomAuthor`) | the room routes' own problem, whatever the handler did next |
@@ -48,6 +50,7 @@ import {
   EXTENSION_TOOL_UNAVAILABLE_MESSAGE,
   isExtensionCapabilityId,
   barStandsInForPerson,
+  decisionNetworkSentence,
   type HttpPrecheck,
   type HttpSuccessStatus,
   type HttpSurface,
@@ -93,6 +96,7 @@ import { answerSuccess, setRefusalHeaders } from './capability-answer.js';
 import { declaredRefusal } from '../services/core/capabilities/declarations/refusal-sentences.js';
 import { holdWithoutPass, type HeldCall } from './capability-step-up.js';
 import { inputRefusalProblem } from './capability-input-refusal.js';
+import { unknownQuery } from './capability-http-input.js';
 import { agentCardAnswer, type AgentCardPort } from './capability-agent-card.js';
 import { mountRefusesNetwork } from './capability-network.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
@@ -103,6 +107,7 @@ import { notificationEntitlement } from '../services/notifications/notification-
 import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
 import { rateLimitAnswer } from './capability-rate-limit.js';
 import { doorPrecheck, signInFirstAnswer } from './capability-prechecks.js';
+import { heldSessionGuardAnswer, sessionGuardAnswer } from './capability-session-guard.js';
 import { frontDoorProblem } from './front-door-step-up.js';
 import {
   accountDecisionBar,
@@ -250,14 +255,19 @@ export async function dispatchCapability(
   if (unavailable) return sendProblem(c, unavailable);
 
   const facts = honoRequestFacts(c);
+  // A chat the caller may not read answers first of all, as the chat routes' guard did.
   const first =
-    rateLimitAnswer(c, registry, capability, facts) ?? signInFirstAnswer(c, http, facts);
+    sessionGuardAnswer(c, capability, dispatch, facts) ??
+    rateLimitAnswer(c, registry, capability, facts) ??
+    signInFirstAnswer(c, http, facts);
   if (first) return first;
   // Behind the permission writes' bar the network line comes first, so a write the network may not
   // reach (an Undo) says `not_from_network` to every network caller, whoever it is (DOR-4978).
   const networkFirst = http?.callerBar === 'decision-authority' && mountRefusesNetwork(capability);
   if (networkFirst && isFromNetwork(facts)) {
-    return problem(c, 'not_from_network', { detail: NETWORK_ACTION_REFUSAL });
+    return problem(c, 'not_from_network', {
+      detail: decisionNetworkSentence(http?.decisionSubject) ?? NETWORK_ACTION_REFUSAL,
+    });
   }
   // The caller bar, before the input is read (DOR-4978): the same function the
   // hand routes run, so the order, codes and step-up note match. Then any request
@@ -305,6 +315,8 @@ export async function dispatchCapability(
     const refusal = problemRefusalUnlessOwner(facts, hold.accountOwner);
     if (refusal) return sendProblem(c, refusal);
   }
+  const stray = dispatch.rest && unknownQuery(c, http);
+  if (stray) return inputRefusalProblem(c, stray, http?.inputRefusal);
   const access = http?.documentActor; // Its own path only: no other door mints an actor.
   const actorOf = dispatch.ports?.documentActor;
   return invokeAs(
@@ -388,6 +400,11 @@ async function invokeAs(
 ): Promise<Response> {
   const { id, input, documentActor: makeActor } = call;
   const capability = registry.get(id);
+  // A held call runs as whoever confirmed it, so the chat it names is asked of them too, first.
+  if (confirmed !== undefined && capability) {
+    const withheld = heldSessionGuardAnswer(c, capability, call, facts);
+    if (withheld) return withheld;
+  }
   // The call is attributed when the caller presented a resolved agent token;
   // without one it runs unattributed, which does NOT make it ungated: the
   // capability's tier decides that (`tier-enforcement.ts`). The wider fact, that

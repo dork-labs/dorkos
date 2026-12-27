@@ -3,6 +3,8 @@
  * in for what the path or the query says.
  */
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { CapabilityToolError } from '../../services/core/capabilities/index.js';
 import { mountPieceHarness, probe } from './mount-piece-harness.js';
 
 const serve = mountPieceHarness();
@@ -37,6 +39,30 @@ describe('http.bodyField', () => {
     expect((await invoke('probe.whole', input)).body.input).toEqual(input);
     const res = await call('post', '/api/probe-spread/doc-1').send({ id: 'another', type: 'ping' });
     expect(res.body.input).toEqual({ id: 'doc-1', type: 'ping' });
+  });
+
+  it('lets the handler answer for a list itself where its field is open, on its own path', async () => {
+    const Body = z.object({ agentId: z.string() });
+    const claim = probe(
+      'probe.claim',
+      { method: 'post', path: '/api/probe-claim/{id}', bodyField: 'claim' },
+      (input) => {
+        const { id, claim: body } = input as { id: string; claim?: unknown };
+        if (id !== 'waiting') throw new CapabilityToolError({ code: 'NOT_FOUND', error: 'none' });
+        return Body.parse(body ?? {});
+      },
+      z.object({ id: z.string(), claim: z.unknown() })
+    );
+    const { call } = serve([claim]);
+    for (const body of [[1], [], {}, { agentId: 5 }]) {
+      expect((await call('post', '/api/probe-claim/unknown').send(body)).status).toBe(404);
+      const known = await call('post', '/api/probe-claim/waiting').send(body);
+      expect([known.status, known.body.code]).toEqual([400, 'invalid_request']);
+      // The issues name the body's own fields, as a hand route that parsed the body named them.
+      expect(known.body.issues).toEqual(z.flattenError(Body.safeParse(body).error!));
+    }
+    const ok = await call('post', '/api/probe-claim/waiting').send({ agentId: 'a', id: 'unknown' });
+    expect([ok.status, ok.body]).toEqual([200, { agentId: 'a' }]);
   });
 
   it.each([

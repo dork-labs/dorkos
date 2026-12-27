@@ -17,18 +17,34 @@
  * reading one. It passes only while no session has that id; one that exists is
  * checked like any other.
  *
+ * A capability on the mount asks the same question through {@link sessionWithheld}
+ * (`http.sessionReadGuard`, `capability-session-guard.ts`).
+ *
  * @module routes/session-read-guard
  */
 import type { Context, MiddlewareHandler } from 'hono';
 import { matchedRoutes } from 'hono/route';
 import type { ApiEnv } from '../http/api-chain.js';
 import { readJsonBody } from '@dorkos/http-kit';
-import { honoRequestFacts } from '../http/request-facts.js';
+import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { parseSessionId } from '../lib/route-utils.js';
 import { sessionExists } from '../services/session/launch/session-exists.js';
 import { sessionIsReserved } from '../services/record/audit/session-visibility.js';
 import { canReadSession, readerOfRequest } from './audit-reader.js';
 import { sessionNotFound } from './session-route-replies.js';
+
+/**
+ * Whether a chat is withheld from this caller: one it may not read, or, for the owner, one still
+ * being set up. The one answer behind this guard and the capability mount's.
+ *
+ * @param facts - The request's facts.
+ * @param sessionId - The chat asked for, a parsed session id.
+ */
+export function sessionWithheld(facts: RequestFacts, sessionId: string): boolean {
+  return readerOfRequest(facts).kind === 'owner'
+    ? sessionIsReserved(sessionId)
+    : !canReadSession(facts, sessionId);
+}
 
 /** Whether this request starts a new chat under an id nobody has used. */
 async function startsNewSession(c: Context<ApiEnv>, sessionId: string): Promise<boolean> {
@@ -59,9 +75,8 @@ export const guardSessionParam: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const sessionId = parseSessionId(c.req.param('id'));
   if (!sessionId || !answeredBySessionRoute(c)) return next();
   const facts = honoRequestFacts(c);
-  if (readerOfRequest(facts).kind === 'owner' || (await startsNewSession(c, sessionId))) {
-    return sessionIsReserved(sessionId) ? sessionNotFound(c) : next();
-  }
-  if (!canReadSession(facts, sessionId)) return sessionNotFound(c);
-  await next();
+  // Starting a chat is not reading one; the owner's answer is the same either way.
+  const starts = readerOfRequest(facts).kind !== 'owner' && (await startsNewSession(c, sessionId));
+  const withheld = starts ? sessionIsReserved(sessionId) : sessionWithheld(facts, sessionId);
+  return withheld ? sessionNotFound(c) : next();
 };

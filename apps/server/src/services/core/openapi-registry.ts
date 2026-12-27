@@ -83,14 +83,7 @@ import {
 import {} from '@dorkos/shared/harness-schemas';
 import { AgentManifestSchema, UpdateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
 import {
-  AddRoomMemberRequestSchema,
-  AuthorRefSchema,
-  CreateRoomRequestSchema,
-  PostThreadReplyRequestSchema,
-  PostToRoomRequestSchema,
   RoomAttachmentUploadResponseSchema,
-  PostToRoomResponseSchema,
-  RoomRosterEntrySchema,
   CanvasDocumentSchema,
   CanvasDocumentListResponseSchema,
   CanvasEditingRequestSchema,
@@ -101,12 +94,6 @@ import {
   PublishRoomViewResponseSchema,
   OpenCanvasDocumentRequestSchema,
   UpdateCanvasDocumentRequestSchema,
-  RoomWithRosterSchema,
-  SetAuthorHandleRequestSchema,
-  ToggleReactionRequestSchema,
-  ToggleReactionResponseSchema,
-  UpdateMembershipRequestSchema,
-  UpdateRoomRequestSchema,
 } from '@dorkos/shared/room-schemas';
 import { ROOM_EXPORT_CONTENT_TYPE, RoomExportLineSchema } from '@dorkos/shared/room-export-schemas';
 import {
@@ -2122,10 +2109,6 @@ registry.registerPath({
 /** `:id` on every room path. A ULID, not a UUID — rooms are minted by `ulidx`. */
 const RoomIdParams = z.object({ id: z.string().min(1) });
 
-/** `:id` plus the `:authorId` the membership routes address. */
-const RoomMemberParams = RoomIdParams.extend({ authorId: z.string().min(1) });
-/** `:id` plus the `:entryId` a reaction attaches to — the entry's ULID, not its seq. */
-const RoomEntryParams = RoomIdParams.extend({ entryId: z.string().min(1) });
 /** `:id` plus the `:attachmentId` a stored file is served under. */
 const RoomAttachmentParams = RoomIdParams.extend({ attachmentId: z.string().min(1) });
 
@@ -2145,9 +2128,6 @@ const roomAgentUnverified = problemResponse(
     'expired, or never minted here (`agent_identity_unverified`)'
 );
 const roomValidationError = problemResponse('Validation error');
-const roomOperatorOnly = problemResponse(
-  'Only the local human may change a roster; an agent caller is refused'
-);
 
 /**
  * The documentation shape of a room's repo binding — one of the `Local*Schema`
@@ -2185,52 +2165,6 @@ export const LocalRoomRepoSchema = z
   .openapi('RoomRepo');
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/rooms',
-  tags: ['Rooms'],
-  summary: 'Open a channel or a DM',
-  description:
-    'The room and its seeded roster are written in one transaction, including any agent named by `agentPaths` — so creating a DM is one call and a failed resolve leaves no room behind. A DM may name any number of agents; one gives a one-to-one conversation and several give a group. **Creating a DM is idempotent on its member set**: when a direct message already holds exactly these authors (the creator included, order irrelevant, neither a superset nor a subset), that room is returned instead of a second one being minted, and an archived match is un-archived first. The existing room keeps its own title and its place in the activity order — opening a conversation is not activity in it. Read the status to tell the two apart: **201** means a room was created, **200** means one was already there. The body is identical either way, so the status is the only signal.',
-  request: { body: { content: { 'application/json': { schema: CreateRoomRequestSchema } } } },
-  responses: {
-    201: {
-      description: 'A new room, with its roster',
-      content: { 'application/json': { schema: RoomWithRosterSchema } },
-    },
-    200: {
-      description:
-        'The direct message that already held exactly these members, returned instead of a second one being created (un-archived first if it was archived)',
-      content: { 'application/json': { schema: RoomWithRosterSchema } },
-    },
-    400: roomValidationError,
-    403: problemResponse('An agent caller tried to seed the room with a SECOND agent'),
-    409: problemResponse('A live channel already holds that slug'),
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/rooms/{id}',
-  tags: ['Rooms'],
-  summary: 'Update a room title, topic, or archived flag',
-  description:
-    'Archiving a channel releases its slug. Un-archiving reclaims it, and is refused with 409 when another channel took it meanwhile.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: UpdateRoomRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The updated room with its roster',
-      content: { 'application/json': { schema: RoomWithRosterSchema } },
-    },
-    400: roomValidationError,
-    404: roomNotFound,
-    409: problemResponse('Un-archiving would collide with a live channel holding the slug'),
-  },
-});
-
-registry.registerPath({
   method: 'get',
   path: '/api/rooms/{id}/history',
   operationId: 'rooms.view_history',
@@ -2255,29 +2189,6 @@ registry.registerPath({
       content: { [ROOM_EXPORT_CONTENT_TYPE]: { schema: RoomExportLineSchema } },
     },
     404: roomNotFound,
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/entries',
-  tags: ['Rooms'],
-  summary: 'Post to a room (trigger-only)',
-  description:
-    'Returns 202 with the entry identity only. The entry itself reaches every reader — including the poster — over `GET /api/rooms/{id}/events`, mirroring `POST /api/sessions/{sessionId}/messages` (ADR-0264). The author is resolved server-side from the caller identity and is never read from the body — an agent presenting a valid `X-DorkOS-Agent` posts as itself, and one presenting a token this machine cannot verify is refused with 401 rather than posting as the operator. Every agent member the post addresses is then triggered, bounded by the cascade guard; their replies arrive on the same stream.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: PostToRoomRequestSchema } } },
-  },
-  responses: {
-    202: {
-      description: 'Accepted; delivery rides the room SSE stream',
-      content: { 'application/json': { schema: PostToRoomResponseSchema } },
-    },
-    400: roomValidationError,
-    401: roomAgentUnverified,
-    404: roomNotFound,
-    409: problemResponse('The room is archived'),
   },
 });
 
@@ -2333,125 +2244,6 @@ registry.registerPath({
     304: { description: 'Not modified — the `If-None-Match` ETag still matches' },
     400: problemResponse('The id could never name a stored file'),
     404: problemResponse('No such file, or not yours to read'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/entries/{entryId}/reactions',
-  tags: ['Rooms'],
-  summary: 'React to an entry, or take a reaction back',
-  description:
-    'Keyed on `(you, this entry, this emoji)`, which holds at most one reaction however many times anyone asks. With no `on` in the body this is a TOGGLE — the same emoji again removes it — which is what a click means and is exactly not idempotent, hence POST rather than PUT. **Do not retry a bare toggle**: a timeout does not say whether the write landed, and re-sending the flip undoes it. Send `{"emoji": "👍", "on": true}` or `on: false` instead, which names the state you want and is safe to repeat; `on: true` on a reaction you already have does not restamp it, so the pill keeps its place in a row ordered by first appearance. Returns 202 with which way it went and your recomputed quick row — but **treat the event stream as authoritative, not this body**: the entry\'s new reaction set reaches every reader, this one included, over `GET /api/rooms/{id}/events` as a `reaction` frame carrying the WHOLE current set, while this body says only what YOUR call did and somebody else may have reacted in between. **A reaction is costless by design**: it takes no turn, writes no entry, sends no notice, starts no cascade and does not move the room in the activity order. When it lands on an agent-authored entry the agent is told on its next turn, in its room context, as an acknowledgment it never replies to. **An agent may react too** — ADR 260814-195522 reverses etiquette E16b, and ADR 261006-225605 removes the hourly count it once had, so the pill it leaves carries the AGENT\'s id and nothing caps how many. A caller presenting an `X-DorkOS-Agent` token this machine cannot verify is refused with 401: a revoked agent cannot react.',
-  request: {
-    params: RoomEntryParams,
-    body: { content: { 'application/json': { schema: ToggleReactionRequestSchema } } },
-  },
-  responses: {
-    202: {
-      description: "Accepted; the entry's new reaction set rides the room SSE stream",
-      content: { 'application/json': { schema: ToggleReactionResponseSchema } },
-    },
-    400: problemResponse('Validation error, including anything that is not a single emoji'),
-    401: roomAgentUnverified,
-    404: problemResponse('No such room, not a member of it, or no such entry in it'),
-    409: problemResponse('The room is archived'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/members',
-  tags: ['Rooms'],
-  summary: 'Add a member to a room',
-  description:
-    'Add by `authorId`, or by `agentPath` to mint an agent author on first use. `responseMode` is seeded from the room kind when omitted. Operator-only: an agent that could widen a room-mate addressing could drive replies nobody asked for.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: AddRoomMemberRequestSchema } } },
-  },
-  responses: {
-    201: {
-      description: 'The stored membership with its author resolved',
-      content: { 'application/json': { schema: RoomRosterEntrySchema } },
-    },
-    400: roomValidationError,
-    403: roomOperatorOnly,
-    404: problemResponse('No such room, no such author, or no agent registered at that path'),
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/rooms/{id}/members/{authorId}',
-  tags: ['Rooms'],
-  summary: "Change a member's per-room response mode",
-  description:
-    'Operator-only. `responseMode` decides when an agent answers without being addressed, so an agent able to turn it up on a room-mate could manufacture a conversation.',
-  request: {
-    params: RoomMemberParams,
-    body: { content: { 'application/json': { schema: UpdateMembershipRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The updated membership',
-      content: { 'application/json': { schema: RoomRosterEntrySchema } },
-    },
-    400: roomValidationError,
-    403: roomOperatorOnly,
-    404: problemResponse('No such room, or not a member of it'),
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/rooms/authors/{authorId}/handle',
-  tags: ['Rooms'],
-  summary: "Set or clear an author's handle",
-  description:
-    'A handle is what somebody types after an `@` to reach exactly one author: lowercase, 2–32 characters of `[a-z0-9._-]`, starting and ending alphanumeric, and unique across this install (case-folded). The server normalizes what it is given, so a client that skipped its own check cannot store something the grammar forbids, and an empty string clears the handle. **Human-initiated only** — any caller presenting `X-DorkOS-Agent` is refused, 403 when the token resolves to a live agent and 401 when it does not. There is no MCP tool and no capability for this: an agent able to rename itself in a loop would grow the tombstone table a row at a time forever, and removing the mechanism beats throttling it. A released handle stays reserved to the author who gave it up; they may take it back, and nobody else may take it at all.',
-  request: {
-    params: z.object({ authorId: z.string().min(1) }),
-    body: { content: { 'application/json': { schema: SetAuthorHandleRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The author, with its handle as stored',
-      content: { 'application/json': { schema: AuthorRefSchema } },
-    },
-    400: problemResponse(
-      'The handle fails the grammar (`invalid_handle`), or the body is malformed'
-    ),
-    401: roomAgentUnverified,
-    403: problemResponse(
-      "An agent caller tried to change a handle (`operator_only`), or a person on a plain-http network sign-in tried to change an agent's (`not_from_network`)"
-    ),
-    404: problemResponse('No author carries that id (`not_found`)'),
-    409: problemResponse(
-      'The handle is live on another author (`handle_taken`), or reserved to one — a handle they released, or one of the seeded words `everyone`/`here`/`channel`/`room` (`handle_reserved`), or reads as one of those once case-folded and skeletoned by Unicode TR39 (`handle_lookalike`)'
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/threads',
-  tags: ['Rooms'],
-  summary: 'Reply inside a thread',
-  description:
-    'A thread is a relation between entries in this room, not a room of its own, so there is nothing to create first: this posts the first reply and every later one. The reply keeps the room roster, the room read cursor and the room budget, and answers to the same rules any post does — the caller must be a member, and an archived room refuses. One level only: a reply whose root is itself a reply is refused with 400 (`invalid_request`). Trigger-only, like `POST /api/rooms/{id}/entries`: 202 with the entry identity, while the entry itself rides the room event stream to every reader.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: PostThreadReplyRequestSchema } } },
-  },
-  responses: {
-    202: {
-      description: 'Accepted; the entry reaches readers over the room event stream',
-      content: { 'application/json': { schema: PostToRoomResponseSchema } },
-    },
-    400: problemResponse('Validation error, or the root entry is itself a reply'),
-    404: problemResponse('No such room, not a member of it, or no such entry in it'),
-    409: problemResponse('The room is archived'),
   },
 });
 

@@ -23,6 +23,7 @@ import {
   resolveDecisionAuthority,
   type DecisionAuthorityResult,
 } from '../../services/core/approvals/index.js';
+import type { DecisionRefusalCode } from '../../services/core/approvals/decision-authority.js';
 import type { DecisionAuthorityOutcome } from './decision-authority-bar.js';
 
 type Allowed = Extract<DecisionAuthorityResult, { allowed: true }>;
@@ -72,6 +73,29 @@ function claudeAccount(subject: DecisionSubject, agent: DecisionSubjectSentence)
   };
 }
 
+/** Why a caller may not answer an approval, as `resolveDecisionAuthority` says it. */
+const APPROVAL_SENTENCES: Readonly<Record<DecisionRefusalCode, DecisionSubjectSentence>> = {
+  AGENT_CANNOT_DECIDE: 'Approvals are decided by a person in DorkOS, not by an agent',
+  REQUESTER_CANNOT_DECIDE: 'The caller holding an approval token cannot also decide that approval',
+  AUTH_REQUIRED: 'Sign in to DorkOS to decide an approval',
+};
+
+/**
+ * A person's answer: the approval answer's two bars, the first in its own words. An API key hears
+ * the route's own sentence, or the cookie bar's where the route has none.
+ */
+function answering(subject: DecisionSubject, key?: DecisionSubjectSentence) {
+  return (facts: RequestFacts): DecisionAuthorityOutcome => {
+    const authority = authorityOf(facts);
+    if (!authority.allowed) {
+      const code = authority.code === 'AUTH_REQUIRED' ? 'unauthenticated' : 'person_only';
+      return refuse(code, APPROVAL_SENTENCES[authority.code]);
+    }
+    const cookieRefusal = requireOperatorCookieUnderLogin(facts, subject);
+    return cookieRefusal ? refuse('person_only', key ?? cookieRefusal.error) : pass(authority);
+  };
+}
+
 /** Each subject's one check. */
 const CHECKS: Readonly<Record<DecisionSubject, (facts: RequestFacts) => DecisionAuthorityOutcome>> =
   {
@@ -97,6 +121,15 @@ const CHECKS: Readonly<Record<DecisionSubject, (facts: RequestFacts) => Decision
     'which account folders are hidden': claudeAccount(
       'which account folders are hidden',
       'Only a person can hide an account folder.'
+    ),
+    'which document routes are on': answering('which document routes are on'),
+    'declined hooks': answering(
+      'declined hooks',
+      'Answer this inside DorkOS, signed in. An API key can’t answer for you.'
+    ),
+    'whether a tool runs': answering(
+      'whether a tool runs',
+      'A program with an API key can’t answer. Open DorkOS and answer it there.'
     ),
   };
 

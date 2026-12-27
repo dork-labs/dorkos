@@ -11,17 +11,19 @@ import type {
 } from '../registry.js';
 import type { CapabilityDefinition } from '../capability-definition.js';
 import { personReadGroup } from './person-read.js';
+import { leavesNoAuditRow } from './unrecorded-call.js';
 
 /**
  * Call an invocation observer, swallowing anything it throws.
  *
  * Attribution is a side channel: it must never turn a successful capability
  * call into a failed one, nor mask the handler's own error with its own.
+ * A person's call that leaves no audit row ({@link leavesNoAuditRow}) is not reported.
  *
  * @param observer - The observer to call.
  * @param capability - The capability that ran.
  * @param context - The context the handler was invoked with.
- * @param supplied - What the caller supplied, read only for the person read group.
+ * @param supplied - What the caller supplied, read for the person read group and to tell a call that leaves no row.
  * @param ok - Whether the handler completed without throwing.
  * @param error - What the handler threw, when it did.
  */
@@ -34,6 +36,7 @@ export function notify(
   error?: unknown
 ): void {
   try {
+    if (leavesNoAuditRow(capability, context, supplied, ok)) return;
     // The read group rides to the observer alone, never to the handler (DOR-4978).
     const readGroup = personReadGroup(supplied.person);
     observer({

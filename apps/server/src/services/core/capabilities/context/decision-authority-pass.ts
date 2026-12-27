@@ -1,6 +1,7 @@
 /**
  * The `decision-authority` bar's pass (DOR-4978): who the bar saw, the posture a permission write
- * rests on, and the signed-in account's id, if any. Its own module with no imports, so the
+ * rests on, the signed-in account's id, if any, and what the bar guarded. Its own module that
+ * imports only a type, so the
  * capability port re-exports its reader without reaching the other bars
  * (`context/owner-authority.ts` runs the bar's half of the handler context).
  *
@@ -8,6 +9,8 @@
  *
  * @module services/core/capabilities/context/decision-authority-pass
  */
+
+import type { DecisionSubject } from '@dorkos/shared/capabilities';
 
 /** What a permission write rests on: login off, or a signed-in person. */
 export type DecisionAuthorityPosture = 'local-trust' | 'signed-in-operator';
@@ -20,10 +23,18 @@ export class DecisionAuthorityPassMarker {
   readonly caller: 'person' | 'program';
   readonly posture: DecisionAuthorityPosture;
   readonly userId: string | undefined;
-  constructor(caller: 'person' | 'program', posture: DecisionAuthorityPosture, userId?: string) {
+  /** What the bar guarded (`http.decisionSubject`); absent for a permission write. */
+  readonly subject: DecisionSubject | undefined;
+  constructor(
+    caller: 'person' | 'program',
+    posture: DecisionAuthorityPosture,
+    userId?: string,
+    subject?: DecisionSubject
+  ) {
     this.caller = caller;
     this.posture = posture;
     this.userId = userId;
+    this.subject = subject;
     Object.freeze(this);
   }
 }
@@ -38,14 +49,16 @@ export type DecisionAuthorityPass = DecisionAuthorityPassMarker;
  * @param caller - Whether the request carried a program credential.
  * @param posture - The posture the bar reported.
  * @param userId - The account the session gate resolved, if any.
+ * @param subject - What the bar guarded, when the surface names it.
  * @returns The proof.
  */
 export function decisionAuthorityPassed(
   caller: 'person' | 'program',
   posture: DecisionAuthorityPosture,
-  userId?: string
+  userId?: string,
+  subject?: DecisionSubject
 ): DecisionAuthorityPass {
-  return new DecisionAuthorityPassMarker(caller, posture, userId);
+  return new DecisionAuthorityPassMarker(caller, posture, userId, subject);
 }
 
 /**
