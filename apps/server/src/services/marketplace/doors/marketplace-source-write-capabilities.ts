@@ -164,14 +164,12 @@ export const marketplaceRemoveSourceCapability = defineCapability({
   tier: 'act',
   area: null,
   areaNote: AREA_NOTE,
-  // A name missing, empty or sent twice is refused in one sentence, before the schema.
+  // A name missing or sent twice reads as an empty one, which `invoke` refuses in one sentence:
+  // checking an input never throws, because the member gate checks one too.
   input: z.preprocess(
     (raw) => {
       const name = (raw as { name?: unknown } | null | undefined)?.name;
-      if (typeof name !== 'string' || name === '') {
-        throw marketplaceRefusal('MARKETPLACE_SOURCE_UNNAMED');
-      }
-      return raw;
+      return { name: typeof name === 'string' ? name : '' };
     },
     z.object({ name: z.string().describe('The source name') })
   ),
@@ -191,6 +189,7 @@ export const marketplaceRemoveSourceCapability = defineCapability({
   },
   httpErrors: REFUSED,
   invoke: async (deps, { name }) => {
+    if (name === '') throw marketplaceRefusal('MARKETPLACE_SOURCE_UNNAMED');
     const { sourceManager, cache, updateFlow } = marketplaceOf(deps);
     let existed: boolean;
     try {
