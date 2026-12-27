@@ -143,7 +143,7 @@ page: list_add, new_password, share_link, share_password, unshare
   no agent named              aarrr aarrr aarrr rrrrr rrrrr
 (no domain): binding_delete, create_agent, mesh_deny, mesh_discover, mesh_register, relay_disable_adapter, relay_enable_adapter, relay_reload_adapters, session_start, tasks_create, tasks_update
 operator: sidebar_add_to_group, sidebar_remove_from_group
-page: publish, update
+page: publish, take_down, update
 relay: update_binding
 
 == Answers
@@ -299,7 +299,7 @@ mesh: agent_health, get_agent, list_agent_paths, list_agents, list_reachable_age
 models: get
 notifications: list, mark_all_read, mark_read
 operator: activity_list, agents_recent_activity, check_update, config_get, feedback_draft
-page: get, list, preview, take_down
+page: get, list, preview
 permissions: get, list, list_owner_made, request_access, view_agent, view_agent_level, view_agent_outside_text, view_history, view_outside_text
 profile: link_identity, remove_photo, unlink_identity, update
 projects: list
