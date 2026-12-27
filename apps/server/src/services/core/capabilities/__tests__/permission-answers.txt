@@ -220,7 +220,7 @@ harness: create_sync, move_skill
 heartbeat: choose_triage_credits, view_page
 instructions: view_agent, view_template
 local-browser: create_profile, delete_profile, disconnect, finish_sign_in, forget_sign_ins, get_handoff_state, get_modes, hand_back, list_profiles, navigate, open_sign_in_window, open_window, pause, resume, select_tab, step_history, stop_handoff, stop_profile_share, take_over
-marketplace: list_dev_links, revert_update, skip_security_update
+marketplace: add_source, decide_held_back, delete_dev_link, keep_files, list_dev_links, remove_source, revert_update, skip_security_update
 mcp: add_global_server, check_global_args, check_global_tools, list_global_allows, list_global_servers, remove_global_server, replace_global_server, set_global_server_access, undo_global_allow
 memory: tidy_mode, tidy_now, tidy_runs, tidy_status, tidy_undo
 mesh: clear_denial, delete_agent_data, deny_folder, list_denied, register_agent, remove_agent, set_access_rule
