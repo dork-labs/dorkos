@@ -149,6 +149,51 @@ function callerOf(
   };
 }
 
+/**
+ * Why an agent with no chat may not start one at the level it asks for, or `null`. Asked before
+ * the permission gate, so no card asks a person to allow a start {@link checkedStart} would refuse
+ * anyway. Only the level is answered here: anything else wrong with the call is left to
+ * {@link checkedStart}, which also asks this again.
+ *
+ * @param services - The live services supplied by startup.
+ * @param deps - Shared MCP tool dependencies.
+ * @param args - The call's arguments.
+ * @param agentPath - The verified calling agent's folder.
+ */
+export async function chatlessStartRefusal(
+  services: StartServices,
+  deps: Pick<StartDeps, 'meshCore'>,
+  args: SessionStartArgs,
+  agentPath: string
+): Promise<{ error: string; code: string } | null> {
+  const caller = callerOf(deps, () => ({ agentPath }));
+  if (!caller || !path.isAbsolute(args.cwd)) return null;
+  let cwd: string;
+  try {
+    cwd = await validateBoundaryOrDorkHome(args.cwd);
+  } catch {
+    return null;
+  }
+  const runtimeType = await resolveRuntimeTypeForNewSession({
+    runtimeHint: args.runtime,
+    agentPath,
+    cwd,
+  });
+  if (!services.runtimeRegistry.has(runtimeType)) return null;
+  const runtime = services.runtimeRegistry.get(runtimeType);
+  const level = await resolveStartPermission(
+    services.runtimeRegistry,
+    args.permissionMode,
+    null,
+    runtimeType,
+    await chatlessCallerStop(null, runtime, agentPath),
+    false,
+    await startLevelFacts(services, caller, runtime, args)
+  );
+  if (level.ok || level.code !== 'ABOVE_YOUR_LEVEL') return null;
+  return { error: level.error, code: level.code };
+}
+
 /** Read the ordinary launch decision without reserving a slot or sending input. */
 export async function checkedStart(
   services: StartServices,

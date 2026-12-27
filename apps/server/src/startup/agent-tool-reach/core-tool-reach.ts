@@ -63,5 +63,7 @@ export function createCoreToolReach(): CoreToolReach {
     // load the launch path at boot.
     startSpinOff: async (deps, args, resolveCaller) =>
       (await import('./session-start.js')).createSessionStartHandler(deps, resolveCaller)(args),
+    chatlessStartRefusal: async (...args) =>
+      (await import('./session-start.js')).chatlessStartRefusal(...args),
   };
 }

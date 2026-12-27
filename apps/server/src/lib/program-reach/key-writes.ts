@@ -153,11 +153,6 @@ const BY_LEVEL = [
   'templates.create',
   'templates.delete',
   'terminal.close',
-  'todo_promises.add',
-  'todo_promises.update',
-  'todos.add',
-  'todos.run_again',
-  'todos.update',
   'tunnel.close_tunnel',
   'ui.approve_doc_route',
   'ui.click',
@@ -192,6 +187,12 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // Syncing a project's agent files and moving a skill are a person's.
   'harness.create_sync': 'person',
   'harness.move_skill': 'person',
+  // To-dos and promises are kept by an agent or a person, and a key is neither.
+  'todo_promises.add': 'person',
+  'todo_promises.update': 'person',
+  'todos.add': 'person',
+  'todos.run_again': 'person',
+  'todos.update': 'person',
   // A person's own choice: which folder a chat link opens. Its path asks for the person too.
   'sessions.save_location': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),

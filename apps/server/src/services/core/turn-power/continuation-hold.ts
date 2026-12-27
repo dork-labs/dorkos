@@ -50,6 +50,8 @@ let db: Db | undefined;
 interface TurnHold {
   readonly held: boolean;
   readonly limit: string | null;
+  /** An earlier process left the chat held, and no turn since was free: this one may not know why. */
+  readonly earlier: boolean;
 }
 
 /** What this process last wrote per chat, so an unchanged answer writes nothing. */
@@ -375,7 +377,8 @@ export function noteTurnLimit(sessionId: string, limit: string): void {
  */
 export function noteTurnHold(sessionId: string, held: boolean): void {
   const key = primaryOf(sessionId);
-  const now: TurnHold = { held, limit: held ? (limits.get(key) ?? null) : null };
+  const earlier = held && earlierHold(sessionId);
+  const now: TurnHold = { held, limit: held ? (limits.get(key) ?? null) : null, earlier };
   const last = written.get(key);
   const saved = last?.held === now.held && last.limit === now.limit && !unsaved.has(key);
   if (!db || saved) return;
@@ -490,6 +493,7 @@ export function writeMovedChatHold(
 ): void {
   const stranger = chatHeldStrangerWords(fromId);
   if (!held && !stranger) return;
+  const earlier = earlierHold(fromId);
   if (!db) throw new Error('The chat hold store is not wired.');
   const hold = {
     lastTurnHeld: true,
@@ -507,7 +511,7 @@ export function writeMovedChatHold(
     })
     .onConflictDoUpdate({ target: sessionMetadata.sessionId, set: hold })
     .run();
-  remember(written, toId, { held: true, limit: null });
+  remember(written, toId, { held: true, limit: null, earlier });
   if (stranger) strangers.add(toId);
 }
 
@@ -524,31 +528,38 @@ export function lastTurnHeld(sessionId: string): boolean {
 }
 
 /**
- * {@link lastTurnHeld}, with the limit the held turn started with: `null` when it is not known.
+ * {@link lastTurnHeld}, with the limit the held turn started with (`null` when it is not known),
+ * and whether an earlier process left it.
  *
  * @param sessionId - The chat.
  */
 export function turnHoldOf(sessionId: string): TurnHold {
   const key = primaryOf(sessionId);
   const lost = unsaved.get(key);
-  if (lost?.held === true) return { held: true, limit: null };
+  if (lost?.held === true) return { ...lost, limit: null };
   const cached = written.get(key);
-  if (cached !== undefined) return lost === undefined ? cached : { held: cached.held, limit: null };
-  if (!db) return { held: false, limit: null };
+  if (cached !== undefined) return lost === undefined ? cached : { ...cached, limit: null };
+  if (!db) return { held: false, limit: null, earlier: false };
   try {
     const row = db
       .select({ held: sessionMetadata.lastTurnHeld, limit: sessionMetadata.lastTurnLimit })
       .from(sessionMetadata)
       .where(eq(sessionMetadata.sessionId, key))
       .get();
-    return { held: row?.held === true, limit: lost === undefined ? (row?.limit ?? null) : null };
+    const limit = lost === undefined ? (row?.limit ?? null) : null;
+    return { held: row?.held === true, limit, earlier: row?.held === true };
   } catch (err) {
     logger.warn('[continuation-hold] could not read the turn hold; holding the turn', {
       sessionId: key,
       err: err instanceof Error ? err.message : String(err),
     });
-    return { held: true, limit: null };
+    return { held: true, limit: null, earlier: true };
   }
+}
+
+/** Whether an earlier process left a chat held, with no free turn since. */
+function earlierHold(sessionId: string): boolean {
+  return turnHoldOf(sessionId).earlier;
 }
 
 /** When this process started: a chat row older than this has history this process never saw. */

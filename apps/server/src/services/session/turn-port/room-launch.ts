@@ -212,6 +212,9 @@ export async function launchRoomTurn(
       ? { additionalDirectories: request.additionalDirectories }
       : {}),
     ...(request.carriedMarks ? { carriedMarks: request.carriedMarks } : {}),
+    // Set when a restart cut the turn: its chat's bound is read again as it starts.
+    ...(request.continuationHold ? { continuationHold: true as const } : {}),
+    ...(request.continues ? { continues: true as const } : {}),
     projector,
     runtime,
     // The port's default busy rule, as every other run's: a chat with a live run was

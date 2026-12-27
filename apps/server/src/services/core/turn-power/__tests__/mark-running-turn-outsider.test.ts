@@ -85,6 +85,7 @@ describe('a running turn marked as having read outside text', () => {
     expect(ceilingForContinuation(chat)).toEqual({
       permissionCeiling: 'runtime-default',
       continuationHold: true,
+      carriedMarks: { outsider: true },
     });
   });
 

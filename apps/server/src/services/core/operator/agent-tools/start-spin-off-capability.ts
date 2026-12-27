@@ -12,6 +12,8 @@
  *   setting, an approval, the card, the protected-folder check before the gate
  *   and the audit name keep that id. Tier, area, card title and fields are the
  *   hand table's row.
+ * - **Refused before the card.** An agent with no chat that asks for more than its own level is
+ *   refused before the gate, so nobody is asked to allow a start that cannot run.
  * - **Who it runs as.** The agent the registry verified: in session, the
  *   session's agent; on the external `/mcp` server, the agent its token names.
  *   One that presented an identity nobody could verify is not an agent, and is
@@ -43,7 +45,7 @@ import {
 import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import type { ConnectorRuntimePrincipalPort } from '../../connections-lease/index.js';
 import { preparationOf, SPIN_OFF_ID } from './prepare-spin-off.js';
-import { coreReachOf } from './core-tool-reach.js';
+import { coreReachOf, type CoreToolReach } from './core-tool-reach.js';
 
 declare module '../../capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -138,6 +140,26 @@ async function nativeCaller(deps: CapabilityDeps, context: CapabilityHandlerCont
   };
 }
 
+/**
+ * Refuse a start above the level of an agent with no chat before a card is raised for it. A call
+ * from a chat is left to the handler, which reads that chat's own level.
+ */
+async function refuseAboveLevel(
+  deps: CapabilityDeps,
+  input: Parameters<CoreToolReach['startSpinOff']>[1],
+  context: CapabilityHandlerContext
+): Promise<void> {
+  if (context.serverPrincipal?.claims.kind === 'runtime') return;
+  const caller = callerOf(context);
+  if (!caller || 'runtime' in caller || !deps.operatorDeps) return;
+  const refusal = await deps.operatorDeps.coreReach?.chatlessStartRefusal?.(
+    deps.operatorDeps,
+    input,
+    caller.agentPath
+  );
+  if (refusal) throw new CapabilityToolError(refusal);
+}
+
 /** Claude Code supplies its own frozen chat facts. An operator has only the verified home. */
 function callerOf(context: CapabilityHandlerContext) {
   const identity = context.identity && !context.identity.inactive ? context.identity : undefined;
@@ -187,6 +209,7 @@ export const chatStartSpinOffToolsDomain: CapabilityDomain = {
           searchHintFrom: 'description',
         },
       },
+      refuseEarly: refuseAboveLevel,
       invoke: async (deps, input, context) => {
         const tools = deps.operatorDeps;
         if (!tools) throw new CapabilityToolError({ error: NOTHING_WIRED });
