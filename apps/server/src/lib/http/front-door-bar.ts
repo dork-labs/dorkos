@@ -28,7 +28,6 @@ import {
   readCallerAuthority,
   refuseFrontDoorChange,
   requireOperatorCookieUnderLogin,
-  requirePersonAtThisComputer,
 } from '../caller-authority.js';
 import { logger } from '../logger.js';
 import { assessAccountOwner } from './account-owner-bar.js';
@@ -137,27 +136,6 @@ function refuseSignInChecks(facts: RequestFacts): Problem | undefined {
   return problemBody('owner_only', { detail: 'Sign in to change sign-in checks.' });
 }
 
-/**
- * What the web may do here (`PATCH /api/session-relay/level`): the owner in person, refused
- * `operator_only` in two sentences, one for the place and one for everyone else. The hand route's
- * own question runs first, so a hub's looser place rule never widens it.
- *
- * @param facts - The real inbound request's facts.
- * @returns The refusal's problem, or `undefined` when the caller may go on.
- */
-function refuseWebChatChange(facts: RequestFacts): Problem | undefined {
-  const refusal = requirePersonAtThisComputer(facts);
-  if (refusal === 'not-at-this-computer') {
-    return problemBody('operator_only', { detail: 'Change this on the computer DorkOS runs on.' });
-  }
-  if (refusal === undefined && !refuseAtTheFrontDoor(facts, 'chatting from the web')) {
-    return undefined;
-  }
-  return problemBody('operator_only', {
-    detail: 'Only you can change this, in the app on this computer.',
-  });
-}
-
 /** Each subject's one refusal function. */
 const REFUSALS: Readonly<Record<FrontDoorSubject, (facts: RequestFacts) => Problem | undefined>> = {
   'remote access': refuseRemoteAccessChange,
@@ -178,7 +156,6 @@ const REFUSALS: Readonly<Record<FrontDoorSubject, (facts: RequestFacts) => Probl
     refuseElsewhere(facts, 'Model setup is only available on this computer.') ??
     assessAccountOwner(facts, MODEL_COPY) ??
     refuseAtTheFrontDoor(facts, 'model settings'),
-  'chatting from the web': refuseWebChatChange,
 };
 
 /**

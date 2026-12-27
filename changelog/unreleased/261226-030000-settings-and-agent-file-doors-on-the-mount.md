@@ -29,6 +29,7 @@ covers:
   - 'feat(api): syncing agent files and moving a skill take a signed-in person'
   - 'chore: shared lists for these routes'
   - 'chore: generated API docs and client for these routes'
+  - 'refactor(server): leave out a front-door subject nothing on this branch uses'
 ---
 
 ### Changed

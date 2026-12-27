@@ -9,7 +9,6 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FrontDoorSubject } from '@dorkos/shared/capabilities';
 
 import { createRuntimesRoutes } from '../runtimes.js';
-import { createSessionRelayRoutes } from '../session-relay.js';
 import {
   barParityHarness,
   barredCapability,
@@ -56,18 +55,10 @@ const SUBJECTS: Partial<Record<FrontDoorSubject, HandRoute & { agent: string }>>
     routes: createRuntimesRoutes,
     agent: 'Only the owner can change model settings.',
   },
-  'chatting from the web': {
-    method: 'PATCH',
-    at: '/api/session-relay',
-    url: '/level',
-    routes: () =>
-      createSessionRelayRoutes({ isHub: () => false, enabled: () => true, passkeys: {} } as never),
-    agent: 'Only you can change this, in the app on this computer.',
-  },
 };
 
 /** The routes a hub answers before any person check, so its callers never reach the bar there. */
-const CLOSED_ON_A_HUB: readonly string[] = ['the DorkOS account link', 'chatting from the web'];
+const CLOSED_ON_A_HUB: readonly string[] = ['the DorkOS account link'];
 
 const ran = vi.fn();
 const rows = Object.entries(SUBJECTS).map(([subject, hand], n) => {

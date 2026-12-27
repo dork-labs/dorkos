@@ -175,13 +175,6 @@
           "n": 1,
           "reason": "front door: managed remote access, the front-door caller bar and its hand routes"
         }
-      ],
-      "requirePersonAtThisComputer": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: what the web may do here, the same test its hand route runs (session relay level)"
-        }
       ]
     },
     "lib/http/person-at-this-computer-bar.ts": {
