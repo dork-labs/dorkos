@@ -132,9 +132,9 @@ const testBindingCapability = defineCapability({
   id: 'relay.test_binding',
   title: 'Test a chat route',
   description:
-    'Sends a test message through the chat route’s matching, without starting the agent, and ' +
-    'answers where it would have gone. At most 10 tests a minute per caller, ' +
-    'and every attempt counts; the next answers `429 rate_limited`.',
+    'Checks where a message on this chat route would go. No message is sent and no agent ' +
+    'starts. At most 10 tests a minute per caller, and every attempt counts; the next answers ' +
+    '`429 rate_limited`.',
   tier: 'act',
   area: null,
   areaNote: 'a dry run of a chat route’s matching; no message is sent and no agent starts',

@@ -14,10 +14,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { inspect } from 'node:util';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { noopLogger } from '@dorkos/shared/logger';
 import { problem, validationProblem } from '@dorkos/http-kit';
+import { PROGRAM_LEVELS, type ProgramLevelName } from '@dorkos/shared/program-schemas';
 import { InboxQuerySchema } from '@dorkos/shared/relay-schemas';
 import request, { type Test } from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
@@ -27,6 +28,8 @@ import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { honoRateLimit } from '../../http/rate-limiter.js';
 import { readQuery } from '../../http/request-query.js';
 import { logger } from '../../lib/logger.js';
+import { installPrograms, keyUser } from '../../lib/program-reach/__tests__/program-fixture.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { RELAY_BUS_DOMAINS } from '../../services/relay/bus-doors/relay-bus-capabilities.js';
@@ -174,12 +177,12 @@ const REVOKED: AgentIdentity = {
   inactive: 'revoked',
 };
 
-/** Serve the mount, `/invoke` and the hand routes over one bus, to an agent when one is named. */
+/** Serve the mount, `/invoke` and the hand routes over one bus, to the agent or key named, if any. */
 function serve(
   relayCore = bus(),
   adapterManager = manager(),
   relayRuns = true,
-  agent?: AgentIdentity
+  caller: { agent?: AgentIdentity; keyId?: string } = {}
 ) {
   const registry = composeRegistry([...RELAY_BUS_DOMAINS], {
     logger: noopLogger,
@@ -188,7 +191,8 @@ function serve(
   } as never);
   const ports = withRelayPrechecks(undefined, relayRuns ? { relay: { adapterManager } } : {});
   const before: MiddlewareHandler<ApiEnv> = async (c, next) => {
-    if (agent) c.set('agentIdentity', agent);
+    if (caller.agent) c.set('agentIdentity', caller.agent);
+    if (caller.keyId) c.set('user', keyUser(caller.keyId));
     await next();
   };
   target.mount(
@@ -324,7 +328,7 @@ describe('testing a chat route', () => {
 it('refuses an agent whose access was turned off every write, and runs none', async () => {
   const testBinding = vi.fn();
   const adapterManager = { ...manager(), getBindingRouter: () => ({ testBinding }) };
-  const relayCore = serve(bus(), adapterManager as never, true, REVOKED);
+  const relayCore = serve(bus(), adapterManager as never, true, { agent: REVOKED });
   for (const answer of [
     await rest('delete', `/endpoints/${DOTTED}`),
     await invoke('relay.remove_mailbox', { subject: DOTTED }),
@@ -339,6 +343,45 @@ it('refuses an agent whose access was turned off every write, and runs none', as
   serve(bus(), adapterManager as never);
   await rest('post', '/bindings/good/tests');
   expect(testBinding).toHaveBeenCalledOnce();
+});
+
+describe('a program’s key testing a chat route', () => {
+  const testBinding = vi.fn(() => ({ ok: true, resolved: true, latencyMs: 3 }));
+  const asKey = (level: ProgramLevelName, reach: 'own' | 'all') => {
+    const levelJson = JSON.stringify(PROGRAM_LEVELS[level]);
+    installPrograms([{ id: 'key-1', row: { reach, levelJson } }]);
+    const adapterManager = { ...manager(), getBindingRouter: () => ({ testBinding }) };
+    return serve(bus(), adapterManager as never, true, { keyId: 'key-1' });
+  };
+  beforeEach(() => void testBinding.mockClear());
+  afterEach(() => installProgramReach(null));
+
+  it.each(['Read only', 'Ask first'] as const)(
+    'runs on both doors at %s when it reaches all chats',
+    async (level) => {
+      const relayCore = asKey(level, 'all');
+      expect((await rest('post', '/bindings/good/tests')).status).toBe(200);
+      expect((await invoke('relay.test_binding', { id: 'good' })).status).toBe(200);
+      expect(testBinding).toHaveBeenCalledTimes(2);
+      // The control: the same key is held to its level on a real change.
+      expect((await invoke('relay.remove_mailbox', { subject: DOTTED })).status).not.toBe(200);
+      expect(relayCore.unregisterEndpoint).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each(['Read only', 'Full autonomy'] as const)(
+    'is refused on both doors at %s when it is limited to its own chats',
+    async (level) => {
+      asKey(level, 'own');
+      for (const answer of [
+        await rest('post', '/bindings/good/tests'),
+        await invoke('relay.test_binding', { id: 'good' }),
+      ]) {
+        expect(answer).toMatchObject({ status: 403, body: { code: 'person_only' } });
+      }
+      expect(testBinding).not.toHaveBeenCalled();
+    }
+  );
 });
 
 it('answers the bare `/api` 404 on both doors while Relay is off', async () => {
