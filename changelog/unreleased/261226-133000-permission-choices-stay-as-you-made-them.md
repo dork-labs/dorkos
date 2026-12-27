@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(permissions): keep a record of only the choices a person made for each agent'
+  - 'refactor(permissions): keep a constant private to its file'
 ---
 
 ### Changed

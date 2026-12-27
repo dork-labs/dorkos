@@ -63,7 +63,7 @@ export const STOP_RANK: Readonly<Record<PermissionStop, number>> = { autonomy: 0
  * the number of actions there are. Past it an entry still tightens the agent
  * (Ask and Blocked count) and an Allowed counts as not set.
  */
-export const MAX_FILE_ACTIONS = 5_000;
+const MAX_FILE_ACTIONS = 5_000;
 
 /**
  * Narrow an arriving agent's settings to what is strictly stricter than the
