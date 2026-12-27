@@ -63928,6 +63928,15 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
+            /** @description `rate_limited`: “Too many tests. Wait a minute, then try again.” */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description `internal_error`: the test could not run. */
             500: {
                 headers: {
@@ -68290,6 +68299,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Open a canvas document’s discussion result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasThreadResponse"];
+                };
+            };
             /** @description Open a canvas document’s discussion result */
             201: {
                 headers: {
@@ -99996,6 +100014,13 @@ export interface operations {
                     "application/json": components["schemas"]["CapabilityApprovalRequired"];
                 };
             };
+            /** @description Read the data a mini app’s server half keeps result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
             400: {
                 headers: {
@@ -100179,6 +100204,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CapabilityApprovalRequired"];
                 };
+            };
+            /** @description Read the data a mini app’s screens keep result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
             400: {
@@ -122678,6 +122710,21 @@ export interface operations {
             };
         };
         responses: {
+            /** @description Save a folder to start chats in result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description The saved folder’s id.
+                         */
+                        id: string;
+                    };
+                };
+            };
             /** @description Save a folder to start chats in result */
             201: {
                 headers: {
