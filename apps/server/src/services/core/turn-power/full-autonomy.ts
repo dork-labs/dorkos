@@ -158,6 +158,11 @@ export function setMarkedFullActivity(next: Pick<ActivityService, 'emit'> | unde
   activity = next;
 }
 
+/** Whether the lines for what a chat at Full did have a writer. */
+export function markedFullActivityReady(): boolean {
+  return activity !== undefined;
+}
+
 /** Report a turn's setup changes without attributing their authorship to the agent. */
 export function recordSetupObservation(
   sessionId: string,

@@ -22,6 +22,8 @@ import {
   type RoomBindingTranscriptDeps,
 } from '../room-binding-transcripts.js';
 import type { RoomSessionBinding } from '../room-session-ledger.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../reseat/required-launch-store.js';
 
 const ANA = 'author-ana';
 const ANA_PATH = '/agents/ana';

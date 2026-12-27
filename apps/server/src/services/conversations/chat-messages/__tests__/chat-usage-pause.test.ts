@@ -28,6 +28,8 @@ import {
   linkSessionId,
   resetSessionKeys,
 } from '../../../session/resolution/session-key-registry.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const NOW = new Date('2026-11-20T07:00:00.000Z');
 const RESET = '2026-11-21T07:00:00.000Z';

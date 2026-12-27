@@ -27,6 +27,11 @@ export function setTurnContextStore(next: TurnContextStore | null): void {
   store = next;
 }
 
+/** Whether what a turn was sent has somewhere to be recorded; hands out no store. */
+export function turnContextStoreReady(): boolean {
+  return store !== null;
+}
+
 /** The installed store, or `null` when recording is off. */
 export function getTurnContextStore(): TurnContextStore | null {
   return store;

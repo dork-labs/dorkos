@@ -22,9 +22,15 @@ import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
 import type { RuntimeRegistry } from '../../services/core/runtime-registry.js';
 import { homeOf, resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
 import { attachTurnRules } from '../../services/core/runtime-seam/attach-turn-rules.js';
+import { setAccountProjects } from '@dorkos/shared/account-projects';
+import { projectRegistry } from '../../services/projects/project-registry.js';
+import { wireSpaceTurns } from '../../startup/runtimes/space-turn-wiring.js';
 import { wireTurnRules } from '../../startup/runtimes/turn-rules-wiring.js';
 
 const { hold } = wireTurnRules();
+// The space side's half of a turn and the account rules' project list, filled as boot fills them.
+wireSpaceTurns();
+setAccountProjects(projectRegistry);
 
 let made = 0;
 

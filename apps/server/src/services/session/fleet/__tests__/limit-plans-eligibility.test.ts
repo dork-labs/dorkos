@@ -58,6 +58,8 @@ import type { RuntimeAccount } from '../../../core/usage/runtime-accounts.js';
 import { SessionLimitStore, setSessionLimitStore } from '../session-limit-store.js';
 import { planNewLimit, startLimitPlanning } from '../limit-plans.js';
 import { installContinueService } from '../continue-service.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const NOW = new Date('2026-09-27T12:00:00.000Z');
 const SINCE = '2026-09-27T11:59:00.000Z';

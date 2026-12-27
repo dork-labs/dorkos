@@ -19,10 +19,7 @@ import type { Db } from '@dorkos/db';
 import { configManager } from '../../services/core/config-manager.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { logger } from '../../lib/logger.js';
-import { setGitGuardRoots } from '../../services/core/agent-identity/may-run-git.js';
-import { resolveAgentsDirectory } from '../../lib/agents-home.js';
 import { aggregateSessionList } from '../../services/session/catalog/aggregate-session-list.js';
-import { markRunsShutdown } from '../../services/runs/index.js';
 import { fillPauseSet, type PauseEntry } from '../../services/session/turn-port/index.js';
 import {
   createWorkspaceSubsystem,
@@ -91,16 +88,6 @@ export function onClaudeAccountChanged(): void {
 }
 
 /**
- * The computer's half of shutdown's messaging stop: every turn still running
- * ends `shutdown` on its run while SQLite is open (spec `turns-survive-restarts`
- * §4.4): DorkOS ended it, and says so. The space side runs it last
- * (`space.ts` `stopAgentMessages`).
- */
-export function stopRuns(): void {
-  markRunsShutdown();
-}
-
-/**
  * Register the workspace root and, when the managed layer is on, start the
  * workspace subsystem (DOR-84) under `lifecycle`, which shutdown disposes.
  *
@@ -122,12 +109,6 @@ export async function startWorkspaces(
   // not the managed layer is enabled: which checkouts exist on disk is true
   // either way, and that honesty is the whole point of the /workspaces page.
   setWorkspaceRoot(resolveWorkspaceRoot({ dorkHome, config: workspaceConfig }));
-  // The folders the git kill switch never runs git in besides the data
-  // directory (DOR-3343). Config can move both out of it, so they are read per call.
-  setGitGuardRoots(() => [
-    resolveWorkspaceRoot({ dorkHome, config: configManager.get('workspace') }),
-    resolveAgentsDirectory(configManager.get('agents').defaultDirectory),
-  ]);
   if (workspaceConfig.enabled) {
     const {
       service: workspaceService,

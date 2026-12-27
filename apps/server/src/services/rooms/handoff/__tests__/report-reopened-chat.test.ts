@@ -20,6 +20,8 @@ import type { DispatchSessionMessageOpts } from '../../../session/launch/launch-
 import { ChatReportBack } from '../../../conversations/chat-messages/chat-report-back.js';
 import { takesReportsAsChat } from '../../../conversations/chat-messages/chat-target.js';
 import { FIRST_MOVE, PATH, chatServiceOn, iso, seedMovedSeat } from './moved-seat-fixture.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../reseat/required-launch-store.js';
 
 const CHILD = { sessionId: 'child', agentPath: PATH };
 /** When the spin-off's turn ends: after the seat moved off `old-seat`. */
