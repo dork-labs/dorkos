@@ -35,7 +35,6 @@ const M3_GROUPS = [
   'canvas-doc-route-controls',
   'extensions',
   'permissions',
-  'relay-adapters',
   'relay-binding-step-up',
   'relay-adapter-setting-routes',
   'unclaimed-chats',
@@ -109,7 +108,6 @@ const EXCEPTIONS: Record<string, string> = {
   'extensions PUT /:id/settings/:key':
     'An extension’s own non-secret settings; its secrets are held separately.',
   'extensions DELETE /:id/settings/:key': 'Removes an extension’s setting.',
-  'relay-adapters POST /bindings/:id/tests': 'Sends a test message on a saved chat route.',
 };
 const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'admin.ts': 'Reset prepare creates only a one-use reset token; no lasting credential (N).',
@@ -216,9 +214,6 @@ const HOLD_HELPERS = new Map([
   ['holdTaskArm', 'task-arm-raise'],
   ['holdTaskRaise', 'task-arm-raise'],
 ]);
-
-/** Writes that grant lasting access without calling any person bar, so named here. */
-const ALWAYS_DECIDED = new Set(['relay-adapters.ts']);
 
 function parse(name: string) {
   const text = fs.readFileSync(path.join(ROUTES, `${name}.ts`), 'utf8');
@@ -526,7 +521,6 @@ describe('front-door write census', () => {
       'community-teammate-spend': '/api/community-connections',
       'canvas-doc-route-controls': '/api/canvas/docs',
       permissions: '/api',
-      'relay-adapters': '/api/relay',
       'relay-binding-step-up': '/api/relay',
       'relay-adapter-setting-routes': '/api/relay',
       'unclaimed-chats': '/api/relay/unclaimed-chats',
@@ -606,10 +600,7 @@ describe('front-door write census', () => {
           ts.ScriptTarget.Latest,
           true
         );
-        return (
-          ALWAYS_DECIDED.has(file) ||
-          [...callsFrom(source, new Map())].some((name) => bars.has(name))
-        );
+        return [...callsFrom(source, new Map())].some((name) => bars.has(name));
       });
     const undecided = callers.filter(
       (file) => !GROUPS.includes(file.replace(/\.ts$/, '')) && !(file in OTHER_FRONT_DOOR_CALLERS)

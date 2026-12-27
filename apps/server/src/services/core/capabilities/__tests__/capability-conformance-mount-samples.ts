@@ -15,6 +15,23 @@ export const conformanceConnectionSwitches = {
   enable: async () => undefined,
   getAdapter: () => undefined,
   resolveAdapterName: (id: string) => id,
+  // Chat routes are still starting: testing one refuses with its own answer.
+  getBindingStore: () => undefined,
+  getBindingRouter: () => undefined,
+};
+
+/** An empty message bus: no mailbox but the ones added, no messages and no counts. */
+export const conformanceRelayBus = {
+  listMessages: () => ({ messages: [] }),
+  getMessageDetail: () => null,
+  listEndpoints: () => [],
+  registerEndpoint: async (subject: string) =>
+    ({ subject, hash: subject, maildirPath: '/nonexistent', registeredAt: '' }) as never,
+  unregisterEndpoint: async () => false,
+  readInbox: async () => ({ messages: [] }),
+  getDeadLetters: async () => [],
+  removeDeadLetter: async () => undefined,
+  getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
 };
 
 /**
@@ -160,5 +177,12 @@ export function conformanceMountMoveSamples(
     'instructions.view_agent': { agentId: 'conformance-agent' },
     'harness.create_sync': { projectPath: '/conformance-no-such-project' },
     'harness.move_skill': { projectPath: '/conformance-no-such-project', name: 'made-up' },
+    // One mailbox and one chat route (DOR-4978): none exists here.
+    'relay.read_mailbox': { subject: 'conformance.mailbox' },
+    'relay.remove_mailbox': { subject: 'conformance.mailbox' },
+    'relay.test_binding': { id: 'conformance-binding' },
+    // A canvas document's discussion and merging work: HTTP only, so below the mount each refuses.
+    'rooms.discuss_canvas_document': { roomId, documentId: 'a-conformance-document' },
+    'rooms.merge_work': { roomId, summary: 'conformance' },
   };
 }

@@ -81,7 +81,9 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 213 -> 205: unlinking the DorkOS account, the instructions views, the approvals waiting, the sign-in
 // checks, turning on the own tunnel, and a project's two agent-file writes (DOR-4978).
 // 205 -> 200: adding and removing a package source, deciding a held-back package, keeping leftover files and unlinking a dev link (DOR-4978).
-const PENDING_CEILING = 200;
+// 200 -> 195: one mailbox's inbox and removal, testing a chat route, a canvas document's discussion
+// and merging a room's work (DOR-4978).
+const PENDING_CEILING = 195;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

@@ -220,6 +220,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'relay.list_exchanges',
       'relay.list_mailboxes',
       'relay.add_mailbox',
+      // One mailbox by its address, and testing a chat route (DOR-4978).
+      'relay.read_mailbox',
+      'relay.remove_mailbox',
+      'relay.test_binding',
       'relay.list_dead_letters',
       'relay.group_dead_letters',
       // Clearing a group of dead letters: the owner's, behind the owner bar; an agent is refused.
