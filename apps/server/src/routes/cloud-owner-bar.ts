@@ -44,19 +44,31 @@ export interface AccountOwnerWording {
   action: string;
 }
 
+/**
+ * The bar's refusal by its code alone, for a caller that words it itself: a capability whose
+ * sentences are its own (`http.callerFacts`, `creditsChoice`).
+ *
+ * @param caller - The request's facts.
+ * @returns Why the caller may not act, or `null` when they own this install.
+ */
+export function accountOwnerRefusalCode(
+  caller: RequestFacts
+): typeof PERSON_ONLY_CODE | typeof OWNER_ONLY_CODE | null {
+  const refusal = refuseUnlessAccountOwner(caller);
+  if (refusal === undefined) return null;
+  return refusal === 'not-a-person' ? PERSON_ONLY_CODE : OWNER_ONLY_CODE;
+}
+
 /** A refusal, worded, or `undefined` when the caller may act. */
 function refusalFor(
   caller: RequestFacts,
   wording: AccountOwnerWording
 ): { code: string; message: string } | undefined {
-  const refusal = refuseUnlessAccountOwner(caller);
-  if (refusal === undefined) return undefined;
-  return refusal === 'not-a-person'
-    ? { code: PERSON_ONLY_CODE, message: wording.personOnly }
-    : {
-        code: OWNER_ONLY_CODE,
-        message: `Only the owner of this DorkOS can ${wording.action}.`,
-      };
+  const code = accountOwnerRefusalCode(caller);
+  if (code === null) return undefined;
+  return code === PERSON_ONLY_CODE
+    ? { code, message: wording.personOnly }
+    : { code, message: `Only the owner of this DorkOS can ${wording.action}.` };
 }
 
 /**
