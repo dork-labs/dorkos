@@ -111,6 +111,7 @@ export type {
   RemoteAccessState,
   ExecutionDefaults,
   ServerConfig,
+  InstallKind,
   GitStatusResponse,
   GitStatusError,
   ConfigPatchRequest,

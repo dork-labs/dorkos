@@ -18,7 +18,7 @@
  */
 import { links, siteUrl } from '@dorkos/shared/links';
 import { useCallback, useMemo } from 'react';
-import { useConfig, useUpdateConfig } from '@/layers/entities/config';
+import { installUpdateInfo, useConfig, useUpdateConfig } from '@/layers/entities/config';
 import { isNewer, openExternalLink } from '@/layers/shared/lib';
 import { useDesktopUpdater } from '@/layers/features/session-list';
 
@@ -69,7 +69,18 @@ export type UpdateReadiness =
    */
   | { kind: 'desktop-install-failed'; downloadFresh: () => void }
   /** A newer published version; the pill hands over the command that installs it. */
-  | { kind: 'command'; latestVersion: string; dismiss: () => void };
+  | { kind: 'command'; latestVersion: string; command: string; dismiss: () => void }
+  /**
+   * A newer version that no command here installs: this window is a browser or
+   * phone on a DorkOS that runs in the Mac or Windows app, or in Docker.
+   */
+  | {
+      kind: 'elsewhere';
+      name: string;
+      latestVersion: string;
+      instruction: string;
+      dismiss: () => void;
+    };
 
 /** Hand the person the installer for the machine they are actually on. */
 function downloadFreshCopy(): void {
@@ -129,7 +140,7 @@ function desktopReadiness(
  *
  * On the desktop app that is a download in progress, a failed download, a
  * download waiting for a restart, or a failed install ({@link desktopReadiness}).
- * On a web or CLI install it is a newer published version.
+ * On any other install it is a newer version published for that kind of install.
  */
 export function useUpdateReady(): UpdateReadiness {
   const { data: config } = useConfig();
@@ -138,6 +149,7 @@ export function useUpdateReady(): UpdateReadiness {
 
   const version = config?.version;
   const latestVersion = config?.latestVersion ?? null;
+  const installKind = config?.installKind;
   const dismissed = useMemo(
     () => config?.dismissedUpgradeVersions ?? [],
     [config?.dismissedUpgradeVersions]
@@ -168,7 +180,10 @@ export function useUpdateReady(): UpdateReadiness {
       !dismissed.includes(latestVersion);
     if (!ready) return { kind: 'none' };
 
-    return { kind: 'command', latestVersion, dismiss: () => dismiss(latestVersion) };
+    const { name, command, instruction } = installUpdateInfo({ installKind });
+    const waiting = { latestVersion, dismiss: () => dismiss(latestVersion) };
+    if (command) return { kind: 'command', command, ...waiting };
+    return instruction ? { kind: 'elsewhere', name, instruction, ...waiting } : { kind: 'none' };
   }, [
     isHub,
     isDesktop,
@@ -177,6 +192,7 @@ export function useUpdateReady(): UpdateReadiness {
     restart,
     retry,
     latestVersion,
+    installKind,
     version,
     dismissed,
     dismiss,

@@ -226,6 +226,9 @@ describe('the gates that run actions', () => {
   // waiting-chats answers and the mini app rescans are named by their own ids. The code
   // AGENT_COMPUTER_HUB_OWNED is the HTTP gate's; here it is the same unapprovable refusal.
   it.each<[string, Record<string, unknown>, string]>([
+    // Sending to an agent and taking back its run (DOR-5319).
+    ['agent.send', { to: '01JZAGENTAAA0000000000000A', words: 'Made up.' }, 'agent messages'],
+    ['runs.halt', { runId: '01JZRVNMADEVP0000000000000' }, 'runs'],
     ['relay.ignore_unclaimed_chat', { id: 'c-1' }, 'connections'],
     ['relay.block_unclaimed_chat', { id: 'c-1' }, 'connections'],
     ['relay.leave_unclaimed_chat', { id: 'c-1' }, 'connections'],

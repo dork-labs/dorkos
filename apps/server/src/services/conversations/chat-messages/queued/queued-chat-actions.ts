@@ -70,7 +70,10 @@ function chatRowOf(
     ?.list(queueKeyOf(sessionId))
     .find((candidate) => candidate.id === queueRowId);
   if (!row) return { outcome: 'not-found' };
-  if (row.packageCommand || !isChatClientId(row.enqueuedBy)) return { outcome: 'not-chat-row' };
+  // A direct send never goes into the running turn: its caller reads its own run's reply
+  // (spec `send-to-an-agent` §18.1 item 7), whatever client id its row carries.
+  if (row.packageCommand || row.originKind === 'direct-send' || !isChatClientId(row.enqueuedBy))
+    return { outcome: 'not-chat-row' };
   return { content: row.content };
 }
 

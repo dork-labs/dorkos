@@ -8,7 +8,7 @@
  * @module services/core/approvals/approval-request-input
  */
 import type {
-  ApprovalMarkReason,
+  RaisedMarkReason,
   ApprovalOrigin,
   ApprovalServiceAction,
   ApprovalSubject,
@@ -126,8 +126,9 @@ export interface ApprovalRequestInput {
   /**
    * Why the card asks, when the turn's outside text is what made it ask
    * (`turn-power/mark-record/card-reason.ts`). Absent for a card nothing outside caused.
+   * Its `hold` is kept on the row alone, for what the card may offer.
    */
-  markReason?: ApprovalMarkReason;
+  markReason?: RaisedMarkReason;
   /** A Marketplace card too long for `detail` (DOR-3070); see `storableMarketplaceCard`. */
   marketplace?: MarketplaceCardInput;
 }

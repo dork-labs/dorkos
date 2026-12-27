@@ -39,7 +39,6 @@ import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { logger } from '../../../../lib/logger.js';
-import { recordFullAction } from '../../../core/turn-power/full-autonomy.js';
 import { writeDenyRules } from '../messaging/directory-grants.js';
 import { runtimeAsks } from '../../computer-asks.js';
 import { folderInstructions } from './folder-instructions.js';
@@ -54,6 +53,7 @@ import {
   isFolderConfigApproved,
   lastApprovedParts,
 } from './folder-config-consent.js';
+import { noteFullLoad } from './full-load-line.js';
 import {
   changedParts,
   FOLDER_CONFIG_PARTS,
@@ -84,11 +84,6 @@ export interface FolderConfigLaunch {
 /** Nothing held back. */
 const NOTHING_HELD: FolderConfigLaunch = { held: [], inHome: false };
 
-/** Homes and content a Full launch already wrote its Activity line for, newest last. */
-const fullLoadsNoted = new Set<string>();
-/** How many {@link fullLoadsNoted} remembers, oldest dropped first. */
-const FULL_LOAD_MEMORY = 10_000;
-
 /** Each part of an agent's folder settings, in a person's words. */
 const PART_NAMES: Record<FolderConfigPart, string> = {
   hooks: 'its hooks and settings',
@@ -112,12 +107,7 @@ function noteLoadAtFull(
   digests: unknown
 ): void {
   const key = JSON.stringify([home, held, digests]);
-  if (fullLoadsNoted.has(key)) return;
-  fullLoadsNoted.add(key);
-  if (fullLoadsNoted.size > FULL_LOAD_MEMORY) {
-    fullLoadsNoted.delete(fullLoadsNoted.values().next().value!);
-  }
-  recordFullAction({
+  noteFullLoad(key, {
     actionId: 'folder-config.load',
     did: `loaded ${held.map((part) => PART_NAMES[part]).join(', ')}, which nobody approved`,
     limit: 'they wait for a person',

@@ -5,6 +5,7 @@ import {
   isNull,
   ne,
   or,
+  roomSeatMoves,
   roomSessions,
   sessionBirthAllocations,
   sessionMessageQueue,
@@ -163,14 +164,20 @@ export function deleteRoomSeat(db: Db | DbTransaction, roomId: string, authorId:
   db.delete(roomSessions).where(scope).run();
 }
 
-/** Replace a seat's session without transferring any unconsumed birth to a new owner. */
+/**
+ * Replace a seat's session without transferring any unconsumed birth to a new owner. A session that
+ * takes a seat back forgets that the seat once moved off it: that move was undone, and its time
+ * would refuse the reports of every spin-off the session starts from now on (DOR-5677).
+ */
 export function replaceRoomSeat(db: Db, seat: SeatKey): boolean {
   return db.transaction(
     (tx) => {
       const scope = sql`${roomSessions.roomId} = ${seat.roomId} and ${roomSessions.authorId} = ${seat.authorId}`;
       forgetRoomSeatBirths(tx, sql`${scope} and ${ne(roomSessions.sessionId, seat.sessionId)}`);
       const result = tx.update(roomSessions).set({ sessionId: seat.sessionId }).where(scope).run();
-      return result.changes > 0;
+      if (result.changes === 0) return false;
+      tx.delete(roomSeatMoves).where(eq(roomSeatMoves.fromSessionId, seat.sessionId)).run();
+      return true;
     },
     { behavior: 'immediate' }
   );

@@ -148,7 +148,10 @@ describe('personCallsUnrecorded', () => {
       ['a call from an MCP server', { callerPass, mcpServer: 'external' }],
       [
         'a key beside the person',
-        { callerPass, keyWrites: { refusal: () => undefined, asks: () => false } },
+        {
+          callerPass,
+          keyWrites: { refusal: () => undefined, asks: () => false, runsUnasked: () => false },
+        },
       ],
     ])('records %s', async (_who, context) => {
       await invoke(context);

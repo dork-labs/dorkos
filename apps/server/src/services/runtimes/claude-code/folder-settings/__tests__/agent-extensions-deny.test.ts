@@ -13,13 +13,9 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk';
 vi.mock('../../../../../lib/logger.js', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
-// Which chats carry a mark that holds (a network sign-in's), as `marksOf` would read them; the
-// real `marksHold` decides.
-const held = vi.hoisted(() => new Set<string>());
-vi.mock('../../../../core/turn-power/turn-levels.js', () => ({
-  marksOf: (sessionId: string) => (held.has(sessionId) ? { outsider: true } : {}),
-}));
 
+import { heldTestSession } from '../../../../../__tests__/setup/turn-rules-wiring.js';
+import { markRunningTurnOutsider } from '../../../../core/turn-power/turn-levels.js';
 import {
   applyOtherAgentsExtensionsDeny,
   otherAgentHomesOf,
@@ -143,7 +139,7 @@ describe('otherAgentHomesOf', () => {
 
 describe('ownExtensionsWritable', () => {
   it('leaves a turn with no ceiling its own mini apps', () => {
-    expect(ownExtensionsWritable({}, 'chat-1', '/x/own')).toBe('/x/own');
+    expect(ownExtensionsWritable(heldTestSession('chat-1'), 'chat-1', '/x/own')).toBe('/x/own');
   });
 
   it('leaves none to a turn that runs as no agent', () => {
@@ -175,12 +171,12 @@ describe('ownExtensionsWritable', () => {
   });
 
   it('denies its own mini apps to a marked turn with no ceiling (Security S1, #3280)', () => {
-    held.add('chat-marked');
-    try {
-      expect(ownExtensionsWritable({}, 'chat-marked', '/x/own')).toBeUndefined();
-      expect(ownExtensionsWritable({}, 'chat-1', '/x/own')).toBe('/x/own');
-    } finally {
-      held.clear();
-    }
+    const session = heldTestSession('chat-marked');
+    expect(ownExtensionsWritable(session, 'chat-marked', '/x/own')).toBe('/x/own');
+    // Read at each call, so a mark that lands while the turn runs is seen by the next one.
+    markRunningTurnOutsider('chat-marked');
+    expect(ownExtensionsWritable(session, 'chat-marked', '/x/own')).toBeUndefined();
+    // A turn that holds no rules object is held too: nobody can say it is unmarked.
+    expect(ownExtensionsWritable({}, 'chat-1', '/x/own')).toBeUndefined();
   });
 });

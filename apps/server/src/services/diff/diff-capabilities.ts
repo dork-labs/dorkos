@@ -72,7 +72,16 @@ const diffBaselineCapability = defineKitTool({
   surfaces: { http: { method: 'get', path: '/api/diff/baseline' } },
   run: async (_deps, input) => {
     const { validatedCwd, resolved } = await confined(input.cwd, input.path, 'baseline');
-    const result = await resolveTextBaseline(validatedCwd, resolved, input.sessionId, input.mode);
+    const result = await resolveTextBaseline(
+      validatedCwd,
+      resolved,
+      input.sessionId,
+      input.mode
+    ).catch((err: unknown) => {
+      // A path that runs through a file, as the path check's own refusals answer.
+      const refusal = unfollowableRefusal((err as NodeJS.ErrnoException | null)?.code);
+      throw refusal ? new KitToolError(refusal) : err;
+    });
     if (result.ok) return result.response;
     if (result.error === 'TOO_LARGE') {
       throw new KitToolError({

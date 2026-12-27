@@ -16,7 +16,7 @@ import {
   SettingRow,
 } from '@/layers/shared/ui';
 import { useTransport } from '@/layers/shared/model';
-import { configKeys } from '@/layers/entities/config';
+import { configKeys, installUpdateInfo } from '@/layers/entities/config';
 import { NetworkSection } from './network/NetworkSection';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace'] as const;
@@ -36,6 +36,7 @@ export function ServerTab() {
     queryFn: () => transport.getConfig(),
     staleTime: 30_000,
   });
+  const updateInfo = installUpdateInfo(config);
   return (
     <div className="space-y-3">
       {isError && !config ? (
@@ -74,15 +75,21 @@ export function ServerTab() {
                   <div className="-mx-1 rounded border border-amber-200 bg-amber-50 px-2 py-1.5 dark:border-amber-800 dark:bg-amber-950/30">
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-amber-800 dark:text-amber-200">
-                        Update available: v{config.latestVersion}
+                        {`${updateInfo.name} ${config.latestVersion} is available`}
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-300">
-                      Run{' '}
-                      <code className="text-3xs rounded bg-amber-100 px-1 py-0.5 font-mono dark:bg-amber-900/50">
-                        npm update -g dorkos
-                      </code>{' '}
-                      to update
+                      {updateInfo.command ? (
+                        <>
+                          Run{' '}
+                          <code className="text-3xs rounded bg-amber-100 px-1 py-0.5 font-mono dark:bg-amber-900/50">
+                            {updateInfo.command}
+                          </code>{' '}
+                          to update
+                        </>
+                      ) : (
+                        updateInfo.instruction
+                      )}
                     </p>
                   </div>
                 )}

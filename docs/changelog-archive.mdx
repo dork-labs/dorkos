@@ -1,11 +1,46 @@
 ---
 title: Changelog archive
-description: Older DorkOS releases (v0.1.0 – v0.154.0), aged out of the main changelog.
+description: Older DorkOS releases (v0.1.0 – v0.155.0), aged out of the main changelog.
 ---
 
 Older DorkOS releases, following [Semantic Versioning](https://semver.org/spec/v2.0.0.html). For recent releases see the [Changelog](/changelog).
 
 Backup names below describe those releases. Newer backups start with `dork-auto-` instead of `dork-`; both forms work with the restore steps. See [database snapshots](/docs/self-hosting/docker#database-snapshots) for both filename forms and how to restore them.
+
+## [0.155.0] - 2026-12-17
+
+### Added
+
+- A mini app that runs on its own can now wake the chat that asked it to watch something, through `ctx.wakes`. A person approves it first on the app's card ("Can wake chats that ask it to watch."), and each wake reaches the agent marked as words from outside the team. Watches survive a restart, and the same change never wakes a chat twice (DOR-3563).
+- DorkOS can tidy an agent's memory for it: combine notes that say the same thing, shorten long ones, and move detail to a notes file. Turn it on per agent on the agent's Memory page. **Dry run** shows what it would change first.
+- **Undo** on the Memory page puts back the last tidy. DorkOS keeps a copy of the memory files before every tidy, where the agent cannot change it.
+- A new note that does not fit in a full memory file goes to an `inbox` notes file instead of being refused.
+- A schedule that comes with a package can now ask to read from a connected app, such as listing your Linear issues. Its card shows which of your accounts and which exact action each read would use, and you approve them after confirming it's you. After that, its Never ask runs make those reads on their own, and nothing else. A read added in a later version of the package waits for your yes again, and a read approval ends when the schedule's other approvals do (DOR-4832).
+- The paperclip in the message box now offers Files, Photos or Camera. On a phone, Photos opens your photo library and Camera opens the camera app. On a computer, Camera opens a small window where you take one photo, and it is added to your message. The camera turns on only when you click Camera yourself, for one photo at a time, and never the microphone. Agents can't turn it on (DOR-4220).
+
+### Changed
+
+- A new version goes out only after QA has checked the exact build that ships (DOR-5689)
+- The two reads behind wiki links in Docs now go through the same door as DorkOS's other actions. Nothing changes for you: the addresses and the answers are the same, and while the Docs experiment is off both still answer "not found".
+- In the API document, `documents.getIndex` is now `documents.list_docs`, and the docs reads are listed under Documents instead of Docs. A generated client needs regenerating.
+- At 85% full, a save still goes through. If memory tidy is on for that agent and can run now, a tidy is queued and the agent is told so; if not, the agent is told to keep notes short or move detail to a notes file. Every turn now tells the agent how full its memory is.
+- An agent whose chats all start from another chat can now remove or shorten notes that were saved beside outside words. Other notes stay protected.
+- A note can no longer contain text shaped like a "noted in" line, a password or key, hidden characters, or an instruction aimed at an agent.
+- When one of an agent's other chats hands its room chat a message to post, the post no longer ends with a "Shared from another chat" line. People see the agent's words only. Agents still see which chat wrote it, and the agent that posted it gets that chat's link and how to pass a reply back to it (DOR-4065).
+
+### Fixed
+
+- Save a new chat before an agent’s heartbeat or a mini app’s first message starts.
+- With sign-in off, you no longer need to sign in to run a to-do again, change an agent's to-do, pick its folder, send a comment from a mini app, or find your browsers. At the computer DorkOS runs on, you can do everything the owner can. Agents and other devices still can't.
+- Usage data you choose to share now reaches our analytics with no IP address or location attached.
+- If you share usage data, a busy day of chatting no longer crowds out rarer actions like creating an agent or a room.
+- A schedule set to Never ask can now read from a connected app. Approve one exact read for the schedule, and its runs make that read on their own. Writes and deletes still need a person.
+- When a schedule can't list its connected accounts, it's now told why: something it read earlier in the run may carry words from outside your team.
+- The DorkOS Cloud privacy page now says a pass to open a shared page lasts 12 hours, not 30 minutes.
+
+### Security
+
+- If a Codex agent reads words from someone other than you partway through a reply, DorkOS stops that reply and its background commands. The next one starts with the folders you linked for development and your mini apps folder read-only. In such a chat, Codex's requests to run outside its sandbox are declined. Each of these shows in Activity.
 
 ## [0.154.0] - 2026-12-16
 

@@ -10,11 +10,9 @@
  *
  * @module features/dashboard-sidebar/ui/context/use-header-block-menu
  */
-import { createElement, useCallback } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
+import { createElement } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { OPERATOR_FALLBACK_DISPLAY_NAME, type TeamMember } from '@dorkos/shared/team-schemas';
-import { isNewer } from '@/layers/shared/lib';
 import { useProfileDeepLink, useSettingsDeepLink, useTransport } from '@/layers/shared/model';
 import { IdentityAvatar, type SidebarMenuNode } from '@/layers/shared/ui';
 import { teamMemberFace, useTeamRoster } from '@/layers/entities/team';
@@ -25,6 +23,7 @@ import {
   buildHeaderBlockVersionNodes,
   type HeaderBlockIdentityModel,
 } from '../header-block-menu';
+import { useCheckForUpdates } from './use-check-for-updates';
 
 /**
  * What this installation is called.
@@ -121,36 +120,18 @@ export function useIdentityModel(size: 'xs' | 'sm' = 'xs'): HeaderBlockIdentityM
 export function useHeaderBlockMenu(contextNodes: SidebarMenuNode[] = []): HeaderBlockMenu {
   const roster = useTeamRoster();
   const transport = useTransport();
-  const queryClient = useQueryClient();
   const identity = useIdentityModel();
+  const checkForUpdates = useCheckForUpdates();
 
   const self = roster.data?.members.find((member) => member.isSelf) ?? null;
 
   // The same cache entry the rest of the app reads, so asking here costs
   // nothing extra.
-  const { data: serverConfig, refetch } = useQuery({
+  const { data: serverConfig } = useQuery({
     queryKey: configKeys.current(),
     queryFn: () => transport.getConfig(),
     staleTime: CONFIG_STALE_TIME_MS,
   });
-
-  const handleCheckForUpdates = useCallback(async () => {
-    // The server recomputes `latestVersion` when it answers, so a refetch IS
-    // the check — there is no second endpoint to call and no spinner to invent.
-    await queryClient.invalidateQueries({ queryKey: configKeys.all });
-    const fresh = await refetch();
-    const current = fresh.data?.version;
-    const latest = fresh.data?.latestVersion ?? null;
-    if (current === undefined) {
-      toast.error('Couldn’t check for updates');
-      return;
-    }
-    if (latest !== null && isNewer(latest, current)) {
-      toast.success(`Version ${latest} is available`);
-      return;
-    }
-    toast.success('You’re up to date');
-  }, [queryClient, refetch]);
 
   return {
     teamName: teamNameFor(self?.displayName ?? null),
@@ -161,7 +142,7 @@ export function useHeaderBlockMenu(contextNodes: SidebarMenuNode[] = []): Header
       ...buildHeaderBlockVersionNodes({
         version: serverConfig?.version ?? null,
         isDevMode: serverConfig?.isDevMode ?? false,
-        onCheckForUpdates: () => void handleCheckForUpdates(),
+        onCheckForUpdates: () => void checkForUpdates(),
       }),
     ],
   };

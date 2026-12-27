@@ -79,6 +79,7 @@ beforeAll(async () => {
   server = await bootComposedServer();
   const dbPath = path.join(server.dorkHome, 'dork.db');
   await writeProgramKey(dbPath, 'made-up-own');
+  await writeProgramKey(dbPath, 'made-up-low', 'all');
   await writeProgramKey(dbPath, 'made-up-all');
   const db = createDb(dbPath);
   db.$client
@@ -145,6 +146,18 @@ describe('an agent’s setup', () => {
     for (const headers of [callers.all, beside, {}]) {
       expect((await send('GET', at, undefined, headers)).status).toBe(404);
     }
+  });
+
+  it('leaves a live agent its own rules beside a key at the lowest level', async () => {
+    const low = { authorization: 'Bearer made-up-low' };
+    const beside = { ...low, 'x-dorkos-agent': callers.agent!['x-dorkos-agent']! };
+    const at = `/api/agents/current?path=${encodeURIComponent(home)}`;
+    const memory = { memoryContent: 'made-up memory from an agent' };
+    expect((await send('PATCH', at, memory, low)).status).toBe(403);
+    expect((await send('PATCH', at, memory, beside)).status).toBe(200);
+    // Past the key's level, an app that is not installed is not found.
+    expect((await send('POST', '/api/ext/made-up-app/items', {}, low)).status).toBe(403);
+    expect((await send('POST', '/api/ext/made-up-app/items', {}, beside)).status).toBe(404);
   });
 
   it('holds a tool call with no token to what the local token opens, at this computer only', async () => {
