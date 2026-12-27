@@ -20,6 +20,7 @@ import {
   leavesNoAuditRow,
   UNRECORDED_CAPABILITY_IDS,
 } from '../../services/core/capabilities/context/unrecorded-call.js';
+import { KEY_WRITES } from '../../lib/program-reach/key-writes.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
 import { ActivityService } from '../../services/record/activity/activity-service.js';
 import { resetAuditTrail } from '../../services/record/audit/audit-trail.js';
@@ -31,8 +32,16 @@ import { roomAuthorInstall, type CallerKind } from './room-author-harness.js';
 
 /** The closed list, with the made-up id added as a reviewed edit would, and taken off after. */
 const listed = UNRECORDED_CAPABILITY_IDS as Set<string>;
-beforeAll(() => listed.add('probe.signal'));
-afterAll(() => listed.delete('probe.signal'));
+/** The key table, with an answer for the made-up id, so a key's call reaches the audit rule. */
+const keyWrites = KEY_WRITES as Record<string, (typeof KEY_WRITES)[string]>;
+beforeAll(() => {
+  listed.add('probe.signal');
+  keyWrites['probe.signal'] = 'own';
+});
+afterAll(() => {
+  listed.delete('probe.signal');
+  delete keyWrites['probe.signal'];
+});
 
 const Input = z.object({ id: z.string(), refuse: z.boolean().optional() });
 const run = (input: unknown) => {
