@@ -211,16 +211,16 @@ export interface SeatScope {
 const NO_SUCH_CHAT = { error: 'No chat with that id.', code: 'SESSION_NOT_FOUND' };
 
 /** What a person-only chat capability tells a seat-bound caller: where its owner widens it. */
-const PERSON_ONLY = { error: KEY_REACH_REFUSAL, code: 'PERSON_ONLY' };
+const PERSON_ONLY = { error: KEY_REACH_REFUSAL, code: 'person_only' };
 
 /** The same for a peer, whose reach nobody can widen (§8.7). */
-const PEER_PERSON_ONLY = { error: 'Only the person can open this.', code: 'PERSON_ONLY' };
+const PEER_PERSON_ONLY = { error: 'Only the person can open this.', code: 'person_only' };
 
 /** A capability call a seat-bound caller may not make, as the tool error it answers. */
 interface SeatRefusal {
   /** A sentence for the caller. */
   readonly error: string;
-  /** The chat doors' missing-chat code for a chat past its seats, `PERSON_ONLY` for the person's own. */
+  /** The chat doors' missing-chat code for a chat past its seats, `person_only` for the person's own. */
   readonly code: string;
 }
 

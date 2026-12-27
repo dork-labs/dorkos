@@ -2,6 +2,7 @@
 covers:
   - 'feat(sessions): an agent with no level of its own starts new chats at the lowest level (DOR-5325)'
   - 'fix(todos): a to-do with no level set starts at Ask first (DOR-5325)'
+  - "fix(auth): a key's refusal keeps its code (DOR-5325)"
 ---
 
 ### Changed

@@ -156,7 +156,7 @@ describe('doors that act on this computer, its agents or its mini apps', () => {
     'ext_made_up.add_item',
   ])('are the person’s only as a tool: %s', (id) => {
     install();
-    expect(scope().refusal(id, {})?.code).toBe('PERSON_ONLY');
+    expect(scope().refusal(id, {})?.code).toBe('person_only');
   });
 });
 
@@ -187,7 +187,7 @@ describe('what a key with own reach is told', () => {
     const { status, body } = await callWithBody('GET', '/api/search');
     expect(status).toBe(403);
     expect(body.detail).toBe(KEY_REACH_REFUSAL);
-    expect(toolRefusalProblem({ code: 'PERSON_ONLY', error: KEY_REACH_REFUSAL }).detail).toBe(
+    expect(toolRefusalProblem({ code: 'person_only', error: KEY_REACH_REFUSAL }).detail).toBe(
       KEY_REACH_REFUSAL
     );
   });
@@ -198,7 +198,7 @@ describe('what a peer is told', () => {
     install();
     expect(mcpSeatScopeOf({ peer: 'local-token' })!.refusal('audit.running_chats', {})).toEqual({
       error: 'Only the person can open this.',
-      code: 'PERSON_ONLY',
+      code: 'person_only',
     });
   });
 });
@@ -247,7 +247,7 @@ describe('a chat capability on every door', () => {
       registry.invoke('audit.transcript_read', { sessionId: OTHER_CHAT }, seat)
     ).rejects.toMatchObject({ payload: { code: 'NOT_FOUND' } });
     await expect(registry.invoke('audit.running_chats', {}, seat)).rejects.toMatchObject({
-      payload: { code: 'PERSON_ONLY', error: KEY_REACH_REFUSAL },
+      payload: { code: 'person_only', error: KEY_REACH_REFUSAL },
     });
     // Without a seat scope (the person, a key with all reach), nothing here holds it.
     await registry.invoke('audit.running_chats', {}, {});
@@ -259,7 +259,7 @@ describe('a chat capability on every door', () => {
     ran.length = 0;
     await expect(
       registry.invoke('rooms.read_history', {}, { seatScope: scope() })
-    ).rejects.toMatchObject({ payload: { code: 'PERSON_ONLY' } });
+    ).rejects.toMatchObject({ payload: { code: 'person_only' } });
     await registry.invoke('rooms.read_history', {}, {});
     await registry.invoke(
       'rooms.read_history',
