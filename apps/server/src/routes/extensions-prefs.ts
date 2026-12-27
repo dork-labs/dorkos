@@ -1,6 +1,6 @@
 /**
- * `GET|PUT /api/extensions/:id/prefs` — an app's screen data (DOR-3293,
- * Security item 7).
+ * `PUT /api/extensions/:id/prefs` — an app's screen data (DOR-3293,
+ * Security item 7). Reading it is `extensions.get_prefs` on the capability mount.
  *
  * What an app's screens save (`api.saveData` / `api.loadData` inside its
  * frame) lives in its own file, `prefs.json`, beside — never in — the
@@ -16,14 +16,14 @@ import path from 'path';
 import type { Hono } from 'hono';
 import { writeFileAtomic } from '@dorkos/shared/atomic-write';
 import type { ExtensionManager } from '../services/extensions/extension-manager.js';
-import { resolveExtensionDataDir } from '../services/extensions/extension-data-paths.js';
+import {
+  PREFS_FILENAME,
+  resolveExtensionDataDir,
+} from '../services/extensions/extension-data-paths.js';
 import { logger } from '../lib/logger.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import { refusedExtensionWrite } from './extension-write-binding.js';
-
-/** The file an app's screen data lives in, beside its server half's `data.json`. */
-const PREFS_FILENAME = 'prefs.json';
 
 /**
  * The most screen data one app may keep: 512 KB of JSON.
@@ -32,7 +32,7 @@ const PREFS_FILENAME = 'prefs.json';
  */
 export const PREFS_MAX_BYTES = 512 * 1024;
 
-/** What the prefs routes read from the extensions router. */
+/** What the prefs route reads from the extensions router. */
 export interface ExtensionPrefsDeps {
   manager: ExtensionManager;
   dorkHome: string;
@@ -41,7 +41,7 @@ export interface ExtensionPrefsDeps {
 }
 
 /**
- * Register the screen-data routes on the extensions router.
+ * Register the screen-data write on the extensions router.
  *
  * @param router - The `/api/extensions` router.
  * @param deps - The extension manager and where data folders live.
@@ -52,20 +52,7 @@ export function registerExtensionPrefsRoutes(router: Hono<ApiEnv>, deps: Extensi
     return dir === null ? null : path.join(dir, PREFS_FILENAME);
   };
 
-  router.get('/:id/prefs', async (c) => {
-    const id = c.req.param('id');
-    if (!deps.safeId.test(id))
-      return problem(c, 'invalid_request', {
-        detail: 'Use an extension id in lowercase, like my-extension.',
-      });
-    const file = prefsPath(id);
-    if (!file) return problem(c, 'not_found', { detail: `No app named ${id} is installed.` });
-    try {
-      return c.json(JSON.parse(await fs.readFile(file, 'utf-8')));
-    } catch {
-      return c.body(null, 204);
-    }
-  });
+  // GET /:id/prefs is `extensions.get_prefs` on the capability mount (DOR-4978).
 
   router.put('/:id/prefs', async (c) => {
     const id = c.req.param('id');

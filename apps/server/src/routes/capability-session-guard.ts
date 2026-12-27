@@ -50,9 +50,38 @@ export function sessionGuardAnswer(
     call.rest ? c.req.param(segment) : fieldOf(call.input, field),
     parsed.success ? fieldOf(parsed.data, field) : undefined,
   ];
-  const withheld = named.some((raw) => {
+  return withheldFrom(facts, named) ? sessionNotFound(c) : undefined;
+}
+
+/** Whether any of these names a chat this caller may not read. */
+function withheldFrom(facts: RequestFacts, named: readonly unknown[]): boolean {
+  return named.some((raw) => {
     const sessionId = parseSessionId(raw);
     return sessionId !== null && sessionWithheld(facts, sessionId);
   });
-  return withheld ? sessionNotFound(c) : undefined;
+}
+
+/**
+ * The guard's `404` for a held call as it commits, asked of whoever confirmed it. Its input was
+ * accepted before it was held, so the chat is the one the input names, on either door.
+ *
+ * @param c - The request that asked, whose answer this is.
+ * @param capability - The capability that was held.
+ * @param call - The held call.
+ * @param confirming - The confirming request's facts.
+ */
+export function heldSessionGuardAnswer(
+  c: Context<ApiEnv>,
+  capability: Pick<CapabilityDefinition, 'input' | 'surfaces'>,
+  call: { readonly input: unknown },
+  confirming: RequestFacts
+): Response | undefined {
+  const field = capability.surfaces.http?.sessionReadGuard;
+  if (field === undefined) return undefined;
+  const parsed = capability.input.safeParse(call.input);
+  const named = [
+    fieldOf(call.input, field),
+    parsed.success ? fieldOf(parsed.data, field) : undefined,
+  ];
+  return withheldFrom(confirming, named) ? sessionNotFound(c) : undefined;
 }

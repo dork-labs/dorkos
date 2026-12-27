@@ -5,19 +5,6 @@
  * `capability-conformance-samples.ts`, which spreads them in.
  */
 
-/** Relay's bus with nothing on it, for its message doors (DOR-4978). */
-export const conformanceRelayCore = {
-  listMessages: () => ({ messages: [] }),
-  getMessageDetail: () => null,
-  getDeliveryReceipt: () => null,
-  listEndpoints: () => [],
-  registerEndpoint: async (subject: string) =>
-    ({ subject, hash: subject, maildirPath: '/nonexistent', registeredAt: '' }) as never,
-  getDeadLetters: async () => [],
-  removeDeadLetter: async () => undefined,
-  getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
-};
-
 /**
  * The chat-connection switches the connection doors call (turn off, turn back on): every
  * call answers nothing, so each door reaches its own refusal or its no-op.
@@ -28,7 +15,28 @@ export const conformanceConnectionSwitches = {
   enable: async () => undefined,
   getAdapter: () => undefined,
   resolveAdapterName: (id: string) => id,
+  // Chat routes are still starting: testing one refuses with its own answer.
+  getBindingStore: () => undefined,
+  getBindingRouter: () => undefined,
 };
+
+/** An empty message bus: no mailbox but the ones added, no messages and no counts. */
+export const conformanceRelayBus = {
+  listMessages: () => ({ messages: [] }),
+  getMessageDetail: () => null,
+  getDeliveryReceipt: () => null,
+  listEndpoints: () => [],
+  registerEndpoint: async (subject: string) =>
+    ({ subject, hash: subject, maildirPath: '/nonexistent', registeredAt: '' }) as never,
+  unregisterEndpoint: async () => false,
+  readInbox: async () => ({ messages: [] }),
+  getDeadLetters: async () => [],
+  removeDeadLetter: async () => undefined,
+  getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
+};
+
+/** A chat no store holds. */
+const NO_CHAT = '00000000-0000-4000-8000-000000000000';
 
 /**
  * Each door's sample input. Below the mount, with no agent computer, account or room caller,
@@ -64,6 +72,19 @@ export function conformanceMountMoveSamples(
     'rooms.halt': { roomId },
     'rooms.halt_agent': { roomId, authorId: 'conformance-agent' },
     'rooms.promote_hold': { roomId, authorId: 'conformance-agent' },
+    'rooms.open': { kind: 'channel', title: 'Conformance', members: [], agentPaths: [] },
+    'rooms.change_settings': { roomId, title: 'Conformance' },
+    'rooms.seat_member': { roomId, authorId: 'conformance-agent' },
+    'rooms.set_member_response': {
+      roomId,
+      authorId: 'conformance-agent',
+      responseMode: 'silent',
+    },
+    'rooms.move_seat': { roomId, authorId: 'conformance-agent' },
+    'rooms.rename_author': { authorId: 'conformance-agent', handle: 'conformance' },
+    'rooms.post_message': { roomId, text: 'conformance' },
+    'rooms.reply_in_thread': { roomId, rootEntryId: 'a-conformance-entry', text: 'conformance' },
+    'rooms.toggle_reaction': { roomId, entryId: 'a-conformance-entry', emoji: '👍' },
     'relay.remove_dead_letters': { source: 'conformance', reason: 'no route' },
     // The room reads: HTTP only too, so below the mount each refuses, structured.
     'rooms.read_room': { roomId },
@@ -74,6 +95,47 @@ export function conformanceMountMoveSamples(
     'rooms.list_canvas': { roomId },
     'rooms.read_canvas_document': { roomId, documentId: 'a-conformance-document' },
     'rooms.read_canvas_diff': { roomId, documentId: 'a-conformance-document' },
+    // The person's marketplace writes: below the mount, with no bar's pass, each refuses.
+    'marketplace.add_source': {
+      name: 'conformance-source',
+      source: 'https://northwind.example.test/packages',
+    },
+    'marketplace.remove_source': { name: 'conformance-source' },
+    'marketplace.decide_held_back': {
+      name: 'conformance-package',
+      decision: 'refuse',
+      effects: {
+        hooks: [],
+        schedules: [],
+        mcpServers: [],
+        lspServers: [],
+        monitors: [],
+        executables: [],
+        skillTools: [],
+        skillCommands: [],
+      },
+      bindsTo: 'sha256:conformance',
+    },
+    'marketplace.keep_files': { name: 'conformance-package', keepKey: 'sha256:conformance' },
+    'marketplace.delete_dev_link': { name: 'conformance-package', scope: 'global' },
+    // Runtime setup and the page a sign-in ends on: below the mount, with no bar's pass, each
+    // refuses (DOR-4978).
+    'runtimes.list_doe_credits_models': { protocol: 'openai-responses' },
+    'runtimes.find_ollama': {},
+    'runtimes.list_ollama_models': {},
+    'runtimes.start_login': { runtime: 'codex' },
+    'runtimes.set_doe_inference': {
+      source: 'dorkos-credits',
+      protocol: 'openai-responses',
+      endpoint: 'https://inference.example.test/v1',
+      model: 'conformance-model',
+      contextWindow: 100_000,
+      maxOutputTokens: 4096,
+    },
+    'runtimes.check_account_usage': { id: 'conformance-account' },
+    'runtimes.dismiss_found_folder': { path: '/made-up/conformance-account' },
+    'sign-in-landings.get': { id: 'conformance-landing' },
+    'sign-in-landings.retry': { id: 'conformance-landing' },
     // Which Claude accounts work in which projects (DOR-4978).
     'runtimes.set_project_accounts': { project: '/made-up/conformance-project', allow: null },
     'runtimes.set_account_only_projects': { id: 'conformance-account', projects: null },
@@ -101,11 +163,39 @@ export function conformanceMountMoveSamples(
     'extensions.list_secrets': { id: 'conformance-ext' },
     'extensions.list_settings': { id: 'conformance-ext' },
     'extensions.list_decisions': { id: 'conformance-ext' },
+    'extensions.list_inbox_decisions': {},
     'extensions.get_project_settings': {
       id: 'conformance-ext',
       project: '/made-up/conformance-project',
     },
     'extensions.init_server': { id: 'conformance-ext' },
+    'extensions.get_data': { id: 'conformance-ext' },
+    'extensions.get_prefs': { id: 'conformance-ext' },
+    // A person's yes and their project settings: behind the person bar, refused before the handler.
+    'extensions.approve_run': {
+      id: 'conformance-ext',
+      path: '/x/conformance-ext',
+      version: '1.0.0',
+    },
+    'extensions.approve_set': {
+      plugin: 'conformance-plugin',
+      setHash: 'conformance-hash',
+      members: [
+        {
+          id: 'conformance-ext',
+          version: '1.0.0',
+          expectedDigest: 'conformance-digest',
+          permissions: { runtime: 'subprocess', net: [], run: [], agents: false },
+        },
+      ],
+    },
+    'extensions.set_project_settings': {
+      id: 'conformance-ext',
+      project: '/made-up/conformance-project',
+      value: null,
+    },
+    // Saving a chat folder: HTTP only, so below the mount it refuses, structured.
+    'sessions.save_location': { cwd: '/made-up/conformance-project' },
     'extensions.enable_extension': { id: 'conformance-ext' },
     'extensions.disable_extension': { id: 'conformance-ext' },
     'extensions.revoke_run_approval': { id: 'conformance-ext' },
@@ -135,8 +225,32 @@ export function conformanceMountMoveSamples(
       connectionId: 'conformance-connection',
       subscriptionId: 'conformance-subscription',
     },
+    // A program's own reads: behind the connector-program bar, refused before any service.
+    'connectors.list_accessible_connections': { agentId: 'conformance-agent' },
+    'connectors.list_accessible_operations': {
+      agentId: 'conformance-agent',
+      connectionId: 'conformance-connection',
+    },
+    'connectors.list_accessible_subscriptions': { agentId: 'conformance-agent' },
+    'connectors.list_agent_usage': { agentId: 'conformance-agent' },
+    'connectors.get_program_review': { reviewRequestId: 'conformance-review' },
     // A tool server's app: the id is not a chat's, so it refuses, structured.
     'sessions.read_app_resource': { id: 'conformance-not-a-chat-id' },
+    // A chat's canvas and its handoff: below the mount no caller is resolved, so each refuses.
+    'sessions.list_canvas': { sessionId: NO_CHAT },
+    'sessions.read_canvas_document': { sessionId: NO_CHAT, documentId: 'conformance-document' },
+    'sessions.open_canvas_document': {
+      sessionId: NO_CHAT,
+      content: { type: 'url', url: 'https://example.test/report' },
+    },
+    'sessions.update_canvas_document': { sessionId: NO_CHAT, documentId: 'conformance-document' },
+    'sessions.close_canvas_document': { sessionId: NO_CHAT, documentId: 'conformance-document' },
+    'sessions.set_canvas_editing': {
+      sessionId: NO_CHAT,
+      documentId: 'conformance-document',
+      editing: false,
+    },
+    'sessions.cancel_continue': { sessionId: NO_CHAT },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },
     // Sending to an agent and its run: no call here has a caller, so each refuses
@@ -164,5 +278,16 @@ export function conformanceMountMoveSamples(
     'marketplace.create_dev_link_preview': { path: '/made-up/conformance-folder', scope: 'global' },
     // Nothing is installed in the sandbox, so the check answers its own not-installed refusal.
     'marketplace.create_update_check': { name: 'nonexistent-conformance-pkg' },
+    // A person's instructions view and agent-file writes: behind their bar, so each refuses.
+    'instructions.view_agent': { agentId: 'conformance-agent' },
+    'harness.create_sync': { projectPath: '/conformance-no-such-project' },
+    'harness.move_skill': { projectPath: '/conformance-no-such-project', name: 'made-up' },
+    // One mailbox and one chat route (DOR-4978): none exists here.
+    'relay.read_mailbox': { subject: 'conformance.mailbox' },
+    'relay.remove_mailbox': { subject: 'conformance.mailbox' },
+    'relay.test_binding': { id: 'conformance-binding' },
+    // A canvas document's discussion and merging work: HTTP only, so below the mount each refuses.
+    'rooms.discuss_canvas_document': { roomId, documentId: 'a-conformance-document' },
+    'rooms.merge_work': { roomId, summary: 'conformance' },
   };
 }

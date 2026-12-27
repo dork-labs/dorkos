@@ -35,7 +35,7 @@ import {
 import type { CapabilityHttpError } from '../capabilities/declarations/refusal-sentences.js';
 
 /** Where a folder's sign-in stands, as every picker and the app read it. */
-const SigninIdentitySchema = z.object({
+export const SigninIdentitySchema = z.object({
   state: z.enum([
     'unreadable',
     'unconfirmed',

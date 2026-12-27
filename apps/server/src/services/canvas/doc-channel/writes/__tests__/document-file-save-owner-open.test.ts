@@ -18,7 +18,9 @@ import { canvasDocGroups } from '../../__tests__/doc-channel-http.js';
 import { capabilityGroup } from '../../../../../http/__tests__/capability-group.js';
 import { testFileDeps } from '../../../../../http/__tests__/file-deps.js';
 import { filesDomain } from '../../../../core/directory/file-capabilities.js';
-import { createSessionCanvasRoutes } from '../../../../../routes/session-canvas.js';
+import { setChatCanvasControl } from '../../../../core/runtime-doors/chat-canvas/chat-canvas-capabilities.js';
+import { chatWindowDomain } from '../../../../core/runtime-doors/chat-window-capabilities.js';
+import { chatCanvasControl } from '../../../../../routes/session-canvas.js';
 import { initBoundary } from '../../../../../lib/boundary.js';
 import { initConfigManager } from '../../../../core/config-manager.js';
 import { runtimeRegistry } from '../../../../core/runtime-registry.js';
@@ -63,9 +65,9 @@ async function setup(
       createdAt: new Date().toISOString(),
     })
     .run();
-  canvasRoutes.mount(
-    honoGroupListener({ path: '/api/sessions/:id/canvas', routes: createSessionCanvasRoutes() })
-  );
+  setChatCanvasControl(chatCanvasControl());
+  cleanup.push(async () => setChatCanvasControl(undefined));
+  canvasRoutes.mount(honoGroupListener(capabilityGroup(chatWindowDomain)));
   docs.mount(
     honoGroupListener(
       canvasDocGroups(() => h.http),

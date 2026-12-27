@@ -35,6 +35,8 @@ import { createSessionLocationsRoutes } from '../session-locations.js';
 import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
 import { createSessionRoutes, type SessionRouteDeps } from '../sessions.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { sessionLocationDomain } from '../../services/core/runtime-doors/session-locations/session-location-capability.js';
 import { chatReadRoutes } from './chat-read-routes.js';
 
 /** The temp folder every case's folders live in. */
@@ -88,6 +90,10 @@ export const harness = frontDoorStepUpHarness(() => {
     worktrees: () => null,
   });
   return [
+    // Saving a folder is `sessions.save_location` on the capability mount (DOR-4978).
+    capabilityGroup(sessionLocationDomain, {
+      sessionLocationDeps: { store: sessionLocationStore(db) },
+    }),
     {
       path: '/api/session-locations',
       routes: createSessionLocationsRoutes(sessionLocationStore(db), { mintChatId }),

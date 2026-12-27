@@ -11,11 +11,12 @@ export function createSignInLandingMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
     async getSignInLanding(id: string): Promise<SignInLanding> {
-      return api.call('signInLandings.get', { path: { id } });
+      return (await api.call('sign-in-landings.get', { path: { id } })) as SignInLanding;
     },
 
     async retrySignIn(id: string): Promise<SignInRetryResult> {
-      return api.call('signInLandings.createRetries', { path: { id } });
+      // Neither call ever waits for an approval, so the result is the success body.
+      return (await api.call('sign-in-landings.retry', { path: { id } })) as SignInRetryResult;
     },
   };
 }

@@ -17,6 +17,7 @@ import type { NarrowingRefusal } from '../access/access-narrowing.js';
 import type { ConnectorAgentAllowanceErrorCode } from '../access/agent-allowances.js';
 import type { ConnectorGrantExclusionErrorCode } from '../access/grant-exclusions.js';
 import type { ConnectorAgentRequestError } from '../agent-request-service.js';
+import type { ConnectorEventAccessError } from '../events/access-query-service.js';
 import type { ConnectorSubscriptionError } from '../events/subscription-store.js';
 import type { ConnectorAccessQueryError } from '../execution/access-query-service.js';
 import type { ConnectorManagementReviewErrorCode } from '../management-review-service.js';
@@ -39,10 +40,10 @@ export const CONNECTION_GONE: ConnectorProblem = {
 };
 
 /** An agent id this owner doesn't have. */
-export const AGENT_GONE: ConnectorProblem = { code: 'not_found', detail: 'That agent isn’t here.' };
+const AGENT_GONE: ConnectorProblem = { code: 'not_found', detail: 'That agent isn’t here.' };
 
 /** A page cursor that isn't one of ours. */
-export const BAD_CURSOR: ConnectorProblem = {
+const BAD_CURSOR: ConnectorProblem = {
   code: 'invalid_request',
   detail: 'That page link has expired. Start the list again.',
 };
@@ -109,6 +110,16 @@ export const ACCESS_QUERY_PROBLEM: Record<ConnectorAccessQueryError['code'], Con
     code: 'expired',
     detail: 'This agent’s access ended. Start a new turn, then try again.',
   },
+};
+
+/** A program's reads of an agent's notifications. */
+const EVENT_ACCESS_PROBLEM: Record<ConnectorEventAccessError['code'], ConnectorProblem> = {
+  credential_unavailable: {
+    code: 'unauthenticated',
+    detail: 'That API key isn’t valid anymore. Use another key.',
+  },
+  agent_not_owned: AGENT_GONE,
+  invalid_cursor: BAD_CURSOR,
 };
 
 /** Notifications from an app: choosing, setting up and removing them. */
@@ -374,6 +385,7 @@ const REFUSAL_FAMILIES = {
   RECONCILIATION: RECONCILIATION_PROBLEM,
   SIGN_IN: AUTHENTICATION_FLOW_PROBLEM,
   USAGE: ACCESS_QUERY_PROBLEM,
+  EVENT_ACCESS: EVENT_ACCESS_PROBLEM,
   APP_ACTIONS: APP_ACTIONS_PROBLEM,
   NARROWING: NARROWING_PROBLEM,
   CLOUD: MANAGED_CLOUD_PROBLEM,

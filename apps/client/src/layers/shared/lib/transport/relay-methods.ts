@@ -98,7 +98,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async unregisterRelayEndpoint(subject: string): Promise<{ success: boolean }> {
-      return await api.call('relay.deleteEndpoints', { path: { subject } });
+      return (await api.call('relay.remove_mailbox', { path: { subject } })) as {
+        success: boolean;
+      };
     },
 
     async readRelayInbox(
@@ -107,10 +109,10 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     ): Promise<{ messages: unknown[]; nextCursor?: string }> {
       // The document lists the four statuses the route takes; the caller's own type is a string.
       const status = opts?.status as 'pending' | 'delivered' | 'failed' | 'all' | undefined;
-      return await api.call('relay.listEndpointsInbox', {
+      return (await api.call('relay.read_mailbox', {
         path: { subject },
         query: { status, cursor: opts?.cursor, limit: opts?.limit },
-      });
+      })) as { messages: unknown[]; nextCursor?: string };
     },
 
     async getRelayMetrics(): Promise<unknown> {
@@ -317,7 +319,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async testBinding(bindingId: string): Promise<BindingTestResult> {
-      return await api.call('relay.createBindingsTests', { path: { id: bindingId } });
+      return (await api.call('relay.test_binding', {
+        path: { id: bindingId },
+      })) as BindingTestResult;
     },
 
     // A move always widens, so it goes straight to the widening door, which asks the owner.

@@ -24,17 +24,18 @@ import type {
   TurnPermissionBound,
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
+import { parseTeammates, storedLimitOf } from '@dorkos/shared/merged-holds';
 import { levelOfMode, mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../../lib/logger.js';
 import {
   chatKeys,
+  lastTurnHeld,
   noteBridgedSender,
   noteTurnHold,
   noteTurnLimit,
   setContinuationHoldDb,
   writeChatRow,
 } from '../continuation-hold.js';
-import { parseTeammates, storedLimitOf } from './merged-holds.js';
 
 let db: Db | undefined;
 
@@ -84,7 +85,8 @@ function startHeldTo(
  * Keep what one turn leaves on its chat's row. A turn a continuation's hold clamped read no new
  * words, so it leaves the hold and the bridged-sender record as the last real turn gave them
  * (DOR-3203, DOR-4593); its teammates are what it carried, so it writes those. Its limit is kept in
- * memory, for a read of its own midway.
+ * memory, for a read of its own midway. A marked one in a chat with no hold (a room moved the turn
+ * to a new chat) leaves its hold there.
  *
  * @param sessionId - The id the turn was sent under.
  * @param level - The level the turn runs at.
@@ -107,6 +109,8 @@ export function noteChatTurn(
       marked: level.outsider === true,
       bridged: opts?.turnStarter === 'telegram' || opts?.turnStarter === 'slack',
     });
+  } else if (level.outsider === true && !lastTurnHeld(sessionId)) {
+    noteTurnHold(sessionId, true);
   }
   noteChatTeammates(sessionId, level.teammate);
 }

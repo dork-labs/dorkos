@@ -8,12 +8,17 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { ParityWorld } from './posture.js';
 
 vi.stubEnv('DORKOS_SERVER_ROLE', 'agent-computer');
-const { decideSessionGate } = await import('../../../auth/session-gate.js');
+const { decideSessionGate: gate } = await import('../../../auth/session-gate.js');
+const { resolveAgentToken } = await import('../../../../../middleware/agent-identity.js');
 const identity = await import('../../../agent-identity/agent-identity-service.js');
 const { PARITY_AGENT, PARITY_CELLS, requestFactsOf } = await import('./caller-matrix.js');
 const { G8A_ANSWERS } = await import('./g8a-answers.js');
 const { memberG8a, todayG8a } = await import('./g8a-sites.js');
 const { closeParityWorld, enterPosture, openParityWorld } = await import('./posture.js');
+
+/** The real gate, handed who holds an agent token as the request chain hands it. */
+const decideSessionGate = (...[method, path, request, access]: Parameters<typeof gate>) =>
+  gate(method, path, request, access, resolveAgentToken);
 
 const LIVE = PARITY_CELLS.filter((cell) => ['agent-clean', 'agent-marked'].includes(cell.id));
 let world: ParityWorld;

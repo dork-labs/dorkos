@@ -14,6 +14,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { AgentIdentity } from '../../connections-lease/index.js';
 import { MOVED_REFUSED } from './agent-writes-census.fixtures.js';
 
 type Role = 'computer' | 'hub' | 'agent-computer';
@@ -22,15 +23,15 @@ vi.mock('../../../../lib/server-role.js', () => ({ currentServerRole: () => role
 vi.mock('../../../../lib/logger.js', () => ({
   logger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
-vi.mock('../../agent-identity/agent-identity-service.js', () => ({
-  getAgentIdentityService: () => ({
-    resolve: async (token: string) =>
-      token === 'agent-live' ? { agentPath: '/agents/a', displayName: 'A' } : undefined,
-  }),
-}));
 
 const { AGENT_COMPUTER_WRITES, agentComputerRouteRefusal } = await import('../agent-writes.js');
 const { decideAgentComputerGate } = await import('../agent-gate.js');
+
+/** Who holds a token, as the session gate hands it in. */
+const resolveToken = async (token: string): Promise<AgentIdentity | undefined> =>
+  token === 'agent-live'
+    ? { agentPath: '/agents/a', displayName: 'A', createdAt: '2026-01-01T00:00:00.000Z' }
+    : undefined;
 
 const BASELINE = fileURLToPath(
   new URL('../../../../http/__tests__/route-census.baseline.json', import.meta.url)
@@ -306,20 +307,20 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
     'a person’s decision on a session (approving, settings, continuing) or the window',
     [
       'ALL /api/sessions/:id/*',
-      'DELETE /api/sessions/:id/canvas/:documentId',
+      'DELETE /api/sessions/:sessionId/canvas/:documentId',
       'PATCH /api/sessions/:id',
-      'PATCH /api/sessions/:id/canvas/:documentId',
+      'PATCH /api/sessions/:sessionId/canvas/:documentId',
       // Answering, stopping a chat or a task, and reading its queue are a person's (DOR-4982, DOR-4978).
       'POST /api/sessions/:id/answers',
       'POST /api/sessions/:sessionId/interrupt',
       'DELETE /api/sessions/:sessionId/tasks/:taskId',
       'POST /api/sessions/:sessionId/background-stops',
-      'POST /api/sessions/:id/canvas',
-      'POST /api/sessions/:id/canvas/:documentId/editing',
+      'POST /api/sessions/:sessionId/canvas',
+      'POST /api/sessions/:sessionId/canvas/:documentId/editing',
       'POST /api/sessions/:id/command-intents/:intent',
       'POST /api/sessions/:id/continue',
       'POST /api/sessions/:sessionId/continue-on-runtime',
-      'DELETE /api/sessions/:id/continue',
+      'DELETE /api/sessions/:sessionId/continue',
       'POST /api/sessions/:id/devtools/action',
       'POST /api/sessions/:id/devtools/ingest',
       'POST /api/sessions/:id/devtools/recording',
@@ -623,20 +624,22 @@ describe('the write census', () => {
 describe('the gate, asked about every write route', () => {
   it.each(open)('lets an agent %s', async (route) => {
     for (const [method, path] of requestsFor(route)) {
-      const decision = await decideAgentComputerGate(method, path, AS_AGENT);
+      const decision = await decideAgentComputerGate(method, path, AS_AGENT, resolveToken);
       expect(decision.allowed, `${method} ${path}`).toBe(true);
     }
   });
 
   it.each(refused)('refuses an agent %s', async (route) => {
     for (const [method, path] of requestsFor(route)) {
-      const decision = await decideAgentComputerGate(method, path, AS_AGENT);
+      const decision = await decideAgentComputerGate(method, path, AS_AGENT, resolveToken);
       expect(decision.allowed, `${method} ${path}`).toBe(false);
     }
   });
 
   it('refuses with one code, never asking again', async () => {
-    expect(await decideAgentComputerGate('POST', '/api/relay/adapters', AS_AGENT)).toEqual({
+    expect(
+      await decideAgentComputerGate('POST', '/api/relay/adapters', AS_AGENT, resolveToken)
+    ).toEqual({
       allowed: false,
       refusal: {
         error: 'This is an agent computer. Only its hub makes this change.',

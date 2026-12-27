@@ -16,6 +16,12 @@ import type { ExtensionManager } from './extension-manager.js';
 /** Filename of the legacy whole-blob JSON store, inside the per-extension data dir. */
 const BLOB_FILENAME = 'data.json';
 
+/**
+ * Filename of the data a mini app's screens save, beside its server half's `data.json`, so the
+ * frame can never read or overwrite what the server half keeps (DOR-3293).
+ */
+export const PREFS_FILENAME = 'prefs.json';
+
 /** Filename of the per-extension SQLite database, inside the per-extension data dir. */
 const DB_FILENAME = 'store.db';
 

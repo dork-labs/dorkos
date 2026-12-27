@@ -208,6 +208,14 @@ export const PERSON_ONLY_AGENT_HINTS = [
   'Agents stop another chat with chat_stop.',
 ] as const;
 
+/**
+ * What a key with `own` reach is told by the reach gate and the capability doors
+ * when only the person may use one: where its owner widens it (spec `send-to-an-agent` §8.7, DOR-5325).
+ */
+export const KEY_REACH_REFUSAL =
+  'This key reaches only its own chats. Its owner can set What it may read to All chats in ' +
+  'DorkOS: Settings → Login & security → Programs.';
+
 /** One of {@link PERSON_ONLY_AGENT_HINTS}. */
 export type PersonOnlyAgentHint = (typeof PERSON_ONLY_AGENT_HINTS)[number];
 
@@ -322,6 +330,7 @@ export interface HttpSurface extends HttpAnswerSurface {
    *   person's authority: the handler reads only the bar's own pass, `context.personBar`.
    * - `chat-turn` (never with an audience): the handler reads `context.chatTurn`.
    * - `program` (never with an audience): the handler reads `context.caller`, a program.
+   * - `connector-program` (never with an audience): the handler reads `context.connectorProgram`.
    * - `account-owner`, `front-door` (`audience: 'person'`): `accountOwnerCopy`, `frontDoorSubject`.
    * - `person-at-this-computer` (with `audience: 'person'`): a person here or on an encrypted
    *   connection (`personAtThisComputerCopy`).

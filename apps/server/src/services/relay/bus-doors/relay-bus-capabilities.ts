@@ -32,8 +32,8 @@
  *
  * Removing a group of dead letters is `relay.remove_dead_letters`, behind the
  * account-owner bar (`relay-dead-letter-removal.ts`). A delivery receipt answers
- * whose it is (`relay-delivery-status.ts`). Sending a message and the mailbox paths
- * that take a whole address stay by hand (`routes/relay.ts`).
+ * whose it is (`relay-delivery-status.ts`). One mailbox by its whole address, and testing a
+ * chat route, are in `relay-address-doors.ts`. Sending a message stays by hand (`routes/relay.ts`).
  *
  * @module services/relay/bus-doors/relay-bus-capabilities
  */
@@ -56,6 +56,7 @@ import {
 import { logger } from '../../../lib/logger.js';
 import { claimChatDomain } from '../claim-feed/claim-chat.js';
 import { getDeliveryStatusCapability } from './relay-delivery-status.js';
+import { RELAY_ADDRESS_DOORS } from './relay-address-doors.js';
 import { listExchanges } from './relay-exchanges.js';
 import { removeDeadLettersCapability } from './relay-dead-letter-removal.js';
 import { relayConnectionDoorsDomain } from './relay-connection-doors.js';
@@ -345,6 +346,7 @@ const relayBusDomain: CapabilityDomain = {
     removeDeadLettersCapability,
     getBusMetricsCapability,
     getDeliveryMetricsCapability,
+    ...RELAY_ADDRESS_DOORS,
   ],
 };
 

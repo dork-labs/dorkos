@@ -48,7 +48,6 @@ const LADDER_DOORS: Readonly<Record<string, readonly string[]>> = {
   'routes/room-events-socket.ts': ['room-route'],
   'routes/room-route.ts': ['room-route'],
   'routes/search.ts': ['search'],
-  'routes/session-canvas.ts': ['session-canvas'],
   'routes/session-continue.ts': ['session-continue'],
   'startup/steps/connector-events-approvals.ts': ['doc-channel'],
   'startup/steps/late-routes.ts': ['profile'],

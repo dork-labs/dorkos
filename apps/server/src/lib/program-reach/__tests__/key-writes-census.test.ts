@@ -53,6 +53,20 @@ describe('a key', () => {
     expect(codeFor(keyUser('full'), 'invented.change_it')).toBe('person_only');
   });
 
+  it.each([
+    'todos.add',
+    'todos.update',
+    'todos.run_again',
+    'todo_promises.add',
+    'todo_promises.update',
+  ])('is refused an agent’s own to-do tool at any level, before a card: %s', (id) => {
+    expect(codeFor(keyUser('full'), id)).toBe('person_only');
+    expect(codeFor(keyUser('no-level'), id)).toBe('person_only');
+    expect(keyWritesOf({ user: keyUser('no-level') })?.asks({ id, tier: 'act', input: {} })).toBe(
+      false
+    );
+  });
+
   it('is Read only when its level cannot be read or it has no record id', () => {
     expect(codeFor(keyUser('unreadable'), 'operator.update_agent')).toBe('key_read_only');
     expect(codeFor({ credential: 'api-key' }, 'operator.update_agent')).toBe('key_read_only');

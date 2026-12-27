@@ -9,9 +9,13 @@
  *
  * @module services/core/capabilities/context/caller-facts
  */
-import type { PersonRefusal } from '../../../../lib/http/person-bar.js';
+import type { MeshCore } from '@dorkos/mesh';
+import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import type { Problem } from '@dorkos/shared/problem';
+
+import type { FirstSendBarWord, PersonRefusal } from '../../../../lib/http/person-bar.js';
 import type { LiveConnectionKind } from '../../auth/sessions/live-holds.js';
-import type { SessionLauncher } from '../../../session/launch/launch-caller.js';
+import type { LaunchPlaceRefusal, SessionLauncher } from '../../../session/launch/launch-caller.js';
 
 /** Ask the app for the person's session, when that is all the caller is missing. */
 interface PersonSessionFact {
@@ -58,6 +62,88 @@ interface CredentialLifetimeFact {
   readonly closeWith: (close: () => void, kind: LiveConnectionKind) => () => void;
 }
 
+/** What a launch carries from its caller: who chose the place, and the limits its turn runs under. */
+interface CallerLaunch {
+  readonly launcher: SessionLauncher;
+  readonly permissionCeiling?: TurnPermissionCeiling;
+  readonly carriedMarks?: { outsider: true };
+}
+
+/**
+ * What limits a turn this caller starts, each worked out on the real request by the function the
+ * hand routes call, when it is asked. A handler that starts a turn reads it here, so it never
+ * learns why: no header, key or network address is among the answers.
+ */
+interface TurnLaunchFact {
+  /**
+   * What a message into a chat hands the launch service (`httpLaunchOf`).
+   *
+   * @param sessionId - The chat, to tell whether it is a Direct chat's own.
+   */
+  readonly launchOf: (sessionId?: string) => CallerLaunch;
+  /** Why this caller may not change a waiting message, or `null` (`limitedTurnQueueRefusal`). */
+  readonly queueRefusal: () => string | null;
+  /**
+   * Why this caller may not touch this chat, or `null` (`chatPlaceRefusal`). A refusal is recorded.
+   *
+   * @param meshCore - Mesh, which lists the registered homes.
+   * @param sessionId - The chat.
+   * @param action - What a refusal is recorded as.
+   */
+  readonly placeRefusal: (
+    meshCore: Pick<MeshCore, 'listWithPaths'> | undefined,
+    sessionId: string,
+    action?: string
+  ) => Promise<LaunchPlaceRefusal | null>;
+  /** The bound a person's turn in one session carries (`personTurnBound`). */
+  readonly personTurnBound: (directChat: boolean) => 'runtime-default' | undefined;
+  /**
+   * The bound a room post's turn starts at (`roomPostBound`).
+   *
+   * @param roomKind - The room's kind, or `undefined` when it can't be read.
+   * @param callerKind - Who is posting: an agent or a person.
+   */
+  readonly roomPostBound: (
+    roomKind: string | undefined,
+    callerKind: string
+  ) => 'runtime-default' | undefined;
+  /** Whether the person themselves starts it (`isPersonTurn`). */
+  readonly byPerson: () => boolean;
+}
+
+/** Which installed commands a chat may run for this caller, as the send route asks it. */
+interface CommandScopeFact {
+  /** Whether the caller clears the agent bar. Only `true` gets a folder. */
+  readonly clearsAgentBar: boolean;
+  /** The first-Send bar on a chat folder. */
+  readonly firstSendBar: () => FirstSendBarWord;
+  /** The owner key their saved folders and chats are kept under. */
+  readonly ownerKey: () => string;
+}
+
+/** Record what an accepted message says about its sender, without ever naming the sign-in. */
+interface MessageSenderFact {
+  /**
+   * Note that a person wrote here, and tie the message to the sign-in that sent it, so signing
+   * that device out takes it back (`recordAccepted`).
+   *
+   * @param message - The answer, the chat and the window it came from.
+   * @param withdraw - Takes back a waiting run by its id, when it went through the turn port.
+   */
+  readonly accepted: (
+    message: {
+      readonly accepted: {
+        readonly canonicalId?: string;
+        readonly outcome: { readonly messageId: string };
+      };
+      readonly sessionId: string;
+      readonly clientId: string;
+      readonly runId?: string;
+    },
+    withdraw?: (runId: string) => boolean
+  ) => void;
+}
+
 /** The declared answers about one call's caller. See `HTTP_CALLER_FACTS` for each. */
 export interface HttpCallerFacts {
   /** The app window's id exactly as sent, unchecked: which window, never who. */
@@ -98,4 +184,22 @@ export interface HttpCallerFacts {
   readonly signInLifetime?: SignInLifetimeFact;
   /** End what this call opened when the sign-in or the API key that opened it ends. */
   readonly credentialLifetime?: CredentialLifetimeFact;
+  /**
+   * Whether the request came over an encrypted connection, read off its socket: never who sent it.
+   * Renaming an agent from the network asks for it (`no-plain-agent-rename`).
+   */
+  readonly connectionEncrypted?: boolean;
+  /** What limits a turn this caller starts, and where it may start one. */
+  readonly turnLaunch?: TurnLaunchFact;
+  /** Which installed commands a chat may run for this caller (`commandScopeCallerOf`). */
+  readonly commandScope?: CommandScopeFact;
+  /** Who asks for a new workspace, with the name its card shows (`workspaceCallerOf`). */
+  readonly workspaceCaller?: { readonly trusted: boolean; readonly requestedBy?: string };
+  /** The DorkOS model setup's refusal of this caller, for a chat on a model account. */
+  readonly modelSettings?: {
+    /** The bar's own problem, or `null` when the owner is asking at the front door. */
+    readonly refusal: () => Problem | null;
+  };
+  /** Record a message this caller sent, once it was accepted. */
+  readonly messageSender?: MessageSenderFact;
 }

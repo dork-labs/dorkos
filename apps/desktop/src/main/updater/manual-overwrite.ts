@@ -1,9 +1,10 @@
-import { app, dialog } from 'electron';
+import { app } from 'electron';
 import type { BrowserWindow, MessageBoxOptions } from 'electron';
 import { updaterLog } from './log';
 import { installedBundleVersion, resetAppBundleCache } from './app-bundle';
 import { purgeStaleStagedUpdates } from './cache';
 import { prepareUpdateRestart } from '../auto-updater';
+import { showMessageBox } from '../message-box';
 import { clearUpdateIntent, isNewerVersion } from '../updater-intent';
 
 /**
@@ -67,11 +68,7 @@ async function offerRestart(
     defaultId: RESTART_BUTTON,
     cancelId: 1,
   };
-  const win = getWindow();
-  const { response } =
-    win && !win.isDestroyed()
-      ? await dialog.showMessageBox(win, options)
-      : await dialog.showMessageBox(options);
+  const { response } = await showMessageBox(getWindow(), options);
   return response === RESTART_BUTTON;
 }
 

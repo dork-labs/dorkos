@@ -577,8 +577,8 @@ const callerTurnFields = {
   task: TaskTurnSchema.optional(),
   /**
    * The ceiling is a continuation's hold (`MessageOpts.continuationHold`): DorkOS
-   * carried on a chat whose latest turn was held, so this turn is held in power
-   * only (T7, an approval's verdict and a finished sign-in).
+   * carried on a chat whose latest turn was held (T7, an approval's verdict and a
+   * finished sign-in). It holds power only; any mark comes in `carriedMarks`.
    */
   continuationHold: z.literal(true).optional(),
   /** DorkOS started the turn on its own to carry the chat on (`MessageOpts.continues`). */

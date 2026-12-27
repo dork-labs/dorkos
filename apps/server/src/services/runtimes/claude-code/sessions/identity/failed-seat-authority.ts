@@ -1,8 +1,8 @@
 /** Claude-specific live authority readers, keeping recovery out of generic runtime contracts. */
 import { resolve } from 'node:path';
 import type { SessionSettingsPort } from '@dorkos/shared/agent-runtime';
+import type { FailedSeatRecord } from '@dorkos/shared/turn-start-carries';
 import type { RequiredLaunchOwner } from '../../messaging/launch/required-launch.js';
-import type { FailedSeatRecord } from '../../../../rooms/reseat/failed-seat-ledger.js';
 import type { AgentSession } from '../../agent-types.js';
 import { accountIdForRoot } from '../../claude-config-dir.js';
 import { isCreditsClaudeRoot } from '../../credits-root.js';

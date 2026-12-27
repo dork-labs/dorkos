@@ -78,9 +78,23 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // settings moved onto the mount (DOR-4978).
 // 231 -> 215: the Agent browser's page and handoff controls, its refused new profile and its two removals moved onto the mount, behind the local-browser bar (DOR-4978).
 // 215 -> 213: previewing a dev link and checking one package for an update moved onto the mount (DOR-4978).
-// 213 -> 207: opening a terminal, a delivery's status, claiming a waiting chat, a document's page
+// 213 -> 205: unlinking the DorkOS account, the instructions views, the approvals waiting, the sign-in
+// checks, turning on the own tunnel, and a project's two agent-file writes (DOR-4978).
+// 205 -> 200: adding and removing a package source, deciding a held-back package, keeping leftover files and unlinking a dev link (DOR-4978).
+// 200 -> 195: one mailbox's inbox and removal, testing a chat route, a canvas document's discussion
+// and merging a room's work (DOR-4978).
+// 195 -> 186: the runtime setup screens' reads and writes, a vendor sign-in and the page a sign-in ends on (DOR-4978).
+// 215 -> 209: a mini app's saved data, a person's yes to its code, the open mini app decisions in the
+// Inbox and saving a chat folder moved onto the capability mount (DOR-4978).
+// 186 -> 179: a mini app's settings for one project moved onto the capability mount (DOR-4978).
+// 179 -> 173: a program's reads of the connected apps by its API key, and the app catalog, moved onto the mount (DOR-4978).
+// 173 -> 164: opening and changing a room, its members and handles, and talking in one moved onto the mount (DOR-4978).
+// 164 -> 149: 15 routes a capability can't express stay hand routes, allowlisted (DOR-4978).
+// 149 -> 148: the settings read moved onto the capability mount (DOR-4978).
+// 148 -> 141: a chat's canvas and cancelling its handoff moved onto the mount (DOR-4978).
+// 141 -> 135: opening a terminal, a delivery's status, claiming a waiting chat, a document's page
 // events and save recovery, and choosing a connection's updates (DOR-4978).
-const PENDING_CEILING = 207;
+const PENDING_CEILING = 135;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

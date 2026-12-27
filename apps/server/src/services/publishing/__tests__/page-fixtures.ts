@@ -29,6 +29,7 @@ import {
 } from '../../core/capabilities/permission-enforcement.js';
 import { composeRegistry, type CapabilityRegistry } from '../../core/capabilities/registry.js';
 import {
+  CapabilityGateRefusal,
   initCapabilityTierGate,
   resetCapabilityTierGate,
 } from '../../core/capabilities/tier-enforcement.js';
@@ -307,6 +308,8 @@ export class PageHarness {
     } catch (error) {
       if (error instanceof CapabilityToolError)
         return { ok: false, payload: error.payload as Fields };
+      if (error instanceof CapabilityGateRefusal)
+        return { ok: false, payload: error.decision.payload as unknown as Fields };
       throw error;
     }
   }

@@ -32,6 +32,8 @@ export interface RelayBusDeps {
     | 'getDeliveryReceipt'
     | 'listEndpoints'
     | 'registerEndpoint'
+    | 'unregisterEndpoint'
+    | 'readInbox'
     | 'getDeadLetters'
     | 'removeDeadLetter'
     | 'getMetrics'
@@ -52,7 +54,13 @@ export interface RelayConnectionDoorDeps {
   /** The chat-connection manager the hand routes held. */
   readonly adapterManager: Pick<
     AdapterManager,
-    'reload' | 'disable' | 'enable' | 'getAdapter' | 'resolveAdapterName'
+    | 'reload'
+    | 'disable'
+    | 'enable'
+    | 'getAdapter'
+    | 'resolveAdapterName'
+    | 'getBindingStore'
+    | 'getBindingRouter'
   >;
   /** Delivery traces, when this server keeps them. */
   readonly traceStore?: RelayTraces;

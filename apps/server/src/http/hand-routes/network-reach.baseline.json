@@ -1,5 +1,5 @@
 {
-  "$comment": "Each pending hand route's network reach, pinned before it moves onto the capability mount (DOR-4978, ADR 261125-114705 decision 3), signed by Security (t2d). reach: list (the central network list refuses it before routing), refused (the mount refuses it not_from_network), observe (a read), handler-rules (the mount lets the network through and the handler keeps its rules). rules: the network rules a handler-rules handler keeps ('none', or each of no-raise, no-yes, no-standing-yes, turn-limit, no-reason-on-held-deny, own-sign-out-only, owner-lowers); every rule needs a proof on the REST path and on /invoke once the route moves, and a no-yes row also a deny-runs proof that a no from the network still runs (network-reach-proofs.ts). bar: the caller bar it keeps (only these routes may take handler-rules behind one). movesWith: the ticket a route waits for. Rows are written once and never changed; one leaves only when its route is deleted. The one change Security signed: POST /api/connectors/connections/:connectionId/pause, list to handler-rules with owner-lowers (DOR-4977, t2d 12-04). Checked by apps/server/src/http/__tests__/network-reach-census.test.ts.",
+  "$comment": "Each pending hand route's network reach, pinned before it moves onto the capability mount (DOR-4978, ADR 261125-114705 decision 3), signed by Security (t2d). reach: list (the central network list refuses it before routing), refused (the mount refuses it not_from_network), observe (a read), handler-rules (the mount lets the network through and the handler keeps its rules). rules: the network rules a handler-rules handler keeps ('none', or each of no-raise, no-yes, no-standing-yes, turn-limit, no-reason-on-held-deny, own-sign-out-only, owner-lowers, no-plain-agent-rename); every rule needs a proof on the REST path and on /invoke once the route moves, and a no-yes row also a deny-runs proof that a no from the network still runs (network-reach-proofs.ts). bar: the caller bar it keeps (only these routes may take handler-rules behind one). movesWith: the ticket a route waits for. Rows are written once and never changed; one leaves only when its route is deleted. The one change Security signed: POST /api/connectors/connections/:connectionId/pause, list to handler-rules with owner-lowers (DOR-4977, t2d 12-04). Checked by apps/server/src/http/__tests__/network-reach-census.test.ts.",
   "routes": {
     "POST /api/approvals/:id/ask-again": {
       "reach": "handler-rules",
@@ -703,6 +703,60 @@
       "bar": "room-caller",
       "reason": "A person's own room control: the room routes' own caller (http.roomCaller) decides, room first, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it."
     },
+    "POST /api/rooms": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it. The only turns it starts are the introductions, which the room holds to the runtime's default."
+    },
+    "PATCH /api/rooms/:id": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it. Only the owner changes a room."
+    },
+    "POST /api/rooms/:id/members": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it. Only the owner adds a member, and the only turn it starts is the introduction, which the room holds to the runtime's default."
+    },
+    "PATCH /api/rooms/:id/members/:authorId": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it. Only the owner changes when a member answers."
+    },
+    "POST /api/rooms/:id/members/:authorId/reseat": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it. Only a person moves a seat here."
+    },
+    "PATCH /api/rooms/authors/:authorId/handle": {
+      "reach": "handler-rules",
+      "rules": ["no-plain-agent-rename"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it. Only a person changes a handle, and an agent's only over an encrypted connection."
+    },
+    "POST /api/rooms/:id/entries": {
+      "reach": "handler-rules",
+      "rules": ["turn-limit"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it. The turns a post starts run under roomPostBound, as the hand route's did."
+    },
+    "POST /api/rooms/:id/threads": {
+      "reach": "handler-rules",
+      "rules": ["turn-limit"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it. The turns a reply starts run under roomPostBound, as the hand route's did."
+    },
+    "POST /api/rooms/:id/entries/:entryId/reactions": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it. A reaction starts no turn."
+    },
     "POST /api/rooms/:id/halt": {
       "reach": "handler-rules",
       "rules": ["none"],
@@ -730,6 +784,12 @@
       "rules": ["none"],
       "bar": "account-owner",
       "reason": "Removing a group of Relay's dead letters: now behind the account-owner bar (the hand route asked nobody), with no network check, so the owner signed in on another device may still clear them."
+    },
+    "POST /api/rooms/:id/canvas/:documentId/thread": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "Chat level: opening a canvas document's discussion in a room the caller is in. The room routes' own caller (http.roomCaller) decides, room first, so a non-member gets the hand route's 404 before anything else; it posts one line that addresses nobody and starts no turn."
     }
   }
 }

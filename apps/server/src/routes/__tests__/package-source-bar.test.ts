@@ -1,7 +1,8 @@
 /**
  * The `package-source` bar (`http.callerBar: 'package-source'`): for every kind of caller, a
  * capability declaring it answers on its REST path and on `/invoke` with the status, code and
- * sentence of `/api/marketplace/sources`, asked side by side, and lets the same callers past. The
+ * sentence the hand route `/api/marketplace/sources` gave (its check, kept in
+ * `retired-marketplace-bars.ts`), asked side by side, and lets the same callers past. The
  * order is pinned by callers that fail more than one step: each hears the first step's answer.
  */
 import { describe, expect, it, vi } from 'vitest';
@@ -13,7 +14,6 @@ import {
   frontDoorPassed,
 } from '../../services/core/capabilities/context/owner-authority.js';
 import { assertNarrowDeclarations } from '../../services/core/capabilities/declarations/narrow-declarations.js';
-import { createMarketplaceRoutes } from '../marketplace.js';
 import {
   barParityHarness,
   barredCapability,
@@ -22,11 +22,12 @@ import {
   type Caller,
   type HandRoute,
 } from './bar-parity-harness.js';
+import { retiredMarketplaceBars } from './retired-marketplace-bars.js';
 
 const at = {
   at: '/api/marketplace',
   url: '/sources',
-  routes: () => createMarketplaceRoutes({ dorkHome: '/nowhere', heldBackCards: {} } as never),
+  routes: retiredMarketplaceBars,
 } as const;
 
 const NOT_HERE = 'Change where packages come from on the computer DorkOS runs on.';

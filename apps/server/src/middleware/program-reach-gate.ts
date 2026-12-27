@@ -16,6 +16,7 @@
  */
 import type { MiddlewareHandler } from 'hono';
 import { problem, readJsonBody } from '@dorkos/http-kit';
+import { KEY_REACH_REFUSAL } from '@dorkos/shared/capabilities';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import {
@@ -23,24 +24,16 @@ import {
   chatIdOf,
   doorMatches,
   NEW_CHAT_DOOR,
+  opensNamedChat,
   type ChatDoor,
 } from '../lib/program-reach/chat-doors.js';
 import { holdsSeat, seatScopeOf } from '../lib/program-reach/program-reach.js';
-
-/** What a key with `own` reach is told at a person-only door. */
-const PERSON_ONLY_DETAIL = 'Only the person can open this. This key reaches its own chats only.';
-
-/** Whether this request opens a new chat by a name the caller chose. */
-function opensNamedChat(method: string, path: string, body: unknown): boolean {
-  if (!doorMatches(NEW_CHAT_DOOR, method, path)) return false;
-  return (body as { create?: unknown } | undefined)?.create === true;
-}
 
 /** The refusal a person-only door gives a seat-bound caller. */
 function personOnly(c: Parameters<MiddlewareHandler<ApiEnv>>[0], door: ChatDoor): Response {
   return door.asMissingChat
     ? problem(c, 'session_not_found', { detail: 'No chat with that id.' })
-    : problem(c, 'person_only', { detail: PERSON_ONLY_DETAIL });
+    : problem(c, 'person_only', { detail: KEY_REACH_REFUSAL });
 }
 
 /** The gate, as chain middleware. */
@@ -52,7 +45,9 @@ export const programReachGate: MiddlewareHandler<ApiEnv> = async (c, next) => {
   if (!door) return next();
   const scope = seatScopeOf(honoRequestFacts(c));
   if (!scope) return next();
-  if (opensNamedChat(method, path, readJsonBody(c))) return personOnly(c, NEW_CHAT_DOOR);
+  if (doorMatches(NEW_CHAT_DOOR, method, path) && opensNamedChat(readJsonBody(c))) {
+    return personOnly(c, NEW_CHAT_DOOR);
+  }
   if (door.answer === 'person') return personOnly(c, door);
   const chatId = chatIdOf(path);
   // The list names no chat: it filters itself to the caller's seats.

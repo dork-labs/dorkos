@@ -21,7 +21,7 @@ import { memoryDomain } from '../../../memory/memory-capabilities.js';
 import { noteChosenTurn, resetChosenTurns } from '../full-autonomy.js';
 import { noteRoomTurnWords } from '../outside-words.js';
 import { anotherAgentTurnRefusal } from '../../../connectors/access/turn-gate.js';
-import { liveOutsideTurnCheck } from '../../../session/local-browser/outside-turn.js';
+import { liveOutsideTurnCheck } from '../../../../startup/steps/permissions/local-browser-outside-turn.js';
 import { resetMemoryProvider } from '../../../memory/index.js';
 import {
   clearTestHomes,

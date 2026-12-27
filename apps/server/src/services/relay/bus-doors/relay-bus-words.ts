@@ -1,8 +1,7 @@
 /**
  * The fixed sentences Relay's message and connection doors refuse with, and the
- * refusal table the capability mount answers them from (DOR-4978): the hand
- * routes' (`routes/relay.ts`, `routes/relay-adapters.ts`) codes and sentences,
- * kept. The setup reads' table (`../setup-reads/relay-setup-words.ts`) spreads
+ * refusal table the capability mount answers them from (DOR-4978): the codes and
+ * sentences their hand routes had, kept. The setup reads' table (`../setup-reads/relay-setup-words.ts`) spreads
  * this one in, so the mount's own table needs no line for it.
  *
  * Imports nothing but types and the connection writes' own table, so the mount's refusal table
@@ -28,6 +27,12 @@ const RELAY_BUS_SENTENCES = {
   receiptsUnavailable: 'Delivery status isn’t available right now. Try again soon.',
   exchangesFailed: 'Couldn’t list message exchanges. Try again.',
   reservedAddress: 'DorkOS manages that address. Use one outside its own prefixes.',
+  noMailbox: 'That address has no mailbox.',
+  mailboxReadFailed: 'Couldn’t read that inbox. Try again.',
+  /** The `/api` chain's own sentence for an unexpected error, as the hand route answered. */
+  mailboxRemoveBroke: 'DorkOS hit an error. It’s in the server log.',
+  chatRoutePaused: 'This chat route is paused. Resume it to run a test.',
+  chatRouteTestFailed: 'Couldn’t test that chat route. Try again.',
   registerFailed: 'Couldn’t register that address. Check it, then try again.',
   reloadFailed: 'Couldn’t reload connections. Try again.',
   noConnection: 'That connection doesn’t exist.',
@@ -76,6 +81,11 @@ export const RELAY_BUS_TOOL_REFUSALS: Readonly<Record<string, RelayBusRefusal>> 
     extensions: reservedPrefixes,
   },
   RELAY_REGISTER_FAILED: { code: 'invalid_request', detail: S.registerFailed },
+  RELAY_MAILBOX_NOT_FOUND: { code: 'not_found', detail: S.noMailbox },
+  RELAY_MAILBOX_READ_FAILED: { code: 'internal_error', detail: S.mailboxReadFailed },
+  RELAY_MAILBOX_REMOVE_BROKE: { code: 'internal_error', detail: S.mailboxRemoveBroke },
+  RELAY_CHAT_ROUTE_PAUSED: { code: 'chat_route_paused', detail: S.chatRoutePaused },
+  RELAY_CHAT_ROUTE_TEST_FAILED: { code: 'internal_error', detail: S.chatRouteTestFailed },
   RELAY_RELOAD_FAILED: { code: 'internal_error', detail: S.reloadFailed },
   RELAY_TURN_OFF_NOT_FOUND: { code: 'not_found', detail: S.noConnection },
   RELAY_TURN_OFF_FAILED: { code: 'internal_error', detail: S.turnOffFailed },

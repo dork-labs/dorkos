@@ -1,8 +1,9 @@
 /**
  * The deps of the A1 train's route-backed doors (DOR-4978), built for
  * {@link module:startup/steps/capabilities} from the route deps the hand routes
- * held, each only where its hand routes were mounted: the terminals, a
- * project's agent-file status, the installed Shapes, the claim feed (Relay on
+ * held, each only where its hand routes were mounted: the terminals,
+ * saving a chat folder, a project's agent files, the instructions views, the
+ * approvals waiting, the installed Shapes, the claim feed (Relay on
  * and the claim feed's store up), Relay's message and connection doors, the person's profile writes, the push
  * devices and their key, where a chat that ran out of usage could continue, and
  * the Activity rows a removed chat connection and a chat route change leave.
@@ -14,6 +15,9 @@ import { claimFeedDepsFrom } from '../../../services/relay/claim-feed/claim-feed
 import { relayBusDepsFrom } from '../../../services/relay/bus-doors/relay-bus-deps.js';
 import { relayLabelSources } from './relay-label-sources.js';
 import { harnessStatusReader } from '../../../services/harness/status-read.js';
+import { agentFileWrites } from '../../../services/harness/agent-files/agent-file-writes.js';
+import { createComputerAsks } from '../../../services/core/approvals/computer-asks/index.js';
+import { personInstructionsViews } from '../../../services/runtimes/context-preview/person-views.js';
 import { mcpConfigReader } from './mcp-config-reader.js';
 import { shapeListDepsFrom } from '../../../services/shapes/shape-list-capability.js';
 import type { HonoApiDeps } from '../../../http/hono-api.js';
@@ -30,18 +34,33 @@ import type {
   ChatRouteChangeRecorder,
 } from '../../../services/relay/chat-routes/chat-route-writes.js';
 import type { ActivityService } from '../../../services/record/activity/activity-service.js';
+import { projectsOfFolders } from '../../../services/projects/project-registry.js';
 import { recordAudit } from '../../../services/record/audit/audit-trail.js';
 import {
   ContinueError,
+  cancelAutoContinue,
   continueOptions,
 } from '../../../services/session/fleet/continue-service.js';
 import type { TerminalDoorDeps } from '../../../services/core/runtime-doors/terminal/terminal-capabilities.js';
 import { TerminalLimitError, type TerminalManager } from '../../../services/terminal/index.js';
-import type { ContinueOptionsDeps } from '../../../services/core/runtime-doors/continue-options-capability.js';
+import type {
+  CancelContinueRefusal,
+  ContinueOptionsDeps,
+} from '../../../services/core/runtime-doors/continue-options-capability.js';
+
+/** Every way the continue service refuses to cancel a handoff. */
+const CANCEL_REFUSALS: ReadonlySet<string> = new Set<CancelContinueRefusal>([
+  'NO_LIMIT',
+  'NOT_HANDING_OFF',
+  'ALREADY_MOVED',
+  'MOVING',
+  'FLOW_UNREACHABLE',
+]);
 
 /**
  * Where a chat that ran out of usage could continue, read through the continue
  * service: `no-limit` for a chat that never ran out, its only refusal there.
+ * Cancelling its pending handoff runs there too, each refusal by its code.
  *
  * @internal Exported for testing.
  */
@@ -51,6 +70,16 @@ export const continueOptionsDeps: ContinueOptionsDeps = {
       return await continueOptions(sessionId);
     } catch (err) {
       if (err instanceof ContinueError && err.code === 'NO_LIMIT') return 'no-limit';
+      throw err;
+    }
+  },
+  cancel: async (sessionId) => {
+    try {
+      return { plan: await cancelAutoContinue(sessionId) };
+    } catch (err) {
+      if (err instanceof ContinueError && CANCEL_REFUSALS.has(err.code)) {
+        return err.code as CancelContinueRefusal;
+      }
       throw err;
     }
   },
@@ -211,11 +240,18 @@ export function routeDoorDeps(
     | 'profile'
     | 'push'
     | 'docChannel'
+    | 'agentInstructions'
+    | 'approvals'
+    | 'sessionLocations'
   >
 ): Pick<
   CapabilityDeps,
   | 'terminalDoorDeps'
+  | 'sessionLocationDeps'
   | 'harnessStatusDeps'
+  | 'harnessWriteDeps'
+  | 'instructionsViewDeps'
+  | 'pendingApprovalDeps'
   | 'mcpConfigDeps'
   | 'shapeListDeps'
   | 'claimFeedDeps'
@@ -240,9 +276,26 @@ export function routeDoorDeps(
     mcpConfigDeps: mcpConfigReader,
     // Opening and closing a terminal, wherever one runs.
     ...(deps.terminal && { terminalDoorDeps: terminalDoors(deps.terminal) }),
-    // `harness.status` reads where the harness routes are mounted.
+    // Saving a folder to start chats in, where the saved folders' routes are mounted.
+    ...(deps.sessionLocations && { sessionLocationDeps: { store: deps.sessionLocations } }),
+    // A project's agent files: the status, Sync now, and moving a skill (DOR-4978).
     ...(deps.harness && {
       harnessStatusDeps: { read: harnessStatusReader({ dorkHome: deps.harness.dorkHome }) },
+      harnessWriteDeps: agentFileWrites({
+        dorkHome: deps.harness.dorkHome,
+        ...(deps.harness.approvals && { asks: createComputerAsks(deps.harness.approvals) }),
+      }),
+    }),
+    // What every agent is told, and what one agent will be told, for a person (DOR-4978).
+    ...(deps.agentInstructions && {
+      instructionsViewDeps: personInstructionsViews(deps.agentInstructions),
+    }),
+    // The approvals waiting on a person (DOR-4978).
+    ...(deps.approvals && {
+      pendingApprovalDeps: {
+        approvals: deps.approvals.service,
+        resolveProjects: projectsOfFolders,
+      },
     }),
     // The installed Shapes, where the marketplace mounted the Shape routes.
     ...(deps.shapes && { shapeListDeps: shapeListDepsFrom(deps.shapes) }),

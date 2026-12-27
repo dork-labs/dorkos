@@ -9,8 +9,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../marketplace.js';
 import { marketplaceReadsDomain } from '../../services/marketplace/doors/marketplace-read-capabilities.js';
+import { marketplaceDoorsDomain } from '../../services/marketplace/doors/marketplace-door-capabilities.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import type { MarketplaceMcpDeps } from '../../services/marketplace-mcp/marketplace-mcp-tools.js';
 import { MarketplaceSourceManager } from '../../services/marketplace/sources/marketplace-source-manager.js';
@@ -24,23 +24,16 @@ describe('package source confirmation', () => {
   const sourceManager = new MarketplaceSourceManager(dorkHome);
   const add = vi.spyOn(sourceManager, 'add');
   const cache = new MarketplaceCache(dorkHome);
+  const marketplaceDeps = {
+    dorkHome,
+    sourceManager,
+    cache,
+    fetcher: { fetchMarketplaceJson: vi.fn(async () => ({ name: 'northwind', plugins: [] })) },
+    updateFlow: { clearMemos: vi.fn() },
+  } as unknown as MarketplaceMcpDeps;
   const owner = frontDoorStepUpHarness(() => [
-    // The source list is served by the capability mount (DOR-4978).
-    capabilityGroup(marketplaceReadsDomain, {
-      marketplaceDeps: { dorkHome, sourceManager, cache } as unknown as MarketplaceMcpDeps,
-    }),
-    {
-      path: '/api/marketplace',
-      routes: createMarketplaceRoutes({
-        dorkHome,
-        sourceManager,
-        cache,
-        fetcher: { fetchMarketplaceJson: vi.fn(async () => ({ name: 'northwind', plugins: [] })) },
-        updateFlow: { clearMemos: vi.fn() },
-        capabilityRegistry: () => undefined,
-        onPluginsChanged: vi.fn(),
-      } as unknown as MarketplaceRouteDeps),
-    },
+    capabilityGroup(marketplaceReadsDomain, { marketplaceDeps }),
+    capabilityGroup(marketplaceDoorsDomain, { marketplaceDeps }),
   ]);
   afterAll(() => rmSync(dorkHome, { recursive: true, force: true }));
   beforeEach(() => {

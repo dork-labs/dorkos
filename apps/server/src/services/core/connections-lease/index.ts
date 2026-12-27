@@ -14,6 +14,7 @@ export type {
   AgentIdentity,
   ConnectorOwnerAuthority,
   ConnectorRuntime,
+  LoopbackCaller,
   ServerPrincipalClaims,
   ServerPrincipalProof,
 } from './principal-types.js';

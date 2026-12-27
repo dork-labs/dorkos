@@ -158,6 +158,11 @@ run 1.2.3 "$P" 9876543210
 check 'a backstop cut: no dispatcher, inputs none' "- Dispatcher: none (backstop, cut run [504]($U/504))
 - Inputs: none (backstop)" "$(tail2)"
 scenario
+cut 514 workflow_dispatch 'github-actions[bot]' '' '' false
+run 1.2.3 "$P" 9876543210
+check "a cut release-wake.yml resumed is a backstop, not a hand cut" "- Dispatcher: none (backstop, cut run [514]($U/514))
+- Inputs: none (backstop)" "$(tail2)"
+scenario
 cut 505 schedule someone '' '' false
 cut 506 workflow_dispatch carol 1.2.3 '' false
 run 1.2.3 "$P" 9876543210

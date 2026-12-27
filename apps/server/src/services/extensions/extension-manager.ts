@@ -1051,7 +1051,7 @@ export class ExtensionManager {
    * Refuses when the copy on disk is not the one the person was shown: an
    * answer to an out-of-date row must not silence something they never saw.
    * Only the caller-facing route may call this, after the same person bar that
-   * guards approving (`routes/extensions-approval.ts`).
+   * guards approving (`http-capabilities/extension-approve-capabilities.ts`).
    *
    * @param id - Extension id.
    * @param expected - The path and version the person's row showed.

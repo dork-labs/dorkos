@@ -73,9 +73,10 @@ import { logUnknownFailure, throwUnknownFailure } from '../unknown-failure.js';
 
 /** What the owner's connection doors read: the services the hand routes hold. */
 export interface ConnectionOwnerDeps extends ConnectionManagementDeps {
-  /** The owner's reads of accounts. */
+  /** The app catalog, and the owner's reads of accounts. */
   readonly query: Pick<
     ConnectorOperatorQueryService,
+    | 'catalog'
     | 'disconnectImpact'
     | 'listConnections'
     | 'getConnection'

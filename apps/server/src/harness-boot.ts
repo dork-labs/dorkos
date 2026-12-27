@@ -45,7 +45,7 @@ import { getOrCreateInstanceId } from './lib/instance-id.js';
 import { configDoorDeps } from './routes/config.js';
 import { initAgentIdentityService } from './services/core/agent-identity/index.js';
 import { wireProcessTokenPort } from './startup/steps/work-graph.js';
-import { requireSpaceTurns } from './services/core/runtime-seam/space-turn-port.js';
+import { requireSpaceTurns } from '@dorkos/shared/space-turn-port';
 import { wireSpaceTurns } from './startup/runtimes/space-turn-wiring.js';
 import { wireTurnRules } from './startup/runtimes/turn-rules-wiring.js';
 import { composeDorkOsCapabilityRegistry } from './services/core/self-description/dorkos-registry.js';

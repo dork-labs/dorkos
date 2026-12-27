@@ -121,7 +121,9 @@ const DOC_METRICS_PERSON_ONLY = problemBody('person_only', {
 });
 // A new key reaches its own chats only (spec `send-to-an-agent` §8.7): the program reach gate's refusal.
 const KEY_REACH = problemBody('person_only', {
-  detail: 'Only the person can open this. This key reaches its own chats only.',
+  detail:
+    'This key reaches only its own chats. Its owner can set What it may read to All chats in ' +
+    'DorkOS: Settings → Login & security → Programs.',
 });
 const DOC_NOT_FOUND = problemBody('not_found', { detail: 'The document is not available.' });
 const DOC_EVENT_TOO_LARGE = problemBody('request_too_large', {

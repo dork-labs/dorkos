@@ -45,9 +45,18 @@ const ROOM = 'room-with-a-guest';
 const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   // Held: the agent's words, or a file it shows, land where a guest or a bridge reads them.
   'rooms.post': { held: 'by-input', sample: { roomId: ROOM, text: 'Hello.' } },
+  'rooms.post_message': { held: 'by-input', sample: { roomId: ROOM, text: 'Hello.' } },
+  'rooms.reply_in_thread': {
+    held: 'by-input',
+    sample: { roomId: ROOM, rootEntryId: 'entry-1', text: 'Hello.' },
+  },
   'rooms.merge': { held: 'by-input', sample: { roomId: ROOM, summary: 'Add the plan' } },
   'rooms.update': { held: 'by-input', sample: { roomId: ROOM, topic: 'Launch week' } },
   'rooms.create': { held: 'by-input', sample: { kind: 'channel', members: ['@taylor'] } },
+  'rooms.open': {
+    held: 'by-input',
+    sample: { kind: 'channel', title: 'launch', members: ['author-taylor'], agentPaths: [] },
+  },
   'rooms.add_members': { held: 'by-input', sample: { roomId: ROOM, members: ['@taylor'] } },
   'ui.control': {
     held: 'by-input',
@@ -82,6 +91,16 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.halt': { out: 'a person’s route; the room gets a line DorkOS writes' },
   'rooms.halt_agent': { out: 'a person’s route; the room gets a line DorkOS writes' },
   'rooms.promote_hold': { out: 'a person’s route; reorders a wait, carries no words' },
+  'rooms.discuss_canvas_document': { out: 'the room gets a line DorkOS writes' },
+  'rooms.merge_work': {
+    out: 'the app’s merge path, which has never asked; an agent’s own merge is `rooms.merge`, held above',
+  },
+  'rooms.change_settings': { out: 'the owner’s route; an agent is refused' },
+  'rooms.seat_member': { out: 'the owner’s route; an agent is refused' },
+  'rooms.set_member_response': { out: 'the owner’s route; an agent is refused' },
+  'rooms.move_seat': { out: 'a person’s route; an agent is refused' },
+  'rooms.rename_author': { out: 'a person’s route; an agent is refused' },
+  'rooms.toggle_reaction': { out: 'one emoji, no words' },
   'rooms.update_canvas_diff': { out: 'a person’s route; writes their reviewed file, no room line' },
   // A person's writes to a room's files: an agent is refused each before anything is written.
   'rooms.save_file': { out: 'a person’s route; an agent is refused' },
@@ -95,6 +114,9 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'operator.sidebar_add_to_group': { out: 'the person’s own sidebar; nobody else sees it' },
   'operator.sidebar_remove_from_group': { out: 'the person’s own sidebar; nobody else sees it' },
   'todos.add_as_person': { out: 'a person’s route; no agent can call it' },
+  'sessions.open_canvas_document': {
+    out: 'a person’s route, on their own chat’s canvas; an agent is refused',
+  },
   'ui.configure_doc_channel': {
     out: 'says which turn a page’s events start (`room:self` is the agent’s own seat); posts nothing, and a person allows the route',
   },

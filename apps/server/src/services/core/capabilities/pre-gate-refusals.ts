@@ -19,7 +19,8 @@
  */
 import type { CapabilityTier } from '@dorkos/shared/capabilities';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
-import type { TierDeniedPayload } from './tier-enforcement.js';
+import type { TierDeniedPayload } from '@dorkos/shared/tools-port';
+import type { CapabilityInvocationContext } from './context/invocation-context.js';
 
 /** What a pre-gate check knows about the call, all of it from the surface, never the arguments. */
 export interface PreGateCaller {
@@ -151,4 +152,24 @@ export function preGateRefusal(
     approvable: false,
     message,
   };
+}
+
+/**
+ * {@link preGateRefusal} for a call through the capability registry, its caller read from what the
+ * surface passed.
+ *
+ * @param action - The action about to be gated.
+ * @param input - Its arguments.
+ * @param context - The call's context, as the surface passed it.
+ */
+export function preGateRefusalOf(
+  action: Parameters<typeof preGateRefusal>[0],
+  input: unknown,
+  context: CapabilityInvocationContext
+): TierDeniedPayload | null {
+  return preGateRefusal(action, input, {
+    ...(context.sessionId ? { sessionId: context.sessionId } : {}),
+    ...(context.cwd ? { cwd: context.cwd } : {}),
+    ...(context.identity ? { agentPath: context.identity.agentPath } : {}),
+  });
 }

@@ -16,16 +16,22 @@ import { subscribeRuntimeTurns } from '../../../session/runtime-turns/runtime-tu
 import { getOrCreateProjector } from '../../../session/session-state-projector.js';
 import { ceilingForCarryOn } from '../carry-on-ceiling.js';
 import { setChatTurnRecordDb } from '../chat-row/chat-turn-record.js';
-import { mergedHolds, storedLimitOf } from '../chat-row/merged-holds.js';
-import { chatHeldStrangerWords } from '../continuation-hold.js';
+import { mergedHolds, storedLimitOf } from '@dorkos/shared/merged-holds';
+import { chatHeldStrangerWords, noteTurnHold, writeMovedChatHold } from '../continuation-hold.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
 import { lastTurnLevelOf, markRunningTurnOutsider, marksOf } from '../turn-levels.js';
 import { TEAMMATE_LIMIT, ranUnder, ranWith } from './teammate-turn.fixture.js';
 
 const FULL = { asks: 'never', reach: 'everything' };
 const EDITS: TurnPermissionCeiling = { asks: 'when-risky', reach: 'edit' };
-const HELD = { permissionCeiling: 'runtime-default', continuationHold: true, continues: true };
-const MARKED = { carriedMarks: { outsider: true }, continues: true };
+const HOLD: MessageOpts = {
+  permissionCeiling: 'runtime-default',
+  continuationHold: true,
+  continues: true,
+};
+const MARKED: MessageOpts = { carriedMarks: { outsider: true }, continues: true };
+/** A hold an earlier process left: it carries the mark, which only that process still knew. */
+const HELD: MessageOpts = { ...HOLD, ...MARKED };
 
 let db: Db;
 let counter = 0;
@@ -150,14 +156,49 @@ describe('a turn that is still held', () => {
     ['a stranger started, beside another limit', ['runtime-default', { ...FULL } as never]],
     ['nobody vouched for', []],
   ])('one %s, through two restarts', async (_name, ceiling) => {
-    // Purpose: it keeps asking, and stays marked.
+    // Purpose: it keeps asking, and stays marked. A limit beside the hold is kept too.
     const chat = fresh();
     await ranUnder(chat, ceiling);
+    const kept = Array.isArray(ceiling) && ceiling.length > 0 ? { permissionCeiling: ceiling } : {};
     for (const _ of [1, 2]) {
       restart();
-      expect(await carriedOn(chat)).toEqual(HELD);
+      expect(await carriedOn(chat)).toEqual({ ...HELD, ...kept });
       expect(lastTurnLevelOf(chat)).toMatchObject({ asks: 'always', outsider: true });
     }
+  });
+
+  it('one that any wake picks up, the second in the same process too', async () => {
+    // Purpose: every wake after a restart keeps the hold and the mark.
+    const chat = fresh();
+    await ranUnder(chat, 'runtime-default');
+    restart();
+    for (const _ of [1, 2]) {
+      await ranWith(chat, ceilingForCarryOn(chat));
+      expect(lastTurnLevelOf(chat)).toMatchObject({ asks: 'always', outsider: true });
+    }
+  });
+
+  it('one that another held turn followed, or a move to a new chat, until a turn is free', async () => {
+    // Purpose: fails if this process forgets that an earlier one left the hold once it writes its own.
+    const chat = fresh();
+    const moved = fresh();
+    await ranUnder(chat, 'runtime-default');
+    restart();
+    await ranUnder(chat, 'runtime-default');
+    expect(ceilingForCarryOn(chat)).toEqual(HELD);
+    db.transaction((tx) => writeMovedChatHold(tx, chat, moved, true));
+    expect(ceilingForCarryOn(moved)).toEqual(HELD);
+    noteTurnHold(chat, false); // what the owner's own clean message leaves
+    await ranUnder(chat, 'runtime-default');
+    expect(ceilingForCarryOn(chat)).toEqual(HOLD);
+  });
+
+  it('one a room moved to a new chat, which had no hold of its own', async () => {
+    // Purpose: fails if the new chat forgets, after another restart, what the turn carried into it.
+    const chat = fresh();
+    await ranWith(chat, HELD);
+    restart();
+    expect(ceilingForCarryOn(chat)).toEqual(HELD);
   });
 
   it('one that followed a turn with no limit', async () => {
@@ -178,7 +219,7 @@ describe('a turn that is still held', () => {
     db.$client.exec('ALTER TABLE session_metadata RENAME TO gone');
     await ranUnder(chat, 'runtime-default');
     db.$client.exec('ALTER TABLE gone RENAME TO session_metadata');
-    expect(ceilingForCarryOn(chat)).toMatchObject(HELD);
+    expect(ceilingForCarryOn(chat)).toEqual(HOLD);
   });
 
   it('one whose hold was saved only on a retry, after a restart too', async () => {
@@ -216,16 +257,25 @@ describe('a turn that is still held', () => {
   );
 
   it('one in a chat a Telegram or Slack binding started, which stays its owner’s own', async () => {
-    // Purpose: fails if carrying on after one inbox read makes a linked chat a stranger's for good.
+    // Purpose: fails if carrying on after one inbox read makes a linked chat a stranger's for good,
+    // or drops the limit its own turn had.
     const chat = fresh();
-    await ranUnder(chat);
+    await ranUnder(chat, EDITS);
     db.update(sessionMetadata)
       .set({ launchOrigin: 'relay-binding' })
       .where(eq(sessionMetadata.sessionId, chat))
       .run();
     markRunningTurnOutsider(chat);
     restart();
-    expect(await carriedOn(chat)).toEqual(HELD);
+    const both = { ...HELD, permissionCeiling: ['runtime-default', EDITS] };
+    expect(await carriedOn(chat)).toEqual(both);
+    markRunningTurnOutsider(chat); // the carried-on turn reads too
+    expect(ceilingForCarryOn(chat)).toEqual(both);
+    expect(chatHeldStrangerWords(chat)).toBe(false);
+    // Nor when the cut turn's own limit was saved with its start.
+    restart();
+    await ranWith(chat, { permissionCeiling: EDITS, ...MARKED });
+    expect(lastTurnLevelOf(chat)).toMatchObject({ asks: 'always', outsider: true });
     expect(chatHeldStrangerWords(chat)).toBe(false);
   });
 });

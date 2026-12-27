@@ -66,6 +66,15 @@ export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
  *   about who answered, and an open gate asks nobody.
  * - `signInLifetime`: end something this call opened when the sign-in that opened it ends.
  * - `credentialLifetime`: the same, for a sign-in or an API key, whichever opened it.
+ * - `connectionEncrypted`: whether the request came over an encrypted connection, so nobody on the
+ *   same network can copy what it carries. It says nothing about who sent it.
+ * - `turnLaunch`: what limits a turn this caller starts, worked out by the server, and where it may
+ *   start one: each an answer, never the request.
+ * - `commandScope`: which installed commands a chat may run for this caller: the agent bar's answer,
+ *   the first-Send bar's, and the owner key, each asked when it is called.
+ * - `workspaceCaller`: who asks for a new workspace: trusted or not, and an agent's name.
+ * - `modelSettings`: the DorkOS model setup's own refusal of this caller, if any.
+ * - `messageSender`: record an accepted message, so signing out what sent it takes it back.
  */
 export const HTTP_CALLER_FACTS = [
   'clientIdAsSent',
@@ -81,6 +90,12 @@ export const HTTP_CALLER_FACTS = [
   'signInAsked',
   'signInLifetime',
   'credentialLifetime',
+  'connectionEncrypted',
+  'turnLaunch',
+  'commandScope',
+  'workspaceCaller',
+  'modelSettings',
+  'messageSender',
 ] as const;
 
 /** One of {@link HTTP_CALLER_FACTS}. */

@@ -7,7 +7,7 @@
  * missed-turn report, the terminal's open and close, and the claim feed's Ignore
  * and claim. One route
  * per area: the Inbox, push devices, crash reports, the port check, the chats
- * train's report, the terminal and the claim feed (the Claude sign-in list's
+ * train's report, the terminal, the claim feed and the sign-in page (the Claude sign-in list's
  * row is in `account-signin.test.ts`).
  *
  * @vitest-environment node
@@ -23,6 +23,7 @@ import { initConfigManager } from '../../services/core/config-manager.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
+import { pendingApprovalsDomain } from '../../services/core/approvals/doors/approval-pending-capability.js';
 import { notificationReadDomain } from '../../services/notifications/reads/notification-read-capabilities.js';
 import { pushDoorDomain } from '../../services/notifications/doors/push-door-capabilities.js';
 import { clientErrorDomain } from '../../services/telemetry/reporters/client-error-capability.js';
@@ -37,6 +38,9 @@ import { harnessStatusDomain } from '../../services/core/runtime-doors/harness-s
 import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
 import { shapeListDomain } from '../../services/shapes/shape-list-capability.js';
 import { claimChatDomain } from '../../services/relay/claim-feed/claim-chat.js';
+import { createSignInLandingDomain } from '../../services/core/sign-in-landing/sign-in-landing-capabilities.js';
+import { sessionLocationDomain } from '../../services/core/runtime-doors/session-locations/session-location-capability.js';
+import { extensionDecisionListDomain } from '../../services/extensions/http-capabilities/extension-decision-list-capability.js';
 import { claimFeedDomain } from '../../services/relay/claim-feed/claim-feed-capabilities.js';
 
 const REVOKED: AgentIdentity = {
@@ -73,7 +77,16 @@ const server = listeningServer(
       }),
       capabilityGroup(chatWindowDomain),
       capabilityGroup(terminalDomain, { terminalDoorDeps: { create: ran, destroy: ran } }),
-      // Two reads the hand routes answered whoever asked (DOR-4978): they still do.
+      capabilityGroup(sessionLocationDomain, {
+        sessionLocationDeps: { store: { findByCwd: ran, countFor: ran, save: ran } },
+      }),
+      // Reads the hand routes answered whoever asked (DOR-4978): they still do.
+      capabilityGroup(pendingApprovalsDomain, {
+        pendingApprovalDeps: {
+          approvals: { pendingFolders: () => [], listPending: () => [] },
+          resolveProjects: async () => undefined,
+        },
+      }),
       capabilityGroup(harnessStatusDomain, {
         harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
       }),
@@ -84,6 +97,7 @@ const server = listeningServer(
           personActor: () => ({ actorType: 'user', actorLabel: 'You' }),
         },
       }),
+      capabilityGroup(extensionDecisionListDomain, { extensionDecisionListDeps: {} }),
       // The claim feed (A1 train t6): Ignore ran for a revoked agent on the hand route.
       capabilityGroup(claimFeedDomain, {
         claimFeedDeps: { store: { list: ran, getById: ran, ignore: ran, block: ran } },
@@ -94,6 +108,8 @@ const server = listeningServer(
           bindingStore: { create: ran, getById: ran },
         },
       }),
+      // Try again on the page a sign-in ends on, which ran whoever asked.
+      capabilityGroup(createSignInLandingDomain({ get: ran, retry: ran } as never)),
       // Forking a Shape, whose handler would read the active Shape through `ran`.
       capabilityGroup(shapeListDomain, {
         shapeListDeps: {
@@ -126,6 +142,7 @@ describe('a revoked agent on the moved doors', () => {
     ['patch', '/api/notifications/n-1', { read: true }],
     ['post', '/api/push/subscriptions', { endpoint: 'https://push.example/1', keys: {} }],
     ['post', '/api/errors', { name: 'TypeError' }],
+    ['post', '/api/sign-in-landings/l-1/retries', {}],
     ['post', '/api/workbench/port-checks', { port: 5173 }],
     ['post', '/api/workbench/bridge', { kind: 'proxy', port: 5173, path: '/' }],
     // A window's missed-turn report (the chats train, t3).
@@ -144,6 +161,7 @@ describe('a revoked agent on the moved doors', () => {
     ['post', '/api/terminal', { cwd: '/projects/revoked' }],
     ['post', '/api/relay/unclaimed-chats/c-1/ignore', {}],
     ['post', '/api/relay/unclaimed-chats/c-1/binding', { agentId: 'agent-a' }],
+    ['post', '/api/session-locations', { cwd: '/nowhere' }],
     ['post', '/api/shapes/made-up/fork', { name: 'my-copy' }],
   ] as const)('%s %s is refused before its handler runs', async (method, path, body) => {
     const res = await request(server)[method](path).send(body);
@@ -159,7 +177,10 @@ describe('a revoked agent on the moved doors', () => {
 
   it.each([
     ['/api/harness/status?projectPath=/nowhere', 404],
+    ['/api/approvals/pending', 200],
     ['/api/extensions/trusted-sources', 200],
+    // No Inbox here, so the read reaches its handler and says so.
+    ['/api/extension-decisions', 503],
   ] as const)('reads %s as the hand route let it', async (path, status) => {
     const res = await request(server).get(path);
     expect(res.status).toBe(status);

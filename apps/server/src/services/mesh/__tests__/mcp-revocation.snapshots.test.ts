@@ -19,7 +19,7 @@ describe('reading a turn’s status snapshot', () => {
     // credentials at all. Unrelated servers from that machine were removed; the
     // four entries kept are unedited. The harness is described in the module doc
     // of `mcp-revocation.ts` and is not run by any suite (it spends a real turn).
-    const { mcpAuthEvidenceFrom } = await import('../mcp-revocation.js');
+    const { mcpAuthEvidenceFrom } = await import('@dorkos/shared/mcp-auth-evidence');
     const observed: Array<{ name: string; status?: string }> = observedStatus;
 
     // The bearer-carrying server is `failed`, NOT `needs-auth` — which is why
@@ -50,7 +50,7 @@ describe('reading a turn’s status snapshot', () => {
     // - a REAL `needs-auth` row appears, which the first run never produced —
     //   and it carries no `error` field at all, exactly as the binary reading
     //   said it would.
-    const { mcpAuthEvidenceFrom } = await import('../mcp-revocation.js');
+    const { mcpAuthEvidenceFrom } = await import('@dorkos/shared/mcp-auth-evidence');
     const observed: Array<{ name: string; status?: string; error?: string }> = observedStatus268;
 
     expect(observed.find((s) => s.name === 'probe-bearer')?.status).toBe('failed');
@@ -72,7 +72,7 @@ describe('reading a turn’s status snapshot', () => {
     // defers, so such a server could read `pending` in the first frame again.
     // This one did not: it came up `failed` in `system/init`, beside the two
     // `options.mcpServers` ones. Rows now carry the additive `source`.
-    const { mcpAuthEvidenceFrom } = await import('../mcp-revocation.js');
+    const { mcpAuthEvidenceFrom } = await import('@dorkos/shared/mcp-auth-evidence');
     const { firstInit, status } = observed280 as {
       firstInit: Array<{ name: string; status?: string; source?: string }>;
       status: Array<{ name: string; status?: string; error?: string; source?: string }>;
@@ -97,7 +97,7 @@ describe('reading a turn’s status snapshot', () => {
   });
 
   it('looks at every server that did not come up — `failed` above all', async () => {
-    const { mcpAuthEvidenceFrom } = await import('../mcp-revocation.js');
+    const { mcpAuthEvidenceFrom } = await import('@dorkos/shared/mcp-auth-evidence');
 
     expect(
       mcpAuthEvidenceFrom([

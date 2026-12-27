@@ -36,6 +36,7 @@ import { admit, type AccountVerdict } from '../../admission.js';
 import { marksColumn } from '../../run-rows.js';
 import type { TurnRun } from '../../run-store.js';
 import { noteAgentChatCapWait } from '../../run-turn-stream.js';
+import { continuedBuild } from '../../recovery/continue-after-restart.js';
 import type { TurnEffect } from '../effect-store.js';
 import { startPayloadOf, type StartPayload } from '../start-payload.js';
 import {
@@ -122,7 +123,7 @@ export async function handOverBuilt(
     const marks = marksColumn(built.input.origin);
     deps.runs.annotate(run.id, { originJson: origin, ...(marks ? { marks } : {}) });
   }
-  const builtStart = startPayloadOf(built.input);
+  const builtStart = continuedBuild(start, startPayloadOf(built.input));
   const account = await builtAccount(deps, now, builtStart, ctx.now());
   if ('refuse' in account) {
     letGo();

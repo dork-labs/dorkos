@@ -298,10 +298,10 @@ export const NAMED_ACTIONS: readonly NamedActionRow[] = [
   {
     name: 'rooms.see_error_detail',
     // The profile writes and the read-cursor PUT left this row with DOR-4978: on the mount
-    // their room refusals come from a fixed table, with no owner-dependent words.
+    // their room refusals come from a fixed table, with no owner-dependent words. So did a
+    // chat's canvas, whose refusals the mount words through `routes/room-route.ts`.
     sites: [
       check('routes/room-route.ts:44'),
-      check('routes/session-canvas.ts:96'),
       check('services/rooms/handoff/seat-capabilities.ts:46'),
       check('services/rooms/repo/room-setup-capability.ts:88'),
       check('services/rooms/reseat/reseat-capabilities.ts:80'),

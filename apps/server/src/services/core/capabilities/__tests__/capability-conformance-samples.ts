@@ -10,8 +10,8 @@
 import { conformanceStartInputs, shapeListDeps } from './capability-conformance-starts.js';
 import {
   conformanceConnectionSwitches,
+  conformanceRelayBus,
   conformanceMountMoveSamples,
-  conformanceRelayCore,
 } from './capability-conformance-mount-samples.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 
@@ -88,7 +88,7 @@ export function conformanceRestDeps(): Pick<
       },
     },
     // Relay's message and connection doors (DOR-4978): an empty bus, no traces kept.
-    relayBusDeps: { relayCore: conformanceRelayCore },
+    relayBusDeps: { relayCore: conformanceRelayBus },
     relayConnectionDoorDeps: { adapterManager: conformanceConnectionSwitches },
     // `/api/program-claims` (DOR-5463): no call here is a program, so the program bar refuses each.
     programClaimDeps: { service: {} as never },
