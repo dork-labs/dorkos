@@ -231,7 +231,7 @@ push: get_vapid_public_key, list_subscriptions
 relay: confirm_connection_settings, remove_connection, remove_dead_letters, unconfirm_connection_settings, widen_binding
 remote-access: select_mode, start_setup, withdraw
 runs: account_waits
-runtimes: account_eligibility, account_usage, add_never_use_folder, add_never_use_organization, claude_signins, confirm_signin, doe_model_setup, found_accounts, keep_credits_out_of_project, key_status, opencode_key_setup, remove_never_use_folder, remove_never_use_organization, set_account_agents_may_pick, set_account_no_auto_move, set_account_only_projects, set_project_accounts
+runtimes: account_eligibility, account_usage, add_never_use_folder, add_never_use_organization, check_account_usage, claude_signins, confirm_signin, dismiss_found_folder, doe_model_setup, found_accounts, keep_credits_out_of_project, key_status, opencode_key_setup, remove_never_use_folder, remove_never_use_organization, set_account_agents_may_pick, set_account_no_auto_move, set_account_only_projects, set_doe_inference, set_project_accounts, start_login
 session-relay: devices, end_presence, passkeys, pause, presence, unlink
 sessions: continue_on_runtime, get_continue_options, interrupt, links, queue, runtime_move_targets, stop_task
 space-computers: rename
@@ -343,3 +343,5 @@ workspaces: get, list, lookup, read_ports, scan
   no agent named              xxxxx xxxxx xxxxx xxxxx xxxxx
 agent: send
 runs: halt
+runtimes: find_ollama, list_doe_credits_models, list_ollama_models
+sign-in-landings: get, retry

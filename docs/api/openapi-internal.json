@@ -27980,7 +27980,8 @@
                     "minLength": 1,
                     "description": "Sign in to the account this chat is on."
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
