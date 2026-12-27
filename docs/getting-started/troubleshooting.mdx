@@ -131,6 +131,20 @@ Your agents use git in their folders. A folder can be set up to look like a git 
 
 DorkOS also refuses to install a marketplace package shaped like a git repository, whatever your git version.
 
+## "A marketplace package won't install: pathspec 'released' did not match"
+
+The whole message looks like this:
+
+```
+git checkout --end-of-options released exited with code 1: error: pathspec 'released' did not match any file(s) known to git
+```
+
+**[Update DorkOS](/docs/getting-started/installation#updating), then install the package again.** You're on DorkOS 0.81 or older. Those versions can't install from a marketplace that keeps its finished releases on their own branch, here one named `released`. Version 0.82 and later can.
+
+Packages you already installed keep working.
+
+DorkOS 0.81 and older also say every package is up to date, even when a newer version exists. Once you've updated DorkOS, check your packages for updates again.
+
 ## "My file upload was rejected"
 
 DorkOS enforces upload limits so one runaway attachment can't fill your disk: a max file size (10 MB by default), a max number of files per upload (10 by default), and optionally a list of allowed file types (any type, by default).

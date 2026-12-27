@@ -84,6 +84,24 @@ describe('fetchRegistryUpdatedAt', () => {
     expect(calledUrl).toContain('https://api.github.com/repos/dork-labs/marketplace/commits');
     expect(calledUrl).toContain(`path=${encodeURIComponent('plugins/flow')}`);
     expect(calledUrl).toContain('per_page=1');
+    expect(calledUrl).not.toContain('sha=');
+  });
+
+  it('dates a package that names a branch of the registry repo on that branch', async () => {
+    const source = { source: 'git-subdir', path: 'plugins/flow', ref: 'released' };
+    mockRegistry([
+      entry('flow', { ...source, url: 'https://github.com/dork-labs/marketplace' }),
+      entry('elsewhere', { ...source, url: 'https://github.com/someone/else' }),
+    ]);
+    fetchSpy.mockResolvedValue(commitResponse('2026-07-18T17:41:20Z'));
+
+    const result = await fetchRegistryUpdatedAt();
+
+    expect(result).toEqual({ flow: '2026-07-18T17:41:20Z' });
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(String(fetchSpy.mock.calls[0]?.[0])).toBe(
+      'https://api.github.com/repos/dork-labs/marketplace/commits?path=plugins%2Fflow&per_page=1&sha=released'
+    );
   });
 
   it('omits a package sourced from an external repo (no registry directory to date)', async () => {
