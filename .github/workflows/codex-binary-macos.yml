@@ -121,9 +121,9 @@ jobs:
               ;;
             push)
               if [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
-                if git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --quiet --no-tags --depth=1 origin "$BEFORE"; then
-                  base=$BEFORE
-                fi
+                git cat-file -e "$BEFORE^{commit}" 2>/dev/null || git fetch --quiet --no-tags --depth=1 origin "$BEFORE" ||
+                  answer true 'the commit before this push could not be fetched; the macOS suites run'
+                base=$BEFORE
               fi
               [ -n "$base" ] || base=$(git rev-parse --verify --quiet 'HEAD^1') || answer true 'no commit before this push to diff; the macOS suites run'
               ;;
