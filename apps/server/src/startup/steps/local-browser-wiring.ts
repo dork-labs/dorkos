@@ -10,7 +10,7 @@ import {
 } from '../../services/session/local-browser/profile-access.js';
 import { loadProfileBindingKey } from '../../services/session/local-browser/profile-folders.js';
 import { createLocalBrowserProfileStore } from '../../services/session/local-browser/profile-store.js';
-import { liveOutsideTurnCheck } from '../../services/session/local-browser/outside-turn.js';
+import { liveOutsideTurnCheck } from './permissions/local-browser-outside-turn.js';
 import { agentWindowLabel } from '../../services/session/local-browser/agent-window/index.js';
 import { handBackWake } from '../../services/session/local-browser/hand-back-wake/index.js';
 import { wakeChat } from '../../services/runs/index.js';

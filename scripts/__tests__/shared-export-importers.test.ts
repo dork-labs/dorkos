@@ -51,6 +51,14 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the diff tools on the computer and the space's directory rules word a refused path the same way. Both sides live in the server today.",
   'tree-disclosures':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the space's reader answers with these types, and the computer's workspace clone gate shows them. Both sides live in the server today.",
+  confirmation:
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer's workspace gate asks a person through the provider the space's marketplace tools implement. Both sides live in the server today.",
+  'mcp-auth-evidence':
+    'A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): a runtime reports which MCP servers failed in a turn, and the space probes them. Both sides live in the server today.',
+  'merged-holds':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): a chat's rename merges its row on the computer and its holds in the space by the same rules. Both sides live in the server today.",
+  'space-turn-port':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer's session and workspace code asks the space about a turn through it, and each boot fills it. Both sides live in the server today.",
   'agent-send-schemas':
     "The public shapes of sending to an agent (spec send-to-an-agent §15.2, DOR-5319): `agent.send`, `runs.get` and `runs.halt`. The command line's `dorkos ask` reads them with step D10; only the server reads them until it lands.",
   'community-administer':

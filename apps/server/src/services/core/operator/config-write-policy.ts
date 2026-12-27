@@ -104,7 +104,7 @@
  * also has a floor that is not a judgement at all, and the floor is checked
  * rather than argued (DOR-1497).
  *
- * `PROTECTIVE_CARRYOVERS` (`safe-defaults/protected-state.ts`) is the list of
+ * `PROTECTIVE_CARRYOVERS` (`config/protected/protected-state.ts`) is the list of
  * leaves a person can move to a value MORE protective than the default. Recovery
  * from a corrupt config, and a full `reset()`, deliberately carry those values
  * across instead of landing on the shipped default, because a wipe may lose a

@@ -15,6 +15,7 @@ import type {
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { PermissionAgentRef } from './permission-service.js';
 import type { LevelReach } from './level-reach-note.js';
+import type { PersonSetWrite } from './person-set/person-set-write.js';
 
 /** One action as the permission pages list it. */
 export interface PermissionActionInfo {
@@ -67,8 +68,18 @@ export interface PermissionServiceDeps {
     list: () => PermissionAgentRef[];
     /** Read an agent's stored overrides fresh off its manifest file. */
     readPermissions: (projectPath: string) => Promise<AgentPermissions | undefined>;
-    /** Write an agent's overrides through the manifest (absent = inherit all). */
-    writePermissions: (agentId: string, next: AgentPermissions | undefined) => Promise<void>;
+    /**
+     * Write an agent's overrides through the manifest (absent = inherit all),
+     * and what the write chose to the person-set record. `next` may hold values
+     * nobody chose, so `write` says which keys a person did.
+     */
+    writePermissions: (
+      agentId: string,
+      next: AgentPermissions | undefined,
+      write: PersonSetWrite
+    ) => Promise<void>;
+    /** Record what a write chose when it leaves the agent's file as it is. */
+    saveChoice: (agentId: string, write: PersonSetWrite) => void;
     /**
      * The agent's settings exactly as its file holds them, for the arrival
      * screen, which must see what it is narrowing. Defaults to

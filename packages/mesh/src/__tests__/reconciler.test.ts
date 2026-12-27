@@ -56,6 +56,8 @@ type MockRegistry = {
 
 function createMockRegistry(): MockRegistry {
   return {
+    nicknameAt: vi.fn(),
+    ownNickname: vi.fn((_id: string, wanted?: string) => wanted),
     list: vi.fn().mockReturnValue([]),
     listUnreachable: vi.fn().mockReturnValue([]),
     listUnreachableBefore: vi.fn().mockReturnValue([]),

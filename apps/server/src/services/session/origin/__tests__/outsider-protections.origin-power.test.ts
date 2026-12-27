@@ -92,6 +92,7 @@ describe('outsider-origin sessions seed no power, even at the most permissive se
     // Each case has a fresh module graph: hand in the rooms' reads, as each boot does.
     await import('../../../rooms/reseat/required-launch-store.js');
     await import('../../../rooms/reseat/chat-birth-sources.js');
+    (await import('../../../../startup/runtimes/space-turn-wiring.js')).wireSpaceTurns();
     const { runtimeRegistry } = await import('../../../core/runtime-registry.js');
     fake = new FakeAgentRuntime();
     runtimeRegistry.register(fake);

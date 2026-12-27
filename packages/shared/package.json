@@ -25,6 +25,18 @@
       "types": "./src/file-digest.ts",
       "default": "./dist/file-digest.js"
     },
+    "./confirmation": {
+      "types": "./src/confirmation.ts",
+      "default": "./dist/confirmation.js"
+    },
+    "./mcp-auth-evidence": {
+      "types": "./src/mcp-auth-evidence.ts",
+      "default": "./dist/mcp-auth-evidence.js"
+    },
+    "./merged-holds": {
+      "types": "./src/merged-holds.ts",
+      "default": "./dist/merged-holds.js"
+    },
     "./tree-disclosures": {
       "types": "./src/tree-disclosures.ts",
       "default": "./dist/tree-disclosures.js"
@@ -728,6 +740,10 @@
     "./turn-start-carries": {
       "types": "./src/turn-start-carries.ts",
       "default": "./dist/turn-start-carries.js"
+    },
+    "./space-turn-port": {
+      "types": "./src/space-turn-port.ts",
+      "default": "./dist/space-turn-port.js"
     },
     "./account-projects": {
       "types": "./src/account-projects.ts",

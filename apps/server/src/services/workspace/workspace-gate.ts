@@ -45,12 +45,12 @@ import { createHash } from 'node:crypto';
 import { lstat, readdir, readlink, realpath } from 'node:fs/promises';
 import path from 'node:path';
 import { disclosesAnything } from '@dorkos/shared/marketplace-schemas';
-import type { WorkspaceProviderType } from '@dorkos/shared/workspace';
-import type { TreeDisclosures } from '@dorkos/shared/tree-disclosures';
 import type {
   ConfirmationProvider,
-  ConfirmationRequest,
-} from '../marketplace-mcp/confirmation-provider.js';
+  WorkspaceConfirmationRequest,
+} from '@dorkos/shared/confirmation';
+import type { WorkspaceProviderType } from '@dorkos/shared/workspace';
+import type { TreeDisclosures } from '@dorkos/shared/tree-disclosures';
 import { WORKSPACE_HOOKS_ENTRY_MARKER } from '../harness/hook-consent.js';
 import type { WorkspaceHookConfig } from './hooks.js';
 import { hashTree } from './package-hash.js';
@@ -347,7 +347,7 @@ export function personWorkspaceGate(
 /** What {@link cardWorkspaceGate} binds its card to, beyond the inspection. */
 export interface CardWorkspaceGateOptions {
   /** The approval primitive's provider; absent when approvals are off. */
-  provider: ConfirmationProvider | undefined;
+  provider: ConfirmationProvider<WorkspaceConfirmationRequest> | undefined;
   /** The workspace's `projectKey/key`, the card's name for it. */
   name: string;
   /** The token from an earlier `requires_confirmation`, on the retry. */
@@ -369,7 +369,7 @@ export interface CardWorkspaceGateOptions {
 function cardRequestOf(
   opts: CardWorkspaceGateOptions,
   inspection: WorkspaceInspection
-): ConfirmationRequest {
+): WorkspaceConfirmationRequest {
   return {
     packageName: opts.name,
     operation: 'create-workspace',

@@ -1,5 +1,5 @@
 ---
-paths: packages/shared/src/config-schema.ts, packages/shared/src/*-schemas.ts, apps/server/src/services/core/config-manager.ts, apps/server/src/services/core/config-migrations/**/*.ts, apps/server/src/services/core/safe-defaults/**/*.ts, packages/marketplace/src/manifest-schema.ts, packages/skills/src/task-schema.ts
+paths: packages/shared/src/config-schema.ts, packages/shared/src/*-schemas.ts, apps/server/src/services/core/config-manager.ts, apps/server/src/services/core/config-migrations/**/*.ts, apps/server/src/services/core/safe-defaults/**/*.ts, apps/server/src/services/core/config/protected/**/*.ts, packages/marketplace/src/manifest-schema.ts, packages/skills/src/task-schema.ts
 ---
 
 # User-Safe Defaults
@@ -60,7 +60,7 @@ Adding a field to `UserConfigSchema` means doing all three of these, or the buil
 - Classify it in `operator/config-disclosure.ts` and `operator/config-write-policy.ts`, which have
   their own guards.
 - If the default is permissive **and** a person could move it to a protective value, add a rule to
-  `PROTECTIVE_CARRYOVERS` in `safe-defaults/protected-state.ts` so a config wipe cannot reverse
+  `PROTECTIVE_CARRYOVERS` in `config/protected/protected-state.ts` so a config wipe cannot reverse
   their choice.
 
 A migration goes under a **new key strictly greater than the newest `v*` tag**, and never onto a key
@@ -76,7 +76,7 @@ built CLI or the desktop app before the tag exists, which is why an untagged key
 
 A config-schema change needs a **real `ConfigManager`** test over a real file, not `createMockStore`.
 Mock stores never cross the `conf`/Ajv seam, and `UserConfigSchema.parse` cannot substitute: Zod
-strips unknown keys where Ajv rejects them. See `safe-defaults/__tests__/protected-state.test.ts`
+strips unknown keys where Ajv rejects them. See `config/protected/__tests__/protected-state.test.ts`
 for the pattern (write an Ajv-invalid file, boot a real manager, assert what survived).
 
 **A migration's outcome is read off `config.json`, never off `get`/`getDot`.** conf's `store` getter

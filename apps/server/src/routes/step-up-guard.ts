@@ -30,7 +30,7 @@ import {
   HeldStepUpCapacityError,
   type StepUpActionInput,
 } from '../services/core/auth/step-up/step-up-holds.js';
-import { requestCodeForHash } from '../services/core/request-code/request-code.js';
+import { requestCodeForHash } from '@dorkos/shared/approval-text';
 import { ApprovalInputNotBindableError } from '../services/core/approvals/approval-input-hash.js';
 
 /**

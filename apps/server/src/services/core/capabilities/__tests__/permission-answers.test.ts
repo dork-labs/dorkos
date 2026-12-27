@@ -182,8 +182,7 @@ describe('a saved Block or Ask', () => {
   });
 
   it('never lets an action with a row run when it is Ask, unless it only reads', () => {
-    // Taking a page down only narrows who sees it, so it never asks.
-    expect(slipsPast('ask', /^[axcd]+$/)).toEqual(['page.take_down']);
+    expect(slipsPast('ask', /^[axcd]+$/)).toEqual([]);
   });
 });
 
@@ -389,7 +388,6 @@ const PAGE_DIFFERS: Record<string, string[]> = {
     'tasks_get_run_history',
     'tasks_list',
   ],
-  'taking a page down only narrows who sees it, so it always runs': ['page.take_down'],
   'the answer depends on what the call would change; its row shows the area’s state': [
     'permissions.change',
   ],

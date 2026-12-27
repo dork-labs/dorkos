@@ -25,7 +25,7 @@ import { initCloudLinkManager } from '../services/core/auth/cloud-link.js';
 import { startCreditsRelay, type CreditsRelay } from '../services/core/cloud/credits-relay.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { writeNativeSession } from '../services/core/runtime-seam/native-session-write.js';
-import { requireSpaceTurns } from '../services/core/runtime-seam/space-turn-port.js';
+import { requireSpaceTurns } from '@dorkos/shared/space-turn-port';
 import { wireSpaceTurns } from './runtimes/space-turn-wiring.js';
 import { wireTurnRules } from './runtimes/turn-rules-wiring.js';
 import {

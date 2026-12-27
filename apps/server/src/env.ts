@@ -1,7 +1,7 @@
 import { links } from '@dorkos/shared/links';
 import { z } from 'zod';
 import { projectSetting } from './lib/process/project-env-store.js';
-import { publishUrlRefusal } from './services/publishing/publish-url.js';
+import { publishUrlRefusal } from './lib/publishing/publish-url.js';
 import { telemetrySinkEnvShape } from './services/telemetry/sink/sink-env.js';
 import {
   boolFlag,
@@ -429,7 +429,7 @@ export const serverEnvSchema = z.object({
   // Origin of DorkOS Publish's contract (`/v1/publish`, spec publish-and-share §13),
   // where published pages are kept. Unset, this install cannot publish and says so
   // (`publishing_unavailable`); the account key is a credential set in Settings.
-  // https only, but for this computer and test runs (checked below, services/publishing/publish-url.ts).
+  // https only, but for this computer and test runs (checked below, lib/publishing/publish-url.ts).
   DORKOS_PUBLISH_URL: z.string().url().optional(),
   // A force-off kill switch for DorkOS credits (ADR 261001-000811). Who pays for
   // a turn is a choice a person makes in a runtime's Runs on list, recorded in

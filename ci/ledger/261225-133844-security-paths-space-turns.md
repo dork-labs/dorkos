@@ -12,8 +12,9 @@ field-changes: []
 
 The computer side now reads the level record, the agent's level, the teammate meter and the marks
 through one port (DOR-5158, C23b part 4). Security asked in its plan read for the files that decide
-there: `core/runtime-seam/space-turn-port.ts`, `computer-space-turns.ts`, `decorate-runtime.ts` and
-`startup/runtimes/space-turn-wiring.ts`. `packages/shared/src/account-projects.ts` joins them, beside
+there: `packages/shared/src/space-turn-port.ts`, `core/runtime-seam/computer-space-turns.ts` and
+`decorate-runtime.ts`, and `startup/runtimes/space-turn-wiring.ts`. The browser handoff's outside-turn
+check stays listed at its new home, `startup/steps/permissions/local-browser-outside-turn.ts`. `packages/shared/src/account-projects.ts` joins them, beside
 `account-eligibility.ts`, which reads it. The reviewed fixture and
 `tools/security-approve/Policy.swift` gain the same entries, and `security-paths-check.test.mjs` a
 match and a near-miss row for each. `services/runtimes/shared/policy/turn-chosen-mode.ts` was on both

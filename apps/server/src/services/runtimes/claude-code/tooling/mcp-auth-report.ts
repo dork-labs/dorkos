@@ -1,5 +1,5 @@
+import { mcpAuthEvidenceFrom, type McpAuthEvidencePort } from '@dorkos/shared/mcp-auth-evidence';
 import type { McpServerEntry } from '@dorkos/shared/transport';
-import { mcpAuthEvidenceFrom, type McpAuthEvidencePort } from '../../../mesh/mcp-revocation.js';
 import {
   recordProducer,
   runRecordProducer,

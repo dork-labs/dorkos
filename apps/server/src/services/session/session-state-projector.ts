@@ -50,7 +50,7 @@ import {
   isNonFatalErrorCode,
   isUnrequestedAbortFailure,
 } from '@dorkos/shared/run-outcome';
-import { withToolApprovalCode } from '../core/approvals/model/tool-approval-binding.js';
+import { withToolApprovalCode } from '@dorkos/shared/approval-text';
 import {
   listPendingInteractions,
   openAskIds,

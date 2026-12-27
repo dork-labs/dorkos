@@ -107,6 +107,7 @@ describe('PermissionObserver', () => {
         readPermissions: read,
         writePermissions: (_id, next) =>
           observer.writing(agentPath, next, async () => editFile(next)),
+        saveChoice: () => {},
       },
       actions: () => [{ id: 'rooms.create', title: 'Open a room', tier: 'act', area: 'rooms' }],
       activity: world.activity,

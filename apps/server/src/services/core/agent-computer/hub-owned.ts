@@ -34,7 +34,7 @@ import {
   HUB_OWNED_ACTIONS,
   type SealableAction,
 } from '@dorkos/shared/hub-owned-actions';
-import type { TierDeniedPayload } from '../capabilities/tier-enforcement.js';
+import type { TierDeniedPayload } from '@dorkos/shared/tools-port';
 import { isAgentComputer } from '../server-role/role-checks.js';
 
 export { HUB_OWNED_ACTIONS, type SealableAction };

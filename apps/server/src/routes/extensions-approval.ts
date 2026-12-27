@@ -19,7 +19,7 @@
  * @module routes/extensions-approval
  */
 import { hashApprovalInput } from '../services/core/approvals/approval-input-hash.js';
-import { requestCodeForHash } from '../services/core/request-code/request-code.js';
+import { requestCodeForHash } from '@dorkos/shared/approval-text';
 import type { ExtensionManager } from '../services/extensions/extension-manager.js';
 import { extensionApprovalEffect } from '../services/extensions/step-up/extension-approval-snapshot.js';
 import type { ActivityService } from '../services/record/activity/activity-service.js';

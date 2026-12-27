@@ -18,12 +18,15 @@
  */
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+import { shownName } from '@dorkos/shared/untrusted-text';
 import {
   scanFolderForSecretNames,
   type SecretFileFinding,
   type SecretFolderScan,
 } from './scan-folder.js';
-import { SECRET_FILES_LISTED, shownName } from '../../notifications/secret-file-notifications.js';
+
+/** The most paths one notice carries. */
+const SECRET_FILES_LISTED = 20;
 
 /** An agent to scan. */
 export interface ScannedAgent {

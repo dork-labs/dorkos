@@ -250,6 +250,7 @@ describe('an agent the owner didn’t make (§10 item 4)', () => {
       personSet: () => undefined,
       readStored: async () => undefined,
       writeAgent: async () => undefined,
+      saveChoice: () => undefined,
       ownerMade: (agentId) => agentId === 'a-wren',
     });
     setOutsideTextPort({ stopAt: outsideTextStopAt });
