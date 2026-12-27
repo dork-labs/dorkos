@@ -46,7 +46,6 @@
     "GET /api/community-connections/:ref/wake-agents-from",
     "GET /api/community-connections/navigation",
     "GET /api/community-connections/navigation/:ref/destination",
-    "GET /api/config",
     "GET /api/connectors/accessible",
     "GET /api/connectors/accessible/:connectionId/operations",
     "GET /api/connectors/accessible/subscriptions",

@@ -273,7 +273,7 @@ capabilities: get, list
 chat: read, send, stop
 cloud: check_community_name, check_move_room, get_account_link, get_credits, get_move, link_summary, list_hosted_communities, list_org_members, list_org_seats, list_orgs, nudge, offers, plan, usage
 commands: list
-config: set_default_agent
+config: get, set_default_agent
 connector: list_toolkits, recommend
 connectors: cancel_held_action, execute_linear_query, execute_read, get_connection_request, list_access_changes, list_granted_connections, list_granted_operations, list_providers, narrow_own_access, request_connection
 debug: auto_mode_stops, chat_spine, dispatches, phantom_cancellations, projectors, refusals, relay_trace, room_bindings

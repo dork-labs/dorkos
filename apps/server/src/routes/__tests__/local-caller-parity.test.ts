@@ -90,6 +90,7 @@ import { listeningServer } from '@dorkos/test-utils/listening-server';
 import { createRuntimesRoutes } from '../runtimes.js';
 import configRouter from '../config.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { configGroups } from './config-doors.js';
 
 /** The TCP peer the app reports for the current request. */
 let currentPeer = '127.0.0.1';
@@ -99,7 +100,7 @@ let currentPeer = '127.0.0.1';
 // computes its forwarded address with one trusted hop, as `app.ts` sets
 // `trust proxy`, so a forwarded host still cannot stand in for the raw `Host`.
 const routes = honoGroupListener([
-  { path: '/api/config', routes: configRouter },
+  ...(await configGroups(configRouter)),
   { path: '/api/runtimes', routes: createRuntimesRoutes() },
 ]);
 const server = listeningServer((req, res) => {

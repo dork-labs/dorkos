@@ -27678,43 +27678,6 @@
           "busy"
         ]
       },
-      "ShapeLiveLayoutCapture": {
-        "type": "object",
-        "properties": {
-          "sidebarOpen": {
-            "type": "boolean",
-            "description": "Whether the sidebar is open right now."
-          },
-          "sidebarTab": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$",
-            "description": "The selected sidebar tab. Report it only where the person picked a tab from a sidebar tab strip the host renders; omit it otherwise, and the source Shape's value is kept."
-          },
-          "openPanels": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "enum": [
-                "settings",
-                "tasks",
-                "relay",
-                "picker"
-              ]
-            },
-            "description": "Panels open right now."
-          },
-          "focusDashboardSections": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Dashboard sections to order first. No client observes this today."
-          }
-        },
-        "description": "The client’s live chrome, merged field-wise over the source Shape’s layout. Only honored alongside `captureCurrent` on the active Shape."
-      },
       "ServerConfig": {
         "type": "object",
         "properties": {
@@ -29809,6 +29772,43 @@
           "enabled",
           "lockedByEnv"
         ]
+      },
+      "ShapeLiveLayoutCapture": {
+        "type": "object",
+        "properties": {
+          "sidebarOpen": {
+            "type": "boolean",
+            "description": "Whether the sidebar is open right now."
+          },
+          "sidebarTab": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$",
+            "description": "The selected sidebar tab. Report it only where the person picked a tab from a sidebar tab strip the host renders; omit it otherwise, and the source Shape's value is kept."
+          },
+          "openPanels": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "settings",
+                "tasks",
+                "relay",
+                "picker"
+              ]
+            },
+            "description": "Panels open right now."
+          },
+          "focusDashboardSections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Dashboard sections to order first. No client observes this today."
+          }
+        },
+        "description": "The client’s live chrome, merged field-wise over the source Shape’s layout. Only honored alongside `captureCurrent` on the active Shape."
       }
     }
   },
@@ -154382,25 +154382,15 @@
         "x-stability": "preview"
       },
       "get": {
+        "operationId": "config.get",
         "tags": [
           "Config"
         ],
         "summary": "Read this computer’s settings",
-        "description": "**Preview.** This operation may change in any release.\n\nThe settings the app shows, with this server’s version and what is running. A few fields describe the caller rather than the server (`isLocalCaller`, `onTrustedConnection`, `callerRoute`), so the answer is never cached. The MCP token is never in it: only `POST /api/config/mcp/reveal-token` shows it. Any caller the login gate lets in may read it.",
+        "description": "**Preview.** This operation may change in any release.\n\nThe settings the app shows, with this server’s version and what is running. A few fields describe the caller rather than the server (`isLocalCaller`, `onTrustedConnection`, `callerRoute`, `approvalAnswerContext`), so the answer is never cached. The MCP token is never in it: only `POST /api/config/mcp/reveal-token` shows it. Any caller the login gate lets in may read it.",
         "responses": {
           "200": {
-            "description": "The settings",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: part of the answer is about this caller.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
+            "description": "Read this computer’s settings result",
             "content": {
               "application/json": {
                 "schema": {
@@ -154409,18 +154399,107 @@
               }
             }
           },
-          "401": {
-            "description": "Login is on and the request carries no sign-in or key: the login gate’s body",
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AuthRequired"
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
           }
         },
-        "operationId": "config.get",
         "x-stability": "preview"
       }
     },

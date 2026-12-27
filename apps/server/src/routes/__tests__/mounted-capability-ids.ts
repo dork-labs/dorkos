@@ -487,6 +487,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'config.list_backups',
   'config.remove_backup',
   'config.update',
+  'config.get',
   'templates.list',
   'templates.create',
   'templates.delete',

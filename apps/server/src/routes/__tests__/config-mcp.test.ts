@@ -112,6 +112,7 @@ vi.mock('../../lib/dork-home.js', () => ({
 
 import configRouter from '../config.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { configGroups } from './config-doors.js';
 import { configManager } from '../../services/core/config-manager.js';
 import { env } from '../../env.js';
 import { hasAnyApiKey } from '../../services/core/auth/index.js';
@@ -120,8 +121,10 @@ import { getMcpLocalToken, rotateMcpLocalToken } from '../../services/core/auth/
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
 
+const groups = await configGroups(configRouter);
+
 function createTestApp() {
-  return honoGroupListener({ path: '/api/config', routes: configRouter });
+  return honoGroupListener(groups);
 }
 
 describe('Config MCP endpoints', () => {

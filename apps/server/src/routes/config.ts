@@ -1,4 +1,3 @@
-import { approvalAnswerContext } from '../services/core/auth/sessions/remote-answer-device.js';
 import { Hono, type Context } from 'hono';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem } from '@dorkos/http-kit';
@@ -12,8 +11,8 @@ import { describeClaudeCodeAccounts } from '../services/runtimes/claude-code/cla
 import { creditsCanBeHad } from '../services/core/cloud/credits-availability.js';
 import { configManager } from '../services/core/config-manager.js';
 // Straight from the module, not the `services/session` barrel: that barrel pulls
-// in the projector, transcript readers, and the turn trigger, none of which a
-// config GET needs to load.
+// in the projector, transcript readers, and the turn trigger, none of which the
+// settings read needs to load.
 import { describeExecutionDefaults } from '../services/session/resolution/resolve-session-defaults.js';
 // The route is where the registry and the resolver meet. `resolve-session-defaults`
 // cannot reach the registry itself — the registry imports IT — so the caller
@@ -23,6 +22,7 @@ import { localDialHost } from '@dorkos/shared/local-dial-host';
 import { effectiveTelemetryHere } from '../lib/distribution/channel-default.js';
 import { currentDistribution } from '../lib/distribution/index.js';
 import { env } from '../env.js';
+import type { ServerConfig } from '@dorkos/shared/types';
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import {
   configuredRuntimes,
@@ -56,12 +56,8 @@ import { resolveAgentsDirectory } from '../lib/agents-home.js';
 import { currentServerRole } from '../lib/server-role.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import { checkSettingsPatch, writeSettingsPatch } from './config-patch-http.js';
-import {
-  gateAccessFor,
-  isAtThisComputer,
-  isOnEncryptedConnection,
-} from '../services/core/auth/gate-policy.js';
-import { requestSessionRoute } from '../services/core/auth/sessions/session-route.js';
+import { gateAccessFor } from '../services/core/auth/gate-policy.js';
+import type { SettingsCaller } from '../services/core/config/settings-read/settings-caller.js';
 
 const router = new Hono<ApiEnv>();
 
@@ -85,7 +81,14 @@ const TASKS_LOCKED_BY_ENV = 'DORKOS_TASKS_ENABLED' in process.env;
 /** The same question for the Relay message bus and `DORKOS_RELAY_ENABLED`. */
 const RELAY_LOCKED_BY_ENV = env.DORKOS_RELAY_ENABLED !== undefined;
 
-router.get('/', async (c) => {
+/**
+ * The settings the app shows: the reader behind `config.get`, which the capability mount serves on
+ * `GET /api/config` (`services/core/config/settings-read/settings-read-capability.ts`, DOR-4978).
+ * Every caller gets the same fields; only the four in `caller` depend on who asked.
+ *
+ * @param caller - What the server worked out about the request that asked.
+ */
+async function describeSettings(caller: SettingsCaller): Promise<ServerConfig> {
   let claudeCliPath: string | null = null;
   try {
     claudeCliPath = resolveClaudeCliPath() ?? null;
@@ -106,32 +109,20 @@ router.get('/', async (c) => {
   }).config;
   const latestVersion = await getLatestVersion();
 
-  // This response is per-CALLER, not per-server, since `isAtThisComputer` below
-  // answers for the request that asked. A shared cache between DorkOS and a
-  // browser — a reverse proxy, or the tunnel provider's edge — could otherwise
-  // hand a phone the answer it computed for a request from the machine itself,
-  // which is the one wrong answer that matters: it puts back the Sign in button
-  // that can only 403.
-  c.header('Cache-Control', 'no-store');
-
-  return c.json({
+  return {
     version: SERVER_VERSION,
     latestVersion,
     installKind: currentDistribution().kind,
     isDevMode: IS_DEV_BUILD,
-    // The one field in this DTO that describes the CALLER, not the server, and
-    // the reason it is here: the connect endpoints under `/api/runtimes` are
-    // loopback-only, so a phone reaching DorkOS over the tunnel was shown a
-    // Sign in button that could only ever 403 (DOR-1655). Answered by the same
-    // reader those endpoints refuse with, so the app is told exactly what they
-    // would do rather than a guess of its own.
-    isLocalCaller: isAtThisComputer(honoRequestFacts(c)),
-    // Where the owner may change the front door and the session relay: the
-    // desk, or any encrypted connection (DOR-3172).
-    onTrustedConnection:
-      isAtThisComputer(honoRequestFacts(c)) || isOnEncryptedConnection(honoRequestFacts(c)),
-    callerRoute: requestSessionRoute(honoRequestFacts(c)),
-    approvalAnswerContext: await approvalAnswerContext(honoRequestFacts(c)),
+    // The four fields about the CALLER, not the server (`config-caller.ts`). They
+    // are why the answer is `no-store`: a shared cache between DorkOS and a
+    // browser (a reverse proxy, or the tunnel provider's edge) could otherwise
+    // hand a phone the answer worked out for the machine itself, and put back the
+    // Sign in button that can only 403.
+    isLocalCaller: caller.isLocalCaller,
+    onTrustedConnection: caller.onTrustedConnection,
+    callerRoute: caller.callerRoute,
+    approvalAnswerContext: caller.approvalAnswerContext,
     serverRole: currentServerRole(),
     capacity: await describeCapacity(resolveDorkHome(), runtimeRegistry),
     // Read by Settings → Runtimes' main sign-in switch; written through PATCH
@@ -436,8 +427,8 @@ router.get('/', async (c) => {
       const url = usableOfficialLink(officialSpaceUrl());
       return url ? { url } : null;
     })(),
-  });
-});
+  };
+}
 
 /**
  * Set the agent a new chat starts with: the writer behind `config.set_default_agent`, which the
@@ -459,12 +450,14 @@ function writeDefaultAgent(name: string): void {
 }
 
 /**
- * What the config doors on the capability mount write with (DOR-4978): the default agent's
- * writer, and the settings write behind `config.update` (`PATCH /api/config`).
+ * What the config doors on the capability mount run on (DOR-4978): the default agent's writer,
+ * the settings write behind `config.update` (`PATCH /api/config`), and the read behind
+ * `config.get` (`GET /api/config`).
  */
 export const configDoorDeps = {
   write: writeDefaultAgent,
   settingsPatch: { check: checkSettingsPatch, write: writeSettingsPatch },
+  settingsRead: describeSettings,
 } as const;
 
 /** Why the local MCP token can't be shown or replaced while `MCP_API_KEY` is set. */

@@ -448,6 +448,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'config.set_default_agent',
       // The settings write (DOR-4978): the app's own door; agents use `config_patch`.
       'config.update',
+      // The settings read the app starts from (DOR-4978); agents use `config_get`.
+      'config.get',
       // Settings → Backups' list and Remove (DOR-4978): person-only, no MCP tool.
       'config.list_backups',
       'config.remove_backup',

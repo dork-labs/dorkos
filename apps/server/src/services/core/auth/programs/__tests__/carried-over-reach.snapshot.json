@@ -32,6 +32,7 @@
   "cloud.plan GET /api/cloud/plan (observe)",
   "cloud.usage GET /api/cloud/usage (observe)",
   "commands.list GET /api/commands (observe)",
+  "config.get GET /api/config (observe)",
   "config.set_default_agent PUT /api/config/agents/defaultAgent (act)",
   "config.update PATCH /api/config (act)",
   "connectors.list_providers GET /api/connectors/providers (observe)",

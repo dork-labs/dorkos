@@ -1,7 +1,7 @@
 /**
  * The config doors as the app mounts them, for a route test: the capability mount's own paths
- * and `/invoke` for the default agent and the settings write (`config.update`, DOR-4978), then
- * the config hand routes. Imported at call time, so a test that resets modules gets the fresh
+ * and `/invoke` for the default agent, the settings write (`config.update`) and the settings read
+ * (`config.get`, DOR-4978), then the config hand routes. Imported at call time, so a test that resets modules gets the fresh
  * graph its router came from.
  *
  * @module routes/__tests__/config-doors

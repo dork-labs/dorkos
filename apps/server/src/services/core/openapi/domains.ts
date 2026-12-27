@@ -21,7 +21,6 @@ import { registerTerminalOpenApi } from './host/terminal-openapi.js';
 import { registerDocEventsOpenApi } from './host/doc-events-openapi.js';
 import { registerConnectorHoldsOpenApi } from '../../connectors/execution/holds-openapi.js';
 import { registerRelayAdapterControlsOpenApi } from './relay/relay-adapter-controls-openapi.js';
-import { registerHostSettingsOpenApi } from './host/host-settings-openapi.js';
 import { registerSignInStepsOpenApi } from './host/sign-in-steps-openapi.js';
 import { registerConnectorExclusionsOpenApi } from '../../connectors/access/exclusions-openapi.js';
 import {
@@ -129,6 +128,5 @@ function registerStreamOpenApi(registry: OpenAPIRegistry): void {
  */
 export function registerLateDomainOpenApi(registry: OpenAPIRegistry): void {
   registerStreamOpenApi(registry);
-  registerHostSettingsOpenApi(registry);
   registerSignInStepsOpenApi(registry);
 }
