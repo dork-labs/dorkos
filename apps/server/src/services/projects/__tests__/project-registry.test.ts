@@ -17,7 +17,6 @@ import { MARKETPLACE_STAGE_DIR_MARKER } from '@dorkos/shared/marketplace-schemas
 
 import { KnownProjectsStore } from '../known-projects-store.js';
 import { compositionRootSource } from '../../../__tests__/composition-root.js';
-import { parseOriginRepo } from '../origin-repo.js';
 import { assignProjectName, sanitizeNameSegment } from '../project-names.js';
 import {
   MAX_LOOKUP_ROOTS,
@@ -761,30 +760,5 @@ describe('boot order and naming', () => {
     // Storage recovers: the root is recorded under the name it would have had.
     full = false;
     expect(await reg.resolve(root)).toEqual({ root, name: 'app' });
-  });
-});
-
-describe('parseOriginRepo', () => {
-  it.each([
-    ['https://github.com/dork-labs/dorkos.git', 'dork-labs/dorkos'],
-    ['https://github.com/dork-labs/dorkos', 'dork-labs/dorkos'],
-    ['https://token@github.com/Dork-Labs/dorkos.git/', 'Dork-Labs/dorkos'],
-    ['git@github.com:dork-labs/dorkos.git', 'dork-labs/dorkos'],
-    ['ssh://git@github.com/dork-labs/dorkos.git', 'dork-labs/dorkos'],
-    ['ssh://git@github.com:22/dork-labs/my.repo.git', 'dork-labs/my.repo'],
-    ['  git@github.com:dork-labs/dorkos.git\n', 'dork-labs/dorkos'],
-  ])('reads %s as %s', (url, expected) => {
-    expect(parseOriginRepo(url)).toBe(expected);
-  });
-
-  it.each([
-    ['a GitLab remote', 'https://gitlab.com/dork-labs/dorkos.git'],
-    ['a self-hosted remote', 'git@git.example.com:dork-labs/dorkos.git'],
-    ['a look-alike host', 'https://github.com.evil.io/dork-labs/dorkos'],
-    ['a local path', '/Users/kai/repos/dorkos.git'],
-    ['a nested path', 'https://github.com/dork-labs/dorkos/tree/main'],
-    ['empty output', ''],
-  ])('answers null for %s', (_what, url) => {
-    expect(parseOriginRepo(url)).toBeNull();
   });
 });

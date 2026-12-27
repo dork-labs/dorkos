@@ -47,10 +47,11 @@ import { setRecordSinkSlot } from '../../../core/record-producer/record-producer
 import { writeComputerNotice } from '../../../notifications/computer-records/notice-port.js';
 import { setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
 import {
+  LIMITED_AND_MARKED,
   TEAMMATE_LIMIT,
   ranUnder,
+  readUnderLimit,
 } from '../../../core/turn-power/__tests__/teammate-turn.fixture.js';
-import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { planNewLimit, startLimitPlanning, writePlan } from '../limit-plans.js';
 import { continueSession, installContinueService, waitForReset } from '../continue-service.js';
 import {
@@ -71,6 +72,7 @@ const SINCE = '2026-09-27T11:59:00.000Z';
 const RESETS = '2026-09-27T17:00:00.000Z';
 const NEXT_RESET = '2026-09-27T22:00:00.000Z';
 const TO_RESET = Date.parse(RESETS) - NOW.getTime();
+const HELD = { permissionCeiling: 'runtime-default', continuationHold: true };
 
 type Window = AccountUsage['windows'][number];
 
@@ -351,24 +353,21 @@ describe('waiting for the reset', () => {
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(1);
   });
 
-  /** The one automatic resume of a chat whose latest turn ran under a ceiling. */
-  async function resumeAfter(ceiling: TurnPermissionCeiling) {
-    await ranUnder('s-held', ceiling);
+  /** The one automatic resume of a chat, after its latest turn. */
+  async function resumeAfter(ran: (chat: string) => Promise<void>) {
+    await ran('s-held');
     await waitingSession('s-held');
     recordReading('main', MOVED_ON);
     await vi.advanceTimersByTimeAsync(TO_RESET);
     return vi.mocked(dispatchSessionMessage).mock.calls[0]![0];
   }
 
-  it('holds the resume to the runtime default when the turn that ran out was held (DOR-3037)', async () => {
-    const opts = await resumeAfter('runtime-default');
-    expect(opts).toMatchObject({ permissionCeiling: 'runtime-default', continuationHold: true });
-  });
-
-  it('keeps the resume inside a teammate’s limit when their room turn started its chain', async () => {
-    const opts = await resumeAfter(TEAMMATE_LIMIT);
-    expect(opts.permissionCeiling).toEqual(TEAMMATE_LIMIT);
-    expect(opts.continuationHold).toBeUndefined();
+  it.each<[string, (chat: string) => Promise<void>, object]>([
+    ['the runtime default (DOR-3037)', (c) => ranUnder(c, 'runtime-default'), HELD],
+    ['a teammate’s', (c) => ranUnder(c, TEAMMATE_LIMIT), { permissionCeiling: TEAMMATE_LIMIT }],
+    ['the limit and mark of a turn that read outside words', readUnderLimit, LIMITED_AND_MARKED],
+  ])('resumes a turn that ran out under %s', async (_name, ran, bound) => {
+    expect(await resumeAfter(ran)).toMatchObject(bound);
   });
 
   it('runs a resume whose chat has no turn on record at its own level (DOR-3203)', async () => {

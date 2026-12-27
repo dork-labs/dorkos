@@ -148,6 +148,8 @@ export interface DispatchSessionMessageOpts extends Pick<
   permissionCeiling?: TurnPermissionCeiling;
   /** The ceiling is a continuation's hold; see `MessageOpts.continuationHold`. */
   continuationHold?: true;
+  /** DorkOS started it on its own to carry the chat on; see `MessageOpts.continues`. */
+  continues?: true;
   /** A mark carried on from the caller's turn. Passed straight through; see `MessageOpts.carriedMarks`. */
   carriedMarks?: MessageOpts['carriedMarks'];
   /**
@@ -725,6 +727,7 @@ async function launchSessionMessage(
       ...(unattended ? { unattended: true } : {}),
       ...launchPermissionLimit(opts, runtime),
       ...(opts.continuationHold ? { continuationHold: true as const } : {}),
+      ...(opts.continues ? { continues: true as const } : {}),
       ...(opts.carriedMarks?.outsider === true
         ? { carriedMarks: { outsider: true as const } }
         : {}),

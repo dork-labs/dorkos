@@ -27,12 +27,8 @@ import {
 import { createRoomSubsystem } from '../../services/rooms/index.js';
 import { continueOptionsDeps } from '../../startup/steps/capability-wiring/route-door-deps.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
-import {
-  SKIPPABLE_MIDDLEWARE,
-  createCapabilityHttpRoutes,
-  honoPath,
-  mountedCapabilities,
-} from '../capability-http.js';
+import { createCapabilityHttpRoutes, honoPath, mountedCapabilities } from '../capability-http.js';
+import { SKIPPABLE_MIDDLEWARE } from '../capability-mount-skips.js';
 import { createSessionRoutes } from '../sessions.js';
 import { roomAuthorInstall } from './room-author-harness.js';
 
@@ -389,7 +385,7 @@ it('every door that skips the chat read guard because it declares it, declares i
     )
   );
   const skips = Object.entries(SKIPPABLE_MIDDLEWARE)
-    .filter(([, why]) => why.includes('`http.sessionReadGuard`'))
+    .filter(([, { why }]) => why.includes('`http.sessionReadGuard`'))
     .map(([row]) => row.split(' skips ALL ')[0]!);
   expect(skips.length).toBeGreaterThanOrEqual(ALL.length);
   expect(skips.filter((door) => !guarded.has(door))).toEqual([]);

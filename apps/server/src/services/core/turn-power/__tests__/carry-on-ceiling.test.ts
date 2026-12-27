@@ -14,16 +14,22 @@ import { TEAMMATE_LIMIT, ranUnder } from './teammate-turn.fixture.js';
 afterEach(() => resetSessionKeys());
 
 it('finds a teammate’s limit recorded under the id the chat was born with', async () => {
-  // Purpose (Security): fails if a wake under the canonical id misses the older id's teammate turn.
+  // Purpose: fails if a wake under the canonical id does not find the older id's teammate turn.
   await ranUnder('chat-born', TEAMMATE_LIMIT);
   linkSessionId('chat-born', 'chat-canonical');
-  expect(ceilingForCarryOn('chat-canonical')).toEqual({ permissionCeiling: TEAMMATE_LIMIT });
+  expect(ceilingForCarryOn('chat-canonical')).toEqual({
+    permissionCeiling: TEAMMATE_LIMIT,
+    continues: true,
+  });
 });
 
 it('finds a teammate’s limit recorded under the canonical id from the id the chat was born with', async () => {
   linkSessionId('chat-first', 'chat-renamed');
   await ranUnder('chat-renamed', TEAMMATE_LIMIT);
-  expect(ceilingForCarryOn('chat-first')).toEqual({ permissionCeiling: TEAMMATE_LIMIT });
+  expect(ceilingForCarryOn('chat-first')).toEqual({
+    permissionCeiling: TEAMMATE_LIMIT,
+    continues: true,
+  });
 });
 
 it('reads only the latest turn: the owner’s own turn after a rename ends the teammate’s chain', async () => {
@@ -31,8 +37,8 @@ it('reads only the latest turn: the owner’s own turn after a rename ends the t
   await ranUnder('chat-old', TEAMMATE_LIMIT);
   linkSessionId('chat-old', 'chat-new');
   await ranUnder('chat-new');
-  expect(ceilingForCarryOn('chat-new')).toEqual({});
-  expect(ceilingForCarryOn('chat-old')).toEqual({});
+  expect(ceilingForCarryOn('chat-new')).toEqual({ continues: true });
+  expect(ceilingForCarryOn('chat-old')).toEqual({ continues: true });
 });
 
 it('takes the teammate whose turn ran last, whichever id it ran under', async () => {
@@ -40,6 +46,6 @@ it('takes the teammate whose turn ran last, whichever id it ran under', async ()
   await ranUnder('chat-a', TEAMMATE_LIMIT);
   linkSessionId('chat-a', 'chat-b');
   await ranUnder('chat-b', other);
-  expect(ceilingForCarryOn('chat-a')).toEqual({ permissionCeiling: other });
-  expect(ceilingForCarryOn('chat-b')).toEqual({ permissionCeiling: other });
+  expect(ceilingForCarryOn('chat-a')).toEqual({ permissionCeiling: other, continues: true });
+  expect(ceilingForCarryOn('chat-b')).toEqual({ permissionCeiling: other, continues: true });
 });

@@ -54,7 +54,8 @@ export interface ProjectInstallRecord {
    * own sidecar lives inside the project, where anyone can commit one. Records
    * written before this field existed are not backfilled, for that reason.
    * Absent too when the install was fetched at a ref outside the repository's
-   * own branches and tags (`isTrustableRef`).
+   * own branches and tags (`isTrustableRef`). Read only while the install's own
+   * metadata still matches it (`readTrustedInstalls`).
    */
   source?: string;
   /**

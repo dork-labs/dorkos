@@ -21,7 +21,7 @@ import { initAuth } from '../../services/core/auth/index.js';
 import { EXPOSURE_REQUIRES_LOGIN_MESSAGE } from '../../services/core/auth/exposure-guard.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
-import { createRemoteAccessDomain } from '../../services/core/remote/reads/remote-access-report-capability.js';
+import { createRemoteAccessDomains } from '../../services/core/remote/reads/remote-access-report-capability.js';
 import { FRONT_DOOR_TOOL_REFUSALS } from '../../services/core/remote/doors/front-door-refusals.js';
 import type { CoordinatorResult } from '../../services/core/remote/managed-remote-refusals.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
@@ -44,7 +44,7 @@ const coordinator = {
   close: vi.fn(),
 };
 const host = { canExpose: vi.fn(() => true), stopOwnTunnel: vi.fn(async () => undefined) };
-const domain = createRemoteAccessDomain(
+const [domain] = createRemoteAccessDomains(
   coordinator.report,
   async () => coordinator,
   () => host

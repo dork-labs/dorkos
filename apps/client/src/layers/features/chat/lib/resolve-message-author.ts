@@ -85,14 +85,11 @@ export interface MessageAuthorContext {
   /** What to call the human. Defaults to "You". */
   humanName?: string | null;
   /**
-   * The face of an agent that sent a message from another chat, when the caller
-   * knows it; else its seeded face. Optional: a seeded face is right for every
-   * agent that never chose one.
+   * The stored nickname of an agent speaking from somewhere else (another chat, a
+   * room), which its Block Buddy is drawn from (DOR-5800). Without one it wears
+   * its seeded face.
    */
-  senderAgent?: (sender: {
-    agentId?: string;
-    chatId: string;
-  }) => { emoji: string; color: string; nickname?: string } | null;
+  nicknameOf?: (agentId: string) => string | undefined;
 }
 
 /**
@@ -129,7 +126,10 @@ export function resolveMessageAuthor(
   const sender = message.role === 'user' ? message.chatMessages?.[0]?.from : undefined;
   if (sender) {
     const key = sender.agentId ?? sender.chatId;
-    const visual = ctx.senderAgent?.(sender) ?? resolveAgentVisual({ id: key });
+    const visual = resolveAgentVisual({
+      id: key,
+      nickname: sender.agentId && ctx.nicknameOf?.(sender.agentId),
+    });
     return {
       kind: 'agent',
       id: `${CHAT_SENDER_ID_PREFIX}${key}`,
@@ -245,13 +245,12 @@ function roomAuthor(
     // Keyed by the agent's Mesh id, as a chat sender's face is, so the agent
     // wears the face the rest of the app draws it with.
     const key = author.agentId ?? author.id;
-    const face =
-      ctx.senderAgent?.({ agentId: key, chatId: key }) ??
-      resolveAgentVisual({
-        id: key,
-        ...(author.emoji ? { icon: author.emoji } : {}),
-        ...(author.color ? { color: author.color } : {}),
-      });
+    const face = resolveAgentVisual({
+      id: key,
+      ...(author.emoji ? { icon: author.emoji } : {}),
+      ...(author.color ? { color: author.color } : {}),
+      nickname: author.agentId && ctx.nicknameOf?.(author.agentId),
+    });
     return { kind: 'agent', id, displayName: author.displayName, ...face };
   }
   return { kind: author.kind, id, displayName: author.displayName };

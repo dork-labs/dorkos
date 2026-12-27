@@ -85,6 +85,7 @@ const SOURCES: Readonly<Record<string, Source>> = {
     serves: ['GET /api/communities/:ref/rooms/:roomId/events'],
   },
   'routes/room-events-handler.ts': { markers: 2, serves: ['GET /api/rooms/:id/events'] },
+  'routes/run-events.ts': { markers: 2, serves: ['GET /api/runs/:runId/events'] },
   'routes/mock-mcp-oauth-server.ts': {
     markers: 1,
     why: 'a test MCP server under /api/test that only a test server mounts',
@@ -114,7 +115,7 @@ const SOURCES: Readonly<Record<string, Source>> = {
   },
   'services/core/openapi-registry.ts': { markers: 2, why: API_DOCUMENT },
   'services/core/openapi/discovery-scan-openapi.ts': { markers: 1, why: API_DOCUMENT },
-  'services/core/openapi/events-openapi.ts': { markers: 1, why: API_DOCUMENT },
+  'services/core/openapi/events-openapi.ts': { markers: 2, why: API_DOCUMENT },
   'services/core/openapi/served-streams-openapi.ts': { markers: 1, why: API_DOCUMENT },
   'services/core/remote/command-stream.ts': { markers: 2, why: CLIENT },
   'services/core/remote/managed-activity.ts': {

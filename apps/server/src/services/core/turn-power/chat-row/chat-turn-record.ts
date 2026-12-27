@@ -18,20 +18,23 @@
  */
 import { eq, sessionMetadata, type Db } from '@dorkos/db';
 import type {
+  AgentRuntime,
   MessageOpts,
   TeammateOrigin,
+  TurnPermissionBound,
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
-import { mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
+import { levelOfMode, mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../../lib/logger.js';
 import {
   chatKeys,
   noteBridgedSender,
   noteTurnHold,
+  noteTurnLimit,
   setContinuationHoldDb,
   writeChatRow,
 } from '../continuation-hold.js';
-import { parseTeammates } from './merged-holds.js';
+import { parseTeammates, storedLimitOf } from './merged-holds.js';
 
 let db: Db | undefined;
 
@@ -53,19 +56,51 @@ export function setChatTurnRecordDb(handle: Db | undefined): void {
 }
 
 /**
+ * What a start held its turn to beside its ceiling: the power it ran at, when the start named a
+ * mode of its own (a schedule's, a relay delivery's) or was unattended. A turn that picks the chat
+ * up names no mode, so the level this one ran at is kept for it.
+ * The runtime's default when the mode cannot be read; `undefined` when nothing was held back.
+ */
+function startHeldTo(
+  runtime: AgentRuntime | undefined,
+  level: TurnPermissionLevel,
+  opts: MessageOpts | undefined
+): TurnPermissionBound | undefined {
+  const mode = opts?.permissionMode;
+  if (mode === undefined && opts?.unattended !== true) return undefined;
+  if (mode !== undefined) {
+    try {
+      const declared = runtime?.getCapabilities().permissionModes;
+      if (!declared || levelOfMode(declared, mode) === undefined) return 'runtime-default';
+    } catch {
+      return 'runtime-default';
+    }
+  }
+  const { outsider: _outsider, teammate: _teammate, ...power } = level;
+  return power.asks === 'never' && power.reach === 'everything' ? undefined : power;
+}
+
+/**
  * Keep what one turn leaves on its chat's row. A turn a continuation's hold clamped read no new
  * words, so it leaves the hold and the bridged-sender record as the last real turn gave them
- * (DOR-3203, DOR-4593); its teammates are what it carried, so it writes those.
+ * (DOR-3203, DOR-4593); its teammates are what it carried, so it writes those. Its limit is kept in
+ * memory, for a read of its own midway.
  *
  * @param sessionId - The id the turn was sent under.
  * @param level - The level the turn runs at.
  * @param opts - The turn's options.
+ * @param runtime - The runtime it runs on, whose modes say what a mode the start named allows.
  */
 export function noteChatTurn(
   sessionId: string,
   level: TurnPermissionLevel,
-  opts: MessageOpts | undefined
+  opts: MessageOpts | undefined,
+  runtime?: AgentRuntime
 ): void {
+  noteTurnLimit(
+    sessionId,
+    storedLimitOf(opts?.permissionCeiling, startHeldTo(runtime, level, opts))
+  );
   if (opts?.continuationHold !== true) {
     noteTurnHold(sessionId, level.outsider === true);
     noteBridgedSender(sessionId, {

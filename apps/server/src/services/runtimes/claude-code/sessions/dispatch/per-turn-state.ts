@@ -6,8 +6,24 @@
  *
  * @module services/runtimes/claude-code/sessions/dispatch/per-turn-state
  */
+import type { DispatchHoldHandshake } from '@dorkos/shared/agent-runtime';
 import type { AgentSession } from '../../agent-types.js';
 import { keptAsks } from './asks-between-turns.js';
+
+/**
+ * Start a turn: clear what the last one left, and tell the caller it may start.
+ *
+ * @param session - The session about to run a turn
+ * @param handshake - The caller's dispatch handshake, when it sent one
+ * @returns What to wait for before any words go out (`DispatchHoldHandshake.proceed`)
+ */
+export function beginTurnOf(
+  session: AgentSession,
+  handshake: DispatchHoldHandshake | undefined
+): void | Promise<void> {
+  resetPerTurnState(session);
+  return handshake?.proceed();
+}
 
 /**
  * Clear what one turn leaves on the session, so the next starts clean. Run when
@@ -15,7 +31,7 @@ import { keptAsks } from './asks-between-turns.js';
  *
  * @param session - The session about to run a turn
  */
-export function resetPerTurnState(session: AgentSession): void {
+function resetPerTurnState(session: AgentSession): void {
   // An ask no turn has shown yet stays on the new queue for this turn to show
   // (DOR-2698); the rest of the old queue belonged to the turn before.
   Object.assign(session, { eventQueue: keptAsks(session), eventQueueNotify: undefined });

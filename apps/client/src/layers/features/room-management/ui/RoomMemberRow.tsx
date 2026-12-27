@@ -349,19 +349,19 @@ export function RoomMemberRow({
           describedById={secondaryId}
         >
           <IdentityAvatar
-            // Named one at a time rather than spread. A spread reads as if the
-            // compiler is checking the two shapes agree, and it is not: extra
-            // props land on the DOM as lowercase attributes with a console
-            // warning, so the day `IdentityFace` grows a field every roster disc
-            // would quietly carry it. The cost is that a NEW field has to be
-            // added here by hand — `imageUrl` was, in DOR-975 — and the compiler
-            // cannot remind you, because every one of them is optional.
+            // Named one at a time rather than spread: the compiler does not check a
+            // spread, so a new `IdentityFace` field would land on the DOM as an
+            // attribute. The cost is that a new field has to be added here by hand,
+            // and nothing reminds you, because every one of them is optional.
             kind={face.kind}
             color={face.color}
             emoji={face.emoji}
             imageUrl={face.imageUrl}
             fallback={face.fallback}
             origin={face.origin}
+            nickname={face.nickname}
+            buddyPhoneSize={32}
+            buddyDot
             status={working ? 'working' : 'idle'}
             // 32px under a thumb, 28px under a pointer — a roster of 28px discs
             // on a phone reads as a list of dots. It is the thing a finger lands

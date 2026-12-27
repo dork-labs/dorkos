@@ -122,7 +122,7 @@ function SettledAgent({ roster, value }: { roster: TaskAgentRoster; value: strin
   const visual = resolveAgentVisual(agent);
   return (
     <p data-testid="settled-agent" className={row}>
-      <AgentAvatar color={visual.color} emoji={visual.emoji} size="xs" />
+      <AgentAvatar {...visual} size="xs" />
       <span className="truncate">{getAgentDisplayName(agent)}</span>
     </p>
   );

@@ -21,6 +21,13 @@ export interface AvatarPackage {
    */
   ground(nickname: string): string | null;
   /**
+   * Whether two nicknames draw one face, however differently they are spelled.
+   *
+   * @param nickname - One agent's stored nickname.
+   * @param other - Another agent's.
+   */
+  sameFace(nickname: string, other: string): boolean;
+  /**
    * One still pose as an SVG string, holding no text of its own.
    *
    * @param nickname - The agent's stored nickname.

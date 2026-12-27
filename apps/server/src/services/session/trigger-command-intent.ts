@@ -24,6 +24,7 @@
  *
  * @module services/session/trigger-command-intent
  */
+import { startGate } from './launch/dispatch-decision.js';
 import type { CommandIntentOpts, LockHolder } from '@dorkos/shared/agent-runtime';
 import type { InterruptReceipt, StreamEvent } from '@dorkos/shared/types';
 import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
@@ -317,7 +318,8 @@ export async function triggerCommandIntent(
     releaseOnce();
     throw err;
   }
-  const stallGuarded = withStallGuard(source, {
+  const gate = startGate(source, sessionId, opts.onTurnStart);
+  const stallGuarded = withStallGuard(gate.stream, {
     sessionId,
     timeoutMs: opts.stallTimeoutMs ?? SESSIONS.TURN_STALL_TIMEOUT_MS,
     // Same first-event window as an ordinary turn (DOR-1229): a `/compact` that
@@ -332,9 +334,10 @@ export async function triggerCommandIntent(
   // The run continues in the background; the request does not await it. The final
   // `.catch` is the last line of defense against a feedProjector-internal
   // rejection so the detached promise never becomes an unhandled rejection.
-  void feedProjector(projector, guarded, opts.onTurnStart ? { onTurnStart: opts.onTurnStart } : {})
+  void feedProjector(projector, guarded, { onTurnStart: gate.onTurnStart })
     .catch((err: unknown) => opts.onError?.(err))
     .finally(() => {
+      gate.close();
       releaseOnce();
       // Contained, exactly as `triggerTurn` contains its own: this is the run's
       // settlement path, where a throw becomes an unhandled rejection.
