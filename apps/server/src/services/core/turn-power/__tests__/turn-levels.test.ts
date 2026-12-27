@@ -281,19 +281,13 @@ describe('the ceiling a room entry puts on the turn it starts (DOR-3440)', () =>
 describe('a turn a continuation’s hold clamped (DOR-3203)', () => {
   afterEach(() => setContinuationHoldDb(undefined));
 
-  /** A chat whose latest turn was held, read back by a new process (a restart). */
-  function heldAcrossRestart(chat: string) {
+  // After a restart it carries the mark too: carry-on-after-restart.test.ts.
+  it('runs at the default, marks nothing it posts, and leaves the hold as it was', async () => {
+    const chat = fresh('woken');
+    const entry = fresh('woken-post');
     const db = createTestDb();
     setContinuationHoldDb(db);
     noteTurnHold(chat, true);
-    setContinuationHoldDb(db);
-    return db;
-  }
-
-  it('runs at the default, marks nothing it posts, and leaves the hold as it was', async () => {
-    const chat = fresh('woken-after-restart');
-    const entry = fresh('woken-post');
-    const db = heldAcrossRestart(chat);
     const runtime = wrapped({ [chat]: 'bypassPermissions' });
     await send(runtime, chat, ceilingForContinuation(chat));
     expect(lastTurnLevelOf(chat)).toEqual(DEFAULT);

@@ -19,6 +19,7 @@
  * @module services/runs/recovery/continue-after-restart
  */
 import { z } from 'zod';
+import { bothHold, type CarryOnBound } from '@dorkos/shared/merged-holds';
 import { personTyped } from '@dorkos/shared/turn-port';
 import { RUNS } from '../../../config/constants.js';
 import type { EffectStore, NewEffect } from '../effects/effect-store.js';
@@ -87,15 +88,38 @@ export type ContinuationBound = Pick<
 >;
 
 /**
- * A chat's bound as a turn continued after a restart starts with it. A continuation's hold limits
- * power and marks nothing, because a wake in the same process still knows what the held turn read.
- * After a restart the hold carries the mark itself.
+ * A chat's bound as a turn continued after a restart starts with it: a continuation's hold always
+ * carries the mark here, even when a turn of this process has already written the chat's hold.
  *
  * @param bound - The chat's bound (`ceilingForCarryOn`).
  * @internal Exported for testing.
  */
 export function boundAfterRestart(bound: ContinuationBound): ContinuationBound {
   return bound.continuationHold === true ? { ...bound, carriedMarks: { outsider: true } } : bound;
+}
+
+/**
+ * The start a source built again for a turn a restart cut (a room's, from its posts), under the
+ * bound its continuation was saved with too: never looser than either. Any other build is left as
+ * it is.
+ *
+ * @param saved - The run's saved start.
+ * @param built - What its source built now.
+ */
+export function continuedBuild(saved: StartPayload, built: StartPayload): StartPayload {
+  if (saved.continues !== true) return built;
+  return { ...built, ...bothHold(boundOf(saved), boundOf(built)), continues: true };
+}
+
+/** A start's bound alone. */
+function boundOf(start: StartPayload): CarryOnBound {
+  return {
+    ...(start.permissionCeiling !== undefined
+      ? { permissionCeiling: start.permissionCeiling }
+      : {}),
+    ...(start.continuationHold ? { continuationHold: true } : {}),
+    ...(start.carriedMarks?.outsider ? { carriedMarks: { outsider: true } } : {}),
+  };
 }
 
 /** What the handler needs. */
