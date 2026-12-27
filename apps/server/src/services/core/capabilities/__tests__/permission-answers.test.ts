@@ -264,6 +264,7 @@ const NO_ROW: Record<string, string[]> = {
     'rooms.save_file',
     'rooms.update_canvas_diff',
     'rooms.update_file',
+    'sessions.save_location',
   ],
   'a look at this computer that changes nothing': [
     'accounts_probe',
@@ -296,7 +297,6 @@ const NO_ROW: Record<string, string[]> = {
     'relay.save_connection',
     'relay.test_connection',
     'sessions.read_app_resource',
-    'sessions.save_location',
     'shapes.fork',
     'templates.create',
     'templates.delete',
