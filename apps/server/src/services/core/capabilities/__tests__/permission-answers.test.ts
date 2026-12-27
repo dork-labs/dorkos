@@ -192,7 +192,8 @@ describe('a saved Block or Ask', () => {
  * no entry: with no row, it runs in every case. Add to this list only with a reason of that kind.
  */
 const NO_ROW: Record<string, string[]> = {
-  'talking in a room it belongs to': ['rooms.post', 'rooms.react'],
+  'talking in a room it belongs to': ['rooms.discuss_canvas_document', 'rooms.post', 'rooms.react'],
+  'the room’s own merge rules decide who may': ['rooms.merge_work'],
   'its own notes, claims, records and wakes': [
     'heartbeat.end_beat',
     'memory.write',
@@ -278,6 +279,7 @@ const NO_ROW: Record<string, string[]> = {
     'marketplace.create_source_refresh',
     'marketplace.prune_cache',
     'relay.add_mailbox',
+    'relay.remove_mailbox',
     'runs.clear_turn_usage',
     'sessions.report_stream_health',
   ],
@@ -294,6 +296,7 @@ const NO_ROW: Record<string, string[]> = {
     'relay.leave_unclaimed_chat',
     'relay.reload_connections',
     'relay.save_connection',
+    'relay.test_binding',
     'relay.test_connection',
     'sessions.read_app_resource',
     'shapes.fork',
