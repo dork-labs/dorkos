@@ -23,6 +23,8 @@ import { marketplaceDomain } from '../../services/marketplace-mcp/marketplace-ca
 import type { MarketplaceMcpDeps } from '../../services/marketplace-mcp/marketplace-mcp-tools.js';
 import type { DisclosedEffects } from '../../services/marketplace/preview/disclosed-effects.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { marketplaceDoorsDomain } from '../../services/marketplace/doors/marketplace-door-capabilities.js';
 
 const PACKAGE = 'northwind-pack';
 
@@ -93,6 +95,10 @@ describe('marketplace install and update confirmation', () => {
   });
   const approvals = new ApprovalService(createTestDb());
   const owner = frontDoorStepUpHarness(() => [
+    // Checking one package for an update is served by the capability mount (DOR-4978).
+    capabilityGroup(marketplaceDoorsDomain, {
+      marketplaceDeps: { dorkHome, updateFlow } as unknown as MarketplaceMcpDeps,
+    }),
     {
       path: '/api/marketplace',
       routes: createMarketplaceRoutes({
