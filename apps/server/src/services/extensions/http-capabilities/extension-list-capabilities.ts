@@ -10,9 +10,12 @@
  *
  * Its domain also carries the two rescans (`extension-folder-capabilities.ts`), the
  * approval and step-up lists (`extension-approval-list-capabilities.ts`), one mini
- * app's own reads and server start (`extension-store-capabilities.ts`), a person's
- * switches for one (`extension-switch-capabilities.ts`) and the writes to the trusted
- * sources (`extension-trust-capabilities.ts`).
+ * app's own reads and server start (`extension-store-capabilities.ts`), what it saved
+ * (`extension-saved-data-capabilities.ts`), a person's yes to its code
+ * (`extension-approve-capabilities.ts`), its settings for one project
+ * (`extension-project-settings-capability.ts`), a person's switches for one
+ * (`extension-switch-capabilities.ts`) and the writes to the trusted sources
+ * (`extension-trust-capabilities.ts`).
  *
  * ## Who may read them: the hand routes' readers
  *
@@ -57,6 +60,9 @@ import {
 } from './extension-folder-capabilities.js';
 import { extensionApprovalListCapabilities } from './extension-approval-list-capabilities.js';
 import { extensionStoreCapabilities } from './extension-store-capabilities.js';
+import { extensionApproveCapabilities } from './extension-approve-capabilities.js';
+import { setProjectSettingsCapability } from './extension-project-settings-capability.js';
+import { extensionSavedDataCapabilities } from './extension-saved-data-capabilities.js';
 import { extensionSwitchCapabilities } from './extension-switch-capabilities.js';
 import { extensionTrustCapabilities } from './extension-trust-capabilities.js';
 
@@ -201,6 +207,9 @@ export const extensionListDomain: CapabilityDomain = {
     followFolderCapability,
     ...extensionApprovalListCapabilities,
     ...extensionStoreCapabilities,
+    ...extensionSavedDataCapabilities,
+    ...extensionApproveCapabilities,
+    setProjectSettingsCapability,
     ...extensionSwitchCapabilities,
     ...extensionTrustCapabilities,
   ],

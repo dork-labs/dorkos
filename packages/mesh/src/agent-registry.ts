@@ -13,7 +13,15 @@ import type { Db } from '@dorkos/db';
 import type { AgentManifest, AgentRuntime } from '@dorkos/shared/mesh-schemas';
 import { EffortLevelSchema } from '@dorkos/shared/schemas';
 import { agentIdOf, agentRefOf, awaitsFold, heldByOldName } from './agent-id-lookups.js';
+import type {
+  AgentIdentityChange,
+  AgentIdentityObserver,
+  AgentRegistryOptions,
+} from './agent-registry-options.js';
 import { computeHealthStatus } from './health.js';
+import { OwnNicknames } from './own-nickname.js';
+
+export type { AgentIdentityChange, AgentIdentityObserver, AgentRegistryOptions };
 
 // === Types ===
 
@@ -46,68 +54,6 @@ export interface AgentListFilters {
  *   was folded from (DOR-5604), so nothing was written: the boot fold moves it.
  */
 export type UpsertResult = 'registered' | 'duplicate-id' | 'awaiting-fold';
-
-/**
- * One committed change to an agent's IDENTITY — the facts a roster draws with.
- *
- * `registered` is an id the registry had never held, `updated` is a field on an
- * id it already held (a rename, a new icon, a move), `removed` is a row that is
- * gone. Names and ids: a subscriber that wants the manifest reads it back, so
- * this can never be a second, drifting copy of it.
- *
- * **This is the IN-PROCESS shape, and it is wider than the wire.** A server-side
- * subscriber gets `projectPath` because it is genuinely useful in-process and
- * costs nothing to pass. The `agents_changed` broadcast built from it does NOT
- * carry it: that frame goes to every connection on the global stream, including
- * an agent's, nothing on the client reads it, and the narrower payload is the
- * one that needs no argument (`services/core/streams/screen/live-change-broadcasts.ts`).
- */
-export interface AgentIdentityChange {
-  /** What happened to the row. */
-  kind: 'registered' | 'updated' | 'removed';
-  /** The agent's ULID. */
-  agentId: string;
-  /** Where the agent lives — absent only when a removed row could not be read first. */
-  projectPath?: string;
-  /** The agent's slug (its relay subject), when known. */
-  name?: string;
-  /** The agent's display name, when it has one. */
-  displayName?: string;
-}
-
-/** Called once per committed identity write. See {@link AgentRegistryOptions.onIdentityChange}. */
-export type AgentIdentityObserver = (change: AgentIdentityChange) => void;
-
-/** Optional collaborators for {@link AgentRegistry}. */
-export interface AgentRegistryOptions {
-  /**
-   * Called once after each committed write that CHANGED an agent's identity —
-   * `upsert`, `update`, `remove`, `relocate`.
-   *
-   * **Health and liveness writes deliberately do not reach it, and not because
-   * nothing draws them.** The Team page and the topology view both render
-   * `healthStatus`, so health IS on screen. The reason is volume and ownership:
-   * `updateHealth` fires on every single message an agent sends, which is a
-   * per-message write rate no roster invalidation should ride; and
-   * `markUnreachable`/`markReachable` already have an event of their own,
-   * `mesh_liveness_changed`, which is what the surfaces that care subscribe to.
-   * Two events with two cadences, not one event carrying both.
-   *
-   * **A write that changes nothing is not a change.** The unified scanner
-   * re-yields every manifest-bearing directory it walks past and the reconciler
-   * scans every five minutes, so `upsert` is called for every registered agent
-   * on a five-minute cadence with byte-identical values. Firing on those would
-   * make this a periodic timer wearing an event's name. So each write compares
-   * the row before and after (`updatedAt` excluded, since every write moves it)
-   * and stays silent when nothing moved.
-   *
-   * Synchronous, and its throws are caught and logged: a reaction must never
-   * abort the write it rode in on.
-   */
-  onIdentityChange?: AgentIdentityObserver;
-  /** Where a throwing observer is reported. Defaults to `console`. */
-  logger?: import('@dorkos/shared/logger').Logger;
-}
 
 /** An agent entry with computed health status. */
 export interface AgentHealthEntry extends AgentRegistryEntry {
@@ -148,6 +94,9 @@ export interface AggregateStats {
  * ```
  */
 export class AgentRegistry {
+  /** Which agent holds a nickname; absent when the host names none. */
+  private readonly nicknames: OwnNicknames | undefined;
+
   /**
    * Create an AgentRegistry backed by a Drizzle database instance.
    *
@@ -157,7 +106,23 @@ export class AgentRegistry {
   constructor(
     private readonly db: Db,
     private readonly options: AgentRegistryOptions = {}
-  ) {}
+  ) {
+    const { namer, logger = console } = options;
+    this.nicknames = namer && new OwnNicknames(db, { namer, logger });
+    this.nicknames?.settleStored();
+  }
+
+  /**
+   * The nickname an agent's row takes when it is asked to hold `wanted`: that
+   * one, or the row's own when another agent already holds it.
+   *
+   * @param id - The agent's ULID.
+   * @param wanted - The nickname its file or caller asks for, if any.
+   */
+  ownNickname(id: string, wanted: string | undefined): string | undefined {
+    const stored = this.get(id)?.nickname;
+    return this.nicknames ? this.nicknames.settle(id, wanted, stored) : (wanted ?? stored);
+  }
 
   /**
    * Tell the identity observer that a write landed, without letting it break
@@ -247,6 +212,10 @@ export class AgentRegistry {
     // stays silent. See `AgentRegistryOptions.onIdentityChange`.
     const before = existingById ? this.identitySnapshot(agent.id) : undefined;
 
+    // Written once (DOR-3065): a file that lost it to an overlapping write never
+    // clears the row, which the reconciler puts back in the file.
+    const nickname = this.ownNickname(agent.id, agent.nickname) ?? null;
+
     // What a re-registration writes over an existing row. When every column
     // already holds it, the write is skipped (DOR-2900): the reconciler re-reads
     // every agent's manifest every five minutes, and rewrote every row each time.
@@ -265,9 +234,7 @@ export class AgentRegistry {
       isSystem: agent.isSystem ?? false,
       color: agent.color ?? null,
       icon: agent.icon ?? null,
-      // Written once (DOR-3065): a file that lost it to an overlapping write
-      // never clears the row, which the reconciler puts back in the file.
-      nickname: agent.nickname ?? existingById?.nickname ?? null,
+      nickname,
       model: agent.model ?? null,
       effort: agent.effort ?? null,
       account: agent.account ?? null,
@@ -298,7 +265,7 @@ export class AgentRegistry {
         isSystem: agent.isSystem ?? false,
         color: agent.color ?? null,
         icon: agent.icon ?? null,
-        nickname: agent.nickname ?? null,
+        nickname,
         model: agent.model ?? null,
         effort: agent.effort ?? null,
         account: agent.account ?? null,
@@ -432,6 +399,18 @@ export class AgentRegistry {
   }
 
   /**
+   * The nickname the registry holds for an agent in the folder it is registered
+   * at; none for any other folder.
+   *
+   * @param id - The agent's ULID.
+   * @param projectPath - The folder its file is in.
+   */
+  nicknameAt(id: string, projectPath: string): string | undefined {
+    const entry = this.getByPath(projectPath);
+    return entry?.id === id ? entry.nickname : undefined;
+  }
+
+  /**
    * Check whether a project path is already registered.
    *
    * @param projectPath - Absolute path to the project directory
@@ -491,7 +470,7 @@ export class AgentRegistry {
         isSystem: merged.isSystem ?? false,
         color: merged.color ?? null,
         icon: merged.icon ?? null,
-        nickname: merged.nickname ?? existing.nickname ?? null,
+        nickname: this.ownNickname(id, merged.nickname) ?? null,
         model: merged.model ?? null,
         effort: merged.effort ?? null,
         account: merged.account ?? null,

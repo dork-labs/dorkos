@@ -21,7 +21,7 @@ import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { operatorAudience } from '../../services/notifications/notification-entitlement.js';
-import { createApprovalsRoutes } from '../approvals.js';
+import { approvalGroups } from './approval-groups.js';
 
 const NAMED: ApprovalMarkReason = {
   kind: 'reads',
@@ -64,20 +64,16 @@ beforeEach(() => {
     summary: 'Send an email',
     markReason: { ...NAMED, hold: { switchAgentId: 'agent-wren' } },
   }).approvalId;
-  const routes = createApprovalsRoutes(approvals, { isLoginEnabled: () => false });
   app = target.mount(
-    honoGroupListener(
-      { path: '/api/approvals', routes },
-      {
-        before: async (c, next) => {
-          if (c.req.header('x-test-via') === 'lan') {
-            markIngress(c.env.incoming, 'lan');
-            c.set('user', { userId: 'owner', credential: 'cookie' });
-          }
-          await next();
-        },
-      }
-    )
+    honoGroupListener(approvalGroups(approvals, { isLoginEnabled: () => false }), {
+      before: async (c, next) => {
+        if (c.req.header('x-test-via') === 'lan') {
+          markIngress(c.env.incoming, 'lan');
+          c.set('user', { userId: 'owner', credential: 'cookie' });
+        }
+        await next();
+      },
+    })
   );
 });
 afterAll(() => {

@@ -1,8 +1,8 @@
 /**
  * The `package-source` caller bar (`http.callerBar: 'package-source'`): who may change where
- * packages come from. It is the one function `/api/marketplace/sources` runs
- * (`routes/marketplace/context.ts`), so the mount and the hand routes give every caller the same
- * status, code and sentence, in the same order:
+ * packages come from (`marketplace.add_source` and `marketplace.remove_source`). The mount runs it
+ * (`routes/capability-person-bars.ts`) on `/api/marketplace/sources` and by id alike, so both doors
+ * give every caller the same status, code and sentence, in the same order:
  *
  * 1. The person's session: a caller that names no machine and lacks it is told where in the app
  *    to do this (`person_only`).

@@ -320,13 +320,6 @@
       "problemRefusalUnlessOwner": [
         {
           "class": "b",
-          "n": 2,
-          "reason": "front door: link/unlink the DorkOS account"
-        }
-      ],
-      "refuseFrontDoorChange": [
-        {
-          "class": "b",
           "n": 1,
           "reason": "front door: link/unlink the DorkOS account"
         }
@@ -460,13 +453,6 @@
       ]
     },
     "routes/owner-factors.ts": {
-      "readOwnerAccount": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: owner sign-in factors"
-        }
-      ],
       "refuseFrontDoorChange": [
         {
           "class": "b",
@@ -661,21 +647,21 @@
         }
       ]
     },
-    "routes/tunnel.ts": {
-      "refuseFrontDoorChange": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: own tunnel"
-        }
-      ]
-    },
     "services/canvas/doc-channel/doc-source-policy.ts": {
       "readOwnerAccount": [
         {
           "class": "e",
           "n": 1,
           "reason": "docInstallationOwner: names the install owner for a document grant"
+        }
+      ]
+    },
+    "services/core/auth/factors/owner-factors.ts": {
+      "readOwnerAccount": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: owner sign-in factors"
         }
       ]
     },

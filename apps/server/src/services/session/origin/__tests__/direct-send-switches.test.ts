@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { MESSAGEABLE_ORIGINS } from '@dorkos/shared/turn-port';
 import { relayServesLaunchOrigin } from '../../../core/session-relay/relay-serves.js';
 import { CHAT_SENDABLE_ORIGINS } from '../../../conversations/chat-messages/chat-target.js';
-import { liveOutsideTurnCheck } from '../../local-browser/outside-turn.js';
+import { liveOutsideTurnCheck } from '../../../../startup/steps/permissions/local-browser-outside-turn.js';
 import { sessionVisibilityForOrigin } from '../turn-origin.js';
 
 /** The outside-turn check for a direct send's chat whose run started `start`. */

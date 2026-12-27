@@ -48,7 +48,7 @@ import {
 import {
   FOLDER_RULES_TOO_LONG_DEDUPE_MS,
   FOLDER_RULES_TOO_LONG_ENTRIES,
-} from '../folder-allow-notice.js';
+} from '../../../../notifications/secret-file-notifications.js';
 import { applyFolderAllowsToLaunch } from '../launch-folder-allows.js';
 import {
   firstTimeToldAbout,

@@ -7,7 +7,7 @@ import {
   verdictFor,
   recordedDefaultFor,
 } from '../default-verdicts.js';
-import { PROTECTIVE_CARRYOVERS } from '../protected-state.js';
+import { PROTECTIVE_CARRYOVERS } from '../../config/protected/protected-state.js';
 import { configSchemaLeafPaths } from '../../operator/config-disclosure.js';
 
 /** Read a dot-path out of an object. `[]` hops are array elements, not read. */

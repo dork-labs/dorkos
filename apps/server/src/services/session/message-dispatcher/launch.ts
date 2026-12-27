@@ -13,11 +13,7 @@ import {
 import { triggerTurn, type TriggerTurnResult } from '../trigger-turn.js';
 import { emitQueueUpdate } from '../queue-stream-events.js';
 import { TURN_NO_ANSWER } from '../launch/turn-not-started.js';
-import { noteRoomTurnWords } from '../../core/turn-power/outside-words.js';
-import {
-  forgetOwnersCleanSend,
-  noteOwnersCleanSend,
-} from '../../core/turn-power/held-chat-mark.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import { isExtensionClientId } from '@dorkos/shared/extension-id';
 import {
   emitLifecycle,
@@ -262,8 +258,9 @@ export function launchDispatch(
   const ownersClean = isOwnersCleanSend(plan);
   // The verdicts the turn seam reads, by the id the runtime gets, decided afresh on every launch:
   // whether it clears a held chat (DOR-4515), and what a carried hold read from (Fewer asks §8.2).
-  if (ownersClean) noteOwnersCleanSend(runtimeMessageIdFor(messageId), plan.sessionId);
-  else forgetOwnersCleanSend(runtimeMessageIdFor(messageId));
+  if (ownersClean)
+    spaceTurns().ownersCleanSend.note(runtimeMessageIdFor(messageId), plan.sessionId);
+  else spaceTurns().ownersCleanSend.forget(runtimeMessageIdFor(messageId));
   const carriesHold = noteLaunchCarriedHold(
     runtimeMessageIdFor(messageId),
     plan,
@@ -272,7 +269,7 @@ export function launchDispatch(
   if (carriesWords || ownersClean) {
     const canonical = plan.runtime.getInternalSessionId(plan.sessionId) ?? plan.sessionId;
     for (const id of new Set([plan.sessionId, sessionKey, canonical])) {
-      noteRoomTurnWords(id, carriesWords);
+      spaceTurns().noteTurnWords(id, carriesWords);
     }
   }
   let started: Promise<TriggerTurnResult>;

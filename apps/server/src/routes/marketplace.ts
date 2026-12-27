@@ -1,12 +1,12 @@
 /**
- * Marketplace management routes -- sources, plus package preview, install,
- * uninstall and update, the all-packages update door, a held-back package's
- * decision and dev links, under `/api/marketplace/*`.
+ * Marketplace management routes -- package preview, install, uninstall and
+ * update, the all-packages update door, and making dev links, under
+ * `/api/marketplace/*`. The rest are capabilities the mount serves
+ * (`services/marketplace/doors/`, DOR-4978).
  *
  * The routes are built by a factory that injects their dependencies
- * (source manager, cache, fetcher, installer, uninstall flow, update flow,
- * dorkHome), so a test can serve them behind the `/api` chain without touching
- * the real filesystem. They are served from the Hono `/api` app
+ * (installer, uninstall flow, update flow, dorkHome), so a test can serve them
+ * behind the `/api` chain without touching the real filesystem. They are served from the Hono `/api` app
  * (`http/hono-api.ts`), and only when the marketplace started
  * (`startup/marketplace.ts`).
  *
@@ -14,12 +14,8 @@
  */
 import { Hono } from 'hono';
 import type { ApiEnv } from '../http/api-chain.js';
-import type { MarketplaceCache } from '../services/marketplace/cache/marketplace-cache.js';
-import type { MarketplaceSourceManager } from '../services/marketplace/sources/marketplace-source-manager.js';
-import type { PackageFetcher } from '../services/marketplace/package-fetcher.js';
 import type { InstallerLike } from '../services/marketplace/installer/marketplace-installer.js';
 import type { GlobalConsentRecorder } from '../services/marketplace/consent/global-plugin-consent.js';
-import type { AskAboutWithheldGlobalPluginsOptions } from '../services/marketplace/consent/ask-withheld-global-plugins.js';
 import type { ConfirmationProvider } from '../services/marketplace-mcp/confirmation-provider.js';
 import type { UninstallFlow } from '../services/marketplace/flows/uninstall/uninstall.js';
 import type { UpdateFlow } from '../services/marketplace/flows/update.js';
@@ -29,19 +25,11 @@ import type { CapabilityRegistry } from '../services/core/capabilities/index.js'
 import type { DevLinkService } from '../services/marketplace/dev-links/index.js';
 import { createRouteContext } from './marketplace/context.js';
 import { mountDevLinkRoutes } from './marketplace/dev-links.js';
-import { mountHeldBackRoutes } from './marketplace/held-back.js';
 import { mountPackageActionRoutes } from './marketplace/package-actions.js';
-import { mountSourceRoutes } from './marketplace/sources.js';
 import { mountUpdateRoutes } from './marketplace/updates.js';
 
 /** Dependencies injected into {@link createMarketplaceRoutes}. */
 export interface MarketplaceRouteDeps {
-  /** Source manager for marketplaces.json CRUD. */
-  sourceManager: MarketplaceSourceManager;
-  /** Cache abstraction for marketplace.json documents and cloned packages. */
-  cache: MarketplaceCache;
-  /** Fetcher that resolves marketplace.json documents and package clones. */
-  fetcher: PackageFetcher;
   /** Installer orchestrator for preview and install dispatch. */
   installer: InstallerLike;
   /** Uninstall flow — removes installed packages. */
@@ -85,12 +73,6 @@ export interface MarketplaceRouteDeps {
    */
   consent: GlobalConsentRecorder;
   /**
-   * What runs after a person's yes on a held-back global package: the approval
-   * primitive and the plugin refresh (DOR-2306). Its review door, which raises
-   * the card again, is on the capability mount and gets the same pair.
-   */
-  heldBackCards: Pick<AskAboutWithheldGlobalPluginsOptions, 'approvals' | 'onGranted'>;
-  /**
    * List the registered agents whose project directories the cross-scope
    * installed scan should walk (typically `meshCore.listWithPaths()`). When
    * absent — mesh disabled or not yet initialized — the installed listing
@@ -98,7 +80,7 @@ export interface MarketplaceRouteDeps {
    */
   listAgentScopes?: () => AgentScopeRef[];
   /**
-   * Creates, lists and removes dev links (DOR-2696), the same service the
+   * Previews and creates dev links (DOR-2696), the same service the
    * `marketplace_link` capability uses. Absent, the `/dev-links` routes answer
    * 503.
    */
@@ -118,33 +100,28 @@ export type MarketplaceRoutes = Hono<ApiEnv>;
  * (`GET /sources`, `/cache`, `/packages`, `/installed`, `/installed/:name`,
  * `/updates`, `/held-back`, `/dev-links`) are capabilities the mount serves
  * (`services/marketplace/doors/marketplace-read-capabilities.ts`, DOR-4978), and
- * so are clearing and pruning the cache, raising a held-back package's card
- * again, checking a package's files, checking a source now, one package's detail,
- * checking one package for an update and previewing a dev link
+ * so are clearing and pruning the cache, adding, removing and checking a
+ * source, a held-back package's card and its decision, checking a package's
+ * files and keeping its leftover ones, unlinking a dev link, previewing one,
+ * checking one package for an update, and one package's detail
  * (`marketplace-door-capabilities.ts`).
  *
- * - `POST /sources` — add a new source and fetch its listing once (operator-only; agents are refused)
- * - `DELETE /sources?name=` — remove a source (operator-only; agents are refused)
  * - `POST /packages/:name/previews` — build a permission preview without installing
  * - `POST /packages/:name/install` — install a package
  * - `POST /packages/:name/uninstall` — uninstall a package
  * - `POST /updates` — reinstall exactly the installations a person was shown, held to what they saw
- * - `POST /held-back/:name/decision` — a person's decision on a held-back package
  * - `POST /dev-links` — run a package from a folder (gated by `marketplace.link`)
- * - `DELETE /dev-links/:name` — switch back (the person only)
  *
- * @param deps - Injected dependencies (source manager, cache, fetcher,
- *   installer, uninstall flow, update flow, dorkHome).
+ * @param deps - Injected dependencies (installer, uninstall flow, update flow,
+ *   dorkHome).
  */
 export function createMarketplaceRoutes(deps: MarketplaceRouteDeps): MarketplaceRoutes {
   const app: MarketplaceRoutes = new Hono<ApiEnv>();
   const ctx = createRouteContext(deps);
   // Registered in this order. No two groups share a path, so the order changes
   // no answer.
-  mountSourceRoutes(app, deps, ctx);
   mountPackageActionRoutes(app, deps, ctx);
   mountUpdateRoutes(app, deps, ctx);
-  mountHeldBackRoutes(app, deps, ctx);
   mountDevLinkRoutes(app, deps, ctx);
   return app;
 }

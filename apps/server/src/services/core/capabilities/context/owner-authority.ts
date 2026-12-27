@@ -83,6 +83,12 @@
  * run on the real inbound request (`lib/http/package-source-bar.ts`) and on a pass mints a
  * {@link PackageSourcePass}. Only that class opens this bar, and it opens no other.
  *
+ * ## `place`: where the caller is
+ *
+ * For `http.callerBar: 'place'` the mount asks only whether the request is at this computer
+ * (`lib/http/place-bar.ts`) and on a pass mints a `PlacePass` (`place-pass.ts`), in a slot of its
+ * own. It is no person bar pass, opens no other bar, and adds nothing to the handler's context.
+ *
  * ## `chat-turn`: the calling chat
  *
  * No pass from the mount: the registry runs the bar itself, from the verified
@@ -108,6 +114,7 @@ import { assertProgramCaller } from './program-bar.js';
 import { DecisionAuthorityPassMarker } from './decision-authority-pass.js';
 import { assertDocumentActor } from './document-actor.js';
 import { assertChatGuardRan } from './room-caller.js';
+import { assertAtPlace } from './place-pass.js';
 
 declare module '../registry.js' {
   interface CapabilityInvocationContext {
@@ -316,8 +323,9 @@ export interface CallerBarContext {
  *   chat's own live turn (and behind `agent-shell`, also `CALL_ENDED` for a turn that ended),
  *   and `PROGRAM_KEY_REQUIRED` behind the `program` bar
  *   for a call whose caller is not a program, and `NOT_ON_THIS_SURFACE` for a document's
- *   capability called anywhere but on its own path (`document-actor.ts`), or a guarded chat's called where
- *   no guard ran (`room-caller.ts`).
+ *   capability called anywhere but on its own path (`document-actor.ts`), a guarded chat's called where
+ *   no guard ran (`room-caller.ts`), and behind the `place` bar for a call the mount did not find at
+ *   this computer (`place-pass.ts`).
  */
 export async function callerBarContext(
   capability: Pick<CapabilityDefinition, 'surfaces'>,
@@ -327,6 +335,7 @@ export async function callerBarContext(
     readonly callerPass?: unknown;
     readonly documentActorPass?: unknown;
     readonly roomCallerPass?: unknown;
+    readonly placePass?: unknown;
   },
   deps: Pick<CapabilityDeps, 'chatTurnDeps'>
 ): Promise<CallerBarContext> {
@@ -338,6 +347,10 @@ export async function callerBarContext(
   if (bar === 'agent-shell') return { chatTurn: await agentShellOf(deps, supplied) };
   if (bar === 'program') {
     assertProgramCaller(supplied);
+    return {};
+  }
+  if (bar === 'place') {
+    assertAtPlace(supplied);
     return {};
   }
   if (

@@ -205,6 +205,13 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
   ],
   ['relay.remove_dead_letters', 'handler-rules', 'delete', '/api/relay/dead-letters', 'person'],
   ['rooms.change_settings', 'handler-rules', 'patch', '/api/rooms/{id}', undefined],
+  [
+    'rooms.discuss_canvas_document',
+    'handler-rules',
+    'post',
+    '/api/rooms/{id}/canvas/{documentId}/thread',
+    undefined,
+  ],
   ['rooms.halt', 'handler-rules', 'post', '/api/rooms/{id}/halt', undefined],
   ['rooms.halt_agent', 'handler-rules', 'post', '/api/rooms/{id}/halt/{authorId}', undefined],
   [
@@ -312,6 +319,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/sessions/{sessionId}/stream-health',
     undefined,
   ],
+  ['sessions.save_location', 'handler-rules', 'post', '/api/session-locations', undefined],
   [
     'sessions.set_canvas_editing',
     'handler-rules',

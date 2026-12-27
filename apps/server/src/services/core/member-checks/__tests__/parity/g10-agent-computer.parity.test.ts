@@ -15,12 +15,18 @@ import type { G10Routes } from './g10-sites.js';
 
 // Before any import that reads the environment: this process is an agent computer.
 vi.stubEnv('DORKOS_SERVER_ROLE', 'agent-computer');
-const { decideSessionGate } = await import('../../../auth/session-gate.js');
+const { decideSessionGate: gate } = await import('../../../auth/session-gate.js');
+const { resolveAgentToken } = await import('../../../../../middleware/agent-identity.js');
 const identity = await import('../../../agent-identity/agent-identity-service.js');
 const matrix = await import('./caller-matrix.js');
 const answers = await import('./g10-answers.js');
 const { askG10, g10Routes } = await import('./g10-sites.js');
 const { closeParityWorld, enterPosture, openParityWorld } = await import('./posture.js');
+
+/** The real gate, handed who holds an agent token as the request chain hands it. */
+const decideSessionGate = (...[method, path, request, access]: Parameters<typeof gate>) =>
+  gate(method, path, request, access, resolveAgentToken);
+
 const { AGENT_COMPUTER_ANSWERS, AGENT_COMPUTER_HUB_OWNED, AGENT_COMPUTER_SERVED_READS } = answers;
 
 const CELLS = [...matrix.PARITY_CELLS, ...matrix.G10_EXTRA_CELLS];

@@ -915,7 +915,8 @@ describe('contract: the space routes with login on', () => {
   });
   // A new key reaches its own chats only (spec send-to-an-agent §8.7): a space's rooms are the person's.
   const KEY_REACH = problemBody('person_only', {
-    detail: 'Only the person can open this. This key reaches its own chats only.',
+    detail:
+      'This key reaches only its own chats. Widen it in Settings → Login & security → Programs.',
   });
 
   beforeAll(async () => {

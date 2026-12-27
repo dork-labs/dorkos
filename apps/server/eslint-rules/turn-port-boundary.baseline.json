@@ -15,7 +15,6 @@
     "src/services/mesh/mcp-capability-deps.ts": 1,
     "src/services/mesh/mcp-revocation.ts": 1,
     "src/services/mesh/mcp-signin-resume.ts": 1,
-    "src/services/notifications/declared-entries.ts": 1,
     "src/services/notifications/emitters/account-signin-review.ts": 1,
     "src/services/notifications/emitters/ask-resolution.ts": 1,
     "src/services/record/activity/plugin-reload-activity.ts": 1,

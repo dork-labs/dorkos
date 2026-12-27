@@ -66,6 +66,7 @@ describe('Outside text routes', () => {
       writeAgent: async (agentId, next) => {
         state.files.set(agentId, next);
       },
+      saveChoice: () => {},
       ownerMade: () => true,
       activity: world.activity,
     });

@@ -66,7 +66,12 @@ export function createPageMethods(baseUrl: string) {
     },
 
     async takeDownPage(pageId: string): Promise<void> {
-      await api.call('page.take_down', { path: { pageId } });
+      const answer = await api.call('page.take_down', { path: { pageId } });
+      // A `202` asks for a yes instead: the page is still up.
+      if (!('takenDown' in answer)) {
+        const message = 'The page is still up. Approve the request, or sign in and try again.';
+        throw Object.assign(new Error(message), { status: 202 });
+      }
     },
 
     async sharePagePassword(pageId: string): Promise<PageShareOutput> {

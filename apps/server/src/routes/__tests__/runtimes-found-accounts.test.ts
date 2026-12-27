@@ -41,20 +41,14 @@ vi.mock('../../lib/logger.js', () => ({
 }));
 
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
-import { createRuntimesRoutes } from '../runtimes.js';
 import { wireRuntimeSettingsDoors } from '../runtime-settings-reader.js';
 import { runtimeReadsDomain } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
-// The list is a capability the mount serves (`runtimes.found_accounts`, DOR-4978); hiding one is by hand.
+// Capabilities the mount serves (`runtimes.found_accounts`, `runtimes.dismiss_found_folder`, DOR-4978).
 wireRuntimeSettingsDoors();
-const server = listeningServer(
-  honoGroupListener([
-    capabilityGroup(runtimeReadsDomain),
-    { path: '/api/runtimes', routes: createRuntimesRoutes() },
-  ])
-);
+const server = listeningServer(honoGroupListener(capabilityGroup(runtimeReadsDomain)));
 
 let dorkHome: string;
 

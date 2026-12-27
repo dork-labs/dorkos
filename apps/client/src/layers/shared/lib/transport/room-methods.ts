@@ -341,7 +341,7 @@ export function createRoomMethods(baseUrl: string) {
       id: string,
       input: { summary: string; worktree: string }
     ): Promise<RoomMergeResult> {
-      return (await api.call('rooms.mergeRepo', { path: { id }, body: input })) as RoomMergeResult;
+      return (await api.call('rooms.merge_work', { path: { id }, body: input })) as RoomMergeResult;
     },
 
     /**
@@ -578,7 +578,7 @@ export function createRoomMethods(baseUrl: string) {
 
     /** Open this document's discussion, or re-open the one already there. */
     async discussCanvasDocument(id: string, documentId: string): Promise<CanvasThreadResponse> {
-      return (await api.call('rooms.createCanvasThread', {
+      return (await api.call('rooms.discuss_canvas_document', {
         path: { id, documentId },
       })) as CanvasThreadResponse;
     },

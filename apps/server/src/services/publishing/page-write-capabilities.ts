@@ -6,7 +6,7 @@
  * | ---------------- | ------------------------------------- | ---------------- | ---------------- | --------- |
  * | `page.publish`   | `POST /api/pages` (`201`, `Location`) | `page_publish`   | `page publish`   | none      |
  * | `page.update`    | `POST /api/pages/{pageId}/versions`   | `page_update`    | `page update`    | none      |
- * | `page.take_down` | `DELETE /api/pages/{pageId}`          | `page_take_down` | `page take-down` | `narrow`   |
+ * | `page.take_down` | `DELETE /api/pages/{pageId}`          | `page_take_down` | `page take-down` | none      |
  *
  * `page.publish` and `page.update` copy again and refuse with `source_changed`,
  * carrying the new list, when the copy is not the list the publisher was shown
@@ -304,11 +304,10 @@ export const pageTakeDownCapability = defineCapability({
   title: 'Take a published page down',
   description:
     'Take a published page down: DorkOS Publish deletes its files and its link answers that ' +
-    'the page is gone. It narrows who can open it, so it never needs a yes.',
+    'the page is gone. It follows the Published pages setting, as publishing does. The owner ' +
+    'isn’t asked when they do it in the app.',
   tier: 'act',
   area: 'pages',
-  // Taking a page down lets nobody new in (§9.2).
-  permissionDirectionForInput: () => 'narrow',
   input: PageIdInputSchema,
   output: PageTakeDownOutputSchema,
   approvalDisplayFields: ['pageId'],

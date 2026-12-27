@@ -44,4 +44,30 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.update_canvas_document': 'local',
   'sessions.close_canvas_document': 'local',
   'sessions.set_canvas_editing': 'local',
+  // Saving a chat folder: an id, and an agent is refused.
+  'sessions.save_location': 'local',
+  // A person's views of what agents are told (DOR-4978): DorkOS's own blocks, as `instructions.read`.
+  'instructions.view_template': 'local',
+  'instructions.view_agent': 'local',
+  // The person's own marketplace writes (DOR-4978), which no agent reaches: what the person
+  // sent back, file names, and which copy is installed now.
+  'marketplace.remove_source': 'local',
+  'marketplace.decide_held_back': 'local',
+  'marketplace.keep_files': 'local',
+  'marketplace.delete_dev_link': 'local',
+  'marketplace.add_source': 'local',
+  // The person's extension doors (DOR-4978): agents are refused; extension records only.
+  'extensions.dismiss_approval': 'local',
+  'extensions.remove': 'local',
+  'extensions.forget_approval': 'local',
+  'extensions.restart': 'local',
+  'extensions.approve_run': 'local',
+  'extensions.approve_set': 'local',
+  'extensions.set_project_settings': 'local',
+  'extensions.enable_extension': 'local',
+  'extensions.disable_extension': 'local',
+  'extensions.revoke_run_approval': 'local',
+  'extensions.move_out': 'local',
+  'extensions.trust_source': 'local',
+  'extensions.stop_trusting_source': 'local',
 };

@@ -12,7 +12,7 @@ import {
   resetPermissionGate,
   type PermissionGateSources,
 } from '../../../services/core/capabilities/permission-enforcement.js';
-import { spaceTurns } from '../../../services/core/runtime-seam/space-turn-port.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import { boundToAgentLevel } from '../../../services/core/turn-power/agent-level-bound.js';
 import {
   ceilingForAutomaticMove,

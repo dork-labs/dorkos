@@ -123,6 +123,49 @@ export const MARKETPLACE_TOOL_REFUSALS = {
     code: 'upstream_unavailable',
     detail: "Couldn't fetch that source's listing, and none is saved. Try again.",
   },
+  // Adding and removing a source (`marketplace-source-write-capabilities.ts`).
+  MARKETPLACE_SOURCE_NAME_TAKEN: {
+    code: 'conflict',
+    detail: 'A package source with that name already exists. Pick another name.',
+  },
+  MARKETPLACE_SOURCE_NAME_UNUSABLE: {
+    code: 'invalid_request',
+    detail: "That name can't be used. Use letters, numbers, dots, dashes and underscores.",
+  },
+  MARKETPLACE_SOURCE_ADDRESS_UNSUPPORTED: {
+    code: 'invalid_request',
+    detail: "DorkOS can't fetch from that address. Use an https:// or file:// address.",
+  },
+  MARKETPLACE_SOURCE_NOT_ADDED: {
+    code: 'internal_error',
+    detail: "Couldn't add the package source. Try again.",
+  },
+  MARKETPLACE_SOURCE_UNNAMED: { code: 'invalid_request', detail: 'Name the source to remove.' },
+  MARKETPLACE_SOURCE_NOT_REMOVED: {
+    code: 'internal_error',
+    detail: "Couldn't remove the package source. Try again.",
+  },
+  // The person's own writes (`marketplace-person-write-capabilities.ts`).
+  MARKETPLACE_HELD_BACK_CHANGED: {
+    code: 'precondition_failed',
+    detail: "That package isn't held back as shown. Check again, then decide.",
+  },
+  MARKETPLACE_DECISION_NOT_RECORDED: {
+    code: 'internal_error',
+    detail: "Couldn't record the decision. Try again.",
+  },
+  MARKETPLACE_KEPT_FILES_CHANGED: {
+    code: 'precondition_failed',
+    detail: 'The kept files changed since you looked. Nothing was changed.',
+  },
+  MARKETPLACE_DEV_LINK_NAME_INVALID: {
+    code: 'invalid_request',
+    detail: 'That is not a package name.',
+  },
+  MARKETPLACE_DEV_LINK_NOT_UNLINKED: {
+    code: 'internal_error',
+    detail: "Couldn't unlink the dev link. Try again.",
+  },
   MARKETPLACE_PROJECT_PATH_REPEATED: {
     code: 'invalid_request',
     detail: 'Send `projectPath` only once.',
@@ -131,7 +174,8 @@ export const MARKETPLACE_TOOL_REFUSALS = {
     code: 'outside_boundary',
     detail: '`projectPath` is outside the folders DorkOS may use.',
   },
-  // Previewing a dev link (`marketplace-check-capabilities.ts`): `DevLinkError.toProblem()`
+  // Previewing or unlinking a dev link (`marketplace-check-capabilities.ts`,
+  // `marketplace-person-write-capabilities.ts`): `DevLinkError.toProblem()`
   // by its problem code, with the same sentences and fields.
   MARKETPLACE_DEV_LINK_INVALID_REQUEST: devLinkRefusal(
     'invalid_request',

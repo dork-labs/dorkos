@@ -55,10 +55,7 @@
  */
 import type { IncomingHttpHeaders } from 'node:http';
 import { logger } from '../../../lib/logger.js';
-import {
-  getAgentIdentityService,
-  type AgentIdentity,
-} from '../agent-identity/agent-identity-service.js';
+import type { AgentIdentity } from '../connections-lease/index.js';
 import { agentComputerRouteRefusal, type AgentComputerWriteRefusal } from './agent-writes.js';
 
 /** The header an agent presents its identity token in (`lib/http/agent-identity-header.ts`). */
@@ -84,6 +81,13 @@ const OWN_AUTHORIZER_PATHS: readonly RegExp[] = [
   /^\/a2a(\/.*)?$/,
   /^\/\.well-known\/agent(-card)?\.json$/,
 ];
+
+/**
+ * Who holds an agent identity token, or `undefined` for one nobody holds. The
+ * space side's answer (`core/agent-identity`), handed in by the
+ * routes that ask the session gate (`resolveAgentToken`, `middleware/agent-identity.ts`).
+ */
+export type ResolveAgentToken = (token: string) => Promise<AgentIdentity | undefined>;
 
 /** What the gate of an agent computer decided about one request. */
 export type AgentComputerGateDecision =
@@ -147,18 +151,21 @@ export function isAgentComputerOpenPath(path: string): boolean {
 
 /**
  * The live agent an `X-DorkOS-Agent` header names, or `undefined` when it
- * names none, or one that is revoked or expired. Never throws.
+ * names none, one that is revoked or expired, or any at all when nobody was
+ * handed in to say who holds it. Never throws.
  *
  * @param headers - The request headers.
+ * @param resolveToken - Who holds a token; absent, nobody does.
  */
 export async function liveAgentIdentity(
-  headers: IncomingHttpHeaders
+  headers: IncomingHttpHeaders,
+  resolveToken: ResolveAgentToken | undefined
 ): Promise<AgentIdentity | undefined> {
   const header = headers[AGENT_IDENTITY_HEADER];
   const token = (Array.isArray(header) ? header[0] : header)?.trim();
-  if (!token) return undefined;
+  if (!token || !resolveToken) return undefined;
   try {
-    const identity = await getAgentIdentityService()?.resolve(token);
+    const identity = await resolveToken(token);
     return identity && identity.inactive === undefined ? identity : undefined;
   } catch (err) {
     logger.debug('[agent-computer] Agent token resolution failed', { err: String(err) });
@@ -174,16 +181,19 @@ export async function liveAgentIdentity(
  * @param path - The path the router matches (`c.req.path`), as it arrived:
  *   not lowercased and without its query.
  * @param headers - The request headers.
+ * @param resolveToken - Who holds an agent token. Absent, every request that
+ *   needs a live agent is refused.
  */
 export async function decideAgentComputerGate(
   method: string,
   path: string,
-  headers: IncomingHttpHeaders
+  headers: IncomingHttpHeaders,
+  resolveToken: ResolveAgentToken | undefined
 ): Promise<AgentComputerGateDecision> {
   if (isAgentComputerOpenPath(path)) return { allowed: true };
   if (isAgentComputerSealedPath(path)) return { allowed: false };
   if (OWN_AUTHORIZER_PATHS.some((pattern) => pattern.test(path))) return { allowed: true };
-  const agentIdentity = await liveAgentIdentity(headers);
+  const agentIdentity = await liveAgentIdentity(headers, resolveToken);
   if (!agentIdentity) return { allowed: false };
   const refusal = agentComputerRouteRefusal(method, path);
   return refusal ? { allowed: false, refusal } : { allowed: true, agentIdentity };

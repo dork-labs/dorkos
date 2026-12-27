@@ -274,7 +274,7 @@ export function tolerateRetiredUiKeys(schema: { properties?: Record<string, unkn
  * has shipped, the migration has run for everyone who has opened DorkOS since,
  * and a file still in that encoding takes the recovery path like any other
  * unreadable one — with protections salvaged
- * (`safe-defaults/protected-state.ts`).
+ * (`config/protected/protected-state.ts`).
  *
  * The retired names arrive as `retired` because the migration bodies in
  * `config-migrations/` share them, and a migration's constants stay beside its

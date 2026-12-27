@@ -7,7 +7,7 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { ApprovalService } from '../../services/core/approvals/approval-service.js';
-import { createApprovalsRoutes } from '../approvals.js';
+import { approvalGroups } from './approval-groups.js';
 import { hookProjectionBinding } from '../../services/core/approvals/computer-asks/index.js';
 import {
   describeHookProjection,
@@ -72,13 +72,7 @@ afterEach(() => {
 function app(login: boolean, credential?: 'cookie' | 'api-key') {
   return target.mount(
     honoGroupListener(
-      {
-        path: '/api/approvals',
-        routes: createApprovalsRoutes(service, {
-          dorkHome: '/test-home',
-          isLoginEnabled: () => login,
-        }),
-      },
+      approvalGroups(service, { dorkHome: '/test-home', isLoginEnabled: () => login }),
       {
         before: async (c, next) => {
           if (credential) {

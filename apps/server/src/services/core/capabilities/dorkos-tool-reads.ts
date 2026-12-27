@@ -117,6 +117,9 @@ const anyRow =
 /** Whether a bare list holds any row: one mini app's labels, its author's own words. */
 const anyListed: ReturnsOutsideText = (returned) => Array.isArray(returned) && returned.length > 0;
 
+/** Whether a mini app had saved anything: its own words, or what it fetched. */
+const anythingSaved: ReturnsOutsideText = (returned) => (returned ?? null) !== null;
+
 /** Whether a mini app's project settings hold a value: its own page may have written it. */
 const anyStoredValue: ReturnsOutsideText = (returned) =>
   ((returned as { value?: unknown } | null)?.value ?? null) !== null;
@@ -285,7 +288,11 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.list_secrets': anyListed,
   'extensions.list_settings': anyListed,
   'extensions.list_decisions': anyRow('decisions'),
+  'extensions.list_inbox_decisions': (returned) =>
+    anyRow('decisions')(returned) || anyRow('offers')(returned),
   'extensions.get_project_settings': anyStoredValue,
+  'extensions.get_data': anythingSaved,
+  'extensions.get_prefs': anythingSaved,
   // The kinds of chat connection on `/api/relay` (DOR-4978): one a plugin brought marks.
   'relay.list_connection_kinds': anyConnectionKindFromPlugin,
   // ── Only what DorkOS, this computer or the team wrote ──────────────────────
@@ -340,17 +347,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   ...MESH_READS,
   ...PERSON_TOOL_READS,
   ...TEMPLATE_READS,
-  // The person's extension doors (DOR-4978): agents are refused; extension records only.
-  'extensions.dismiss_approval': 'local',
-  'extensions.remove': 'local',
-  'extensions.forget_approval': 'local',
-  'extensions.restart': 'local',
-  'extensions.enable_extension': 'local',
-  'extensions.disable_extension': 'local',
-  'extensions.revoke_run_approval': 'local',
-  'extensions.move_out': 'local',
-  'extensions.trust_source': 'local',
-  'extensions.stop_trusting_source': 'local',
   // Which mini app ids a folder change loaded and put away (DOR-4978).
   'extensions.follow_folder': 'local',
   // Whether a mini app's server half started, never why not (DOR-4978).

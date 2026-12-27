@@ -51,10 +51,10 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { dispatchCapability, type CapabilityDoorPorts } from './capability-dispatch.js';
 import { problem, sendProblem } from '@dorkos/http-kit';
 import { experimentOffProblem } from './capability-prechecks.js';
-import { assertHttpShape } from './capability-http-shape.js';
-import { bodyDisagreesWithPath, requestInput } from './capability-http-input.js';
 import { precheckOf } from './cloud-account-prechecks.js';
 import { SKIPPABLE_MIDDLEWARE } from './capability-mount-skips.js';
+import { assertHttpShape } from './capability-http-shape.js';
+import { bodyDisagreesWithPath, requestInput } from './capability-http-input.js';
 
 /**
  * Capabilities whose declared path a hand route still serves, each with the
