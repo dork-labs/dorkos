@@ -1,5 +1,5 @@
 /**
- * How the owner's connector doors class what they return, for `DORKOS_TOOL_READS`
+ * How the connector doors for the owner and for programs class what they return, for `DORKOS_TOOL_READS`
  * (`../dorkos-tool-reads.ts`, which spreads this table in). Split out of that file so it stays under
  * the line limit. Agents are refused every door here; each is still classed, because the census
  * names every capability once.
@@ -43,6 +43,7 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   // mini apps that receive them; a remove answers ids.
   'connectors.list_event_definitions': 'outside',
   'connectors.list_event_subscriptions': 'outside',
+  'connectors.add_event_subscription': 'outside',
   'connectors.get_event_source': 'outside',
   'connectors.remove_event_subscription': 'local',
   // The owner's access doors and the provider statuses (DOR-4978): agents are refused the doors;
@@ -56,6 +57,15 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   'connectors.set_chat_connection': 'local',
   'connectors.list_providers': 'local',
   'connectors.remove_provider_key': 'local',
+  // The app catalog carries names and descriptions from the services themselves.
+  'connectors.list_catalog': 'outside',
+  // A program's own reads, by its API key: agents are refused. An operation carries the app's own
+  // action names and schemas, a notification its update names, and a review the app's action text.
+  'connectors.list_accessible_connections': 'local',
+  'connectors.list_accessible_operations': 'outside',
+  'connectors.list_accessible_subscriptions': 'outside',
+  'connectors.list_agent_usage': 'local',
+  'connectors.get_program_review': 'outside',
   // Which agents change an app without asking (DOR-5645): agent ids, names and team ids.
   'connectors.list_agent_allowances': 'local',
   'connectors.allow_agent_writes': 'local',

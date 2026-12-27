@@ -24,6 +24,7 @@ export const conformanceConnectionSwitches = {
 export const conformanceRelayBus = {
   listMessages: () => ({ messages: [] }),
   getMessageDetail: () => null,
+  getDeliveryReceipt: () => null,
   listEndpoints: () => [],
   registerEndpoint: async (subject: string) =>
     ({ subject, hash: subject, maildirPath: '/nonexistent', registeredAt: '' }) as never,
@@ -215,10 +216,29 @@ export function conformanceMountMoveSamples(
     'connectors.list_event_definitions': { connectionId: 'conformance-connection' },
     'connectors.list_event_subscriptions': { connectionId: 'conformance-connection' },
     'connectors.get_event_source': { connectionId: 'conformance-connection' },
+    'connectors.add_event_subscription': {
+      connectionId: 'conformance-connection',
+      updates: {
+        requestId: '6be1ef29-aa17-4050-8c29-dcb235c1c372',
+        definitionId: 'conformance-definition',
+        filter: {},
+        agentId: 'conformance-agent',
+        destination: { kind: 'agent', id: 'conformance-agent' },
+      },
+    },
     'connectors.remove_event_subscription': {
       connectionId: 'conformance-connection',
       subscriptionId: 'conformance-subscription',
     },
+    // A program's own reads: behind the connector-program bar, refused before any service.
+    'connectors.list_accessible_connections': { agentId: 'conformance-agent' },
+    'connectors.list_accessible_operations': {
+      agentId: 'conformance-agent',
+      connectionId: 'conformance-connection',
+    },
+    'connectors.list_accessible_subscriptions': { agentId: 'conformance-agent' },
+    'connectors.list_agent_usage': { agentId: 'conformance-agent' },
+    'connectors.get_program_review': { reviewRequestId: 'conformance-review' },
     // A tool server's app: the id is not a chat's, so it refuses, structured.
     'sessions.read_app_resource': { id: 'conformance-not-a-chat-id' },
     // The chat's process and DevTools doors: the same.
@@ -259,6 +279,14 @@ export function conformanceMountMoveSamples(
     'relay.test_connection': { type: 'webhook', config: {} },
     'relay.add_connection': { type: 'webhook', id: 'conformance-connection', config: {} },
     'relay.save_connection': { id: 'conformance-connection', config: {} },
+    // Opening a terminal: nothing here can tie it to a sign-in, so it refuses, structured.
+    'terminal.create': { cwd: '/conformance-no-such-project' },
+    // Claiming a waiting chat, and a delivery receipt: none is kept here (DOR-4978).
+    'relay.claim_chat': { id: 'conformance-chat', claim: { agentId: 'conformance-agent' } },
+    'relay.get_delivery_status': { messageId: '01J0000000000000000000000A' },
+    // A canvas document's writes: only its own path writes, so below the mount each refuses.
+    'canvas.send_doc_event': { id: 'conformance-doc' },
+    'canvas.recover_doc_file_save': { id: 'conformance-doc', eventId: 'conformance-event' },
     // No dev link service here, so the preview answers its own unavailable refusal.
     'marketplace.create_dev_link_preview': { path: '/made-up/conformance-folder', scope: 'global' },
     // Nothing is installed in the sandbox, so the check answers its own not-installed refusal.

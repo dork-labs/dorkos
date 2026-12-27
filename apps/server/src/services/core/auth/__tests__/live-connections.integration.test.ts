@@ -44,7 +44,9 @@ import { frontDoorListener } from '../../../../http/front-door.js';
 import { streamToNodeResponse } from '../../../../http/raw-node-stream.js';
 import { createDevicesRoutes } from '../../../../routes/devices.js';
 import { NEEDS_PERSON_AT_THIS_COMPUTER } from '../../../../lib/caller-authority.js';
-import { createTerminalRoutes } from '../../../../routes/terminal.js';
+import { capabilityGroup } from '../../../../http/__tests__/capability-group.js';
+import { terminalDomain } from '../../runtime-doors/terminal/terminal-capabilities.js';
+import { terminalDoors } from '../../../../startup/steps/capability-wiring/route-door-deps.js';
 import type { TerminalManager } from '../../../terminal/index.js';
 import { MainRequestAdmission } from '../../lifecycle/main-request-admission.js';
 import { configManager, initConfigManager } from '../../config-manager.js';
@@ -98,7 +100,10 @@ function buildApp(): RequestListener {
       return new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve()));
     })
   );
-  app.route('/api/terminal', createTerminalRoutes(terminals.manager));
+  app.route(
+    '/',
+    capabilityGroup(terminalDomain, { terminalDoorDeps: terminalDoors(terminals.manager) }).routes
+  );
   app.route('/api/devices', createDevicesRoutes());
   const chain = frontDoorListener(app);
   return (req, res) => {

@@ -390,7 +390,8 @@ export const NOT_CHAT_DOMAINS: Readonly<Record<string, string>> = {
   extensions: SETUP,
   capabilities: 'the catalog of what a caller may call',
   connector: SETUP,
-  connectors: 'connections and their actions; chat-scoped ones are rows, owner doors bar a key',
+  connectors:
+    'connections and their actions; chat-scoped ones are rows, owner doors bar a key, and a program’s own reads name no chat',
   cloud: 'the account’s cloud plan, seats and communities',
   page: 'published pages',
   permissions: SETUP,

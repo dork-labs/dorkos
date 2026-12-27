@@ -23,6 +23,7 @@ import { ConnectorSubscriptionStore } from '../../services/connectors/events/sub
 import { ConnectorEventAccessQueryService } from '../../services/connectors/events/access-query-service.js';
 import { createConnectorExecutionRoutes } from '../connector-execution.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { withOwnerDoors } from './connector-owner-doors.js';
 import { initAuth } from '../../services/core/auth/index.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
@@ -151,24 +152,18 @@ async function fixture() {
     return { ...selection, connectionId };
   }
   target.mount(
-    honoGroupListener({
-      path: '/api/connectors',
-      routes: createConnectorExecutionRoutes({
+    honoGroupListener(
+      withOwnerDoors(createConnectorExecutionRoutes, {
         connectorRegistry: { migrationHealth: () => ({ status: 'ready', migrated: false }) },
         capabilities: { invoke: vi.fn() },
         authorization: { capabilityIdForTarget: vi.fn() },
-        access: {
-          listConnections: vi.fn(),
-          listOperations: vi.fn(),
-          listAgentUsage: vi.fn(),
-        },
         eventAccess: access,
         programPrincipals: programs,
         resolveOwner: (user) => (user ? { kind: 'user', userId: user.userId } : undefined),
         loginEnabled: () => true,
         trustedOrigins: () => ['http://localhost:4242'],
-      }),
-    })
+      })
+    )
   );
   const get = (query: Record<string, string | number> = { agentId: 'agent-a' }) =>
     request(target.server)

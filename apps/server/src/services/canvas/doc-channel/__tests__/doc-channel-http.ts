@@ -9,11 +9,13 @@ import { createDocChannelHttpComposition } from '../http-composition.js';
 import { roomAuthorFacts, roomWorkSpace } from '../../../rooms/service/room-author-facts.js';
 import {
   createCanvasDocEventRoutes,
+  documentActorOf,
   type DocChannelHttpSource,
 } from '../../../../routes/canvas-doc-events.js';
 import { capabilityGroup } from '../../../../http/__tests__/capability-group.js';
 import type { MountedGroup } from '../../../../http/__tests__/hono-group-listener.js';
 import { canvasDocReadDomain } from '../doors/doc-read-capabilities.js';
+import { canvasDocWriteDomain } from '../doors/doc-write-capabilities.js';
 import { agents, eq, type Db } from '@dorkos/db';
 import { setAgentHomeRegistry } from '../../../core/agent-identity/agent-home.js';
 import { setAgentPathLookup } from '../../../mesh/agent-path-lookup.js';
@@ -43,15 +45,20 @@ export function composeDocChannelHttp(deps: ComposeDeps) {
 }
 
 /**
- * The document routes as the app serves them: the capability mount's reads
- * (`doors/doc-read-capabilities.ts`, DOR-5595) first, then the hand group's
- * writes, both over one document channel read per request.
+ * The document routes as the app serves them: the capability mount's reads and
+ * writes (`doors/`, DOR-5595, DOR-4978) first, then the hand group's body rule
+ * and controls, all over one document channel read per request.
  *
  * @param source - The document channel; `undefined` answers 503.
  */
 export function canvasDocGroups(source: DocChannelHttpSource): MountedGroup[] {
   return [
     capabilityGroup(canvasDocReadDomain, { canvasDocReadDeps: { channel: source } }),
+    capabilityGroup(
+      canvasDocWriteDomain,
+      { canvasDocWriteDeps: { channel: source } },
+      { documentActor: (facts, access) => documentActorOf(source(), facts, access) }
+    ),
     { path: '/api/canvas/docs', routes: createCanvasDocEventRoutes(source) },
   ];
 }

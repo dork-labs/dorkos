@@ -44,10 +44,10 @@ const install = roomAuthorInstall(() => []);
 
 /** An agent tool a key may call, so `/mcp` serves tools and a missing one is told apart. */
 const TOOL = {
-  name: 'todo_promises',
+  name: 'page',
   capabilities: [
     {
-      ...composeCapabilityRegistryForDocs().get('todo_promises.update')!,
+      ...composeCapabilityRegistryForDocs().get('page.take_down')!,
       invoke: async () => ({ ranTheTool: true }),
     },
   ],
@@ -212,7 +212,7 @@ async function callTool(tool: string, input: Record<string, unknown>): Promise<s
 
 it('serves the key its agent tools over /mcp', async () => {
   keyAt('Full autonomy');
-  const answer = await callTool('todo_promise_update', { id: 'promise-1', state: 'open' });
+  const answer = await callTool('page_take_down', { pageId: 'page-1' });
   expect(answer).toContain('ranTheTool');
 });
 

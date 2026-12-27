@@ -146,7 +146,8 @@ function declaredBar(capability: CapabilityDefinition): string | undefined {
 const pending = new Set(pendingFile.routes);
 /**
  * The rows held by hand: until a ruled ticket lands, or for good (DOR-4978: cookies, the
- * viewer protocol, a 304 by ETag, a computer's link). Each keeps its signed row, unchanged.
+ * viewer protocol, a 304 by ETag, a computer's link, an answer on the caller's own address).
+ * Each keeps its signed row, unchanged.
  */
 const heldByHand = new Set(
   HAND_ROUTE_ALLOWLIST.filter((entry) =>
@@ -158,6 +159,7 @@ const heldByHand = new Set(
         'viewer-protocol',
         'conditional-read',
         'callback',
+        'request-address',
       ] as const
     ).some((c) => c === entry.category)
   ).map((entry) => `${entry.method} ${entry.path}`)
@@ -260,15 +262,15 @@ const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 describe('the network reach baseline', () => {
   // The 8 new agent computer rows, the 6 DorkOS account rows whose bar is now `account-owner`, the
   // 4 room control rows behind the room caller and the dead-letter removal behind the account-owner
-  // bar (DOR-4978) are in the digest below, which Security signed at 155 rows. The three
+  // bar (DOR-4978) are in the digest below, which Security signed. The three
   // permission writes' rows name the decision-authority bar they keep (DOR-4978). Row 153 puts a
   // reviewed canvas file back, which the central list still refuses (DOR-4978), row 154 is the
   // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), and row 155 opens
-  // a canvas document's discussion behind the room caller (DOR-4978). Security signed the next nine,
-  // opening and changing a room, its members and handles, and talking in one, on their own branch.
-  // The last five, forking a chat, reloading its plugins, Switch now (behind the account-owner bar),
-  // going on with a chat on another account (which keeps turn-limit) and waiting for the reset,
-  // are signed in the digest below.
+  // a canvas document's discussion behind the room caller (DOR-4978). Rows 156 to 164 (DOR-4978)
+  // are opening and changing a room, its members and handles, and talking in one, behind the same
+  // room caller. The last five, forking a chat, reloading its plugins, Switch now (behind the
+  // account-owner bar), going on with a chat on another account (which keeps turn-limit) and waiting
+  // for the reset, are signed in the digest below.
   it('holds its rows: 169, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
@@ -345,6 +347,7 @@ describe('the network reach baseline', () => {
     const stepUp = HAND_ROUTE_ALLOWLIST.filter((entry) => entry.path.startsWith('/api/step-up/'));
     expect(stepUp.map((entry) => `${entry.method} ${entry.path}`).sort()).toEqual([
       'DELETE /api/step-up/:heldActionId',
+      'GET /api/step-up/:heldActionId',
       'POST /api/step-up/:heldActionId/change-password',
       'POST /api/step-up/:heldActionId/password',
     ]);

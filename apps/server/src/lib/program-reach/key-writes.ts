@@ -9,6 +9,9 @@
  * | Act           | a person is asked for a destructive one, or new agent instructions |
  * | Full autonomy | runs, by the same permission gate as any caller                    |
  *
+ * Opening a terminal is held tighter, since a shell can run any command: a person is
+ * asked each time at every level but Full autonomy ({@link opensShell}).
+ *
  * It holds on the outside `/mcp` server, on `POST /api/capabilities/{id}/invoke`
  * and on a capability's own REST path, whose other bars still run. Over HTTP
  * there is one exception: the command line's saved key, used at this computer,
@@ -122,6 +125,7 @@ const BY_LEVEL = [
   'relay.add_connection',
   'relay.add_mailbox',
   'relay.block_unclaimed_chat',
+  'relay.claim_chat',
   'relay.create_binding',
   'relay.delete_binding',
   'relay.disable_adapter',
@@ -155,11 +159,7 @@ const BY_LEVEL = [
   'templates.create',
   'templates.delete',
   'terminal.close',
-  'todo_promises.add',
-  'todo_promises.update',
-  'todos.add',
-  'todos.run_again',
-  'todos.update',
+  'terminal.create',
   'tunnel.close_tunnel',
   'ui.approve_doc_route',
   'ui.click',
@@ -191,6 +191,20 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A room shows who wrote each thing, and a key has no name there. The room
   // routes refuse every key's write too (`PERSON_SESSION_REQUIRED`).
   'rooms.*': 'person',
+  // Syncing a project's agent files and moving a skill are a person's.
+  'harness.create_sync': 'person',
+  'harness.move_skill': 'person',
+  // To-dos and promises are kept by an agent or a person, and a key is neither.
+  'todo_promises.add': 'person',
+  'todo_promises.update': 'person',
+  'todos.add': 'person',
+  'todos.run_again': 'person',
+  'todos.update': 'person',
+  // A person's own choice: which folder a chat link opens, and starting a chat there or with an
+  // agent. Their paths ask for the person too.
+  'sessions.save_location': 'person',
+  'sessions.create_location_chat': 'person',
+  'sessions.create_agent_chat': 'person',
   // The owner's say-so to end an agent's work: the capability's own bar refuses every key too.
   'sessions.switch_now': 'person',
   // A chat's own canvas, and where it goes on when its account ran out, are the person's: their
@@ -202,14 +216,6 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   'sessions.update_canvas_document': 'person',
   'sessions.close_canvas_document': 'person',
   'sessions.set_canvas_editing': 'person',
-  // Syncing a project's agent files and moving a skill are a person's.
-  'harness.create_sync': 'person',
-  'harness.move_skill': 'person',
-  // A person's own choice: which folder a chat link opens, and starting a chat there or with an
-  // agent. Their paths ask for the person too.
-  'sessions.save_location': 'person',
-  'sessions.create_location_chat': 'person',
-  'sessions.create_agent_chat': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
   // Only a program may call these, and only for its own claims.
   'work-claims.create_program_claim': 'own',
@@ -217,6 +223,10 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A send runs at the key's own level; below Act, a halt stops only the key's own runs.
   'agent.send': 'own',
   'runs.halt': 'own',
+  // A document takes a page's events from the person or an agent in its room, and its owner
+  // alone finishes a file save.
+  'canvas.recover_doc_file_save': 'person',
+  'canvas.send_doc_event': 'person',
   // The bell and its alerts are the owner's: each handler refuses every key itself.
   'notifications.mark_all_read': 'own',
   'notifications.mark_read': 'own',
@@ -337,15 +347,23 @@ function byLevel(level: () => TurnPermissionLevel): KeyWrites {
     asks({ id, tier, input }) {
       // The one read with a row, a request for access, asks a person itself.
       if (tier === 'observe' || keyWriteAnswer(id) !== 'level') return false;
-      const { asks } = level();
-      if (asks !== 'when-risky') return asks === 'always';
+      const now = level();
+      if (opensShell(id)) return !isFullAutonomy(now);
+      if (now.asks !== 'when-risky') return now.asks === 'always';
       return tier === 'destructive' || rewritesInstructions(id, input);
     },
-    runsUnasked() {
-      const { asks, reach } = level();
-      return asks === 'never' && reach === 'everything';
-    },
+    runsUnasked: () => isFullAutonomy(level()),
   };
+}
+
+/** Whether a level is Full autonomy: any other, one added later included, is not. */
+function isFullAutonomy({ asks, reach }: TurnPermissionLevel): boolean {
+  return asks === 'never' && reach === 'everything';
+}
+
+/** Whether a call opens a shell, which can then run any command on this computer. */
+function opensShell(id: string): boolean {
+  return id === 'terminal.create';
 }
 
 /** Whether a call changes the words an agent runs on. */

@@ -4,6 +4,7 @@
  *
  * @module capability-caller-bars
  */
+export * from './capability-connector-program.js';
 export * from './capability-decision-subjects.js';
 export * from './capability-package-source.js';
 export * from './capability-place-bar.js';
@@ -71,6 +72,10 @@ export * from './capability-place-bar.js';
  *   (`HttpSurface.placeSentence`). A person, an agent and a program here all pass, so it proves
  *   nobody's authority: never with an audience, a network mode, a hold or an MCP surface. Not the
  *   `this-computer` bar, which is a person's: this one admits a container-port request with a cookie.
+ * - `connector-program`: only a program, by its own verified API key, at the connector doors made
+ *   for one (`lib/http/connector-program-bar.ts`): the check their hand routes run, for the declared
+ *   door (`HttpSurface.connectorProgramDoor`), in its order and words. Not the `program` bar, which
+ *   refuses every other caller with one sentence and never takes an approval token beside a key.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -85,7 +90,8 @@ export type HttpCallerBar =
   | 'local-browser'
   | 'decision-authority'
   | 'package-source'
-  | 'place';
+  | 'place'
+  | 'connector-program';
 
 /** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
 export const DECISION_AUTHORITY_REFUSAL =
@@ -352,8 +358,8 @@ export interface PersonAtThisComputerCopy {
  *   link and a yes to a held-back package (`routes/marketplace/`).
  * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
  * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`).
- * - `connected apps`: the connection routes that stay by hand (`routes/connector-events.ts`,
- *   `routes/connector-writes-back.ts`).
+ * - `connected apps`: sending an app's updates to an agent or mini app
+ *   (`connectors.add_event_subscription`, DOR-4978), and the connection routes that stay by hand.
  * - `the keys DorkOS uses to reach apps`: saving one (`routes/connector-providers.ts`).
  * - `the DorkOS account`: what runs on its credits by default (`PUT /api/cloud/credits/default`).
  * - `which document routes are on`: allowing a document's event route
@@ -475,19 +481,10 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send ?project=<folder>.',
   // Confirming a chat connection's settings (`relay.confirm_connection_settings`).
   'Say which settings you confirmed.',
-  // The first run's one choice (`POST /api/onboarding/first-run`).
-  'Choose how your agents run.',
-  // A runtime's key (`routes/runtimes.ts`, `routes/runtimes-doe-setup.ts`), never with the key.
-  'An API key is required.',
-  'An OpenRouter key is required.',
-  'Send the service name and its API key.',
-  'Enter an API key and model settings.',
-  // A key DorkOS reaches apps with (`PUT /api/connectors/providers/:provider/credential`).
-  'DorkOS doesn’t use a key of this kind. Nothing was saved.',
-  // What runs on DorkOS credits by default (`PUT /api/cloud/credits/default`).
-  'Name a runtime and whether to use credits.',
-  // Linking this computer to a hub (`POST /api/session-relay/hub-link`).
-  'That isn’t a link code. Copy it again from your hub.',
+  // Reading a message's delivery status (`relay.get_delivery_status`, DOR-4978).
+  'That isn’t a message id.',
+  // Finishing one of a document's file saves (`canvas.recover_doc_file_save`, DOR-4978).
+  'That save recovery request isn’t valid.',
   // A chat's own canvas, and cancelling a chat's handoff (`sessions.*_canvas*`,
   // `sessions.cancel_continue`, DOR-4978).
   'That chat id isn’t valid.',
@@ -505,6 +502,19 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send { project, value }.',
   // Saving a folder to start chats in (`sessions.save_location`).
   'Choose a valid chat folder.',
+  // The first run's one choice (`POST /api/onboarding/first-run`).
+  'Choose how your agents run.',
+  // A runtime's key (`routes/runtimes.ts`, `routes/runtimes-doe-setup.ts`), never with the key.
+  'An API key is required.',
+  'An OpenRouter key is required.',
+  'Send the service name and its API key.',
+  'Enter an API key and model settings.',
+  // A key DorkOS reaches apps with (`PUT /api/connectors/providers/:provider/credential`).
+  'DorkOS doesn’t use a key of this kind. Nothing was saved.',
+  // What runs on DorkOS credits by default (`PUT /api/cloud/credits/default`).
+  'Name a runtime and whether to use credits.',
+  // Linking this computer to a hub (`POST /api/session-relay/hub-link`).
+  'That isn’t a link code. Copy it again from your hub.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

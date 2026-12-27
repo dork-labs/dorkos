@@ -96,6 +96,7 @@ vi.mock('../../services/core/auth/session-gate.js', async (importOriginal) => ({
 vi.mock('../../services/core/auth/index.js', () => ({
   hasAnyApiKey: vi.fn(() => false),
   readOwnerEmail: vi.fn(() => null),
+  readOwnerAccount: vi.fn(() => null),
 }));
 
 // The local-token module reads env/fs at import; mock the two accessors the
@@ -112,10 +113,12 @@ vi.mock('../../lib/dork-home.js', () => ({
 
 import configRouter from '../config.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { configGroups } from './config-doors.js';
 import { resetCache } from '../../services/core/update-checker.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
+const groups = await configGroups(configRouter);
 
 /** A registry that never answers: every fetch hangs until the test ends. */
 const hangingFetch = vi.fn(() => new Promise<never>(() => {}));
@@ -126,7 +129,7 @@ describe('GET /api/config with a registry that hangs', () => {
     hangingFetch.mockClear();
     vi.stubGlobal('fetch', hangingFetch);
     process.env.DORK_HOME = '/tmp/dork-test';
-    fixtureTarget.mount(honoGroupListener({ path: '/api/config', routes: configRouter }));
+    fixtureTarget.mount(honoGroupListener(groups));
   });
 
   afterEach(() => {

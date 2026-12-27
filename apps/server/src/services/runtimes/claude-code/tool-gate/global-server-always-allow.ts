@@ -10,6 +10,10 @@
  * folder, not checked in. `session` stays as it is, and a destination this SDK
  * version did not have is dropped rather than guessed at.
  *
+ * An action in a connected app is answered one call at a time
+ * (`app-actions/app-action-tools.ts`), so its card gets no "Always allow" at all, and the first one a kept rule
+ * brings back says why.
+ *
  * This does not read where a message came from; it only narrows where a yes is
  * kept. An agent's own server with the same name is narrowed too, which only
  * keeps its yes closer to home.
@@ -17,6 +21,7 @@
  * @module runtimes/claude-code/tool-gate/global-server-always-allow
  */
 import type { PermissionUpdate, PermissionUpdateDestination } from '@anthropic-ai/claude-agent-sdk';
+import { explainFirstAsk, isAppActionTool } from './app-actions/app-action-tools.js';
 
 /** Whether a server name is one a person added for every agent. */
 export type GlobalMcpServerLookup = (serverName: string) => boolean;
@@ -51,15 +56,21 @@ function serverOf(toolName: string, mcpServer?: { name: string }): string | unde
 
 /**
  * The approval context a card is raised with, its "Always allow" kept to this
- * agent when the tool comes from a server for every agent. Anything else comes
- * back unchanged.
+ * agent when the tool comes from a server for every agent, and taken off when
+ * the tool acts on a connected app. Anything else comes back unchanged.
  *
  * @param toolName - The tool the call names.
  * @param context - The SDK's approval context.
+ * @param shownIn - The folder the turn runs in, when a person will see the card.
  */
 export function keepAlwaysAllowToAgent<
-  T extends { suggestions?: PermissionUpdate[]; mcpServer?: { name: string; source: string } },
->(toolName: string, context: T): T {
+  T extends {
+    suggestions?: PermissionUpdate[];
+    decisionReason?: string;
+    mcpServer?: { name: string; source: string };
+  },
+>(toolName: string, context: T, shownIn?: string): T {
+  if (isAppActionTool(toolName)) return { ...explainFirstAsk(context, shownIn), suggestions: [] };
   if (!context.suggestions?.length) return context;
   if (context.mcpServer?.source === 'sdk') return context;
   const server = serverOf(toolName, context.mcpServer);

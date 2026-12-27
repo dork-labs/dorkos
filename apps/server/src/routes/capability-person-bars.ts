@@ -39,6 +39,7 @@ import {
   type AccountDecisionPass,
   type PersonBarPass,
 } from '../services/core/capabilities/context/owner-authority.js';
+import type { ConnectorProgramPass } from '../services/core/capabilities/context/connector-program-pass.js';
 import { decisionAuthorityPassed } from '../services/core/capabilities/context/decision-authority-pass.js';
 import { placePassed, type PlacePass } from '../services/core/capabilities/context/place-pass.js';
 
@@ -47,6 +48,7 @@ export interface CallerBarPasses {
   accountDecision?: AccountDecisionPass;
   personBar?: PersonBarPass;
   placePass?: PlacePass;
+  connectorProgramPass?: ConnectorProgramPass;
 }
 
 /**

@@ -123,7 +123,7 @@ export function createConnectorMethods(baseUrl: string) {
     async getConnectorCatalog(
       input: { query?: string; cursor?: string; limit?: number } = {}
     ): Promise<ConnectorCatalogResourcePage> {
-      return (await api.call('connectors.listCatalog', {
+      return (await api.call('connectors.list_catalog', {
         query: { q: input.query, cursor: input.cursor, limit: input.limit },
         headers: { [CONNECTOR_AUTH_SETUP_HEADER]: CONNECTOR_AUTH_SETUP_VERSION },
       })) as ConnectorCatalogResourcePage;
@@ -172,7 +172,7 @@ export function createConnectorMethods(baseUrl: string) {
       connectionId: string,
       input: CreateConnectionEventSubscription
     ): Promise<ConnectionEventSubscription> {
-      return (await api.call('connectors.createConnectionsEventsSubscriptions', {
+      return (await api.call('connectors.add_event_subscription', {
         path: { connectionId },
         body: input,
       })) as ConnectionEventSubscription;
@@ -339,7 +339,9 @@ export function createConnectorMethods(baseUrl: string) {
       cursor?: string;
       limit?: number;
     }): Promise<ConnectorUsagePage> {
-      return (await api.call('connectors.listUsageAgent', { query: input })) as ConnectorUsagePage;
+      return (await api.call('connectors.list_agent_usage', {
+        query: input,
+      })) as ConnectorUsagePage;
     },
 
     async getOperatorConnectorUsage(input: {

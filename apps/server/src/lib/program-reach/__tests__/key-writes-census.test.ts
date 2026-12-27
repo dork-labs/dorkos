@@ -9,7 +9,7 @@ import { extensionDomainName } from '@dorkos/shared/capabilities';
 import { composeCapabilityRegistryForDocs } from '../../../services/core/self-description/dorkos-registry.js';
 import { installProgramReach } from '../program-reach.js';
 import { KEY_WRITES, keyWriteAnswer, keyWritesOf } from '../key-writes.js';
-import { installPrograms, keyUser } from './program-fixture.js';
+import { everyKeyReachesAll, installPrograms, keyUser } from './program-fixture.js';
 
 const all = composeCapabilityRegistryForDocs().capabilities;
 /** A person's own capability refuses every key already (`person_only`). */
@@ -58,9 +58,32 @@ describe('a key', () => {
     expect(codeFor(keyUser('full'), 'invented.change_it')).toBe('person_only');
   });
 
+  it.each([
+    'todos.add',
+    'todos.update',
+    'todos.run_again',
+    'todo_promises.add',
+    'todo_promises.update',
+  ])('is refused an agent’s own to-do tool at any level, before a card: %s', (id) => {
+    expect(codeFor(keyUser('full'), id)).toBe('person_only');
+    expect(codeFor(keyUser('no-level'), id)).toBe('person_only');
+    expect(keyWritesOf({ user: keyUser('no-level') })?.asks({ id, tier: 'act', input: {} })).toBe(
+      false
+    );
+  });
+
   it('is Read only when its level cannot be read or it has no record id', () => {
     expect(codeFor(keyUser('unreadable'), 'operator.update_agent')).toBe('key_read_only');
     expect(codeFor({ credential: 'api-key' }, 'operator.update_agent')).toBe('key_read_only');
+  });
+
+  it('is asked about before it opens a terminal at any level but Full autonomy', () => {
+    const asks = (id: string) =>
+      keyWritesOf({ user: keyUser('full') })?.asks({ id, tier: 'act', input: { cwd: '/x' } });
+    expect(asks('terminal.create')).toBe(false);
+    // A level added later that never asks, but does not reach everything.
+    everyKeyReachesAll({ asks: 'never', reach: 'edit' });
+    expect([asks('terminal.create'), asks('terminal.close')]).toEqual([true, false]);
   });
 
   it('meets its level on a mini app’s tool', () => {

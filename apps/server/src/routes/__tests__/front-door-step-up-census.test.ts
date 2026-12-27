@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIRM_FIRST_ROUTES, exportedHandler, unguardedWrites } from './front-door-write-flow.js';
 import { HELD_WRITES } from '../../services/core/auth/step-up/front-door-openapi.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
+import { claimChatDomain } from '../../services/relay/claim-feed/claim-chat.js';
 import { patchSettingsCapability } from '../../services/core/config/settings-patch/settings-patch-capability.js';
 import { extensionSwitchCapabilities } from '../../services/extensions/http-capabilities/extension-switch-capabilities.js';
 import { extensionTrustCapabilities } from '../../services/extensions/http-capabilities/extension-trust-capabilities.js';
@@ -35,9 +36,7 @@ const M3_GROUPS = [
   'canvas-doc-route-controls',
   'extensions',
   'permissions',
-  'relay-binding-step-up',
   'relay-adapter-setting-routes',
-  'unclaimed-chats',
 ];
 const GROUPS = [
   'lan-access',
@@ -204,7 +203,6 @@ const ROUTERS = new Set(['router', 'app']);
  * file that exports each. A test below proves each one holds.
  */
 const HOLD_HELPERS = new Map([
-  ['holdBindingRaise', 'relay-binding-step-up'],
   ['holdCredentialSave', 'runtimes-http'],
   ['holdTaskArm', 'task-arm-raise'],
   ['holdTaskRaise', 'task-arm-raise'],
@@ -516,9 +514,7 @@ describe('front-door write census', () => {
       'community-teammate-spend': '/api/community-connections',
       'canvas-doc-route-controls': '/api/canvas/docs',
       permissions: '/api',
-      'relay-binding-step-up': '/api/relay',
       'relay-adapter-setting-routes': '/api/relay',
-      'unclaimed-chats': '/api/relay/unclaimed-chats',
     };
     const missing: string[] = [];
     for (const { id, policy } of rows) {
@@ -601,6 +597,17 @@ describe('front-door write census', () => {
       (file) => !GROUPS.includes(file.replace(/\.ts$/, '')) && !(file in OTHER_FRONT_DOOR_CALLERS)
     );
     expect(undecided, 'each of these must join the front-door step-up census').toEqual([]);
+  });
+
+  it('holds a claim that starts looser than a new chat route on the mount', () => {
+    // Claiming a waiting chat is `relay.claim_chat` (DOR-4978); the mount serves its hold with
+    // `runFrontDoorWrite` (`capability-step-up.ts`), and `relay-binding-step-up.test.ts` drives it.
+    const claim = claimChatDomain.capabilities.find(({ id }) => id === 'relay.claim_chat');
+    expect(claim?.surfaces.http?.stepUp).toEqual({
+      kind: 'setting',
+      subject: 'what a chat connection may do',
+    });
+    expect(claim?.stepUpHold?.action).toBe('relay.binding');
   });
 
   it('keeps the general settings write and API key writes behind the same hold', () => {

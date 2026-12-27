@@ -83,6 +83,7 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['relay.ignore_unclaimed_chat', 'connections'],
   ['relay.block_unclaimed_chat', 'connections'],
   ['relay.leave_unclaimed_chat', 'connections'],
+  ['relay.claim_chat', 'connections'],
   // The Agent browser's human controls (DOR-4978): their own bar refuses every caller on an
   // agent computer first, and these refuse the same writes below it.
   ['local-browser.create_profile', 'browser'],
@@ -177,13 +178,13 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['rooms.update_canvas_diff', 'rooms'],
   ['rooms.halt', 'rooms'],
   ['rooms.halt_agent', 'rooms'],
+  ['rooms.merge_work', 'rooms'],
   ['rooms.open', 'rooms'],
   ['rooms.change_settings', 'rooms'],
   ['rooms.seat_member', 'rooms'],
   ['rooms.set_member_response', 'rooms'],
   ['rooms.move_seat', 'rooms'],
   ['rooms.rename_author', 'rooms'],
-  ['rooms.merge_work', 'rooms'],
   ['notifications.mark_read', 'notifications'],
   ['notifications.mark_all_read', 'notifications'],
   ['push.save_subscription', 'notifications'],

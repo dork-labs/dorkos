@@ -23,7 +23,7 @@ export function createFileSaveRecoveryMethods(
     async recover(documentId, eventId, expectedIncarnation) {
       const body = FileSaveRecoverBodySchema.parse({ expectedIncarnation });
       return FileSaveRecoverResultSchema.parse(
-        await api.call('canvas.createDocsFileSavesRecover', {
+        await api.call('canvas.recover_doc_file_save', {
           path: { id: documentId, eventId },
           body,
         })

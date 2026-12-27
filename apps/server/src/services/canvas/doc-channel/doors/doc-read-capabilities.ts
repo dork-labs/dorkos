@@ -68,15 +68,8 @@ import {
   type InstallationFileWrites,
 } from '../writes/installation-file-writes.js';
 import type { DocChannelMetrics } from '../../../telemetry/doc-channel-metrics.js';
-import {
-  eventRefusal,
-  fileSaveRefusal,
-  refusalClass,
-  routeControlRefusal,
-  workRefusal,
-  type DocRefusal,
-} from './doc-refusals.js';
-import { docToolError } from './doc-read-refusals.js';
+import { answer, count, countRefusal, documentIdOf, refusal } from './doc-door.js';
+import { eventRefusal, fileSaveRefusal, routeControlRefusal, workRefusal } from './doc-refusals.js';
 
 /** The document channel as the reads use it, read per call. */
 interface DocReadChannel {
@@ -116,11 +109,6 @@ function readDepsOf(deps: CapabilityDeps): CanvasDocReadDeps {
   return deps.canvasDocReadDeps;
 }
 
-/** A refusal with the status and code the channel's own errors carry. */
-function refusal(code: string, status: number): Error {
-  return Object.assign(new Error(), { code, status });
-}
-
 /**
  * Who the caller is to the document channel: `context.caller`, and for an
  * agent its binding. An agent token that does not verify is refused first,
@@ -135,36 +123,8 @@ function actorFor(channel: DocReadChannel, context: CapabilityHandlerContext): D
   return channel.actorOf(context.caller, context.callerBinding?.());
 }
 
-/**
- * Run one read, answering its refusal as its hand route did.
- *
- * @param translate - The hand route's refusal words.
- * @param read - The read.
- * @param refused - What else a refusal does before it is answered (a metric, a log line).
- */
-async function answer<T>(
-  translate: (error: unknown) => DocRefusal,
-  read: () => Promise<T>,
-  refused?: (refusal: DocRefusal, error: unknown) => void
-): Promise<T> {
-  try {
-    return await read();
-  } catch (error) {
-    const words = translate(error);
-    refused?.(words, error);
-    throw docToolError(words);
-  }
-}
-
 /** The input every read takes: the document's id from the path, and any query field. */
 const documentInput = { id: z.string().describe('The document’s id.') };
-
-/** The id a document event route accepts, as `routes/canvas-doc-events.ts` checked it. */
-function documentIdOf(id: unknown): string {
-  if (typeof id !== 'string' || id.length === 0 || id.length > 200)
-    throw refusal('INVALID_DOC_QUERY', 400);
-  return id;
-}
 
 /** The query fields a read was sent, without the path's. */
 function queryOf(input: Record<string, unknown>, path: readonly string[]): Record<string, unknown> {
@@ -176,33 +136,6 @@ function channelOf(deps: CapabilityDeps): DocReadChannel {
   const channel = readDepsOf(deps).channel();
   if (!channel) throw refusal('DOC_CHANNEL_UNAVAILABLE', 503);
   return channel;
-}
-
-/** Count one channel or receipt answer, as the hand route counted it once sent. */
-function count(
-  channel: DocReadChannel | undefined,
-  operation: 'replay' | 'receipt',
-  outcome: Parameters<DocChannelMetrics['recordHttpResult']>[1]
-): void {
-  try {
-    channel?.metrics?.recordHttpResult(operation, outcome);
-  } catch {
-    /* A completed answer cannot be changed or retried by observability. */
-  }
-}
-
-/** The metric and log line a channel or receipt refusal leaves, as the hand route left them. */
-function countRefusal(
-  deps: CapabilityDeps,
-  operation: 'replay' | 'receipt'
-): (words: DocRefusal, error: unknown) => void {
-  return (words, error) => {
-    count(readDepsOf(deps).channel(), operation, {
-      kind: 'refused',
-      reason: refusalClass(words.status),
-    });
-    if (words.status === 500) logger.error('[canvas-doc-events] request failed', error);
-  };
 }
 
 /** Any JSON value a page sent, as the API document shows it. */
@@ -276,10 +209,12 @@ const readDocChannelCapability = defineCapability({
           query.data.since,
           query.data.limit
         );
-        count(channel, 'replay', { kind: snapshot.resetRequired ? 'retention_reset' : 'success' });
+        count(channel.metrics, 'replay', {
+          kind: snapshot.resetRequired ? 'retention_reset' : 'success',
+        });
         return snapshot;
       },
-      countRefusal(deps, 'replay')
+      countRefusal(() => readDepsOf(deps).channel()?.metrics, 'replay')
     ),
 });
 
@@ -315,10 +250,10 @@ const getDocEventCapability = defineCapability({
           id.data,
           actorFor(channel, context)
         );
-        count(channel, 'receipt', { kind: 'success' });
+        count(channel.metrics, 'receipt', { kind: 'success' });
         return receipt;
       },
-      countRefusal(deps, 'receipt')
+      countRefusal(() => readDepsOf(deps).channel()?.metrics, 'receipt')
     ),
 });
 

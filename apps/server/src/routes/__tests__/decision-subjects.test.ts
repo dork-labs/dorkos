@@ -40,10 +40,10 @@ import {
   expectParity,
   type HandRoute,
 } from './bar-parity-harness.js';
-import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 import { retiredMarketplaceBars } from './retired-marketplace-bars.js';
 import { retiredRuntimeBars } from './retired-runtime-bars.js';
 import { instructionsViewRoutes } from './settings-door-routes.js';
+import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 // These routes are capabilities now, so their own checks are written out for this test.
 const AT_MARKETPLACE = { at: '/api/marketplace', routes: retiredMarketplaceBars } as const;
@@ -140,7 +140,7 @@ const harness = barParityHarness([
 const codeOf = (answer: unknown): unknown =>
   typeof answer === 'string' ? answer : (answer as { code: unknown }).code;
 
-/** Every caller, but for the network where its route refuses it before asking who calls. */
+/** Every caller, but for the network where the hand route refuses it before asking who calls. */
 const callersOf = (subject: DecisionSubject) =>
   Object.entries(CALLERS).filter(
     ([, who]) => subject !== 'which document routes are on' || who.ingress !== 'lan'

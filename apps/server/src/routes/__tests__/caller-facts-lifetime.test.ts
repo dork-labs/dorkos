@@ -1,12 +1,12 @@
 /**
  * `http.callerFacts: ['signInLifetime']`: what a call opened ends with the sign-in that opened it,
- * exactly when the hand route's `registerWithSignIn` would have ended it.
+ * exactly when a stream it opened would end.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import type { MiddlewareHandler } from 'hono';
 import type { ApiEnv } from '../../http/api-chain.js';
-import { registerWithSignIn } from '../../http/raw-node-stream.js';
+import { registerWithCredential } from '../../services/core/auth/programs/live-program-connections.js';
 import {
   closeForSession,
   resetLiveConnectionsForTests,
@@ -66,14 +66,14 @@ describe('http.callerFacts, a sign-in’s lifetime', () => {
   it.each([
     ['a key that names a session', { ...COOKIE, credential: 'api-key' } as User],
     ['a cookie with no session', { ...COOKIE, sessionId: undefined } as unknown as User],
-  ])('ties nothing for %s, as the hand helper ties nothing', async (_who, user) => {
+  ])('ties nothing for %s, as a stream ties nothing', async (_who, user) => {
     closed = 0;
     await serve([open], { before: as(user) })
       .call('post', '/api/probe-open')
       .expect(200);
     const hand = new Hono<ApiEnv>();
     hand.get('/', as(user), (c) => {
-      registerWithSignIn(c, () => (closed += 1), 'terminal');
+      registerWithCredential(c.var.user, () => (closed += 1), 'terminal');
       return c.text('ok');
     });
     await hand.request('/');

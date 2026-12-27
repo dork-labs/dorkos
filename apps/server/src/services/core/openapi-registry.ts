@@ -73,12 +73,9 @@ import {
 } from '@dorkos/shared/schemas';
 import {
   RelayDeliveryReceiptSchema,
-  RelayMessageIdSchema,
   RelaySendMessageRequestSchema,
   RelayFlowEventSchema,
   RelayFlowDirectionSchema,
-  ClaimUnclaimedChatRequestSchema,
-  ClaimUnclaimedChatResponseSchema,
 } from '@dorkos/shared/relay-schemas';
 import { AgentManifestSchema, UpdateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
 import {
@@ -119,12 +116,10 @@ import {
   ConnectorManagementReviewDecisionSchema,
   ConnectorManagementReviewItemSchema,
   ConnectorProgramReviewStatusSchema,
-  ConnectorUsagePageSchema,
 } from '@dorkos/shared/connector-schemas';
 import {
   ConnectorAuthenticationFlowCreateRequestSchema,
   ConnectorAuthenticationFlowStateSchema,
-  ConnectorCatalogResourcePageSchema,
   CONNECTOR_LOGO_SERVICE_ID,
   ConnectorLifecycleResultSchema,
   ConnectorReconnectRequestSchema,
@@ -1203,32 +1198,6 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/messages/{messageId}/status',
-  tags: ['Relay'],
-  summary: 'Read a delivery receipt',
-  description:
-    'Authoritative metadata for an HTTP agent-target publication, independent of the derived message index. Delivered confirms target delivery, not agent turn success. With login on, only the verified owner may read it; historical local-trust receipts belong to the verified install owner. With login off, local trust applies. Receipts expire seven days after acceptance. No replay or message content is provided.',
-  request: { params: z.object({ messageId: RelayMessageIdSchema }) },
-  responses: {
-    200: {
-      description: 'Minimized delivery receipt',
-      headers: { 'Cache-Control': { schema: { type: 'string', const: 'no-store' } } },
-      content: { 'application/json': { schema: RelayDeliveryReceiptSchema } },
-    },
-    400: problemResponse('`invalid_request`: not a message id (checked after authentication).'),
-    401: {
-      description: 'The login gate’s `AUTH_REQUIRED` body, before ID validation',
-      content: { 'application/json': { schema: AuthRequiredBodySchema } },
-    },
-    404: problemResponse(
-      '`not_found`: unknown, expired, untracked and other-owner locators have the same response.'
-    ),
-    503: problemResponse('`temporarily_unavailable`: delivery status storage is unavailable.'),
-  },
-});
-
 // --- Mesh ---
 
 registry.registerPath({
@@ -1675,31 +1644,6 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/connectors/catalog',
-  tags: ['Connectors'],
-  summary: 'List the provider-neutral connector catalog',
-  description:
-    'Returns one bounded account-free page. Hand-picked popular apps are always listed, even ' +
-    'before any way to reach apps is set up; live services merge into them by service id. ' +
-    'Native message adapters remain distinct from account routes.',
-  request: {
-    query: z.object({
-      q: z.string().max(200).optional(),
-      cursor: z.string().min(1).max(500).optional(),
-      limit: z.coerce.number().int().min(1).max(100).optional(),
-    }),
-  },
-  responses: {
-    200: {
-      description: 'Account-free connector catalog page',
-      content: { 'application/json': { schema: ConnectorCatalogResourcePageSchema } },
-    },
-    400: problemResponse('Invalid catalog query or cursor'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
   path: '/api/connectors/catalog/logos/{serviceSlug}',
   tags: ['Connectors'],
   summary: 'Get one catalog app’s logo',
@@ -1811,21 +1755,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/program/reviews/{reviewRequestId}',
-  tags: ['Connectors'],
-  summary: 'Read requester-safe status for one program review',
-  request: { params: z.object({ reviewRequestId: z.string().min(1) }) },
-  responses: {
-    200: {
-      description: 'Requester-safe lifecycle and outcome',
-      content: { 'application/json': { schema: ConnectorProgramReviewStatusSchema } },
-    },
-    404: problemResponse('Review absent or belongs to another requester'),
-  },
-});
-
-registry.registerPath({
   method: 'post',
   path: '/api/connectors/reviews/{reviewRequestId}/decision',
   tags: ['Connectors'],
@@ -1871,60 +1800,8 @@ for (const surface of ['executions', 'cli/executions'] as const) {
   });
 }
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/usage/agent',
-  tags: ['Connectors'],
-  summary: 'List connector usage for one owned agent',
-  request: {
-    query: z.object({
-      agentId: z.string().min(1),
-      cursor: z.string().min(1).optional(),
-      limit: z.coerce.number().int().min(1).max(100).optional(),
-    }),
-  },
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Agent-scoped connector usage page',
-      content: { 'application/json': { schema: ConnectorUsagePageSchema } },
-    },
-  },
-});
-
 // --- Adding, changing, widening and moving a chat route are capabilities on the mount
 // (`services/relay/chat-routes/`, A1 ruling R6). ---
-
-// --- Unclaimed chats — claiming one (connection-scoping spec §Part 3). The list and
-// Ignore, Block and Leave are capabilities (`services/relay/claim-feed/`, DOR-4978). ---
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/relay/unclaimed-chats/{id}/binding',
-  operationId: 'relay.claim_chat',
-  tags: ['Relay'],
-  summary: 'Claim an unclaimed chat onto an agent',
-  description:
-    'Creates a binding through the same uniqueness-checked path a manual binding create ' +
-    'uses — a race against a manually created binding for the same chat 409s identically. ' +
-    '`bridge: true` is the claim card\'s primary action, "Answer in a channel": claim, ' +
-    'binding, and bridge in one call through the same lifecycle "Bridge to a channel" uses. ' +
-    'The claim always succeeds when the response is 201; a failed bridge step is reported as ' +
-    '`bridgeError` rather than failing the claim.',
-  request: {
-    params: z.object({ id: z.string() }),
-    body: { content: { 'application/json': { schema: ClaimUnclaimedChatRequestSchema } } },
-  },
-  responses: {
-    201: {
-      description: 'The binding created from this claim, optionally bridged',
-      content: { 'application/json': { schema: ClaimUnclaimedChatResponseSchema } },
-    },
-    400: problemResponse('Unknown agent'),
-    404: problemResponse('Unknown unclaimed chat'),
-    409: problemResponse('The chat was bound by something else in the meantime'),
-  },
-});
 
 // --- Approvals (spec `agent-trust` §3.3) ---
 

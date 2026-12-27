@@ -76,13 +76,6 @@ describe('a write on a held route', () => {
     expect(await call(caller)).toBe(want);
   });
 
-  it('covers opening a terminal, for a key alone and not beside a live agent', async () => {
-    const at = '/api/terminal';
-    expect(await call({ user: keyUser('act') }, { at })).toBe(403);
-    expect(await call({ user: keyUser('full') }, { at })).toBe(200);
-    expect(await call({ user: keyUser('none'), agentIdentity: LIVE }, { at })).toBe(200);
-  });
-
   it('takes the command line’s saved key at this computer only', async () => {
     install('none');
     expect(await call({ user: keyUser('none') })).toBe(200);

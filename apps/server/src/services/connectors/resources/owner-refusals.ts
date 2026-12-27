@@ -17,6 +17,7 @@ import type { NarrowingRefusal } from '../access/access-narrowing.js';
 import type { ConnectorAgentAllowanceErrorCode } from '../access/agent-allowances.js';
 import type { ConnectorGrantExclusionErrorCode } from '../access/grant-exclusions.js';
 import type { ConnectorAgentRequestError } from '../agent-request-service.js';
+import type { ConnectorEventAccessError } from '../events/access-query-service.js';
 import type { ConnectorSubscriptionError } from '../events/subscription-store.js';
 import type { ConnectorAccessQueryError } from '../execution/access-query-service.js';
 import type { ConnectorManagementReviewErrorCode } from '../management-review-service.js';
@@ -39,10 +40,10 @@ export const CONNECTION_GONE: ConnectorProblem = {
 };
 
 /** An agent id this owner doesn't have. */
-export const AGENT_GONE: ConnectorProblem = { code: 'not_found', detail: 'That agent isn’t here.' };
+const AGENT_GONE: ConnectorProblem = { code: 'not_found', detail: 'That agent isn’t here.' };
 
 /** A page cursor that isn't one of ours. */
-export const BAD_CURSOR: ConnectorProblem = {
+const BAD_CURSOR: ConnectorProblem = {
   code: 'invalid_request',
   detail: 'That page link has expired. Start the list again.',
 };
@@ -109,6 +110,16 @@ export const ACCESS_QUERY_PROBLEM: Record<ConnectorAccessQueryError['code'], Con
     code: 'expired',
     detail: 'This agent’s access ended. Start a new turn, then try again.',
   },
+};
+
+/** A program's reads of an agent's notifications. */
+const EVENT_ACCESS_PROBLEM: Record<ConnectorEventAccessError['code'], ConnectorProblem> = {
+  credential_unavailable: {
+    code: 'unauthenticated',
+    detail: 'That API key isn’t valid anymore. Use another key.',
+  },
+  agent_not_owned: AGENT_GONE,
+  invalid_cursor: BAD_CURSOR,
 };
 
 /** Notifications from an app: choosing, setting up and removing them. */
@@ -345,6 +356,12 @@ export const EVENTS_INVALID_TOOL_CODE = 'CONNECTION_EVENTS_INVALID';
 /** The tool code a notification door's unknown failure is thrown with (DOR-4978). */
 export const EVENTS_UNAVAILABLE_TOOL_CODE = 'CONNECTION_EVENTS_UNAVAILABLE';
 
+/** The tool code a mini app that can't read the connection it would get updates from meets. */
+export const MINI_APP_CANNOT_READ_TOOL_CODE = 'CONNECTION_MINI_APP_CANNOT_READ';
+
+/** The tool code a mini app's updates meet with no DorkBot here (spec `send-to-an-agent` §13.1). */
+export const MINI_APP_NEEDS_DORKBOT_TOOL_CODE = 'CONNECTION_MINI_APP_NEEDS_DORKBOT';
+
 /** The tool code a lifecycle refusal is thrown with. */
 export function lifecycleToolCode(code: ConnectorLifecycleError['code']): string {
   return `CONNECTION_LIFECYCLE_${code.toUpperCase()}`;
@@ -368,6 +385,7 @@ const REFUSAL_FAMILIES = {
   RECONCILIATION: RECONCILIATION_PROBLEM,
   SIGN_IN: AUTHENTICATION_FLOW_PROBLEM,
   USAGE: ACCESS_QUERY_PROBLEM,
+  EVENT_ACCESS: EVENT_ACCESS_PROBLEM,
   APP_ACTIONS: APP_ACTIONS_PROBLEM,
   NARROWING: NARROWING_PROBLEM,
   CLOUD: MANAGED_CLOUD_PROBLEM,
@@ -419,5 +437,13 @@ export const CONNECTION_OWNER_TOOL_REFUSALS: Readonly<Record<string, ConnectorPr
   [EVENTS_UNAVAILABLE_TOOL_CODE]: {
     code: 'temporarily_unavailable',
     detail: 'Notifications aren’t available right now. Try again later.',
+  },
+  [MINI_APP_CANNOT_READ_TOOL_CODE]: {
+    code: 'destination_unavailable',
+    detail: 'That mini app can’t read this app yet. Give it access first.',
+  },
+  [MINI_APP_NEEDS_DORKBOT_TOOL_CODE]: {
+    code: 'destination_unavailable',
+    detail: 'A mini app’s updates need DorkBot, and this server has no DorkBot.',
   },
 };

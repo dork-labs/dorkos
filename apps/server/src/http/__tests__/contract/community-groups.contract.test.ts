@@ -916,7 +916,8 @@ describe('contract: the space routes with login on', () => {
   // A new key reaches its own chats only (spec send-to-an-agent §8.7): a space's rooms are the person's.
   const KEY_REACH = problemBody('person_only', {
     detail:
-      'This key reaches only its own chats. Widen it in Settings → Login & security → Programs.',
+      'This key reaches only its own chats. Its owner can set What it may read to All chats in ' +
+      'DorkOS: Settings → Login & security → Programs.',
   });
 
   beforeAll(async () => {

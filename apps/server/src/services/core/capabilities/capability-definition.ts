@@ -324,10 +324,12 @@ export interface CapabilityDefinition<
    * (spec `send-to-an-agent` §6.2): another caller's retry does not fit and
    * spends nothing, and the approved retry keeps its caller, named by its own
    * credential. For a handler that acts as whoever is calling. A call with no
-   * caller is refused before the gate, so no card is raised for it. The census
-   * in `caller-in-call.test.ts` pins who declares it.
+   * caller is refused before the gate, so no card is raised for it. `'programs'`
+   * binds and names a program's key alone: a key's call that names no program is
+   * refused, and nothing changes for a call that came with no key. The census in
+   * `caller-in-call.test.ts` pins who declares it.
    */
-  approvalBindsCaller?: true;
+  approvalBindsCaller?: true | 'programs';
   /**
    * What the card calls a caller that is not an agent (a program by its name, a
    * peer credential by its own), for a capability with
@@ -462,6 +464,16 @@ export interface CapabilityDefinition<
     input: z.infer<In>,
     context: CapabilityInvocationContext
   ) => Promise<CapabilityPreflightResult>;
+  /**
+   * Refuse, before the permission gate, a call its handler would refuse even with an approval, so
+   * no card asks a person for it. Throw {@link CapabilityToolError} to refuse; return to go on.
+   * The handler keeps its own check: this one only answers sooner. Not asked for a trusted caller.
+   */
+  refuseEarly?: (
+    deps: CapabilityDeps,
+    input: z.infer<In>,
+    context: CapabilityInvocationContext
+  ) => Promise<void>;
   /**
    * Whether a sign-in on the network may run this `act` or `destructive` capability over HTTP,
    * and on what terms. A network sign-in reads, and acts at the computer (DOR-2969), unless the

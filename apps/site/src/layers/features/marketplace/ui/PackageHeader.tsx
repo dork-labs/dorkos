@@ -10,6 +10,8 @@
 
 import type { MergedMarketplaceEntry, PluginSource } from '@dorkos/marketplace';
 
+import { folderPageUrl, githubFolderOf } from '../lib/github-folder';
+
 interface PackageHeaderProps {
   package: MergedMarketplaceEntry;
   installCount: number;
@@ -69,8 +71,11 @@ function pluginSourceToHref(source: PluginSource): string | null {
       return `https://github.com/${source.repo}`;
     case 'url':
       return source.url.replace(/\.git$/, '');
-    case 'git-subdir':
-      return source.url.replace(/\.git$/, '');
+    case 'git-subdir': {
+      // The package's own folder and branch where GitHub can show it, else the repository.
+      const folder = githubFolderOf(source);
+      return folder ? folderPageUrl(folder) : source.url.replace(/\.git$/, '');
+    }
     case 'npm':
       return `https://www.npmjs.com/package/${source.package}`;
   }

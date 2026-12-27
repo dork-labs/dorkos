@@ -80,6 +80,7 @@ describe('Admin routes', () => {
   async function armReset(): Promise<string> {
     const res = await request(fixtureServer).post('/api/admin/reset-tokens');
     expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
     return res.body.token;
   }
 
