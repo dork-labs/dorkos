@@ -49,7 +49,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { newApprovalRow, APPROVAL_TOKEN_BYTES } from './approval-new-row.js';
 import { approvalStepUpHash } from './model/approval-step-up-binding.js';
 import { approvalMismatch } from './model/approval-mismatch.js';
-import { requestCodeForHash } from '../request-code/request-code.js';
+import { requestCodeForHash } from '@dorkos/shared/approval-text';
 import { purgeExpiredApprovals } from './approval-retention.js';
 import { and, asc, count, desc, eq, gte, isNotNull, isNull, approvals, type Db } from '@dorkos/db';
 import type { ApprovalVerdictData } from '@dorkos/shared/additional-context';
@@ -339,8 +339,9 @@ export class ApprovalService {
     const { row, token } = this.newRow(input);
     this.db.insert(approvals).values(row).run();
 
-    // Broadcast to `operatorAudience` alone, so it carries the names in its reason.
-    const pending = this.toCard(row, true);
+    // Broadcast to `operatorAudience` alone, so it carries the names in its reason; what the card
+    // may offer waits for a read that knows its device.
+    const pending = this.toCard(row, 'live-event');
     broadcastApprovalPending(pending);
     // The escalation clock starts HERE, at the write that creates the condition
     // — the same place a parked schedule arms one, and for the same reason: an
@@ -834,7 +835,7 @@ export class ApprovalService {
    * excluded — a card nobody can act on any more is noise, not information.
    *
    * @param markNames - Whether the reader may have the names in a card's reason
-   *   (`operatorAudience`); every other reader gets the kinds alone.
+   *   (`operatorAudience`) and what the card may offer; every other reader gets the kinds alone.
    * @returns The pending approvals, without token material.
    */
   listPending(markNames = false): PendingApproval[] {
@@ -892,8 +893,8 @@ export class ApprovalService {
   }
 
   /** One stored row as the card a surface draws, without the names in its reason unless asked. */
-  private toCard(row: ApprovalRow, markNames = false): PendingApproval {
-    return toPendingApproval(row, markNames, {
+  private toCard(row: ApprovalRow, reader: boolean | 'live-event' = false): PendingApproval {
+    return toPendingApproval(row, reader, {
       roomId: this.roomFor(row.requestingSessionId),
       suggestAlways: (r) => this.suggestsAlways(r),
       lookups: this.options,

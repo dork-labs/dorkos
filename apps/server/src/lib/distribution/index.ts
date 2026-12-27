@@ -32,6 +32,8 @@
  */
 import os from 'node:os';
 
+import type { InstallKind } from '@dorkos/shared/schemas';
+
 import { env } from '../../env.js';
 import { SERVER_VERSION } from '../version.js';
 
@@ -45,8 +47,7 @@ declare const __CLI_VERSION__: string | undefined;
 const IS_BUNDLED_BUILD = typeof __CLI_VERSION__ !== 'undefined';
 
 /** The kinds of DorkOS a server can be. */
-export type DistributionKind =
-  'desktop-mac' | 'desktop-windows' | 'npm' | 'homebrew' | 'docker' | 'dev' | 'unknown';
+export type DistributionKind = InstallKind;
 
 /** What this server knows about how it was installed. */
 export interface Distribution {

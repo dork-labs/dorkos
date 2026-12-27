@@ -13,6 +13,8 @@ import { isChatSendable } from '../../../conversations/chat-messages/chat-target
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { describeSessionFor } from '../../../extensions/agent-send/agent-send-defaults.js';
 import { followMovedChat, type AddressFacts } from '../follow-moved-chat.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const AGENT = '/demo/agents/juno';
 let links: ChatLinkStore;
@@ -124,6 +126,17 @@ describe('the may-address check on the chat the moves lead to', () => {
     expect(await follow('chat-a')).toEqual({ refused: 'not_addressable' });
     // A scheduled run's own follow-up is not a chat message: it lands there.
     expect(await follow('chat-a', 'schedule')).toEqual({ sessionId: 'chat-b', hops: 1 });
+  });
+
+  // A direct send follows only a move the server made, and still never to another agent's
+  // chat or a room's.
+  it('follows a direct send, and holds it to the same agent and to no room', async () => {
+    facts['chat-b'] = { launchOrigin: 'schedule' };
+    expect(await follow('chat-a', 'direct-send')).toEqual({ sessionId: 'chat-b', hops: 1 });
+    for (const elsewhere of [{ agentPath: '/demo/agents/orla' }, { roomBound: true }]) {
+      facts['chat-b'] = elsewhere;
+      expect(await follow('chat-a', 'direct-send')).toEqual({ refused: 'not_addressable' });
+    }
   });
 
   it('leaves the run where it was sent when a chat’s facts cannot be read', async () => {

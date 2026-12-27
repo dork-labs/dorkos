@@ -226,6 +226,9 @@ describe('the gates that run actions', () => {
   // waiting-chats answers and the mini app rescans are named by their own ids. The code
   // AGENT_COMPUTER_HUB_OWNED is the HTTP gate's; here it is the same unapprovable refusal.
   it.each<[string, Record<string, unknown>, string]>([
+    // Sending to an agent and taking back its run (DOR-5319).
+    ['agent.send', { to: '01JZAGENTAAA0000000000000A', words: 'Made up.' }, 'agent messages'],
+    ['runs.halt', { runId: '01JZRVNMADEVP0000000000000' }, 'runs'],
     ['relay.ignore_unclaimed_chat', { id: 'c-1' }, 'connections'],
     ['relay.block_unclaimed_chat', { id: 'c-1' }, 'connections'],
     ['relay.leave_unclaimed_chat', { id: 'c-1' }, 'connections'],
@@ -235,6 +238,22 @@ describe('the gates that run actions', () => {
     // Changing and widening a chat route (A1 ruling R6): the hub's connections.
     ['relay.update_binding', { id: 'b-1', label: 'Renamed' }, 'connections'],
     ['relay.widen_binding', { bindingId: 'b-1', canInitiate: true }, 'connections'],
+    // The Agent browser's human controls: the hub's browser, below their own bar.
+    ['local-browser.create_profile', {}, 'browser'],
+    ['local-browser.forget_sign_ins', {}, 'browser'],
+    ['local-browser.delete_profile', {}, 'browser'],
+    ['local-browser.open_window', {}, 'browser'],
+    ['local-browser.select_tab', {}, 'browser'],
+    ['local-browser.navigate', {}, 'browser'],
+    ['local-browser.take_over', {}, 'browser'],
+    ['local-browser.step_history', {}, 'browser'],
+    ['local-browser.pause', {}, 'browser'],
+    ['local-browser.resume', {}, 'browser'],
+    ['local-browser.open_sign_in_window', {}, 'browser'],
+    ['local-browser.finish_sign_in', {}, 'browser'],
+    ['local-browser.hand_back', {}, 'browser'],
+    ['local-browser.stop_handoff', {}, 'browser'],
+    ['local-browser.disconnect', {}, 'browser'],
     // Relay's connection and dead letter writes.
     ...RELAY_WRITES.map(([id, input]): [string, Record<string, unknown>, string] => [
       id,
@@ -243,6 +262,14 @@ describe('the gates that run actions', () => {
     ]),
     // An agent on an agent computer leaves what its home owns alone.
     ...HOME_OWNED,
+    // The dev link preview and the one-package update check; their REST paths are refused in
+    // `agent-writes-census.test.ts`.
+    [
+      'marketplace.create_dev_link_preview',
+      { path: '/made-up/folder', scope: 'global' },
+      'packages',
+    ],
+    ['marketplace.create_update_check', { name: 'made-up-package' }, 'packages'],
   ])('refuses %s through invoke, not approvable', async (id, input, what) => {
     expect(HUB_OWNED_ACTIONS.get(id)).toBe(what);
     const registry = composeCapabilityRegistryForDocs();

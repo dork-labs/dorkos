@@ -108,21 +108,22 @@ import { feedProjector } from './session-event-normalizer.js';
 import { settleOpenTurnBefore } from './settle-open-turn.js';
 import { createCanonicalRekey } from './turn-identity/canonical-rekey.js';
 import { assembleAdditionalContext } from './context-assembler.js';
-import { takeContextWarningForTurn } from './agent-compaction/context-warning-for-turn.js';
-import { takeTurnCutoff } from './turn-cutoff/turn-cutoff.js';
-import { agentPathOfTurn } from './agent-compaction/compaction-permission.js';
-import { turnAgentOf } from '@dorkos/shared/agent-facts';
 import { uiTurnFacts } from './browser-seat/ui-turn-facts.js';
 import { withStallGuard } from './stall-guard.js';
-import { awaitDispatchDecision, type DispatchSendChecks } from './launch/dispatch-decision.js';
+import {
+  awaitDispatchDecision,
+  startGate,
+  type DispatchSendChecks,
+} from './launch/dispatch-decision.js';
 import { dispatchOptions } from './launch/dispatch-options.js';
 import * as protectedLaunch from './launch/protected-launch.js';
 import type { QueuedPackageCommand } from './package-commands/queue-package-command.js';
 import type { PreparePackageCommand } from './package-commands/package-command-turn.js';
+import { stoppedBeforeStart } from '@dorkos/shared/dispatch-hold';
 import { installedCommandNotStarted } from './launch/turn-not-started.js';
 import { DispatchContextCleanup } from './launch/dispatch-context-cleanup.js';
 import { runPrepareLaunch } from './launch/prepare-turn-launch.js';
-import { noteRoomTurnWords } from '../core/turn-power/turn-levels.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import type { ProtectedHandoffCarry as AsideCarry } from '@dorkos/shared/turn-start-carries';
 import { SESSIONS } from '../../config/constants.js';
 import { startSpan, SPAN, ATTR } from '../telemetry/index.js';
@@ -593,6 +594,8 @@ export interface TriggerTurnOpts extends DispatchSendChecks {
   permissionCeiling?: TurnPermissionCeiling;
   /** The ceiling is a continuation's hold; see `MessageOpts.continuationHold`. */
   continuationHold?: true;
+  /** DorkOS started it on its own to carry the chat on; see `MessageOpts.continues`. */
+  continues?: true;
   /** A mark carried on from work the turn continues or was started by; see `MessageOpts.carriedMarks`. */
   carriedMarks?: MessageOpts['carriedMarks'];
   /**
@@ -923,9 +926,11 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
     const handoffCarry: AsideCarry | undefined = opts.protectedTurn
       ? protectedLaunch.carryOf(opts, additionalContext)
       : undefined;
+    // A Stop in the chat itself is shown there: the turn opens with the person's words, and ends.
+    let stopped = opts.startWatch?.stopped() === true;
     // Synchronous: nothing may run between here and the send below.
-    if (!commandUnavailable) dispatchContext.takeStaged(additionalContext, stagedAt);
-    if (handoffCarry?.outsideWords) noteRoomTurnWords(sessionId, true);
+    if (!commandUnavailable && !stopped) dispatchContext.takeStaged(additionalContext, stagedAt);
+    if (handoffCarry?.outsideWords) spaceTurns().noteTurnWords(sessionId, true);
     const offerHold = deps.answersDispatchHold === true && !protectedLaunch.isProtectedTurn(opts);
     // The line (T11b, §4.7): a protected launch whose run was handed back, taken back or put
     // back is dropped here, and its words with it. Nothing is awaited after this check.
@@ -958,24 +963,41 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
           : {}),
       });
     };
-    let source: AsyncIterable<StreamEvent>;
-    if (commandUnavailable) {
+    let source: AsyncIterable<StreamEvent> = stoppedBeforeStart(sessionId);
+    if (stopped) {
+      dispatchContext.restoreNotes();
+    } else if (commandUnavailable) {
       source = installedCommandNotStarted(sessionId);
     } else if (!offerHold || packageCommand) {
+      // It takes the words as soon as its stream is read: a Stop is its own from here.
+      opts.startWatch?.lastAsk();
       source = send();
     } else {
-      const decision = await awaitDispatchDecision(send, undefined, opts.onEmptyHold);
-      if ('held' in decision) {
-        // Positive runtime handshake proves no turn used these notes.
+      const decision = await awaitDispatchDecision(
+        send,
+        undefined,
+        opts.onEmptyHold,
+        () => opts.stopAsked?.() === true || opts.startWatch?.stopped() === true,
+        opts.startWatch?.lastAsk
+      );
+      stopped =
+        !('stream' in decision) &&
+        opts.stopAsked?.() !== true &&
+        opts.startWatch?.stopped() === true;
+      if (stopped) {
+        dispatchContext.neverSent();
+      } else if ('stream' in decision) {
+        source = decision.stream;
+      } else {
+        // Held, or its run was stopped before its words went out: no turn used these notes.
         dispatchContext.runtimeAttempted = false;
         dispatchContext.cleanup();
-        return { accepted: false, held: decision.held };
+        return { accepted: false, ...decision };
       }
-      source = decision.stream;
     }
-    // A runtime that refuses a turn before the agent sees it settles without a
-    // throw, so the refusal is read off the stream (DOR-2994).
-    const watched = watchSpinOffTurn(source, projector, opts.onActed);
+    // No words before the start is recorded (D20). A refusal is read off the stream (DOR-2994).
+    const gate = startGate(source, sessionId, opts.onTurnStart);
+    const watched = watchSpinOffTurn(gate.stream, projector, opts.onActed);
     const tapped = tapEachEvent(watched.stream, (event) => {
       if (event) warnOnRuntimeError(event, sessionId, deps.type);
       signalFirstEvent();
@@ -983,7 +1005,8 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
       // Proof of life for the write-lock: a turn that is visibly producing
       // events must never be declared abandoned and stolen mid-flight (DOR-782).
       lifecycle.touch();
-      if (eventCount++ === 0 && event) opts.onDelivered?.();
+      const unsent = event !== undefined && dispatchContext.putBackIfUnsent(event);
+      if (eventCount++ === 0 && event && !unsent) opts.onDelivered?.();
     });
 
     // Run the turn detached, double-wrapped. Inner: the stall watchdog abandons a
@@ -1016,7 +1039,7 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
     });
     // The trigger content rides the turn_start (userMessage) so the EventLog is a
     // self-sufficient history source for log-backed runtimes (ADR-0263).
-    const turn = feedProjector(projector, guarded, {
+    const fields = {
       ...(deps.liveHelperIds !== undefined
         ? { stillLive: () => deps.liveHelperIds!(sessionId) }
         : {}),
@@ -1027,17 +1050,20 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
       ...(roomContext?.triggerEntryId
         ? { roomMessage: { roomId: roomContext.room.id, entryId: roomContext.triggerEntryId } }
         : {}),
-      ...(opts.onTurnStart ? { onTurnStart: opts.onTurnStart } : {}),
-    })
-      // guardTurnErrors already swallows source throws; this catch is the last line
-      // of defense against a feedProjector-internal rejection so the detached
-      // promise never becomes an unhandled rejection. The lock still releases below.
+      onTurnStart: gate.onTurnStart,
+    };
+    const feed = (): Promise<void> => feedProjector(projector, guarded, fields);
+    const turn = feed()
+      .catch((err) => (gate.openingFailed(err) ? feed() : Promise.reject(err)))
+      // guardTurnErrors already swallows source throws; this is the last line of defense, for
+      // feedProjector's own rejection. The lock still releases below.
       .catch((err) => {
         watched.threw = true;
         turnSpan.markError();
         return opts.onError?.(err);
       })
       .finally(() => {
+        gate.close();
         dispatchContext.settleNewSince(watched.started || watched.settledAs()[0] === 'ok');
         turnSpan.setAttr(ATTR.EVENT_COUNT, eventCount);
         turnSpan.end();
@@ -1062,8 +1088,7 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
           });
         }
       });
-    // The turn runs to completion in the background; the request does not await it.
-    void turn;
+    void turn; // Detached: the request does not await it.
   } catch (err) {
     try {
       dispatchContext.cleanup();

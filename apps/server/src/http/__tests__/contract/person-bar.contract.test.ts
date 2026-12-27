@@ -22,6 +22,7 @@ import {
   confirmSetupAt,
   type ComposedServer,
 } from './harness.js';
+import { raiseEveryKeyToFull } from '../program-keys.js';
 
 /** One person-only write, with a body its route accepts the shape of. */
 interface PersonWrite {
@@ -160,6 +161,7 @@ describe('contract: the person-only routes at this computer, with an owner', () 
     });
     expect(minted.status).toBe(200);
     apiKey = ((await minted.json()) as { key: string }).key;
+    raiseEveryKeyToFull(server.dorkHome);
   }, BOOT_HOOK_TIMEOUT_MS);
 
   afterAll(async () => {

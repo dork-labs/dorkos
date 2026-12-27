@@ -22,7 +22,11 @@ import { wireComputerAsks } from '../computer-asks.js';
 import { registerComputerRuntime } from '../computers.js';
 import type { SessionAttachmentStore } from '../../services/session/attachments/index.js';
 import { watchPlacedAgentChanges } from '../space-computers.js';
-import { wireAgentFacts, wireAgentHomes } from '../agent-facts.js';
+import { wireAgentFacts, wireAgentHomes, wireGitGuardRoots } from '../agent-facts.js';
+import { setAccountProjects } from '@dorkos/shared/account-projects';
+import { projectRegistry } from '../../services/projects/project-registry.js';
+// Loaded so the rooms store hands the computer a seat's required launch before any database opens.
+import '../../services/rooms/reseat/required-launch-store.js';
 import { packageHasher } from '../../services/workspace/package-hash.js';
 import { setPackageHasher } from '../../services/marketplace/lib/content-hash.js';
 import { readTreeDisclosures } from '../../services/core/agent-templates/tree-disclosures.js';
@@ -32,6 +36,7 @@ import type { RoomWorktreeManager } from '../../services/rooms/repo/index.js';
 import { setAgentSessionSources } from '../../services/session/index.js';
 import { roomWorktreesOfAgent } from '../../services/runtimes/claude-code/migrate-room-transcripts.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
+import { markRunsShutdown } from '../../services/runs/index.js';
 import { stopAgentMessageServices } from '../stop-agent-messages.js';
 import { wirePersonGate } from '../person-gate.js';
 import { wireComputerOwner } from '../steps/computer-owner.js';
@@ -50,11 +55,16 @@ import type { ComputerRulesInputs } from './computer-rules.js';
  * network level, sign-out closing what a sign-in held open) are the front
  * door's, handed in before anything is served (§7.5), and so is who owns this
  * computer (spec `member-checks` §9.1). The rooms' browser-seat write reads
- * which room turn a chat is in from the trigger's own record (§5.11).
+ * which room turn a chat is in from the trigger's own record (§5.11). The git
+ * kill switch's extra folders and the account rules' project list go with them.
+ *
+ * @param dorkHome - The resolved DorkOS data directory.
  */
-export function wireSpacePorts(): void {
+export function wireSpacePorts(dorkHome: string): void {
   wireComputerAsks();
+  wireGitGuardRoots(dorkHome);
   wireAgentFacts();
+  setAccountProjects(projectRegistry);
   // The space asks this computer's package hash through its port (C23b part 2b).
   setPackageHasher(packageHasher);
   // What a cloned workspace brings is read by the space's rules (`workspace/tree-reader.ts`).
@@ -154,13 +164,11 @@ export function wireRoomTurnSources(
 
 /**
  * Stop messaging at shutdown, while SQLite is still open: the space side's
- * rooms, chat messages and agent sends, then the computer's half last, even
- * when a space stop throws.
- *
- * @param stopRuns - The computer's half (`computer.ts` `stopRuns`).
+ * rooms, chat messages and agent sends, then every turn still running ends
+ * `shutdown` on its run, last, even when an earlier stop throws.
  */
-export function stopAgentMessages(stopRuns: () => void): void {
-  stopAgentMessageServices(stopRuns);
+export function stopAgentMessages(): void {
+  stopAgentMessageServices(markRunsShutdown);
 }
 
 /**

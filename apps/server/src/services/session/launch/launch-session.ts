@@ -17,7 +17,7 @@ import { validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
  *
  * @module services/session/launch/launch-session
  */
-import { noteNonBeatMessage } from '../../heartbeats/beat-turns.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import type { MeshCore } from '@dorkos/mesh';
@@ -148,6 +148,8 @@ export interface DispatchSessionMessageOpts extends Pick<
   permissionCeiling?: TurnPermissionCeiling;
   /** The ceiling is a continuation's hold; see `MessageOpts.continuationHold`. */
   continuationHold?: true;
+  /** DorkOS started it on its own to carry the chat on; see `MessageOpts.continues`. */
+  continues?: true;
   /** A mark carried on from the caller's turn. Passed straight through; see `MessageOpts.carriedMarks`. */
   carriedMarks?: MessageOpts['carriedMarks'];
   /**
@@ -266,7 +268,7 @@ export async function dispatchSessionMessage(
 ): Promise<DispatchSessionMessageResult | LaunchCapFull> {
   // A message that is not a beat's, into a chat a beat is running in, makes
   // that turn somebody's own (spec `heartbeats` §7.2).
-  if (opts.origin.kind !== 'heartbeat') noteNonBeatMessage(opts.sessionId);
+  if (opts.origin.kind !== 'heartbeat') spaceTurns().noteNonBeatMessage(opts.sessionId);
   if (!opts.countsTowardLaunchCap && !opts.preparedLaunch) return launchSessionMessage(opts);
   // Adopt the held slot before dispatch. Settlement owns it from here.
   const release = adoptCappedLaunch(opts, opts.preparedLaunch?.reservation);
@@ -725,6 +727,7 @@ async function launchSessionMessage(
       ...(unattended ? { unattended: true } : {}),
       ...launchPermissionLimit(opts, runtime),
       ...(opts.continuationHold ? { continuationHold: true as const } : {}),
+      ...(opts.continues ? { continues: true as const } : {}),
       ...(opts.carriedMarks?.outsider === true
         ? { carriedMarks: { outsider: true as const } }
         : {}),

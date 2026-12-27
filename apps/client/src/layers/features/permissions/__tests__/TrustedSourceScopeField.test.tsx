@@ -32,7 +32,7 @@ const ACCOUNTS = [
   { connectionId: 'c-mail', toolkit: 'gmail', label: 'Mail' },
 ].map((account) => ({ ...account, lifecycle: 'connected', identityHint: null }));
 
-function renderForm(trustedSources: TrustedSource[] = []) {
+function renderForm(trustedSources: TrustedSource[] = [], accountId?: string) {
   const transport = createMockTransport();
   vi.mocked(transport.listTrustedSources).mockResolvedValue({ trustedSources, nextCursor: null });
   vi.mocked(transport.getConnectorConnections).mockResolvedValue({
@@ -54,7 +54,7 @@ function renderForm(trustedSources: TrustedSource[] = []) {
     <QueryClientProvider client={queryClient}>
       <TransportProvider transport={transport}>
         <TooltipProvider>
-          <TrustedSourcesSection />
+          <TrustedSourcesSection accountId={accountId} />
         </TooltipProvider>
       </TransportProvider>
     </QueryClientProvider>
@@ -111,6 +111,41 @@ describe('narrowing a trusted account', () => {
         surface: 'settings',
       })
     );
+  });
+
+  it('opened for one account, trusts nothing until the person picks a team or all of it', async () => {
+    const user = userEvent.setup();
+    const transport = renderForm([], 'c-linear');
+    const picker = await screen.findByRole('combobox', { name: 'Team (optional)' });
+    expect(picker).toHaveTextContent('Pick a team or the whole account');
+    const add = screen.getByRole('button', { name: 'Trust source' });
+    expect(add).toBeDisabled();
+    // Changing the account and coming back picks nothing either.
+    await pickAccount(user, 'GitHub');
+    expect(add).toBeEnabled();
+    await pickAccount(user, 'Linear');
+    expect(add).toBeDisabled();
+    await user.click(await screen.findByRole('combobox', { name: 'Team (optional)' }));
+    await user.click(await screen.findByRole('option', { name: 'Whole account' }));
+    await user.click(add);
+    await waitFor(() =>
+      expect(transport.addTrustedSource).toHaveBeenCalledWith({
+        entry: { kind: 'connection', connectionId: 'c-linear', toolkit: 'linear' },
+        surface: 'settings',
+      })
+    );
+  });
+
+  it('opened for one account whose teams can’t be read, still offers all of it', async () => {
+    const user = userEvent.setup();
+    const transport = renderForm([], 'c-linear');
+    vi.mocked(transport.listConnectorAllowanceTeams).mockRejectedValue(new Error('down'));
+    expect(await screen.findByText('Couldn’t load teams.')).toBeInTheDocument();
+    const add = screen.getByRole('button', { name: 'Trust source' });
+    expect(add).toBeDisabled();
+    await user.click(screen.getByRole('combobox', { name: 'Team (optional)' }));
+    await user.click(await screen.findByRole('option', { name: 'Whole account' }));
+    expect(add).toBeEnabled();
   });
 
   it('checks a typed repo under its field, and takes a pasted link', async () => {

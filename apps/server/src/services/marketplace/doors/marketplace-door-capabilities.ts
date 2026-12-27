@@ -2,8 +2,9 @@
  * The marketplace's bookkeeping doors on `/api/marketplace/*` as capabilities
  * the mount serves (DOR-4978, ADR 261123-170830): clearing and pruning the
  * package cache, raising a held-back package's card again, checking the
- * files of a package an older DorkOS installed, checking a source now, and reading
- * one package. The same paths, bodies, statuses and refusals the hand routes had.
+ * files of a package an older DorkOS installed, checking a source now, reading one
+ * package, and the two checks in `marketplace-check-capabilities.ts`. The same paths,
+ * bodies, statuses and refusals the hand routes had.
  *
  * None of them changes what runs or who may do what, so any caller the session
  * gate let in may call them, as on the hand routes: the CLI an agent runs
@@ -24,7 +25,6 @@ import {
   defineCapability,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
-import { BoundaryError, validateBoundary } from '../../../lib/boundary.js';
 import { logger } from '../../../lib/logger.js';
 import { RetentionStoppedError } from '../cache/package-cache-retention.js';
 import { UnreadableInstallsError } from '../cache/recorded-installs.js';
@@ -42,6 +42,10 @@ import { skipSecurityUpdate } from '../update-notices/update-notices.js';
 import { marketplaceReadPackageCapability } from './marketplace-package-capability.js';
 import { marketplaceRevertUpdateCapability } from './marketplace-revert-capability.js';
 import { marketplaceSourceRefreshCapability } from './marketplace-source-refresh-capability.js';
+import {
+  confinedProject,
+  MARKETPLACE_CHECK_CAPABILITIES,
+} from './marketplace-check-capabilities.js';
 
 /** One cached package a prune removed. */
 const PrunedCachedPackageSchema = z.object({
@@ -189,22 +193,6 @@ const marketplaceReviewHeldBackCapability = defineCapability({
   },
 });
 
-/**
- * The project a check names, at the canonical path the boundary resolved, or
- * none. A folder outside the boundary is refused with the field's name.
- *
- * @param projectPath - The body's `projectPath`.
- */
-async function confinedProject(projectPath: string | undefined): Promise<string | undefined> {
-  if (!projectPath) return undefined;
-  try {
-    return await validateBoundary(projectPath);
-  } catch (err) {
-    if (err instanceof BoundaryError) throw marketplaceRefusal('MARKETPLACE_PROJECT_PATH_OUTSIDE');
-    throw err;
-  }
-}
-
 /** `marketplace.check_files`: record the files of a package an older DorkOS installed. */
 const marketplaceCheckFilesCapability = defineCapability({
   id: 'marketplace.check_files',
@@ -319,5 +307,6 @@ export const marketplaceDoorsDomain: CapabilityDomain = {
     marketplaceRevertUpdateCapability,
     marketplaceSourceRefreshCapability,
     marketplaceReadPackageCapability,
+    ...MARKETPLACE_CHECK_CAPABILITIES,
   ],
 };

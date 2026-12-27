@@ -71,6 +71,7 @@ import {
   ownerOf,
 } from '../resources/owner-capabilities.js';
 import { CONNECTION_GONE, type ConnectorProblem } from '../resources/owner-refusals.js';
+import { orUnknownFailure, throwUnknownFailure } from '../unknown-failure.js';
 
 /**
  * What the doors read: the same instances the hand routes held.
@@ -152,8 +153,10 @@ const listAccessChangesCapability = defineCapability({
     },
   },
   invoke: async (deps, query, context) =>
-    ConnectorAccessChangeListSchema.parse(
-      accessDepsOf(deps).ledger.page(ownerOf(context), query, invalidCursor)
+    orUnknownFailure('connectors.list_owner_access_changes', () =>
+      ConnectorAccessChangeListSchema.parse(
+        accessDepsOf(deps).ledger.page(ownerOf(context), query, invalidCursor)
+      )
     ),
 });
 
@@ -178,7 +181,9 @@ const getAccessChangeCapability = defineCapability({
     },
   },
   invoke: async (deps, { changeId }, context) => {
-    const change = accessDepsOf(deps).ledger.find(ownerOf(context), changeId);
+    const change = await orUnknownFailure('connectors.get_owner_access_change', () =>
+      accessDepsOf(deps).ledger.find(ownerOf(context), changeId)
+    );
     if (!change) refuse('CONNECTION_ACCESS_CHANGE_NOT_FOUND');
     return ConnectorAccessChangeSchema.parse(change);
   },
@@ -214,7 +219,7 @@ const getWritesBackCapability = defineCapability({
       if (error instanceof WritesBackUnsupportedAppError) {
         refuse('CONNECTION_WRITES_BACK_NOT_SUPPORTED');
       }
-      throw error;
+      throwUnknownFailure('connectors.get_writes_back', error);
     }
   },
 });
@@ -242,7 +247,10 @@ const listMiniAppAccessCapability = defineCapability({
   },
   invoke: async (deps, _input, context) => {
     ownerOf(context);
-    return accessDepsOf(deps).miniAppAccess()?.list() ?? { waiting: [], allowed: [] };
+    return orUnknownFailure(
+      'connectors.list_mini_app_access',
+      () => accessDepsOf(deps).miniAppAccess()?.list() ?? { waiting: [], allowed: [] }
+    );
   },
 });
 
@@ -271,7 +279,10 @@ const revokeMiniAppAccessCapability = defineCapability({
   invoke: async (deps, { approvalId }, context) => {
     ownerOf(context);
     const doors = accessDepsOf(deps);
-    if (!doors.miniAppAccess()?.revoke(approvalId)) refuse('CONNECTION_MINI_APP_ACCESS_GONE');
+    const revoked = await orUnknownFailure('connectors.revoke_mini_app_access', () =>
+      doors.miniAppAccess()?.revoke(approvalId)
+    );
+    if (!revoked) refuse('CONNECTION_MINI_APP_ACCESS_GONE');
     // The call's own row names only the capability; this one names the yes taken back.
     doors.audit({
       action: 'connectors.revoke_mini_app_access',
@@ -343,7 +354,7 @@ const setChatConnectionCapability = defineCapability({
       if (error instanceof ConnectorSessionAccessError) {
         refuse('CONNECTION_SESSION_ACCESS_OTHER_AGENT');
       }
-      connectionRefusal(deps, error);
+      connectionRefusal(deps, 'connectors.set_chat_connection', error);
     }
   },
 });

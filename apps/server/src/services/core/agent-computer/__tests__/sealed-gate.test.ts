@@ -9,7 +9,10 @@
  * @vitest-environment node
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { resolveAgentIdentityFromHeaders } from '../../../../middleware/agent-identity.js';
+import {
+  resolveAgentIdentityFromHeaders,
+  resolveAgentToken,
+} from '../../../../middleware/agent-identity.js';
 import '../../../../startup/__tests__/wire-person-gate.js';
 
 type Role = 'computer' | 'hub' | 'agent-computer';
@@ -50,10 +53,14 @@ const { decideGateAccess, gateAccessFor, isAtThisComputer, credentialGated } =
   await import('../../auth/gate-policy.js');
 const { decideRegistration, registrationAllowed } =
   await import('../../auth/registration-policy.js');
-const { decideSessionGate } = await import('../../auth/session-gate.js');
+const { decideSessionGate: gate } = await import('../../auth/session-gate.js');
 const { decideMcpAuth } = await import('../../../../middleware/mcp-auth.js');
 const { authorizeStreamUpgrade } = await import('../../streams/stream-upgrade-auth.js');
 const { canExpose } = await import('../../auth/exposure-guard.js');
+
+/** The real gate, handed who holds an agent token as the request chain hands it. */
+const decideSessionGate = (...[method, path, request, access]: Parameters<typeof gate>) =>
+  gate(method, path, request, access, resolveAgentToken);
 
 /** A request from a process on this machine: loopback peer, loopback `Host`. */
 const LOCAL = {
@@ -127,6 +134,14 @@ describe('registration on an agent computer', () => {
 });
 
 describe('the session gate on an agent computer', () => {
+  it('refuses a live token when nobody was handed in to say who holds it', async () => {
+    const live = local({ 'x-dorkos-agent': 'agent-live' });
+    expect((await decideSessionGate('GET', '/api/sessions/s1', live)).allowed).toBe(true);
+    expect(await gate('GET', '/api/sessions/s1', live)).toEqual({ allowed: false });
+    // The probe needs no credential, so it still answers.
+    expect(await gate('GET', '/api/health', LOCAL)).toEqual({ allowed: true });
+  });
+
   it('answers the liveness probe with nothing, and nothing else', async () => {
     expect(await decideSessionGate('GET', '/api/health', LOCAL)).toEqual({ allowed: true });
     expect((await decideSessionGate('GET', '/api/health/deep', LOCAL)).allowed).toBe(false);

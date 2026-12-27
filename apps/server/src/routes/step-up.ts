@@ -56,7 +56,7 @@ import {
   clearRemotePasswordFailures,
   noteRemotePasswordFailure,
 } from '../services/core/auth/step-up/remote-password-failures.js';
-import { requestCodeForHash } from '../services/core/request-code/request-code.js';
+import { requestCodeForHash } from '@dorkos/shared/approval-text';
 import { resolveTrustedOrigins } from '../lib/trusted-origins.js';
 import { presentsProgram } from '../lib/caller-authority.js';
 import { recordAudit } from '../services/record/audit/audit-trail.js';
@@ -259,10 +259,10 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
         : reason === 'too-many-tries'
           ? `Confirm it’s you failed 5 times${from ? ` from ${from}` : ''}. Nothing was allowed.`
           : outcome === 'ok'
-            ? `Confirmed it was them: ${entry.reason}`
+            ? `Confirmed it was them: ${entry.auditReason}`
             : confirmed
-              ? `It was them, but nothing changed (${reason}): ${entry.reason}`
-              : `A step-up was refused (${reason}): ${entry.reason}`;
+              ? `It was them, but nothing changed (${reason}): ${entry.auditReason}`
+              : `A step-up was refused (${reason}): ${entry.auditReason}`;
     recordAudit({
       action: 'step-up.confirm',
       operation: 'modify',
@@ -281,7 +281,7 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
       operation: 'modify',
       outcome: 'ok',
       target: { type: 'owner-password', id: 'owner' },
-      summary: `The owner chose a longer password before confirming: ${entry.reason} · Request ${requestCodeForHash(entry.statement.inputSha256)}`,
+      summary: `The owner chose a longer password before confirming: ${entry.auditReason} · Request ${requestCodeForHash(entry.statement.inputSha256)}`,
       source: { surface: 'app' },
     });
   }
@@ -491,6 +491,7 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
       reason: entry.reason,
       notes: [...entry.notes],
       ...(entry.warnings.length > 0 ? { warnings: [...entry.warnings] } : {}),
+      ...(entry.confirmLabel ? { confirmLabel: entry.confirmLabel } : {}),
       expiresAt: entry.statement.expiresAt,
       methods: unavailable ? [] : ['password'],
       ...(unavailable ? { passwordUnavailable: unavailable } : {}),

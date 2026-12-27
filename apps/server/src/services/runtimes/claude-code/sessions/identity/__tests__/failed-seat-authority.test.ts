@@ -1,10 +1,8 @@
 /** DOR-4626: which recovery authority a Claude session gives, live or restored after a restart. */
 import { describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import {
-  FailedSeatLedger,
-  type FailedSeatRecord,
-} from '../../../../../rooms/reseat/failed-seat-ledger.js';
+import { FailedSeatLedger } from '../../../../../rooms/reseat/failed-seat-ledger.js';
+import type { FailedSeatRecord } from '@dorkos/shared/turn-start-carries';
 import type { AgentSession } from '../../../agent-types.js';
 import { failedSeatAuthorityOf } from '../failed-seat-authority.js';
 

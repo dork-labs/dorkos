@@ -7,6 +7,8 @@ import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { collectAgentManifests, listAgentHomeDirectories } from '../collect.js';
 import { runDeepHealthChecks, type DeepHealthDeps } from '../run.js';
 import { gitProtectionCheck } from '@dorkos/shared/git-hardening';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 /** A throwaway DORK_HOME-shaped tree, built per test so the real one is never touched. */
 let tmpHome: string;

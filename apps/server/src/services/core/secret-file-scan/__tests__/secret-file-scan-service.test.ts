@@ -8,12 +8,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { shownName } from '@dorkos/shared/untrusted-text';
 import { findingsFingerprint, SecretFileScanService } from '../secret-file-scan-service.js';
 import {
   SECRET_FILE_ENTRIES,
   SECRET_FILES_DEDUPE_MS,
   secretFilesMeta,
-  shownName,
 } from '../../../notifications/secret-file-notifications.js';
 import { NOTIFICATION_RETENTION_DAYS } from '../../../notifications/notification-store.js';
 

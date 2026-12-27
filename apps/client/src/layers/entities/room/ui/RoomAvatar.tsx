@@ -232,7 +232,7 @@ function BuddyGroupRow({
         <span
           data-slot="room-avatar-more"
           className={cn(
-            'bg-muted text-muted-foreground flex shrink-0 items-center justify-center rounded-[19%] text-xs font-medium',
+            'bg-foreground/10 text-foreground flex shrink-0 items-center justify-center rounded-[19%] text-xs font-medium',
             size === 'md' ? 'size-9' : 'size-7'
           )}
         >

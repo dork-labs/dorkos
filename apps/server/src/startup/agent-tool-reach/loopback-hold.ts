@@ -24,10 +24,10 @@
  */
 import type { InSessionSurface } from '../../services/core/capabilities/mcp-projection.js';
 import type {
+  LoopbackCaller,
   RuntimeToolCaller,
   ServerPrincipalProof,
 } from '../../services/core/connections-lease/index.js';
-import type { LoopbackCaller } from '../../services/tools-port/index.js';
 
 /** The surface a loopback call may hold on, or none. */
 export type LoopbackHoldOf = (

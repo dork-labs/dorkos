@@ -43,12 +43,24 @@ const TYPE_ONLY_KEYS: Record<string, string> = {
 const SERVER_ONLY_KEYS: Record<string, string> = {
   'package-runtime-state':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer hashes a package's files and the space decides what a package may ship, by the same paths and refusals. Both sides live in the server today.",
+  'account-projects':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer's account rules ask which project a folder is in, and the space hands in its project list. Both sides live in the server today.",
   'file-digest':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer's package hash and the space's installed-tree scan take one per-file digest. Both sides live in the server today.",
   'path-refusal':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the diff tools on the computer and the space's directory rules word a refused path the same way. Both sides live in the server today.",
   'tree-disclosures':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the space's reader answers with these types, and the computer's workspace clone gate shows them. Both sides live in the server today.",
+  confirmation:
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer's workspace gate asks a person through the provider the space's marketplace tools implement. Both sides live in the server today.",
+  'mcp-auth-evidence':
+    'A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): a runtime reports which MCP servers failed in a turn, and the space probes them. Both sides live in the server today.',
+  'merged-holds':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): a chat's rename merges its row on the computer and its holds in the space by the same rules. Both sides live in the server today.",
+  'space-turn-port':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer's session and workspace code asks the space about a turn through it, and each boot fills it. Both sides live in the server today.",
+  'agent-send-schemas':
+    "The public shapes of sending to an agent (spec send-to-an-agent §15.2, DOR-5319): `agent.send`, `runs.get` and `runs.halt`. The command line's `dorkos ask` reads them with step D10; only the server reads them until it lands.",
   'community-administer':
     'Community wire, frozen until the Community Space opens (AGENTS.md, "Where the system is going", rule 4).',
   'community-private-wire':

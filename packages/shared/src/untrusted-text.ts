@@ -306,3 +306,14 @@ const MINI_APP_NAME_MAX = 80;
 export function miniAppDisplayName(name: string | undefined, extensionId: string): string {
   return sanitizeIdentity(name ?? '', MINI_APP_NAME_MAX) ?? extensionId;
 }
+
+/**
+ * A file name as the person may read it: control, format and line-break
+ * characters (right-to-left overrides, zero-width marks) replaced, so a name
+ * a cloned repo chose cannot fake the rest of the title.
+ *
+ * @param name - A file name or relative path.
+ */
+export function shownName(name: string): string {
+  return name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '?');
+}

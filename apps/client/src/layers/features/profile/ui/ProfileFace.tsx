@@ -59,6 +59,7 @@ export function ProfileFace({ member, size, className }: ProfileFaceProps) {
       color={face.color}
       emoji={face.emoji}
       imageUrl={face.imageUrl}
+      nickname={face.nickname}
       fallback={face.fallback}
       origin={face.origin}
     />

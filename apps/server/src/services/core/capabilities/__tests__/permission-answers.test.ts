@@ -78,9 +78,11 @@ describe('a saved Allow that leaves the action asking or refused', () => {
     expect(ignoredAllows(turn)).toEqual(
       perPlace(
         [
+          'agent.send',
           'operator.update_agent_boundaries',
           'operator.update_agent_execution',
           'permissions.change',
+          'runs.halt',
           'work-queue.configure',
           'work-queue.read_agent',
         ],
@@ -93,6 +95,7 @@ describe('a saved Allow that leaves the action asking or refused', () => {
     expect(ignoredAllows('outside words, below Full')).toEqual(
       perPlace(
         [
+          'agent.send',
           'binding_create',
           'connectors.approve_request',
           'connectors.narrow_agent_access',
@@ -121,6 +124,7 @@ describe('a saved Allow that leaves the action asking or refused', () => {
           'rooms.add_members',
           'rooms.merge',
           'rooms.update',
+          'runs.halt',
           'runtimes.set_max_agent_chats',
           'work-queue.configure',
           'work-queue.read_agent',
@@ -134,6 +138,7 @@ describe('a saved Allow that leaves the action asking or refused', () => {
     expect(ignoredAllows('outside words, Full')).toEqual(
       perPlace(
         [
+          'agent.send',
           'operator.update_agent_boundaries',
           'operator.update_agent_config',
           'operator.update_agent_execution',
@@ -141,6 +146,7 @@ describe('a saved Allow that leaves the action asking or refused', () => {
           'rooms.add_members',
           'rooms.merge',
           'rooms.update',
+          'runs.halt',
           'runtimes.set_max_agent_chats',
           'work-queue.configure',
           'work-queue.read_agent',
@@ -261,6 +267,7 @@ const NO_ROW: Record<string, string[]> = {
   ],
   'a look at this computer that changes nothing': [
     'accounts_probe',
+    'marketplace.create_dev_link_preview',
     'workbench.check_frame_scripts',
     'workbench.check_port',
     'workspaces.read_ports',
@@ -270,6 +277,7 @@ const NO_ROW: Record<string, string[]> = {
     'marketplace.check_files',
     'marketplace.clear_cache',
     'marketplace.create_source_refresh',
+    'marketplace.create_update_check',
     'marketplace.prune_cache',
     'relay.add_mailbox',
     'runs.clear_turn_usage',
@@ -378,6 +386,10 @@ const PAGE_DIFFERS: Record<string, string[]> = {
   ],
   'it always asks; its row shows the area’s state': ['work-queue.read_agent'],
   'the Full preset refuses it; its row shows Ask': ['operator.update_agent_boundaries'],
+  'it must know who is calling, and a call inside the server names nobody': [
+    'agent.send',
+    'runs.halt',
+  ],
   'only a person or a chat’s own shell opens it': [
     'chat.view_received_message',
     'page.opens',

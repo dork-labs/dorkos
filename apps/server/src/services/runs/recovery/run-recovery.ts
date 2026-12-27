@@ -48,7 +48,7 @@
  *
  * @module services/runs/recovery/run-recovery
  */
-import type { RuntimeCapabilities, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { personTyped } from '@dorkos/shared/turn-port';
 import { logger } from '../../../lib/logger.js';
 import type { EffectStore, TurnEffect } from '../effects/effect-store.js';
@@ -62,7 +62,7 @@ import {
   type TurnRun,
 } from '../run-store.js';
 import type { SpaceTurnPort } from '../turn-port.js';
-import { continueAfterRestartEffect } from './continue-after-restart.js';
+import { continueAfterRestartEffect, type ContinuationBound } from './continue-after-restart.js';
 import { decideRestart, pastAgeBound } from './decide-restart.js';
 import { lostWorkKey, lostWorkWakeEffect, type LostWorkRecord } from './lost-work.js';
 import { RUNS } from '../../../config/constants.js';
@@ -119,7 +119,7 @@ export interface RunRecoveryDeps {
    */
   chainAnswered?: (chainId: string) => boolean;
   /** The bound a continuation carries, as `continue-after-restart.ts` reads it. */
-  ceilingOf?: (sessionId: string) => TurnPermissionCeiling | undefined;
+  ceilingOf?: (sessionId: string) => ContinuationBound;
   /** The folder a chat runs in, where its continuation runs. */
   cwdOf?: (sessionId: string) => string | undefined;
   /**

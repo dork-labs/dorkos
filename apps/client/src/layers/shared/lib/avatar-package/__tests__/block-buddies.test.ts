@@ -45,5 +45,8 @@ describe('draw', () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(blockBuddies.ground('...')).toBeNull();
     expect(blockBuddies.draw('...', 28, 'idle')).toBeNull();
+    // It draws no face, so it shares none: not with another name, nor its own kind.
+    expect(blockBuddies.sameFace(NICKNAME, '!!!')).toBe(false);
+    expect(blockBuddies.sameFace('...', '!!!')).toBe(false);
   });
 });

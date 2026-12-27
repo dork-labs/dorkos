@@ -25,6 +25,8 @@ import { initCloudLinkManager } from '../services/core/auth/cloud-link.js';
 import { startCreditsRelay, type CreditsRelay } from '../services/core/cloud/credits-relay.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { writeNativeSession } from '../services/core/runtime-seam/native-session-write.js';
+import { requireSpaceTurns } from '@dorkos/shared/space-turn-port';
+import { wireSpaceTurns } from './runtimes/space-turn-wiring.js';
 import { wireTurnRules } from './runtimes/turn-rules-wiring.js';
 import {
   applyAndWatchConfiguredDefaultRuntime,
@@ -149,6 +151,9 @@ function registerOpenCode(
 export async function registerRuntimes(deps: RuntimeStartupDeps): Promise<RegisteredRuntimes> {
   // Every turn holds its run's rules object, or is refused (C2, C4, C5).
   wireTurnRules();
+  // The space side's half of a turn, before any runtime registers: unfilled, every send is refused.
+  wireSpaceTurns();
+  requireSpaceTurns();
   // The silence sweep spares a quiet task its runtime still runs (DOR-2065).
   setLiveTaskProbe((sessionId) =>
     runtimeRegistry.listRuntimes().flatMap((runtime) => runtime.liveHelperIds?.(sessionId) ?? [])

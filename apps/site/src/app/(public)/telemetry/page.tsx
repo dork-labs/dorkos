@@ -482,10 +482,11 @@ export default function TelemetryPage() {
           </p>
           <ul className="text-warm-gray ml-5 list-disc space-y-1.5 leading-relaxed">
             <li>
-              The Mac and Windows apps ask GitHub for updates when they open and every 4 hours. Set{' '}
+              The Mac and Windows apps ask GitHub for updates when they open, about every half hour,
+              when you come back to them, and when the computer wakes. Set{' '}
               <span className="font-mono">DORKOS_UPDATE_CHECK_DISABLED=1</span> to stop it;{' '}
-              <span className="font-mono">DO_NOT_TRACK=1</span> stops it too. Check for Updates in
-              the app menu still asks when you choose it.
+              <span className="font-mono">DO_NOT_TRACK=1</span> stops it too. Check for updates
+              still asks when you choose it.
             </li>
             <li>
               A font you pick in settings, other than the default Inter or System default, loads

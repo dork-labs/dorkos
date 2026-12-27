@@ -30,6 +30,11 @@ describe('what a key may change, census', () => {
       ids.some((id) => (row.endsWith('.*') ? id.startsWith(row.slice(0, -1)) : id === row));
     expect(Object.keys(KEY_WRITES).filter((row) => !used(row))).toEqual([]);
   });
+
+  it('lets every key call only these two, which note what went wrong', () => {
+    const open = Object.keys(KEY_WRITES).filter((row) => KEY_WRITES[row] === 'records');
+    expect(open.sort()).toEqual(['errors.report', 'sessions.report_stream_health']);
+  });
 });
 
 describe('a key', () => {

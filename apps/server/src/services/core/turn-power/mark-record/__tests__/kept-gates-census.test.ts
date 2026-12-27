@@ -48,7 +48,7 @@ const KEPT: Record<string, string> = {
   'services/rooms/reseat/reseat-capabilities.ts': "another agent's room seat",
   'services/marketplace-mcp/marketplace-capabilities.ts': 'setup (installs)',
   'services/publishing/page-write-capabilities.ts': 'outside sends (through publishing-deps)',
-  'services/session/local-browser/outside-turn.ts': 'outside sends (the agent browser)',
+  'startup/steps/permissions/local-browser-outside-turn.ts': 'outside sends (the agent browser)',
   'services/connectors/access/turn-gate.ts': "another agent's access",
   'services/heartbeats/raises/marked-room-raises.ts':
     "outside sends (a beat's raise into a room with someone outside the team)",

@@ -151,6 +151,7 @@ vi.mock('@/layers/shared/model', async (importOriginal) => ({
 }));
 
 vi.mock('@/layers/entities/mesh', () => ({
+  useBuddyRoomFaces: () => undefined,
   useMeshAgentPaths: () => ({ data: { agents: AGENTS }, isLoading: false }),
 }));
 

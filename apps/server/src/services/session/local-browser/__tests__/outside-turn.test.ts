@@ -14,8 +14,13 @@ import {
 } from '../../../core/agent-identity/__tests__/agent-home-fixture.js';
 import { setSessionAgentSources } from '../../../core/agent-identity/session-agent.js';
 import { BrowserHandover } from '../handover.js';
-import { liveOutsideTurnCheck, type OutsideTurnSources } from '../outside-turn.js';
+import {
+  liveOutsideTurnCheck,
+  type OutsideTurnSources,
+} from '../../../../startup/steps/permissions/local-browser-outside-turn.js';
 import type { SignInWindow } from '../sign-in-window.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 let dataDirectory: string;
 beforeEach(() => {

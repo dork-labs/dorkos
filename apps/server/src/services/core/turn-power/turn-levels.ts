@@ -45,6 +45,7 @@ import {
   NO_MARKS,
   withMarks,
   type TurnMarks,
+  carriesOnHeldTurn,
 } from './turn-marks.js';
 import {
   copyCaptureMarks,
@@ -828,7 +829,7 @@ function recordLevels(
           // A read's agent-wide mark from this chat's last turn ends only as the owner's own clean
           // turn starts (DOR-3969, DOR-4515): any other turn re-reads the same words. A room turn
           // works out its own marks from the posts it answers, so it still ends it.
-          const roomTurn = opts?.roomTurn !== undefined && opts.continuationHold !== true;
+          const roomTurn = opts?.roomTurn !== undefined && !carriesOnHeldTurn(opts);
           if (isOwnersCleanTurn(opts) || roomTurn) endReadMark(primaryOf(sessionId));
           // What an earlier turn's read came from is not this turn's to claim (DOR-4794).
           startTurnReadSources(primaryOf(sessionId));
@@ -837,7 +838,7 @@ function recordLevels(
           noteCarriedStart(primaryOf(sessionId), sessionId, opts, level); // Fewer asks §8.2
           // Kept on the chat's row, for the turns that later pick it up on their own: the hold,
           // whose words a bridged chat holds, and the turn's teammates (DOR-5752).
-          noteChatTurn(sessionId, level, opts);
+          noteChatTurn(sessionId, level, opts, target);
           const serial = advanceTurnSerial([sessionId, primaryOf(sessionId)]);
           // Now the turn has its id: write why it started marked, if it did (Fewer asks §5.1).
           recordTurnStartMarks(primaryOf(sessionId), opts, level);

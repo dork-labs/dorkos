@@ -8,7 +8,7 @@ import { LOAD_WAIT_STATUS } from '@dorkos/shared/schemas';
 import type { PendingInteraction } from '../../../messaging/interaction-wait.js';
 import { SessionStore } from '../../session-store.js';
 import { openTurnsForAsks } from '../asks-between-turns.js';
-import { resetPerTurnState } from '../per-turn-state.js';
+import { beginTurnOf } from '../per-turn-state.js';
 
 /** A real session record, as the store makes one. */
 function session() {
@@ -32,7 +32,7 @@ describe('a new turn keeps the asks no turn has shown yet', () => {
       approval('toolu_already_answered'),
       { type: 'system_status', data: { message: 'from the turn before' } } as StreamEvent,
     ];
-    resetPerTurnState(s);
+    void beginTurnOf(s, undefined);
     expect(s.eventQueue).toEqual([approval('toolu_waiting')]);
   });
 });

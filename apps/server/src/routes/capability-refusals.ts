@@ -17,10 +17,11 @@
 import type { Context } from 'hono';
 import { problemBody, sendProblem, type ProblemStatus } from '@dorkos/http-kit';
 import { PROBLEM_CODES, type Problem, type ProblemCode } from '@dorkos/shared/problem';
-import { PERSON_ONLY_AGENT_HINTS } from '@dorkos/shared/capabilities';
+import { KEY_REACH_REFUSAL, PERSON_ONLY_AGENT_HINTS } from '@dorkos/shared/capabilities';
 import { TODO_TOOL_REFUSALS } from '../services/todos/todo-refusals.js';
 import { MESH_TOOL_REFUSALS } from '../services/mesh/doors/mesh-refusals.js';
 import { PROGRAM_TOOL_REFUSALS } from '../services/core/auth/programs/program-refusals.js';
+import { SEND_TOOL_REFUSALS } from '../services/runs/sends/send-refusals.js';
 import {
   KEY_PERSON_ONLY_SENTENCE,
   KEY_WRITE_TOOL_REFUSALS,
@@ -64,11 +65,8 @@ import {
 } from '../services/core/capabilities/declarations/requires.js';
 import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 
-import type {
-  AuthorizeDecision,
-  TierDeniedPayload,
-  TierDeniedReason,
-} from '../services/core/capabilities/tier-enforcement.js';
+import type { TierDeniedPayload, TierDeniedReason } from '@dorkos/shared/tools-port';
+import type { AuthorizeDecision } from '../services/core/capabilities/tier-enforcement.js';
 import { NOT_ALLOWED_IN_SPACE } from '../services/core/member-checks/member-gate.js';
 
 /** One refusal as a caller reads it: a code from the shared list and a fixed sentence. */
@@ -148,11 +146,11 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
     detail: 'Couldn’t reach the server to start the sign-in. Try again.',
   },
   // Who is asking. A person-only capability may name the tool an agent uses instead
-  // (`http.agentsUse`), one of a fixed list.
+  // (`http.agentsUse`), one of a fixed list, or tell a key where its owner widens it.
   PERSON_ONLY: {
     code: 'person_only',
     detail: FAMILY_DETAIL.person_only,
-    alsoSays: [...PERSON_ONLY_AGENT_HINTS, KEY_PERSON_ONLY_SENTENCE],
+    alsoSays: [...PERSON_ONLY_AGENT_HINTS, KEY_REACH_REFUSAL, KEY_PERSON_ONLY_SENTENCE],
   },
   AGENT_IDENTITY_UNVERIFIED: {
     code: 'agent_identity_unverified',
@@ -355,6 +353,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...MESH_TOOL_REFUSALS,
   // The owner's programs (DOR-5313).
   ...PROGRAM_TOOL_REFUSALS,
+  // Sending to an agent directly, and reading its runs (spec send-to-an-agent §4.4, §9.5).
+  ...SEND_TOOL_REFUSALS,
   ...PROGRAM_CLAIM_TOOL_REFUSALS,
   ...KEY_WRITE_TOOL_REFUSALS,
   // The permission reads and writes kept the hand routes' codes and sentences (DOR-4978), an

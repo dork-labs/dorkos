@@ -36,6 +36,9 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['tasks_create', 'schedules'],
   ['tasks_update', 'schedules'],
   ['tasks_delete', 'schedules'],
+  // Sending to an agent and taking back a run (DOR-5319).
+  ['agent.send', 'agent messages'],
+  ['runs.halt', 'runs'],
   ['create_extension', 'extensions'],
   ['reload_extensions', 'extensions'],
   // The mini app rescan and folder follow (DOR-4978): the invoke door is open on an agent
@@ -48,6 +51,10 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['marketplace.update', 'packages'],
   ['marketplace.uninstall', 'packages'],
   ['marketplace.link', 'packages'],
+  // The dev link preview and the one-package update check (DOR-4978): their REST paths are
+  // refused to agents on an agent computer, and these keep `/invoke` the same.
+  ['marketplace.create_dev_link_preview', 'packages'],
+  ['marketplace.create_update_check', 'packages'],
   ['permissions.change', 'permissions'],
   ['permissions.request_access', 'permissions'],
   ['operator.config_patch', 'settings'],
@@ -76,6 +83,23 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['relay.ignore_unclaimed_chat', 'connections'],
   ['relay.block_unclaimed_chat', 'connections'],
   ['relay.leave_unclaimed_chat', 'connections'],
+  // The Agent browser's human controls (DOR-4978): their own bar refuses every caller on an
+  // agent computer first, and these refuse the same writes below it.
+  ['local-browser.create_profile', 'browser'],
+  ['local-browser.forget_sign_ins', 'browser'],
+  ['local-browser.delete_profile', 'browser'],
+  ['local-browser.open_window', 'browser'],
+  ['local-browser.select_tab', 'browser'],
+  ['local-browser.navigate', 'browser'],
+  ['local-browser.take_over', 'browser'],
+  ['local-browser.step_history', 'browser'],
+  ['local-browser.pause', 'browser'],
+  ['local-browser.resume', 'browser'],
+  ['local-browser.open_sign_in_window', 'browser'],
+  ['local-browser.finish_sign_in', 'browser'],
+  ['local-browser.hand_back', 'browser'],
+  ['local-browser.stop_handoff', 'browser'],
+  ['local-browser.disconnect', 'browser'],
   // Relay's other writes (DOR-4978): chat connections, mailboxes and dead letters are the hub's.
   ['relay.test_connection', 'connections'],
   ['relay.add_connection', 'connections'],

@@ -375,10 +375,11 @@ export function DirectoryPicker({
             <div className="py-1">
               {recentCwds.slice(0, 10).map((recent) => {
                 const agent = resolvedAgents?.[recent.path] ?? null;
-                const { color, emoji } = resolveAgentVisual({
+                const { color, emoji, nickname } = resolveAgentVisual({
                   id: agent?.id ?? recent.path,
                   color: agent?.color,
                   icon: agent?.icon,
+                  nickname: agent?.nickname,
                 });
 
                 return (
@@ -400,6 +401,7 @@ export function DirectoryPicker({
                           kind="agent"
                           color={color}
                           emoji={emoji}
+                          nickname={nickname}
                           size="xs"
                           className="shrink-0"
                         />

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { reportPermissionFailure } from '../lib/report-failure';
 import type {
   PermissionPreset,
@@ -85,6 +85,7 @@ export function PresetPicker({ surface, changesOnly }: PresetPickerProps) {
   const overview = usePermissions();
   const write = useSetPermission({ kind: 'default' });
   const [pending, setPending] = useState<PermissionPreset | null>(null);
+  const selectedChoice = useRef<HTMLButtonElement>(null);
   const differing = useMemo(
     () => (overview.data ? differingAgents(overview.data) : []),
     [overview.data]
@@ -150,11 +151,19 @@ export function PresetPicker({ surface, changesOnly }: PresetPickerProps) {
         aria-label="Preset"
         className="w-full"
         value={current}
-        onValueChange={(next) => next && choose(next as PermissionPreset)}
-        disabled={write.isPending}
+        // On while a save runs, or the keyboard would lose its place; it dims and ignores picks.
+        aria-busy={write.isPending}
+        onValueChange={(next) => {
+          if (next && !write.isPending) choose(next as PermissionPreset);
+        }}
       >
         {shownPresets(current).map((preset) => (
-          <SegmentedControlItem key={preset} value={preset} aria-label={PRESET_LABEL[preset]}>
+          <SegmentedControlItem
+            key={preset}
+            ref={preset === current ? selectedChoice : undefined}
+            value={preset}
+            aria-label={PRESET_LABEL[preset]}
+          >
             <span className="truncate">{PRESET_LABEL[preset]}</span>
           </SegmentedControlItem>
         ))}
@@ -186,7 +195,11 @@ export function PresetPicker({ surface, changesOnly }: PresetPickerProps) {
               variant="ghost"
               size="sm"
               disabled={write.isPending}
-              onClick={() => choose(current)}
+              onClick={() => {
+                // Resetting takes this button away, so the keyboard moves to the choice it reset to.
+                selectedChoice.current?.focus();
+                choose(current);
+              }}
             >
               Reset to {PRESET_LABEL[current]}
             </Button>

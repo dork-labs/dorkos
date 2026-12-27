@@ -2,7 +2,7 @@
  * A mini app's own routes, for a program's key (spec `send-to-an-agent` §8.7,
  * DOR-5325), through the real `/api` chain, the app's real fetch handler and the
  * real proxy to a service this file runs: the person's only for a key with `own`
- * reach. A key with `all` reach sees no change.
+ * reach. With `all` reach a key reads at any level and does the rest at Full autonomy.
  */
 import http from 'node:http';
 import { once } from 'node:events';
@@ -29,9 +29,11 @@ import { firstAnswer } from '../extension-http.js';
 import { createProxyHandler } from '../extension-proxy.js';
 
 const APP = 'made-up-app';
+const ITEMS = `/api/ext/${APP}/items`;
+const WAYS = ['direct', 'own-tunnel', 'managed'] as const;
 const target = swappableServer();
 useProgramKeys(
-  ['read', 'full', 'all'].map((name) => ({
+  ['read', 'full', 'all', 'all-ask', 'all-act', 'all-full'].map((name) => ({
     bearer: `made-up-${name}`,
     keyId: `key-${name}`,
     userId: 'owner-1',
@@ -84,16 +86,25 @@ beforeAll(async () => {
     listener(req, res);
   });
 });
+const levelJson = (level: keyof typeof PROGRAM_LEVELS) => JSON.stringify(PROGRAM_LEVELS[level]);
+/** The keys above with their rows, one of them saved for the command line when named. */
+const install = (savedKeyId?: string) =>
+  installPrograms(
+    [
+      { id: 'key-read', row: { reach: 'own' } },
+      { id: 'key-full', row: { reach: 'own', levelJson: levelJson('Full autonomy') } },
+      { id: 'key-all', row: { reach: 'all' } },
+      { id: 'key-all-ask', row: { reach: 'all', levelJson: levelJson('Ask first') } },
+      { id: 'key-all-act', row: { reach: 'all', levelJson: levelJson('Act') } },
+      { id: 'key-all-full', row: { reach: 'all', levelJson: levelJson('Full autonomy') } },
+    ],
+    [],
+    savedKeyId
+  );
 beforeEach(() => {
   reached = [];
-  installPrograms([
-    { id: 'key-read', row: { reach: 'own' } },
-    {
-      id: 'key-full',
-      row: { reach: 'own', levelJson: JSON.stringify(PROGRAM_LEVELS['Full autonomy']) },
-    },
-    { id: 'key-all', row: { reach: 'all' } },
-  ]);
+  via = 'direct';
+  install();
 });
 afterEach(() => installProgramReach(null));
 afterAll(async () => {
@@ -106,7 +117,7 @@ afterAll(async () => {
 async function callBoth(name: string) {
   const key = { Authorization: `Bearer made-up-${name}` };
   return [
-    await request(target.server).post(`/api/ext/${APP}/items`).set(key).send({}),
+    await request(target.server).post(ITEMS).set(key).send({}),
     await request(target.server).delete(`/api/ext/${APP}/proxy/items/1`).set(key),
   ];
 }
@@ -114,19 +125,51 @@ async function callBoth(name: string) {
 describe.each([false, true])('a mini app’s routes, login on: %s', (login) => {
   beforeEach(() => configManager.set('auth', { enabled: login }));
 
-  it.each(['direct', 'own-tunnel', 'managed'] as const)(
-    'are the person’s only for a key with own reach: %s',
-    async (ingress) => {
-      via = ingress;
-      for (const name of ['read', 'full']) {
-        for (const refused of await callBoth(name)) {
-          expect(refused.status).toBe(403);
-          expect(refused.body.code).toBe('person_only');
-        }
+  it.each(WAYS)('are the person’s only for a key with own reach: %s', async (ingress) => {
+    via = ingress;
+    for (const name of ['read', 'full']) {
+      for (const refused of await callBoth(name)) {
+        expect(refused.status).toBe(403);
+        expect(refused.body.code).toBe('person_only');
       }
-      expect(reached).toEqual([]);
-      for (const answered of await callBoth('all')) expect(answered.status).toBe(200);
-      expect(reached).toEqual(['app POST', 'service DELETE']);
     }
-  );
+    expect(reached).toEqual([]);
+  });
+
+  it.each(WAYS)('answer a key with all reach by its level: %s', async (ingress) => {
+    via = ingress;
+    for (const name of ['all', 'all-ask', 'all-act']) {
+      for (const refused of await callBoth(name)) {
+        expect(refused.status).toBe(403);
+        expect(refused.body.code).toBe('forbidden');
+      }
+    }
+    expect(reached).toEqual([]);
+    for (const name of ['all', 'all-full']) {
+      const key = { Authorization: `Bearer made-up-${name}` };
+      expect((await request(target.server).get(ITEMS).set(key)).status).toBe(200);
+      expect((await request(target.server).head(ITEMS).set(key)).status).toBe(200);
+    }
+    expect(reached).toEqual(['app GET', 'app HEAD', 'app GET', 'app HEAD']);
+    reached = [];
+    for (const answered of await callBoth('all-full')) expect(answered.status).toBe(200);
+    expect(reached).toEqual(['app POST', 'service DELETE']);
+  });
+
+  it('answer the command line’s saved key at this computer only', async () => {
+    install('key-all');
+    for (const ingress of ['own-tunnel', 'managed'] as const) {
+      via = ingress;
+      for (const refused of await callBoth('all')) expect(refused.status).toBe(403);
+    }
+    expect(reached).toEqual([]);
+    via = 'direct';
+    for (const answered of await callBoth('all')) expect(answered.status).toBe(200);
+  });
+});
+
+it('a mini app’s routes stay open to the person', async () => {
+  configManager.set('auth', { enabled: false });
+  expect((await request(target.server).post(ITEMS).send({})).status).toBe(200);
+  expect(reached).toEqual(['app POST']);
 });

@@ -460,7 +460,7 @@ describe('a launch held by a continuation (DOR-3203)', () => {
     });
   });
 
-  async function launched(extra: { continuationHold?: true }) {
+  async function launched(extra: { continuationHold?: true; continues?: true }) {
     vi.mocked(dispatchMessage).mockResolvedValueOnce({
       accepted: true,
       canonicalId: SESSION,
@@ -482,8 +482,8 @@ describe('a launch held by a continuation (DOR-3203)', () => {
   }
 
   it('passes the hold on', async () => {
-    const passed = await launched({ continuationHold: true });
-    expect(passed).toMatchObject({ permissionCeiling: 'runtime-default', continuationHold: true });
+    const hold = { continuationHold: true, continues: true } as const;
+    expect(await launched(hold)).toMatchObject({ permissionCeiling: 'runtime-default', ...hold });
   });
 });
 

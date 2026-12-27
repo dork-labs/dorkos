@@ -6,7 +6,7 @@ import {
   type PendingDecisionOffer,
 } from '@dorkos/shared/extension-decision-schemas';
 import { hashApprovalInput } from '../../core/approvals/approval-input-hash.js';
-import { requestCodeForHash } from '../../core/request-code/request-code.js';
+import { requestCodeForHash } from '@dorkos/shared/approval-text';
 import type { StoredOffer } from './extension-inbox-rows.js';
 
 /** Server-only binding plus the words and display code the person sees. */

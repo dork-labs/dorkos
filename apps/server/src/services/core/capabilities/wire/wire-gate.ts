@@ -24,8 +24,9 @@
  */
 import type { CapabilityInvocationContext } from '../context/invocation-context.js';
 import type { CallPermission } from '../permission-enforcement.js';
-import type { GatedAction, TierDeniedPayload } from '../tier-enforcement.js';
+import type { GatedAction } from '../tier-enforcement.js';
 import type { SealableAction } from '@dorkos/shared/hub-owned-actions';
+import type { TierDeniedPayload } from '@dorkos/shared/tools-port';
 import { isWireComputerProof, type WireComputerProof } from './wire-proof.js';
 import { wireRuleOf } from './wire-table.js';
 

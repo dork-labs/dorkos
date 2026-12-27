@@ -153,7 +153,7 @@ function JumpBackInSessionOption({
 
   return (
     <JumpBackInOptionShell
-      mark={<AgentAvatar color={visual.color} emoji={visual.emoji} size="xs" />}
+      mark={<AgentAvatar {...visual} size="xs" />}
       label={item.name}
       title={`${displayName} · ${item.name}`}
       summary={item.summary}

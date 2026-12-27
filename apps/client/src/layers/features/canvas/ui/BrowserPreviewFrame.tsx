@@ -69,7 +69,7 @@ function explainResolveError(
     case 'private-page':
       return 'This page is private. Only its owner can see it here.';
     case 'page-gone':
-      return 'This page’s files can’t be found on this computer.';
+      return 'This page’s files aren’t here.';
     case 'tunnel':
       return 'Dev server previews don’t work remotely. Open DorkOS on the computer running it.';
     case 'no-port':
@@ -118,7 +118,7 @@ export function BrowserBody({
     );
   }
   if (resolveError?.kind === 'private-page' || resolveError?.kind === 'page-gone') {
-    return <OwnPageProblem kind={resolveError.kind} onReload={onReload} />;
+    return <OwnPageProblem kind={resolveError.kind} />;
   }
   if (resolveError !== null) {
     return (
@@ -223,11 +223,8 @@ function PreviewFrame({
         </FrameBanner>
       )}
       {copyDiffers && (
-        <p
-          role="status"
-          className="text-muted-foreground border-border/60 border-b px-3 py-1.5 text-xs"
-        >
-          Your local copy. It differs from the published page.
+        <p role="status" className="text-muted-foreground bg-muted px-3 py-1.5 text-xs">
+          Your local copy. It differs from the published page. Publish to update it.
         </p>
       )}
       {pastDeadline && !loaded && (
@@ -355,15 +352,9 @@ function RoomPageProblem({
 /**
  * One of this install's published pages that can't show here: the viewer is
  * not its owner, so the page stays private to them, or its files are no
- * longer on this computer.
+ * longer on this computer. Neither offers a reload: it can't bring files back.
  */
-function OwnPageProblem({
-  kind,
-  onReload,
-}: {
-  kind: 'private-page' | 'page-gone';
-  onReload: () => void;
-}) {
+function OwnPageProblem({ kind }: { kind: 'private-page' | 'page-gone' }) {
   return (
     <div
       role="status"
@@ -380,7 +371,6 @@ function OwnPageProblem({
           icon={FileX}
           headline="This page’s files aren’t here"
           description="Its source folder was moved or deleted on this computer."
-          action={{ label: 'Reload', onClick: onReload }}
         />
       )}
     </div>

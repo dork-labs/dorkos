@@ -26,6 +26,8 @@ import type { RelayCoreLike } from '../binding-router.js';
 import { BindingStore } from '../binding-store.js';
 import { BindingSubsystem } from '../binding-subsystem.js';
 import { chatEnvelope } from './binding-router/binding-router.fixtures.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 const AGENT_ID = '01JQXYZANA0000000000000000';
 const OTHER_AGENT_ID = '01JQXYZANA0000000000000001';

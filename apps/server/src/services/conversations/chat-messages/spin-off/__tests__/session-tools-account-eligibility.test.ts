@@ -65,6 +65,7 @@ vi.mock('../../../../workspace/room-session-place.js', () => ({
 vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn(async () => null) }));
 vi.mock('../../../../session/session-state-projector.js', () => ({
   getOrCreateProjector: vi.fn(() => ({ cwd: undefined })),
+  onProjectorRekey: vi.fn(() => () => undefined),
 }));
 vi.mock('../../../../session/projector-persistence.js', () => ({
   persistenceModeFor: vi.fn(() => 'none'),
