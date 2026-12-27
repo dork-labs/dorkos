@@ -361,6 +361,22 @@ export class SessionStore {
   }
 
   /**
+   * Where a turn launches (`AgentRuntime.launchFolders`): the folder it is sent with, else the
+   * session's own, else the runtime's default, as `resolveEffectiveCwd` chooses it. Its DorkOS tools
+   * keep the session's own folder when a send names another, as `messaging/launch-resolver.ts`
+   * anchors them.
+   *
+   * @param sessionId - The session, by any id it goes by.
+   * @param sent - The folder the turn is sent with, if any.
+   * @param fallback - The runtime's default folder.
+   */
+  launchFolders(sessionId: string, sent: string | undefined, fallback: string) {
+    const held = this.findSession(sessionId)?.cwd;
+    const cwd = sent || held || fallback;
+    return { cwd, toolsCwd: held || cwd };
+  }
+
+  /**
    * Resolve or create a session for an incoming message.
    *
    * Handles auto-creation with transcript-based hasStarted detection

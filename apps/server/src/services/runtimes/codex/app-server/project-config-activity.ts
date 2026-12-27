@@ -57,12 +57,17 @@ export function setProjectConfigActivity(next: ProjectConfigActivityPort | undef
   port = next;
 }
 
+/** Whether the line for a folder’s own Codex settings has a writer. */
+export function projectConfigActivityReady(): boolean {
+  return port !== undefined;
+}
+
 /**
  * The computer's half of this slot (spec `space-computer-contract` §5.7): each line as a
  * record on its chat's live run, for its home to write (`project-config-report.ts`).
  *
  * @param warn - Where a line that cannot be sent is said.
- * @public Staged for W20 (DOR-5292): the computer's entry installs it in this slot.
+ * @public Staged for W20 (DOR-5163): the computer's entry installs it in this slot.
  */
 export function createProjectConfigHomeWriter(warn: NoticeWarn): ProjectConfigActivityPort {
   const send = computerProjectConfigLines('codex_project_config.loaded', warn);

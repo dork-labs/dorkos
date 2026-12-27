@@ -9,6 +9,7 @@
  *
  * @vitest-environment node
  */
+import { wireTestMarks } from '../../../../core/record-producer/__tests__/wire-test-marks.js';
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -44,7 +45,10 @@ import {
   tearDown,
   turn,
 } from './spin-off-clearing.fixture.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../../rooms/reseat/required-launch-store.js';
 
+wireTestMarks(ANA.agentPath);
 let dir: string;
 let db: Db;
 beforeEach(() => {

@@ -11,7 +11,7 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * agent folders where no agent lives, the owner's connection doors and the
  * person's extension doors and lists, an empty Inbox and no push devices, the
  * crash-report intake, no feedback reports, the port check, closing a terminal, a project's
- * agent-file status, an empty claim feed, the profile and read-state doors,
+ * agent-file status and writes, the instructions views, no approval waiting, an empty claim feed, the profile and read-state doors,
  * which refuse any call with no room author before these run, no chat
  * that ran out of usage, no document channel for a canvas document's reads, no approval cards, and no Agent browser.
  */
@@ -32,6 +32,9 @@ export const conformancePersonDoorDeps: Pick<
   | 'providerKeyDeps'
   | 'terminalCloseDeps'
   | 'harnessStatusDeps'
+  | 'harnessWriteDeps'
+  | 'instructionsViewDeps'
+  | 'pendingApprovalDeps'
   | 'mcpConfigDeps'
   | 'claimFeedDeps'
   | 'profileDoorDeps'
@@ -52,6 +55,10 @@ export const conformancePersonDoorDeps: Pick<
       throw new Error('no Agent browser runs in conformance');
     },
     profiles: { list: () => [], get: () => undefined, unbind: () => undefined },
+    controls: {} as never,
+    removal: {} as never,
+    refusalOf: () => undefined,
+    audit: () => undefined,
   },
   // `/api/programs`: behind the person bar, so a call with no mount pass is refused
   // before any of these run (DOR-5313).
@@ -129,6 +136,23 @@ export const conformancePersonDoorDeps: Pick<
   terminalCloseDeps: { destroy: () => undefined },
   // `/api/harness/status`: no project folder is there.
   harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
+  // Behind the person bar and the decision-authority bar, so a call with no mount pass is refused
+  // before these run.
+  harnessWriteDeps: {
+    sync: async () => ({ ok: false, refusal: 'missing' }),
+    moveSkill: async () => ({ ok: false, refusal: 'missing' }),
+  },
+  instructionsViewDeps: {
+    template: async () => {
+      throw new Error('no instructions are read in conformance');
+    },
+    agent: async () => undefined,
+  },
+  // `/api/approvals/pending`: nothing waits, and with no request it answers its own failure.
+  pendingApprovalDeps: {
+    approvals: { pendingFolders: () => [], listPending: () => [] },
+    resolveProjects: async () => undefined,
+  },
   // `/api/mcp-config`: no runtime here, and no folder is there.
   mcpConfigDeps: {
     hasRuntime: () => false,

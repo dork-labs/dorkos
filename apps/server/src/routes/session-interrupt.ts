@@ -8,7 +8,11 @@ import {
   stopExpectedExtensionStart,
 } from '../services/runs/run-stops.js';
 import { CapabilityToolError } from '../services/core/capabilities/capability-definition.js';
-import { clearQueuedMessages, peekProjector } from '../services/session/index.js';
+import {
+  clearQueuedMessages,
+  peekProjector,
+  interruptChatOrStart,
+} from '../services/session/index.js';
 import { withdrawAsksAfterIdleStop } from '../services/session/turn-stream/withdrawn-asks.js';
 
 /** Apply the composer's Stop after the existing capability has verified the chat. */
@@ -42,7 +46,9 @@ export async function interruptSessionChat(
   const cancelledQueued = clearQueuedMessages(sessionId);
   try {
     // Through the turn port; a turn it did not start is stopped at the runtime (W9).
-    const receipt = await stopChatTurn(sessionId, { via: 'stop' }, runtime);
+    const receipt = await stopChatTurn(sessionId, { via: 'stop' }, () =>
+      interruptChatOrStart(sessionId, runtime)
+    );
     withdrawAsksAfterIdleStop(peekProjector(sessionId), receipt, runtime, sessionId);
     return { receipt, cancelledQueued };
   } catch (err) {

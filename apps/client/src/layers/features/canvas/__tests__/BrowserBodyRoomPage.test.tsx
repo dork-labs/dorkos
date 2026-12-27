@@ -59,6 +59,12 @@ describe('a room page that cannot show', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('says an own page’s files are gone, with no reload that cannot bring them back', () => {
+    renderBody({ kind: 'page-gone' });
+    expect(screen.getByRole('status')).toHaveTextContent('This page’s files aren’t here');
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('says "Opening" only once a page has taken a moment', () => {
     vi.useFakeTimers();
     renderBody(null);

@@ -32,7 +32,7 @@ describe('escalationFor', () => {
   });
 
   it('says the turn’s mark asked only when nothing else would have', () => {
-    const cardFor = (asks: string[]) =>
+    const cardFor = (asks: string[], outer: CallPermission | null = null) =>
       escalationFor(
         {
           kind: 'decided',
@@ -43,9 +43,16 @@ describe('escalationFor', () => {
           asks,
         } as unknown as AgentModeDecision,
         TOOL_ACTION,
-        null
+        outer
       )!.permission;
-    expect(cardFor(['marked-turn'])).toMatchObject({ state: 'ask', forOutsideWords: true });
+    expect(cardFor(['marked-turn'])).toMatchObject({
+      state: 'ask',
+      forOutsideWords: true,
+      markAlone: 'kept',
+    });
+    // The tool's own permission asks too, so the mark is not alone (what the card may offer).
+    const asksToo = { area: 'tasks', state: 'ask', source: 'agent-area', layer: 'agent' } as const;
+    expect(cardFor(['marked-turn'], asksToo)).not.toHaveProperty('markAlone');
     expect(cardFor(['marked-turn', 'other-agent'])).not.toHaveProperty('forOutsideWords');
   });
 });

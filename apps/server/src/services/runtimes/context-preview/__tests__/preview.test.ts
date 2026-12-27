@@ -39,6 +39,8 @@ import { resetMemoryProvider } from '../../../memory/index.js';
 import { buildInstructionsView, buildOwnNextTurnTemplate, type PreviewAgent } from '../preview.js';
 import { LOCKED_BLOCK_IDS, SESSION_BLOCKS, TURN_BLOCKS } from '../block-registry.js';
 import { fillTemplate, variableValuesFor } from '../variables.js';
+import { personInstructionsViews } from '../person-views.js';
+import { runtimeFacts, setRuntimeFacts } from '../../agent-facts.js';
 
 const RUNTIMES: InstructionsRuntime[] = ['claude-code', 'codex', 'opencode', 'doe'];
 const PLACES: InstructionsPlace[] = ['direct', 'room', 'task'];
@@ -47,6 +49,9 @@ const PLACES: InstructionsPlace[] = ['direct', 'room', 'task'];
 const meshCore = { getByPath: () => ({ id: 'x' }) } as unknown as AgentRegistryPort;
 
 let agentDir: string;
+
+/** The space's list for an agent nothing is Blocked for. */
+const NOTHING_HIDDEN = { built: true, hidden: [], blockedAreas: [], blockedNote: '' };
 
 async function stageAgent(options: { nope?: boolean } = {}): Promise<PreviewAgent> {
   const dork = path.join(agentDir, '.dork');
@@ -76,7 +81,12 @@ async function stageAgent(options: { nope?: boolean } = {}): Promise<PreviewAgen
     '---\ndescription: Tide times\n---\nSix and eighteen.\n',
     'utf8'
   );
-  return { id: '01JAGENT000000000000000000', home: testHome(agentDir), cwd: agentDir };
+  return {
+    id: '01JAGENT000000000000000000',
+    home: testHome(agentDir),
+    cwd: agentDir,
+    tools: NOTHING_HIDDEN,
+  };
 }
 
 beforeEach(async () => {
@@ -255,6 +265,29 @@ describe('an agent’s own next turn', () => {
     expect(view.blocks.map((b) => b.id)).not.toContain('agent_safety_boundaries');
     for (const block of view.notIncluded) expect(block.text).toBeNull();
     for (const block of view.blocks) expect(block).not.toHaveProperty('overrideCount');
+  });
+});
+
+describe('the person’s view of one agent', () => {
+  afterEach(() => setRuntimeFacts(undefined));
+
+  it('names the areas its turns are blocked from, from the list made for its own home', async () => {
+    const { id, home } = await stageAgent();
+    const anchor = { kind: 'home', home, via: 'exact' } as const;
+    setRuntimeFacts({ ...runtimeFacts(), home: () => anchor });
+    const tools = vi.fn(async () => ({
+      ...NOTHING_HIDDEN,
+      blockedNote: 'Rooms: a made-up note.',
+    }));
+    const views = personInstructionsViews({
+      agentPath: () => agentDir,
+      runtimeType: async () => 'claude-code',
+      tools,
+      meshCore: () => meshCore,
+    });
+    const view = await views.agent(id, { place: 'direct', level: 'act' });
+    expect(tools).toHaveBeenCalledWith(anchor);
+    expect(view!.blocks.map((block) => block.text).join('\n')).toContain('a made-up note');
   });
 });
 

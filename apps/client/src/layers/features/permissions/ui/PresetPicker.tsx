@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { reportPermissionFailure } from '../lib/report-failure';
 import type {
   PermissionPreset,
@@ -27,6 +27,11 @@ import { PermissionWhy } from './PermissionWhy';
 export interface PresetPickerProps {
   /** Where the choice is made, recorded with the change. */
   surface: Extract<PermissionSurface, 'settings' | 'control-center'>;
+  /**
+   * The list below shows only the changes, and how to switch that. Leave out
+   * where there is no list to narrow.
+   */
+  changesOnly?: { on: boolean; onToggle: () => void };
 }
 
 /** "Full power, 2 changes"; "Full power" with none. */
@@ -72,29 +77,38 @@ function shownPresets(stored: PermissionPreset): readonly PermissionPreset[] {
  * Every preset is written straight through. When some agents have settings of
  * their own, it asks which of them should follow the new preset; nothing is
  * pre-checked. With changes on top of the chosen preset, "Reset to <preset>"
- * takes them away.
+ * takes them away, and "Show changes" narrows the list below to them.
  *
  * @param props - See {@link PresetPickerProps}.
  */
-export function PresetPicker({ surface }: PresetPickerProps) {
+export function PresetPicker({ surface, changesOnly }: PresetPickerProps) {
   const overview = usePermissions();
   const write = useSetPermission({ kind: 'default' });
   const [pending, setPending] = useState<PermissionPreset | null>(null);
+  const selectedChoice = useRef<HTMLButtonElement>(null);
   const differing = useMemo(
     () => (overview.data ? differingAgents(overview.data) : []),
     [overview.data]
   );
 
-  if (overview.isError) {
-    return <p className="text-muted-foreground text-sm">Couldn’t read the permissions.</p>;
-  }
+  const failed = overview.isError ? (
+    <p className="text-muted-foreground text-sm">Couldn’t read the permissions.</p>
+  ) : null;
   if (!overview.data) {
+    if (failed) return failed;
     // The choices are drawn while the permissions load, so a surface that
     // places focus on open (the Control Center) lands it here rather than on
-    // whatever comes after. Nothing can be chosen until the answer arrives.
+    // whatever comes after. Nothing can be chosen until the answer arrives. The
+    // shared key keeps them the same elements then, so focus stays put.
     return (
       <div className="flex flex-col gap-3" data-testid="preset-picker" aria-busy="true">
-        <SegmentedControl aria-label="Preset" className="w-full" value="" onValueChange={() => {}}>
+        <SegmentedControl
+          key="choices"
+          aria-label="Preset"
+          className="w-full"
+          value=""
+          onValueChange={() => {}}
+        >
           {CHOOSABLE_PERMISSION_PRESETS.map((preset) => (
             <SegmentedControlItem key={preset} value={preset} aria-label={PRESET_LABEL[preset]}>
               <span className="truncate">{PRESET_LABEL[preset]}</span>
@@ -131,15 +145,25 @@ export function PresetPicker({ surface }: PresetPickerProps) {
 
   return (
     <div className="flex flex-col gap-3" data-testid="preset-picker">
+      {failed}
       <SegmentedControl
+        key="choices"
         aria-label="Preset"
         className="w-full"
         value={current}
-        onValueChange={(next) => next && choose(next as PermissionPreset)}
-        disabled={write.isPending}
+        // On while a save runs, or the keyboard would lose its place; it dims and ignores picks.
+        aria-busy={write.isPending}
+        onValueChange={(next) => {
+          if (next && !write.isPending) choose(next as PermissionPreset);
+        }}
       >
         {shownPresets(current).map((preset) => (
-          <SegmentedControlItem key={preset} value={preset} aria-label={PRESET_LABEL[preset]}>
+          <SegmentedControlItem
+            key={preset}
+            ref={preset === current ? selectedChoice : undefined}
+            value={preset}
+            aria-label={PRESET_LABEL[preset]}
+          >
             <span className="truncate">{PRESET_LABEL[preset]}</span>
           </SegmentedControlItem>
         ))}
@@ -161,15 +185,25 @@ export function PresetPicker({ surface }: PresetPickerProps) {
           </p>
         </div>
         {data.changeCount > 0 ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="self-start"
-            disabled={write.isPending}
-            onClick={() => choose(current)}
-          >
-            Reset to {PRESET_LABEL[current]}
-          </Button>
+          <div className="flex shrink-0 flex-wrap self-start">
+            {changesOnly ? (
+              <Button variant="ghost" size="sm" onClick={changesOnly.onToggle}>
+                {changesOnly.on ? 'Show everything' : 'Show changes'}
+              </Button>
+            ) : null}
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={write.isPending}
+              onClick={() => {
+                // Resetting takes this button away, so the keyboard moves to the choice it reset to.
+                selectedChoice.current?.focus();
+                choose(current);
+              }}
+            >
+              Reset to {PRESET_LABEL[current]}
+            </Button>
+          </div>
         ) : null}
       </div>
 

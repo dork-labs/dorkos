@@ -79,14 +79,16 @@ export function noteChosenTurn(
 /**
  * Carry both answers to the id a runtime renamed a conversation to mid-turn. The turn under `from`
  * is the latest, so its answers replace whatever `to` held from an older turn, a "no" included
- * (DOR-4606): an older Full under `to` never outlives a newer turn below it.
+ * (DOR-4606): an older Full under `to` never outlives a newer turn below it. When the space cannot
+ * tell that it is the latest, `to` is Full only if both were.
  *
  * @param from - The id the turn was sent under.
  * @param to - The id the runtime renamed it to.
+ * @param latest - Whether the turn under `from` is known to be the latest of the two.
  */
-export function aliasChosenTurn(from: string, to: string): void {
+export function aliasChosenTurn(from: string, to: string, latest: boolean): void {
   if (from === to) return;
-  keep(fullChats, to, fullChats.has(from));
+  keep(fullChats, to, fullChats.has(from) && (latest || fullChats.has(to)));
   keep(unattendedChats, to, unattendedChats.has(from));
 }
 
@@ -154,6 +156,11 @@ let activity: Pick<ActivityService, 'emit'> | undefined;
  */
 export function setMarkedFullActivity(next: Pick<ActivityService, 'emit'> | undefined): void {
   activity = next;
+}
+
+/** Whether the lines for what a chat at Full did have a writer. */
+export function markedFullActivityReady(): boolean {
+  return activity !== undefined;
 }
 
 /** Report a turn's setup changes without attributing their authorship to the agent. */

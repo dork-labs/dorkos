@@ -4,6 +4,7 @@ import { contextBridge, ipcRenderer } from 'electron';
 // channel string is duplicated below rather than imported as a value for the
 // same reason.
 import type { UpdateStatus } from '../main/auto-updater';
+import type { InAppUpdateCheck } from '../main/updater/in-app-check';
 import type { AdminActionResult } from '../main/admin';
 import type { CaptureAppViewResult } from '../main/capture';
 import type { CertificateFilePickResult } from '../main/certificate-file-picker';
@@ -357,6 +358,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
    * a version; the outcome arrives as further status events.
    */
   retryUpdate: (): void => ipcRenderer.send('update:retry'),
+  /**
+   * Ask the native updater for a newer app — wired to "Check for updates" in
+   * the header menu. A version it finds also reaches the card through
+   * {@link onUpdateStatus}.
+   *
+   * @returns What was found, or `null` when the asking page isn't DorkOS's own.
+   */
+  checkForUpdates: (): Promise<InAppUpdateCheck | null> => ipcRenderer.invoke('update:check'),
   /**
    * Subscribe to native updater lifecycle events (checking → available →
    * downloading → downloaded, or not-available / error) so the in-app sidebar

@@ -56,6 +56,7 @@ import {
   type SidebarItemRefInput,
   type SidebarRoster,
 } from './sidebar-item-refs.js';
+import { currentDistribution } from '../../../lib/distribution/index.js';
 import { getLatestVersion } from '../update-checker.js';
 import { listRecentSessions } from '../../session/index.js';
 
@@ -743,16 +744,17 @@ export function createSidebarRemoveFromGroupHandler(
 }
 
 /**
- * `check_update` — report the running server version and the latest published
- * version from the npm registry (via the cached {@link getLatestVersion}).
- * `latestVersion` is `null` in dev builds or when the registry is unreachable.
+ * `check_update` — report the running server version, how it was installed, and
+ * the latest version published for that install (the cached
+ * {@link getLatestVersion}). `latestVersion` is `null` in dev builds or when unknown.
  *
  * @returns The bound handler (no deps).
  */
 export function createCheckUpdateHandler() {
   return async (): Promise<OperatorToolResult> => {
     const latestVersion = await getLatestVersion();
-    return jsonResult({ version: SERVER_VERSION, latestVersion });
+    const installKind = currentDistribution().kind;
+    return jsonResult({ version: SERVER_VERSION, installKind, latestVersion });
   };
 }
 

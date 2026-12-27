@@ -50,6 +50,17 @@ beforeEach(async () => {
         JSON.stringify({ id, name: id, version: `1.${i}.0` })
       );
     }
+    await fs.writeFile(
+      path.join(plugin, '.dork', 'install-metadata.json'),
+      JSON.stringify({
+        name: 'flow',
+        version: `1.${i}.0`,
+        type: 'plugin',
+        installedAt: '2026-09-29T00:00:00.000Z',
+        sourceRepo: 'dork-labs/marketplace',
+        sourceKey: { cloneUrl: 'dork-labs/marketplace', subpath: '', ref: 'HEAD' },
+      })
+    );
     await recordProjectInstall(home, {
       projectPath: root,
       installRoot: plugin,

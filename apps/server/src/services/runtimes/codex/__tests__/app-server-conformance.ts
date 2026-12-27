@@ -12,9 +12,8 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { Db } from '@dorkos/db';
-import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import type { AgentRuntime, DirectoryGrant } from '@dorkos/shared/agent-runtime';
 import type { ApprovalEvent, InterruptReceipt, StreamEvent } from '@dorkos/shared/types';
-import type { DirectoryGrant } from '@dorkos/shared/agent-runtime';
 import type {
   CreditsTurnObservation,
   CreditsTurnScenario,
@@ -22,6 +21,7 @@ import type {
   TurnPermissionFixture,
 } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { throughTestSeam } from '../../../../__tests__/setup/turn-rules-wiring.js';
 import { startCreditsRelay, type CreditsRelay } from '../../../core/cloud/credits-relay.js';
 import { RuntimeRegistry } from '../../../core/runtime-registry.js';
 import type { SessionAttachmentStore } from '../../../session/attachments/index.js';
@@ -629,5 +629,5 @@ export function appServerApprovalTurn(
   }
 ): Promise<StreamEvent[]> {
   wiringOf(runtime).host.home(PERSON_HOME).nextTurn(approvalTurn);
-  return driveApprovalTurn(runtime, sessionId, content, projectDir, probes);
+  return driveApprovalTurn(throughTestSeam(runtime), sessionId, content, projectDir, probes);
 }

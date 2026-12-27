@@ -30,6 +30,8 @@ import { dispatchMessage } from '../../message-dispatcher.js';
 import { getOrCreateProjector } from '../../session-state-projector.js';
 import { setTurnFactsSink } from '../../turn-port/facts.js';
 import type { DispatcherRunFeed } from '../../turn-port/facts.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const SESSION = '00000000-0000-4000-8000-0000000000c3';
 

@@ -45,6 +45,8 @@ import { getOrCreateInstanceId } from './lib/instance-id.js';
 import { configDoorDeps } from './routes/config.js';
 import { initAgentIdentityService } from './services/core/agent-identity/index.js';
 import { wireProcessTokenPort } from './startup/steps/work-graph.js';
+import { requireSpaceTurns } from './services/core/runtime-seam/space-turn-port.js';
+import { wireSpaceTurns } from './startup/runtimes/space-turn-wiring.js';
 import { wireTurnRules } from './startup/runtimes/turn-rules-wiring.js';
 import { composeDorkOsCapabilityRegistry } from './services/core/self-description/dorkos-registry.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
@@ -125,7 +127,7 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   // it every request 500s (spec eval-harness Errata, in-process boot recipe).
   // A settings file it cannot use is the caller's error to report, not an exit.
   openSettings(dorkHome, { onBadSettings: 'throw' });
-  wireSpacePorts();
+  wireSpacePorts(dorkHome);
 
   // Filesystem boundary — the `/events` subscribe (and cwd validation) call
   // `getBoundary()`, which throws until this runs. Scope it to the sandbox ROOT
@@ -178,6 +180,9 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
   wireTurnHeld();
   // Every turn holds its run's rules object, or is refused (C2): the same wiring boot runs.
   wireTurnRules();
+  // The space side's half of a turn, before any runtime registers: unfilled, every send is refused.
+  wireSpaceTurns();
+  requireSpaceTurns();
   const testRuntime = new TestModeRuntime();
   testRuntime.useScenarioWorld(composeScenarioWorld());
   runtimeRegistry.register(testRuntime);
@@ -307,6 +312,8 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
       resolveOwner: () => ({ kind: 'local_install', installationId }) as const,
       loginEnabled: personSessionRequired,
     },
+    // No connection store is opened here, so there is nothing to refuse for.
+    prechecks: { 'connector-store': () => undefined },
   };
 
   // **The test-control routes, mounted by handing them their deps.**

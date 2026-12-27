@@ -16,8 +16,10 @@ import { PERMISSION_AREA_IDS } from './permissions/permission-ids.js';
 import { ProjectRefSchema } from './project-schemas.js';
 import { nextCursorOutput } from './paging.js';
 import { MarketplaceFileChangesSchema } from './approval-file-changes.js';
+import { ApprovalAskLessSchema } from './approval-mark-offers.js';
 import { ApprovalMarkReasonSchema } from './approval-mark-reason.js';
 export * from './approval-file-changes.js';
+export * from './approval-mark-offers.js';
 export * from './approval-mark-reason.js';
 
 extendZodWithOpenApiOnce();
@@ -645,15 +647,13 @@ export const PendingApprovalSchema = z
      * Whether DorkOS knows WHICH agent asked: the gate recorded the agent's path,
      * not just a display label.
      *
-     * Not the same question as `requestedBy`, and the difference is a trap worth
-     * naming: `requestedBy` is a display LABEL, and some raise paths (a
-     * template or workspace card) set it with no agent path behind it.
-     *
-     * Required rather than optional on purpose. An absent boolean reads as `false`
-     * by accident, which would be right today and silently wrong the first time a
-     * client forgot to send it.
+     * Not the same question as `requestedBy`: that is a display LABEL, and some
+     * raise paths (a template or workspace card) set it with no agent behind it.
+     * Required on purpose, so a client that forgot it can't read as `false`.
      */
     hasAgentPath: z.boolean(),
+    /** Id of the agent now at the recorded path, for its face; never matched from a label. */
+    requesterAgentId: z.string().optional(),
     /**
      * The permission area the requested action belongs to (spec
      * `agent-permissions` D2), or `null` for an action with no area, whose tier
@@ -713,6 +713,13 @@ export const PendingApprovalSchema = z
      * person's notifications; everyone else gets the kinds alone.
      */
     markReason: ApprovalMarkReasonSchema.optional(),
+    /**
+     * With `markReason`: the lasting changes that would have kept this card from being raised
+     * (spec `fewer-asks` §8.4), judged again each time the card is read. Only on the person's own
+     * read of what waits: never on the live event, a chat's stream or an agent's read. Absent when
+     * there are none. None of them answers the request.
+     */
+    askLess: ApprovalAskLessSchema.optional(),
     /** When the request was made. ISO 8601 UTC. */
     requestedAt: z.string(),
     /** When the request stops being honored. ISO 8601 UTC. */

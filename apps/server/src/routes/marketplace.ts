@@ -102,15 +102,14 @@ export type MarketplaceRoutes = Hono<ApiEnv>;
  * (`services/marketplace/doors/marketplace-read-capabilities.ts`, DOR-4978), and
  * so are clearing and pruning the cache, adding, removing and checking a
  * source, a held-back package's card and its decision, checking a package's
- * files and keeping its leftover ones, unlinking a dev link, and one package's
- * detail (`marketplace-door-capabilities.ts`).
+ * files and keeping its leftover ones, unlinking a dev link, previewing one,
+ * checking one package for an update, and one package's detail
+ * (`marketplace-door-capabilities.ts`).
  *
  * - `POST /packages/:name/previews` — build a permission preview without installing
  * - `POST /packages/:name/install` — install a package
  * - `POST /packages/:name/uninstall` — uninstall a package
- * - `POST /packages/:name/update-checks` — advisory update check of one package
  * - `POST /updates` — reinstall exactly the installations a person was shown, held to what they saw
- * - `POST /dev-links/previews` — what linking a folder would do
  * - `POST /dev-links` — run a package from a folder (gated by `marketplace.link`)
  *
  * @param deps - Injected dependencies (installer, uninstall flow, update flow,

@@ -21,6 +21,7 @@ import { PERSON_ONLY_AGENT_HINTS } from '@dorkos/shared/capabilities';
 import { TODO_TOOL_REFUSALS } from '../services/todos/todo-refusals.js';
 import { MESH_TOOL_REFUSALS } from '../services/mesh/doors/mesh-refusals.js';
 import { PROGRAM_TOOL_REFUSALS } from '../services/core/auth/programs/program-refusals.js';
+import { SEND_TOOL_REFUSALS } from '../services/runs/sends/send-refusals.js';
 import {
   KEY_PERSON_ONLY_SENTENCE,
   KEY_WRITE_TOOL_REFUSALS,
@@ -87,7 +88,7 @@ interface Refusal {
    * The refusal's own fields sent beside the sentence as extension members, when
    * a client needs them to recover (a stale save's file as it is now). Only the
    * names listed here, and only string values or one flat object of strings, are
-   * sent. Three entries use it, `FILE_CHANGED_SINCE_OPENED` (`files.save`),
+   * sent. Four entries use it, `TUNNEL_RUNNING` (where the link already is), `FILE_CHANGED_SINCE_OPENED` (`files.save`),
    * `CHAT_ALREADY_BOUND` (the chat route writes) and `LINEAR_QUERY_REFUSED` (the rule a
    * checked Linear query broke, DOR-5645); {@link codesThatCarry} pins that.
    */
@@ -355,12 +356,15 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...MESH_TOOL_REFUSALS,
   // The owner's programs (DOR-5313).
   ...PROGRAM_TOOL_REFUSALS,
+  // Sending to an agent directly, and reading its runs (spec send-to-an-agent §4.4, §9.5).
+  ...SEND_TOOL_REFUSALS,
   ...PROGRAM_CLAIM_TOOL_REFUSALS,
   ...KEY_WRITE_TOOL_REFUSALS,
   // The permission reads and writes kept the hand routes' codes and sentences (DOR-4978), an
   // Undo's `conflicts` too (`PERMISSIONS_UNKNOWN_AGENT` among them).
   ...PERMISSION_TOOL_REFUSALS,
   HEARTBEAT_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
+  INSTRUCTIONS_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
   HEARTBEATS_UNAVAILABLE: {
     code: 'temporarily_unavailable',
     detail: 'Heartbeats are not running on this server yet.',

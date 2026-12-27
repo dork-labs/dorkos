@@ -51,6 +51,8 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { dispatchCapability, type CapabilityDoorPorts } from './capability-dispatch.js';
 import { problem, sendProblem } from '@dorkos/http-kit';
 import { experimentOffProblem } from './capability-prechecks.js';
+import { precheckOf } from './cloud-account-prechecks.js';
+import { SKIPPABLE_MIDDLEWARE } from './capability-mount-skips.js';
 import { assertHttpShape } from './capability-http-shape.js';
 import { bodyDisagreesWithPath, requestInput } from './capability-http-input.js';
 
@@ -66,259 +68,6 @@ export const HAND_SERVED_CAPABILITIES: Readonly<Record<string, string>> = Object
   'rooms.reseat': 'routes/room-reseat.ts; moves onto the mount with the rooms domain',
   'capabilities.list':
     'routes/capabilities-catalog.ts; a health-docs hand route (A1 ruling R14): its member view differs on the mount',
-});
-
-/** Why a connection capability may skip the connector group's migration gate. */
-const CONNECTOR_GATE_FOLDED_IN =
-  'The capability declares the connector-store precheck, which answers the same 503 first.';
-
-/** Why a notification door may skip its group's owner check for any other path. */
-const NOTIFICATION_OWNER =
-  'The capability runs the account-decision bar, the same check with the same answers.';
-
-/** Why a canvas document's reads may skip the document group's catch-all. */
-const CANVAS_DOCS_CATCH_ALL =
-  'The catch-all answers only a path no route serves; the body limit is a chain rule, run first.';
-
-/** Why the task reads may skip the task step-up middleware. */
-const TASK_STEP_UP_WRITES_ONLY = 'The task step-up asks only before a write, and this is a read.';
-
-/** Why the chat reads (`session/reads/session-read-capabilities.ts`) may skip the session read guard. */
-const SESSION_READS_FOLD_THE_GUARD =
-  'The chat reads fold the session read guard in: an agent gets 404 for a chat it may not read.';
-
-/**
- * Why an extension door may take `/api/extensions/media/<verb>`: an extension
- * called `media` keeps its own doors, as on the hand routes, which the video
- * route is mounted after on purpose (`http/hono-api.ts`).
- */
-const EXTENSION_ID_BEFORE_MEDIA =
-  'The video route answers only a ticket, and is mounted after the extension routes on purpose.';
-
-/**
- * Hand middleware a capability path may skip, keyed `METHOD /path skips ALL
- * /pattern` (Hono paths), each with why it has nothing to do there. Every
- * other middleware registered after the mount on a capability path refuses the
- * app ({@link assertNoCapabilityRouteCollisions}). Add one only when the
- * middleware could never act on the path; otherwise fold its check into the
- * capability.
- *
- * @internal Exported for testing.
- */
-export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.freeze({
-  'GET /api/sessions/running skips ALL /api/sessions/:id/*':
-    'The session read guard acts only on a session id, and `running` is not one.',
-  'GET /api/sessions/:sessionId/runs skips ALL /api/sessions/:id/*':
-    '`runs.chat_runs` folds the session read guard in: an agent gets 404 for a chat it may not read.',
-  'GET /api/sessions/:sessionId/tree skips ALL /api/sessions/:id/*':
-    '`work-graph.chat_tree` folds the session read guard in: an agent gets 404 for a chat it may not read.',
-  'GET /api/sessions/:sessionId/work skips ALL /api/sessions/:id/*':
-    '`work-graph.chat_work` folds the session read guard in: an agent gets 404 for a chat it may not read.',
-  'GET /api/sessions/:sessionId/runtime-type skips ALL /api/sessions/:id/*':
-    SESSION_READS_FOLD_THE_GUARD,
-  'GET /api/sessions/:sessionId/settings skips ALL /api/sessions/:id/*':
-    SESSION_READS_FOLD_THE_GUARD,
-  // The turn controls fold the guard in too (`runtime-doors/turn-control-capabilities.ts`).
-  'POST /api/sessions/:sessionId/interrupt skips ALL /api/sessions/:id/*':
-    SESSION_READS_FOLD_THE_GUARD,
-  'DELETE /api/sessions/:sessionId/tasks/:taskId skips ALL /api/sessions/:id/*':
-    SESSION_READS_FOLD_THE_GUARD,
-  'POST /api/sessions/:sessionId/background-stops skips ALL /api/sessions/:id/*':
-    SESSION_READS_FOLD_THE_GUARD,
-  'GET /api/sessions/:sessionId/queue skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
-  // A chat continued on another runtime folds it in too (`runtime-doors/runtime-move-capabilities.ts`).
-  'GET /api/sessions/:sessionId/continue-on-runtime skips ALL /api/sessions/:id/*':
-    SESSION_READS_FOLD_THE_GUARD,
-  'POST /api/sessions/:sessionId/continue-on-runtime skips ALL /api/sessions/:id/*':
-    SESSION_READS_FOLD_THE_GUARD,
-  'GET /api/sessions/:sessionId/links skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
-  // The chat-window doors (`runtime-doors/chat-window-capabilities.ts`).
-  'GET /api/sessions/daily-counts skips ALL /api/sessions/:id/*':
-    'The session read guard acts only on a session id, and `daily-counts` is not one.',
-  'GET /api/sessions/pending-interactions skips ALL /api/sessions/:id/*':
-    'The session read guard acts only on a session id, and `pending-interactions` is not one.',
-  // The chat itself and the recent list (`runtime-doors/chat-read-capabilities.ts`).
-  'GET /api/sessions/:sessionId skips ALL /api/sessions/:id/*': SESSION_READS_FOLD_THE_GUARD,
-  'GET /api/sessions/recent skips ALL /api/sessions/:id/*':
-    'The session read guard acts only on a session id, and `recent` is not one.',
-  // A tool server's app (`runtime-doors/chat-doors/chat-app-resource-capability.ts`).
-  'POST /api/sessions/:sessionId/mcp-app/resource skips ALL /api/sessions/:id/*':
-    SESSION_READS_FOLD_THE_GUARD,
-  'POST /api/sessions/:sessionId/stream-health skips ALL /api/sessions/:id/*':
-    '`sessions.report_stream_health` folds the session read guard in: an agent gets 404 for a chat it may not read.',
-  // A chat's own reads fold it in too (`runtime-doors/chat-detail-capabilities.ts`).
-  'GET /api/sessions/:sessionId/chat-messages skips ALL /api/sessions/:id/*':
-    SESSION_READS_FOLD_THE_GUARD,
-  'GET /api/sessions/:sessionId/limit-history skips ALL /api/sessions/:id/*':
-    SESSION_READS_FOLD_THE_GUARD,
-  'GET /api/sessions/:sessionId/continue-options skips ALL /api/sessions/:id/*':
-    'The session read guard acts only on an agent, and `sessions.get_continue_options` is a person’s: every agent is refused before it runs.',
-  // `askForPersonBeforeTaskWrite` asks for the step-up only before a write; these are reads.
-  // The connector store's migration gate is folded in (`http.precheck: 'connector-store'`).
-  'GET /api/connectors/agent-requests/:requestId/authentication-flows/:flowId skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
-  'GET /api/connectors/usage/operator skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
-  'GET /api/connectors/spending skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
-  'PUT /api/connectors/spending/limit skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
-  'PUT /api/connectors/spending/prices/:toolkit skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
-  'POST /api/connectors/agent-requests/:requestId/decision skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
-  'POST /api/connectors/agent-requests/:requestId/authentication-flows skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
-  'GET /api/connectors/every-agent-grants skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
-  'GET /api/connectors/agents/:agentId/connections skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
-  'GET /api/connectors/sessions/:sessionId/connections skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
-  'GET /api/connectors/reviews skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
-  'GET /api/connectors/connections skips ALL /api/connectors/*': CONNECTOR_GATE_FOLDED_IN,
-  'DELETE /api/connectors/connections/:connectionId skips ALL /api/connectors/*':
-    CONNECTOR_GATE_FOLDED_IN,
-  // The account bucket's connector doors (DOR-4978, DOR-5645) fold the same gate in.
-  ...Object.fromEntries(
-    [
-      'GET /api/connectors/connections/:connectionId/disconnect-impact',
-      'DELETE /api/connectors/connections/:connectionId/listing',
-      'DELETE /api/connectors/connections/:connectionId/every-agent',
-      'POST /api/connectors/connections/:connectionId/pause',
-      'GET /api/connectors/authentication-flows/:flowId',
-      'GET /api/connectors/reviews/:reviewRequestId',
-      'PATCH /api/connectors/connections/:connectionId',
-      'GET /api/connectors/access-changes',
-      'POST /api/connectors/reconciliation/revisions',
-      'GET /api/connectors/access-changes/:changeId',
-      'GET /api/connectors/connections/:connectionId/writes-back',
-      'GET /api/connectors/mini-app-access',
-      'DELETE /api/connectors/mini-app-access/:approvalId',
-      'PUT /api/connectors/sessions/:sessionId/connections/:connectionId',
-      'GET /api/connectors/connections/:connectionId/exclusions',
-      'PUT /api/connectors/connections/:connectionId/exclusions/:agentId',
-      'DELETE /api/connectors/connections/:connectionId/exclusions/:agentId',
-      'GET /api/connectors/connections/:connectionId/agent-allowances',
-      'PUT /api/connectors/connections/:connectionId/agent-allowances/:agentId',
-      'DELETE /api/connectors/connections/:connectionId/agent-allowances/:agentId',
-      'GET /api/connectors/connections/:connectionId/agent-allowances/:agentId/teams',
-      'GET /api/connectors/connections/:connectionId',
-      // Agents' requests, the preview, Undo and an app's actions (`owner-request-capabilities.ts`).
-      'GET /api/connectors/agent-requests',
-      'GET /api/connectors/agent-requests/:requestId',
-      'POST /api/connectors/reconciliation/previews',
-      'POST /api/connectors/access-changes/:changeId/reversal',
-      'GET /api/connectors/apps/:toolkit/actions',
-    ].map((door) => [`${door} skips ALL /api/connectors/*`, CONNECTOR_GATE_FOLDED_IN])
-  ),
-  // A connection's notification doors (DOR-5520): each declares the connector-store precheck, and
-  // the group's owner check for any other path is the account-decision bar.
-  ...Object.fromEntries(
-    [
-      'GET /api/connectors/connections/:connectionId/events/definitions',
-      'GET /api/connectors/connections/:connectionId/events/subscriptions',
-      'GET /api/connectors/connections/:connectionId/events/source',
-      'DELETE /api/connectors/connections/:connectionId/events/subscriptions/:subscriptionId',
-    ].flatMap((door) => [
-      [`${door} skips ALL /api/connectors/*`, CONNECTOR_GATE_FOLDED_IN],
-      [`${door} skips ALL /api/connectors/connections/:connectionId/events/*`, NOTIFICATION_OWNER],
-    ])
-  ),
-  // The providers group's own gate, and the one in front of every group, folded in the same way.
-  ...Object.fromEntries(
-    [
-      'GET /api/connectors/providers',
-      'DELETE /api/connectors/providers/:provider/credential',
-    ].flatMap((door) => [
-      [`${door} skips ALL /api/connectors/providers/*`, CONNECTOR_GATE_FOLDED_IN],
-      [`${door} skips ALL /api/connectors/*`, CONNECTOR_GATE_FOLDED_IN],
-    ])
-  ),
-  // The hosted-space gate and the no-store header are folded in (`cloud-read-capabilities.ts`).
-  'GET /api/cloud/communities/name-check skips ALL /api/cloud/communities/*':
-    '`cloud.check_community_name` answers `spaces_disabled` while spaces are off, and `noStore`.',
-  // The hosted-space account doors and reads fold the same gate in as their `hosted-spaces` precheck.
-  ...Object.fromEntries(
-    [
-      'POST /api/cloud/communities',
-      'POST /api/cloud/communities/:communityId/claim-link',
-      'POST /api/cloud/communities/:communityId/keep',
-      'POST /api/cloud/communities/:communityId/restorations',
-      'GET /api/cloud/communities',
-      'GET /api/cloud/communities/moves/room',
-      'GET /api/cloud/communities/moves/:moveId',
-      'POST /api/cloud/communities/moves/:moveId/cancel',
-    ].map((door) => [
-      `${door} skips ALL /api/cloud/communities/*`,
-      'Its `hosted-spaces` precheck answers `spaces_disabled` first while spaces are off, and `noStore`.',
-    ])
-  ),
-  'GET /api/tasks skips ALL /api/tasks': TASK_STEP_UP_WRITES_ONLY,
-  'GET /api/tasks skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
-  'GET /api/tasks/runs skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
-  'GET /api/tasks/runs/:id skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
-  'GET /api/tasks/templates skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
-  'GET /api/tasks/:id/connector-reads skips ALL /api/tasks/*': TASK_STEP_UP_WRITES_ONLY,
-  ...Object.fromEntries(
-    [
-      'POST /api/extensions/:id/dismiss-approval',
-      'DELETE /api/extensions/:id/installation',
-      'POST /api/extensions/:id/forget',
-      'POST /api/extensions/:id/restart',
-      'GET /api/extensions/:id/secrets',
-      'GET /api/extensions/:id/settings',
-      'GET /api/extensions/:id/decisions',
-      'GET /api/extensions/:id/project-settings',
-      'POST /api/extensions/:id/init-server',
-      'PUT /api/extensions/:id/enabled',
-      'DELETE /api/extensions/:id/enabled',
-      'DELETE /api/extensions/:id/run-approval',
-      'POST /api/extensions/:id/move-out',
-    ].map((door) => [`${door} skips ALL /api/extensions/media/:ticket`, EXTENSION_ID_BEFORE_MEDIA])
-  ),
-  // The agent computer's doors (DOR-4978) fold the group's guard in: the `account-owner` bar in its
-  // words, then the `clientId` request fact, the window check it ran next.
-  ...Object.fromEntries(
-    [
-      'GET /api/computers',
-      'GET /api/computers/frame',
-      'POST /api/computers',
-      'PUT /api/computers/running',
-      'DELETE /api/computers/running',
-      'POST /api/computers/sign-in-window',
-      'POST /api/computers/sessions',
-      'POST /api/computers/control',
-      'DELETE /api/computers/control',
-      'POST /api/computers/input',
-    ].map((door) => [
-      `${door} skips ALL /api/computers/*`,
-      'The capability runs the same owner bar, then the same window check, in the same words.',
-    ])
-  ),
-  // The Agent browser's human controls on the mount (DOR-4978) declare the `local-browser` bar,
-  // which runs the same function (`refuseLocalBrowserCaller`) the group's middleware runs.
-  ...Object.fromEntries(
-    [
-      'GET /api/local-browser/capabilities',
-      'GET /api/local-browser/profiles',
-      'DELETE /api/local-browser/profiles/:id/agents/:agentId',
-    ].map((door) => [
-      `${door} skips ALL /api/local-browser/*`,
-      'Its `local-browser` bar runs the same check, `refuseLocalBrowserCaller`, first.',
-    ])
-  ),
-  // A canvas document's reads (DOR-5595): the document group's catch-all answers only a path no
-  // route serves, and its body limit is the chain's own rule, which runs before the mount.
-  ...Object.fromEntries(
-    [
-      'GET /api/canvas/docs/:id/channel',
-      'GET /api/canvas/docs/:id/events/:eventId',
-      'GET /api/canvas/docs/:id/routes',
-      'GET /api/canvas/docs/:id/work',
-      'GET /api/canvas/docs/:id/file-saves',
-    ].map((door) => [`${door} skips ALL /api/canvas/docs/*`, CANVAS_DOCS_CATCH_ALL])
-  ),
-  // A person's own feedback reports (DOR-4978): the feedback group's catch-all answers only a
-  // path no route serves, and its body rule is the chain's own, which runs before the mount.
-  'GET /api/feedback/mine skips ALL /api/feedback/*':
-    'The feedback catch-all answers only a path no route serves; its body rule runs in the chain, before the mount.',
 });
 
 /**
@@ -486,6 +235,33 @@ export function assertCallerBarWired(
 }
 
 /**
+ * Refuse to start when the registry holds a capability that declares a precheck
+ * (`http.precheck`) and neither the doors' ports nor the server's own checks
+ * ({@link precheckOf}) hold one by that name: a wiring fault, said at boot, as
+ * {@link assertCallerBarWired} says one about a bar.
+ *
+ * @param registry - The composed registry.
+ * @param ports - What the doors were given.
+ * @throws Naming each such capability and the precheck it declares.
+ */
+export function assertPrechecksWired(
+  registry: Pick<CapabilityRegistry, 'capabilities'>,
+  ports: CapabilityDoorPorts | undefined
+): void {
+  const unwired = registry.capabilities.flatMap((capability) => {
+    const name = capability.surfaces.http?.precheck;
+    if (name === undefined || precheckOf(name, ports) !== undefined) return [];
+    return [`${capability.id} (${name})`];
+  });
+  if (unwired.length > 0) {
+    throw new Error(
+      `Capabilities ${unwired.join(', ')} declare a precheck the HTTP doors were not given ` +
+        '(`capabilityPorts.prechecks`).'
+    );
+  }
+}
+
+/**
  * Every handler the mount registered, so the collision check knows the mount's
  * own routes by what they run, never by where they sit in the app.
  */
@@ -570,6 +346,97 @@ export function compareRouteSpecificity(a: string, b: string): number {
   return 0;
 }
 
+/** One route of the built app, as the checks below read it. */
+interface AppRoute {
+  readonly index: number;
+  readonly label: string;
+  readonly method: string;
+  readonly path: string;
+  readonly shape: string;
+  readonly segments: readonly PatternSegment[];
+  readonly mounted: boolean;
+}
+
+/** One capability path, and where the app mounted it (`-1` when it did not). */
+interface ServedPath {
+  readonly name: string;
+  readonly method: string;
+  readonly path: string;
+  readonly shape: string;
+  readonly segments: readonly PatternSegment[];
+  readonly at: number;
+}
+
+/** The app's routes, in the order they were registered. */
+function appRoutes(app: Pick<Hono, 'routes'>): AppRoute[] {
+  return app.routes.map((route, index) => ({
+    index,
+    label: `${route.method.toUpperCase()} ${route.path}`,
+    method: route.method.toUpperCase(),
+    path: route.path,
+    shape: routeKey(route.method, route.path),
+    segments: patternSegments(route.path),
+    mounted: isMountRoute(route.handler),
+  }));
+}
+
+/** Each capability's path, beside the mount's own route for it. */
+function servedPaths(
+  routes: readonly AppRoute[],
+  capabilities: readonly CapabilityDefinition[]
+): ServedPath[] {
+  return capabilities.flatMap((capability) => {
+    const surface = capability.surfaces.http;
+    if (!surface) return [];
+    const method = surface.method.toUpperCase();
+    const path = surfacePath(surface);
+    const shape = routeKey(method, path);
+    // The mount's own route on this METHOD + path, if the app mounted it.
+    const at = routes.find((route) => route.mounted && route.shape === shape)?.index ?? -1;
+    const segments = patternSegments(path);
+    return [{ name: `${shape} (${capability.id})`, method, path, shape, segments, at }];
+  });
+}
+
+/**
+ * How many middlewares (`ALL`) registered after the mount cover one capability
+ * path, by the key a {@link SKIPPABLE_MIDDLEWARE} row has.
+ */
+function skippedBy(
+  served: ServedPath,
+  routes: readonly AppRoute[]
+): Map<string, { label: string; count: number }> {
+  const skipped = new Map<string, { label: string; count: number }>();
+  for (const { index, label, method, mounted, segments } of routes) {
+    if (mounted || method !== 'ALL' || index <= served.at) continue;
+    if (!patternsOverlap(served.segments, segments)) continue;
+    const key = `${served.method} ${served.path} skips ${label}`;
+    skipped.set(key, { label, count: (skipped.get(key)?.count ?? 0) + 1 });
+  }
+  return skipped;
+}
+
+/**
+ * How many middlewares each capability path passes by in a built app, keyed as
+ * {@link SKIPPABLE_MIDDLEWARE} is.
+ *
+ * @param app - The built app.
+ * @param capabilities - What the mount serves.
+ * @returns The count per key; a path that passes none by has no entry.
+ * @internal Exported for testing.
+ */
+export function skippedMiddlewareCounts(
+  app: Pick<Hono, 'routes'>,
+  capabilities: readonly CapabilityDefinition[]
+): Map<string, number> {
+  const routes = appRoutes(app);
+  return new Map(
+    servedPaths(routes, capabilities).flatMap((served) =>
+      [...skippedBy(served, routes)].map(([key, { count }]) => [key, count] as const)
+    )
+  );
+}
+
 /**
  * Refuse an app where a hand route takes, shadows or is shadowed by a path the
  * mount serves.
@@ -580,10 +447,11 @@ export function compareRouteSpecificity(a: string, b: string): number {
  * registered before it that matches any of its requests; a hand route
  * registered after it that is more specific on a request both match (the
  * capability would take it); and hand middleware (`ALL`) registered after it
- * on a path it covers, which would never run for the capability, unless
- * {@link SKIPPABLE_MIDDLEWARE} says why it has nothing to do there. Middleware
- * registered before the mount runs first, as for every route, and is not a
- * claim. The mount's own routes are never counted against each other.
+ * on a path it covers, which would never run for the capability, unless a
+ * {@link SKIPPABLE_MIDDLEWARE} row says why it has nothing to do there and
+ * states at least as many as the app holds. Middleware registered before the
+ * mount runs first, as for every route, and is not a claim. The mount's own
+ * routes are never counted against each other.
  *
  * @param app - The built app, every route group mounted.
  * @param capabilities - What the mount serves.
@@ -593,45 +461,23 @@ export function assertNoCapabilityRouteCollisions(
   app: Pick<Hono, 'routes'>,
   capabilities: readonly CapabilityDefinition[]
 ): void {
-  const routes = app.routes.map((route, index) => ({
-    index,
-    label: `${route.method.toUpperCase()} ${route.path}`,
-    method: route.method.toUpperCase(),
-    path: route.path,
-    shape: routeKey(route.method, route.path),
-    segments: patternSegments(route.path),
-    mounted: isMountRoute(route.handler),
-  }));
-  const served = capabilities.flatMap((capability) => {
-    const surface = capability.surfaces.http;
-    if (!surface) return [];
-    const method = surface.method.toUpperCase();
-    const path = surfacePath(surface);
-    const shape = routeKey(method, path);
-    // The mount's own route on this METHOD + path, if the app mounted it.
-    const own = routes.find((route) => route.mounted && route.shape === shape);
-    return [{ capability, method, path, shape, own }];
-  });
+  const routes = appRoutes(app);
   const conflicts: string[] = [];
-  for (const { capability, method, path, shape, own } of served) {
-    const segments = patternSegments(path);
-    const at = own?.index ?? -1;
-    const name = `${shape} (${capability.id})`;
+  for (const served of servedPaths(routes, capabilities)) {
+    const { name, method, path, shape, segments, at } = served;
+    for (const [key, { label, count }] of skippedBy(served, routes)) {
+      const row = Object.hasOwn(SKIPPABLE_MIDDLEWARE, key) ? SKIPPABLE_MIDDLEWARE[key] : undefined;
+      if (!row) conflicts.push(`${name} skips middleware ${label}`);
+      else if (count > row.covers) {
+        conflicts.push(
+          `${name} skips ${count} of middleware ${label}; its row covers ${row.covers}`
+        );
+      }
+    }
     for (const route of routes) {
       // The mount orders its own routes itself (static before param), so one
-      // of them never shadows another.
-      if (route.mounted) continue;
-      if (route.method === 'ALL') {
-        const skip = `${method} ${path} skips ${route.label}`;
-        if (
-          route.index > at &&
-          patternsOverlap(segments, route.segments) &&
-          !(skip in SKIPPABLE_MIDDLEWARE)
-        ) {
-          conflicts.push(`${name} skips middleware ${route.label}`);
-        }
-        continue;
-      }
+      // of them never shadows another. Middleware is counted above.
+      if (route.mounted || route.method === 'ALL') continue;
       if (route.method !== method || !patternsOverlap(segments, route.segments)) continue;
       if (route.shape === shape) conflicts.push(`${name} is claimed by ${route.label}`);
       else if (spanTogether(route.label, `${method} ${path}`)) {

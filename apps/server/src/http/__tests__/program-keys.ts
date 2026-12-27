@@ -15,6 +15,7 @@ import path from 'node:path';
 import { defaultKeyHasher } from '@better-auth/api-key';
 import { afterAll, beforeAll } from 'vitest';
 import { apikey, createDb, programCallers, runMigrations } from '@dorkos/db';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { initAuth } from '../../services/core/auth/index.js';
 
 /** One key: what the caller sends, and the record it verifies as. */
@@ -103,5 +104,25 @@ export async function writeProgramKey(
       .values({ keyId: `key-${bearer}`, reach, updatedAt: now.toISOString() })
       .run();
   }
+  db.$client.close();
+}
+
+/**
+ * Raise every key a running server holds to Full autonomy, for a test about
+ * something other than levels: a key starts with no level, which can only read.
+ * A key with no reach set keeps its own chats.
+ *
+ * @param dorkHome - The server's data folder.
+ */
+export function raiseEveryKeyToFull(dorkHome: string): void {
+  const db = createDb(path.join(dorkHome, 'dork.db'));
+  const level = JSON.stringify(PROGRAM_LEVELS['Full autonomy']);
+  db.$client
+    .prepare(
+      `INSERT INTO program_callers (key_id, level_json, words_trusted, reach, updated_at)
+       SELECT id, ?, 0, 'own', 'now' FROM apikey WHERE true
+       ON CONFLICT (key_id) DO UPDATE SET level_json = excluded.level_json`
+    )
+    .run(level);
   db.$client.close();
 }

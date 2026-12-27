@@ -1,6 +1,7 @@
 import type { ApprovalOrigin } from '@dorkos/shared/approval-schemas';
+import { useBuddyNickname, useBuddyNicknameAtPath } from '@/layers/entities/mesh';
 import { cn, hashToHslColor, initialOf } from '@/layers/shared/lib';
-import { IdentityAvatar } from '@/layers/shared/ui';
+import { IdentityAvatar, type IdentityAvatarProps } from '@/layers/shared/ui';
 import { agentLabelFrom } from '../lib/agent-label';
 
 export interface RequestingAgentProps {
@@ -47,6 +48,13 @@ export interface RequestingAgentProps {
    * (DOR-4337).
    */
   name?: string;
+  /**
+   * The asker's id, or its folder, as DorkOS recorded it: what its Block Buddy is
+   * looked up by (DOR-5800). Never `requestedBy`, which an agent can fill with
+   * another agent's name, so without either the card keeps the letter.
+   */
+  agentId?: string;
+  agentPath?: string;
   /**
    * The agent computer the request came from, by the name this DorkOS
    * recorded for it (`PendingApproval.requestedVia`, DOR-5711). Absent for a
@@ -113,6 +121,22 @@ function unnamedAskerLabel(attributedToAgent: boolean, origin?: ApprovalOrigin):
   return UNKNOWN_ORIGIN_LABEL;
 }
 
+/** The asker's mark, at the size the approvals row is built around. */
+function AskerFace(props: Pick<IdentityAvatarProps, 'color' | 'fallback' | 'kind' | 'nickname'>) {
+  return <IdentityAvatar data-slot="requesting-agent-avatar" aria-hidden size="xs" {...props} />;
+}
+
+/** The mark of an agent DorkOS placed, which can wear its Block Buddy. */
+function PlacedAgentFace({
+  agentId,
+  agentPath,
+  ...face
+}: Parameters<typeof AskerFace>[0] & Pick<RequestingAgentProps, 'agentId' | 'agentPath'>) {
+  const byId = useBuddyNickname(agentId);
+  const atPath = useBuddyNicknameAtPath(agentPath);
+  return <AskerFace {...face} nickname={byId ?? atPath} />;
+}
+
 /**
  * The mark and name of whoever asked for approval.
  *
@@ -137,6 +161,8 @@ export function RequestingAgent({
   origin,
   attributedToAgent,
   name,
+  agentId,
+  agentPath,
   via,
   className,
 }: RequestingAgentProps) {
@@ -154,17 +180,19 @@ export function RequestingAgent({
   }
 
   const label = name ?? agentLabelFrom(requestedBy);
+  const face = {
+    color: hashToHslColor(requestedBy),
+    fallback: initialOf(label),
+    kind: hasAgentPath ? ('agent' as const) : undefined,
+  };
 
   return (
     <span className={cn('flex min-w-0 items-center gap-1.5', className)}>
-      <IdentityAvatar
-        data-slot="requesting-agent-avatar"
-        aria-hidden
-        size="xs"
-        color={hashToHslColor(requestedBy)}
-        fallback={initialOf(label)}
-        kind={hasAgentPath ? 'agent' : undefined}
-      />
+      {hasAgentPath && (agentId || agentPath) ? (
+        <PlacedAgentFace {...face} agentId={agentId} agentPath={agentPath} />
+      ) : (
+        <AskerFace {...face} />
+      )}
       <span
         data-slot="requesting-agent-name"
         title={label}

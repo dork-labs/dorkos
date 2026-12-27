@@ -11,7 +11,8 @@
  * the strictest level.
  */
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createTestDb } from '@dorkos/test-utils/db';
 import type { PermissionStop, RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { READ_ONLY_LEVEL, levelOfMode, resolveStopMode } from '@dorkos/shared/permission-semantics';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
@@ -22,10 +23,13 @@ import {
   type RulesChannel,
 } from '../../../services/core/hub-relay/rules-copy/home-rules.js';
 import { RemoteRunRules } from '../../../services/core/hub-relay/rules-copy/remote-run-rules.js';
+import { ranUnder } from '../../../services/core/turn-power/__tests__/teammate-turn.fixture.js';
+import { setChatTurnRecordDb } from '../../../services/core/turn-power/chat-row/chat-turn-record.js';
 import { buildTurnRules } from '../../../services/core/turn-power/turn-rules/builder.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
 import {
   agentRuntimeOf,
+  boundAtHome,
   homeLevelOf,
   remoteRunInputsOf,
   type HomeLevelSources,
@@ -163,7 +167,7 @@ function signer(levels: HomeLevelSources) {
   let version = 0;
   let home: HomeRules | null = null;
   const kept = new RemoteRunRules({
-    build: (input) => buildTurnRules(input),
+    build: (input) => buildTurnRules({ ...input, chatIds: [input.sessionId] }),
     rules: () => home!,
     channel: () => channel,
     levelOf: (_runId, inputs) => homeLevelOf(levels, inputs),
@@ -244,5 +248,23 @@ describe('the agent’s own runtime for a remote run', () => {
     expect(agentRuntimeOf(binding('claude-code'), configured)(CHAT, AGENT)).toBe('claude-code');
     expect(agentRuntimeOf(binding(null), configured)(CHAT, AGENT)).toBe('codex');
     expect(agentRuntimeOf(binding(null), () => undefined)(CHAT, AGENT)).toBeNull();
+  });
+});
+
+describe('a turn that carries its chat on, sent to another computer', () => {
+  afterEach(() => setChatTurnRecordDb(undefined));
+
+  it('takes the chat’s bound as this home reads it, and never sends the flag', async () => {
+    // Purpose: fails if a computer on an older version would refuse the start for a field it
+    // does not know, or if the chat's latest hold is left behind.
+    const base = { sessionId: 'remote-carry-on', content: 'Go on.' } as TurnStartRequest;
+    setChatTurnRecordDb(createTestDb());
+    await ranUnder('remote-carry-on', 'runtime-default');
+    expect(boundAtHome({ ...base, continues: true })).toEqual({
+      ...base,
+      permissionCeiling: 'runtime-default',
+      continuationHold: true,
+    });
+    expect(boundAtHome(base)).toEqual(base);
   });
 });

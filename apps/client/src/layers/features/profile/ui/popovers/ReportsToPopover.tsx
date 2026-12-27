@@ -66,6 +66,7 @@ function OptionRow({
         color={face.color}
         emoji={face.emoji}
         imageUrl={face.imageUrl}
+        nickname={face.nickname}
         fallback={face.fallback}
         origin={face.origin}
         badge={null}

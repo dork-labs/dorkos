@@ -82,12 +82,7 @@ import {
   ClaimUnclaimedChatRequestSchema,
   ClaimUnclaimedChatResponseSchema,
 } from '@dorkos/shared/relay-schemas';
-import {
-  HarnessAdoptBodySchema,
-  HarnessAdoptResponseSchema,
-  HarnessSyncBodySchema,
-  HarnessSyncResponseSchema,
-} from '@dorkos/shared/harness-schemas';
+import {} from '@dorkos/shared/harness-schemas';
 import { AgentManifestSchema, UpdateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
 import {
   AddRoomMemberRequestSchema,
@@ -358,14 +353,6 @@ const DevLinkStatusSchema = z.object({
     .describe('The installed copy set aside for the link, or null.'),
   linkedAt: z.string(),
   lastReloadAt: z.string().optional(),
-});
-
-/**
- * Simplified documentation mirror of {@link import('../marketplace/flows/update.js').UpdateResult}.
- * Keep in sync with `apps/server/src/services/marketplace/flows/update.ts`.
- */
-const LocalUpdateResultSchema = z.object({
-  checks: z.array(UpdateCheckResultSchema),
 });
 
 /** The 404 `not_found` problem when an update names packages or installations not in view. */
@@ -1266,7 +1253,7 @@ registry.registerPath({
   tags: ['Relay'],
   summary: 'Send a relay message',
   description:
-    "Publish a message. The server sets its sender. The person's own turn (no agent identity, and the person's browser session wherever one can exist) sends from the `from` it names. An agent whose token verified sends from its own registered address, or `relay.external.http` when the registry does not know it. Any other caller sends from `relay.external.http`. A caller other than the person naming a `relay.human.*` sender is refused with `person_required`, except a verified agent, which is sent from its own address; an app window without a session is asked for the password instead (`person_session_required`). A verified agent sending to a chat's own address (`relay.agent.<runtime>.<sessionId>`) meets the same place rule as `POST /api/sessions/{sessionId}/messages`: its own chat, or a chat about a folder no agent owns, is delivered, and another agent's chat is refused with `DESK_NOT_OWN`. A message from anyone but the person to an id no chat holds starts a new chat where `POST /api/sessions/{sessionId}/messages` would start one that names no folder: a verified agent that Mesh lists gets a chat in its own home, run as that agent, and a place that route refuses is refused with its answer (`protected_folder`, `desk_not_own`). Reserved server senders, destinations, and reply addresses are refused.\n\nWith login off, no app credential is required. The Host allowlist permits loopback addresses, configured trusted hosts, and the live tunnel unless `DORKOS_ALLOW_INSECURE_BIND` disables it. With login on, a session cookie or per-user bearer API key is required and the Host guard is off; an API key is not the person. CORS browser-origin policy still applies and permits requests without Origin; it does not authenticate the sender.\n\nThe person's message may supply `payload.cwd`, `payload.forAgent` (agent home path), and `payload.__bindingPermissions.permissionMode`. Existing folder and agent checks apply. The nested mode defaults to `default`; top-level `payload.permissionMode` does not set it. Supported approval modes depend on the receiving runtime. Any other caller's message has those fields, `payload.responseContext`, `payload.senderName` and `payload.channelName` removed, runs no looser than the receiving runtime's default, and carries the marks its agent's running turns hold; a message from `relay.external.http` is always marked as an outsider's. MCP send tools instead publish a server-resolved sender under separate MCP authentication and tool permissions. Account selection follows separate host policy for new conversations and grants no sender authority.",
+    "Publish a message. The server sets its sender. The person's own turn (no agent identity, and the person's browser session wherever one can exist) sends from the `from` it names. An agent whose token verified sends from its own registered address, or `relay.external.http` when the registry does not know it. Any other caller sends from `relay.external.http`. A caller other than the person naming a `relay.human.*` sender is refused with `person_required`, except a verified agent, which is sent from its own address; an app window without a session is asked for the password instead (`person_session_required`). A verified agent sending to a chat's own address (`relay.agent.<runtime>.<sessionId>`) meets the same place rule as `POST /api/sessions/{sessionId}/messages`: its own chat, or a chat about a folder no agent owns, is delivered, and another agent's chat is refused with `DESK_NOT_OWN`. A message from anyone but the person to an id no chat holds starts a new chat where `POST /api/sessions/{sessionId}/messages` would start one that names no folder: a verified agent that Mesh lists gets a chat in its own home, run as that agent, and a place that route refuses is refused with its answer (`protected_folder`, `desk_not_own`). Reserved server senders, destinations, and reply addresses are refused. Only the person and a verified agent may name a chat outside DorkOS (`relay.human.*`, except the app's own `relay.human.console`) as `replyTo`; any other caller, an API key at any level included, is refused with `person_only`.\n\nWith login off, no app credential is required. The Host allowlist permits loopback addresses, configured trusted hosts, and the live tunnel unless `DORKOS_ALLOW_INSECURE_BIND` disables it. With login on, a session cookie or per-user bearer API key is required and the Host guard is off; an API key is not the person. CORS browser-origin policy still applies and permits requests without Origin; it does not authenticate the sender.\n\nThe person's message may supply `payload.cwd`, `payload.forAgent` (agent home path), and `payload.__bindingPermissions.permissionMode`. Existing folder and agent checks apply. The nested mode defaults to `default`; top-level `payload.permissionMode` does not set it. Supported approval modes depend on the receiving runtime. Any other caller's message has those fields, `payload.responseContext`, `payload.senderName` and `payload.channelName` removed, runs no looser than the receiving runtime's default, and carries the marks its agent's running turns hold; a message from `relay.external.http` is always marked as an outsider's. MCP send tools instead publish a server-resolved sender under separate MCP authentication and tool permissions. Account selection follows separate host policy for new conversations and grants no sender authority.",
   request: {
     body: {
       content: { 'application/json': { schema: RelaySendMessageRequestSchema } },
@@ -1290,7 +1277,7 @@ registry.registerPath({
       },
     },
     403: problemResponse(
-      "`reserved_sender`, `reserved_subject` (a destination or reply address DorkOS keeps), `room_conversation` (post in the room instead), `person_only` (a person's address, sent by someone other than the person), `desk_not_own` (a chat a verified agent may not send into, or a place it may not start one), `protected_folder` (a new chat whose folder holds private files) or `not_from_network`."
+      "`reserved_sender`, `reserved_subject` (a destination or reply address DorkOS keeps), `room_conversation` (post in the room instead), `person_only` (a person's address, sent by someone other than the person, or a `replyTo` outside DorkOS from a caller that is neither the person nor a verified agent), `desk_not_own` (a chat a verified agent may not send into, or a place it may not start one), `protected_folder` (a new chat whose folder holds private files) or `not_from_network`."
     ),
     503: problemResponse(
       '`temporarily_unavailable`: delivery status storage is unavailable before acceptance, or the answer is unavailable after it. After acceptance the problem carries `messageId` and `statusUrl`; a retained locator does not permit replay.'
@@ -1546,38 +1533,6 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'post',
-  path: '/api/marketplace/packages/{name}/update-checks',
-  operationId: 'marketplace.create_update_check',
-  tags: ['Marketplace'],
-  summary: 'Check one package for an update',
-  description:
-    'Advisory only: nothing is reinstalled. Updates are applied through `POST /api/marketplace/updates`, ' +
-    'which shows what each new version runs first. A body with `apply` is refused (400).',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z.object({ projectPath: z.string().optional() }).strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The check for the installation the name means in this scope',
-      content: { 'application/json': { schema: LocalUpdateResultSchema } },
-    },
-    400: problemResponse('`invalid_request`: validation error'),
-    404: problemResponse('`not_found`: package not installed'),
-    502: problemResponse(
-      "`upstream_unavailable`: the package's git remote could not be reached, or its fetch failed"
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
   path: '/api/marketplace/updates',
   tags: ['Marketplace'],
   summary: 'Update exactly the installations a person was shown',
@@ -1679,67 +1634,6 @@ const DevLinkScopeBody = {
 
 registry.registerPath({
   method: 'post',
-  path: '/api/marketplace/dev-links/previews',
-  operationId: 'marketplace.create_dev_link_preview',
-  tags: ['Marketplace'],
-  summary: 'Preview running a package from a folder',
-  description:
-    'Read-only. Names the package, the slot the link would take, an installed copy it would ' +
-    'set aside, what the folder runs on its own, and the extensions it carries. A folder that ' +
-    'cannot be linked answers with the reason.',
-  request: {
-    body: {
-      content: {
-        'application/json': {
-          schema: z
-            .object({
-              path: z.string().min(1).max(1024),
-              ...DevLinkScopeBody,
-              replaceInstalled: z
-                .boolean()
-                .optional()
-                .describe('Describe the link as setting an installed copy aside.'),
-            })
-            .strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'What linking would do',
-      content: {
-        'application/json': {
-          schema: z.object({
-            name: z.string(),
-            type: z.enum(['plugin', 'skill-pack']),
-            version: z.string().optional(),
-            path: z.string(),
-            scope: z.enum(['global', 'project']),
-            slot: z.string(),
-            replaces: z.object({ version: z.string() }).nullable(),
-            effects: DisclosedEffectsSchema.nullable(),
-            extensions: z.array(z.string()),
-            change: z
-              .string()
-              .describe(
-                'The approval text for this folder as it reads now. Send it back as ' +
-                  '`expectedChange` when linking, so a folder that changed meanwhile is refused.'
-              ),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: not linkable; `detail` says why'),
-    403: problemResponse(
-      '`forbidden` (`detail` says why) or `outside_boundary`: outside the folders DorkOS may use'
-    ),
-    409: problemResponse('`conflict`: the slot or the name is taken; `detail` says which'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
   path: '/api/marketplace/dev-links',
   tags: ['Marketplace'],
   summary: 'Run a package from a folder',
@@ -1798,41 +1692,8 @@ registry.registerPath({
 
 // --- Cloud (device-link) ---
 
-/** The owner bar's 403 on a DorkOS account write (`routes/cloud-owner-bar.ts`, DOR-2652). */
-const CLOUD_OWNER_ONLY = {
-  403: problemResponse(
-    'Only the owner of this DorkOS may do this: never an agent (`person_only`), and with ' +
-      'login on never an API key or another signed-in account (`owner_only`).'
-  ),
-};
-
-/** A hub's account link belongs to DorkOS Cloud, so it is never linked or unlinked here. */
-const HUB_LINKED_BY_CLOUD_409 = {
-  409: problemResponse('This DorkOS is a hub, linked by DorkOS Cloud (`hub_linked_by_cloud`)'),
-};
-
-// `POST /api/cloud/link-flows` and `GET /api/cloud/account-link` are `cloud.start_link_flow` and
-// `cloud.get_account_link`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/cloud/account-link',
-  operationId: 'cloud.unlink_account',
-  tags: ['Cloud'],
-  summary: 'Unlink this instance (best-effort cloud revoke, then clear local state)',
-  responses: {
-    200: {
-      description: 'Unlinked',
-      content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } },
-    },
-    ...CLOUD_OWNER_ONLY,
-    ...HUB_LINKED_BY_CLOUD_409,
-    500: problemResponse('Unlinking failed on this computer (`internal_error`)'),
-  },
-});
-
-// `GET /api/cloud/status`, `DELETE /api/cloud/link-flows/current` and
-// `POST /api/cloud/account-link/checks` are capabilities the mount describes (DOR-4978).
+// Starting and cancelling a link, reading, checking and removing the account link, and the account's
+// status are capabilities the mount describes (DOR-4978).
 
 // The billing page, export and deletion writes are account doors the mount describes
 // (`services/core/cloud/cloud-account-capabilities.ts`, DOR-4978).
@@ -1935,6 +1796,7 @@ registry.registerPath({
   summary: 'Store a provider vendor key and register the provider live',
   description:
     'Stores the key in the encrypted credential store and reloads the provider — no restart. ' +
+    'Spaces and line breaks around the key are removed. ' +
     'The secret is never echoed; the response is the fresh provider status.',
   request: {
     params: z.object({ provider: z.string() }),
@@ -1947,7 +1809,9 @@ registry.registerPath({
       description: 'The provider status after the reload',
       content: { 'application/json': { schema: ConnectorProviderStatusSchema } },
     },
-    400: problemResponse('Unknown provider or empty secret'),
+    400: problemResponse(
+      'Unknown provider, or a secret that is empty or has a control character inside it'
+    ),
   },
 });
 
@@ -3564,112 +3428,7 @@ registry.registerPath({
 
 // --- Harness Sync status (spec `harness-sync-status` §2.1) ---
 
-// `GET /api/harness/status` is `harness.status`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/harness/syncs',
-  operationId: 'harness.create_sync',
-  tags: ['Harness'],
-  summary: 'Share this project’s agent files with every agent tool it has turned on',
-  description:
-    'Writes what is missing and rewrites what is out of date, then answers with the status ' +
-    'recomputed after the write — so the caller renders the tree this call left, not the one it ' +
-    'found. ' +
-    '**It also removes files.** Links whose skill is gone, a generated hooks file nothing ' +
-    'projects hooks to any more, the command wrappers of a package that is no longer installed: ' +
-    'each is removed only when DorkOS can prove it wrote it, and every path it takes comes back ' +
-    'in `swept` — with the sentence saying why it went in `removals`. The exact same list is ' +
-    'readable BEFORE the call, as `sweepPreview` and `removals` on ' +
-    '`GET /api/harness/status`, and the two are equal rather than one being a sample of the ' +
-    'other. One path in the list is not a deletion: `.claude/settings.local.json` keeps every ' +
-    'key you own and loses only the hook entries DorkOS added, and its reason says so. ' +
-    '**A person, not an agent.** A caller naming itself an agent, or holding an approval token, ' +
-    'is refused: this writes into somebody’s project, so it is a decision a person makes. ' +
-    '**A package whose hooks nobody has allowed does not hold up the answer.** Its commands are ' +
-    'left out, an approval card goes up, and the package is named in `askedAbout`; the status ' +
-    'carries the same packages under `pendingApproval`. When somebody allows one, the projection ' +
-    'runs again on its own. ' +
-    '`projectPath` must be absolute, and inside the configured directory boundary or under ' +
-    '`{dorkHome}/agents`.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: HarnessSyncBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'What the sync did, and the status recomputed after it',
-      content: { 'application/json': { schema: HarnessSyncResponseSchema } },
-    },
-    400: problemResponse(
-      '`invalid_request`: `projectPath` was missing, blank or relative. `not_a_folder`: it named ' +
-        'something that is not a directory'
-    ),
-    403: problemResponse(
-      '`person_only`: the caller named itself an agent or held an approval token. ' +
-        '`outside_boundary`: `projectPath` resolves outside the boundary and `{dorkHome}/agents`'
-    ),
-    404: problemResponse('`not_found`: no directory there'),
-    409: problemResponse(
-      '`conflict`: this project has no `.agents/harness.manifest.json`, so ' +
-        'there is nothing to share yet. `dorkos harness sync --fix` in the folder sets it up'
-    ),
-    500: problemResponse('`internal_error`: the sync failed. The reason is logged, never echoed'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/harness/adopt',
-  tags: ['Harness'],
-  summary: 'Move one skill into `.agents/skills`, where every agent reads it',
-  description:
-    'Moves one skill, by name, out of the folder only some agent tools look in and into ' +
-    '`.agents/skills` — one `rename(2)`, plus the link Claude Code reads it through when this ' +
-    'project has Claude Code turned on. It answers with the status recomputed after the move, ' +
-    'inside the same lock the move ran in, so the caller renders the tree this call left. ' +
-    '**A refusal is a `200`.** A skill that is not there, one that is already canonical, one ' +
-    'whose settings only Claude Code understands, a target that already has something in it: ' +
-    'each comes back in `refusals` with one plain sentence saying what to do about it, because a ' +
-    'refusal is an answer rather than a failure. ' +
-    '**A person, not an agent.** A caller naming itself an agent, or holding an approval token, ' +
-    'is refused: this moves a file a person wrote. ' +
-    'With `claudeOnly: true` nothing moves — the skill is recorded in the manifest as belonging ' +
-    'to Claude Code, with the reason written out in words, and the other tools are told why they ' +
-    'do not get it. ' +
-    '`projectPath` must be absolute, and inside the configured directory boundary or under ' +
-    '`{dorkHome}/agents`.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: HarnessAdoptBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description:
-        'What the adopt did — or the one sentence saying why it did not — and the status ' +
-        'recomputed after it',
-      content: { 'application/json': { schema: HarnessAdoptResponseSchema } },
-    },
-    400: problemResponse(
-      '`invalid_request`: `projectPath` was missing, blank or relative, or `name` was missing. ' +
-        '`not_a_folder`: `projectPath` named something that is not a directory'
-    ),
-    403: problemResponse(
-      '`person_only`: the caller named itself an agent or held an approval token. ' +
-        '`outside_boundary`: `projectPath` resolves outside the directory boundary and outside ' +
-        '`{dorkHome}/agents`'
-    ),
-    404: problemResponse('`not_found`: no directory there'),
-    409: problemResponse(
-      '`conflict`: this project has no `.agents/harness.manifest.json`, so ' +
-        'there is nothing to move a skill within. `dorkos harness sync --fix` in the folder sets ' +
-        'it up'
-    ),
-    500: problemResponse('`internal_error`: the adopt failed. The reason is logged, never echoed'),
-  },
-});
+// `/api/harness` is the `harness` domain, described by the mount (DOR-4978).
 
 // --- Notifications (spec `notification-system`) ---
 

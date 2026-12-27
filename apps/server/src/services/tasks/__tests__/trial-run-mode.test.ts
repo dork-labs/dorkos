@@ -12,6 +12,8 @@ import { TaskStore } from '../task-store.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
 import { onRuntime, type RuntimeDouble } from './support/runtime-task-turns.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
 // refuses every path and turn code knows no Claude transcript.

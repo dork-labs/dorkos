@@ -359,12 +359,14 @@ describe('isSafeGitUrl — the exported predicate', () => {
       'git://example.com/repo.git',
       'ssh://git@example.com/repo.git',
       'git@github.com:dork-labs/marketplace.git',
+      'ssh://git@[::1]/x',
+      'https://user:pa%2Fss@host.example/owner/name',
     ]) {
       expect(isSafeGitUrl(url), url).toBe(true);
     }
   });
 
-  it('refuses command-running transports, unknown schemes, and option-shaped values', () => {
+  it('refuses command-running transports, unknown schemes, and malformed addresses', () => {
     for (const url of [
       "ext::sh -c 'id > /tmp/pwned'",
       'fd::0/foo',
@@ -373,6 +375,12 @@ describe('isSafeGitUrl — the exported predicate', () => {
       'github.com/dork-labs/marketplace',
       '--upload-pack=touch /tmp/pwned',
       '-oProxyCommand=touch /tmp/pwned',
+      'https://host.example?x/owner/name',
+      'https://host.example#x/owner/name',
+      'https://host.example\\x/owner/name',
+      'https://host.example/owner/na me',
+      'ssh://host.example%2Fx@github.com/owner/name',
+      'ssh://[host.example]x@github.com/owner/name',
       '',
     ]) {
       expect(isSafeGitUrl(url), url).toBe(false);

@@ -16,6 +16,8 @@ import { resetMessageDispatcher } from '../../message-dispatcher.js';
 import type { DispatchSessionMessageOpts } from '../../launch/launch-session.js';
 import { disposeProjector } from '../../session-state-projector.js';
 import { createComputerTurnPort } from '../computer-turn-port.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 let db: Db;
 let launched: DispatchSessionMessageOpts[];
@@ -88,3 +90,21 @@ it.each(CASES)(
     expect(runCarriesOutsiderMark(record.store, runId)).toBe(mark);
   }
 );
+
+it('hands on that DorkOS started the turn to carry its chat on', async () => {
+  // Purpose: fails if the flag is lost on the way, so the chat's bound is not read again.
+  const sessionId = crypto.randomUUID();
+  chats.push(sessionId);
+  const record = getRunRecord()!;
+  record.port.start({
+    sessionId,
+    cwd: '/demo/agents/dsend',
+    origin: { kind: 'account-resume' },
+    tier: 'owner',
+    content: 'Go on',
+    continues: true,
+  } as StartTurnInput);
+  await record.worker.runOnce();
+  await vi.waitFor(() => expect(launched.length).toBeGreaterThan(0));
+  expect(launched[0]!.continues).toBe(true);
+});

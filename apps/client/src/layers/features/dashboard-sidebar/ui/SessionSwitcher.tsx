@@ -123,7 +123,7 @@ export function SessionSwitcher({
       >
         <ResponsiveDialogHeader className="px-4 pt-4 pb-2 text-left">
           <ResponsiveDialogTitle className="flex items-center gap-2 text-sm font-semibold">
-            <AgentAvatar color={agentVisual.color} emoji={agentVisual.emoji} size="xs" />
+            <AgentAvatar {...agentVisual} size="xs" />
             Chats with {agentName}
           </ResponsiveDialogTitle>
         </ResponsiveDialogHeader>

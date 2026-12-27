@@ -41,7 +41,6 @@ const M3_GROUPS = [
   'unclaimed-chats',
 ];
 const GROUPS = [
-  'tunnel',
   'lan-access',
   'cloud',
   'cloud-communities',
@@ -65,7 +64,6 @@ const EXCEPTIONS: Record<string, string> = {
     'Runs once under its existing owner bar without changing any lasting credits choice.',
   'tasks PATCH /runs/:id': 'Stops a run.',
   'permissions DELETE /permissions/trusted-sources/:entryId': 'Removes trust.',
-  'cloud DELETE /account-link': 'Removes the account link.',
   'session-relay-passkeys POST /registrations':
     'Consumes the one-use enrol statement from confirmed /options.',
   'session-relay-passkeys DELETE /': 'Existing password check removes a damaged passkey file.',
@@ -83,9 +81,6 @@ const EXCEPTIONS: Record<string, string> = {
   'marketplace/package-actions POST /packages/:name/previews':
     'Shows what an install would do; installs nothing.',
   'marketplace/package-actions POST /packages/:name/uninstall': 'Removes a package.',
-  'marketplace/package-actions POST /packages/:name/update-checks':
-    'Checks for a newer version; applying one is held in updates.ts.',
-  'marketplace/dev-links POST /dev-links/previews': 'Shows what a link would run; links nothing.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
   'runtimes POST /codex/provision':
@@ -166,7 +161,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'capability-confirm-first.ts':
     'Holds a confirm-first capability call through its declared bar, runAccountWrite or runFrontDoorWrite; every such capability is checked below.',
   // Shared bars and helpers: their callers are classified here one by one.
-  'agent-instructions.ts': 'Reads an agent’s instructions; no write route.',
   'extension-write-binding.ts': 'Shared extension write bar; its callers are classified here.',
   'extensions-person-bar.ts': 'Shared extension person bar; its callers are classified here.',
   'remote-community-http.ts': 'Shared space request helper; no write route.',
@@ -178,7 +172,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
     'Reads and validates an existing draft source; no mounted write route.',
   'session-workspace-caller.ts': 'Shared workspace check for a chat turn; no write route.',
   'marketplace/context.ts': 'Shared marketplace bars; its routes are classified here.',
-  'harness.ts': 'Copies already-installed files into a project and moves a skill file (N).',
   // Writes that only narrow, answer once, or touch the person's own records (N).
   'canvas-doc-work-review.ts': 'Replays or clears one batch of a page’s events (N).',
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',

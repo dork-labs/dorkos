@@ -75,7 +75,7 @@ export function launchShellRoots(
  * @internal Exported for testing.
  */
 export async function heldLaunchShellRoots(
-  session: Parameters<typeof heldShellFolders>[0]['session'] & { sdkSessionId?: string },
+  session: Parameters<typeof heldShellFolders>[0]['session'],
   launch: ShellGuardLaunch,
   held?: FolderHold
 ): Promise<ShellGuardRoots> {

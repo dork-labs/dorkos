@@ -2,8 +2,9 @@
  * The marketplace's bookkeeping doors on `/api/marketplace/*` as capabilities
  * the mount serves (DOR-4978, ADR 261123-170830): clearing and pruning the
  * package cache, raising a held-back package's card again, checking the
- * files of a package an older DorkOS installed, checking a source now, and reading
- * one package. The same paths, bodies, statuses and refusals the hand routes had.
+ * files of a package an older DorkOS installed, checking a source now, reading one
+ * package, and the two checks in `marketplace-check-capabilities.ts`. The same paths,
+ * bodies, statuses and refusals the hand routes had.
  *
  * The writes that change where code comes from or what runs are the person's
  * alone and have their own files (`marketplace-source-write-capabilities.ts`,
@@ -54,6 +55,7 @@ import {
   marketplaceAddSourceCapability,
   marketplaceRemoveSourceCapability,
 } from './marketplace-source-write-capabilities.js';
+import { MARKETPLACE_CHECK_CAPABILITIES } from './marketplace-check-capabilities.js';
 
 /** One cached package a prune removed. */
 const PrunedCachedPackageSchema = z.object({
@@ -320,5 +322,6 @@ export const marketplaceDoorsDomain: CapabilityDomain = {
     marketplaceKeepFilesCapability,
     marketplaceDeleteDevLinkCapability,
     marketplaceReadPackageCapability,
+    ...MARKETPLACE_CHECK_CAPABILITIES,
   ],
 };

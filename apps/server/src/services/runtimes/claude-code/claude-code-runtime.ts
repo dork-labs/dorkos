@@ -241,7 +241,8 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   private modelSettings: SessionSettingsPort | undefined;
   private readonly accountsAccess = new AccountsAccessContext({ shellReads: true });
   private mcpAuthEvidence: McpAuthEvidencePort | undefined;
-  private pluginReloadActivity: PluginReloadActivityPort | undefined;
+  /** Set by {@link setPluginReloadActivity}; the computer entry reads whether it was. */
+  pluginReloadActivity: PluginReloadActivityPort | undefined;
   private bindingRouter: RelayFacts['sessions'] | undefined;
   private bindingStore: RelayFacts['bindings'] | undefined;
   private adapterManager: RelayFacts['adapters'] | undefined;
@@ -525,11 +526,8 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   /**
    * @inheritdoc
    *
-   * The same three places {@link interruptQuery} looks for something to stop:
-   * a dispatched turn's query, a persistent session's first turn still booting,
-   * and a turn the agent started itself. A Relay delivery calls `sendMessage`
-   * directly and arms the first, so it is seen here though the server never
-   * dispatched it.
+   * The same three places {@link interruptQuery} looks: a dispatched turn's query (a Relay
+   * delivery's too), a first turn still booting, and a turn the agent started itself.
    */
   isTurnOpen(sessionId: string): boolean {
     return sessionTurnIsOpen(this.ending, sessionId);
@@ -692,7 +690,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
       const persistent = this.persistent.shouldDispatch(sessionId);
       // The resume path keeps no process between turns, so a turn there can
       // never end background work by restarting one (DOR-2065).
-      if (!persistent) opts?.dispatchHold?.proceed();
+      if (!persistent) await opts?.dispatchHold?.proceed();
       const stream = persistent
         ? this.persistent.dispatch({
             sessionId,
@@ -1463,9 +1461,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   }
 
   /** @inheritdoc */
-  getSessionWarmth(sessionId: string): SessionWarmth {
-    return this.pumps.warmth(sessionId);
-  }
+  getSessionWarmth = (sessionId: string): SessionWarmth => this.pumps.warmth(sessionId);
 
   /**
    * Stop every session running on DorkOS credits: interrupt a turn in flight
@@ -1474,17 +1470,12 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    * (ADR 261001-000811). The sessions themselves stay; their next turn is
    * refused until credits can be had again.
    */
-  async stopCreditsSessions(): Promise<void> {
-    await stopCreditsSessions(this.ending);
-  }
+  stopCreditsSessions = (): Promise<void> => stopCreditsSessions(this.ending);
 
   /**
    * @inheritdoc
    *
-   * Asks the session store, which holds every session this process has run,
-   * and skips the cold ones with nothing running. Each live one is ended, all
-   * at once, as an unlink ends a credits session: its turn interrupted, its
-   * process evicted (`end-sessions.ts`).
+   * Each live one is ended, all at once: its turn interrupted, its process evicted (`end-sessions.ts`).
    */
   async endSessionsWhere(...args: Parameters<AgentRuntime['endSessionsWhere']>) {
     return endSessionsWhere(this.ending, ...args);
@@ -1627,11 +1618,9 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    * registry entry serves the live turn.
    */
   async getSessionSnapshot(ctx: SessionOpts, sessionId: string): Promise<SessionSnapshot> {
-    const projectDir = ctx.cwd ?? this.cwd;
     const historyId = this.getInternalSessionId(sessionId) ?? sessionId;
-    const projector =
-      this.resolveLiveProjector(sessionId) ?? getOrCreateProjector(sessionId, projectDir);
-    return projector.buildSnapshot(() => this.getMessageHistory(projectDir, historyId));
+    const projector = this.streamProjector(ctx, sessionId);
+    return projector.buildSnapshot(() => this.getMessageHistory(ctx.cwd ?? this.cwd, historyId));
   }
 
   /**
@@ -1685,9 +1674,8 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    * @param sessionId - Target session ID, canonical or retired.
    */
   private streamProjector(ctx: SessionOpts, sessionId: string): SessionStateProjector {
-    return (
-      this.resolveLiveProjector(sessionId) ?? getOrCreateProjector(sessionId, ctx.cwd ?? this.cwd)
-    );
+    const cwd = ctx.cwd ?? this.cwd;
+    return this.resolveLiveProjector(sessionId) ?? getOrCreateProjector(sessionId, cwd);
   }
 
   /**
@@ -1722,6 +1710,11 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   /** @inheritdoc */
   getSessionCwd(sessionId: string): string | undefined {
     return this.sessionStore.findSession(sessionId)?.cwd;
+  }
+
+  /** @inheritdoc */
+  launchFolders(sessionId: string, opts?: MessageOpts) {
+    return this.sessionStore.launchFolders(sessionId, opts?.cwd, this.cwd);
   }
 
   /**

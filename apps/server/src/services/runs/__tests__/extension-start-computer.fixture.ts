@@ -9,6 +9,8 @@ import { launchBindingSourceArgs } from '../../session/launch/resolve-chat-place
 import { SpaceComputerStore } from '../../space-computers/index.js';
 import { ExtensionStartIntents } from '../extension-start/intents.js';
 import type { RunRecord } from '../index.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 /** Use the home's real computer record, with a separate database for execution. */
 export function extensionHome(db: Db, desk: Db, record: RunRecord) {

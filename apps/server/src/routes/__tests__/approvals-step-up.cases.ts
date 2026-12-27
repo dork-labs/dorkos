@@ -10,7 +10,8 @@ import { markIngress, type IngressKind } from '../../services/core/remote/ingres
 import { resetRemotePasswordFailuresForTests } from '../../services/core/auth/step-up/remote-password-failures.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { createApprovalsRoutes, type ApprovalsRouterOptions } from '../approvals.js';
+import type { ApprovalsRouterOptions } from '../approvals.js';
+import { approvalGroups } from './approval-groups.js';
 import { createStepUpRoutes } from '../step-up.js';
 import { setTestOwner } from './test-owner.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
@@ -55,18 +56,15 @@ export function registerApprovalStepUpCases(): void {
       return target.mount(
         honoGroupListener(
           [
-            {
-              path: '/api/approvals',
-              routes: createApprovalsRoutes(approvals, {
-                isLoginEnabled: () => true,
-                permissions,
-                activity: {
-                  emit: async (event: Record<string, unknown>) => {
-                    events.push(event);
-                  },
-                } as never,
-              }),
-            },
+            ...approvalGroups(approvals, {
+              isLoginEnabled: () => true,
+              permissions,
+              activity: {
+                emit: async (event: Record<string, unknown>) => {
+                  events.push(event);
+                },
+              } as never,
+            }),
             {
               path: '/api/step-up',
               routes: createStepUpRoutes({

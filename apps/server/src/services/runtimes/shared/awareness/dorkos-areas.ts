@@ -71,6 +71,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // its tasks) ride here with no words of their own (DOR-4978).
     covers: [
       'chat.',
+      // Sending to an agent directly (DOR-5319): `runs.*` below reads and stops its run.
+      'agent.send',
       'session_start',
       'runtime-control.',
       'session.compact',
@@ -268,8 +270,15 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'create_agent',
       'get_agent',
       // Also a person's move of an old persona into SOUL.md (`agent.migrate_persona`,
-      // person-only, DOR-4978), and the agent a folder belongs to (`agent.current`).
-      'agent.',
+      // person-only, DOR-4978), the agent a folder belongs to (`agent.current`), and who may
+      // send to an agent. Each id by name: `agent.send` itself is a Chats act.
+      'agent.pause',
+      'agent.resume',
+      'agent.list_paused',
+      'agent.current',
+      'agent.migrate_persona',
+      'agent.get_send_policy',
+      'agent.set_send_policy',
       'operator.update_agent',
       'operator.sidebar_',
       // The agent templates a person added ride here with no words of their own (DOR-4978).
@@ -328,7 +337,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'files.',
       // The docs in a folder (the Docs experiment's index and lookup, DOR-4978) ride here too.
       'documents.',
-      // A project's agent-file sharing (`harness.status`, DOR-4978) rides here too.
+      // A project's agent-file sharing (`harness.status`, DOR-4978) rides here too; its two
+      // writes are a person's only.
       'harness.',
       // The installed Shapes and forking one (DOR-4978) ride here too, with no words of their own.
       'shapes.',
@@ -365,6 +375,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     can: 'change settings, see permissions, ask for more.',
     covers: [
       'approvals.withdraw',
+      // The approvals waiting on a person (DOR-4978) ride here with no words of their own.
+      'approvals.list_pending',
       // The full list behind a waiting card (DOR-4978) rides here too, with no words of its own:
       // no MCP tool.
       'approvals.get_full_detail',
@@ -375,7 +387,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // One agent's permissions and level (`permissions.view_agent*`, DOR-4978), any agent's,
       // and the permission history, a page at a time (`permissions.view_history`, DOR-4982).
       'permissions.',
+      // Also a person's own views of what agents are told (`instructions.view_*`, DOR-4978).
       'instructions.',
+      // The owner's sign-in checks (DOR-4978): the owner only, so no agent can call it.
+      'owner-factors.',
       'capabilities.list',
       'operator.feedback_draft',
       // This install's own feedback reports (DOR-4978) ride beside the draft with no words of their own.

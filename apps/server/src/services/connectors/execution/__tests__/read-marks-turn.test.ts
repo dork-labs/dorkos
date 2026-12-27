@@ -16,6 +16,7 @@
  */
 import os from 'node:os';
 import path from 'node:path';
+import { wireTestMarks } from '../../../core/record-producer/__tests__/wire-test-marks.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   connectionOperationGrants,
@@ -98,6 +99,9 @@ const SCHEMA = {
   },
 };
 
+const SUCCEEDED = { attemptCount: 1, result: { status: 'success', data: {} } };
+
+wireTestMarks(AGENT.agentPath);
 let counter = 0;
 const fresh = () => `read-marks-${(counter += 1)}`;
 
@@ -132,18 +136,10 @@ describe('a connected-app read marks the turn it ran in, at Full', () => {
   const execute = vi.fn(async (request: { capabilityId: string }) => {
     if (request.capabilityId === 'connectors.execute_read') {
       if (readFails) throw new Error('the app answered with an error');
-      return {
-        logicalOperationId: 'op-read',
-        attemptCount: 1,
-        result: { status: 'success', data: {} },
-      };
+      return { logicalOperationId: 'op-read', ...SUCCEEDED };
     }
     sent();
-    return {
-      logicalOperationId: 'op-send',
-      attemptCount: 1,
-      result: { status: 'success', data: {} },
-    };
+    return { logicalOperationId: 'op-send', ...SUCCEEDED };
   });
 
   /** A revision and the agent's grant to it, on the mail account unless another is named. */

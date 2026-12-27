@@ -34,6 +34,44 @@ const pairs = [
     'apps/server/src/startup/runtimes/turn-rules-wiringx.ts',
   ],
   [
+    'apps/server/src/services/core/runtime-seam/space-turn-port.ts',
+    'apps/server/src/services/core/runtime-seam/space-turn-portx.ts',
+  ],
+  [
+    'apps/server/src/services/core/runtime-seam/computer-space-turns.ts',
+    'apps/server/src/services/core/runtime-seam/computer-space-turnsx.ts',
+  ],
+  [
+    'apps/server/src/services/core/runtime-seam/decorate-runtime.ts',
+    'apps/server/src/services/core/runtime-seam/decorate-runtimex.ts',
+  ],
+  [
+    'apps/server/src/startup/runtimes/space-turn-wiring.ts',
+    'apps/server/src/startup/runtimes/space-turn-wiringx.ts',
+  ],
+  ['packages/shared/src/account-projects.ts', 'packages/shared/src/account-projectsx.ts'],
+  [
+    'apps/server/src/services/runtimes/shared/policy/turn-chosen-mode.ts',
+    'apps/server/src/services/runtimes/shared/policyx/turn-chosen-mode.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/sessions/dispatch/per-turn-state.ts',
+    'apps/server/src/services/runtimes/claude-code/sessions/dispatch/per-turn-statex.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/__tests__/words-wait-for-start.test.ts',
+    'apps/server/src/services/runtimes/claude-code/__tests__/words-wait-for-startx.test.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/__tests__/words-after-start.test.ts',
+    'apps/server/src/services/runtimes/__tests__/words-after-startx.test.ts',
+  ],
+  [
+    'apps/server/src/services/session/__tests__/turn-start-gate.test.ts',
+    'apps/server/src/services/session/__tests__/turn-start-gatex.test.ts',
+  ],
+  ['packages/shared/src/dispatch-hold.ts', 'packages/shared/src/dispatch-holdx.ts'],
+  [
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch.ts',
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launchx.ts',
   ],
@@ -131,10 +169,6 @@ const pairs = [
     'apps/server/src/services/runtimes/claude-code/mcp-tools/helper-callsx.ts',
   ],
   [
-    'apps/server/src/services/runtimes/shared/permission-tool-filter.ts',
-    'apps/server/src/services/runtimes/shared/permission-tool-filterx.ts',
-  ],
-  [
     'apps/server/src/services/runtimes/shared/approval-verdict-block.ts',
     'apps/server/src/services/runtimes/shared/approval-verdict-blockx.ts',
   ],
@@ -194,6 +228,25 @@ const pairs = [
   ],
   ['packages/shared/src/cloud-origin.ts', 'packages/shared/src/cloud-originx.ts'],
   ['packages/shared/src/turn-rules.ts', 'packages/shared/src/turn-rulesx.ts'],
+  ['packages/shared/src/session-folders.ts', 'packages/shared/src/session-foldersx.ts'],
+  [
+    'apps/server/src/services/runtimes/codex/tool-turn/launch-folder.ts',
+    'apps/server/src/services/runtimes/codex/tool-turn/launch-folderx.ts',
+  ],
+  ['packages/shared/src/mark-source.ts', 'packages/shared/src/mark-sourcex.ts'],
+  ['packages/shared/src/send-policy-schemas.ts', 'packages/shared/src/send-policy-schemasx.ts'],
+  [
+    'apps/server/src/startup/runtimes/turn-tool-list.ts',
+    'apps/server/src/startup/runtimes/turn-tool-listx.ts',
+  ],
+  [
+    'apps/server/src/startup/records/live-run-read.ts',
+    'apps/server/src/startup/records/live-run-readx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/sessions/identity/sdk-session-rebind.ts',
+    'apps/server/src/services/runtimes/claude-code/sessions/identity/sdk-session-rebindx.ts',
+  ],
   ['apps/desktop/src/preload/index.ts', 'apps/desktopx/src/preload/index.ts'],
   ['apps/server/src/services/core/approvals/x.ts', 'apps/server/src/services/core/approvalsx/x.ts'],
   [
@@ -270,6 +323,26 @@ const pairs = [
     (p) => [`packages/${p}/x.ts`, `packages/${p}x/x.ts`]
   ),
   ['scripts/security-paths-check.mjs', 'scripts/other-security-paths-check.mjs'],
+  [
+    'apps/server/src/services/session/resolution/session-key-registry.ts',
+    'apps/server/src/services/session/resolution/session-key-registryx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/codex/tool-turn/outside-text-reads.ts',
+    'apps/server/src/services/runtimes/codex/tool-turn/outside-text-readsx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/codex/app-server/background-work.ts',
+    'apps/server/src/services/runtimes/codex/app-server/background-workx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/codex/transport/app-server-turn-failures.ts',
+    'apps/server/src/services/runtimes/codex/transport/app-server-turn-failuresx.ts',
+  ],
+  [
+    'apps/server/src/startup/records/runless-marks.ts',
+    'apps/server/src/startup/records/runless-marksx.ts',
+  ],
   // The whole turn-port folder is listed too, so the miss sits beside the folder, not in it.
   [
     'apps/server/src/services/session/turn-port/live-runs.ts',

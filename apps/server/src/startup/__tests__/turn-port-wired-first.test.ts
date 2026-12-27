@@ -62,7 +62,7 @@ describe('start-up wires the turn port before its callers can run', () => {
 
   it('hands the relay its stop and answer before the server listens, and dials after', () => {
     const views = read('startup/space-views.ts');
-    expect(views).toMatch(/stopTurn: \(sessionId, runtime\) => stopChatTurn\(/u);
+    expect(views).toMatch(/stopTurn: \(sessionId, runtime\) =>\s*stopChatTurn\(/u);
     expect(views).toContain('answerTurn: answerChatTurn');
     expect(bodyOf('startup/steps/core-routes.ts', 'mountCoreRoutes')).toContain(
       'wireSessionRelayStep('

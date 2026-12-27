@@ -6,6 +6,14 @@
  */
 import { getPermissionArea, type PermissionAreaId } from '@dorkos/shared/permissions';
 import type { BlockedRequestLimit } from '../approvals/index.js';
+import type { TierDeniedReason } from './tier-enforcement.js';
+
+/** The refusal reason each rate limit maps to. */
+export const BLOCKED_LIMIT_REASON: Record<BlockedRequestLimit['limit'], TierDeniedReason> = {
+  pending: 'request_pending',
+  recently_denied: 'recently_denied',
+  hourly_limit: 'request_limit',
+};
 
 /**
  * What an agent that asked past Blocked is told when the rate limit stops it

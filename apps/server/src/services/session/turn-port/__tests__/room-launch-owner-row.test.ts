@@ -15,6 +15,8 @@ import { RunStore } from '../../../runs/run-store.js';
 import { ChatLinkStore, setChatLinkStore } from '../../fleet/chat-link-store.js';
 import { RequiredLaunchWriteError } from '../../launch/prepare-turn-launch.js';
 import { ownerRow, type RoomLaunchDeps } from '../room-launch.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const origin = { kind: 'room', externalAuthor: false } as const;
 const seat = {

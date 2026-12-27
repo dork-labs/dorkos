@@ -11,7 +11,7 @@ import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import type { PermissionsResponse } from '@dorkos/shared/permissions';
 import type { ServerConfig } from '@dorkos/shared/types';
@@ -37,7 +37,10 @@ const OVERVIEW: PermissionsResponse = {
   agentCount: 4,
 };
 
-function renderPicker(overview: PermissionsResponse) {
+function renderPicker(
+  overview: PermissionsResponse,
+  changesOnly?: ComponentProps<typeof PresetPicker>['changesOnly']
+) {
   const transport = createMockTransport({
     getPermissions: vi.fn().mockResolvedValue(overview),
     getConfig: vi.fn().mockResolvedValue({ ui: {} } as unknown as ServerConfig),
@@ -50,7 +53,9 @@ function renderPicker(overview: PermissionsResponse) {
       <TransportProvider transport={transport}>{children}</TransportProvider>
     </QueryClientProvider>
   );
-  render(<PresetPicker surface="control-center" />, { wrapper });
+  render(<PresetPicker surface="control-center" {...(changesOnly ? { changesOnly } : {})} />, {
+    wrapper,
+  });
   return transport;
 }
 
@@ -94,6 +99,40 @@ describe('PresetPicker', () => {
         surface: 'control-center',
       })
     );
+  });
+
+  it.each([
+    ['straight away', []],
+    [
+      'after the question about other agents',
+      [{ agentId: 'a1', agentName: 'auditor', area: 'rooms' as const, state: 'blocked' as const }],
+    ],
+  ])('hands the keyboard to the selected choice when Reset goes, %s', async (_when, exceptions) => {
+    const before = { ...OVERVIEW, preset: 'trusted' as const, changeCount: 2, exceptions };
+    const transport = renderPicker(before);
+    const reset = await screen.findByRole('button', { name: 'Reset to Trusted' });
+    vi.mocked(transport.getPermissions).mockResolvedValue({ ...before, changeCount: 0 });
+    reset.focus();
+    await userEvent.keyboard('{Enter}');
+    if (exceptions.length > 0) {
+      (await screen.findByRole('button', { name: 'Keep their settings' })).focus();
+      await userEvent.keyboard('{Enter}');
+    }
+    await waitFor(() => expect(reset).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Trusted' })).toHaveFocus());
+    expect(transport.setPermissionPreset).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers Show changes only where there is a list to narrow', async () => {
+    const onToggle = vi.fn();
+    renderPicker({ ...OVERVIEW, changeCount: 2 }, { on: false, onToggle });
+    await userEvent.click(await screen.findByRole('button', { name: 'Show changes' }));
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    renderPicker({ ...OVERVIEW, changeCount: 2 });
+    await screen.findByText('Balanced, 2 changes');
+    expect(screen.queryByRole('button', { name: 'Show changes' })).not.toBeInTheDocument();
   });
 
   it('chooses a preset that asks nothing more straight away', async () => {

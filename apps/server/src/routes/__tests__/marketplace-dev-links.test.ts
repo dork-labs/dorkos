@@ -5,7 +5,7 @@
  *
  * @vitest-environment node
  */
-import { mkdir, mkdtemp, readlink, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -92,19 +92,21 @@ beforeEach(async () => {
     refreshExtensions: () => undefined,
     boundary: () => base,
   });
+  const mountDeps = {
+    marketplaceDeps: { dorkHome: home, devLinks } as unknown as MarketplaceMcpDeps,
+  };
   const routes = createMarketplaceRoutes({
     dorkHome: home,
     capabilityRegistry: () => registry,
     onPluginsChanged: () => undefined,
     devLinks,
   } as unknown as MarketplaceRouteDeps);
-  const marketplaceDeps = { dorkHome: home, devLinks } as unknown as MarketplaceMcpDeps;
   target.mount(
     honoGroupListener(
       [
-        // The list and the unlink are served by the capability mount (DOR-4978).
-        capabilityGroup(marketplaceReadsDomain, { marketplaceDeps }),
-        capabilityGroup(marketplaceDoorsDomain, { marketplaceDeps }),
+        // The list, the preview and the unlink are served by the capability mount (DOR-4978).
+        capabilityGroup(marketplaceReadsDomain, mountDeps),
+        capabilityGroup(marketplaceDoorsDomain, mountDeps),
         { path: '/api/marketplace', routes },
       ],
       {
@@ -332,6 +334,43 @@ describe('POST /api/marketplace/dev-links/previews', () => {
       .send({ path: work, scope: 'global', replace: true });
     expect(res.status).toBe(400);
   });
+
+  it('refuses a linked path with its sentence and the real folder to retry with', async () => {
+    // Purpose: the terminal retries with `realPath`; the mount must still send it.
+    const alias = path.join(base, 'alias');
+    await symlink(work, alias);
+    const res = await request(server)
+      .post('/api/marketplace/dev-links/previews')
+      .send({ path: alias, scope: 'global' });
+    expect(res.status).toBe(400);
+    expect(res.body).toMatchObject({
+      code: 'invalid_request',
+      detail: 'That path is a link. Use the folder it points to.',
+      realPath: work,
+    });
+  });
+
+  it.each(['/api/marketplace/dev-links/previews', '/api/marketplace/dev-links'])(
+    'gives a path outside one answer on %s, whether or not a folder is there',
+    async (route) => {
+      // Purpose: both doors give the one refusal for a folder DorkOS may not use.
+      const outside = await realpath(await mkdtemp(path.join(tmpdir(), 'devlink-outside-')));
+      const alias = path.join(base, 'leads-out');
+      await symlink(outside, alias);
+      const answerFor = async (folder: string) => {
+        const res = await request(server).post(route).send({ path: folder, scope: 'global' });
+        return { status: res.status, body: res.body };
+      };
+      try {
+        const there = await answerFor(outside);
+        expect(there).toMatchObject({ status: 403, body: { code: 'forbidden' } });
+        expect(await answerFor(path.join(outside, 'missing'))).toEqual(there);
+        expect(await answerFor(alias)).toEqual(there);
+      } finally {
+        await rm(outside, { recursive: true, force: true });
+      }
+    }
+  );
 });
 
 describe('GET and unlink', () => {

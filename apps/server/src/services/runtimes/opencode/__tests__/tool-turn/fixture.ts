@@ -27,6 +27,8 @@ import { OpenCodeSessionMap } from '../../sessions/session-map.js';
 import { sessionIdle } from '../opencode-sse-fixtures.js';
 import { scriptedSidecar } from './sidecar.js';
 import { throughTestSeam } from '../../../../../__tests__/setup/turn-rules-wiring.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../../rooms/reseat/required-launch-store.js';
 
 interface TurnRun {
   events: StreamEvent[];

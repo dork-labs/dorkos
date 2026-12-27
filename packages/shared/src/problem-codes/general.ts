@@ -44,6 +44,12 @@ export const GENERAL_PROBLEM_CODES = [
     status: 403,
     title: 'This can’t be done from another device on your network.',
   },
+  /**
+   * The call carries no caller the server could name (spec `send-to-an-agent`
+   * §6.2): no key, no agent token, and not the person. A program fixes it by
+   * sending its own API key.
+   */
+  { code: 'caller_unidentified', status: 403, title: 'DorkOS couldn’t tell who sent this.' },
   { code: 'origin_not_allowed', status: 403, title: 'This page isn’t allowed to call DorkOS.' },
   { code: 'host_not_allowed', status: 403, title: 'This address isn’t allowed to reach DorkOS.' },
   {
@@ -97,6 +103,21 @@ export const GENERAL_PROBLEM_CODES = [
   { code: 'already_resolved', status: 409, title: 'This was already settled.' },
   /** Look at what this brings (a template, a workspace's commands) first, then confirm. */
   { code: 'needs_review', status: 409, title: 'Look at what this brings first.' },
+  /**
+   * The same caller sent an idempotency key it already used, with a different
+   * request (spec `send-to-an-agent` §4.6). A new request needs a new key.
+   */
+  {
+    code: 'idempotency_key_reused',
+    status: 422,
+    title: 'That idempotency key was used for another request.',
+  },
+  /** The first request with this idempotency key is still being accepted; with `retryAfterMs`. */
+  {
+    code: 'idempotency_key_in_flight',
+    status: 409,
+    title: 'A request with that idempotency key is still being accepted.',
+  },
   { code: 'rate_limited', status: 429, title: 'Too many requests. Wait a moment, then try again.' },
   // The server's own faults.
   { code: 'internal_error', status: 500, title: 'DorkOS hit an error on its side.' },

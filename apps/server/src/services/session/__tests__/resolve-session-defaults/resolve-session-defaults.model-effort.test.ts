@@ -35,6 +35,8 @@ import {
   readAgentPermissionsFromManifest,
   resetPermissionGate,
 } from '../../../core/capabilities/permission-enforcement.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 describe('resolveSessionDefaults', () => {
   it('resolves nothing on a fresh install, so the runtime keeps choosing', () => {

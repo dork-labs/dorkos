@@ -47,6 +47,7 @@ const hold = (ceiling: TurnPermissionCeiling | undefined, runId = 'run-a') =>
       computerId: 'computer-a',
       runId,
       sessionId: 'chat-a',
+      chatIds: ['chat-a'],
       ...(ceiling !== undefined ? { permissionCeiling: ceiling } : {}),
     }),
     TURN_RULES_LEASE_MS
@@ -168,7 +169,7 @@ describe('a held object answers only for its own chat, run, bound and time (C2)'
   const modes = OPENCODE_CAPABILITIES.permissionModes;
   const turn = { sessionId: 'chat-a', runId: 'run-a', ceiling: EDIT };
   const answers = (
-    t: { sessionId: string; runId?: string; ceiling: typeof EDIT | undefined },
+    t: { sessionId: string; runId?: string; ceiling: TurnPermissionCeiling | undefined },
     now?: number
   ) => chosenModeOfTurn(modes, 'bypassPermissions', t, now) !== undefined;
 
@@ -187,6 +188,18 @@ describe('a held object answers only for its own chat, run, bound and time (C2)'
     expect(answers({ ...turn, runId: 'run-b' })).toBe(false);
     expect(answers({ ...turn, ceiling: undefined })).toBe(false);
     expect(answers({ sessionId: 'chat-a', ceiling: EDIT })).toBe(false);
+  });
+
+  it('answers a turn held to more bounds than the object names, never to fewer', () => {
+    const read = { asks: 'always', reach: 'read' } as const;
+    hold(EDIT);
+    expect(answers({ ...turn, ceiling: [read, EDIT] })).toBe(true);
+    expect(answers({ ...turn, ceiling: read })).toBe(false);
+    expect(answers({ ...turn, ceiling: [] })).toBe(false);
+    resetTurnRules();
+    hold([read, EDIT]);
+    expect(answers({ ...turn, ceiling: [EDIT, read] })).toBe(true);
+    expect(answers(turn)).toBe(false);
   });
 
   it('refuses an object a reader returns for another chat or run', () => {

@@ -9,6 +9,7 @@
 
 export { configKeys, CONFIG_STALE_TIME_MS } from './api/query-keys';
 export { useConfig } from './model/use-config';
+export { desktopUpdateInfo, installUpdateInfo } from './lib/install-update';
 export {
   useExperimentEnabledState,
   useSpacesEnabled,
@@ -45,6 +46,7 @@ export {
   useSetPanelTabPlacement,
   type SetPanelTabPlacement,
 } from './model/use-panel-tab-placements';
+export { useBlockBuddiesSync } from './model/use-block-buddies-sync';
 export { useComposerRichText, useUpdateComposerPrefs } from './model/use-composer-prefs';
 export {
   useDmViewEnabled,

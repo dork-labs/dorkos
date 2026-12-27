@@ -19,7 +19,7 @@ import { OwnerMadeAgentName, OwnerMadeOriginChip, OwnerMadeStateNote } from './O
 const OWNER_MADE_FILTER_AT = 12;
 
 /** A stored face, from the registry, when it knows the agent. */
-type Face = { color?: string | null; icon?: string | null };
+type Face = { color?: string | null; icon?: string | null; nickname?: string };
 
 /** One agent's row: avatar, name, origin chip, its switch on the right. */
 function OwnerMadeListRow({
@@ -44,7 +44,7 @@ function OwnerMadeListRow({
       data-testid={`owner-made-${agent.id}`}
     >
       {/* On a phone the chip wraps under the name: the avatar stays by the name. */}
-      <AgentAvatar color={visual.color} emoji={visual.emoji} size="xs" className="max-sm:mt-0.5" />
+      <AgentAvatar {...visual} size="xs" className="max-sm:mt-0.5" />
       <div className="min-w-0 flex-1">
         {/* Chip under the name on a phone, beside it from `sm` up. */}
         <div className="flex min-w-0 flex-col items-start gap-1 sm:flex-row sm:items-center sm:gap-2">

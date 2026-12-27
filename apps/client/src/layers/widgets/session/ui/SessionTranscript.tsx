@@ -20,7 +20,6 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import type { MessagePart } from '@dorkos/shared/types';
 import { displayTextOf } from '@dorkos/shared/chat-messages';
 import type { TextEffectConfig } from '@/layers/shared/lib';
-import { getAgentDisplayName, resolveAgentVisual } from '@/layers/shared/lib';
 import { useAppStore, useAgentBirthRecord } from '@/layers/shared/model';
 import type { ChatMessage } from '@/layers/shared/model';
 import { Feed } from '@/layers/shared/ui';
@@ -40,7 +39,6 @@ import {
   buildListRows,
   createListRowsCache,
   ChatEmptyState,
-  resolveMessageAuthor,
   StagedContextNote,
   StartedPrompt,
   TypingDots,
@@ -48,15 +46,14 @@ import {
   useStreamingAnnouncer,
   type InteractiveToolHandle,
   type ListRow,
-  type MessageAuthorContext,
   ChatStopLine,
   interleaveStopNotices,
   interleaveWakeEndings,
   useChatActivity,
   useEarlierMessages,
 } from '@/layers/features/chat';
-import { UNKNOWN_AGENT_NAME } from '@/layers/features/direct-message';
 import { SessionMessage } from './SessionMessage';
+import { useMessageAuthors } from '../model/use-message-authors';
 import { withDirectNotes, type DirectChatLog } from '../model/use-direct-chat-notes';
 import type { DirectMessageSurface } from '../model/use-session-surface';
 import { LoadEarlierRow } from './LoadEarlierRow';
@@ -366,25 +363,14 @@ export function SessionTranscript({
   // still be an agent's, so it claims nobody: the runtime only names a chat the
   // server has said is nobody's. A late answer corrects it in place.
   const agentUnknown = identityPending || currentAgentFailed || undecided || lookupFailed;
-  const authorContext = useMemo<MessageAuthorContext>(
-    () => ({
-      // A DM names the agent it is with, whatever folder is selected.
-      agent:
-        dmAgent ??
-        (currentAgent && !settledDm
-          ? {
-              id: currentAgent.id,
-              displayName: getAgentDisplayName(currentAgent),
-              ...resolveAgentVisual(currentAgent),
-            }
-          : agentUnknown
-            ? { id: `unknown-agent:${selectedCwd}`, displayName: UNKNOWN_AGENT_NAME }
-            : null),
-      runtime,
-      ...(humanName ? { humanName } : {}),
-    }),
-    [currentAgent, settledDm, agentUnknown, selectedCwd, runtime, dmAgent, humanName]
-  );
+  const resolveAuthor = useMessageAuthors({
+    dmAgent,
+    folderAgent: settledDm ? null : currentAgent,
+    agentUnknown,
+    cwd: selectedCwd,
+    runtime,
+    humanName,
+  });
 
   // The turn happening NOW, mirrored into a live region below. The feed itself
   // announces nothing — that is what a feed is — so this is the only thing that
@@ -450,12 +436,7 @@ export function SessionTranscript({
   }, [messages]);
 
   // The layout reuses the rows of everything a streamed word did not change,
-  // so a long chat is not laid out again per word (DOR-2912). That needs the
-  // author resolver to keep its identity until the authors themselves change.
-  const resolveAuthor = useCallback(
-    (message: ChatMessage) => resolveMessageAuthor(message, authorContext),
-    [authorContext]
-  );
+  // so a long chat is not laid out again per word (DOR-2912).
   const [layoutCache] = useState(createListRowsCache);
   const listRows = useMemo(
     () =>

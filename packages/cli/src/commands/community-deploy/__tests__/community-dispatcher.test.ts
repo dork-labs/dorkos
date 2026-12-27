@@ -150,6 +150,8 @@ describe('Community command dispatcher', () => {
     ).rejects.toThrow('Unknown option');
   });
 
+  // Starts a real Node process for each fake gh, fly and neonctl call. That takes well under a
+  // second alone, but passed the default 5 s on a busy CI machine, so it gets a longer limit.
   it('renders retained-resource recovery when resume preflight fails before execution', async () => {
     const path = await fixtureBin();
     const dorkHome = await mkdtemp(join(tmpdir(), 'dorkos-community-home-'));
@@ -218,7 +220,7 @@ describe('Community command dispatcher', () => {
     expect(rendered).not.toContain('--fly-org wrong-org');
     expect(rendered).toContain('may incur charges');
     expect(rendered).toContain(`--resume ${runId}`);
-  });
+  }, 20_000);
 
   it('states retained ownership, possible costs/data, and recovery limits', () => {
     const plan = createLaunchPlan({

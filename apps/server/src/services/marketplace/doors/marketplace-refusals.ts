@@ -20,6 +20,7 @@ import type { ProblemCode } from '@dorkos/shared/problem';
 import { CapabilityToolError } from '../../core/capabilities/capability-definition.js';
 import { marketplaceProblemOf } from '../lib/error-problem.js';
 import { DEV_LINK_SENTENCES, type DevLinkError } from '../dev-links/errors.js';
+import type { PackageNotInstalledForUpdateError } from '../flows/update-selection.js';
 
 /** One refusal: its problem code, its fixed sentence, and any other sentence it may say. */
 export interface MarketplaceToolRefusal {
@@ -51,6 +52,12 @@ function devLinkDetailsOf(payload: unknown): Readonly<Record<string, string>> | 
 function devLinkRefusal(code: ProblemCode, detail: string): MarketplaceToolRefusal {
   return { code, detail, alsoSays: DEV_LINK_SENTENCES, extensions: devLinkDetailsOf };
 }
+
+/** The packages and installations an update check could not find, as the hand route sent them. */
+const NotInstalledForUpdate = z.object({
+  packageNames: z.array(z.string()),
+  installPaths: z.array(z.string()),
+});
 
 /** The marketplace reads' entries in the refusal table, keyed by tool code. */
 export const MARKETPLACE_TOOL_REFUSALS = {
@@ -185,6 +192,42 @@ export const MARKETPLACE_TOOL_REFUSALS = {
     code: 'outside_boundary',
     detail: '`projectPath` is outside the folders DorkOS may use.',
   },
+  // Previewing a dev link (`marketplace-check-capabilities.ts`): `DevLinkError.toProblem()`
+  // by its problem code, with the same sentences and fields.
+  MARKETPLACE_DEV_LINK_INVALID_REQUEST: devLinkRefusal(
+    'invalid_request',
+    'No valid package found in this folder.'
+  ),
+  MARKETPLACE_DEV_LINK_FORBIDDEN: devLinkRefusal(
+    'forbidden',
+    "That folder can't be linked. Pick another folder DorkOS may use."
+  ),
+  MARKETPLACE_DEV_LINK_NOT_FOUND: devLinkRefusal(
+    'not_found',
+    "That project wasn't found. Pick another one."
+  ),
+  MARKETPLACE_DEV_LINK_CONFLICT: devLinkRefusal(
+    'conflict',
+    'Something else is installed under that name. Remove it first.'
+  ),
+  MARKETPLACE_DEV_LINK_PRECONDITION_FAILED: devLinkRefusal(
+    'precondition_failed',
+    'The folder changed after you approved it. Ask again.'
+  ),
+  MARKETPLACE_DEV_LINK_NOT_PREVIEWED: {
+    code: 'internal_error',
+    detail: "Couldn't preview the dev link. Try again.",
+  },
+  // Checking one package for an update (`marketplace-check-capabilities.ts`): the names
+  // and paths it could not find ride along, as on the hand route.
+  MARKETPLACE_UPDATE_NOT_INSTALLED: {
+    code: 'not_found',
+    detail: "Some of those packages aren't installed here.",
+    extensions: (payload) => {
+      const parsed = NotInstalledForUpdate.safeParse(payload);
+      return parsed.success ? parsed.data : undefined;
+    },
+  },
   // What `mapErrorToProblem` (`../lib/error-problem.ts`) answers, by code.
   MARKETPLACE_INVALID_REQUEST: {
     code: 'invalid_request',
@@ -300,4 +343,19 @@ export function devLinkFailure(err: DevLinkError): CapabilityToolError {
   const code = `MARKETPLACE_DEV_LINK_${problem.code.toUpperCase()}`;
   if (!isMarketplaceRefusalCode(code)) return marketplaceRefusal('MARKETPLACE_INTERNAL_ERROR');
   return new CapabilityToolError({ code, error: problem.detail, details: err.details });
+}
+
+/**
+ * What an update check of a package installed nowhere in view throws on the
+ * mount: the hand route's `404`, with the names and paths it could not find.
+ *
+ * @param err - The update flow's refusal.
+ */
+export function updateNotInstalled(err: PackageNotInstalledForUpdateError): CapabilityToolError {
+  return new CapabilityToolError({
+    code: 'MARKETPLACE_UPDATE_NOT_INSTALLED',
+    error: MARKETPLACE_TOOL_REFUSALS.MARKETPLACE_UPDATE_NOT_INSTALLED.detail,
+    packageNames: err.packageNames,
+    installPaths: err.installPaths,
+  });
 }

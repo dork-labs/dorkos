@@ -9,6 +9,7 @@ import {
   startReadyServer,
   startupError,
   stubPackagedPaths,
+  until,
   useServerProcessHarness,
   utilityChildAt,
 } from './server-process.fixtures';
@@ -19,6 +20,9 @@ vi.mock('electron-log', () => import('./electron-log-mock'));
 vi.mock('node:child_process', () => import('./child-process-mock'));
 
 useServerProcessHarness();
+
+/** Every variable that stops DorkOS sending things on its own. */
+const OFF_SWITCHES = ['DORKOS_UPDATE_CHECK_DISABLED', 'DO_NOT_TRACK', 'DORKOS_TELEMETRY_DISABLED'];
 
 describe('the environment handed to the server child', () => {
   /**
@@ -296,18 +300,9 @@ describe('what a packaged server child is told about the machine it runs on', ()
   });
 
   it('hands over the login-shell PATH, not the four directories launchd gave it', async () => {
-    const { spawnSync } = await getChildProcessMock();
-    const { LOGIN_SHELL_PATH_MARKER } = await import('../../shared/login-shell-path');
+    const { setLoginShell, shellOutput } = await getChildProcessMock();
     const loginPath = `${home}/.local/bin:/opt/homebrew/bin:/usr/bin:/bin`;
-    // The probe asks the shell for its whole `env`, so the answer is a dump
-    // with the PATH one line among several — see PROBE_SCRIPT in shell-path.ts.
-    const dump = `SHLVL=1\nPATH=${loginPath}\nHOME=${home}\n`;
-    spawnSync.mockReturnValue({
-      status: 0,
-      signal: null,
-      stdout: `${LOGIN_SHELL_PATH_MARKER}${dump}${LOGIN_SHELL_PATH_MARKER}`,
-      stderr: '',
-    });
+    setLoginShell(shellOutput('SHLVL=1', `PATH=${loginPath}`, `HOME=${home}`));
     vi.stubEnv('SHELL', '/bin/zsh');
     vi.stubEnv('PATH', '/usr/bin:/bin:/usr/sbin:/sbin');
 
@@ -316,25 +311,85 @@ describe('what a packaged server child is told about the machine it runs on', ()
     // The tester's `claude` and `codex` both lived in ~/.local/bin, which the
     // packaged app could not see at all.
     expect(child.env.PATH).toBe(`${loginPath}:/usr/sbin:/sbin`);
+    expect(child.sent).toEqual([]);
+  });
+
+  it.each(OFF_SWITCHES)(
+    'starts without a slow login shell, sending nothing, then hands over its PATH and %s',
+    async (exported) => {
+      const { loginShells, setLoginShell, shellOutput } = await getChildProcessMock();
+      setLoginShell(null);
+      vi.stubEnv('SHELL', '/bin/zsh');
+      vi.stubEnv('PATH', '/usr/bin:/bin');
+      for (const name of OFF_SWITCHES) vi.stubEnv(name, undefined);
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+
+      const starting = startPackagedServer();
+      // The question goes out a few turns after the start; then its wait runs out.
+      await until('the shell to be asked', () => loginShells.length === 1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      const child = await starting;
+
+      expect(child.env.PATH).toBe('/usr/bin:/bin');
+      for (const name of OFF_SWITCHES) expect(child.env[name]).toBe('1');
+
+      loginShells[0]!.answer(shellOutput('PATH=/opt/homebrew/bin:/usr/bin', `${exported}=true`));
+      await until('the late answer', () => child.sent.length === 1);
+
+      const { applyLoginShellEnv } = await import('../../shared/login-shell-env');
+      const serverEnv = { ...child.env };
+      applyLoginShellEnv(child.sent[0] as Parameters<typeof applyLoginShellEnv>[0], serverEnv);
+      expect(serverEnv.PATH).toBe('/opt/homebrew/bin:/usr/bin:/bin');
+      for (const name of OFF_SWITCHES) {
+        expect(serverEnv[name]).toBe(name === exported ? 'true' : undefined);
+      }
+    }
+  );
+
+  it('holds a crash report until a slow login shell answers, then sends it', async () => {
+    const { loginShells, setLoginShell, shellOutput } = await getChildProcessMock();
+    setLoginShell(null);
+    vi.stubEnv('SHELL', '/bin/zsh');
+    for (const name of [...OFF_SWITCHES, 'DORKOS_TELEMETRY_SINK']) vi.stubEnv(name, undefined);
+    writeFileSync(
+      join(home, '.dork', 'config.json'),
+      JSON.stringify({ telemetry: { errorReporting: true } }),
+      'utf8'
+    );
+    // The crash reporter asks where the app is installed.
+    Object.assign((await getElectronMock()).app, { getAppPath: () => resources });
+    const send = vi.fn(async () => new Response(null, { status: 202 }));
+    vi.stubGlobal('fetch', send);
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const starting = startPackagedServer();
+      await until('the shell to be asked', () => loginShells.length === 1);
+      await vi.advanceTimersByTimeAsync(5_000);
+      await starting;
+
+      const { reportMainProcessError } = await import('../error-reporting');
+      reportMainProcessError(new Error('a made-up crash'));
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(send).not.toHaveBeenCalled();
+
+      loginShells[0]!.answer(shellOutput('PATH=/usr/bin'));
+      await until('the held crash report', () => send.mock.calls.length > 0);
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it.each([
-    ['DO_NOT_TRACK=1\n', { DO_NOT_TRACK: '1', DORKOS_TELEMETRY_DISABLED: undefined }],
+    ['DO_NOT_TRACK=1', { DO_NOT_TRACK: '1', DORKOS_TELEMETRY_DISABLED: undefined }],
     [
-      'DORKOS_TELEMETRY_DISABLED=true\n',
+      'DORKOS_TELEMETRY_DISABLED=true',
       { DO_NOT_TRACK: undefined, DORKOS_TELEMETRY_DISABLED: 'true' },
     ],
-    ['', { DO_NOT_TRACK: undefined, DORKOS_TELEMETRY_DISABLED: undefined }],
+    ['LANG=en', { DO_NOT_TRACK: undefined, DORKOS_TELEMETRY_DISABLED: undefined }],
   ])('hands over the telemetry switch the login shell exports: %j', async (line, expected) => {
-    const { spawnSync } = await getChildProcessMock();
-    const { LOGIN_SHELL_PATH_MARKER } = await import('../../shared/login-shell-path');
-    const dump = `SHLVL=1\nPATH=/opt/homebrew/bin:/usr/bin\n${line}HOME=${home}\n`;
-    spawnSync.mockReturnValue({
-      status: 0,
-      signal: null,
-      stdout: `${LOGIN_SHELL_PATH_MARKER}${dump}${LOGIN_SHELL_PATH_MARKER}`,
-      stderr: '',
-    });
+    const { setLoginShell, shellOutput } = await getChildProcessMock();
+    setLoginShell(shellOutput('PATH=/opt/homebrew/bin:/usr/bin', line));
     vi.stubEnv('SHELL', '/bin/zsh');
     vi.stubEnv('DO_NOT_TRACK', undefined);
     vi.stubEnv('DORKOS_TELEMETRY_DISABLED', undefined);
@@ -346,15 +401,8 @@ describe('what a packaged server child is told about the machine it runs on', ()
   });
 
   it('keeps a telemetry switch the app was started with over the shell one', async () => {
-    const { spawnSync } = await getChildProcessMock();
-    const { LOGIN_SHELL_PATH_MARKER } = await import('../../shared/login-shell-path');
-    const dump = `PATH=/usr/bin\nDO_NOT_TRACK=1\n`;
-    spawnSync.mockReturnValue({
-      status: 0,
-      signal: null,
-      stdout: `${LOGIN_SHELL_PATH_MARKER}${dump}${LOGIN_SHELL_PATH_MARKER}`,
-      stderr: '',
-    });
+    const { setLoginShell, shellOutput } = await getChildProcessMock();
+    setLoginShell(shellOutput('PATH=/usr/bin', 'DO_NOT_TRACK=1'));
     vi.stubEnv('SHELL', '/bin/zsh');
     vi.stubEnv('DO_NOT_TRACK', '0');
 

@@ -5,6 +5,9 @@ import { redactMediaTicket } from '../services/extensions/http/media-tickets.js'
 /** A video link's ticket: 32 random bytes, base64url (`media-tickets.ts`). */
 const TICKET_SEGMENT = /^[A-Za-z0-9_-]{43}$/;
 
+/** A terminal's address: its route, then the terminal it names. */
+const TERMINAL_SEGMENT = /(\/api\/terminal\/)[^/]+/gi;
+
 /**
  * At most this many lines per other device per minute; the rest are counted (DOR-5042).
  *
@@ -33,15 +36,17 @@ function decodeLikeRouting(path: string): string {
  * link ticket written as `[ticket]` (DOR-4321, DOR-4736). Decoding first means
  * a spelling that still routes, such as `/api/extensions/m%65dia/<ticket>`, is
  * redacted too; any 43-character base64url segment under `/extensions/` is
- * redacted whatever comes before it. Control characters a decode produced are
+ * redacted whatever comes before it. A terminal is written as `[terminal]`. Control characters a decode produced are
  * written as `?`, so a path cannot start a new log line.
  *
  * @param path - The path, as sent or as routing decoded it, with or without its query string.
  */
 export function redactLogPath(path: string): string {
   const decoded = decodeLikeRouting(path.split('?')[0] ?? '');
-  // eslint-disable-next-line no-control-regex -- the point is to remove control characters
-  const redacted = redactMediaTicket(decoded).replace(/[\u0000-\u001f\u007f]/g, '?');
+  const redacted = redactMediaTicket(decoded)
+    .replace(TERMINAL_SEGMENT, '$1[terminal]')
+    // eslint-disable-next-line no-control-regex -- the point is to remove control characters
+    .replace(/[\u0000-\u001f\u007f]/g, '?');
   const at = redacted.toLowerCase().indexOf('/extensions/');
   if (at < 0) return redacted;
   const head = redacted.slice(0, at + '/extensions/'.length);

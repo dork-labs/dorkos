@@ -18,15 +18,19 @@ afterEach(() => resetLiveConnectionsForTests());
 
 let closed = 0;
 let untie: () => void = () => {};
-const open = probe(
-  'probe.open',
-  { method: 'post', path: '/api/probe-open', callerFacts: ['signInLifetime'] },
-  (_input, { request }) => {
-    const lifetime = request!.callerFacts!.signInLifetime!;
-    untie = lifetime.closeWith(() => (closed += 1), 'terminal');
-    return { tells: Object.keys(lifetime) };
-  }
-);
+const open = {
+  ...probe(
+    'probe.open',
+    { method: 'post', path: '/api/probe-open', callerFacts: ['signInLifetime'] },
+    (_input, { request }) => {
+      const lifetime = request!.callerFacts!.signInLifetime!;
+      untie = lifetime.closeWith(() => (closed += 1), 'terminal');
+      return { tells: Object.keys(lifetime) };
+    }
+  ),
+  // It changes nothing, so a key's level never decides what is compared.
+  tier: 'observe' as const,
+};
 type User = NonNullable<ApiEnv['Variables']['user']>;
 const as =
   (user: User): MiddlewareHandler<ApiEnv> =>

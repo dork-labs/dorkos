@@ -67,6 +67,11 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'approvals.get_full_detail': 'outside',
   // "Check now" answers the source's whole listing, as `marketplace.browse` does (DOR-4978).
   'marketplace.create_source_refresh': 'outside',
+  // One package's check carries a newer version's notes and security summary, as
+  // `marketplace.check_updates` does; a dev link's preview carries the folder's own
+  // package text (its name, what it runs, its extensions), whoever wrote it (DOR-4978).
+  'marketplace.create_update_check': 'outside',
+  'marketplace.create_dev_link_preview': 'outside',
   // The provider's live catalog: service names and descriptions its publisher wrote.
   'connector.list_toolkits': 'outside',
   'connector.recommend': 'outside',
@@ -92,6 +97,8 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'audit.query': 'outside',
   'audit.get': 'outside',
   'audit.account_timeline': 'outside',
+  // An approval's summary can quote what a call was given (DOR-4978).
+  'approvals.list_pending': 'outside',
   // A message's trace carries its subject and what it was sent with.
   relay_get_trace: 'outside',
   // A canvas document's channel holds the events its page sent, and a page may be any site
@@ -115,7 +122,10 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'documents.list_docs': 'outside',
   'documents.find_doc': 'outside',
   // A project's agent-file status (DOR-4978): file, skill and package names from its folder.
+  // Its two writes answer with the same status.
   'harness.status': 'outside',
+  'harness.create_sync': 'outside',
+  'harness.move_skill': 'outside',
   // A slash command's or subagent's description may come with a plugin or a cloned repo.
   'commands.list': 'outside',
   'subagents.list': 'outside',

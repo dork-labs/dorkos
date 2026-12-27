@@ -64,6 +64,15 @@ describe('Diff routes — real boundary + symlink escapes', () => {
     expect(res.body.code).toBe('outside_boundary');
   });
 
+  it('GET /baseline refuses a path that runs through a file (400)', async () => {
+    await fs.writeFile(path.join(cwd, 'f'), 'x');
+    const res = await request(testServer)
+      .get('/api/diff/baseline')
+      .query({ cwd, path: 'f/x', sessionId: SESSION });
+    expect(res.status).toBe(400);
+    expect(res.body.detail).toBe('That path can’t be followed.');
+  });
+
   it('GET /baseline with a ../ path is rejected (403)', async () => {
     const res = await request(testServer)
       .get('/api/diff/baseline')

@@ -215,8 +215,8 @@ export const operatorDomain: CapabilityDomain = {
       id: 'operator.check_update',
       title: 'Check for update',
       description:
-        'Check for a DorkOS update: returns the running server version and the latest ' +
-        'version published to npm. latestVersion is null in dev builds or if the registry is unreachable.',
+        'Check for a DorkOS update: returns the running version, installKind (Mac app, Windows app, npm…) and ' +
+        'the latest version published for that kind. latestVersion is null in dev builds or if it is unknown.',
       tier: 'observe',
       area: null,
       areaNote: 'reading',
