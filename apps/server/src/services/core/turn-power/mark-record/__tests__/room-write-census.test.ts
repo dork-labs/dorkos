@@ -45,9 +45,18 @@ const ROOM = 'room-with-a-guest';
 const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   // Held: the agent's words, or a file it shows, land where a guest or a bridge reads them.
   'rooms.post': { held: 'by-input', sample: { roomId: ROOM, text: 'Hello.' } },
+  'rooms.post_message': { held: 'by-input', sample: { roomId: ROOM, text: 'Hello.' } },
+  'rooms.reply_in_thread': {
+    held: 'by-input',
+    sample: { roomId: ROOM, rootEntryId: 'entry-1', text: 'Hello.' },
+  },
   'rooms.merge': { held: 'by-input', sample: { roomId: ROOM, summary: 'Add the plan' } },
   'rooms.update': { held: 'by-input', sample: { roomId: ROOM, topic: 'Launch week' } },
   'rooms.create': { held: 'by-input', sample: { kind: 'channel', members: ['@taylor'] } },
+  'rooms.open': {
+    held: 'by-input',
+    sample: { kind: 'channel', title: 'launch', members: ['author-taylor'], agentPaths: [] },
+  },
   'rooms.add_members': { held: 'by-input', sample: { roomId: ROOM, members: ['@taylor'] } },
   'ui.control': {
     held: 'by-input',
@@ -87,10 +96,6 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.set_member_response': { out: 'the owner’s route; an agent is refused' },
   'rooms.move_seat': { out: 'a person’s route; an agent is refused' },
   'rooms.rename_author': { out: 'a person’s route; an agent is refused' },
-  // The app's own paths, as they were; an agent's tools for the same are held above.
-  'rooms.open': { out: 'the app’s path; an agent opens a room with `rooms.create`' },
-  'rooms.post_message': { out: 'the app’s path; an agent posts with `rooms.post`' },
-  'rooms.reply_in_thread': { out: 'the app’s path; an agent replies with `rooms.post`' },
   'rooms.toggle_reaction': { out: 'one emoji, no words' },
   'rooms.update_canvas_diff': { out: 'a person’s route; writes their reviewed file, no room line' },
   // A person's writes to a room's files: an agent is refused each before anything is written.

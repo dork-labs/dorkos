@@ -210,7 +210,11 @@ export const AS_AT_HOME: ReadonlyMap<string, string> = new Map([
   ['work-queue.read_agent', AT_HOME],
 ]);
 
-/** The ids of {@link AS_AT_HOME} whose input decides, for the check against the registered holds. */
-export const DECIDED_BY_INPUT: readonly string[] = [...AS_AT_HOME]
-  .filter(([, reason]) => reason === HELD_BY_INPUT)
-  .map(([id]) => id);
+/** Writes whose input decides that have no tool, so {@link AS_AT_HOME} has no line for them. */
+const NO_TOOL_DECIDED_BY_INPUT = ['rooms.open', 'rooms.post_message', 'rooms.reply_in_thread'];
+
+/** Every id whose input decides, for the check against the registered holds. */
+export const DECIDED_BY_INPUT: readonly string[] = [
+  ...[...AS_AT_HOME].filter(([, reason]) => reason === HELD_BY_INPUT).map(([id]) => id),
+  ...NO_TOOL_DECIDED_BY_INPUT,
+];

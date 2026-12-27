@@ -88,6 +88,7 @@ const openCapability = defineCapability({
     'its own files when room files are on.',
   input: CreateRoomRequestSchema,
   output: RoomWithRosterSchema,
+  approvalDisplayFields: ['kind', 'title', 'members', 'agentPaths'],
   surfaces: {
     http: {
       method: 'post',
