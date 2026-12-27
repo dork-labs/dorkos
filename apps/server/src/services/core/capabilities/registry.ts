@@ -56,7 +56,7 @@ import {
 } from '../member-checks/member-gate.js';
 import type { MemberCaller, MemberDirectory } from '../member-checks/member-directory.js';
 import { viewOfCatalog, type MemberListFilter } from './context/member-list-filter.js';
-import { preGateRefusal } from './pre-gate-refusals.js';
+import { preGateRefusalOf } from './pre-gate-refusals.js';
 import { assertSubjectDeclared, subjectOfCall } from '../approvals/approval-subject.js';
 import { cardSourceOf, escalateCall, wireRefusal } from './declarations/escalation.js';
 import { gateViewOf } from './declarations/gate-action.js';
@@ -591,14 +591,9 @@ export function composeRegistry(
       if (gate && !gate.allowed) throw new CapabilityToolError(gate.refusal);
       // Before the gate, so no level, card or saved "Always allow" reaches it
       // (DOR-4060). A trusted caller is the person at the app, never an agent.
-      const early = supplied.trusted
-        ? null
-        : preGateRefusal(capability, parsed, {
-            ...(supplied.sessionId ? { sessionId: supplied.sessionId } : {}),
-            ...(supplied.cwd ? { cwd: supplied.cwd } : {}),
-            ...(supplied.identity ? { agentPath: supplied.identity.agentPath } : {}),
-          });
+      const early = supplied.trusted ? null : preGateRefusalOf(capability, parsed, supplied);
       if (early) throw new CapabilityGateRefusal({ outcome: 'denied', payload: early });
+      if (!supplied.trusted) await capability.refuseEarly?.(deps, parsed, supplied);
       // `approvalBindsCaller`: a call nobody is named for is refused before a card is raised.
       const boundCaller = boundCallerOf(capability, supplied, deps);
 

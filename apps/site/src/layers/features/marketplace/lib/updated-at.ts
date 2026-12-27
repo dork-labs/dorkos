@@ -9,11 +9,11 @@
  * date. This module resolves each package's `source` to its registry directory
  * and makes one such call per package.
  *
- * Only packages whose files live inside the registry repo (relative-path
- * sources) have a registry-derived timestamp. A package sourced from an
- * external repo (`github`/`url`/`git-subdir`/`npm`) has no directory here, so it
- * honestly carries no date — it is simply omitted from the map. The comparator
- * downstream sorts those last.
+ * Only packages whose files live inside the registry repo have a
+ * registry-derived timestamp: relative-path sources, and `git-subdir` sources
+ * that name this same repo, dated on the branch they name. A package sourced
+ * from anywhere else has no directory here, so it honestly carries no date — it
+ * is simply omitted from the map. The comparator downstream sorts those last.
  *
  * Cached by Next.js fetch revalidation (hourly), matching the ISR the
  * marketplace pages already use, so repeat requests dedupe to the data cache and
@@ -27,6 +27,7 @@ import { links } from '@dorkos/shared/links';
 import { resolvePluginSource, type PluginSource } from '@dorkos/marketplace';
 
 import { fetchMarketplaceJson } from './fetch';
+import { githubFolderOf } from './github-folder';
 
 const MARKETPLACE_REPO = links.marketplaceRepoSlug;
 const COMMITS_API_ROOT = `https://api.github.com/repos/${MARKETPLACE_REPO}/commits`;
@@ -45,17 +46,28 @@ interface GitHubCommitEntry {
   commit?: { committer?: { date?: string } };
 }
 
+/** A package's directory in the registry repo. */
+interface RegistryDir {
+  /** Directory path within the repo (e.g. `plugins/flow`). */
+  path: string;
+  /** The branch or commit to date it on; the default branch when absent. */
+  ref?: string;
+}
+
 /**
  * Fetch the last-modified date of a single registry directory via the GitHub
  * commits API. Returns `null` when the path has no commits (e.g. it is not a
  * directory in this repo) or the call fails — the caller then omits the package.
  *
- * @param path - Directory path within the registry repo (e.g. `plugins/flow`).
+ * @param dir - The package's directory in the registry repo.
  */
-async function fetchDirLastCommitDate(path: string): Promise<string | null> {
-  const url = `${COMMITS_API_ROOT}?path=${encodeURIComponent(path)}&per_page=1`;
+async function fetchDirLastCommitDate({ path, ref }: RegistryDir): Promise<string | null> {
   let res: Response;
   try {
+    // Inside the `try`: encoding throws on malformed text, and one bad entry
+    // must not cost every other package its date.
+    const from = ref === undefined ? '' : `&sha=${encodeURIComponent(ref)}`;
+    const url = `${COMMITS_API_ROOT}?path=${encodeURIComponent(path)}&per_page=1${from}`;
     res = await fetch(url, {
       headers: { Accept: 'application/vnd.github+json' },
       next: { revalidate: REVALIDATE_SECONDS },
@@ -76,7 +88,7 @@ async function fetchDirLastCommitDate(path: string): Promise<string | null> {
 }
 
 /**
- * Resolve a package entry to its directory path within the registry repo, or
+ * Resolve a package entry to its directory within the registry repo, or
  * `null` when the package lives outside the repo (an external-repo source has no
  * registry directory to date).
  *
@@ -84,13 +96,23 @@ async function fetchDirLastCommitDate(path: string): Promise<string | null> {
  * @param pluginRoot - The registry's `metadata.pluginRoot`, if any (used to
  *   expand bare relative-path names).
  */
-function resolveRegistryDir(source: PluginSource, pluginRoot: string | undefined): string | null {
+function resolveRegistryDir(
+  source: PluginSource,
+  pluginRoot: string | undefined
+): RegistryDir | null {
+  if (typeof source !== 'string') {
+    if (source.source !== 'git-subdir') return null;
+    const folder = githubFolderOf(source);
+    // GitHub names ignore case.
+    if (folder?.repo.toLowerCase() !== MARKETPLACE_REPO.toLowerCase()) return null;
+    return { path: folder.path, ref: folder.ref };
+  }
   try {
     const resolved = resolvePluginSource(source, {
       marketplaceRoot: RESOLVE_ROOT,
       pluginRoot,
     });
-    return resolved.type === 'relative-path' ? resolved.path : null;
+    return resolved.type === 'relative-path' ? { path: resolved.path } : null;
   } catch {
     return null;
   }

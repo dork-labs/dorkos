@@ -65,6 +65,7 @@ import { type SessionStartArgs, type SessionStartResult } from './input.js';
 import { jsonContent, type AgentToolDeps } from '../../../core/agent-tool-kit/agent-tool-kit.js';
 import { startCarriesWords } from './facts.js';
 import {
+  chatlessStartRefusal,
   checkedStart,
   refuse,
   type SessionStartCallerResolver,
@@ -399,5 +400,8 @@ export type SessionStartHandler = ReturnType<typeof createSessionStartHandler>;
 
 /** Bind the spin-off handler to startup's services. */
 export function bindSessionStart(services: StartServices) {
-  return { createSessionStartHandler: createSessionStartHandler.bind(null, services) };
+  return {
+    createSessionStartHandler: createSessionStartHandler.bind(null, services),
+    chatlessStartRefusal: chatlessStartRefusal.bind(null, services),
+  };
 }

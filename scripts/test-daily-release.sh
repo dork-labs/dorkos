@@ -1233,7 +1233,7 @@ check 'back-merge token: contents and pull requests write only' $'          perm
 check 'tag token: contents write only' '          permission-contents: write' "$(mint tag-token | grep 'permission-')"
 check 'dispatch token: actions write only' '          permission-actions: write' "$(mint dispatch-token | grep 'permission-')"
 check 'every app token is for this repository only' 5 "$(grep -c 'repositories: ${{ github.event.repository.name }}' <<<"$adv")"
-contains 'advance: actions write for the fallback dispatches, and the refusal issue' $'    permissions:\n      contents: read\n      # Reads the surface and Homebrew runs, and dispatches when the dispatch\n      # app token cannot be minted (the fallback). Drop to `read` once the\n      # merge-tail app has Actions: write.\n      actions: write\n      # The one issue a refused surfaces or back-merge step opens.\n      issues: write\n    env:' "$adv"
+contains 'advance: actions write for the fallback dispatches, and the refusal issue' $'    permissions:\n      contents: read\n      # Reads the surface and Homebrew runs, dispatches release-wake.yml, and\n      # dispatches the step when the dispatch app token cannot be minted (the\n      # fallback).\n      actions: write\n      # The one issue a refused surfaces or back-merge step opens.\n      issues: write\n    env:' "$adv"
 # The dispatch token (DOR-5739): minted only for a step that dispatches and
 # only once it left something to dispatch; read in one place, a step that runs
 # nothing but the literal dispatches.
@@ -1252,6 +1252,7 @@ check 'dispatch step: its if no longer needs the mint' no "$(grep -A2 '^        
 contains 'dispatch step: knows whether the app token was minted' "          APP_TOKEN_MINTED: \${{ steps.dispatch-token.outcome == 'success' }}" "$dstep"
 check 'dispatch step: runs no repo script, writes no env or output' no \
   "$(grep -qE 'tools/|bash |\./|GITHUB_ENV|GITHUB_OUTPUT|GITHUB_PATH|node |python' <<<"$dstep" && echo yes || echo no)"
+# Six step dispatches; the seventh, release-wake.yml, carries READ_TOKEN.
 check 'every dispatch in the workflow is in the dispatch step' "6 6" \
   "$(grep -cE '^ +gh workflow run' "$wf") $(grep -cE '^ +gh workflow run' <<<"$dstep")"
 check 'every dispatch names a fixed workflow file, on main or v$VERSION' 6 \
@@ -1272,6 +1273,10 @@ drun=$(awk '/^        run: \|$/ {on = 1; next} on {sub(/^          /, ""); print
 mkdir -p "$tmp/dbin"
 cat >"$tmp/dbin/gh" <<'EOF'
 #!/usr/bin/env bash
+if [ "$1 $2 $3" = "workflow run release-wake.yml" ]; then
+  printf '%s %s\n' "$GH_TOKEN" "$*" >>"$DLOG.wake"
+  exit "${WAKE_RC:-0}"
+fi
 if [ "$1 $2" = "workflow run" ]; then
   printf '%s\n' "$*" >>"$DLOG"
   printf '%s\n' "$GH_TOKEN" >>"$DLOG.tok"
@@ -1312,6 +1317,7 @@ dispatched() { # <STEP> <VERSION> <DISPATCH> [TIP] [BASE] [P]: rc, then each dis
   : >"$tmp/dlog"
   : >"$tmp/dlog.api"
   : >"$tmp/dlog.tok"
+  : >"$tmp/dlog.wake"
   # FALLBACK=1: no app token was minted, so GH_TOKEN is the workflow token.
   local tok=app-token minted=true
   [ -z "${FALLBACK:-}" ] || tok=wf-token minted=false
@@ -1407,14 +1413,30 @@ check 'dispatch step: a glob in the names expands to nothing' 1 \
 check 'both name loops run with globbing off' 2 "$(grep -cE '^          set -f$' <<<"$adv")"
 # Both ways: the app token when it was minted; else the workflow token, warned.
 dispatched homebrew 0.142.0 update-homebrew.yml >/dev/null
-check 'dispatch step: minted: the app token dispatches, no warning' 'app-token no' \
-  "$(paste -sd'|' - <"$tmp/dlog.tok") $(grep -qF '::warning::' "$tmp/d.out" && echo yes || echo no)"
+check 'dispatch step: minted: the app token dispatches, no warning about it' 'app-token no' \
+  "$(paste -sd'|' - <"$tmp/dlog.tok") $(grep -qF '::warning::daily-release: no dispatch app token' "$tmp/d.out" && echo yes || echo no)"
 check 'dispatch step: no app token: still dispatches' '0 workflow run update-homebrew.yml --repo made-up/repo --ref main -f tag=v0.142.0' \
   "$(FALLBACK=1 dispatched homebrew 0.142.0 update-homebrew.yml)"
 check 'dispatch step: no app token: the workflow token dispatches' wf-token "$(paste -sd'|' - <"$tmp/dlog.tok")"
 contains 'dispatch step: no app token: it warns the finish wakes nothing' \
-  "::warning::daily-release: no dispatch app token (the merge-tail app needs Actions: write), so this dispatches with the workflow token. Its run's finish will not wake the release; the 20-minute net carries the next step." \
+  "::warning::daily-release: no dispatch app token (the merge-tail app needs Actions: write), so this dispatches with the workflow token. Its run's finish will not wake the release; release-wake.yml does." \
   "$(cat "$tmp/d.out")"
+# release-wake.yml (ledger 261227-154500; its own fixtures in
+# scripts/test-release-wake.sh): one per run confirmed by its id, always with
+# the workflow token, and never a reason to fail or repeat the step.
+wakes() { paste -sd'|' - <"$tmp/dlog.wake"; }
+wk='wf-token workflow run release-wake.yml --repo made-up/repo --ref main'
+check 'wake: one per surface run, no wait for npm, with the workflow token' \
+  "$wk -f run_id=42421 -f version=0.142.0 -f wait_npm=false|$wk -f run_id=42422 -f version=0.142.0 -f wait_npm=false" \
+  "$(RUN_URL=$u dispatched surfaces 0.142.0 'desktop-release.yml publish-docker.yml' >/dev/null; wakes)"
+check 'wake: after a publish it waits for npm' "$wk -f run_id=42421 -f version=0.142.0 -f wait_npm=true" \
+  "$(RUN_URL=$u dispatched publish 0.142.0 release-publish.yml "$B" "$A" >/dev/null; wakes)"
+check 'wake: one that does not start leaves the step green, both surfaces dispatched once' '0 2 2' \
+  "$(WAKE_RC=1 RUN_URL=$u dispatched surfaces 0.142.0 'desktop-release.yml publish-docker.yml' | cut -d' ' -f1) $(grep -c . "$tmp/dlog") $(grep -c '^::warning::daily-release: could not start release-wake.yml' "$tmp/d.out")"
+check 'wake: none for a run that was never confirmed' '1 ' \
+  "$(RUN_URL=$u RUN_SHOWN_AT=99 dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(wakes)"
+check 'wake: none with no run id printed; a warning, and the step is green' '0  1' \
+  "$(dispatched homebrew 0.142.0 update-homebrew.yml | cut -d' ' -f1) $(wakes) $(grep -c '^::warning::daily-release: gh printed no run id for update-homebrew.yml' "$tmp/d.out")"
 # release-qa.yml (DOR-5740): the qa step only, on main, with the version, P and tip.
 check 'dispatch step: QA starts release-qa on main with the version, P and tip' \
   "0 workflow run release-qa.yml --repo made-up/repo --ref main -f version=0.142.0 -f p=$A -f tip=$B" \
