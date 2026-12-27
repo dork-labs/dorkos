@@ -106,7 +106,8 @@ who() {
       | if .p != $point then
           "unknown (the newest cut record, cut run [\($id)](\($url)), is for another release point)",
           "unknown (the newest cut record is for another release point)"
-        elif .event == "workflow_dispatch" and .actor != "github-actions[bot]" then
+        elif .event == "workflow_dispatch" and (.actor != "github-actions[bot]"
+            or .inputs.version != "" or .inputs.p != "" or .inputs.confirm) then
           "`\(.actor)` (workflow_dispatch, \($cut))",
           "version=\(.inputs.version | shown), p=\(.inputs.p | shown), confirm=`\(.inputs.confirm)`"
         else
