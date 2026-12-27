@@ -12,6 +12,9 @@ const waitingOn: QueuedWaitingOn = {
 };
 const done = { type: 'done', data: {} } as StreamEvent;
 
+/** A runtime closing the process its turn was replacing. */
+const closing = () => new Promise((resolve) => setTimeout(resolve, 20));
+
 /** Drain a stream into an array. */
 async function drain(stream: AsyncIterable<StreamEvent>): Promise<StreamEvent[]> {
   const out: StreamEvent[] = [];
@@ -70,5 +73,66 @@ describe('awaitDispatchDecision (DOR-2065)', () => {
     });
     const events = await drain((decision as { stream: AsyncIterable<StreamEvent> }).stream);
     expect(events.map((event) => event.type)).toEqual(['text_delta', 'done']);
+  });
+
+  it('keeps a runtime that proceeded waiting until the caller reads the stream (W20, D20)', async () => {
+    let sent = false;
+    const decision = await awaitDispatchDecision(async function* (hold: DispatchHoldHandshake) {
+      await hold.proceed();
+      sent = true;
+      yield done;
+    });
+    // The caller records the turn's start here: no words may have gone out yet.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(sent).toBe(false);
+    await drain((decision as { stream: AsyncIterable<StreamEvent> }).stream);
+    expect(sent).toBe(true);
+  });
+
+  it('sends no words when a stop lands while the runtime waits to send', async () => {
+    let sent = false;
+    let stopped = false;
+    const ended = vi.fn();
+    const decision = await awaitDispatchDecision(
+      async function* (hold: DispatchHoldHandshake) {
+        try {
+          const go = hold.proceed();
+          stopped = true;
+          await go;
+          sent = true;
+          yield done;
+        } finally {
+          await closing();
+          ended();
+        }
+      },
+      undefined,
+      undefined,
+      () => stopped
+    );
+    expect(decision).toEqual({ stopped: true });
+    // Answered only once the runtime is done, so the next turn never meets what it was closing.
+    expect(ended).toHaveBeenCalledOnce();
+    expect(sent).toBe(false);
+  });
+
+  it('ends a runtime waiting to send when its turn is dropped unread', async () => {
+    let sent = false;
+    const ended = vi.fn();
+    const decision = await awaitDispatchDecision(async function* (hold: DispatchHoldHandshake) {
+      try {
+        await hold.proceed();
+        sent = true;
+        yield done;
+      } finally {
+        await closing();
+        ended();
+      }
+    });
+    const { stream } = decision as { stream: AsyncIterable<StreamEvent> };
+    await stream[Symbol.asyncIterator]().return!();
+    expect(ended).toHaveBeenCalledOnce();
+    expect(sent).toBe(false);
+    expect(await drain(stream)).toEqual([]);
   });
 });

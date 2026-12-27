@@ -32,6 +32,8 @@ import {
   steering,
   sweptWhileLaunching,
   buildTurnDeps,
+  forgetStartingTurns,
+  watchStart,
 } from './state.js';
 import { endStoppedLaunch, holdInQueue, reparkBehindLiveRun, returnToQueue } from './park.js';
 import { rearmLockWaiters, schedulePump } from './pump.js';
@@ -57,6 +59,7 @@ import type { DispatcherRunFeed } from '../turn-port/facts.js';
 import { forgetHeldRuns, holdRun, releaseRun } from '../turn-port/facts.js';
 import {
   putBackForPause,
+  NEVER_STARTED,
   recordTurnDelivered,
   recordTurnSettled,
   takeSelectedCommandRow,
@@ -83,6 +86,7 @@ export function forgetLaunchMemory(): void {
   forgetRecordedHolds();
   forgetHeldRuns();
   steering.clear();
+  forgetStartingTurns();
 }
 
 /**
@@ -224,6 +228,7 @@ export function launchDispatch(
   // id behind, and each of them hands the message back to `pending` (or to
   // nobody, if it ran) in the same synchronous beat.
   launching.add(messageId);
+  const start = watchStart(messageId, sessionKey);
   joinWaitingChatRows(sessionKey, messageId);
   const clearIfOurs = (opts?: { keepHold?: true }): void => {
     // A launch that started no turn: its words go back in line (transition 8),
@@ -233,6 +238,7 @@ export function launchDispatch(
     if (plan.runId !== undefined && plan.turn.protectedTurn) forgetLine(plan.runId);
     if (plan.runId !== undefined && opts?.keepHold !== true) releaseRun(plan.runId);
     launching.delete(messageId);
+    start.done();
     if (inFlight.get(sessionKey)?.token === token) inFlight.delete(sessionKey);
     schedulePump(sessionKey);
   };
@@ -277,6 +283,7 @@ export function launchDispatch(
     started = triggerTurn({
       sessionId: plan.sessionId,
       ...checkRunSend(plan, !getMessageQueueStore()?.get(messageId)),
+      startWatch: start,
       ...(turn.turnStarter !== undefined ? { turnStarter: turn.turnStarter } : {}),
       ...(turn.wordsFrom !== undefined ? { wordsFrom: turn.wordsFrom } : {}),
       clientId,
@@ -420,6 +427,8 @@ export function launchDispatch(
         // go, and a message refused in between would otherwise wait out its
         // whole wait bound behind a free session.
         rearmLockWaiters(sessionKey);
+        // Its start was not saved: the chat showed that, so its words do not go back in line.
+        if (reason === NEVER_STARTED) turnStarted = true;
         // Ended before it began: the row stays queued, so this counts as a failed
         // start, and the next adoption gives it up once it has failed enough.
         if (turnOutcome === 'failed' && !turnStarted) countRecoveredFailure(plan);
