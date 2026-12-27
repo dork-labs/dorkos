@@ -16,6 +16,8 @@ import * as canvasModule from '../../services/canvas/index.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { chatWindowDomain } from '../../services/core/runtime-doors/chat-window-capabilities.js';
 import { continueOptionsDomain } from '../../services/core/runtime-doors/continue-options-capability.js';
+import { ContinueError } from '../../services/session/fleet/continue-in-flight.js';
+import * as continueService from '../../services/session/fleet/continue-service.js';
 import { logger } from '../../lib/logger.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import {
@@ -25,7 +27,12 @@ import {
 import { createRoomSubsystem } from '../../services/rooms/index.js';
 import { continueOptionsDeps } from '../../startup/steps/capability-wiring/route-door-deps.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
-import { createCapabilityHttpRoutes } from '../capability-http.js';
+import {
+  SKIPPABLE_MIDDLEWARE,
+  createCapabilityHttpRoutes,
+  honoPath,
+  mountedCapabilities,
+} from '../capability-http.js';
 import { createSessionRoutes } from '../sessions.js';
 import { roomAuthorInstall } from './room-author-harness.js';
 
@@ -317,6 +324,37 @@ describe.each([
     }
   });
 
+  it.each(ALL)('%s: an id that is not a chat’s, from a caller it would refuse', async (name) => {
+    // The doors that take a body ask who is calling before they read the chat id.
+    const want = 'body' in CALLS[name] ? 401 : 400;
+    const statuses: Record<string, number> = {};
+    for (const reach of ['own', 'all'] as const) {
+      keyWith(reach, 'Full autonomy');
+      statuses[`key, ${reach}`] = (await send(name, key, NOPE)).status;
+    }
+    for (const kind of ['unverified token', 'person, login off'] as const) {
+      statuses[kind] = (await send(name, (m, u) => install.as(kind, m, u), NOPE)).status;
+    }
+    expect(new Set(Object.values(statuses)), JSON.stringify(statuses)).toEqual(new Set([want]));
+    expect((await send(name, agent, NOPE)).status).toBe(400);
+  });
+
+  it.each([
+    [409, 'NOT_HANDING_OFF', 'There is no handoff to cancel.'],
+    [409, 'ALREADY_MOVED', 'This work already continued in another chat.'],
+    [409, 'MOVING', 'This work is already moving to another account.'],
+    [503, 'FLOW_UNREACHABLE', continueService.FLOW_UNREACHABLE_MESSAGE],
+  ] as const)('cancel: %s %s in the continue service’s words', async (status, code, says) => {
+    const refused = new ContinueError(status, code, says);
+    vi.spyOn(continueService, 'cancelAutoContinue').mockRejectedValue(refused);
+    const res = await send('cancel', person);
+    expect(res.status).toBe(status);
+    expect(res.body).toMatchObject({
+      code: status === 409 ? 'conflict' : 'temporarily_unavailable',
+      detail: says,
+    });
+  });
+
   it('reports each change once, and a refused one as not done', async () => {
     const opened = await send('open', person);
     await send('close', person, WORK, opened.body.id as string);
@@ -342,4 +380,17 @@ describe.each([
       ['[session-continue] continue (cancel) failed', { err: 'marker-7d20' }],
     ]);
   });
+});
+
+it('every door that skips the chat read guard because it declares it, declares it', () => {
+  const guarded = new Set(
+    mountedCapabilities().flatMap(({ surfaces: { http } }) =>
+      http?.sessionReadGuard ? [`${http.method.toUpperCase()} ${honoPath(http.path)}`] : []
+    )
+  );
+  const skips = Object.entries(SKIPPABLE_MIDDLEWARE)
+    .filter(([, why]) => why.includes('`http.sessionReadGuard`'))
+    .map(([row]) => row.split(' skips ALL ')[0]!);
+  expect(skips.length).toBeGreaterThanOrEqual(ALL.length);
+  expect(skips.filter((door) => !guarded.has(door))).toEqual([]);
 });
