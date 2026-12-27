@@ -14036,7 +14036,7 @@ export interface paths {
         put?: never;
         /**
          * Share this project’s agent files with every agent tool it has turned on
-         * @description Writes what is missing and rewrites what is out of date, then answers with the status recomputed after the write. **It also removes files**: links whose skill is gone, a generated hooks file nothing projects hooks to any more, the command wrappers of a package that is no longer installed. Each is removed only when DorkOS can prove it wrote it, and comes back in `swept`, with why it went in `removals`. The same list is readable before the call, as `sweepPreview` and `removals` on `GET /api/harness/status`. One path there is not a deletion: `.claude/settings.local.json` keeps every key you own and loses only the hook entries DorkOS added. A person, not an agent. A package whose hooks nobody has allowed does not hold up the answer: its commands are left out, an approval card goes up, and the package is named in `askedAbout`. When somebody allows it, the projection runs again. `projectPath` must be absolute, and inside the configured directory boundary or under `{dorkHome}/agents`.
+         * @description Writes what is missing and rewrites what is out of date, then answers with the status recomputed after the write. **It also removes files**: links whose skill is gone, a generated hooks file nothing projects hooks to any more, the command wrappers of a package that is no longer installed. Each is removed only when DorkOS can prove it wrote it, and comes back in `swept`, with why it went in `removals`. The same list is readable before the call, as `sweepPreview` and `removals` on `GET /api/harness/status`. One path there is not a deletion: `.claude/settings.local.json` keeps every key you own and loses only the hook entries DorkOS added. Only a person, never an agent or an API key. A package whose hooks nobody has allowed does not hold up the answer: its commands are left out, an approval card goes up, and the package is named in `askedAbout`. When somebody allows it, the projection runs again. `projectPath` must be absolute, and inside the configured directory boundary or under `{dorkHome}/agents`.
          */
         post: operations["harness.create_sync"];
         delete?: never;
@@ -14056,7 +14056,7 @@ export interface paths {
         put?: never;
         /**
          * Move one skill into `.agents/skills`, where every agent reads it
-         * @description Moves one skill, by name, out of the folder only some agent tools look in and into `.agents/skills`, plus the link Claude Code reads it through when this project has Claude Code turned on. It answers with the status recomputed after the move, in the same lock. **A refusal is a `200`**: a skill that is not there, one already shared, one whose settings only Claude Code understands, or a target that already holds something comes back in `refusals` with one sentence saying what to do. A person, not an agent. With `claudeOnly: true` nothing moves: the skill is recorded as belonging to Claude Code, and the other tools are told why they do not get it. `projectPath` must be absolute, and inside the configured directory boundary or under `{dorkHome}/agents`.
+         * @description Moves one skill, by name, out of the folder only some agent tools look in and into `.agents/skills`, plus the link Claude Code reads it through when this project has Claude Code turned on. It answers with the status recomputed after the move, in the same lock. **A refusal is a `200`**: a skill that is not there, one already shared, one whose settings only Claude Code understands, or a target that already holds something comes back in `refusals` with one sentence saying what to do. Only a person, never an agent or an API key. With `claudeOnly: true` nothing moves: the skill is recorded as belonging to Claude Code, and the other tools are told why they do not get it. `projectPath` must be absolute, and inside the configured directory boundary or under `{dorkHome}/agents`.
          */
         post: operations["harness.move_skill"];
         delete?: never;
@@ -116344,7 +116344,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `person_only`: an agent, an approval token, or nobody signed in. `outside_boundary`: outside the boundary and `{dorkHome}/agents`. */
+            /** @description `person_only`: an agent, an approval token, an API key, or nobody signed in. `outside_boundary`: outside the boundary and `{dorkHome}/agents`. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -116609,7 +116609,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `person_only`: an agent, an approval token, or nobody signed in. `outside_boundary`: outside the boundary and `{dorkHome}/agents`. */
+            /** @description `person_only`: an agent, an approval token, an API key, or nobody signed in. `outside_boundary`: outside the boundary and `{dorkHome}/agents`. */
             403: {
                 headers: {
                     [name: string]: unknown;
