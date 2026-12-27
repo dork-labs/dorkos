@@ -37,7 +37,7 @@ import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { bindReadOnlyMcpToolRegistry } from '../../services/core/external-mcp/tool-security.js';
 import { movedToolTierOf } from '../../services/core/capabilities/declarations/gate-action.js';
 import { bindMovedToolTiers } from '../../services/runtimes/claude-code/messaging/classifier-context.js';
-import { bindDorkosToolNames } from '../../services/record/audit/record-tool-use.js';
+import { bindDorkosToolNames } from '../../services/runtimes/shared/tools/record-tool-use.js';
 import { initCapabilityTierGate } from '../../services/core/capabilities/index.js';
 import { onTrustStopChange } from '../../services/core/operator/config-write.js';
 import { onAgentChatsRunning } from '../../services/core/operator/agent-chats/max-agent-chats.js';

@@ -8,7 +8,7 @@
 import type { TurnMarkedRow } from '../../core/turn-power/mark-record/mark-record.js';
 import { currentAuditActor } from './audit-context.js';
 import { auditTrail, recordAudit } from './audit-trail.js';
-import { toolActorOf } from './record-tool-use.js';
+import { toolActorOf } from './tool-call-row.js';
 
 /** The audit action every mark source writes. */
 const TURN_MARKED_ACTION = 'turn.marked';

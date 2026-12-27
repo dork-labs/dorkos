@@ -31,12 +31,14 @@ import { ComputerOutbox } from '../../../services/core/session-relay/wire-client
 import {
   recordRuntimeToolCall,
   resetRecordedToolCalls,
-} from '../../../services/record/audit/record-tool-use.js';
+} from '../../../services/runtimes/shared/tools/record-tool-use.js';
 import { computerToolCalls } from '../../../services/core/record-producer/tool-call-records.js';
 import {
-  setToolCallReporter,
-  writeToolCallRow,
-} from '../../../services/record/audit/tool-call-report.js';
+  setSpaceTurns,
+  spaceTurns,
+  type SpaceTurns,
+  type ToolCallReport,
+} from '@dorkos/shared/space-turn-port';
 import {
   computerFolderRulesNotices,
   setFolderRulesNoticeReporter,
@@ -156,7 +158,7 @@ beforeEach(() => {
 afterEach(() => {
   sender.detach();
   vi.useRealTimers();
-  setToolCallReporter(undefined);
+  setSpaceTurns(thisServer);
   setRelayEventReporter(undefined);
   setFolderRulesNoticeReporter(undefined);
   setProjectConfigActivity(undefined);
@@ -169,9 +171,35 @@ afterEach(() => {
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
+/** The port as the test setup filled it, put back after each test. */
+let thisServer: SpaceTurns;
+beforeEach(() => {
+  thisServer = spaceTurns();
+});
+
+/** Send this computer's tool calls home, as an agent computer's entry does. */
+function reportHome(): void {
+  const home = computerToolCalls(warn, () => NOW);
+  setSpaceTurns({ ...thisServer, toolCalls: { ...thisServer.toolCalls, ...home } });
+}
+
+/** One Codex shell call, as the stream's reader reports it. */
+function reportCall(call: Partial<ToolCallReport>): boolean {
+  return spaceTurns().toolCalls.record({
+    runtime: 'codex',
+    sessionId: 'chat-idle',
+    toolCallId: 'c-1',
+    name: 'shell',
+    input: '{}',
+    actor: { accountId: 'acct-ada', kind: 'agent', name: 'Ada' },
+    outcome: 'ok',
+    ...call,
+  });
+}
+
 describe('a runtime’s tool call, from another computer', () => {
   it('reaches the home on its live run, with a long input cut and named by its digest', async () => {
-    setToolCallReporter(computerToolCalls(warn, () => NOW));
+    reportHome();
     const run = liveRun('codex');
     const input = 'x'.repeat(9_000);
     recordRuntimeToolCall(
@@ -195,17 +223,10 @@ describe('a runtime’s tool call, from another computer', () => {
   });
 
   it('keeps a still-running call’s phase; a chat its home does not place writes nothing there', async () => {
-    setToolCallReporter(computerToolCalls(warn, () => NOW));
+    reportHome();
     const run = liveRun('codex');
-    const row = { action: 'runtime.tool_started', operation: 'execute', outcome: 'ok' } as const;
-    writeToolCallRow(
-      { runtime: 'codex', sessionId: run.sessionId, toolCallId: 'c-2', name: 'shell', input: '{}' },
-      { ...row, summary: 'Began shell' }
-    );
-    writeToolCallRow(
-      { runtime: 'codex', sessionId: 'chat-idle', toolCallId: 'c-3', name: 'shell', input: '{}' },
-      { ...row, summary: 'Began shell' }
-    );
+    reportCall({ sessionId: run.sessionId, toolCallId: 'c-2', phase: 'still_running' });
+    reportCall({ sessionId: 'chat-idle', toolCallId: 'c-3', phase: 'still_running' });
     await deliver();
     expect(ports.toolCall).toHaveBeenCalledTimes(1);
     expect(ports.toolCall.mock.calls[0]![0]).toMatchObject({ phase: 'still_running' });
@@ -213,13 +234,10 @@ describe('a runtime’s tool call, from another computer', () => {
   });
 
   it('sends a call with no live run, and its home names the chat’s agent from its own record (R1)', async () => {
-    setToolCallReporter(computerToolCalls(warn, () => NOW));
+    reportHome();
     const run = liveRun('codex', 'ended');
     forgetLiveRuns();
-    writeToolCallRow(
-      { runtime: 'codex', sessionId: run.sessionId, toolCallId: 'c-4', name: 'shell', input: '{}' },
-      { action: 'runtime.tool_used', operation: 'execute', outcome: 'ok', summary: 'Used shell' }
-    );
+    reportCall({ sessionId: run.sessionId, toolCallId: 'c-4' });
     await deliver();
     expect(ports.toolCall).toHaveBeenCalledTimes(1);
     expect(ports.toolCall.mock.calls[0]![0]).toMatchObject({
@@ -229,14 +247,56 @@ describe('a runtime’s tool call, from another computer', () => {
   });
 });
 
+describe('a tool call that once could not be sent', () => {
+  it('reaches its home with a name or id its home would refuse cut and named by its digest', async () => {
+    reportHome();
+    const run = liveRun('codex');
+    const long = `mcp__${'n'.repeat(400)}`;
+    const other = `mcp__${'n'.repeat(399)}x`;
+    for (const [toolCallId, name] of [
+      ['c-5', long],
+      ['c-6', other],
+      [long, 'shell'],
+      ['c-10', 'n'.repeat(129)],
+      ['c-11', 'mcp__dorkos  my tool é'],
+      ['c-12', 'n'.repeat(128)],
+    ] as const) {
+      expect(reportCall({ sessionId: run.sessionId, toolCallId, name, helperId: long })).toBe(true);
+    }
+    await deliver();
+    const calls = ports.toolCall.mock.calls.map(([call]) => call);
+    expect(calls).toHaveLength(6);
+    expect(calls[0]!.name).toMatch(/^mcp__n+\.\.\.sha256:[0-9a-f]{24}$/u);
+    // Two long names that begin alike stay two names.
+    expect(calls[1]!.name).not.toBe(calls[0]!.name);
+    expect(calls[2]!.toolCallId).toMatch(/^mcp__n+… sha256:[0-9a-f]{64}$/u);
+    expect(calls[3]!.name).toMatch(/^n{90}\.\.\.sha256:[0-9a-f]{24}$/u);
+    // Never read as one of DorkOS's own tools, whose calls its home does not record twice.
+    expect(calls[4]!.name).toMatch(/^mcp__dorkos--my-tool--\.\.\.sha256:[0-9a-f]{24}$/u);
+    expect(calls[5]!.name).toBe('n'.repeat(128));
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('goes home naming no run when the chat’s run cannot be read', async () => {
+    reportHome();
+    const run = liveRun('codex');
+    setLiveRunRead(() => {
+      throw new Error('database is locked');
+    });
+    expect(reportCall({ sessionId: run.sessionId, toolCallId: 'c-7' })).toBe(true);
+    await deliver();
+    expect(ports.toolCall.mock.calls[0]![0]).toMatchObject({
+      agentPath: '/agents/ada',
+      runless: { claimDiffered: true },
+    });
+  });
+});
+
 describe('the computer and its home disagreeing about a run', () => {
   it('writes nothing on the home when the computer names another agent for the run', async () => {
-    setToolCallReporter(computerToolCalls(warn, () => NOW));
+    reportHome();
     const run = liveRun('codex', 'running', '01HZY8X3K7Q4M2N6P9R5T1V0WZ');
-    writeToolCallRow(
-      { runtime: 'codex', sessionId: run.sessionId, toolCallId: 'c-9', name: 'shell', input: '{}' },
-      { action: 'runtime.tool_used', operation: 'execute', outcome: 'ok', summary: 'Used shell' }
-    );
+    reportCall({ sessionId: run.sessionId, toolCallId: 'c-9' });
     await deliver();
     expect(ports.toolCall).not.toHaveBeenCalled();
   });

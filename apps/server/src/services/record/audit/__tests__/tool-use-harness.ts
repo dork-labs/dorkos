@@ -14,7 +14,10 @@ import { onTestFinished } from 'vitest';
 import { AuditLog } from '../audit-log.js';
 import { AccountIds } from '../account-ids.js';
 import { initAuditTrail, resetAuditTrail } from '../audit-trail.js';
-import { recordToolUse, resetRecordedToolCalls } from '../record-tool-use.js';
+import {
+  recordToolUse,
+  resetRecordedToolCalls,
+} from '../../../runtimes/shared/tools/record-tool-use.js';
 import { setAgentHomeRegistry } from '../../../core/agent-identity/agent-home.js';
 
 /** The registered agent the harness's turns run as, by default. */

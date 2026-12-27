@@ -4,16 +4,16 @@
  * DorkOS's own tools, the turn passed through untouched, and a tool the turn
  * left running recorded once as started and settled once when its result comes.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { auditEvents, type Db } from '@dorkos/db';
+import { setSpaceTurns, spaceTurns } from '@dorkos/shared/space-turn-port';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { auditTrail, resetAuditTrail } from '../audit-trail.js';
+import { addressOf, toolTarget } from '../tool-call-row.js';
 import {
-  addressOf,
   bindDorkosToolNames,
   recordRuntimeToolCall,
-  toolTarget,
-} from '../record-tool-use.js';
+} from '../../../runtimes/shared/tools/record-tool-use.js';
 import { setAgentHomeRegistry } from '../../../core/agent-identity/agent-home.js';
 import { runTurn, SCOUT, setUpAuditTrail, toolRows } from './tool-use-harness.js';
 
@@ -67,6 +67,29 @@ describe('recordToolUse', () => {
       },
       { targetType: 'file', targetId: '/projects/scout/src/a.ts', outcome: 'failed' },
     ]);
+  });
+
+  it('ends the turn when a read of outside text cannot be marked, and passes nothing on', async () => {
+    const here = spaceTurns();
+    onTestFinished(() => setSpaceTurns(here));
+    const markOutsideText = () => {
+      throw new Error('no mark');
+    };
+    setSpaceTurns({ ...here, markOutsideText });
+    const received: StreamEvent[] = [];
+    const turn = async () => {
+      const { recordToolUse } = await import('../../../runtimes/shared/tools/record-tool-use.js');
+      const fake = {
+        type: 'codex',
+        async *sendMessage() {
+          yield start('t1', 'WebSearch', '{"query":"news"}');
+        },
+      };
+      const events = recordToolUse(fake as never).sendMessage('s', 'go', { cwd: SCOUT.home });
+      for await (const event of events) received.push(event);
+    };
+    await expect(turn()).rejects.toThrow('no mark');
+    expect(received).toEqual([]);
   });
 
   it('settles a call once, whichever terminal frames a runtime sends', async () => {
@@ -163,7 +186,7 @@ describe('recordToolUse', () => {
   });
 
   it('records a call left running when the caller stops early, by an agent it cannot name', async () => {
-    const { recordToolUse } = await import('../record-tool-use.js');
+    const { recordToolUse } = await import('../../../runtimes/shared/tools/record-tool-use.js');
     const fake = {
       type: 'codex',
       async *sendMessage() {

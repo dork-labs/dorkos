@@ -42,6 +42,7 @@ import {
   recordTurnLevels,
 } from '../../services/core/turn-power/turn-levels.js';
 import { noteNonBeatMessage } from '../../services/heartbeats/beat-turns.js';
+import { auditToolCalls } from '../../services/record/audit/tool-call-row.js';
 import { SESSION_COMPACT_CAPABILITY_ID } from '../../services/session/agent-compaction/compaction-capabilities.js';
 import { linkSessionId } from '../../services/session/resolution/session-key-registry.js';
 import { onProjectorRekey } from '../../services/session/session-state-projector.js';
@@ -89,6 +90,7 @@ const onThisServer: SpaceTurns = {
   inheritsLevel: (agentHome) => agentInheritsLevel(agentHome),
   markOutsideText: (sessionId, agentHome, source, options) =>
     markRunningTurnOutsider(sessionId, agentHome, source, options),
+  toolCalls: auditToolCalls,
 };
 
 /**
