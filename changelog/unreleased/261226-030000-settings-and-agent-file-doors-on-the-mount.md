@@ -27,6 +27,7 @@ covers:
   - 'refactor(server): the shared mount pieces pass the import and person-bar checks'
   - 'feat(api): eight settings and agent file routes move onto the capability mount'
   - 'feat(api): syncing agent files and moving a skill take a signed-in person'
+  - 'fix(api): a refused change to agent files says to use the app'
   - 'chore: shared lists for these routes'
   - 'chore: generated API docs and client for these routes'
   - 'refactor(server): leave out a front-door subject nothing on this branch uses'

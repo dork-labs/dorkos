@@ -110,12 +110,12 @@ const MoveSkillInputSchema = HarnessAdoptBodySchema.refine(
 /** What each write says to a caller that is not a person. */
 const SYNC_BAR = {
   code: 'person_only',
-  subject: 'agent files',
+  subject: 'agent files, in the DorkOS app',
   agent: 'Only a person can sync agent files, in DorkOS.',
 } as const satisfies PersonBarCopy;
 const MOVE_BAR = {
   code: 'person_only',
-  subject: 'agent files',
+  subject: 'agent files, in the DorkOS app',
   agent: 'Only a person can move a skill, in DorkOS.',
 } as const satisfies PersonBarCopy;
 

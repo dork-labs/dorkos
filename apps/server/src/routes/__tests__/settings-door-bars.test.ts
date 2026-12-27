@@ -102,6 +102,11 @@ describe.each(AGENT_FILE_WRITES)('%s, a person’s alone', (id, domain, method, 
     return [rest, invoke];
   };
   const refused = expect.objectContaining({ status: 403, code: 'person_only' });
+  const keyRefused = {
+    status: 403,
+    code: 'person_only',
+    detail: 'Only a person signed in to DorkOS can change agent files, in the DorkOS app.',
+  };
 
   it.each([
     ['a Full autonomy key that reaches all chats', false],
@@ -114,7 +119,7 @@ describe.each(AGENT_FILE_WRITES)('%s, a person’s alone', (id, domain, method, 
     );
     try {
       for (const kind of ['a verified key, login on', 'a verified key, login off']) {
-        expect(await askBoth(kind)).toEqual([refused, refused]);
+        expect(await askBoth(kind)).toEqual([keyRefused, keyRefused]);
       }
       // And the rule for keys says so itself, whatever bar stands in front of it.
       const rule = await invokeKeyWritesOf(
