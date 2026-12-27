@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(api): adding and removing a package source, deciding a held-back package, keeping an update's leftover files and unlinking a dev link move onto the capability mount"
+  - 'refactor(server): leave out a front-door subject nothing on this branch uses'
 ---
 
 ### Changed
