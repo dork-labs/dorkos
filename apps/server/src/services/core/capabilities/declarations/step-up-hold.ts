@@ -35,22 +35,30 @@ import type { CapabilityHandlerContext } from '../registry.js';
  * without asking `when`. Never read `request.accountOwner` in a hold: reading it marks a refusal
  * for want of the person's session (`routes/capability-dispatch.ts`). The one exception is a hold
  * with `http.stepUp.recheck: 'account-owner'`: it holds only the owner's own calls, so it asks
- * who is calling on every call, as the hand routes it replaced did.
+ * who is calling on every call, as the hand routes it replaced did. `ownerAuthority` is there only
+ * for a hold that declares {@link HoldDecision.readsOwner}.
  */
 export type HoldCall = Readonly<
-  Pick<CapabilityHandlerContext, 'request' | 'identity' | 'approval'>
+  Pick<CapabilityHandlerContext, 'request' | 'identity' | 'approval' | 'ownerAuthority'>
 >;
 
 /**
- * The {@link HoldCall} for one call: only the three things a hold may see of its context.
+ * The {@link HoldCall} for one call: only the things a hold may see of its context.
  *
  * @param context - The call's handler context.
+ * @param hold - The hold: it sees the owner only when it declares `readsOwner`.
  */
-export function holdCallOf(context: CapabilityHandlerContext): HoldCall {
+export function holdCallOf(
+  context: CapabilityHandlerContext,
+  hold: { readonly readsOwner?: true }
+): HoldCall {
   return Object.freeze({
     ...(context.request ? { request: context.request } : {}),
     ...(context.identity ? { identity: context.identity } : {}),
     ...(context.approval ? { approval: context.approval } : {}),
+    ...(hold.readsOwner && context.ownerAuthority
+      ? { ownerAuthority: context.ownerAuthority }
+      : {}),
   });
 }
 
@@ -81,6 +89,13 @@ export interface HoldDecision<Input> {
    * asking `when`, so it fails closed. Compose requires an HTTP surface.
    */
   readonly readsRequest?: true;
+  /**
+   * `when` and the statement (or sheet) read `call.ownerAuthority`: the owner the server resolved
+   * as the account-decision bar passed, never the input's. On a confirm it is the confirming
+   * request's, which that bar already holds to the owner that asked. Compose requires the bar, and
+   * every call without its proof is refused before any hold is asked.
+   */
+  readonly readsOwner?: true;
 }
 
 /**

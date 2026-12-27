@@ -337,7 +337,12 @@ describe('POST /api/rooms/:id/entries/:entryId/reactions', () => {
     const path = spec.body.paths['/api/rooms/{id}/entries/{entryId}/reactions'];
     expect(path?.post).toBeDefined();
     expect(path.post.tags).toEqual(['Rooms']);
-    expect(Object.keys(path.post.responses).sort()).toEqual(['202', '400', '401', '404', '409']);
+    // The mount adds the refusals every mounted route shares, so these are the
+    // ones this route must name, not the whole list.
+    expect(Object.keys(path.post.responses)).toEqual(
+      expect.arrayContaining(['202', '400', '401', '404', '409'])
+    );
+    expect(Object.keys(path.post.responses)).not.toContain('200');
     // The 429 went with the hourly count (DOR-2739): nothing caps an agent's
     // reactions, so no page may promise a refusal a client will never see.
     expect(path.post.description).not.toContain('REACTION_RATE_LIMITED');

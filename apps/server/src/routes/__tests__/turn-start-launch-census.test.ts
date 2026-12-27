@@ -24,6 +24,13 @@ import { describe, expect, it } from 'vitest';
 const ROUTES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
+ * Where a route moved onto the capability mount starts its turn. Each file there that defines a
+ * capability is read as a route file is; its handler reads the launch from the caller facts the
+ * mount hands it, by calling `.launchOf(` (`turnLaunch`), which is `httpLaunchOf` on the request.
+ */
+const SERVICES = path.resolve(ROUTES, '../services');
+
+/**
  * Helpers handed a launch their caller read, by `file#function`. Every handler
  * that calls one must call `httpLaunchOf(` itself, or be one of these.
  */
@@ -43,6 +50,16 @@ const EXCEPTIONS: Record<string, string> = {
   'session-command-intent-handover.ts#beganWithin': 'watches a run already started; starts nothing',
   'session-interrupt.ts#interruptSessionChat': 'a stop; starts nothing',
   'session-read-control.ts#openingOrMissing': 'reads a run; starts nothing',
+  'services/runs/run-capabilities.ts#accountWaits': 'reads which runs wait on an account',
+  'services/runs/run-capabilities.ts#chatRunsPage': 'reads a chat’s runs; starts nothing',
+  'services/runs/run-capabilities.ts#clearTurnUsage': 'clears the usage history; starts nothing',
+  'services/runs/sends/send-capability.ts#accept':
+    'a direct send, held to the caller’s own ceiling and marks (`SendCallerFacts`)',
+  'services/runs/turn-usage/turn-usage-capability.ts#turnUsageReport':
+    'reads the usage history; starts nothing',
+  'services/runs/wakes/wake-capabilities.ts#record': 'reads the watches; starts nothing',
+  'services/runs/wakes/wake-capabilities.ts#wakesDomain.describeApprovalSubject':
+    'names a watch on its card; starts nothing',
   'test-wakes.ts#createTestWakeRoutes': 'a test server’s wake routes; never mounted in production',
 };
 
@@ -52,12 +69,12 @@ const ROUTE_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete', 'all', '
 /** The type names that hold or build a turn start. */
 const PORT_TYPES = new Set(['SessionTurns', 'StartTurnInput']);
 
-/** Every non-test route file, relative to `routes`. */
-function routeFiles(dir = ROUTES): string[] {
+/** Every non-test source file under a folder, relative to `root`. */
+function sourceFiles(root: string, dir = root): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : routeFiles(full);
-    return entry.name.endsWith('.ts') ? [path.relative(ROUTES, full)] : [];
+    if (entry.isDirectory()) return entry.name === '__tests__' ? [] : sourceFiles(root, full);
+    return entry.name.endsWith('.ts') ? [path.relative(root, full)] : [];
   });
 }
 
@@ -90,10 +107,23 @@ function routeOf(node: ts.Node, source: ts.SourceFile): string | undefined {
 
 /** A top-level function's name: its own, or the constant it is assigned to. */
 function nameOf(node: ts.FunctionLikeDeclaration, source: ts.SourceFile): string {
+  const capability = capabilityOf(node, source);
+  if (capability !== undefined) return capability;
   if (node.name) return node.name.getText(source);
   const parent = node.parent;
   if (parent && ts.isVariableDeclaration(parent)) return parent.name.getText(source);
   return `<function at line ${source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1}>`;
+}
+
+/** A capability's handler, as `<constant>.<property>`, when that is what this function is. */
+function capabilityOf(node: ts.FunctionLikeDeclaration, source: ts.SourceFile): string | undefined {
+  const property = ts.isMethodDeclaration(node) ? node : node.parent;
+  if (!property || !(ts.isPropertyAssignment(property) || ts.isMethodDeclaration(property))) {
+    return undefined;
+  }
+  let at: ts.Node | undefined = property.parent;
+  while (at && !ts.isVariableDeclaration(at)) at = at.parent;
+  return at && `${at.name.getText(source)}.${property.name.getText(source)}`;
 }
 
 /** The port reach a node makes, if any. */
@@ -109,11 +139,19 @@ function reachOf(node: ts.Node, source: ts.SourceFile, helpers: Set<string>): st
   }
   if (ts.isPropertyAccessExpression(callee)) {
     if (callee.name.text === 'handOver') return '.handOver(';
+    // A turn's start is handed its turn; the agent computer's own `start()` takes nothing.
+    if (node.arguments.length === 0) return undefined;
     if (callee.name.text === 'start' && /port\)?$/u.test(callee.expression.getText(source))) {
       return 'port.start(';
     }
   }
   return undefined;
+}
+
+/** Whether a call reads the caller's launch: `httpLaunchOf(`, or `.launchOf(` off the caller facts. */
+function readsALaunch(callee: ts.Expression): boolean {
+  if (ts.isIdentifier(callee)) return callee.text === 'httpLaunchOf';
+  return ts.isPropertyAccessExpression(callee) && callee.name.text === 'launchOf';
 }
 
 /** Each handler of one source, by name, with what it does. */
@@ -132,13 +170,7 @@ function handlersOf(file: string, source: string, helpers: Set<string>): Map<str
       found.set(current, handler);
       const reach = reachOf(node, tree, helpers);
       if (reach) handler.reaches.add(reach);
-      if (
-        ts.isCallExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        node.expression.text === 'httpLaunchOf'
-      ) {
-        handler.readsLaunch = true;
-      }
+      if (ts.isCallExpression(node) && readsALaunch(node.expression)) handler.readsLaunch = true;
     }
     ts.forEachChild(node, (child) => visit(child, current));
   };
@@ -166,11 +198,16 @@ function offenders(sources: Record<string, string>): string[] {
     .map(([key, handler]) => `${key} reaches ${[...handler.reaches].join(', ')}`);
 }
 
-/** The live route sources, by file. */
+/** The live route sources by file, and every file that defines a capability, under `services/`. */
 function liveSources(): Record<string, string> {
-  return Object.fromEntries(
-    routeFiles().map((file) => [file, readFileSync(path.join(ROUTES, file), 'utf8')])
+  const read = (root: string, prefix: string) =>
+    sourceFiles(root).map(
+      (file) => [`${prefix}${file}`, readFileSync(path.join(root, file), 'utf8')] as const
+    );
+  const capabilities = read(SERVICES, 'services/').filter(([, source]) =>
+    source.includes('defineCapability(')
   );
+  return Object.fromEntries([...read(ROUTES, ''), ...capabilities]);
 }
 
 describe('every route handler that reaches the turn port reads its caller’s launch', () => {
@@ -188,6 +225,25 @@ describe('every route handler that reaches the turn port reads its caller’s la
     const reaching = reachingHandlers(liveSources());
     expect(reaching.get('session-send-message.ts#POST /:id/messages')?.readsLaunch).toBe(true);
     expect(reaching.get('session-command-intent-handler.ts#commandIntent')?.readsLaunch).toBe(true);
+  });
+
+  it('reads a capability’s handler the same way, by its constant', () => {
+    const dummy = `
+      export const readsIt = defineCapability({
+        id: 'made.reads',
+        invoke: async (deps, input, context) => {
+          const launch = context.request.callerFacts.turnLaunch.launchOf(input.id);
+          return deps.turns.handOver(startOf(launch));
+        },
+      });
+      export const skipsIt = defineCapability({
+        id: 'made.skips',
+        async invoke(deps, input) { return deps.turns.handOver(startOf(input)); },
+      });
+    `;
+    expect(offenders({ 'services/dummy.ts': dummy })).toEqual([
+      'services/dummy.ts#skipsIt.invoke reaches .handOver(',
+    ]);
   });
 
   it('flags a handler that reaches the port without the launch, beside one that reads it', () => {

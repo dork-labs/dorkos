@@ -11,6 +11,7 @@ import {
   closeForSession,
   resetLiveConnectionsForTests,
 } from '../../services/core/auth/sessions/live-connections.js';
+import type { CapabilityDefinition } from '../../services/core/capabilities/index.js';
 import { mountPieceHarness, probe } from './mount-piece-harness.js';
 
 const serve = mountPieceHarness();
@@ -18,7 +19,7 @@ afterEach(() => resetLiveConnectionsForTests());
 
 let closed = 0;
 let untie: () => void = () => {};
-const open = {
+const open: CapabilityDefinition = {
   ...probe(
     'probe.open',
     { method: 'post', path: '/api/probe-open', callerFacts: ['signInLifetime'] },
@@ -29,7 +30,7 @@ const open = {
     }
   ),
   // It changes nothing, so a key's level never decides what is compared.
-  tier: 'observe' as const,
+  tier: 'observe',
 };
 type User = NonNullable<ApiEnv['Variables']['user']>;
 const as =

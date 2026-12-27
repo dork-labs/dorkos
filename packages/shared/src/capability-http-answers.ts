@@ -62,7 +62,19 @@ export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
  * - `signedInSession`: whether a browser session signed in, so a sheet has someone to ask.
  * - `goesOnWithoutSheet`: whether the person at this computer needs no "Confirm it's you".
  * - `answeringFrom`: the name of the other device an approval is answered from.
+ * - `signInAsked`: whether the session gate asked this request for a credential. It says nothing
+ *   about who answered, and an open gate asks nobody.
  * - `signInLifetime`: end something this call opened when the sign-in that opened it ends.
+ * - `credentialLifetime`: the same, for a sign-in or an API key, whichever opened it.
+ * - `connectionEncrypted`: whether the request came over an encrypted connection, so nobody on the
+ *   same network can copy what it carries. It says nothing about who sent it.
+ * - `turnLaunch`: what limits a turn this caller starts, worked out by the server, and where it may
+ *   start one: each an answer, never the request.
+ * - `commandScope`: which installed commands a chat may run for this caller: the agent bar's answer,
+ *   the first-Send bar's, and the owner key, each asked when it is called.
+ * - `workspaceCaller`: who asks for a new workspace: trusted or not, and an agent's name.
+ * - `modelSettings`: the DorkOS model setup's own refusal of this caller, if any.
+ * - `messageSender`: record an accepted message, so signing out what sent it takes it back.
  */
 export const HTTP_CALLER_FACTS = [
   'clientIdAsSent',
@@ -75,7 +87,15 @@ export const HTTP_CALLER_FACTS = [
   'signedInSession',
   'goesOnWithoutSheet',
   'answeringFrom',
+  'signInAsked',
   'signInLifetime',
+  'credentialLifetime',
+  'connectionEncrypted',
+  'turnLaunch',
+  'commandScope',
+  'workspaceCaller',
+  'modelSettings',
+  'messageSender',
 ] as const;
 
 /** One of {@link HTTP_CALLER_FACTS}. */
@@ -122,9 +142,16 @@ export interface HttpAnswerSurface {
   spanningParams?: readonly string[];
   /**
    * The input field that takes the whole JSON body, whatever its shape, so nothing in the body can
-   * fill a field the path or query fills. Absent from the input when no body was sent.
+   * fill a field the path or query fills. Absent from the input when no body was sent. The field's
+   * schema decides what reaches the handler: an open one (`z.unknown()`) lets it answer for a list
+   * or a wrong shape itself, and the definition's `httpBody` then says what the body should be.
    */
   bodyField?: string;
+  /**
+   * On a write, refuse a query field its own path does not read (`query`) as input that fails the
+   * schema, before the body is looked at. Absent, such a field is ignored. `/invoke` reads no query.
+   */
+  refuseUnknownQuery?: true;
   /**
    * Its own rate limit, counted right after its prechecks and before any bar. The path and
    * `/invoke` share one count per caller.
@@ -132,6 +159,12 @@ export interface HttpAnswerSurface {
   rateLimit?: HttpRateLimit;
   /** With `roomCaller`, the hand route's name the caller is resolved under. Absent, the room routes'. */
   roomCallerDoor?: HttpRoomCallerDoor;
+  /**
+   * With `roomCaller`, the input field whose path segment names a chat: a caller that may not read
+   * that chat gets the chat routes' own `404 session_not_found`, right after the prechecks and
+   * before anything else is asked, on this path and on `/invoke` alike. Never with a hold.
+   */
+  sessionReadGuard?: string;
   /** The answers about its caller the handler may read. See {@link HTTP_CALLER_FACTS}. */
   callerFacts?: readonly HttpCallerFact[];
   /**

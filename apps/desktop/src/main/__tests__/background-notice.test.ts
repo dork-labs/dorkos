@@ -8,8 +8,12 @@ vi.mock('node:fs', () => ({
   mkdirSync: vi.fn(),
 }));
 
-import { announceBackgroundRunning, NOTICE_FILE_PATH } from '../background-notice';
-import { app, dialog, resetElectronMock } from './electron-mock';
+import {
+  announceBackgroundRunning,
+  NOTICE_FILE_PATH,
+  resetBackgroundNotice,
+} from '../background-notice';
+import { app, dialog, resetElectronMock, shownMessageBox } from './electron-mock';
 
 const mockedReadFileSync = vi.mocked(readFileSync);
 const mockedWriteFileSync = vi.mocked(writeFileSync);
@@ -28,6 +32,7 @@ function ledger(contents: Record<string, boolean> | null): void {
 
 beforeEach(() => {
   resetElectronMock();
+  resetBackgroundNotice();
   mockedReadFileSync.mockReset();
   mockedWriteFileSync.mockReset();
 });
@@ -43,9 +48,7 @@ describe('announceBackgroundRunning', () => {
 
     await announceBackgroundRunning();
 
-    const [options] = vi.mocked(dialog.showMessageBox).mock.calls[0] as [
-      Electron.MessageBoxOptions,
-    ];
+    const options = shownMessageBox();
     expect(options.message).toBe('DorkOS is still running, so your agents keep working.');
     expect(options.detail).toContain('menu bar');
     expect(options.buttons).toEqual(['Got It', 'Quit DorkOS']);
@@ -57,9 +60,7 @@ describe('announceBackgroundRunning', () => {
 
     await announceBackgroundRunning();
 
-    const [options] = vi.mocked(dialog.showMessageBox).mock.calls[0] as [
-      Electron.MessageBoxOptions,
-    ];
+    const options = shownMessageBox();
     expect(options.detail).toContain('notification area');
   });
 
@@ -94,13 +95,15 @@ describe('announceBackgroundRunning', () => {
     expect(app.quit).not.toHaveBeenCalled();
   });
 
-  it('still shows the notice when the ledger cannot be written', async () => {
+  it('shows the notice once when the ledger cannot be written', async () => {
     ledger(null);
     mockedWriteFileSync.mockImplementation(() => {
       throw new Error('read-only volume');
     });
 
     await expect(announceBackgroundRunning()).resolves.toBeUndefined();
+    // The notice's own window was the last to close, so it is asked for again.
+    await announceBackgroundRunning();
     expect(dialog.showMessageBox).toHaveBeenCalledTimes(1);
   });
 });
