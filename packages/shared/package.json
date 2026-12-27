@@ -13,6 +13,10 @@
       "types": "./src/secret-text.ts",
       "default": "./dist/secret-text.js"
     },
+    "./setup-card-text": {
+      "types": "./src/setup-card-text.ts",
+      "default": "./dist/setup-card-text.js"
+    },
     "./mcp-limits": {
       "types": "./src/mcp-limits.ts",
       "default": "./dist/mcp-limits.js"

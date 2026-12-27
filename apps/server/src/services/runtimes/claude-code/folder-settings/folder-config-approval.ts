@@ -15,6 +15,7 @@
  * @module services/runtimes/claude-code/folder-settings/folder-config-approval
  */
 import type { ComputerAsks } from '@dorkos/shared/computer-asks';
+import { setupValueText } from '@dorkos/shared/setup-card-text';
 import {
   folderConfigEntry,
   isFolderConfigApproved,
@@ -46,7 +47,7 @@ export function folderConfigDetail(
   parts: readonly FolderConfigPart[]
 ): string {
   return parts
-    .map((part) => `${PART_HEADINGS[part]}:\n${JSON.stringify(values[part] ?? null, null, 2)}`)
+    .map((part) => `${PART_HEADINGS[part]}:\n${setupValueText(values[part] ?? null).shown}`)
     .join('\n\n');
 }
 

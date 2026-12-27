@@ -253,6 +253,11 @@ export {
   SNAPSHOT_RETENTION,
 } from './backup.js';
 export type { MigrationState, SnapshotOptions } from './backup.js';
+export {
+  clearKeptSnapshotDetails,
+  CLEARED_CARD_DETAIL,
+  SETUP_CARD_CAPABILITY_IDS,
+} from './snapshot-scrub.js';
 
 // The data update at boot: after the caller's `snapshotBeforeMigrations`, every
 // pending migration in one transaction, in a worker thread, step by step.

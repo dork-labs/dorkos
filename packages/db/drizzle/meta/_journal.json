@@ -1933,6 +1933,13 @@
       "when": 1798449526281,
       "tag": "20261228091846_dor5324_drop_a2a_tasks",
       "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "6",
+      "when": 1798465850496,
+      "tag": "20261228135050_setup_card_details",
+      "breakpoints": true
     }
   ]
 }

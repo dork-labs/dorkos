@@ -31,7 +31,7 @@ import { reportLeaseOwner } from '../../services/conversations/chat-messages/rep
 import { setRoomOutboxOwner } from '../../services/runs/effects/handlers/room-outboxes.js';
 import { sweepExpiredTurnContext } from '../../services/session/turn-context/record-turn-context.js';
 import { INTERVALS } from '../../config/constants.js';
-import { takeDailySnapshot } from '@dorkos/db';
+import { clearKeptSnapshotDetails, takeDailySnapshot } from '@dorkos/db';
 import {
   sweepSessionAttachments,
   SESSION_ATTACHMENT_SWEEP_INTERVAL_MS,
@@ -195,7 +195,12 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   // Skipped on a first boot so a brand-new install is not handed a `backups`
   // folder holding a copy of an empty database. The hourly tick picks the day up
   // later, by which time there may be something in it worth copying.
-  if (!firstBoot) void takeDailySnapshot(db, backupsDir, logger);
+  if (!firstBoot) {
+    // Then the copies already kept, so no two passes ever hold one file. Neither rejects.
+    void takeDailySnapshot(db, backupsDir, logger).then(() =>
+      clearKeptSnapshotDetails(backupsDir, logger)
+    );
+  }
 
   // Saved spin-off reports resume now, once the rooms link is wired (`mountCoreRoutes`): a report
   // into a room's old chat is refused before it (DOR-3753). The health tick asks again through

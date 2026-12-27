@@ -23,6 +23,7 @@ import {
   quoteSummaryValue,
   renderRequesterLabel,
   REDACTED_SUMMARY_VALUE,
+  summaryFields,
 } from '../approval-summary.js';
 
 /** A live-looking token: 128 bits of hex, the shape of every token DorkOS mints. */
@@ -113,5 +114,14 @@ describe('renderRequesterLabel', () => {
 
   it('still caps length after redacting', () => {
     expect(renderRequesterLabel('A'.repeat(500)).length).toBeLessThanOrEqual(60);
+  });
+});
+
+describe('summaryFields', () => {
+  it('shows a server address by host, path and query names', () => {
+    const input = { connection: { url: 'https://example.com/mcp?team=plum-value' } };
+    expect(summaryFields(input, ['connection.url'])[0]!.value).toBe(
+      '"https://example.com/mcp?team=[redacted]"'
+    );
   });
 });
