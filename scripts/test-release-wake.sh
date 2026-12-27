@@ -71,12 +71,12 @@ check '... asked as daily-release.sh facts asks' 'npm view dorkos@0.142.0 versio
 check '... then lets its caches agree before it wakes' yes \
   "$(s=$SECONDS; SETTLE=2 woke 77 0.142.0 true >/dev/null; [ $((SECONDS - s)) -ge 2 ] && echo yes || echo no)"
 check 'a failed publish does not wait for npm' "0 0 $W" "$(RUN_ENDS=failure woke 77 0.142.0 true)"
-check 'npm never shows it: wakes anyway, warned' "0 130 $W 1" "$(NPM_AT=0 woke 77 0.142.0 true) $(grep -c '^::warning::' "$tmp/out")"
-check 'a run that never ends: wakes anyway, warned' "0 0 $W 1" "$(RUN_ENDS='' woke 77 0.142.0 true) $(grep -c '^::warning::' "$tmp/out")"
+check 'npm never shows it: wakes anyway, and ends red' "1 130 $W 1" "$(NPM_AT=0 woke 77 0.142.0 true) $(grep -c '^::error::' "$tmp/out")"
+check 'a run that never ends: wakes anyway, and ends red' "1 0 $W 1" "$(RUN_ENDS='' woke 77 0.142.0 true) $(grep -c '^::error::' "$tmp/out")"
 check 'a pending daily-release run is not replaced: it waits its turn (an old dead one does not count)' "0 0 $W 5" \
   "$(WAITING_FOR=4 woke 77 0.142.0 false) $(grep -c '/workflows/daily-release.yml/runs' "$tmp/log")"
-check '... and dispatches nothing while it stays pending' '0 0  1' \
-  "$(WAITING_FOR=999 woke 77 0.142.0 false) $(grep -c '^::warning::' "$tmp/out")"
+check '... and ends red, dispatching nothing, if it stays pending' '1 0  1' \
+  "$(WAITING_FOR=999 woke 77 0.142.0 false) $(grep -c '^::error::' "$tmp/out")"
 check 'a dispatch that fails is tried again' "0 0 $W|$W" "$(DISPATCH_FAILS=1 woke 77 0.142.0 false)"
 check 'three failed dispatches fail the run' "1 0 $W|$W|$W" "$(DISPATCH_FAILS=9 woke 77 0.142.0 false)"
 
