@@ -5,6 +5,7 @@ import {
 } from '@dorkos/shared/schemas';
 import { RoomRepoSidecarSchema } from '@dorkos/shared/room-repo';
 import { generateOpenAPISpec, LocalRoomRepoSchema } from '../openapi-registry.js';
+import { composeCapabilityRegistryForDocs } from '../self-description/dorkos-registry.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
 
 /** Validates the OpenAPI export pipeline produces a valid, complete spec. */
@@ -149,6 +150,16 @@ describe('export-openapi', () => {
     expect(search?.get?.description).toContain('never reaches a transcript');
     expect(search?.get?.description).toContain('warnings');
   });
+
+  it.each(['relay.claim_chat', 'connectors.add_event_subscription'])(
+    'documents the 428 of %s, which waits for “Confirm it’s you”',
+    (id) => {
+      const { http } = composeCapabilityRegistryForDocs().get(id)!.surfaces;
+      expect(http?.stepUp).toBeDefined();
+      const operation = generateOpenAPISpec().paths?.[http!.path]?.[http!.method];
+      expect(operation?.responses).toHaveProperty('428');
+    }
+  );
 
   it('documents the all-packages update door: a read that discloses, and an apply bound to it', () => {
     const spec = generateOpenAPISpec();

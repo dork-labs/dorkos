@@ -160,7 +160,7 @@ describe('notification confirmation', () => {
 
   it('holds the same choice sent by its id, and refuses it from the network', async () => {
     const byId = '/api/capabilities/connectors.add_event_subscription/invoke';
-    const choice = { connectionId: 'connection-a', ...CREATE };
+    const choice = { connectionId: 'connection-a', updates: CREATE };
     const away = await owner.call('post', byId, 'lan').send(choice);
     expect([away.status, away.body.heldActionId]).toEqual([403, undefined]);
     const held = await owner.call('post', byId, 'own-tunnel').send(choice);
@@ -171,6 +171,17 @@ describe('notification confirmation', () => {
       result: { id: 'subscription-a' },
     });
     expect(grants.approve).toHaveBeenCalledOnce();
+  });
+
+  it('refuses a body that is not exactly a choice of updates, in one sentence', async () => {
+    // The path names the account: a body that names one too is refused, never quietly ignored.
+    for (const body of [{ ...CREATE, connectionId: 'connection-b' }, { ...CREATE, extra: 1 }, []]) {
+      const res = await owner.call('post', `${PREFIX}/subscriptions`, 'own-tunnel').send(body);
+      expect(res.status).toBe(400);
+      expect(res.body.detail).toBe('Check the notification settings and try again.');
+      expect(res.body.issues).toBeUndefined();
+    }
+    expect(grants.approve).not.toHaveBeenCalled();
   });
 
   it('sends nothing when the mini app’s updates would go to another agent by the confirm', async () => {

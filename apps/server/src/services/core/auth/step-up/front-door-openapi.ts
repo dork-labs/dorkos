@@ -108,6 +108,7 @@ export const HELD_WRITES = new Set([
   'post /api/connectors/connections',
   'post /api/connectors/connections/{connectionId}/reconnect',
   'post /api/connectors/connections/{connectionId}/resume',
+  'post /api/connectors/connections/{connectionId}/events/subscriptions',
   'put /api/connectors/connections/{connectionId}/events/source',
   'post /api/connectors/access-changes/{changeId}/reversal',
   // DOR-4794: turning writes back on; turning it off answers at once.
@@ -121,6 +122,7 @@ export const HELD_WRITES = new Set([
   'post /api/marketplace/held-back/{name}/decision',
   'post /api/marketplace/sources',
   'post /api/shapes/{name}/applications',
+  'post /api/relay/unclaimed-chats/{id}/binding',
   // DOR-4355 M3, Security's census nit: every held M3 route documents its 428.
   'post /api/connectors/agent-requests/{requestId}/decision',
   'post /api/connectors/agent-requests/{requestId}/authentication-flows',

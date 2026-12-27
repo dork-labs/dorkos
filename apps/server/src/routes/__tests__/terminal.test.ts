@@ -9,9 +9,11 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
+import { noopLogger } from '@dorkos/shared/logger';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { terminalDomain } from '../../services/core/runtime-doors/terminal/terminal-capabilities.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { terminalDoors } from '../../startup/steps/capability-wiring/route-door-deps.js';
 import {
   TerminalManager,
@@ -109,5 +111,31 @@ describe('terminal routes', () => {
     await request(fixtureServer).post('/api/terminal').send({ cwd: boundary }).expect(201);
     // Deleting an unknown id is still a clean 204 (idempotent).
     await request(fixtureServer).delete('/api/terminal/nonexistent').expect(204);
+  });
+
+  it('opens nothing for a door that can’t tie the terminal to its credential', async () => {
+    const create = vi.spyOn(manager, 'create');
+    const deps = { terminalDoorDeps: terminalDoors(manager) };
+    const registry = composeRegistry([terminalDomain], { logger: noopLogger, ...deps });
+    await expect(registry.invoke('terminal.create', { cwd: boundary })).rejects.toMatchObject({
+      payload: { code: 'TERMINAL_NOT_HERE' },
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('unties a terminal from its credential once it is torn down', async () => {
+    const untie = vi.fn();
+    const credentialLifetime = { closeWith: () => untie };
+    const create = terminalDomain.capabilities.find(({ id }) => id === 'terminal.create')!;
+    const opened = await create.invoke(
+      { terminalDoorDeps: terminalDoors(manager) } as never,
+      {
+        cwd: boundary,
+      },
+      { request: { callerFacts: { credentialLifetime } } } as never
+    );
+    expect(untie).not.toHaveBeenCalled();
+    manager.destroy((opened as { id: string }).id);
+    expect(untie).toHaveBeenCalledOnce();
   });
 });

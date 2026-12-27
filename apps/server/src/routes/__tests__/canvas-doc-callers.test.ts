@@ -350,6 +350,28 @@ describe('canvas document callers, before anyone owns this install', () => {
     });
   });
 
+  it('refuses an agent token it can’t verify, and never as a save the caller may see', async () => {
+    expect(await routes({ agent: 'made-up-agent-token' })).toEqual({
+      channel: UNVERIFIED,
+      events: UNVERIFIED,
+      fileSaves: SAVES_REFUSED,
+      recover: SAVES_REFUSED,
+    });
+  });
+
+  it('refuses a file-save recovery that carries a query, and keeps its answers out of caches', async () => {
+    const recover = `${docs()}/file-saves/${randomUUID()}/recover`;
+    const body = { expectedIncarnation: incarnation };
+    const queried = await send('post', `${recover}?path=made-up`, {}, body);
+    expect([queried.status, queried.body.detail]).toEqual([
+      400,
+      'That save recovery request isn’t valid.',
+    ]);
+    const plain = await send('post', recover, {}, body);
+    expect(plain.status).toBe(404);
+    for (const res of [queried, plain]) expect(res.headers['cache-control']).toBe('no-store');
+  });
+
   it('reads through /invoke as the person at this computer, and refuses a revoked token', async () => {
     expect(await invokeChannel({})).toEqual({ status: 200 });
     expect(await invokeChannel({ agent: tokens.revoked })).toEqual(UNVERIFIED);

@@ -123,11 +123,13 @@ export function conformanceMountMoveSamples(
     'connectors.get_event_source': { connectionId: 'conformance-connection' },
     'connectors.add_event_subscription': {
       connectionId: 'conformance-connection',
-      requestId: '6be1ef29-aa17-4050-8c29-dcb235c1c372',
-      definitionId: 'conformance-definition',
-      filter: {},
-      agentId: 'conformance-agent',
-      destination: { kind: 'agent', id: 'conformance-agent' },
+      updates: {
+        requestId: '6be1ef29-aa17-4050-8c29-dcb235c1c372',
+        definitionId: 'conformance-definition',
+        filter: {},
+        agentId: 'conformance-agent',
+        destination: { kind: 'agent', id: 'conformance-agent' },
+      },
     },
     'connectors.remove_event_subscription': {
       connectionId: 'conformance-connection',

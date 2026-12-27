@@ -213,10 +213,16 @@ const listSubscriptionsCapability = defineCapability({
 
 const ADD_SUBSCRIPTION_ID = 'connectors.add_event_subscription';
 
-/** What the owner sends to choose updates, with the account the path names. */
-const AddSubscriptionInput = CreateConnectionEventSubscriptionSchema.extend({
-  connectionId: ConnectionId,
-});
+/**
+ * What the owner sends to choose updates, kept apart from the account the path names
+ * (`http.bodyField`): the body is checked whole, so one that names an account too is refused.
+ */
+const AddSubscriptionInput = z
+  .object({
+    connectionId: ConnectionId,
+    updates: CreateConnectionEventSubscriptionSchema.describe('Which updates, and where they go.'),
+  })
+  .strict();
 
 /** One owner's choice of updates, as the sheet binds it and the grant takes it. */
 interface ChosenUpdates {
@@ -233,13 +239,8 @@ function chosenUpdates(
   owner: ConnectorOwnerAuthority,
   input: z.infer<typeof AddSubscriptionInput>
 ): ChosenUpdates {
-  const {
-    requestId,
-    connectionId,
-    extensionId,
-    manageExistingTrigger: _existing,
-    ...asked
-  } = input;
+  const { connectionId, updates } = input;
+  const { requestId, extensionId, manageExistingTrigger: _existing, ...asked } = updates;
   const reviewId = `owner-event:${createHash('sha256').update(stableStringify(owner)).digest('hex')}:${requestId}`;
   if (!extensionId) return { reviewId, scope: asked };
   const scope = miniAppScope(events, owner, connectionId, extensionId, asked);
@@ -282,6 +283,7 @@ const addSubscriptionCapability = defineCapability({
       stability: 'stable',
       success: 201,
       successes: [201, 202],
+      bodyField: 'updates',
       stepUp: { kind: 'setting', subject: 'connected apps' },
       ...EVENT_DOOR,
     },
@@ -291,7 +293,8 @@ const addSubscriptionCapability = defineCapability({
     readsOwner: true,
     statement: (deps, input, { ownerAuthority }) => {
       const events = eventDepsOf(deps);
-      const { connectionId, manageExistingTrigger, extensionId } = input;
+      const { connectionId } = input;
+      const { manageExistingTrigger, extensionId } = input.updates;
       try {
         if (!ownerAuthority) throw new Error('A notification hold needs its owner.');
         const { reviewId, scope } = chosenUpdates(events, ownerAuthority, input);
@@ -319,7 +322,8 @@ const addSubscriptionCapability = defineCapability({
   },
   invoke: async (deps, input, context) => {
     const owner = ownerOf(context);
-    const { connectionId, manageExistingTrigger, extensionId } = input;
+    const { connectionId } = input;
+    const { manageExistingTrigger, extensionId } = input.updates;
     try {
       const events = eventDepsOf(deps);
       const { reviewId, scope } = chosenUpdates(events, owner, input);

@@ -97,4 +97,13 @@ describe('a delivery status, on its path and by id', () => {
       expect(res.text).not.toContain('made-up-private-marker');
     }
   });
+
+  it('reads no receipt for a door that can’t say whether a sign-in was asked for', async () => {
+    const deps = relayBusDepsFrom({ relayCore: { getDeliveryReceipt } as never });
+    const registry = composeRegistry(RELAY_BUS_DOMAINS, { logger: noopLogger, ...deps });
+    await expect(
+      registry.invoke('relay.get_delivery_status', { messageId: MESSAGE })
+    ).rejects.toMatchObject({ payload: { code: 'NOT_ON_THIS_SURFACE' } });
+    expect(getDeliveryReceipt).not.toHaveBeenCalled();
+  });
 });
