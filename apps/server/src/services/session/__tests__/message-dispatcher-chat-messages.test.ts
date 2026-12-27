@@ -38,7 +38,7 @@ import {
   noteRoomTurnWords,
   roomTurnReadOutsideWords,
 } from '../../core/turn-power/outside-words.js';
-import { liveOutsideTurnCheck } from '../local-browser/outside-turn.js';
+import { liveOutsideTurnCheck } from '../../../startup/steps/permissions/local-browser-outside-turn.js';
 import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
 import {
   lastTurnHeld,

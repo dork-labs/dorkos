@@ -76,12 +76,12 @@
  * time, so one unreadable field never costs another, and a section that still
  * cannot be written is dropped and logged rather than left half-applied.
  *
- * @module services/core/safe-defaults/protected-state
+ * @module services/core/config/protected/protected-state
  */
 import { z } from 'zod';
 import { UserConfigSchema } from '@dorkos/shared/config-schema';
 import type { UserConfig } from '@dorkos/shared/config-schema';
-import { logger } from '../../../lib/logger.js';
+import { logger } from '../../../../lib/logger.js';
 import { DOOR_CARRYOVERS } from './door-carryovers.js';
 import { TRUSTED_CARRYOVERS } from './trusted-carryovers.js';
 import {
@@ -144,7 +144,7 @@ export { resetConfigSection } from './telemetry-protections.js';
  * is the protective side: a stored string is carried when the fresh value is
  * `null`, so a wipe never runs the step a second time.
  */
-export type CarryoverDirection =
+type CarryoverDirection =
   'boolean' | 'lower' | 'higher' | 'restricted' | 'ruled' | 'oneOf' | 'entries' | 'stamped';
 
 /** One config leaf whose default is permissive, and the direction that protects. */
@@ -201,6 +201,7 @@ export interface ProtectiveCarryover {
  * still needs handling is the opposite one — someone who chose to keep sharing —
  * and that travels as a whole decision through
  * {@link salvageTelemetryDecision}, not as a per-leaf comparison.
+ * @internal Exported for testing.
  */
 export const PROTECTIVE_CARRYOVERS: readonly ProtectiveCarryover[] = [
   ...TELEMETRY_CARRYOVERS,
@@ -456,7 +457,7 @@ export const PROTECTIVE_CARRYOVERS: readonly ProtectiveCarryover[] = [
 ] as const;
 
 /** The subset of a stored config this module knows how to carry across a wipe. */
-export interface SalvagedProtections {
+interface SalvagedProtections {
   /**
    * The person's whole telemetry answer, present only when the stored file
    * recorded that they gave one. Always complete: never a bare
@@ -566,6 +567,7 @@ function writePath(root: Record<string, unknown>, path: string, value: unknown):
  * @param stored - The parsed contents of the config file being replaced.
  * @param freshTelemetry - The `telemetry` block a fresh config carries.
  * @returns The recoverable answer, or `undefined` when none should be carried.
+ * @internal Exported for testing.
  */
 export function salvageTelemetryDecision(
   stored: unknown,
@@ -712,6 +714,7 @@ function moreProtective(
  *   `undefined` when the file could not be parsed at all.
  * @param fresh - The config as it stands after the wipe, i.e. the defaults.
  * @returns The protections to re-apply on top of `fresh`.
+ * @internal Exported for testing.
  */
 export function salvageProtectedState(stored: unknown, fresh: unknown): SalvagedProtections {
   const salvaged: SalvagedProtections = { leaves: {}, dropped: [] };
@@ -789,6 +792,7 @@ export interface ProtectedStateStore {
  * @param store - The freshly-created store to write into.
  * @param salvaged - The output of {@link salvageProtectedState}.
  * @returns The dot-paths actually restored, for logging and tests.
+ * @internal Exported for testing.
  */
 export function applyProtectedState(
   store: ProtectedStateStore,

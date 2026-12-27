@@ -95,8 +95,7 @@
  * @module services/core/config-manager
  */
 import { initAccountSigninPolicy } from '../health/account-signin-policy.js';
-import Conf from 'conf';
-import { type Schema } from 'conf';
+import Conf, { type Schema } from 'conf';
 import { z } from 'zod';
 import fs from 'fs';
 import path from 'path';
@@ -110,15 +109,16 @@ import type { UserConfig, SidebarItemRef } from '@dorkos/shared/config-schema';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import { logger, logError } from '../../lib/logger.js';
 import { SERVER_VERSION } from '../../lib/version.js';
-import { ConfigUnreadableError, formatConfigLoadError } from './config/boot-errors.js';
-export {
+import {
   ConfigBootError,
-  ConfigUnreadableError,
   ConfigMigrationFailedError,
+  ConfigUnreadableError,
+  formatConfigLoadError,
 } from './config/boot-errors.js';
+export { ConfigBootError, ConfigUnreadableError, ConfigMigrationFailedError };
 import { browserSettingRefusal } from './config/browser-setting.js';
 import { hubPinnedRead, hubSettingRefusal } from './config/hub-settings.js';
-import { resetConfigSection, restoreProtectedState } from './safe-defaults/protected-state.js';
+import { resetConfigSection, restoreProtectedState } from './config/protected/protected-state.js';
 import { backupConfigFile } from './config/backups.js';
 import { readStoredConfigForSalvage } from './config/salvage-read.js';
 import { loadConfigStore } from './config/load-store.js';
@@ -901,7 +901,7 @@ export class ConfigManager {
    *
    * A whole-config reset keeps the settings a person moved to the protective
    * side — their telemetry answer, a login gate they switched on, a bound they
-   * tightened (see `safe-defaults/protected-state.ts`). "Reset my preferences" is not
+   * tightened (see `config/protected/`). "Reset my preferences" is not
    * consent to start sharing again, and this is the verb the operator's own
    * phrasing was about: the safe option has to win *in case things get reset*.
    *

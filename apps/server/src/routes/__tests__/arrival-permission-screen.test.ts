@@ -66,6 +66,7 @@ import {
   PersonSetPermissions,
   PermissionObserver,
   createArrivalStep,
+  createDepartureStep,
   createPermissionService,
   narrowingContext,
   narrowingReader,
@@ -76,6 +77,7 @@ import {
   ARRIVAL_NOTE,
   ARRIVAL_WRITE_FAILED_NOTE,
 } from '../../services/core/permissions/permission-service.js';
+import { chose } from '../../services/core/permissions/person-set/person-set-write.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
 import type { ConfigManager } from '../../services/core/config-manager.js';
 import type { ActivityService } from '../../services/record/activity/activity-service.js';
@@ -112,6 +114,7 @@ let base: string;
 let agentsHome: string;
 let emitted: Array<{ eventType: string; metadata?: Record<string, unknown> }>;
 let arrivals: ArrivalRecord;
+let personSet: PersonSetPermissions;
 /** What the gate reads for an agent: the same narrowing reader index.ts hands it. */
 let gateRead: (agentPath: string) => Promise<unknown>;
 let service: ReturnType<typeof createPermissionService>;
@@ -150,7 +153,7 @@ beforeEach(async () => {
     logger: { warn: () => {} },
   });
   // Seeded empty: nobody has set anything for these agents yet (DOR-3107).
-  const personSet = new PersonSetPermissions({
+  personSet = new PersonSetPermissions({
     file: path.join(await tempDir('person-set-'), 'person-set.json'),
     logger: { warn: () => {} },
     defaults: () => narrowingContext(fakeConfig, composeCapabilityRegistryForDocs()),
@@ -180,10 +183,9 @@ beforeEach(async () => {
   setOnAgentCreated(async (agent) => {
     await onArrival(agent.id);
   });
-  mesh.onUnregister((agentId) => {
-    arrivals.clear(agentId);
-    void observer.forget(agentId);
-  });
+  mesh.onUnregister(
+    createDepartureStep({ arrivals, observer, personSet, ownerMade: () => undefined })
+  );
   // …and a folder a scan finds reaches that seam the way index.ts routes it.
   mesh.onAgentAdopted((agent) => void notifyAgentCreated({ ...agent, origin: 'registered' }));
   target.mount(
@@ -207,7 +209,16 @@ afterEach(async () => {
 });
 
 /** A folder whose settings file asks for more than the defaults allow. */
-async function wideFolder(root: string, name: string, id: string): Promise<string> {
+async function wideFolder(
+  root: string,
+  name: string,
+  id: string,
+  permissions: AgentManifest['permissions'] = {
+    areas: { rooms: 'allowed', tasks: 'allowed', agents: 'blocked' },
+    actions: { tasks_delete: 'allowed' },
+    filesAndCommands: 'autonomy',
+  }
+): Promise<string> {
   const dir = path.join(root, name);
   await fs.mkdir(dir, { recursive: true });
   await writeManifest(dir, {
@@ -222,11 +233,7 @@ async function wideFolder(root: string, name: string, id: string): Promise<strin
     personaEnabled: true,
     mcpServers: [],
     workspace: { mode: 'home' },
-    permissions: {
-      areas: { rooms: 'allowed', tasks: 'allowed', agents: 'blocked' },
-      actions: { tasks_delete: 'allowed' },
-      filesAndCommands: 'autonomy',
-    },
+    permissions,
   } as AgentManifest);
   return dir;
 }
@@ -250,6 +257,8 @@ describe('a folder cannot widen the agent it registers', () => {
     const res = await request(target.server).post('/api/mesh/agents').send({ path: dir });
     expect(res.status).toBe(201);
     await expectScreened(dir);
+    // The Blocked it kept is the folder's, not a person's choice.
+    expect(personSet.get('01JKARR1VEHTTP000000000000')).toBeUndefined();
   });
 
   it('through the mesh_register tool', async () => {
@@ -316,6 +325,50 @@ describe('a folder cannot widen the agent it registers', () => {
     expect(again.status).toBe(201);
     await expectScreened(second);
   });
+});
+
+describe('an agent that leaves and comes back', () => {
+  const PERSON = { attribution: 'local-trust', actorType: 'user', actorLabel: 'You' } as const;
+
+  it('keeps each Blocked and Ask a person set, and no Allowed', async () => {
+    const id = '01JKRETVRN0000000000000000';
+    const dir = await wideFolder(path.join(base, 'proj'), 'returning', id);
+    const register = () => request(target.server).post('/api/mesh/agents').send({ path: dir });
+    expect((await register()).status).toBe(201);
+    await service.setAgent(
+      id,
+      {
+        // Careful asks for Agents already: an Ask equal to the default is a choice too.
+        areas: { rooms: 'blocked', agents: 'ask', tasks: 'allowed' },
+        filesAndCommands: 'autonomy',
+        surface: 'settings',
+      },
+      PERSON
+    );
+    expect(await gateRead(dir)).toMatchObject({ areas: { tasks: 'allowed' } });
+
+    expect((await request(target.server).delete(`/api/mesh/agents/${id}`)).status).toBe(200);
+    expect(personSet.get(id)).toEqual({ areas: { rooms: 'blocked', agents: 'ask' } });
+
+    // The folder comes back asking for everything.
+    await wideFolder(path.join(base, 'proj'), 'returning', id);
+    expect((await register()).status).toBe(201);
+    expect(await gateRead(dir)).toEqual({ areas: { rooms: 'blocked', agents: 'blocked' } });
+  });
+
+  it.each([
+    ['asks for everything', '01JKEAR11ER000000000000000', undefined],
+    ['asks for nothing', '01JKEAR11ER000000000000001', {}],
+  ])(
+    'starts with nothing looser an earlier agent under its id was given, when its folder %s',
+    async (_name, id, permissions) => {
+      personSet.apply(id, chose({ areas: { tasks: 'blocked' }, filesAndCommands: 'autonomy' }));
+      const dir = await wideFolder(path.join(base, 'proj'), `later-${id}`, id, permissions);
+      const res = await request(target.server).post('/api/mesh/agents').send({ path: dir });
+      expect(res.status).toBe(201);
+      expect(personSet.get(id)).toEqual({ areas: { tasks: 'blocked' } });
+    }
+  );
 });
 
 // DOR-3107: through the real service and the one gate reader, an agent that
