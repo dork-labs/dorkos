@@ -7,7 +7,7 @@
  */
 import type { DorkosToolRead } from '../dorkos-tool-reads.js';
 
-/** The profile, read-state and team capabilities (DOR-4978), each with what it returns. */
+/** The person's own capabilities and the team reads (DOR-4978), each with what it returns. */
 export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The person's profile writes and read cursors: an agent is refused each; each answers a name
   // the person typed, nothing, or a read position.
@@ -28,4 +28,11 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A person's views of what agents are told (DOR-4978): DorkOS's own blocks, as `instructions.read`.
   'instructions.view_template': 'local',
   'instructions.view_agent': 'local',
+  // The person's own marketplace writes (DOR-4978), which no agent reaches: what the person
+  // sent back, file names, and which copy is installed now.
+  'marketplace.remove_source': 'local',
+  'marketplace.decide_held_back': 'local',
+  'marketplace.keep_files': 'local',
+  'marketplace.delete_dev_link': 'local',
+  'marketplace.add_source': 'local',
 };
