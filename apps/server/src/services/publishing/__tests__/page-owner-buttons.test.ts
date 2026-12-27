@@ -95,7 +95,11 @@ async function press(id: string, state: PermissionState, context: object) {
 }
 
 /** What the app sends for one button. */
-function inputOf(id: string, page: Fields, digest: Fields): { pageId: Fields } {
+function inputOf(
+  id: string,
+  page: Fields,
+  digest: Fields
+): { pageId: Fields; [field: string]: unknown } {
   const { pageId, waysIn, newestVersion, pinnedVersion, shownDigest, passwordGeneration } = page;
   if (id === 'page.list_add') return { pageId, add: { kind: 'domain', value: 'example.com' } };
   if (id !== 'page.update') return { pageId };
