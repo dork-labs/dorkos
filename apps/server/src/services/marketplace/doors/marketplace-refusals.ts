@@ -166,24 +166,6 @@ export const MARKETPLACE_TOOL_REFUSALS = {
     code: 'internal_error',
     detail: "Couldn't unlink the dev link. Try again.",
   },
-  // `DevLinkError.toProblem()` by its problem code, with the same sentences and fields.
-  MARKETPLACE_DEV_LINK_INVALID_REQUEST: devLinkRefusal(
-    'invalid_request',
-    'No valid package found in this folder.'
-  ),
-  MARKETPLACE_DEV_LINK_FORBIDDEN: devLinkRefusal(
-    'forbidden',
-    "That folder can't be linked. Pick another folder DorkOS may use."
-  ),
-  MARKETPLACE_DEV_LINK_NOT_FOUND: devLinkRefusal('not_found', 'There is no dev link by that name.'),
-  MARKETPLACE_DEV_LINK_CONFLICT: devLinkRefusal(
-    'conflict',
-    'Something else is installed under that name. Remove it first.'
-  ),
-  MARKETPLACE_DEV_LINK_PRECONDITION_FAILED: devLinkRefusal(
-    'precondition_failed',
-    'The folder changed after you approved it. Ask again.'
-  ),
   MARKETPLACE_PROJECT_PATH_REPEATED: {
     code: 'invalid_request',
     detail: 'Send `projectPath` only once.',
@@ -192,7 +174,8 @@ export const MARKETPLACE_TOOL_REFUSALS = {
     code: 'outside_boundary',
     detail: '`projectPath` is outside the folders DorkOS may use.',
   },
-  // Previewing a dev link (`marketplace-check-capabilities.ts`): `DevLinkError.toProblem()`
+  // Previewing or unlinking a dev link (`marketplace-check-capabilities.ts`,
+  // `marketplace-person-write-capabilities.ts`): `DevLinkError.toProblem()`
   // by its problem code, with the same sentences and fields.
   MARKETPLACE_DEV_LINK_INVALID_REQUEST: devLinkRefusal(
     'invalid_request',
