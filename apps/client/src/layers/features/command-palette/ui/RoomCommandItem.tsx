@@ -4,6 +4,7 @@
  * @module features/command-palette/ui/RoomCommandItem
  */
 import { COUNT_PILL_CAP, CommandItem, CountPill, MENTION_COUNT_CAP } from '@/layers/shared/ui';
+import { useBuddyRoomFaces } from '@/layers/entities/mesh';
 import { RoomAvatar, RoomTitle, type RoomSummary } from '@/layers/entities/room';
 import { ArchivedMark } from './ArchivedMark';
 import { paletteRoomKeywords } from '../model/palette-rooms';
@@ -67,6 +68,7 @@ function directedCount(room: RoomSummary): { count: number; cap: number; label: 
  */
 export function RoomCommandItem({ room, onSelect }: RoomCommandItemProps) {
   const directed = directedCount(room);
+  const faces = useBuddyRoomFaces(room.participants);
 
   return (
     <CommandItem
@@ -77,7 +79,12 @@ export function RoomCommandItem({ room, onSelect }: RoomCommandItemProps) {
       onSelect={onSelect}
       className="flex items-center gap-2 py-2"
     >
-      <RoomAvatar room={room} participants={room.participants} className="shrink-0" />
+      <RoomAvatar
+        room={room}
+        participants={room.participants}
+        visuals={faces}
+        className="shrink-0"
+      />
       {room.kind === 'dm' ? (
         <span className="min-w-0 flex-1 truncate text-sm">Open DM with {room.title}</span>
       ) : (

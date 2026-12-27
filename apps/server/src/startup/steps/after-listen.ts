@@ -52,7 +52,7 @@ import {
   startCreditsLifecycle,
   revokeHeldCreditsToken,
 } from '../../services/core/cloud/credits-inference.js';
-import { managedRemoteCoordinator } from '../../services/core/remote/managed-remote-coordinator.js';
+import { managedRemoteCoordinator } from '../../services/core/remote/live/managed-remote.js';
 import {
   stopCodexCreditsTurns,
   fillCreditsGapsOnNewLink,

@@ -92,6 +92,9 @@ env:
   # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
   DO_NOT_TRACK: '1'
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+  # Drop a stalled `git fetch`; actions/checkout retries it (contributing/ci.md, "Stalled checkouts").
+  GIT_HTTP_LOW_SPEED_LIMIT: '500000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
 
 # Same form as test.yml and typecheck.yml — see typecheck.yml's
 # comment for why push events group by SHA rather than by ref.

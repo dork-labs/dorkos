@@ -94,7 +94,7 @@ export interface AgentIdentity {
    * | Consumer                  | What an inactive identity gets                    |
    * | ------------------------- | ------------------------------------------------- |
    * | `resolveCallPermission`   | every action with an area is Blocked, both states |
-   * | `enforceCapabilityTier`   | `revoked` → refused every non-read action with no area; `expired` → the tier alone |
+   * | `enforceCapabilityTier`   | `revoked` → refused every non-read action; `expired` → the tier alone |
    * | `routes/room-caller.ts`   | `AGENT_IDENTITY_UNVERIFIED`, both states          |
    * | Activity attribution      | named as itself — knowing WHO tried is the point  |
    *

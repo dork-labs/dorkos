@@ -3,14 +3,13 @@ name: queue-pm-go-label
 # Advisory, never required: label a pull request `pm-go-needed` when it
 # changes PM-owned text (DOR-5741, PM ruling Dec 23): the privacy and telemetry
 # notices, the Settings privacy card, the roadmap's demo-claim gate, the public
-# prices and plans, or an agent-callable capability's id or tier with no
-# instruction file changed beside it. The list is ci/pm-go-paths.json; the
-# rule is scripts/ci/pm-go-paths.jq (fixtures: scripts/test-pm-go-paths.sh).
+# prices and plans, or the tools agents can call over MCP (or their tiers)
+# with no instruction file changed beside it. The list is ci/pm-go-paths.json;
+# the rule is scripts/ci/pm-go-paths.jq (fixtures: scripts/test-pm-go-paths.sh).
 #
 # The label is a note for the PM, who posts its GO on the PR naming the merged
-# head (contributing/ci.md, "The PM's GO"). It blocks no merge and adds no
-# hold. The backstop is the release gate, which reads main's copy of the same
-# list and rule and cuts below a merged PR with no such GO.
+# head (contributing/ci.md, "The PM's GO"). It blocks no merge, adds no
+# hold and decides nothing about a release.
 #
 # It reads PR metadata only, through `gh api`, and checks out main's copy of
 # the three files it runs, never the pull request's code. On `pull_request`
@@ -18,7 +17,7 @@ name: queue-pm-go-label
 # PR gets a read-only token: the write warns and the step passes. It only ever
 # adds the label; it never removes one.
 #
-# Ledger: ci/ledger/261223-170000-pm-go-label.md.
+# Ledger: ci/ledger/261223-200627-pm-go-label.md.
 
 on:
   pull_request:

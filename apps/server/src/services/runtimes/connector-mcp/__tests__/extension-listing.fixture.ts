@@ -17,7 +17,7 @@ import { createRunBindings } from '../../../runs/run-bindings.js';
 import { agentToolsServer } from '../../../../startup/agent-tool-reach/agent-tools-port.js';
 import { loopbackHiddenToolNames } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
 import type { ConnectorRuntimeTools } from '../../connector-tools.js';
-import { resolveToolVisibilityFor } from '../../shared/permission-tool-filter.js';
+import { resolveToolVisibilityFor } from '../../../core/capabilities/catalog/tool-visibility.js';
 import { AgentIdentitySnapshotPrincipalPort } from '../agent-identity-snapshots.js';
 import { agentRuntimeCallerFacts } from '../agent-runtime-server.js';
 import { startConnectorRuntimeMcpListener } from '../listener.js';

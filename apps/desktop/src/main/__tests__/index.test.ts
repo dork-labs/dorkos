@@ -38,6 +38,7 @@ vi.mock('../auto-updater', () => ({
   prepareUpdateRestart: vi.fn(async () => false),
   restartToUpdate: vi.fn(async () => undefined),
   retryUpdateDownload: vi.fn(),
+  checkForUpdatesInApp: vi.fn(async () => ({ outcome: 'not-ready' })),
   getLastUpdateStatus: vi.fn(() => null),
   isRestartingToUpdate: vi.fn(() => false),
   consumeUpdateRestart: vi.fn(() => false),
@@ -369,22 +370,15 @@ describe('update IPC handlers', () => {
     vi.resetModules();
   });
 
-  /** Look up the handler `../index` registered for `ipcMain.on(channel, ...)`. */
-  async function getOnHandler(channel: string): Promise<(...args: unknown[]) => unknown> {
-    const { ipcMain } = await getElectronMock();
-    const call = vi.mocked(ipcMain.on).mock.calls.find(([ch]) => ch === channel);
-    if (!call) throw new Error(`no ipcMain.on registered for "${channel}"`);
-    return call[1] as (...args: unknown[]) => unknown;
-  }
-
-  /** Look up the handler `../index` registered for `ipcMain.handle(channel, ...)`. */
-  async function getInvokeHandler(
+  /** Look up the handler `../index` registered for `channel`, with `on` or `handle`. */
+  async function getHandler(
     channel: string
-  ): Promise<(event: Electron.IpcMainInvokeEvent) => unknown> {
+  ): Promise<(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent) => unknown> {
     const { ipcMain } = await getElectronMock();
-    const call = vi.mocked(ipcMain.handle).mock.calls.find(([ch]) => ch === channel);
-    if (!call) throw new Error(`no ipcMain.handle registered for "${channel}"`);
-    return call[1] as (event: Electron.IpcMainInvokeEvent) => unknown;
+    const calls = [...ipcMain.on.mock.calls, ...ipcMain.handle.mock.calls];
+    const call = calls.find(([ch]) => ch === channel);
+    if (!call) throw new Error(`no handler registered for "${channel}"`);
+    return call[1];
   }
 
   /** The renderer origin these cases treat as DorkOS's own page. */
@@ -401,26 +395,28 @@ describe('update IPC handlers', () => {
     return { senderFrame, sender: { mainFrame } } as unknown as Electron.IpcMainEvent;
   }
 
-  /** Boot `../index` with the renderer at {@link OWN_URL} and return one `ipcMain.on` handler. */
-  async function bootUpdateHandler(channel: 'update:restart' | 'update:retry') {
+  /** What each update message from the page starts. */
+  const UPDATE_ACTIONS = {
+    'update:restart': 'restartToUpdate',
+    'update:retry': 'retryUpdateDownload',
+    'update:check': 'checkForUpdatesInApp',
+  } as const;
+
+  /** Boot `../index` with the renderer at {@link OWN_URL} and return one handler. */
+  async function bootUpdateHandler(channel: keyof typeof UPDATE_ACTIONS) {
     const { app, resetElectronMock } = await getElectronMock();
     resetElectronMock();
     app.requestSingleInstanceLock = vi.fn(() => true);
     const windowManager = await import('../window-manager');
     vi.mocked(windowManager.makeRendererUrlAccessor).mockReturnValue(() => OWN_URL);
 
-    const autoUpdater = await import('../auto-updater');
-    vi.mocked(autoUpdater.restartToUpdate).mockClear();
-    vi.mocked(autoUpdater.retryUpdateDownload).mockClear();
+    const action = (await import('../auto-updater'))[UPDATE_ACTIONS[channel]];
+    vi.mocked(action).mockClear();
     await import('../index');
-
-    const handler = (await getOnHandler(channel)) as (event: Electron.IpcMainEvent) => void;
-    const action =
-      channel === 'update:restart' ? autoUpdater.restartToUpdate : autoUpdater.retryUpdateDownload;
-    return { handler, action };
+    return { handler: await getHandler(channel), action };
   }
 
-  describe.each(['update:restart', 'update:retry'] as const)(
+  describe.each(['update:restart', 'update:retry', 'update:check'] as const)(
     '%s answers only DorkOS’s own page',
     (channel) => {
       it('acts for the main frame of our own page', async () => {
@@ -472,7 +468,7 @@ describe('update IPC handlers', () => {
     await import('../index');
     await app.emit('ready');
 
-    const handler = await getInvokeHandler('get-update-status');
+    const handler = await getHandler('get-update-status');
 
     // The tracked renderer recovers the downloaded status on mount.
     expect(handler({ sender: win.webContents } as unknown as Electron.IpcMainInvokeEvent)).toEqual({
@@ -497,7 +493,7 @@ describe('update IPC handlers', () => {
     await import('../index');
     await app.emit('ready');
 
-    const handler = await getInvokeHandler('get-fullscreen-state');
+    const handler = await getHandler('get-fullscreen-state');
 
     // A renderer that mounts after the window already entered fullscreen
     // (a reload, or a remount) recovers the current state on request rather
@@ -528,7 +524,7 @@ describe('update IPC handlers', () => {
     await import('../index');
     await app.emit('ready');
 
-    const handler = await getInvokeHandler('get-focus-state');
+    const handler = await getHandler('get-focus-state');
 
     // A renderer that mounts (or reloads) after the window already lost
     // focus recovers the current state on request rather than waiting for

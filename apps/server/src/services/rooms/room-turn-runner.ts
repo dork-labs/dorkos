@@ -373,7 +373,7 @@ export function createSessionRoomTurnRunner(
     }
     // As early as it is knowable, so a mid-turn tool post stamps the real id
     // (spec `tool-only-room-replies` §D8).
-    request.onSessionBound(canonicalId);
+    request.onSessionBound(canonicalId, answer.continued);
     const reply = await collecting.beforeDeadline;
     if (!reply) {
       // The room stops WAITING here; the turn keeps running and posts late.

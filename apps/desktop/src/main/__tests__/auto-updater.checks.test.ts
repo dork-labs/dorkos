@@ -4,6 +4,7 @@ import {
   clearUpdateCheckSwitches,
   getAutoUpdaterMock,
   getElectronMock,
+  loginShellAnswers,
   getMainLog,
   getUpdaterLog,
 } from './auto-updater.fixtures';
@@ -14,7 +15,7 @@ vi.mock('electron-log', () => import('./electron-log-mock'));
 // The background checks read the login shell's switches; never run a real shell.
 vi.mock('node:child_process', () => import('./child-process-mock'));
 
-const FOUR_HOURS_MS = 4 * 60 * 60 * 1000;
+const HALF_HOUR_MS = 30 * 60 * 1000;
 
 describe('setupAutoUpdater / checkForUpdatesInteractive (C1/C2)', () => {
   let setIntervalSpy: ReturnType<typeof vi.spyOn>;
@@ -47,7 +48,7 @@ describe('setupAutoUpdater / checkForUpdatesInteractive (C1/C2)', () => {
     expect(autoUpdater.checkForUpdates).not.toHaveBeenCalled();
   });
 
-  it('registers a 4h background interval and unrefs it when packaged', async () => {
+  it('registers a half-hourly background interval and unrefs it when packaged', async () => {
     const { app, resetElectronMock } = await getElectronMock();
     resetElectronMock();
     app.isPackaged = true;
@@ -59,9 +60,10 @@ describe('setupAutoUpdater / checkForUpdatesInteractive (C1/C2)', () => {
 
     const { setupAutoUpdater } = await import('../auto-updater');
     setupAutoUpdater(() => null);
+    await loginShellAnswers();
 
     expect(autoUpdater.checkForUpdatesAndNotify).toHaveBeenCalledTimes(1);
-    expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), FOUR_HOURS_MS);
+    expect(setIntervalSpy).toHaveBeenCalledWith(expect.any(Function), HALF_HOUR_MS);
     expect(unref).toHaveBeenCalledTimes(1);
   });
 

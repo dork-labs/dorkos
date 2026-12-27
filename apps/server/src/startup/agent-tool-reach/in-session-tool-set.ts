@@ -58,7 +58,7 @@ interface InSessionCapabilityOptions {
    */
   readonly hold?: InSessionCapabilityHold;
   /** Tools left out of the list. Applies to the ordinary tools only. */
-  readonly hidden?: ReadonlySet<string>;
+  readonly hidden?: Pick<ReadonlySet<string>, 'has'>;
   /** Whether to list the principal-bound connection tools after the ordinary ones. */
   readonly connectorTools?: boolean;
   /**

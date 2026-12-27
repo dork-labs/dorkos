@@ -19,6 +19,7 @@ import {
 } from '@dorkos/shared/permissions';
 import { useTransport } from '@/layers/shared/model';
 import { permissionKeys } from './permission-keys';
+import type { WriteOptions } from './use-outside-text';
 
 /**
  * The entries of a list answer that fit a trusted source's shape. Anything else, an answer that
@@ -82,14 +83,16 @@ interface AddTrustedSourceInput {
  * Trust a source. Not optimistic, like every permission write: it waits on the owner's
  * confirmation, and the list changes only when a fresh read says so.
  *
+ * @param options - Whether the caller shows a failure itself.
  * @returns The TanStack mutation.
  */
-export function useAddTrustedSource() {
+export function useAddTrustedSource({ showsFailure = false }: WriteOptions = {}) {
   const transport = useTransport();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ entry, surface }: AddTrustedSourceInput) =>
       transport.addTrustedSource({ entry, surface }),
+    meta: { suppressErrorToast: showsFailure },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: permissionKeys.all });
     },

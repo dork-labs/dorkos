@@ -36,6 +36,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 vi.mock('sonner', () => ({ toast: { info: vi.fn() } }));
 
 vi.mock('@/layers/entities/mesh', () => ({
+  useBuddyRoomFaces: () => undefined,
   useMeshAgentPaths: () => ({
     data: { agents: [{ id: 'agent-dash', name: 'Dashboards', projectPath: '/projects/dash' }] },
     isLoading: false,

@@ -72,7 +72,7 @@ import { useEntryReactions } from '../model/use-entry-reactions';
 import { useEntryRowKeys } from '../model/use-entry-row-keys';
 import { useNoticeSessionLink } from '../model/use-notice-session-link';
 import { makeRoomBodyRenderer } from './render-room-body';
-import { useRoomAgentCard } from './identity/room-agent-card';
+import { useAuthorCardIdentity, useRoomAgentCard } from './identity/room-agent-card';
 import { fileChangeLine } from '../lib/file-change-line';
 
 /**
@@ -270,20 +270,7 @@ export function RoomMessage({
   });
   // An agent's card over its face and name while the DM view is on (DOR-3074):
   // a click opens it, and its Message opens the agent's DM. `null` otherwise.
-  // One identity per change of who wrote it, so the card's wrappers keep their
-  // identity across the feed's re-renders rather than being rebuilt each time.
-  const authorHandle = authorRef?.handle ?? undefined;
-  const cardIdentity = useMemo(
-    () => ({
-      kind: author.kind,
-      displayName: author.displayName,
-      handle: authorHandle,
-      color: author.color,
-      emoji: author.emoji,
-      imageUrl: author.imageUrl,
-    }),
-    [author.kind, author.displayName, authorHandle, author.color, author.emoji, author.imageUrl]
-  );
+  const cardIdentity = useAuthorCardIdentity(author, authorRef?.handle ?? undefined);
   const agentCard = useRoomAgentCard({
     agentRef: authorRef?.agentRef,
     identity: cardIdentity,

@@ -6,13 +6,22 @@
  * live event and the person's own read (`operatorAudience`). Every other reader, and every
  * surface that doesn't ask, gets the kinds alone.
  *
+ * What the card may offer is worked out here each time the person reads what waits, from what the
+ * row kept beside the reason (`turn-power/mark-record/card-offers.ts`). Failing to costs the offers,
+ * never the card.
+ *
  * @module services/core/approvals/model/stored-mark-reason
  */
 import {
   StoredApprovalMarkReasonSchema,
   type ApprovalMarkRead,
+  type ApprovalAskLess,
+  type ApprovalMarkOffer,
   type ApprovalMarkReason,
+  type RaisedMarkReason,
+  type StoredMarkHold,
 } from '@dorkos/shared/approval-schemas';
+import { logger } from '../../../../lib/logger.js';
 import { withServiceAction } from '../approval-storable.js';
 
 /** The stored form of "can't tell". */
@@ -20,14 +29,17 @@ const UNKNOWN_STORED = JSON.stringify({ v: 1, reason: { kind: 'unknown' } });
 
 /**
  * A reason as the row keeps it, checked against its shape; `null` for a card nothing outside
- * caused. Never throws.
+ * caused. What its offers are worked out from is kept with it. Never throws.
  *
- * @param reason - The reason the card was raised with, if any.
+ * @param raised - The reason the card was raised with, if any.
  */
-export function storableMarkReason(reason: ApprovalMarkReason | undefined): string | null {
-  if (reason === undefined) return null;
+export function storableMarkReason(raised: RaisedMarkReason | undefined): string | null {
+  if (raised === undefined) return null;
   try {
-    const checked = StoredApprovalMarkReasonSchema.safeParse({ v: 1, reason });
+    const { hold, ...reason } = raised;
+    const checked = StoredApprovalMarkReasonSchema.safeParse(
+      hold === undefined ? { v: 1, reason } : { v: 2, reason, hold }
+    );
     return checked.success ? JSON.stringify(checked.data) : UNKNOWN_STORED;
   } catch {
     return UNKNOWN_STORED;
@@ -77,4 +89,43 @@ export function withMarkReason(
   const reason = storedReason(row);
   if (!reason) return {};
   return { markReason: names ? reason : withoutNames(reason) };
+}
+
+/** Works out what a card may offer now, from what its row kept (`offersNow` in `card-offers.ts`). */
+export type MarkOffersNow = (
+  hold: StoredMarkHold,
+  agentPath: string | undefined,
+  raisedAt: string
+) => ApprovalMarkOffer[];
+
+/** The stored columns a card's offers are worked out from. */
+interface MarkOffersRow {
+  markReason: string | null;
+  requestedByPath: string | null;
+  createdAt: string;
+}
+
+/**
+ * What a row's card may offer now, as a card field, or nothing when it offers nothing: a card with
+ * no kept hold, one from before offers were kept, or a failure to tell. Never throws.
+ *
+ * @param row - The stored approval.
+ * @param offersNow - How the offers are worked out; none in a boot without it.
+ */
+export function withAskLess(
+  row: MarkOffersRow,
+  offersNow: MarkOffersNow | undefined
+): { askLess?: ApprovalAskLess } {
+  if (row.markReason === null || !offersNow) return {};
+  try {
+    const stored = StoredApprovalMarkReasonSchema.safeParse(JSON.parse(row.markReason));
+    if (!stored.success || stored.data.v !== 2 || !stored.data.hold) return {};
+    const offers = offersNow(stored.data.hold, row.requestedByPath ?? undefined, row.createdAt);
+    return offers.length > 0 ? { askLess: { offers } } : {};
+  } catch (err) {
+    logger.warn('[approvals] could not work out what a card may offer; it offers nothing', {
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return {};
+  }
 }

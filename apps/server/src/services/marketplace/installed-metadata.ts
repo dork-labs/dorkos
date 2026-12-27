@@ -164,8 +164,13 @@ export async function readInstallMetadata(installRoot: string): Promise<InstallM
   }
 }
 
-/** Read only the fixed, contained install metadata used to verify a Home skill receipt. */
-export async function readHomeSkillInstallMetadata(
+/**
+ * {@link readInstallMetadata} for an install inside a project: the file is read
+ * within a size limit, and never through a symbolic link.
+ *
+ * @param installRoot - Absolute path to the package install root.
+ */
+export async function readContainedInstallMetadata(
   installRoot: string
 ): Promise<InstallMetadata | null> {
   try {

@@ -8,6 +8,7 @@ import { useMemo, type ReactElement, type ReactNode } from 'react';
 import { agentAuthorRef } from '@dorkos/shared/room-schemas';
 import type { AgentPathEntry } from '@dorkos/shared/mesh-schemas';
 import { cn } from '@/layers/shared/lib';
+import type { MessageAuthor } from '@/layers/shared/model';
 import type { IdentityHoverCardDescriptor } from '@/layers/shared/ui';
 import { useDmViewEnabled } from '@/layers/entities/config';
 import { useMeshAgentPaths } from '@/layers/entities/mesh';
@@ -62,6 +63,25 @@ export interface RoomAgentCard {
   wrapName: (name: ReactElement) => ReactNode;
   /** Put the card over any other trigger, such as a mention pill. */
   wrap: (trigger: ReactElement, options?: { openOnClick?: boolean }) => ReactNode;
+}
+
+/**
+ * Who wrote a room message, as its card shows them.
+ *
+ * One identity per change of who wrote it, so the card's wrappers keep theirs
+ * across the feed's re-renders rather than being rebuilt each time.
+ *
+ * @param author - The message's author.
+ * @param handle - Their handle in the room, when they have one.
+ */
+export function useAuthorCardIdentity(
+  { kind, displayName, color, emoji, imageUrl, nickname }: MessageAuthor,
+  handle: string | undefined
+): IdentityHoverCardDescriptor {
+  return useMemo(
+    () => ({ kind, displayName, handle, color, emoji, imageUrl, nickname }),
+    [kind, displayName, handle, color, emoji, imageUrl, nickname]
+  );
 }
 
 /**

@@ -53,6 +53,8 @@ export interface TeamMeshReader {
    * nothing about that changes here.
    */
   listWithPaths(): Array<{ id: string; projectPath: string }>;
+  /** Gives every agent its nickname before its face is served (DOR-3065). */
+  ensureNicknames?(): Promise<void>;
 }
 
 /** The room reads the team reads need, narrowed to them. */
@@ -129,8 +131,9 @@ export function teamRosterReader(deps: TeamRouterDeps): TeamRosterReader {
     const roster = await aggregateTeamRoster({
       listPeople: () => deps.authors.listActive('human'),
       listAgentAuthors: () => deps.authors.listActive('agent'),
-      listAgents: () => {
+      listAgents: async () => {
         if (!mesh) throw new Error('The agent registry is not running.');
+        await mesh.ensureNicknames?.();
         // The public listing strips the project directory; the profile needs
         // it. Joined here, from the mesh's own paths listing, so the strip
         // that keeps `/Users/…` out of a shared room stays exactly where it

@@ -206,7 +206,7 @@ describe('every start of a turn that has a run starts the watcher (census)', () 
 
   it('names every file that sends a started fact, and each starts the watcher', () => {
     const senders = serviceSources().filter((file) =>
-      /reportRun\(\{\s*kind: 'started'/u.test(read(file))
+      /report(?:Run|Start)\(\{\s*kind: 'started'/u.test(read(file))
     );
     expect(senders.sort()).toEqual(Object.keys(STARTS).sort());
     for (const watcher of Object.values(STARTS)) {

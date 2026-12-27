@@ -17,6 +17,7 @@
  */
 import { motion, useReducedMotion } from 'motion/react';
 import { AgentAvatar, resolveAgentVisual } from '@/layers/entities/agent';
+import { useBuddyNickname } from '@/layers/entities/mesh';
 import type { AgentBirthRecord } from '@/layers/shared/model';
 import { TypingDots } from './primitives';
 
@@ -27,10 +28,12 @@ import { TypingDots } from './primitives';
  */
 export function FirstLight({ record }: { record: AgentBirthRecord }) {
   const reducedMotion = useReducedMotion();
-  const { color, emoji } = resolveAgentVisual({
+  const nickname = useBuddyNickname(record.agentId);
+  const visual = resolveAgentVisual({
     id: record.agentId,
     icon: record.icon,
     color: record.color,
+    nickname,
   });
   // displayName always resolves to the slug at registration, so this fallback is
   // a belt-and-braces guard for a record that somehow arrived without a name.
@@ -44,7 +47,7 @@ export function FirstLight({ record }: { record: AgentBirthRecord }) {
           reducedMotion ? undefined : { duration: 3, repeat: Infinity, ease: 'easeInOut' }
         }
       >
-        <AgentAvatar color={color} emoji={emoji} size="lg" />
+        <AgentAvatar {...visual} size="lg" />
       </motion.div>
       <div className="flex flex-col items-center gap-3">
         <p className="text-muted-foreground text-base" aria-live="polite">

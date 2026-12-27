@@ -279,9 +279,21 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
     return this.runsOnCredits() ? 'credits' : 'own';
   }
 
-  /** Whether the running sidecar is on the other side of the person's choice. */
+  /** The `PATH` the running (or booting) sidecar was started with. */
+  private bootPath: string | undefined;
+
+  /**
+   * Whether the `PATH` changed since the sidecar started: the desktop app can
+   * learn the login shell's `PATH` after the server did.
+   */
+  private pathChanged(): boolean {
+    return this.bootPath !== childEnvironment('opencode', 'turn').PATH;
+  }
+
+  /** Whether the running sidecar is on the other side of the person's choice, or has an old `PATH`. */
   private mismatched(): boolean {
-    return this.running !== null && this.running.mode !== this.desiredMode();
+    if (this.running === null) return false;
+    return this.running.mode !== this.desiredMode() || this.pathChanged();
   }
 
   /** Whether any OpenCode turn is running; installed by the runtime. */
@@ -345,6 +357,9 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
       await this.recycle();
       this.nextPlan = plan;
     } else if (!running) {
+      this.nextPlan = plan;
+    } else if (!othersActive && this.pathChanged()) {
+      await this.recycle();
       this.nextPlan = plan;
     }
     return plan;
@@ -567,6 +582,7 @@ export class OpenCodeServerManager implements OpenCodeClientProvider {
       grant,
       this.sessionEnvironment.plugin()
     );
+    this.bootPath = env.PATH;
     await prepareOpenCodeConfigDeps(env, binary); // OpenCode's own plugin install, before boot
     attempt?.checkCurrent();
     if (attempt && (!managedOnly || selected?.source === 'managed')) {

@@ -5,6 +5,8 @@ export interface AgentVisualSource {
   id: string;
   color?: string | null;
   icon?: string | null;
+  /** The nickname the server stored for it (DOR-3065). */
+  nickname?: string | null;
 }
 
 /** Resolved visual identity for an agent. */
@@ -13,6 +15,13 @@ export interface AgentVisual {
   color: string;
   /** Single emoji character */
   emoji: string;
+  /**
+   * The agent's stored nickname, which its Block Buddy is drawn from (DOR-3065).
+   * Inert data: only an avatar decides, from the live experiment, whether to draw
+   * it. Absent until the server has written one, and never worked out here: a face
+   * drawn from an id would change the day the nickname arrived.
+   */
+  nickname?: string;
 }
 
 /**
@@ -40,8 +49,10 @@ export function resolveAgentVisual(agent: AgentVisualSource): AgentVisual {
   // largest disc on screen (DOR-1122). Absent means "nobody has said"; empty
   // means "somebody said none".
   const seeded = seedAgentFace(agent.id);
+  const nickname = agent.icon === '' ? undefined : agent.nickname;
   return {
     color: agent.color ?? seeded.color,
     emoji: agent.icon ?? seeded.icon,
+    ...(nickname ? { nickname } : {}),
   };
 }

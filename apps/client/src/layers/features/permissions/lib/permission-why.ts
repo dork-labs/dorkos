@@ -20,7 +20,7 @@ import type {
   PermissionSurface,
 } from '@dorkos/shared/permissions';
 import { stopLabel } from '@/layers/shared/ui';
-import { PRESET_LABEL, STATE_LABEL } from './permission-copy';
+import { BLOCK_OR_ASK, PRESET_LABEL, STATE_LABEL } from './permission-copy';
 
 /** What a state is explained from. */
 export interface StateWhyInput {
@@ -45,7 +45,7 @@ function theDefault(preset: PermissionPreset | null): string {
 
 /**
  * Where a state comes from, in one sentence, e.g. "Allowed, from the default
- * (Full power)." or "Ask. This is a locked area, so it can never be Allowed."
+ * (Full power)." or "Ask. This can be Block or Ask."
  *
  * @param input - The state and where it came from.
  */
@@ -56,11 +56,11 @@ export function stateWhy(input: StateWhyInput): string {
     case 'inactive':
       return 'Blocked, because this agent’s access was turned off.';
     case 'floor':
-      return `${state}. This area is locked, so it’s never Allowed.`;
+      return `${state}. ${BLOCK_OR_ASK}`;
     case 'always-asks':
       return input.fromExtension
         ? `${state}. Extension tools that can delete things always ask.`
-        : `${state}. It always shows you the change first, so it’s never Allowed.`;
+        : `${state}. It always shows you the change first.`;
     default:
       break;
   }

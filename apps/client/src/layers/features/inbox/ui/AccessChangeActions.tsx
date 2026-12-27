@@ -101,7 +101,7 @@ export function AccessChangeActions({ changeId, notificationId }: AccessChangeAc
         // The agent's own mark, Bot badge and all: the name beside it is
         // whatever the agent called itself, and could read as DorkOS.
         <span data-slot="access-change-actor" className="shrink-0">
-          <AgentAvatar color={actorVisual.color} emoji={actorVisual.emoji} size="xs" />
+          <AgentAvatar {...actorVisual} size="xs" />
         </span>
       )}
       <span>{`${actorName}’s reason: ${change.data.reason}`}</span>

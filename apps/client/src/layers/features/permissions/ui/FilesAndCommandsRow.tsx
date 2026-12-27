@@ -1,4 +1,5 @@
-import { ChevronRight, RotateCcw } from 'lucide-react';
+import { useRef } from 'react';
+import { RotateCcw } from 'lucide-react';
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
 import {
   describeAffectedAgents,
@@ -17,16 +18,71 @@ import {
   ResponsivePopoverTrigger,
   SegmentedControl,
   SegmentedControlItem,
+  TOUCH_TARGET_MIN_H,
   TrustModeIcon,
   stopLabel,
 } from '@/layers/shared/ui';
-import { PRESET_LABEL, filesSourceText } from '../lib/permission-copy';
+import { cn } from '@/layers/shared/lib';
+import type { RowDisclosure } from '../model/use-open-rows';
+import {
+  FILES_DESCRIPTION,
+  FILES_LABEL,
+  PRESET_LABEL,
+  filesSourceText,
+} from '../lib/permission-copy';
 import { filesWhy, lastChangeWhy } from '../lib/permission-why';
 import { PermissionWhy } from './PermissionWhy';
+import { RowLink, RowShell } from './RowShell';
 import { reportPermissionFailure } from '../lib/report-failure';
 
+/** The stop as a word, for a closed row. */
+function stopWord(stop: PermissionStop | null): string {
+  return stop ? stopLabel(stop) : 'Not set';
+}
+
+/** The three stops, sized the way the state switch is. */
+function StopControl({
+  value,
+  disabled,
+  onPick,
+  onPickShown,
+}: {
+  value: PermissionStop | null;
+  disabled: boolean;
+  onPick: (stop: PermissionStop) => void;
+  /** Picking the stop already shown, which fires no change. */
+  onPickShown?: () => void;
+}) {
+  return (
+    <SegmentedControl
+      aria-label={FILES_LABEL}
+      className="w-full @sm:w-auto"
+      value={value ?? ''}
+      disabled={disabled}
+      onValueChange={(next) => {
+        if (next && next !== value) onPick(next as PermissionStop);
+      }}
+    >
+      {CANONICAL_TRUST_STOPS.map((mode) => (
+        <SegmentedControlItem
+          key={mode.id}
+          value={mode.id}
+          aria-label={mode.label}
+          className={cn(TOUCH_TARGET_MIN_H, 'md:@sm:min-h-0')}
+          onClick={() => {
+            if (mode.id === value) onPickShown?.();
+          }}
+        >
+          <TrustModeIcon descriptor={mode} className="size-(--size-icon-xs) shrink-0" />
+          <span className="truncate">{mode.label}</span>
+        </SegmentedControlItem>
+      ))}
+    </SegmentedControl>
+  );
+}
+
 /** Props for {@link AgentFilesAndCommandsRow}. */
-export interface AgentFilesAndCommandsRowProps {
+export interface AgentFilesAndCommandsRowProps extends RowDisclosure {
   /** The agent. */
   agentId: string;
   /** Its name, for the "why?" question. */
@@ -48,7 +104,10 @@ export function AgentFilesAndCommandsRow({
   agentId,
   agentName,
   files,
+  open,
+  onOpenChange,
 }: AgentFilesAndCommandsRowProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
   const write = useSetPermission({ kind: 'agent', agentId });
   const own = files.source === 'agent';
   const inherited = files.inherited.stop;
@@ -62,88 +121,73 @@ export function AgentFilesAndCommandsRow({
 
   // The same words the area rows use; the source is added only when it is not
   // simply the setting everyone has.
-  const inheritedText = inherited
-    ? `${own ? `Everyone else: ${stopLabel(inherited)}` : `Same as everyone (${stopLabel(inherited)})`}${
-        files.inherited.source === 'runtime' ? ` · ${filesSourceText('runtime')}` : ''
-      }`
+  const from = files.inherited.source === 'runtime' ? ` · ${filesSourceText('runtime')}` : '';
+  const everyone = inherited
+    ? `Everyone: ${stopLabel(inherited)}${from}`
     : filesSourceText(files.inherited.source);
 
   return (
-    <div className="@container" data-testid="permission-row-files">
-      <div className="flex flex-col gap-3 py-3 @lg:flex-row @lg:items-start @lg:justify-between @lg:gap-6">
-        <div className="min-w-0 space-y-1">
-          <div className="flex items-center gap-1.5">
-            {own ? (
-              <span
-                className="bg-primary size-1.5 shrink-0 rounded-full"
-                aria-label="Set differently for this agent"
-                role="img"
-              />
-            ) : null}
-            <span className="text-sm font-medium">Files &amp; commands</span>
-          </div>
-          <p className="text-muted-foreground text-sm">
-            Editing files and running commands in this agent’s chats
-          </p>
-          <p className="text-muted-foreground text-xs">
-            <span>{inheritedText}</span> ·{' '}
-            <PermissionWhy
-              question={`Why is Files & commands ${shown ? `set to ${stopLabel(shown)}` : 'not set'} for ${agentName}?`}
-              sentence={filesWhy(shown, files.source)}
-              {...(files.lastChange ? { lastChange: files.lastChange } : {})}
-            />
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-col gap-2 @lg:items-end">
-          <SegmentedControl
-            aria-label="Files & commands"
-            className="w-full @lg:w-auto"
-            value={shown ?? ''}
-            disabled={write.isPending}
-            onValueChange={(next) => {
-              if (next && next !== shown) save(next as PermissionStop);
-            }}
-          >
-            {CANONICAL_TRUST_STOPS.map((mode) => (
-              <SegmentedControlItem
-                key={mode.id}
-                value={mode.id}
-                aria-label={mode.label}
-                // The shown stop is already checked, so picking it fires no change. While it is
-                // inherited, picking it pins it as this agent's own (DOR-5746).
-                onClick={() => {
-                  if (!own && mode.id === shown) save(shown);
-                }}
-              >
-                <TrustModeIcon descriptor={mode} className="size-(--size-icon-xs) shrink-0" />
-                <span className="truncate">{mode.label}</span>
-              </SegmentedControlItem>
-            ))}
-          </SegmentedControl>
-          {own ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="self-start @lg:self-end"
-              onClick={() => save(null)}
+    <RowShell
+      testId="permission-row-files"
+      label={FILES_LABEL}
+      description="Editing files and running commands in this agent’s chats"
+      choice={stopWord(shown)}
+      changed={own}
+      triggerRef={trigger}
+      open={open}
+      onOpenChange={onOpenChange}
+      control={
+        <StopControl
+          value={shown}
+          disabled={write.isPending}
+          onPick={save}
+          // While the stop is inherited, picking it pins it as this agent's own (DOR-5746).
+          onPickShown={() => {
+            if (!own) save(shown);
+          }}
+        />
+      }
+      notes={
+        own ? (
+          <>
+            <span>{everyone}</span>
+            <RowLink
+              aria-label={`Reset: ${FILES_LABEL}`}
               disabled={write.isPending}
+              onClick={() => {
+                // The link goes once the setting does, so focus moves to the row first.
+                trigger.current?.focus();
+                save(null);
+              }}
             >
-              <RotateCcw className="size-3.5" aria-hidden />
-              Reset to default
-            </Button>
-          ) : null}
-        </div>
-      </div>
+              Reset
+            </RowLink>
+          </>
+        ) : null
+      }
+    >
+      <p className="text-muted-foreground text-xs">
+        {own ? null : (
+          <span>
+            {inherited ? `Same as everyone (${stopLabel(inherited)})${from}` : everyone} ·{' '}
+          </span>
+        )}
+        <PermissionWhy
+          question={`Why is Files & commands ${shown ? `set to ${stopLabel(shown)}` : 'not set'} for ${agentName}?`}
+          sentence={filesWhy(shown, files.source)}
+          {...(files.lastChange ? { lastChange: files.lastChange } : {})}
+        />
+      </p>
       <PermissionModeScopeNote
         descriptor={CANONICAL_TRUST_STOPS.find((mode) => mode.stop === shown)}
-        className="pb-3"
+        className="pt-1"
       />
-    </div>
+    </RowShell>
   );
 }
 
 /** Props for {@link DefaultFilesAndCommandsRow}. */
-export interface DefaultFilesAndCommandsRowProps {
+export interface DefaultFilesAndCommandsRowProps extends RowDisclosure {
   /** The default layer's Files & commands row, from `GET /api/permissions`. */
   files: PermissionsResponse['filesAndCommands'];
   /** The chosen preset, for where the stop came from. */
@@ -162,9 +206,8 @@ export interface DefaultFilesAndCommandsRowProps {
 
 /**
  * The Files & commands row at the default layer: the stop every agent's new
- * sessions start at, where it came from, the runtimes set differently in
- * Settings → Runtimes, and the agents with a stop of their own (each with a
- * Reset).
+ * sessions start at, the runtimes and agents set apart from it (each agent with
+ * a Reset), and, opened, where it came from.
  *
  * @param props - See {@link DefaultFilesAndCommandsRowProps}.
  */
@@ -174,6 +217,8 @@ export function DefaultFilesAndCommandsRow({
   onChange,
   disabled = false,
   runtimeLabel = (runtime) => runtime,
+  open,
+  onOpenChange,
 }: DefaultFilesAndCommandsRowProps) {
   const affected = useAffectedAgentCount({ kind: 'files' });
   const source =
@@ -182,57 +227,54 @@ export function DefaultFilesAndCommandsRow({
       : files.stop === files.presetStop
         ? `From ${PRESET_LABEL[preset ?? 'trusted']}`
         : 'Changed from your preset';
+  const apart = files.runtimes.filter((entry) => entry.stop !== files.stop);
 
   return (
-    <div className="@container" data-testid="permission-row-files">
-      <div className="flex flex-col gap-3 py-3 @lg:flex-row @lg:items-start @lg:justify-between @lg:gap-6">
-        <div className="min-w-0 space-y-1">
-          <span className="text-sm font-medium">Files &amp; commands</span>
-          <p className="text-muted-foreground text-sm">Editing files and running commands</p>
-          <p className="text-muted-foreground text-xs">
+    <RowShell
+      testId="permission-row-files"
+      label={FILES_LABEL}
+      description={FILES_DESCRIPTION}
+      choice={stopWord(files.stop)}
+      open={open}
+      onOpenChange={onOpenChange}
+      control={<StopControl value={files.stop} disabled={disabled} onPick={onChange} />}
+      notes={
+        <>
+          {!open && apart.length > 0 ? (
             <span>
-              {[source, affected !== undefined ? describeAffectedAgents(affected) : '']
-                .filter(Boolean)
-                .join(' · ')}
-            </span>{' '}
-            ·{' '}
-            <PermissionWhy
-              question={`Why is Files & commands ${files.stop ? `set to ${stopLabel(files.stop)}` : 'not set'}?`}
-              sentence={filesWhy(files.stop, files.stop === null ? 'runtime-own' : 'default')}
-              {...(files.lastChange ? { lastChange: files.lastChange } : {})}
-            />
-          </p>
-          {files.runtimes.map((entry) => (
-            <p key={entry.runtime} className="text-muted-foreground text-xs">
-              {runtimeLabel(entry.runtime)} starts at {stopLabel(entry.stop)} (Settings → Runtimes)
-            </p>
-          ))}
-        </div>
-        <div className="flex shrink-0 flex-col gap-2 @lg:items-end">
-          <SegmentedControl
-            aria-label="Files & commands"
-            className="w-full @lg:w-auto"
-            value={files.stop ?? ''}
-            disabled={disabled}
-            onValueChange={(next) => {
-              if (next && next !== files.stop) onChange(next as PermissionStop);
-            }}
-          >
-            {CANONICAL_TRUST_STOPS.map((mode) => (
-              <SegmentedControlItem key={mode.id} value={mode.id} aria-label={mode.label}>
-                <TrustModeIcon descriptor={mode} className="size-(--size-icon-xs) shrink-0" />
-                <span className="truncate">{mode.label}</span>
-              </SegmentedControlItem>
-            ))}
-          </SegmentedControl>
+              Except{' '}
+              {apart
+                .map((entry) => `${runtimeLabel(entry.runtime)}: ${stopLabel(entry.stop)}`)
+                .join(', ')}
+            </span>
+          ) : null}
           <FilesExceptionsChip agents={files.exceptions} />
-        </div>
-      </div>
+        </>
+      }
+    >
+      <p className="text-muted-foreground text-xs">
+        <span>
+          {[source, affected !== undefined ? describeAffectedAgents(affected) : '']
+            .filter(Boolean)
+            .join(' · ')}
+        </span>{' '}
+        ·{' '}
+        <PermissionWhy
+          question={`Why is Files & commands ${files.stop ? `set to ${stopLabel(files.stop)}` : 'not set'}?`}
+          sentence={filesWhy(files.stop, files.stop === null ? 'runtime-own' : 'default')}
+          {...(files.lastChange ? { lastChange: files.lastChange } : {})}
+        />
+      </p>
+      {files.runtimes.map((entry) => (
+        <p key={entry.runtime} className="text-muted-foreground pt-1 text-xs">
+          {runtimeLabel(entry.runtime)} starts at {stopLabel(entry.stop)} (Settings → Runtimes)
+        </p>
+      ))}
       <PermissionModeScopeNote
         descriptor={CANONICAL_TRUST_STOPS.find((mode) => mode.stop === files.stop)}
-        className="pb-3"
+        className="pt-1"
       />
-    </div>
+    </RowShell>
   );
 }
 
@@ -265,14 +307,14 @@ function FilesExceptionRow({
           )
         }
       >
-        <RotateCcw className="size-3.5" aria-hidden />
+        <RotateCcw className="size-(--size-icon-xs)" aria-hidden />
         Reset
       </Button>
     </li>
   );
 }
 
-/** "2 agents differ ›" for Files & commands. Renders nothing when none do. */
+/** "2 agents differ" for Files & commands. Renders nothing when none do. */
 function FilesExceptionsChip({
   agents,
 }: {
@@ -282,10 +324,9 @@ function FilesExceptionsChip({
   return (
     <ResponsivePopover>
       <ResponsivePopoverTrigger asChild>
-        <Button variant="ghost" size="sm" className="text-muted-foreground self-start @lg:self-end">
+        <RowLink>
           {agents.length === 1 ? '1 agent differs' : `${agents.length} agents differ`}
-          <ChevronRight className="size-3.5" aria-hidden />
-        </Button>
+        </RowLink>
       </ResponsivePopoverTrigger>
       <ResponsivePopoverContent className="w-80 space-y-2">
         <ResponsivePopoverTitle className="text-sm font-medium">

@@ -1,6 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { MessageSquare } from 'lucide-react';
 import { AgentAvatar, resolveAgentVisual } from '@/layers/entities/agent';
+import { useBuddyNickname } from '@/layers/entities/mesh';
 import { sessionHref, toSession } from '@/layers/shared/lib';
 import { UNKNOWN_SENDER, type QueueSender } from '../../lib/queue-sender';
 
@@ -13,6 +14,7 @@ import { UNKNOWN_SENDER, type QueueSender } from '../../lib/queue-sender';
  */
 export function QueueSenderLine({ sender }: { sender: QueueSender | null }) {
   const navigate = useNavigate();
+  const nickname = useBuddyNickname(sender?.agentId);
   if (sender === null) {
     return (
       <span className="text-muted-foreground flex min-w-0 items-center gap-1 text-xs">
@@ -21,14 +23,14 @@ export function QueueSenderLine({ sender }: { sender: QueueSender | null }) {
       </span>
     );
   }
-  const { color, emoji } = resolveAgentVisual({ id: sender.agentId ?? sender.agentName });
+  const visual = resolveAgentVisual({ id: sender.agentId ?? sender.agentName, nickname });
   // "from" and the chat title are one piece: with no room beside the name it
   // drops to its own line and truncates there, with the full title in its
   // tooltip. The name never truncates: a name wider than the line wraps.
   return (
     <span className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-x-1 text-xs">
       <span className="flex max-w-full min-w-0 items-start gap-1">
-        <AgentAvatar color={color} emoji={emoji} size="xs" className="shrink-0" />
+        <AgentAvatar {...visual} size="xs" className="shrink-0" />
         <span className="text-foreground min-w-0 font-semibold break-words">
           {sender.agentName}
         </span>

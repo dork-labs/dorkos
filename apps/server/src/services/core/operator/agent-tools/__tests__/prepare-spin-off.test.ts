@@ -351,7 +351,12 @@ it('keeps managed starts on the registered agent REST path and approves only the
   const absent = wirePreparedStarts({ mcpToolDeps: undefined, capabilityRegistry: undefined }, db);
   expect(absent).toBeUndefined();
   // The whole registry carries the document metrics, which declare the account-decision bar.
-  const deps = { capabilities: f.registry, capabilityPorts: COMPUTER_READS_PORTS };
+  const capabilityPorts = {
+    ...COMPUTER_READS_PORTS,
+    // No connection store is opened here.
+    prechecks: { 'connector-store': () => undefined },
+  };
+  const deps = { capabilities: f.registry, capabilityPorts };
   const app = createHonoApi({ admission: new MainRequestAdmission(), deps });
   listener = getRequestListener(app.fetch, {
     overrideGlobalObjects: false,

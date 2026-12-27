@@ -16,11 +16,8 @@ import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { runtimeRegistry } from '../../runtime-registry.js';
-import {
-  ceilingForContinuation,
-  lastTurnHeld,
-  setContinuationHoldDb,
-} from '../continuation-hold.js';
+import { ceilingForContinuation } from '../carry-on-ceiling.js';
+import { lastTurnHeld, setContinuationHoldDb } from '../continuation-hold.js';
 import {
   carryTurnLevel,
   markRunningTurnOutsider,
