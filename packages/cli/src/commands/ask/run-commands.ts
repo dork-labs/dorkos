@@ -10,7 +10,7 @@ import type { RunHaltAnswer, RunRead } from '@dorkos/shared/agent-send-schemas';
 import { apiCall } from '../../lib/api-client.js';
 import { printJson } from '../../lib/operator-output.js';
 import { rethrowUnknownOption } from '../../lib/parse-args-error.js';
-import { plainFor } from './plain-text.js';
+import { printLine } from '../../lib/plain-text.js';
 import { runIdOf } from './run-follow.js';
 import { printSendError, refuseWithheldToken } from './send-error.js';
 
@@ -60,14 +60,14 @@ function parseRunArgs(sub: 'show' | 'stop', rawArgs: string[]): RunArgs {
 /** Print a run as a person reads it: its facts, then its reply. */
 function printRun(read: RunRead): void {
   const waiting = read.waiting ? ` (waiting: ${read.waiting.replaceAll('_', ' ')})` : '';
-  console.log(`Run:     ${read.run}`);
-  if (read.agent) console.log(`Agent:   ${read.agent}`);
-  console.log(`Chat:    ${read.chat}`);
-  console.log(`Status:  ${read.status}${waiting}`);
-  if (read.ending) console.log(`Ended:   ${read.ending}`);
+  printLine(`Run:     ${read.run}`);
+  if (read.agent) printLine(`Agent:   ${read.agent}`);
+  printLine(`Chat:    ${read.chat}`);
+  printLine(`Status:  ${read.status}${waiting}`);
+  if (read.ending) printLine(`Ended:   ${read.ending}`);
   if (!read.reply) return;
   console.log('');
-  console.log(plainFor(read.reply.text ?? '(The agent wrote no reply.)', process.stdout));
+  printLine(read.reply.text ?? '(The agent wrote no reply.)');
   if (read.reply.truncated) console.log('(The reply was cut short. The chat has all of it.)');
   if (read.reply.moreInChat)
     console.log('(The agent wrote more in this run. The chat has the rest.)');
@@ -88,10 +88,10 @@ async function runShow(args: RunArgs): Promise<number> {
 async function runStop(args: RunArgs): Promise<number> {
   const answer = await apiCall<RunHaltAnswer>('POST', `/api/runs/${args.runId}/halt`, {});
   if (args.json) printJson(answer);
-  else if (answer.stopped) console.log(`Stopped ${answer.run}.`);
-  else if (answer.note) console.log(answer.note);
+  else if (answer.stopped) printLine(`Stopped ${answer.run}.`);
+  else if (answer.note) printLine(answer.note);
   else if (answer.status === 'settled') console.log('Not stopped: the run had already ended.');
-  else console.log(`Not stopped: it is ${answer.status}.`);
+  else printLine(`Not stopped: it is ${answer.status}.`);
   return answer.stopped || answer.status === 'starting' ? 0 : 1;
 }
 

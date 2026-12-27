@@ -189,6 +189,30 @@ describe('dorkos ask', () => {
       out = '';
       expect(await runRunDispatcher(['show', RUN_REF])).toBe(0);
       expect(out.endsWith(`\n\n${printed}`)).toBe(true);
+
+      // JSON is the same everywhere: every control character escaped, no data lost.
+      for (const readJson of [
+        () => runRunDispatcher(['show', RUN_REF, '--json']),
+        () => ask(['--attach', RUN_REF, '--json']),
+      ]) {
+        out = '';
+        expect(await readJson()).toBe(0);
+        expect(out).not.toMatch(/[^\P{Cc}\n]/u);
+        expect(out).toContain('\\u009b\\u007f');
+        const last = JSON.parse(out.startsWith('{\n') ? out : out.trim().split('\n').at(-1)!);
+        expect((last.payload ?? last).reply.text).toBe(reply.text);
+      }
+
+      server!.closeAllConnections();
+      await new Promise<void>((resolve) => server!.close(() => resolve()));
+      err = [];
+      const problem = { type: 'https://dorkos.ai/problems/not_found', title: 'Not found' };
+      const detail = 'No \u001b[2Jbot.';
+      await serve((_req, res) =>
+        json(res, 404, { ...problem, status: 404, code: 'not_found', detail })
+      );
+      expect(await ask(['nightly-bot', 'go'])).toBe(2);
+      expect(err).toEqual([isTTY ? 'Error: No [2Jbot.' : 'Error: No \u001b[2Jbot.']);
     } finally {
       streams.forEach((s, i) => {
         if (before[i]) Object.defineProperty(s, 'isTTY', before[i]);

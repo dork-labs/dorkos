@@ -7,6 +7,7 @@ covers:
   - 'fix(cli): dorkos run stop does not fail on a run that is still starting (DOR-5322)'
   - 'feat(runs): an agent send over MCP follows the same level rules as over HTTP (DOR-5323)'
   - 'feat(cli): dorkos ask and run print a reply as plain text in a terminal (DOR-5322)'
+  - 'feat(cli): clean up terminal output for errors and JSON (DOR-5322)'
 ---
 
 ### Added

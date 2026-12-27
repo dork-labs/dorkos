@@ -16,6 +16,7 @@ import { parseArgs } from 'node:util';
 import type { AgentSendAnswer, AgentSendInput } from '@dorkos/shared/agent-send-schemas';
 import { apiCall } from '../../lib/api-client.js';
 import { rethrowUnknownOption } from '../../lib/parse-args-error.js';
+import { jsonText, printLine } from '../../lib/plain-text.js';
 import { sayFirstRunLine } from './first-run-line.js';
 import { followRun, isRetryable, pause, retryDelayMs } from './run-follow.js';
 import { printSendError, refuseWithheldToken } from './send-error.js';
@@ -186,8 +187,8 @@ export async function runAsk(args: AskArgs, options: AskOptions = {}): Promise<n
   }
   sayFirstRunLine(answer.caller);
   if (args.detach) {
-    if (args.json) process.stdout.write(`${JSON.stringify(answer)}\n`);
-    else console.log(answer.run);
+    if (args.json) process.stdout.write(`${jsonText(answer)}\n`);
+    else printLine(answer.run);
     return 0;
   }
   return withCtrlC((signal) => followRun(answer.run, { json: args.json, signal, retryDelay }));

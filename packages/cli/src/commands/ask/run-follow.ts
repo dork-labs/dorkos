@@ -19,7 +19,7 @@
 import type { RunRead, RunStreamEvent } from '@dorkos/shared/agent-send-schemas';
 import type { RunEnding, RunStatus } from '@dorkos/shared/run-schemas';
 import { ApiError, apiCall, apiRequest, agentTokenUse } from '../../lib/api-client.js';
-import { plainFor } from './plain-text.js';
+import { jsonText, plainFor, printErrorLine, printLine } from '../../lib/plain-text.js';
 import { printSendError } from './send-error.js';
 
 /** A run id, as `runs.get` takes it: a ULID. */
@@ -177,13 +177,13 @@ class FollowState {
 
   /** Print one event; the exit code once it is `run.ended`, else `undefined`. */
   take(event: RunStreamEvent): number | undefined {
-    if (this.json) process.stdout.write(`${JSON.stringify(event)}\n`);
+    if (this.json) process.stdout.write(`${jsonText(event)}\n`);
     switch (event.type) {
       case 'run.status': {
         this.status = event.payload.status;
         const waiting = event.payload.waiting;
         if (!this.json && waiting !== undefined && waiting !== this.waiting) {
-          console.error(`Waiting: ${waiting.replaceAll('_', ' ')}.`);
+          printErrorLine(`Waiting: ${waiting.replaceAll('_', ' ')}.`);
         }
         this.waiting = waiting;
         this.sayReplyComesLast();
@@ -286,7 +286,7 @@ async function openStream(
 async function printReplyOf(id: string, ref: string): Promise<number> {
   const read = await apiCall<RunRead>('GET', `/api/runs/${id}`).catch(() => undefined);
   if (read?.reply) {
-    if (read.reply.text) console.log(plainFor(read.reply.text, process.stdout));
+    if (read.reply.text) printLine(read.reply.text);
     return 0;
   }
   console.error(`The run ended, but its reply could not be read. Try: dorkos run show ${ref}.`);

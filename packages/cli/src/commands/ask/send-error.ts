@@ -8,6 +8,7 @@
  */
 import { ApiError, agentTokenUse } from '../../lib/api-client.js';
 import { printError } from '../../lib/operator-output.js';
+import { printErrorLine } from '../../lib/plain-text.js';
 
 /**
  * Refuse, before any call, to speak for an agent without its token: another
@@ -41,7 +42,7 @@ export function printSendError(err: unknown): void {
     }
     // An expired or revoked token is a block no person can approve; the server names no cause.
     if (err.code === 'forbidden' && err.body.approvable === false) {
-      console.error(
+      printErrorLine(
         `Error: ${err.message} This agent's token (DORKOS_AGENT_TOKEN) may have expired or been turned off.`
       );
       return;
