@@ -324,10 +324,12 @@ export interface CapabilityDefinition<
    * (spec `send-to-an-agent` §6.2): another caller's retry does not fit and
    * spends nothing, and the approved retry keeps its caller, named by its own
    * credential. For a handler that acts as whoever is calling. A call with no
-   * caller is refused before the gate, so no card is raised for it. The census
-   * in `caller-in-call.test.ts` pins who declares it.
+   * caller is refused before the gate, so no card is raised for it. `'programs'`
+   * binds and names a program's key alone, and changes nothing for any other
+   * caller, a call with none included. The census in `caller-in-call.test.ts`
+   * pins who declares it.
    */
-  approvalBindsCaller?: true;
+  approvalBindsCaller?: true | 'programs';
   /**
    * What the card calls a caller that is not an agent (a program by its name, a
    * peer credential by its own), for a capability with

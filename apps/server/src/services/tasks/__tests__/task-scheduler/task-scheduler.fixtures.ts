@@ -22,6 +22,8 @@ import type { MeshCore } from '@dorkos/mesh';
 import { writeManifest } from '@dorkos/shared/manifest';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 import { turnsOn, type RuntimeDouble } from '../support/runtime-task-turns.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 /** A bare mock agent manager whose turns end at once with no events. */
 function createMockAgentManager(): RuntimeDouble {

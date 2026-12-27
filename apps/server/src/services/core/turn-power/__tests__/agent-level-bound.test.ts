@@ -57,6 +57,8 @@ import { levelBinds } from '../agent-level-bound.js';
 import { createChatRiseFacts, setChatRiseFacts } from '../chat-rise-facts.js';
 import { setContinuationHoldDb } from '../continuation-hold.js';
 import { withTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 /** What a person set each agent's Files & commands to; absent = nothing configured. */
 const agentStops = new Map<string, PermissionStop>();
@@ -178,8 +180,7 @@ function writeCards(mode: string): boolean {
 
 describe('an agent’s level bounds every turn it starts (DOR-3175)', () => {
   let db: ReturnType<typeof createTestDb>;
-  let registry: InstanceType<typeof RuntimeRegistry>;
-  let launches: Launch[];
+  let registry: InstanceType<typeof RuntimeRegistry>, launches: Launch[];
 
   /** A fresh registry over the same db, as after a restart. */
   function boot(

@@ -2,7 +2,7 @@
  * This computer's files and shells, for a key with `own` reach (spec
  * `send-to-an-agent` §8.7, DOR-5325), through the real `/api` chain with a key
  * the session gate verifies: the person's only, by whole trees. The person and
- * a key with `all` reach keep both.
+ * a key with `all` reach at Full autonomy keep both.
  */
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
@@ -10,6 +10,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
@@ -43,7 +44,10 @@ beforeEach(() => {
   create.mockClear();
   installPrograms([
     { id: 'key-own', row: { reach: 'own' } },
-    { id: 'key-all', row: { reach: 'all' } },
+    {
+      id: 'key-all',
+      row: { reach: 'all', levelJson: JSON.stringify(PROGRAM_LEVELS['Full autonomy']) },
+    },
   ]);
   target.mount(
     honoGroupListener([
@@ -76,7 +80,7 @@ describe.each([false, true])('this computer’s files and shells, login on: %s',
     expect(create).not.toHaveBeenCalled();
   });
 
-  it('stay open to a key with all reach', async () => {
+  it('stay open to a key with all reach at Full autonomy', async () => {
     expect((await read(all)).body).toMatchObject({ content: WORDS });
     expect((await shell(all)).status).toBe(201);
   });

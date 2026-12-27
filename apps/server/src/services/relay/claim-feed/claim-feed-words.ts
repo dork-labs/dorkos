@@ -25,11 +25,19 @@ interface ClaimFeedRefusal {
   readonly code: ProblemCode;
   readonly detail: string;
   readonly status?: 501;
+  /** Its other fixed sentences, as the mount's table takes them. */
+  readonly alsoSays?: readonly string[];
   /** The refusal's own fields, kept out of the log (`loggableRefusal`). */
   readonly carries?: readonly string[];
 }
 
 const S = CLAIM_FEED_SENTENCES;
+
+/** What a key's looser claim reads: the front-door bar's own two sentences. */
+export const LOOSER_CLAIM_REFUSAL = {
+  notTheOwner: 'Only the owner can change what a chat connection may do, in the app.',
+  elsewhere: 'Change what a chat connection may do on the computer DorkOS runs on.',
+} as const;
 
 /** The claim feed's tool codes, each with the hand route's problem code and sentence. */
 export const CLAIM_FEED_TOOL_REFUSALS: Readonly<Record<string, ClaimFeedRefusal>> = {
@@ -43,6 +51,11 @@ export const CLAIM_FEED_TOOL_REFUSALS: Readonly<Record<string, ClaimFeedRefusal>
   UNCLAIMED_CHAT_LEAVE_FAILED: { code: 'internal_error', detail: S.leaveFailed },
   UNCLAIMED_CHAT_AGENT_UNKNOWN: { code: 'invalid_request', detail: S.agentUnknown },
   UNCLAIMED_CHAT_CLAIM_FAILED: { code: 'internal_error', detail: S.claimFailed },
+  UNCLAIMED_CHAT_LOOSER: {
+    code: 'operator_only',
+    detail: LOOSER_CLAIM_REFUSAL.notTheOwner,
+    alsoSays: [LOOSER_CLAIM_REFUSAL.elsewhere],
+  },
   UNCLAIMED_CHAT_BROKE: { code: 'internal_error', detail: S.broke },
   // The claim names the route that holds the chat, as its hand route did: `claim-chat.ts`
   // rebuilds that sentence from `conflict`, and this one is only its fallback.

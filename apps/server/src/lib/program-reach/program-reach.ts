@@ -144,12 +144,40 @@ function programReachOf(keyId: string): ProgramReach {
  *
  * @param keyId - The key's record id.
  */
-export function mayReachAllChats(keyId: string): boolean {
+function mayReachAllChats(keyId: string): boolean {
   try {
     return store?.setting(keyId)?.reach === 'all';
   } catch {
     return true;
   }
+}
+
+/** What a key could do as it was verified, for what it goes on to hold open. */
+export interface VerifiedProgram {
+  /**
+   * Present when a key may have reached all chats as it was verified, for what it goes
+   * on to hold open (`services/core/auth/programs/live-program-connections.ts`).
+   * A record of that moment, never an authority: a door reads the reach itself.
+   */
+  readonly reachedAll?: true;
+  /** The key's level at that moment, kept for the same use and no authority either. */
+  readonly levelThen?: TurnPermissionLevel;
+}
+
+/**
+ * What a key may do now, noted as it is verified. A row that can't be read
+ * notes the most a key can have, as {@link mayReachAllChats} does.
+ *
+ * @param keyId - The key's record id.
+ */
+export function verifiedProgram(keyId: string): VerifiedProgram {
+  let levelThen: TurnPermissionLevel;
+  try {
+    levelThen = store?.setting(keyId)?.level ?? LOWEST_LEVEL;
+  } catch {
+    levelThen = PROGRAM_LEVELS['Full autonomy'];
+  }
+  return { levelThen, ...(mayReachAllChats(keyId) && { reachedAll: true as const }) };
 }
 
 /**

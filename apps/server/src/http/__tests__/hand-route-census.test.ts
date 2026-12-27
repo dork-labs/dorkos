@@ -77,9 +77,10 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 253 -> 231: 22 routes for computers, mini apps, room files, chats, app keys, the marketplace and
 // settings moved onto the mount (DOR-4978).
 // 231 -> 215: the Agent browser's page and handoff controls, its refused new profile and its two removals moved onto the mount, behind the local-browser bar (DOR-4978).
-// 215 -> 209: opening a terminal, a delivery's status, claiming a waiting chat, a document's page
+// 215 -> 213: previewing a dev link and checking one package for an update moved onto the mount (DOR-4978).
+// 213 -> 207: opening a terminal, a delivery's status, claiming a waiting chat, a document's page
 // events and save recovery, and choosing a connection's updates (DOR-4978).
-const PENDING_CEILING = 209;
+const PENDING_CEILING = 207;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

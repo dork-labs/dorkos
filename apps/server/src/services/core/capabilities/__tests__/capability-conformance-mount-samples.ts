@@ -160,5 +160,9 @@ export function conformanceMountMoveSamples(
     // A canvas document's writes: only its own path writes, so below the mount each refuses.
     'canvas.send_doc_event': { id: 'conformance-doc' },
     'canvas.recover_doc_file_save': { id: 'conformance-doc', eventId: 'conformance-event' },
+    // No dev link service here, so the preview answers its own unavailable refusal.
+    'marketplace.create_dev_link_preview': { path: '/made-up/conformance-folder', scope: 'global' },
+    // Nothing is installed in the sandbox, so the check answers its own not-installed refusal.
+    'marketplace.create_update_check': { name: 'nonexistent-conformance-pkg' },
   };
 }

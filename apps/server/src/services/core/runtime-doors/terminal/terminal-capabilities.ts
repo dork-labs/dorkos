@@ -12,6 +12,9 @@
  * tied to the sign-in or key that opened it (`callerFacts: ['credentialLifetime']`)
  * and closes when that ends (DOR-2969). A door that can't tie one opens none.
  *
+ * A program's key opens one unasked only at Full autonomy; below it a person is asked
+ * each time, on a card that names the key and the folder, and Read only is refused.
+ *
  * Closing one is the explicit teardown a person's × on a terminal tab sends.
  * Idempotent: an id with no terminal answers `204` too.
  *
@@ -31,6 +34,7 @@ import {
   CreateTerminalResponseSchema,
   type CreateTerminalRequest,
 } from '@dorkos/shared/terminal-schemas';
+import { quoteSummaryValue } from '@dorkos/shared/approval-text';
 import { boundaryRefusal } from '@dorkos/shared/path-refusal';
 
 import { BoundaryError } from '../../../../lib/boundary.js';
@@ -81,17 +85,39 @@ function refuse(code: keyof typeof TERMINAL_TOOL_REFUSALS): never {
   throw new CapabilityToolError({ code, error: TERMINAL_TOOL_REFUSALS[code].detail });
 }
 
+/** The folder a card names, from the parsed input the approval binds to. */
+function cwdOf(input: unknown): string {
+  return (input as CreateTerminalRequest).cwd;
+}
+
 /** `terminal.create`: start a shell in a folder, tied to the credential that asked. */
 const createTerminalCapability = defineCapability({
   id: 'terminal.create',
   title: 'Open a terminal in a folder',
   description:
     'Starts a shell in `cwd` and answers its `id`. Attach to it with the WebSocket at ' +
-    '`/api/terminal/{id}/socket`. Signing out the sign-in that opened it closes it. Served ' +
-    'only where this computer runs terminals, and never to a sign-in on your network.',
+    '`/api/terminal/{id}/socket`. Signing out the sign-in that opened it closes it. An API key ' +
+    'below Full autonomy waits for a person to approve each one, a Read only key is refused, ' +
+    'and lowering a key’s level closes the ones it opened. Served only where this computer ' +
+    'runs terminals, and never to a sign-in on your network.',
   tier: 'act',
   area: null,
   areaNote: 'opening a terminal on this computer, where an agent already has a shell',
+  // Only a key is asked about (`key-writes.ts`, `opensShell`), so only a key is bound and named.
+  approvalBindsCaller: 'programs',
+  approvalRequester: (deps, caller) =>
+    caller.kind === 'program'
+      ? (deps.directSendDeps?.programName(caller.keyId) ?? 'Program')
+      : undefined,
+  approvalDisplayFields: ['cwd'],
+  approvalSentence: (input) =>
+    `wants to open a terminal on this computer, in ${quoteSummaryValue(cwdOf(input))}. ` +
+    'It can then run any command here.',
+  // The sentence cuts a long folder short, so the card shows it whole.
+  approvalViewDetail: (input) => {
+    const cwd = cwdOf(input);
+    return quoteSummaryValue(cwd) === JSON.stringify(cwd) ? undefined : cwd;
+  },
   input: CreateTerminalRequestSchema,
   output: CreateTerminalResponseSchema,
   httpErrors: {
@@ -103,7 +129,8 @@ const createTerminalCapability = defineCapability({
     403: {
       description:
         '`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` ' +
-        '(DorkOS may not read the folder) or `not_from_network` (a sign-in on your network).',
+        '(DorkOS may not read the folder, or the API key is Read only) or `not_from_network` ' +
+        '(a sign-in on your network).',
     },
     429: { description: '`terminal_limit`: too many terminals are open; close one first.' },
     500: { description: '`internal_error`: the shell could not start.' },

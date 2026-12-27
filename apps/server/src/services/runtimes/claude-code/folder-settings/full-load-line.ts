@@ -31,6 +31,11 @@ export function setFullLoadWriter(
   writeLine = next;
 }
 
+/** Whether the home's Activity writer was handed in. */
+export function fullLoadWriterReady(): boolean {
+  return writeLine !== undefined;
+}
+
 /** What Full launches loaded and logged in this server run, by action, place and content. */
 const noted = new Set<string>();
 /** How many {@link noted} remembers, oldest dropped first. */

@@ -23,6 +23,8 @@ import { resetMessageDispatcher } from '../../message-dispatcher.js';
 import type { DispatchSessionMessageOpts } from '../../launch/launch-session.js';
 import { disposeProjector } from '../../session-state-projector.js';
 import { createComputerTurnPort } from '../computer-turn-port.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const FOLDER = '/demo/agents/trust';
 

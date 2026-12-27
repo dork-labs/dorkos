@@ -28,7 +28,7 @@ export interface BoundCaller {
 
 /**
  * Who this call's approval is bound to, or `undefined` for a capability that
- * binds none.
+ * binds none, or binds a program's key alone (`'programs'`) and this is another caller.
  *
  * @param capability - The capability being called.
  * @param supplied - What the door handed over; only its minted caller is read.
@@ -42,6 +42,7 @@ export function boundCallerOf(
 ): BoundCaller | undefined {
   if (!capability.approvalBindsCaller) return undefined;
   const { caller } = callerContext(supplied);
+  if (capability.approvalBindsCaller === 'programs' && caller?.kind !== 'program') return undefined;
   if (caller) {
     return {
       key: callerKeyOf(caller),

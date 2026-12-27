@@ -9,6 +9,9 @@
  * | Act           | a person is asked for a destructive one, or new agent instructions |
  * | Full autonomy | runs, by the same permission gate as any caller                    |
  *
+ * Opening a terminal is held tighter, since a shell can run any command: a person is
+ * asked each time at every level but Full autonomy ({@link opensShell}).
+ *
  * It holds on the outside `/mcp` server, on `POST /api/capabilities/{id}/invoke`
  * and on a capability's own REST path, whose other bars still run. Over HTTP
  * there is one exception: the command line's saved key, used at this computer,
@@ -75,6 +78,7 @@ const BY_LEVEL = [
   'marketplace.clear_cache',
   'marketplace.create_package',
   'marketplace.create_source_refresh',
+  'marketplace.create_update_check',
   'marketplace.install',
   'marketplace.link',
   'marketplace.prune_cache',
@@ -207,6 +211,7 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A report of what the caller saw go wrong; it changes nothing else.
   'errors.report': 'records',
   'sessions.report_stream_health': 'records',
+  'marketplace.create_dev_link_preview': 'reads',
   'sessions.read_app_resource': 'reads',
   'work-queue.read_agent': 'reads',
   'workbench.check_frame_scripts': 'reads',
@@ -315,15 +320,23 @@ function byLevel(level: () => TurnPermissionLevel): KeyWrites {
     asks({ id, tier, input }) {
       // The one read with a row, a request for access, asks a person itself.
       if (tier === 'observe' || keyWriteAnswer(id) !== 'level') return false;
-      const { asks } = level();
-      if (asks !== 'when-risky') return asks === 'always';
+      const now = level();
+      if (opensShell(id)) return !isFullAutonomy(now);
+      if (now.asks !== 'when-risky') return now.asks === 'always';
       return tier === 'destructive' || rewritesInstructions(id, input);
     },
-    runsUnasked() {
-      const { asks, reach } = level();
-      return asks === 'never' && reach === 'everything';
-    },
+    runsUnasked: () => isFullAutonomy(level()),
   };
+}
+
+/** Whether a level is Full autonomy: any other, one added later included, is not. */
+function isFullAutonomy({ asks, reach }: TurnPermissionLevel): boolean {
+  return asks === 'never' && reach === 'everything';
+}
+
+/** Whether a call opens a shell, which can then run any command on this computer. */
+function opensShell(id: string): boolean {
+  return id === 'terminal.create';
 }
 
 /** Whether a call changes the words an agent runs on. */

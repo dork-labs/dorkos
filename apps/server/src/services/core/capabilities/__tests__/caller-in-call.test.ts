@@ -120,11 +120,16 @@ describe('the caller, in its order', () => {
 
   // The one exception to the case above (spec `send-to-an-agent` §6.2, P52): these act as
   // their caller, so their approvals are bound to its key. Add one only with Security's yes.
+  // Opening a terminal binds and names a program's key alone.
   it('keeps its caller on an approved retry only for the capabilities that bind it', () => {
     const binding = composeCapabilityRegistryForDocs()
       .capabilities.filter((capability) => capability.approvalBindsCaller)
-      .map((capability) => capability.id);
-    expect(binding).toEqual(['agent.send', 'runs.halt']);
+      .map(({ id, approvalBindsCaller }) => [id, approvalBindsCaller]);
+    expect(Object.fromEntries(binding)).toEqual({
+      'agent.send': true,
+      'runs.halt': true,
+      'terminal.create': 'programs',
+    });
   });
 
   it('is the person only by the person rule, with the owner’s account', async () => {

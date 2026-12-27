@@ -16,6 +16,12 @@ import { WebSocket } from 'ws';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { apikey, createDb, eq, runMigrations, type Db } from '@dorkos/db';
+import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import {
+  PROGRAM_LEVELS,
+  type ProgramLevelName,
+  type ProgramReach,
+} from '@dorkos/shared/program-schemas';
 
 import { env } from '../../../../../env.js';
 import { createApiApp } from '../../../../../http/api-chain.js';
@@ -29,13 +35,18 @@ import {
 import { createStepUpRoutes } from '../../../../../routes/step-up.js';
 import { capabilityGroup } from '../../../../../http/__tests__/capability-group.js';
 import { noopLogger } from '@dorkos/shared/logger';
-import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { createCapabilitiesInvokeRoutes } from '../../../../../routes/capabilities-invoke.js';
-import { composeRegistry } from '../../../capabilities/index.js';
+import { ApprovalService } from '../../../approvals/index.js';
+import {
+  composeRegistry,
+  initCapabilityTierGate,
+  resetCapabilityTierGate,
+} from '../../../capabilities/index.js';
 import { terminalDomain } from '../../../runtime-doors/terminal/terminal-capabilities.js';
 import { terminalDoors } from '../../../../../startup/steps/capability-wiring/route-door-deps.js';
 import { upgradeGuards } from '../../../../../startup/upgrade-guards.js';
 import '../../../../../startup/__tests__/wire-person-gate.js';
+import type { DirectSendDeps } from '../../../../runs/sends/send-deps.js';
 import type { TerminalManager } from '../../../../terminal/index.js';
 import { configManager, initConfigManager } from '../../../config-manager.js';
 import { MainRequestAdmission } from '../../../lifecycle/main-request-admission.js';
@@ -44,7 +55,7 @@ import { confirmAuthFixture } from '../../__tests__/confirm-write.js';
 import { getAuth, initAuth, verifyRequestAuth } from '../../index.js';
 import { sweepLiveConnections } from '../../sessions/live-connections.js';
 import { registerWithCredential, settleProgramConnections } from '../live-program-connections.js';
-import { writeProgram } from '../program-store.js';
+import { programNamesOf, writeProgram } from '../program-store.js';
 
 const target = swappableServer();
 const EMAIL = 'owner' + '@' + 'dork.test';
@@ -61,20 +72,36 @@ const terminals = {
 
 let home: string;
 let db: Db;
+let approvals: ApprovalService;
 let ownerId: string;
 let cookie: string;
 
 /** The owner's own browser. */
 const ownerHeaders = () => ({ host: LOCAL, origin: ORIGIN, cookie });
 
-/** A key that reaches all chats. */
-async function program(): Promise<{ id: string; auth: { authorization: string } }> {
+/** A key that reaches all chats at Full autonomy, or as told; a null level is one never set. */
+async function program(
+  level: ProgramLevelName | TurnPermissionLevel | null = 'Full autonomy',
+  reach: ProgramReach = 'all'
+): Promise<{ id: string; auth: { authorization: string } }> {
   const { id, key } = await getAuth()!.api.createApiKey({
     body: { userId: ownerId, name: 'Sync' },
   });
-  writeProgram(db, id, { reach: 'all' }, ownerId);
+  const set = typeof level === 'string' ? PROGRAM_LEVELS[level] : level;
+  writeProgram(db, id, { reach, ...(set && { level: set }) }, ownerId);
   return { id, auth: { authorization: `Bearer ${key}` } };
 }
+
+/** The two doors that open a terminal: its own path, and its id. */
+const BY_PATH = { url: '/api/terminal', opened: 201 };
+const BY_ID = { url: '/api/capabilities/terminal.create/invoke', opened: 200 };
+
+/** Ask for a terminal, as whoever these headers name. */
+const openTerminal = (headers: Record<string, string>, { url } = BY_PATH, cwd = home) =>
+  request(target.server)
+    .post(url)
+    .set({ host: LOCAL, ...headers })
+    .send({ cwd });
 
 /** Everything a program can hold open, opened with its key. */
 async function openAll(auth: { authorization: string }) {
@@ -101,10 +128,7 @@ async function openAll(auth: { authorization: string }) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/api/test/socket`, { headers });
   const closeCode = new Promise<number>((done) => ws.once('close', done));
   await new Promise((resolve, reject) => (ws.once('open', resolve), ws.once('error', reject)));
-  const terminal = await request(target.server)
-    .post('/api/terminal')
-    .set(headers)
-    .send({ cwd: home });
+  const terminal = await openTerminal(auth);
   expect(terminal.status).toBe(201);
   return { stream, ws, closeCode, terminalId: terminal.body.id as string };
 }
@@ -140,7 +164,13 @@ beforeAll(async () => {
       return new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve()));
     })
   );
-  const terminalDeps = { terminalDoorDeps: terminalDoors(terminals) };
+  approvals = new ApprovalService(db);
+  initCapabilityTierGate({ approvals });
+  const programName = (id: string) => programNamesOf(db, [id]).get(id) ?? 'Program';
+  const terminalDeps = {
+    terminalDoorDeps: terminalDoors(terminals),
+    directSendDeps: { programName } as DirectSendDeps,
+  };
   app.route('/', capabilityGroup(terminalDomain, terminalDeps).routes);
   app.route(
     '/api/capabilities',
@@ -174,8 +204,99 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
+  resetCapabilityTierGate();
   installProgramReach(null);
   fs.rmSync(home, { recursive: true, force: true });
+});
+
+describe.each([
+  ['its path', BY_PATH],
+  ['its id', BY_ID],
+])('opening a terminal by %s', (_door, door) => {
+  const cards = () => approvals.listPending();
+
+  it.each([
+    ['Read only', 'all'],
+    [null, 'all'],
+    ['Full autonomy', 'own'],
+  ] as const)('refuses a key at %s that reaches %s chats, with no card', async (level, reach) => {
+    const { auth } = await program(level, reach);
+    const [shells, asked] = [made, cards().length];
+    expect((await openTerminal(auth, door)).status).toBe(403);
+    expect([made, cards().length]).toEqual([shells, asked]);
+  });
+
+  it.each([
+    ['Ask first', 'Ask first'],
+    ['Act', 'Act'],
+    ['a level that is none of the four', { asks: 'never', reach: 'edit' }],
+  ] as const)('asks a person each time for a key at %s', async (_level, level) => {
+    const { auth } = await program(level);
+    const shells = made;
+    const held = await openTerminal(auth, door);
+    expect([held.status, held.body.status]).toEqual([202, 'approval_required']);
+    expect(made).toBe(shells);
+    const card = cards().find(({ approvalId }) => approvalId === held.body.approvalId);
+    expect(card?.summary).toContain('"Sync" wants to open a terminal on this computer');
+    expect(card?.summary).toContain('It can then run any command here.');
+
+    expect(approvals.grant(held.body.approvalId)).toBeUndefined();
+    const yes = { 'x-dorkos-approval': held.body.approvalToken };
+    // The yes is for the key that asked.
+    const other = await program(level);
+    expect((await openTerminal({ ...other.auth, ...yes }, door)).status).not.toBe(door.opened);
+    expect(made).toBe(shells);
+    expect((await openTerminal({ ...auth, ...yes }, door)).status).toBe(door.opened);
+    expect(made).toBe(shells + 1);
+
+    // It is spent: the same yes, or none, opens no second one.
+    expect((await openTerminal({ ...auth, ...yes }, door)).status).not.toBe(door.opened);
+    expect((await openTerminal(auth, door)).status).toBe(202);
+    expect(made).toBe(shells + 1);
+  });
+
+  it.each([
+    ['removed', (id: string) => betterAuth('delete', { keyId: id })],
+    [
+      'lowered',
+      (id: string) => {
+        writeProgram(db, id, { level: PROGRAM_LEVELS['Ask first'] }, ownerId);
+        settleProgramConnections(db);
+      },
+    ],
+  ])('closes one opened after a yes, once its key is %s', async (_how, change) => {
+    const { id, auth } = await program('Act');
+    const { body } = await openTerminal(auth, door);
+    expect(approvals.grant(body.approvalId)).toBeUndefined();
+    const yes = { 'x-dorkos-approval': body.approvalToken };
+    const opened = await openTerminal({ ...auth, ...yes }, door);
+    expect(opened.status).toBe(door.opened);
+    expect(destroyed).not.toContain(opened.body.id);
+    await change(id);
+    expect(destroyed).toContain(opened.body.id);
+  });
+
+  it('shows a long folder whole on its card', async () => {
+    const { auth } = await program('Act');
+    const folder = path.join(home, 'made-up-folder-'.repeat(8));
+    const { body } = await openTerminal(auth, door, folder);
+    const card = cards().find(({ approvalId }) => approvalId === body.approvalId);
+    expect(card?.detail).toBe(folder);
+  });
+
+  it('asks nobody for Full autonomy, the person or the saved key at this computer', async () => {
+    const asked = cards().length;
+    expect((await openTerminal((await program()).auth, door)).status).toBe(door.opened);
+    expect((await openTerminal({ origin: ORIGIN, cookie }, door)).status).toBe(door.opened);
+    const { id, auth } = await program(null);
+    installProgramReach(programReachStoreFor(db, () => id));
+    try {
+      expect((await openTerminal(auth, door)).status).toBe(door.opened);
+    } finally {
+      installProgramReach(programReachStoreFor(db, () => undefined));
+    }
+    expect(cards()).toHaveLength(asked);
+  });
 });
 
 describe('settles connections when a credential changes', () => {
@@ -217,17 +338,31 @@ describe('settles connections when a credential changes', () => {
     kept.ws.close();
   });
 
-  it('closes a terminal a key opened through /invoke, once the key is removed', async () => {
+  it('a key whose level is lowered loses its terminals, and only those', async () => {
+    const [changing, other] = [await program(), await program()];
+    const held = await openAll(changing.auth);
+    const kept = await openAll(other.auth);
+
+    writeProgram(db, changing.id, { level: PROGRAM_LEVELS.Act }, ownerId);
+    settleProgramConnections(db);
+
+    expect(destroyed).toContain(held.terminalId);
+    expect(destroyed).not.toContain(kept.terminalId);
+    expect(held.stream.isOpen()).toBe(true);
+    expect(held.ws.readyState).toBe(WebSocket.OPEN);
+    held.ws.close();
+    kept.ws.close();
+  });
+
+  it('a key lowered while its terminal was still opening', async () => {
     const { id, auth } = await program();
-    // By id a key's level decides, and only Full autonomy opens one with nobody asked.
-    writeProgram(db, id, { level: PROGRAM_LEVELS['Full autonomy'] }, ownerId);
-    const opened = await request(target.server)
-      .post('/api/capabilities/terminal.create/invoke')
-      .set({ host: LOCAL, ...auth })
-      .send({ cwd: home });
-    expect(opened.status).toBe(200);
-    await betterAuth('delete', { keyId: id });
-    expect(destroyed).toContain(opened.body.id);
+    vi.spyOn(terminals, 'create').mockImplementationOnce(async () => {
+      writeProgram(db, id, { level: null }, ownerId);
+      return 'term-late';
+    });
+    expect((await openTerminal(auth)).status).toBe(201);
+    settleProgramConnections(db);
+    expect(destroyed).toContain('term-late');
   });
 
   it('a key that changed between its check and its registration', async () => {
@@ -272,7 +407,11 @@ describe('settles connections when a credential changes', () => {
     });
     try {
       const user = await verifyRequestAuth({ ...facts, ingress: 'direct' });
-      expect(user).toMatchObject({ credential: 'api-key', reachedAll: true });
+      expect(user).toMatchObject({
+        credential: 'api-key',
+        reachedAll: true,
+        levelThen: PROGRAM_LEVELS['Full autonomy'],
+      });
     } finally {
       installProgramReach(programReachStoreFor(db, () => undefined));
     }

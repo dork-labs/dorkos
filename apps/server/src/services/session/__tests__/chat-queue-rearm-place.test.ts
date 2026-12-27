@@ -27,6 +27,8 @@ import {
 import { MessageQueueStore, setMessageQueueStore } from '../message-queue-store.js';
 import { disposeProjector, peekProjector } from '../session-state-projector.js';
 import { registerWithTestRunIds } from '../../../__tests__/setup/turn-rules-wiring.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 const AGENT = '/demo/agents/beta';
 

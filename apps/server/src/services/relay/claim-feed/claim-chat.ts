@@ -18,7 +18,8 @@
  * the route looser than a new route's default waits for the owner to confirm
  * it's them (DOR-4355): `http.stepUp` runs the hand route's own helper
  * (`runFrontDoorWrite`) behind the front-door bar for `what a chat connection may
- * do`, so an agent is refused. The hold comes before the chat and the agent are
+ * do`, so an agent is refused. So is a program's key, before its level could ask a
+ * person (`preflight`): no yes could let it. The hold comes before the chat and the agent are
  * looked up, and they are looked up when the confirmed claim runs.
  *
  * The whole body is one field, `claim` (`http.bodyField`), so nothing in it can name
@@ -56,7 +57,7 @@ import { roomRefusalSentence, type BridgeLifecycle } from '../chat-bridge/index.
 import { bridgeChatTypeForBinding } from '../chat-routes/bridge-chat-type.js';
 import { chatTakenSentence } from '../chat-routes/chat-taken-sentence.js';
 import type { UnclaimedChatStore } from '../unclaimed-chat-store.js';
-import { CLAIM_FEED_TOOL_REFUSALS } from './claim-feed-words.js';
+import { CLAIM_FEED_TOOL_REFUSALS, LOOSER_CLAIM_REFUSAL } from './claim-feed-words.js';
 
 /** What claiming a chat reads and writes: what its hand route held. */
 export interface ClaimChatDeps {
@@ -264,7 +265,7 @@ const claimChatCapability = defineCapability({
     'check as any new chat route. `bridge: true` also answers the chat in a channel. A `201` ' +
     'means the claim stands; a channel that could not be made is reported as `bridgeError`. ' +
     'A `permissionMode` looser than a new chat route’s default waits for the owner to confirm ' +
-    'it’s them (`428`).',
+    'it’s them (`428`), and is refused to an API key.',
   tier: 'act',
   area: null,
   areaNote: 'answering chats a connection heard from with no chat route, as the app does',
@@ -273,6 +274,7 @@ const claimChatCapability = defineCapability({
     // Loose on purpose: the handler checks it once it has found the chat.
     claim: z.unknown().optional().describe('Which agent answers the chat, and how.'),
   }),
+  approvalDisplayFields: ['id', 'claim.agentId', 'claim.permissionMode', 'claim.bridge'],
   httpBody: ClaimUnclaimedChatRequestSchema,
   output: ClaimUnclaimedChatResponseSchema,
   httpErrors: {
@@ -283,6 +285,20 @@ const claimChatCapability = defineCapability({
       rebuilds: { UNCLAIMED_CHAT_TAKEN: rebuiltTaken },
     },
     500: { description: '`internal_error`: the chat could not be claimed.' },
+  },
+  // Runs before the permission gate, and only refuses: a key whose claim starts looser hears the
+  // hold's own refusal, and no card is raised. Every other caller hears it from the hold.
+  preflight: async (deps, { claim }, { keyWrites, request }) => {
+    claimChatDepsOf(deps);
+    if (keyWrites && startsLooser(claim ?? {})) {
+      const { elsewhere, notTheOwner } = LOOSER_CLAIM_REFUSAL;
+      throw new CapabilityToolError({
+        code: 'UNCLAIMED_CHAT_LOOSER',
+        error: request?.frontDoorElsewhere ? elsewhere : notTheOwner,
+      });
+    }
+    // It has no connected-app authority to bind, so the gate decides as it would without it.
+    return undefined as never;
   },
   stepUpHold: {
     action: 'relay.binding',

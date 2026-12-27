@@ -25,6 +25,8 @@ import { LEVEL_DROPPED_MESSAGE, PROGRAM_CHANGED_MESSAGE } from '../allow-list/ru
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
 import { onRuntime, type RuntimeDouble } from './support/runtime-task-turns.js';
 import { useRealComputerReads } from '../../runs/__tests__/computer-reads.fixture.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 useRealComputerReads();
 

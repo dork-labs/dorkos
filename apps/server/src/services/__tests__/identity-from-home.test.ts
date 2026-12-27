@@ -80,6 +80,8 @@ import { claudeCodeFacts, setClaudeCodeFacts } from '../session/resolution/claud
 import { readFolderConfigParts } from '../runtimes/claude-code/folder-settings/folder-config-pin.js';
 import { recordFolderConfigApproval } from '../core/approvals/computer-asks/index.js';
 import { wireTestConsent } from '../core/approvals/computer-asks/__tests__/wire-test-asks.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../rooms/reseat/required-launch-store.js';
 
 // The space side's consent writes reach a config store, as at startup.
 beforeAll(() => wireTestConsent());

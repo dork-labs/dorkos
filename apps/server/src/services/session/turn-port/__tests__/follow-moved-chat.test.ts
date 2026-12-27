@@ -13,6 +13,8 @@ import { isChatSendable } from '../../../conversations/chat-messages/chat-target
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { describeSessionFor } from '../../../extensions/agent-send/agent-send-defaults.js';
 import { followMovedChat, type AddressFacts } from '../follow-moved-chat.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const AGENT = '/demo/agents/juno';
 let links: ChatLinkStore;

@@ -156,7 +156,7 @@ export function bindTerminalSocket(
 
   ws.on('close', () => manager.detach(id, sink));
   ws.on('error', (err) => {
-    logger.warn('[terminal] socket error', { id, err });
+    logger.warn('[terminal] socket error', { terminal: manager.labelOf(id), err });
     manager.detach(id, sink);
   });
 }

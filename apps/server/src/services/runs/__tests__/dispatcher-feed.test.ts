@@ -66,6 +66,8 @@ import {
   NotificationService,
   setNotificationService,
 } from '../../notifications/notification-service.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 /** A made-up agent, the one being paused. */
 const BETA = { id: '01BETAAGENTULID00000000000', home: '/demo/agents/beta' } as const;

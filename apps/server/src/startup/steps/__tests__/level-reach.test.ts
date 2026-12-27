@@ -13,6 +13,8 @@ import {
   clearTestHomes,
   registerTestHomes,
 } from '../../../services/core/agent-identity/__tests__/agent-home-fixture.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../services/rooms/reseat/required-launch-store.js';
 
 const ANA = '/agents/ana';
 

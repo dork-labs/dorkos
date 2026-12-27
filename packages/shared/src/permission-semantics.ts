@@ -586,6 +586,19 @@ export function mergeTeammateOrigins(
 }
 
 /**
+ * A ceiling's bounds as a list that is never empty. An empty ceiling vouches for
+ * no one: it reads as read-only and as a stranger's hold, so it is spelled out as
+ * those two bounds, which survive being joined with another ceiling's.
+ *
+ * @param ceiling - The ceiling a turn is sent with.
+ */
+export function ceilingBounds(ceiling: TurnPermissionCeiling): readonly TurnPermissionBound[] {
+  if (!Array.isArray(ceiling)) return [ceiling as TurnPermissionBound];
+  const bounds = ceiling as readonly TurnPermissionBound[];
+  return bounds.length > 0 ? bounds : ['runtime-default', READ_ONLY_LEVEL];
+}
+
+/**
  * Whether a ceiling carries an outsider's words: it holds the runtime-default
  * bound (a stranger, or a sender DorkOS cannot vouch for), a level recorded
  * from a turn that read them, or nothing at all (an empty list vouches for no
