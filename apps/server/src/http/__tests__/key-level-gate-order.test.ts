@@ -14,7 +14,12 @@ vi.hoisted(() => {
 });
 
 import { HELD_READS, keyLevelGate } from '../../lib/program-reach/key-level-gate.js';
-import { honoPath, mountedCapabilities, routeKey } from '../../routes/capability-http.js';
+import {
+  assertNoCapabilityRouteCollisions,
+  honoPath,
+  mountedCapabilities,
+  routeKey,
+} from '../../routes/capability-http.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { createHonoApi, type HonoApiDeps } from '../hono-api.js';
 import { routeCensus } from '../route-census/census.js';
@@ -73,6 +78,20 @@ describe('where the key gate sits', () => {
   it('is mounted once, on every path', () => {
     const gates = app.routes.filter((route) => route.handler === keyLevelGate);
     expect(gates.map(({ method, path: at }) => `${method} ${at}`)).toEqual(['ALL /*']);
+  });
+
+  it('is the only middleware the start-up check lets sit behind the mount with no row', () => {
+    const at = app.routes.findIndex((route) => route.handler === keyLevelGate);
+    expect(() => assertNoCapabilityRouteCollisions(app, mountedCapabilities())).not.toThrow();
+    // The same method, path and place, but another handler.
+    const other = {
+      ...app.routes[at]!,
+      handler: async (_c: unknown, next: () => unknown) => next(),
+    };
+    const routes = app.routes.toSpliced(at + 1, 0, other as never);
+    expect(() => assertNoCapabilityRouteCollisions({ routes }, mountedCapabilities())).toThrow(
+      /skips middleware ALL \/\*/
+    );
   });
 
   it('has only the mount and the named doors ahead of it', () => {
