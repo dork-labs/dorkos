@@ -11,7 +11,10 @@ import { noopLogger } from '@dorkos/shared/logger';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { ApprovalService } from '../../services/core/approvals/index.js';
+import {
+  ApprovalService,
+  initApprovalSubjectResolvers,
+} from '../../services/core/approvals/index.js';
 import { readOwnerAccount } from '../../services/core/auth/index.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import {
@@ -67,6 +70,8 @@ let guest = '';
 let ana = '';
 /** The first message in each room. */
 const root: Record<string, string> = {};
+/** Where the cards go. */
+let approvals: ApprovalService;
 /** Ends the turns a test left running. */
 let endTurns: Array<() => Promise<unknown>> = [];
 
@@ -121,13 +126,15 @@ beforeEach(() => {
     readConfig: () => ({ preset: 'trusted', defaults: { areas: {}, actions: {} } }),
     readAgentPermissions: async () => undefined,
   });
-  initCapabilityTierGate({ approvals: new ApprovalService(createTestDb()) });
+  approvals = new ApprovalService(createTestDb());
+  initCapabilityTierGate({ approvals });
   registerRoomWriteHolds({ isOwnerMadeAgent: ownerMade });
 });
 afterEach(async () => {
   await Promise.all(endTurns.map((end) => end()));
   endTurns = [];
   resetCapabilityTierGate();
+  initApprovalSubjectResolvers({});
   resetPermissionGate();
   installProgramReach(null);
 });
@@ -201,6 +208,18 @@ describe.each(DOORS)('an agent’s marked turn, on %s', (_name, door) => {
     const call = write();
     expectHeld(await door('agent seat', call), call.id);
     expect(written()).toBe(before);
+  });
+
+  it.each([
+    ['a post', () => post(guestRoom)],
+    ['a reply', () => reply(guestRoom)],
+  ])('the card for %s names the room and shows the words', async (_what, write) => {
+    initApprovalSubjectResolvers({ room: (id) => (id === guestRoom ? '#launch' : undefined) });
+    await startTurn(true);
+    await door('agent seat', write());
+    const [card] = approvals.listPending();
+    expect(card!.subject).toMatchObject({ kind: 'room', label: '#launch', id: guestRoom });
+    expect(card!.summary).toContain('room: "#launch", text: "The plan is ready."');
   });
 
   it.each([

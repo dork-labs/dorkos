@@ -53,6 +53,12 @@ const TALK = {
   personCallsUnrecorded: true,
 } as const;
 
+/** What the card of a held message shows: the room by its name, the words, and any files. */
+const MESSAGE_CARD = {
+  approvalDisplayFields: ['roomId', 'text', 'attachmentIds'],
+  approvalSubject: { field: 'roomId', kind: 'room' },
+} as const;
+
 const RoomIdField = z.string().min(1).describe('The room, by its id.');
 
 const NO_ROOM = {
@@ -128,6 +134,7 @@ function postAs(
 /** `rooms.post_message`: post to a room. */
 const postMessageCapability = defineCapability({
   ...TALK,
+  ...MESSAGE_CARD,
   id: 'rooms.post_message',
   title: 'Post to a room',
   description:
@@ -159,6 +166,7 @@ const postMessageCapability = defineCapability({
 /** `rooms.reply_in_thread`: reply to a message, inside its thread. */
 const replyInThreadCapability = defineCapability({
   ...TALK,
+  ...MESSAGE_CARD,
   id: 'rooms.reply_in_thread',
   title: 'Reply inside a thread',
   description:
