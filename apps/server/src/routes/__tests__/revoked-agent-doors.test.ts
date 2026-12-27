@@ -6,7 +6,7 @@
  * `operator_only`, or ran the crash report, the port check, a window's
  * missed-turn report, the terminal close and the claim feed's Ignore. One route
  * per area: the Inbox, push devices, crash reports, the port check, the chats
- * train's report, the terminal and the claim feed (the Claude sign-in list's
+ * train's report, the terminal, the claim feed and the sign-in page (the Claude sign-in list's
  * row is in `account-signin.test.ts`).
  *
  * @vitest-environment node
@@ -22,6 +22,7 @@ import { initConfigManager } from '../../services/core/config-manager.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
+import { pendingApprovalsDomain } from '../../services/core/approvals/doors/approval-pending-capability.js';
 import { notificationReadDomain } from '../../services/notifications/reads/notification-read-capabilities.js';
 import { pushDoorDomain } from '../../services/notifications/doors/push-door-capabilities.js';
 import { clientErrorDomain } from '../../services/telemetry/reporters/client-error-capability.js';
@@ -35,6 +36,7 @@ import { terminalCloseDomain } from '../../services/core/runtime-doors/terminal-
 import { harnessStatusDomain } from '../../services/core/runtime-doors/harness-status-capability.js';
 import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
 import { shapeListDomain } from '../../services/shapes/shape-list-capability.js';
+import { createSignInLandingDomain } from '../../services/core/sign-in-landing/sign-in-landing-capabilities.js';
 import { sessionLocationDomain } from '../../services/core/runtime-doors/session-locations/session-location-capability.js';
 import { extensionDecisionListDomain } from '../../services/extensions/http-capabilities/extension-decision-list-capability.js';
 import { claimFeedDomain } from '../../services/relay/claim-feed/claim-feed-capabilities.js';
@@ -77,6 +79,12 @@ const server = listeningServer(
       }),
       capabilityGroup(terminalCloseDomain, { terminalCloseDeps: { destroy: ran } }),
       // Reads the hand routes answered whoever asked (DOR-4978): they still do.
+      capabilityGroup(pendingApprovalsDomain, {
+        pendingApprovalDeps: {
+          approvals: { pendingFolders: () => [], listPending: () => [] },
+          resolveProjects: async () => undefined,
+        },
+      }),
       capabilityGroup(harnessStatusDomain, {
         harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
       }),
@@ -92,6 +100,8 @@ const server = listeningServer(
       capabilityGroup(claimFeedDomain, {
         claimFeedDeps: { store: { list: ran, getById: ran, ignore: ran, block: ran } },
       }),
+      // Try again on the page a sign-in ends on, which ran whoever asked.
+      capabilityGroup(createSignInLandingDomain({ get: ran, retry: ran } as never)),
       // Forking a Shape, whose handler would read the active Shape through `ran`.
       capabilityGroup(shapeListDomain, {
         shapeListDeps: {
@@ -124,6 +134,7 @@ describe('a revoked agent on the moved doors', () => {
     ['patch', '/api/notifications/n-1', { read: true }],
     ['post', '/api/push/subscriptions', { endpoint: 'https://push.example/1', keys: {} }],
     ['post', '/api/errors', { name: 'TypeError' }],
+    ['post', '/api/sign-in-landings/l-1/retries', {}],
     ['post', '/api/workbench/port-checks', { port: 5173 }],
     ['post', '/api/workbench/bridge', { kind: 'proxy', port: 5173, path: '/' }],
     // A window's missed-turn report (the chats train, t3).
@@ -156,6 +167,7 @@ describe('a revoked agent on the moved doors', () => {
 
   it.each([
     ['/api/harness/status?projectPath=/nowhere', 404],
+    ['/api/approvals/pending', 200],
     ['/api/extensions/trusted-sources', 200],
     // No Inbox here, so the read reaches its handler and says so.
     ['/api/extension-decisions', 503],

@@ -39,6 +39,8 @@ import { assembleDoeHost } from '../../tools.js';
 import { model, inference } from '../runtime-fixture.js';
 import { scriptedEngine } from './engine.js';
 import { throughTestSeam } from '../../../../../__tests__/setup/turn-rules-wiring.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../../rooms/reseat/required-launch-store.js';
 
 interface FixtureOptions {
   /** Pause the first resource read, then continue through the actual loader. */

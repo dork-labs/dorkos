@@ -56,7 +56,7 @@ function adapterClash(err: unknown): Problem | null {
  * @param err - What was thrown.
  * @returns The problem document; its `status` is the HTTP status.
  */
-export function mapErrorToProblem(err: unknown): Problem {
+function mapErrorToProblem(err: unknown): Problem {
   return marketplaceProblemOf(err, adapterClash);
 }
 

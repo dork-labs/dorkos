@@ -61,6 +61,8 @@ const PATHS_LEFT_OPEN: readonly string[] = [
   'harness.status',
   'marketplace.check_files',
   'marketplace.check_updates',
+  'marketplace.create_dev_link_preview',
+  'marketplace.create_update_check',
   'marketplace.install',
   'marketplace.link',
   'marketplace.list_installations',

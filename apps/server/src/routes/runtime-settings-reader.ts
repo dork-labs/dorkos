@@ -1,5 +1,5 @@
 /**
- * Where the runtime setup reads and this computer's own reads on the
+ * Where the runtime setup doors (reads, and the setup screens' work) and this computer's own reads on the
  * capability mount read (`services/core/runtime-doors/runtime-read-capabilities.ts`
  * and `computer-read-capabilities.ts`, DOR-4978): the same services the hand
  * routes called, wired in by the composition layer so the front-door modules
@@ -12,10 +12,40 @@ import {
   type RuntimeSettingsReader,
 } from '../services/core/runtime-doors/runtime-read-capabilities.js';
 import { setSigninPort } from '../services/core/runtime-doors/signin-capabilities.js';
+import {
+  setRuntimeSetupPort,
+  type RuntimeSetupPort,
+} from '../services/core/runtime-doors/runtime-setup/runtime-setup-port.js';
 import { accountSigninPort } from './account-signin.js';
 import { getAccountUsageStore } from '../services/core/usage/current-usage-store.js';
 import { configManager } from '../services/core/config-manager.js';
-import { findUnregisteredClaudeFolders } from '../services/runtimes/claude-code/accounts/found-claude-folders.js';
+import {
+  findUnregisteredClaudeFolders,
+  planDismissFoundFolder,
+} from '../services/runtimes/claude-code/accounts/found-claude-folders.js';
+import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
+import { creditsModelsFor } from '../services/core/cloud/credits-models.js';
+import { heldCreditsToken } from '../services/core/cloud/credits-inference.js';
+import {
+  creditsEndpointFor,
+  creditsProtocolServed,
+} from '../services/core/cloud/credits-protocols.js';
+import { logConfigWrite } from '../services/core/operator/config-write.js';
+import { isNeverUseClaudeFolder } from '../services/health/account-signin-policy.js';
+import {
+  AccountUsageUnavailableError,
+  probeAccount,
+  UnknownAccountError,
+} from '../services/runtimes/claude-code/accounts/account-probe.js';
+import { delegateRuntimeLogin } from '../services/runtimes/connect/delegated-login.js';
+import { resolveAccountRootForSession } from '../services/runtimes/connect/resolve-session-account.js';
+import { signinAccounts } from '../services/runtimes/connect/signin-accounts.js';
+import { detectOllama } from '../services/runtimes/opencode/providers/ollama.js';
+import {
+  assessInstalledModels,
+  assessOllamaModels,
+} from '../services/runtimes/opencode/providers/ollama-catalog.js';
+import { detectOllamaInstallMethod } from '../services/runtimes/opencode/providers/ollama-provision.js';
 import {
   readOpenCodeDirectSetup,
   readRuntimeKeyStatus,
@@ -51,11 +81,13 @@ import { CapabilityToolError } from '../services/core/capabilities/capability-de
 import { COMPUTER_READ_SENTENCES } from '../services/core/runtime-doors/runtime-read-refusals.js';
 
 /**
- * Wire the runtime setup doors on the capability mount to the running server: the setup reads
- * and the person's Claude sign-in list (`signin-capabilities.ts`).
+ * Wire the runtime setup doors on the capability mount to the running server: the setup reads,
+ * the setup work and the person's Claude sign-in list
+ * (`signin-capabilities.ts`).
  */
 export function wireRuntimeSettingsDoors(): void {
   setRuntimeSettingsReader(runtimeSettingsReader());
+  setRuntimeSetupPort(runtimeSetupPort());
   setSigninPort(accountSigninPort());
 }
 
@@ -81,6 +113,120 @@ function runtimeSettingsReader(): RuntimeSettingsReader {
       // The key reference stays on the server.
       const { credentialRef, credentialEndpoint: _endpoint, ...metadata } = inference;
       return { inference: metadata, hasKey: Boolean(credentialRef), autoProtocol, ...names };
+    },
+  };
+}
+
+/**
+ * Save the DorkOS model setup. A saved key's reference is the server's own: it stays only while
+ * the source is still an API key at the same endpoint.
+ */
+function saveInference(sent: DoeInferenceConfig): void {
+  const runtimes = configManager.get('runtimes');
+  const previous = runtimes.doe.inference;
+  const next: DoeInferenceConfig = { ...sent };
+  if (
+    next.source === 'api-key' &&
+    !next.credentialRef &&
+    previous?.source === 'api-key' &&
+    new URL(previous.endpoint).href === new URL(next.endpoint).href
+  ) {
+    next.credentialRef = previous.credentialRef;
+    next.credentialEndpoint = previous.credentialEndpoint;
+  }
+  const updated = { ...runtimes, doe: { ...runtimes.doe, inference: next } };
+  configManager.set('runtimes', updated);
+  logConfigWrite('the DorkOS model setup', 'runtimes', runtimes, updated);
+}
+
+/**
+ * The folder a Claude sign-in runs in, from server records only: the one the chat is on, or the
+ * one registered under that id, and never one a person told DorkOS not to use.
+ */
+async function claudeLoginRoot(pin: {
+  accountId?: string;
+  sessionId?: string;
+}): Promise<string | undefined> {
+  const rows = signinAccounts();
+  let root: string | undefined;
+  if (pin.sessionId) {
+    const bound = await resolveAccountRootForSession(pin.sessionId);
+    root = bound && rows.find((row) => row.path === bound)?.path;
+  } else {
+    root = rows.find((row) => row.accountId === pin.accountId)?.path;
+  }
+  return !root || isNeverUseClaudeFolder(root) ? undefined : root;
+}
+
+/**
+ * The runtime setup work the running server does.
+ *
+ * @returns The port.
+ */
+function runtimeSetupPort(): RuntimeSetupPort {
+  return {
+    creditsModels: async (protocol) => {
+      const models = await creditsModelsFor(protocol);
+      const held = heldCreditsToken();
+      return {
+        endpoint:
+          held && creditsProtocolServed(protocol, held)
+            ? creditsEndpointFor(held.endpoints, protocol)
+            : null,
+        models: models.map((model) => ({
+          id: model.id,
+          displayName: model.displayName,
+          contextWindow: model.contextWindow,
+          maxOutputTokens: model.maxOutputTokens,
+        })),
+      };
+    },
+    findOllama: async () => {
+      const status = await detectOllama();
+      const [installed, installMethod] = await Promise.all([
+        assessInstalledModels(status.models),
+        detectOllamaInstallMethod(),
+      ]);
+      return { ...status, installed, installMethod };
+    },
+    ollamaModels: () => assessOllamaModels(),
+    startLogin: async (type, pin) => {
+      let accountRoot: string | undefined;
+      if (type === 'claude-code') {
+        accountRoot = await claudeLoginRoot(pin);
+        if (!accountRoot) return { kind: 'account-unusable' };
+      } else if (pin.accountId) {
+        return { kind: 'no-accounts' };
+      }
+      return { kind: 'done', result: await delegateRuntimeLogin(type, { accountRoot }) };
+    },
+    saveInference,
+    checkAccountUsage: async (accountId) => {
+      try {
+        return { kind: 'checked', check: await probeAccount(accountId) };
+      } catch (err) {
+        if (err instanceof UnknownAccountError) return { kind: 'unknown-account' };
+        if (err instanceof AccountUsageUnavailableError) return { kind: 'not-ready' };
+        throw err;
+      }
+    },
+    // One synchronous read-modify-write, so two dismissals in a row both stick. `setDot`, not
+    // `applyConfigPatch`: a purpose-built writer moving one fixed leaf (`config-write.ts`), and the
+    // leaf's only one, so it keeps its own bar and leaves a `logConfigWrite` line.
+    hideFoundFolder: (folder) => {
+      const plan = planDismissFoundFolder(folder, { runtimes: configManager.get('runtimes') });
+      if (plan.outcome === 'not-a-candidate') return 'not-found';
+      if (plan.outcome === 'save') {
+        const before = configManager.get('runtimes');
+        configManager.setDot('runtimes.claudeCode.dismissedFolders', plan.dismissed);
+        logConfigWrite(
+          'the found-folders route',
+          'runtimes',
+          before,
+          configManager.get('runtimes')
+        );
+      }
+      return 'hidden';
     },
   };
 }

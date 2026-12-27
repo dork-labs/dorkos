@@ -375,6 +375,7 @@ export const NOT_CHAT_DOMAINS: Readonly<Record<string, string>> = {
   tunnel: SETUP,
   'runtime-control': 'a start lease’s own calls, by its secret',
   runtimes: 'runtime sign-ins and account usage',
+  'sign-in-landings': 'the page a sign-in to a service ends on',
   'space-computers': DIRECTORY,
   'session-relay': SETUP,
   errors: 'a crash report',

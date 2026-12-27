@@ -13,8 +13,7 @@ import { createTransportApiClient } from './api-client';
 export function createAccountSigninMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    // Sends no body when nothing is pinned. The document names the two runtimes
-    // that sign in today; the cast keeps the caller's open `type`.
+    // Sends no body when nothing is pinned.
     async delegateRuntimeLogin(
       type: string,
       options?: DelegateLoginOptions
@@ -22,8 +21,8 @@ export function createAccountSigninMethods(baseUrl: string) {
       const pin: { sessionId?: string; accountId?: string } = {};
       if (options?.sessionId !== undefined) pin.sessionId = options.sessionId;
       if (options?.accountId !== undefined) pin.accountId = options.accountId;
-      return (await api.call('runtimes.createLogin', {
-        path: { type: type as 'claude-code' | 'codex' },
+      return (await api.call('runtimes.start_login', {
+        path: { type },
         ...(Object.keys(pin).length ? { body: pin } : {}),
       })) as DelegatedLoginResult;
     },

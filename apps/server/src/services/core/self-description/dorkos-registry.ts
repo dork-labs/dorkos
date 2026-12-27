@@ -106,6 +106,7 @@ import { auditTrail } from '../../record/audit/audit-trail.js';
 import { runtimeRegistry } from '../runtime-registry.js';
 import { runtimeReadsDomain } from '../runtime-doors/runtime-read-capabilities.js';
 import { computerReadsDomains } from '../runtime-doors/computer-read-capabilities.js';
+import { createSignInLandingDomain } from '../sign-in-landing/sign-in-landing-capabilities.js';
 import { projectsDomain } from '../../projects/project-capabilities.js';
 import { teamDomain } from '../../identity/team-capabilities.js';
 import { CLOUD_FOLDER_READS } from '../cloud/cloud-read-capabilities.js';
@@ -155,8 +156,9 @@ import {
 import { workspaceKitTools } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
 import { homeSkillDomain } from '../runtime-doors/home-skill-capability.js';
-import { harnessStatusDomain } from '../runtime-doors/harness-status-capability.js';
-import { mcpConfigDomain } from '../runtime-doors/mcp-config-capability.js';
+import { settingsDoors } from '../runtime-doors/settings/settings-doors.js';
+import { pendingApprovalsDomain } from '../approvals/doors/approval-pending-capability.js';
+import { ownerFactorsDomain } from '../auth/factors/owner-factors-capability.js';
 import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
 import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
@@ -256,6 +258,12 @@ async function readRemoteAccessReport() {
   return managedRemoteCoordinator.report();
 }
 
+/** The doors a server serves only with their dependency, as their hand routes were mounted. */
+const doors = settingsDoors({
+  pendingApprovalDeps: pendingApprovalsDomain,
+  shapeListDeps: shapeListDomain,
+});
+
 /**
  * The DorkOS account's reads and doors (DOR-4978), handed the link manager and the hosted-space
  * switch here, which live in other domains.
@@ -266,6 +274,7 @@ const cloudDomains = createCloudDomains({
   startLink: (options) => getCloudLinkManager().startLink(options),
   cancelLink: () => getCloudLinkManager().cancelLink(),
   checkLink: () => getCloudLinkManager().checkLink(),
+  unlink: () => getCloudLinkManager().unlink(),
   spacesEnabled,
   uploads: communityMoveUploads,
 });
@@ -479,6 +488,8 @@ export function composeDorkOsCapabilityRegistry(
   // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
   // themselves before the runtimes start.
   domains.push(runtimeReadsDomain, ...computerReadsDomains, projectsDomain, teamDomain);
+  // The page a sign-in ends on, on every server as its hand routes were (DOR-4978).
+  domains.push(createSignInLandingDomain());
   // Where network access stands, on every server as the hand route was (DOR-4978).
   domains.push(createLanAccessReadDomain(readLanAccessStatus));
   // Where remote access stands, and its two closes, on every server as before (DOR-4978).
@@ -509,12 +520,10 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.sessionLocationDeps) domains.push(sessionLocationDomain);
   if (deps.defaultAgentDeps) domains.push(defaultAgentDomain);
   if (deps.templateDeps) domains.push(templatesDomain);
-  // A project's agent-file sharing, a folder's MCP servers and the installed Shapes, each
-  // where its hand routes were mounted (DOR-4978).
-  if (deps.harnessStatusDeps) domains.push(harnessStatusDomain);
-  if (deps.mcpConfigDeps) domains.push(mcpConfigDomain);
+  // The sign-in checks, the instructions views, the approvals waiting, a project's agent files, a
+  // folder's MCP servers and the installed Shapes, each where its hand routes were (DOR-4978).
+  domains.push(ownerFactorsDomain, ...doors.servedWith(deps));
   if (deps.homeSkillTool) domains.push(homeSkillDomain);
-  if (deps.shapeListDeps) domains.push(shapeListDomain);
 
   // Which services run: the one fact every projection reads a capability's `requires` by
   // (C9b). From the tool deps boot built, as Claude Code's session decided which hand tools
@@ -641,6 +650,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     ...computerReadsDomains,
     projectsDomain,
     teamDomain,
+    createSignInLandingDomain(),
     createLanAccessReadDomain(readLanAccessStatus),
     ...createRemoteAccessDomains(readRemoteAccessReport),
     turnControlDomain,
@@ -658,10 +668,9 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     createDocumentsDomain(docReads),
     defaultAgentDomain,
     templatesDomain,
-    harnessStatusDomain,
-    mcpConfigDomain,
+    ownerFactorsDomain,
+    ...doors.all,
     homeSkillDomain,
-    shapeListDomain,
     clientErrorDomain,
     feedbackHistoryDomain,
     workbenchPortCheckDomain,
@@ -720,10 +729,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     approvalWithdrawDeps: {} as CapabilityDeps['approvalWithdrawDeps'],
     linkDeps: {} as CapabilityDeps['linkDeps'],
     templateDeps: {} as CapabilityDeps['templateDeps'],
-    harnessStatusDeps: {} as CapabilityDeps['harnessStatusDeps'],
-    mcpConfigDeps: {} as CapabilityDeps['mcpConfigDeps'],
+    ...doors.placeholders,
     homeSkillTool: async () => undefined,
-    shapeListDeps: {} as CapabilityDeps['shapeListDeps'],
   };
   // Every service runs for the documentation projection, so the docs list every capability.
   deps.runningServices = () => new Set(CAPABILITY_SERVICES);

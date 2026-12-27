@@ -75,24 +75,17 @@ import {
   RelayDeliveryReceiptSchema,
   RelayMessageIdSchema,
   RelaySendMessageRequestSchema,
-  InboxQuerySchema,
   RelayFlowEventSchema,
   RelayFlowDirectionSchema,
   ClaimUnclaimedChatRequestSchema,
   ClaimUnclaimedChatResponseSchema,
 } from '@dorkos/shared/relay-schemas';
-import {
-  HarnessAdoptBodySchema,
-  HarnessAdoptResponseSchema,
-  HarnessSyncBodySchema,
-  HarnessSyncResponseSchema,
-} from '@dorkos/shared/harness-schemas';
+import {} from '@dorkos/shared/harness-schemas';
 import { AgentManifestSchema, UpdateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
 import {
   AddRoomMemberRequestSchema,
   AuthorRefSchema,
   CreateRoomRequestSchema,
-  MergeRoomRepoRequestSchema,
   PostThreadReplyRequestSchema,
   PostToRoomRequestSchema,
   RoomAttachmentUploadResponseSchema,
@@ -103,7 +96,6 @@ import {
   CanvasEditingRequestSchema,
   CanvasViewingRequestSchema,
   CanvasEditingResponseSchema,
-  CanvasThreadResponseSchema,
   FollowRoomMemberRequestSchema,
   PublishRoomViewRequestSchema,
   PublishRoomViewResponseSchema,
@@ -117,7 +109,6 @@ import {
   UpdateRoomRequestSchema,
 } from '@dorkos/shared/room-schemas';
 import { ROOM_EXPORT_CONTENT_TYPE, RoomExportLineSchema } from '@dorkos/shared/room-export-schemas';
-import { RoomMergeResultSchema as SharedRoomMergeResultSchema } from '@dorkos/shared/room-repo';
 import {
   RoomFileChangeResponseSchema,
   RoomFileConflictResponseSchema,
@@ -164,7 +155,6 @@ import {
   TrustedSourcesChangeResponseSchema,
 } from '@dorkos/shared/permissions';
 import { z } from 'zod';
-import { AccountUsageSchema, DismissFoundFolderRequestSchema } from '@dorkos/shared/account-usage';
 import { PackageTypeSchema } from '@dorkos/marketplace';
 import {
   ConflictReportSchema,
@@ -338,13 +328,6 @@ const InstallationUpdatesResultSchema = z.object({
   checks: z.array(LocalInstallationUpdateCheckSchema),
 });
 
-const MarketplaceSourceSchema = z.object({
-  name: z.string(),
-  source: z.string(),
-  enabled: z.boolean(),
-  addedAt: z.string(),
-});
-
 const DevLinkStateSchema = z.enum(['active', 'folder-missing', 'link-missing', 'link-replaced']);
 
 const DevLinkStatusSchema = z.object({
@@ -360,14 +343,6 @@ const DevLinkStatusSchema = z.object({
     .describe('The installed copy set aside for the link, or null.'),
   linkedAt: z.string(),
   lastReloadAt: z.string().optional(),
-});
-
-/**
- * Simplified documentation mirror of {@link import('../marketplace/flows/update.js').UpdateResult}.
- * Keep in sync with `apps/server/src/services/marketplace/flows/update.ts`.
- */
-const LocalUpdateResultSchema = z.object({
-  checks: z.array(UpdateCheckResultSchema),
 });
 
 /** The 404 `not_found` problem when an update names packages or installations not in view. */
@@ -920,65 +895,8 @@ registry.registerPath({
 // `POST /api/sessions/{sessionId}/mcp-app/resource` is `sessions.read_app_resource`, described by
 // the mount (DOR-4978).
 
-// --- Account usage ---
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/runtimes/claude-code/accounts/{id}/usage-checks',
-  operationId: 'runtimes.check_account_usage',
-  tags: ['Runtimes'],
-  summary: "Check a Claude account's usage without running a turn",
-  description:
-    "Starts Claude Code in the account's own folder on a prompt that never sends a message, " +
-    'asks it for the account usage, and closes it: no turn runs, nothing is billed, and no ' +
-    'transcript is kept. On demand only, one probe per account at a time and at most one a ' +
-    'minute. `probe` says how it went: `ok` recorded new readings; `unavailable` (the account ' +
-    'has no plan limits), `failed` (with a `reason`) and `throttled` recorded nothing.',
-  request: {
-    params: z.object({
-      id: z
-        .string()
-        .openapi({ description: "A registry id, or `default` for this computer's own sign-in." }),
-    }),
-  },
-  responses: {
-    200: {
-      description: "The account's usage after the probe, and how the probe went",
-      content: {
-        'application/json': {
-          schema: z.object({
-            account: AccountUsageSchema,
-            probe: z.enum(['ok', 'unavailable', 'failed', 'throttled']),
-            reason: z.string().optional(),
-          }),
-        },
-      },
-    },
-    404: problemResponse('`not_found`: no Claude Code account has that id'),
-    503: problemResponse('`temporarily_unavailable`: the usage store is not running yet'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/runtimes/claude-code/accounts/found/dismiss',
-  tags: ['Runtimes'],
-  summary: 'Stop offering one found Claude account folder',
-  description:
-    'Adds the folder, in comparable form, to `runtimes.claudeCode.dismissedFolders` in one ' +
-    'read-modify-write, so it stays hidden across restarts. A folder that is already registered ' +
-    'or dismissed answers 204 as well.',
-  request: {
-    body: { content: { 'application/json': { schema: DismissFoundFolderRequestSchema } } },
-  },
-  responses: {
-    204: { description: 'The folder is hidden' },
-    400: problemResponse('`invalid_request`: no path, or a folder the found list does not offer'),
-    403: problemResponse(
-      '`person_only`: an agent, or (with login on) a caller that is not signed in'
-    ),
-  },
-});
+// An account's usage check and hiding a found folder are `runtimes.check_account_usage` and
+// `runtimes.dismiss_found_folder`, described by the mount (DOR-4978).
 
 // --- Workbench (embedded browser; DOR-216, DOR-1260; ADR 260708-185519) ---
 
@@ -1326,68 +1244,6 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'delete',
-  path: '/api/relay/endpoints/{subject}',
-  tags: ['Relay'],
-  summary: 'Unregister an endpoint',
-  request: {
-    params: z.object({ subject: z.string() }),
-  },
-  responses: {
-    200: {
-      description: 'Endpoint removed',
-      content: {
-        'application/json': { schema: z.object({ success: z.boolean() }) },
-      },
-    },
-    404: problemResponse('Endpoint not found'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/endpoints/{subject}/inbox',
-  tags: ['Relay'],
-  summary: 'Read inbox for an endpoint',
-  description:
-    'Defaults to `pending` messages only, so budget-rejected `failed` messages never surface ' +
-    'next to deliverables unless a caller explicitly opts in via `?status=`.',
-  request: {
-    params: z.object({ subject: z.string() }),
-    query: InboxQuerySchema,
-  },
-  responses: {
-    200: {
-      description: 'Inbox messages with cursor',
-      content: {
-        'application/json': {
-          schema: z.object({
-            messages: z.array(
-              z.object({
-                id: z.string(),
-                subject: z.string(),
-                endpointHash: z.string(),
-                status: z.enum(['pending', 'delivered', 'failed']),
-                createdAt: z.string(),
-                expiresAt: z.string().nullable(),
-                sender: z.string().nullable().optional(),
-                payload: z
-                  .unknown()
-                  .describe(
-                    'Envelope payload read from Maildir; null once the message is acknowledged'
-                  ),
-              })
-            ),
-            nextCursor: z.string().optional(),
-          }),
-        },
-      },
-    },
-    404: problemResponse('Endpoint not found'),
-  },
-});
-
 // --- Mesh ---
 
 registry.registerPath({
@@ -1412,98 +1268,8 @@ registry.registerPath({
 
 // --- Marketplace ---
 
-/**
- * How the one listing fetch `POST /api/marketplace/sources` makes after saving
- * went (DOR-2304). Hand-mirrors `SourceListingOutcome` in
- * `@dorkos/shared/marketplace-schemas`, the way every marketplace schema in
- * this file mirrors its interface: that module is interfaces-only by design.
- */
-const SourceListingOutcomeSchema = z
-  .discriminatedUnion('fetched', [
-    z.object({ fetched: z.literal(true), packageCount: z.number().int().nonnegative() }),
-    z.object({ fetched: z.literal(false), reason: z.string() }),
-  ])
-  .describe(
-    "The first fetch of the new source's listing. `fetched: true` means fetched just now from " +
-      'this source, never an older cached copy. `fetched: false` never undoes the add: the ' +
-      'source is saved, `reason` says in plain words why the listing is not there yet (including ' +
-      'a source added with `enabled: false`, which is not fetched), and a refresh tries again.'
-  );
-
-const AddedMarketplaceSourceSchema = MarketplaceSourceSchema.extend({
-  listing: SourceListingOutcomeSchema,
-});
-
-const AddMarketplaceSourceBodySchema = z.object({
-  name: z
-    .string()
-    .min(1)
-    .max(128)
-    .regex(/^[A-Za-z0-9][A-Za-z0-9._-]*$/)
-    .describe(
-      'Letters, numbers, dots, dashes and underscores, starting with a letter or number. ' +
-        'Checked by the server on add; names saved before the check still load.'
-    ),
-  source: z.string().min(1),
-  enabled: z.boolean().optional(),
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/sources',
-  tags: ['Marketplace'],
-  summary: 'Add a marketplace source (operator only)',
-  description:
-    'Only the person running DorkOS may add a package source. Any caller that could not decide ' +
-    'an approval is refused with 403, which includes one presenting an agent identity, one ' +
-    'presenting an approval token, and (with local login on) one with no signed-in identity. ' +
-    'There is no approval that unlocks it. After saving, the server fetches the new ' +
-    "source's listing once, the same way the refresh route does but without falling back to a " +
-    'cached copy; a failed fetch is reported in `listing` and never fails the add.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: AddMarketplaceSourceBodySchema } },
-    },
-  },
-  responses: {
-    201: {
-      description: 'Source added, with how the first fetch of its listing went',
-      content: { 'application/json': { schema: AddedMarketplaceSourceSchema } },
-    },
-    400: problemResponse(
-      '`invalid_request`: validation error, a name DorkOS cannot use, or an address it will not fetch'
-    ),
-    403: problemResponse(
-      '`operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app)'
-    ),
-    409: problemResponse('`conflict`: duplicate source name'),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/marketplace/sources',
-  operationId: 'marketplace.deleteSourcesByQuery',
-  tags: ['Marketplace'],
-  summary: 'Remove a marketplace source (operator only)',
-  description:
-    'The name goes in the `name` query parameter, never the path: a name saved by an older ' +
-    'DorkOS may hold a `/`, and Remote Access refuses an encoded `/` in a URL path. ' +
-    'Only the person running DorkOS may remove a package source. Any caller that could not ' +
-    'decide an approval is refused with 403, which includes one presenting an agent identity, ' +
-    'one presenting an approval token, and (with local login on) one with no signed-in ' +
-    "identity. There is no approval that unlocks it. The source's cached listing is removed " +
-    'with it, so a later source given the same name starts clean.',
-  request: {
-    query: z.object({ name: z.string().describe('The source name') }),
-  },
-  responses: {
-    204: { description: 'Source removed' },
-    403: problemResponse(
-      '`operator_only` (an agent, or not at this computer) or `person_only` (sign in to the app)'
-    ),
-  },
-});
+// `POST` and `DELETE /api/marketplace/sources` are `marketplace.add_source` and
+// `marketplace.remove_source`, described by the mount (DOR-4978).
 
 // `POST /api/marketplace/sources/refreshes` is `marketplace.create_source_refresh`, and
 // `DELETE /api/marketplace/cache` and `POST /api/marketplace/cache/prune` are
@@ -1605,65 +1371,8 @@ registry.registerPath({
   },
 });
 
-// `POST /api/marketplace/packages/{name}/check-files` is `marketplace.check_files`, described
-// by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/packages/{name}/keep-files',
-  tags: ['Marketplace'],
-  summary: "Keep the files an update couldn't sort as the person's",
-  description:
-    "Make the files an update kept, because it could not tell whether they were the person's " +
-    "or left over from the earlier version, the person's: the record stops listing them, and " +
-    'nothing is moved or deleted (DOR-2341). Only a person may do this: an agent is refused ' +
-    '(`operator_only`), and under login so is anything but a signed-in session ' +
-    '(`person_only`). Bound to `keepKey` as the installed list showed it: when a ' +
-    'kept file or the installed version changed since, the answer is 409 `conflict` ' +
-    'and nothing is written. For a global package held back from sessions, `review` (exactly as ' +
-    '`GET /held-back` listed it) also approves what the package discloses now, like a Review.',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z.object({
-            projectPath: z.string().optional(),
-            installRoot: z.string().optional(),
-            keepKey: z
-              .string()
-              .describe('`integrity.unproven.keepKey` from `GET /installed?verify=true`.'),
-            review: z
-              .object({ effects: DisclosedEffectsSchema, bindsTo: z.string() })
-              .optional()
-              .describe('For a held-back global package: what it runs and what a decision binds.'),
-          }),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'What was kept, and one sentence saying so',
-      content: {
-        'application/json': {
-          schema: z.object({
-            outcome: z.enum(['kept', 'not-needed']),
-            message: z.string(),
-            files: z.array(z.string()).optional(),
-            approved: z.boolean().optional(),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: validation error or an invalid package name'),
-    403: problemResponse(
-      '`operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session)'
-    ),
-    404: problemResponse('`not_found`: package not installed'),
-    412: problemResponse('`precondition_failed`: the kept files changed since they were shown'),
-  },
-});
+// `POST /api/marketplace/packages/{name}/check-files` and `/keep-files` are
+// `marketplace.check_files` and `marketplace.keep_files`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -1690,38 +1399,6 @@ registry.registerPath({
     },
     400: problemResponse('`invalid_request`: validation error'),
     404: problemResponse('`not_found`: package not installed'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/packages/{name}/update-checks',
-  operationId: 'marketplace.create_update_check',
-  tags: ['Marketplace'],
-  summary: 'Check one package for an update',
-  description:
-    'Advisory only: nothing is reinstalled. Updates are applied through `POST /api/marketplace/updates`, ' +
-    'which shows what each new version runs first. A body with `apply` is refused (400).',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z.object({ projectPath: z.string().optional() }).strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The check for the installation the name means in this scope',
-      content: { 'application/json': { schema: LocalUpdateResultSchema } },
-    },
-    400: problemResponse('`invalid_request`: validation error'),
-    404: problemResponse('`not_found`: package not installed'),
-    502: problemResponse(
-      "`upstream_unavailable`: the package's git remote could not be reached, or its fetch failed"
-    ),
   },
 });
 
@@ -1811,45 +1488,9 @@ registry.registerPath({
   },
 });
 
-// `POST /api/marketplace/held-back/{name}/review` is `marketplace.review_held_back`, described
-// by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/held-back/{name}/decision',
-  tags: ['Marketplace'],
-  summary: "Record the person's allow or refuse for a held-back package",
-  description:
-    'The person only: the same bar as deciding an approval card. An agent is refused, and with ' +
-    'sign-in on, so is anything but a signed-in session (decide on the Review card instead). ' +
-    'Send back `effects` and `bindsTo` exactly as listed; a package that changed since is not ' +
-    'decided by it.',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z
-            .object({
-              decision: z.enum(['allow', 'refuse']),
-              effects: DisclosedEffectsSchema,
-              bindsTo: z.string().min(1),
-            })
-            .strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    204: { description: 'Recorded' },
-    403: problemResponse(
-      '`operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session)'
-    ),
-    412: problemResponse(
-      '`precondition_failed`: not held back, unreadable, or changed since it was shown'
-    ),
-  },
-});
+// `POST /api/marketplace/held-back/{name}/review` and `/decision` are
+// `marketplace.review_held_back` and `marketplace.decide_held_back`, described by the mount
+// (DOR-4978).
 
 // `GET /api/marketplace/update-notices` and `POST /api/marketplace/update-notices/skip` are
 // `marketplace.list_update_notices` and `marketplace.skip_security_update`, described by the
@@ -1861,67 +1502,6 @@ const DevLinkScopeBody = {
   scope: z.enum(['global', 'project']),
   projectPath: z.string().min(1).optional().describe('Required for, and only for, scope project.'),
 };
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/dev-links/previews',
-  operationId: 'marketplace.create_dev_link_preview',
-  tags: ['Marketplace'],
-  summary: 'Preview running a package from a folder',
-  description:
-    'Read-only. Names the package, the slot the link would take, an installed copy it would ' +
-    'set aside, what the folder runs on its own, and the extensions it carries. A folder that ' +
-    'cannot be linked answers with the reason.',
-  request: {
-    body: {
-      content: {
-        'application/json': {
-          schema: z
-            .object({
-              path: z.string().min(1).max(1024),
-              ...DevLinkScopeBody,
-              replaceInstalled: z
-                .boolean()
-                .optional()
-                .describe('Describe the link as setting an installed copy aside.'),
-            })
-            .strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'What linking would do',
-      content: {
-        'application/json': {
-          schema: z.object({
-            name: z.string(),
-            type: z.enum(['plugin', 'skill-pack']),
-            version: z.string().optional(),
-            path: z.string(),
-            scope: z.enum(['global', 'project']),
-            slot: z.string(),
-            replaces: z.object({ version: z.string() }).nullable(),
-            effects: DisclosedEffectsSchema.nullable(),
-            extensions: z.array(z.string()),
-            change: z
-              .string()
-              .describe(
-                'The approval text for this folder as it reads now. Send it back as ' +
-                  '`expectedChange` when linking, so a folder that changed meanwhile is refused.'
-              ),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: not linkable; `detail` says why'),
-    403: problemResponse(
-      '`forbidden` (`detail` says why) or `outside_boundary`: outside the folders DorkOS may use'
-    ),
-    409: problemResponse('`conflict`: the slot or the name is taken; `detail` says which'),
-  },
-});
 
 registry.registerPath({
   method: 'post',
@@ -1978,81 +1558,13 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'delete',
-  path: '/api/marketplace/dev-links/{name}',
-  operationId: 'marketplace.delete_dev_link',
-  tags: ['Marketplace'],
-  summary: 'Unlink a dev link',
-  description:
-    'The person only: the same bar as deciding an approval card. Takes the link out (never the ' +
-    'folder) and puts a set-aside installed copy back with its approvals.',
-  request: {
-    params: z.object({ name: z.string() }),
-    query: z.object(DevLinkScopeBody).strict(),
-  },
-  responses: {
-    200: {
-      description: 'Unlinked',
-      content: {
-        'application/json': {
-          schema: z.object({
-            restored: z.enum(['installed', 'removed']),
-            parkedLeftAt: z.string().optional(),
-            leftInPlace: z
-              .literal(true)
-              .optional()
-              .describe(
-                "Set when something else had already taken the link's place; it was left as it is."
-              ),
-          }),
-        },
-      },
-    },
-    403: problemResponse(
-      '`operator_only` (an agent) or `person_only` (sign-in is on and this is not a signed-in session)'
-    ),
-    404: problemResponse('`not_found`: no such dev link'),
-  },
-});
+// `DELETE /api/marketplace/dev-links/{name}` is `marketplace.delete_dev_link`, described by the
+// mount (DOR-4978).
 
 // --- Cloud (device-link) ---
 
-/** The owner bar's 403 on a DorkOS account write (`routes/cloud-owner-bar.ts`, DOR-2652). */
-const CLOUD_OWNER_ONLY = {
-  403: problemResponse(
-    'Only the owner of this DorkOS may do this: never an agent (`person_only`), and with ' +
-      'login on never an API key or another signed-in account (`owner_only`).'
-  ),
-};
-
-/** A hub's account link belongs to DorkOS Cloud, so it is never linked or unlinked here. */
-const HUB_LINKED_BY_CLOUD_409 = {
-  409: problemResponse('This DorkOS is a hub, linked by DorkOS Cloud (`hub_linked_by_cloud`)'),
-};
-
-// `POST /api/cloud/link-flows` and `GET /api/cloud/account-link` are `cloud.start_link_flow` and
-// `cloud.get_account_link`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/cloud/account-link',
-  operationId: 'cloud.unlink_account',
-  tags: ['Cloud'],
-  summary: 'Unlink this instance (best-effort cloud revoke, then clear local state)',
-  responses: {
-    200: {
-      description: 'Unlinked',
-      content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } },
-    },
-    ...CLOUD_OWNER_ONLY,
-    ...HUB_LINKED_BY_CLOUD_409,
-    500: problemResponse('Unlinking failed on this computer (`internal_error`)'),
-  },
-});
-
-// `GET /api/cloud/status`, `DELETE /api/cloud/link-flows/current` and
-// `POST /api/cloud/account-link/checks` are capabilities the mount describes (DOR-4978).
+// Starting and cancelling a link, reading, checking and removing the account link, and the account's
+// status are capabilities the mount describes (DOR-4978).
 
 // The billing page, export and deletion writes are account doors the mount describes
 // (`services/core/cloud/cloud-account-capabilities.ts`, DOR-4978).
@@ -3030,58 +2542,6 @@ registry.registerPath({
   },
 });
 
-/**
- * What a completed merge answers.
- *
- * **Derived from `@dorkos/shared/room-repo` rather than restated here**, so a
- * field added in shared flows through. **Rebuilt from `.shape` rather than
- * annotated in place**: `.openapi()` is a method this package teaches `zod`,
- * and the shared schemas reach the server through `packages/shared/dist`,
- * which vitest loads with its own `zod` instance, so calling `.openapi()` on
- * an imported schema throws there. Re-wrapping the shape keeps the anti-drift
- * property whole while the annotated object is one this module made.
- */
-const RoomMergeResultSchema = z
-  .object(SharedRoomMergeResultSchema.shape)
-  .openapi('RoomMergeResult');
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/repo/merge',
-  tags: ['Rooms'],
-  summary: 'Bring an agent’s work into the room',
-  description:
-    'Merges an agent’s branch into the room’s `main`, in the room’s own checkout, and posts one line in the room saying what landed. Merges into one room run **one at a time**: a second caller waits its turn, and is refused 429 `merge_in_flight` only if the wait runs out. Every other refusal is a 409 and says which: `conflict` (the working copy has changes nobody committed), `conflict` (the room has moved on — sync in your own copy first; the message says how far), `conflict`, `conflict` (a shortcut pointing outside the room’s files), `file_too_large`, `repo_cap_exceeded`, `main_checkout_dirty` (something outside DorkOS wrote in the room’s own copy), `conflict` (nothing was changed). Nothing here can rewrite history: there is no force, no reset and no push on this surface or under it. Naming a `worktree` merges somebody else’s working copy and is owner-only (403 `operator_only`); an agent omits it and merges its own.',
-  request: {
-    params: RoomIdParams,
-    body: {
-      content: { 'application/json': { schema: MergeRoomRepoRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The work is on the room’s `main`, and the room has been told once',
-      content: { 'application/json': { schema: RoomMergeResultSchema } },
-    },
-    400: problemResponse('The request did not carry a summary anybody could read'),
-    401: roomAgentUnverified,
-    403: problemResponse('Only the owner may merge somebody else’s working copy (`operator_only`)'),
-    404: roomNotFound,
-    409: problemResponse('The merge was refused; `code` says which of the reasons above it was'),
-    429: {
-      ...problemResponse(
-        'Another merge held the room’s queue and the wait ran out, or the queue was already full when this call arrived — both `merge_in_flight`, with a message saying which. `Retry-After` carries the room’s own queue wait in seconds, so a client does not have to guess a backoff.'
-      ),
-      headers: {
-        'Retry-After': {
-          description: 'Seconds to wait before merging again.',
-          schema: { type: 'integer' },
-        },
-      },
-    },
-  },
-});
-
 registry.registerPath({
   method: 'get',
   path: '/api/rooms/{id}/files/raw',
@@ -3282,29 +2742,6 @@ registry.registerPath({
     401: roomAgentUnverified,
     404: canvasDocumentNotFound,
     409: problemResponse('The room is archived, or somebody else already holds this lock'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/canvas/{documentId}/thread',
-  tags: ['Rooms'],
-  summary: 'Open a canvas document’s discussion, or re-open it',
-  description:
-    'The first call posts one message from the room naming the document and records which message heads the discussion; every call after that hands back the discussion that is already there and posts nothing. So two people pressing "Discuss" at the same moment — or the same person pressing it next week, on another device — all end up in one conversation. It wakes nobody: the message addresses no one and starts no agent’s turn, exactly as putting the document on the table did. Replies are ordinary thread replies.',
-  request: { params: RoomCanvasParams },
-  responses: {
-    200: {
-      description: 'The discussion was already open',
-      content: { 'application/json': { schema: CanvasThreadResponseSchema } },
-    },
-    201: {
-      description: 'The discussion was opened by this call',
-      content: { 'application/json': { schema: CanvasThreadResponseSchema } },
-    },
-    401: roomAgentUnverified,
-    404: canvasDocumentNotFound,
-    409: problemResponse('The room is archived'),
   },
 });
 
@@ -3743,112 +3180,7 @@ registry.registerPath({
 
 // --- Harness Sync status (spec `harness-sync-status` §2.1) ---
 
-// `GET /api/harness/status` is `harness.status`, described by the mount (DOR-4978).
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/harness/syncs',
-  operationId: 'harness.create_sync',
-  tags: ['Harness'],
-  summary: 'Share this project’s agent files with every agent tool it has turned on',
-  description:
-    'Writes what is missing and rewrites what is out of date, then answers with the status ' +
-    'recomputed after the write — so the caller renders the tree this call left, not the one it ' +
-    'found. ' +
-    '**It also removes files.** Links whose skill is gone, a generated hooks file nothing ' +
-    'projects hooks to any more, the command wrappers of a package that is no longer installed: ' +
-    'each is removed only when DorkOS can prove it wrote it, and every path it takes comes back ' +
-    'in `swept` — with the sentence saying why it went in `removals`. The exact same list is ' +
-    'readable BEFORE the call, as `sweepPreview` and `removals` on ' +
-    '`GET /api/harness/status`, and the two are equal rather than one being a sample of the ' +
-    'other. One path in the list is not a deletion: `.claude/settings.local.json` keeps every ' +
-    'key you own and loses only the hook entries DorkOS added, and its reason says so. ' +
-    '**A person, not an agent.** A caller naming itself an agent, or holding an approval token, ' +
-    'is refused: this writes into somebody’s project, so it is a decision a person makes. ' +
-    '**A package whose hooks nobody has allowed does not hold up the answer.** Its commands are ' +
-    'left out, an approval card goes up, and the package is named in `askedAbout`; the status ' +
-    'carries the same packages under `pendingApproval`. When somebody allows one, the projection ' +
-    'runs again on its own. ' +
-    '`projectPath` must be absolute, and inside the configured directory boundary or under ' +
-    '`{dorkHome}/agents`.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: HarnessSyncBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'What the sync did, and the status recomputed after it',
-      content: { 'application/json': { schema: HarnessSyncResponseSchema } },
-    },
-    400: problemResponse(
-      '`invalid_request`: `projectPath` was missing, blank or relative. `not_a_folder`: it named ' +
-        'something that is not a directory'
-    ),
-    403: problemResponse(
-      '`person_only`: the caller named itself an agent or held an approval token. ' +
-        '`outside_boundary`: `projectPath` resolves outside the boundary and `{dorkHome}/agents`'
-    ),
-    404: problemResponse('`not_found`: no directory there'),
-    409: problemResponse(
-      '`conflict`: this project has no `.agents/harness.manifest.json`, so ' +
-        'there is nothing to share yet. `dorkos harness sync --fix` in the folder sets it up'
-    ),
-    500: problemResponse('`internal_error`: the sync failed. The reason is logged, never echoed'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/harness/adopt',
-  tags: ['Harness'],
-  summary: 'Move one skill into `.agents/skills`, where every agent reads it',
-  description:
-    'Moves one skill, by name, out of the folder only some agent tools look in and into ' +
-    '`.agents/skills` — one `rename(2)`, plus the link Claude Code reads it through when this ' +
-    'project has Claude Code turned on. It answers with the status recomputed after the move, ' +
-    'inside the same lock the move ran in, so the caller renders the tree this call left. ' +
-    '**A refusal is a `200`.** A skill that is not there, one that is already canonical, one ' +
-    'whose settings only Claude Code understands, a target that already has something in it: ' +
-    'each comes back in `refusals` with one plain sentence saying what to do about it, because a ' +
-    'refusal is an answer rather than a failure. ' +
-    '**A person, not an agent.** A caller naming itself an agent, or holding an approval token, ' +
-    'is refused: this moves a file a person wrote. ' +
-    'With `claudeOnly: true` nothing moves — the skill is recorded in the manifest as belonging ' +
-    'to Claude Code, with the reason written out in words, and the other tools are told why they ' +
-    'do not get it. ' +
-    '`projectPath` must be absolute, and inside the configured directory boundary or under ' +
-    '`{dorkHome}/agents`.',
-  request: {
-    body: {
-      content: { 'application/json': { schema: HarnessAdoptBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description:
-        'What the adopt did — or the one sentence saying why it did not — and the status ' +
-        'recomputed after it',
-      content: { 'application/json': { schema: HarnessAdoptResponseSchema } },
-    },
-    400: problemResponse(
-      '`invalid_request`: `projectPath` was missing, blank or relative, or `name` was missing. ' +
-        '`not_a_folder`: `projectPath` named something that is not a directory'
-    ),
-    403: problemResponse(
-      '`person_only`: the caller named itself an agent or held an approval token. ' +
-        '`outside_boundary`: `projectPath` resolves outside the directory boundary and outside ' +
-        '`{dorkHome}/agents`'
-    ),
-    404: problemResponse('`not_found`: no directory there'),
-    409: problemResponse(
-      '`conflict`: this project has no `.agents/harness.manifest.json`, so ' +
-        'there is nothing to move a skill within. `dorkos harness sync --fix` in the folder sets ' +
-        'it up'
-    ),
-    500: problemResponse('`internal_error`: the adopt failed. The reason is logged, never echoed'),
-  },
-});
+// `/api/harness` is the `harness` domain, described by the mount (DOR-4978).
 
 // --- Notifications (spec `notification-system`) ---
 

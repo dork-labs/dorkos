@@ -204,6 +204,13 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     undefined,
   ],
   ['relay.remove_dead_letters', 'handler-rules', 'delete', '/api/relay/dead-letters', 'person'],
+  [
+    'rooms.discuss_canvas_document',
+    'handler-rules',
+    'post',
+    '/api/rooms/{id}/canvas/{documentId}/thread',
+    undefined,
+  ],
   ['rooms.halt', 'handler-rules', 'post', '/api/rooms/{id}/halt', undefined],
   ['rooms.halt_agent', 'handler-rules', 'post', '/api/rooms/{id}/halt/{authorId}', undefined],
   [

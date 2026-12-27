@@ -32,6 +32,8 @@ import {
 import { setRelayAgentLookup, setRelayTurnPort } from '../relay-turns/port-runtime.js';
 import { initBoundary } from '../../../lib/boundary.js';
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 // The boot's own registration, so a launch can read the agent facts it needs.
 registerClaudeCodeFacts();

@@ -26,6 +26,8 @@ import {
   keepNoComputerRecords,
 } from '../../services/space-computers/index.js';
 import { localExtensionDestination, localExtensionSource } from '../computers/extension-starts.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../services/rooms/reseat/required-launch-store.js';
 
 const stores = ['shared', 'separate'] as const;
 

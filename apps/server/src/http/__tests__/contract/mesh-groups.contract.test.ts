@@ -483,7 +483,7 @@ contractSuite('mesh, agent and discovery groups', [
     path: '/api/agents/mcp-oauth/callback/',
     expect: { status: 303, headers: { location: /\/signed-in\?landing=/ } },
   },
-  // the sign-in landing page's record and Try again (`routes/sign-in-landings.ts`)
+  // the sign-in landing page's record and Try again (`sign-in-landings.*`)
   {
     name: 'GET /api/sign-in-landings/:id answers a record it never wrote with 404',
     path: '/api/sign-in-landings/nobody',

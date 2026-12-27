@@ -64,8 +64,10 @@ import { assessFrontDoor } from '../../../../../lib/http/front-door-bar.js';
 import { assessDecisionAuthority } from '../../../../../lib/http/decision-authority-bar.js';
 import { assessDecisionSubject } from '../../../../../lib/http/decision-subject-bar.js';
 import { refuseUntrustedSourceWrite } from '../../../../../lib/http/package-source-bar.js';
+import { assessPlace } from '../../../../../lib/http/place-bar.js';
 import { assessLocalBrowser } from '../../../../../lib/http/local-browser-bar.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
+import { harnessWriteDomain } from '../../../runtime-doors/settings/harness-write-capabilities.js';
 import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
 import { configManager, initConfigManager } from '../../../config-manager.js';
 import { initAuth } from '../../index.js';
@@ -105,6 +107,8 @@ import { accountRuleCapabilities } from '../../../runtime-doors/account-rules/ac
 
 /** The domains that hold every person-barred capability, with stand-in deps. */
 const BARRED_DOMAINS = [
+  // Syncing a project's agent files, and moving a skill (DOR-4978): the person bar refuses a key.
+  harnessWriteDomain,
   // Which Claude accounts work in which projects (DOR-4978): the person bar refuses a key.
   { name: 'runtimes', capabilities: [...accountRuleCapabilities] },
   programDomain,
@@ -172,6 +176,14 @@ const PERSON_ONLY_REACH_TABLE = [
     id: 'system.load_gate_waiting',
     reason: 'The read-only waiting line is an intentional residual of the no-login posture.',
   },
+  {
+    id: 'instructions.view_template',
+    reason: 'A read. With login off, a carried-over key reached it on its old path too.',
+  },
+  {
+    id: 'instructions.view_agent',
+    reason: 'A read. With login off, a carried-over key reached it on its old path too.',
+  },
 ] as const;
 
 /** Whether an error is a refusal of the caller: never a crash in a stand-in. */
@@ -192,6 +204,7 @@ type Verdict =
   | 'local-browser'
   | 'decision-authority'
   | 'package-source'
+  | 'place'
   | 'chat-turn'
   | 'agent-shell'
   | 'held'
@@ -283,6 +296,10 @@ async function verdictOf(
   if (http.callerBar === 'package-source') {
     const refused = refuseUntrustedSourceWrite(keyFacts(http.method), http.packageSourceWrite!);
     return refused ? 'package-source' : 'reached';
+  }
+  // Where the caller is, never who: the key's request is from this computer, so it goes on.
+  if (http.callerBar === 'place') {
+    return assessPlace(keyFacts(http.method), http.placeSentence!) ? 'place' : 'reached';
   }
   if (!runsPersonBar(http.callerBar)) return 'reached';
   // `this-computer` is the person bar, then the place: the key's request is from this computer.

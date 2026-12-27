@@ -1,11 +1,10 @@
 /** Approval route contracts, including individual person-requested hook reviews. */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import { INTERNAL_ERROR_RESPONSE, problemResponse } from '../openapi/problem-openapi.js';
+import { problemResponse } from '../openapi/problem-openapi.js';
 import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
 import { PageQuerySchema } from '@dorkos/shared/paging';
 import {
-  PendingApprovalsPageSchema,
   ApprovalDecisionBodySchema,
   ApprovalDecisionResponseSchema,
   DeclinedHookApprovalsPageSchema,
@@ -19,26 +18,6 @@ const PAGE_REFUSED = problemResponse(
 
 /** Register approval reads and person-only answers. */
 export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'get',
-    path: '/api/approvals/pending',
-    tags: ['Approvals'],
-    summary: 'List approvals waiting on a person',
-    description:
-      'Approvals an agent has requested and nobody has decided yet, oldest first. Expired requests ' +
-      'are excluded, and no response here ever carries token material. A page at a time: pass ' +
-      '`nextCursor` back as `cursor` for the next page; null on the last one.',
-    request: { query: PageQuerySchema },
-    responses: {
-      400: PAGE_REFUSED,
-      500: INTERNAL_ERROR_RESPONSE,
-      200: {
-        description: 'One page of the pending approvals',
-        content: { 'application/json': { schema: PendingApprovalsPageSchema } },
-      },
-    },
-  });
-
   registry.registerPath({
     method: 'post',
     path: '/api/approvals/{id}/decision',

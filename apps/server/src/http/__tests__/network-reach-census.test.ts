@@ -172,6 +172,13 @@ const PERSON_AT_THIS_COMPUTER_ROWS: ReadonlySet<string> = new Set([
   'DELETE /api/config/backups/:name',
 ]);
 
+/**
+ * The only refused row whose capability may declare the `place` bar, by row key: Try again on the
+ * page a sign-in ends on, whose group middleware refused every caller not at this computer
+ * `operator_only` before anything else, as the bar does (DOR-4978).
+ */
+const PLACE_ROWS: ReadonlySet<string> = new Set(['POST /api/sign-in-landings/:id/retries']);
+
 /** A route with every parameter filled in, as a request would name it. */
 function samplePath(route: string): string {
   return route.replace(/:[A-Za-z]+(?:\{[^}]*\})?/g, 'x');
@@ -209,11 +216,12 @@ const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 describe('the network reach baseline', () => {
   // The 8 new agent computer rows, the 6 DorkOS account rows whose bar is now `account-owner`, the
   // 4 room control rows behind the room caller and the dead-letter removal behind the account-owner
-  // bar (DOR-4978) are in the digest below, which Security signed at 152 rows. The three
-  // permission writes' rows name the decision-authority bar they keep (DOR-4978). Row 153, putting
-  // a reviewed canvas file back, which the central list still refuses (DOR-4978), and row 154, the
-  // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), await Security.
-  it('holds its rows: 154, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // bar (DOR-4978) are in the digest below, which Security signed at 155 rows. The three
+  // permission writes' rows name the decision-authority bar they keep (DOR-4978). Row 153 puts a
+  // reviewed canvas file back, which the central list still refuses (DOR-4978), row 154 is the
+  // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), and row 155 opens
+  // a canvas document's discussion behind the room caller (DOR-4978).
+  it('holds its rows: 155, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -224,12 +232,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 154,
+      all: 155,
       list: 9,
       refused: 45,
       observe: 19,
-      handlerRules: 81,
-      barred: 31,
+      handlerRules: 82,
+      barred: 32,
       movesWith: 2,
     });
   });
@@ -257,7 +265,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '64322b39bff82a2a705a8037e9c1d1a4c684ea4854fe9894ba55467296740f2f'
+      'f29d6b47576cef0cc940fb43e9c2d048fe58faeae1308a438714944cae4df2ef'
     );
   });
 
@@ -319,6 +327,9 @@ describe('a moved route keeps its network reach', () => {
       const backup =
         PERSON_AT_THIS_COMPUTER_ROWS.has(entry) &&
         row.reason.startsWith('Backups: the handler’s own person bar refuses');
+      const place =
+        PLACE_ROWS.has(entry) &&
+        row.reason.startsWith('This computer only: the group middleware refuses');
       const bar = capability.surfaces.http?.callerBar;
       // The permission writes' bar runs after the network line, so every network caller of a
       // refused row it names still hears `not_from_network` first (`capability-dispatch.ts`).
@@ -327,6 +338,7 @@ describe('a moved route keeps its network reach', () => {
         (exempt && bar === 'this-computer') ||
         (browser && bar === 'local-browser') ||
         (backup && bar === 'person-at-this-computer') ||
+        (place && bar === 'place') ||
         afterNetwork;
       expect(allowed ? undefined : bar, 'caller bar').toBeUndefined();
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
@@ -343,7 +355,12 @@ describe('a moved route keeps its network reach', () => {
 
   it('pins the rows allowed a bar of their own to refused rows of the signed baseline', () => {
     const byKey = new Map(rows);
-    const pinned = [...THIS_COMPUTER_ROWS, ...LOCAL_BROWSER_ROWS, ...PERSON_AT_THIS_COMPUTER_ROWS];
+    const pinned = [
+      ...THIS_COMPUTER_ROWS,
+      ...LOCAL_BROWSER_ROWS,
+      ...PERSON_AT_THIS_COMPUTER_ROWS,
+      ...PLACE_ROWS,
+    ];
     for (const key of pinned) expect(byKey.get(key)?.reach, key).toBe('refused');
   });
 

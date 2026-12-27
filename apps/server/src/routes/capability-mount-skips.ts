@@ -283,6 +283,12 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       ),
     ])
   ),
+  // The group's middleware also checks where a change came from, never a read
+  // (`auth/factors/owner-factors-capability.ts`).
+  'GET /api/owner-factors skips ALL /api/owner-factors/*': covers(
+    1,
+    '`owner-factors.list` sends `no-store` itself (`noStore`), and the origin check is for changes.'
+  ),
   'GET /api/tasks skips ALL /api/tasks': covers(1, TASK_STEP_UP_WRITES_ONLY),
   'GET /api/tasks skips ALL /api/tasks/*': covers(1, TASK_STEP_UP_WRITES_ONLY),
   'GET /api/tasks/runs skips ALL /api/tasks/*': covers(1, TASK_STEP_UP_WRITES_ONLY),
@@ -341,6 +347,16 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
     LOCAL_BROWSER_MOUNT_DOORS.map((door) => [
       `${door} skips ALL /api/local-browser/*`,
       covers(1, 'Its `local-browser` bar runs the same check, `refuseLocalBrowserCaller`, first.'),
+    ])
+  ),
+  // The page a sign-in ends on (DOR-4978): both doors declare the `place` bar.
+  ...Object.fromEntries(
+    ['GET /api/sign-in-landings/:id', 'POST /api/sign-in-landings/:id/retries'].map((door) => [
+      `${door} skips ALL /api/sign-in-landings/*`,
+      covers(
+        1,
+        'Its `place` bar runs the same check, `isAtThisComputer`, in the same words, first.'
+      ),
     ])
   ),
   // Saving a chat folder (`runtime-doors/session-locations/session-location-capability.ts`).

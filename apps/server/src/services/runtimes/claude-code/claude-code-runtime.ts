@@ -241,7 +241,8 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   private modelSettings: SessionSettingsPort | undefined;
   private readonly accountsAccess = new AccountsAccessContext({ shellReads: true });
   private mcpAuthEvidence: McpAuthEvidencePort | undefined;
-  private pluginReloadActivity: PluginReloadActivityPort | undefined;
+  /** Set by {@link setPluginReloadActivity}; the computer entry reads whether it was. */
+  pluginReloadActivity: PluginReloadActivityPort | undefined;
   private bindingRouter: RelayFacts['sessions'] | undefined;
   private bindingStore: RelayFacts['bindings'] | undefined;
   private adapterManager: RelayFacts['adapters'] | undefined;

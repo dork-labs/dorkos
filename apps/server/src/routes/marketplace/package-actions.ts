@@ -1,45 +1,26 @@
 /**
- * Marketplace routes: `/packages/:name/{preview,install,keep-files,uninstall,update-checks}`: act on one package. Checking its files is `marketplace.check_files` on the capability mount.
+ * Marketplace routes: `/packages/:name/{preview,install,uninstall}`: act on one
+ * package. Checking its files, keeping its leftover ones and checking it for an
+ * update are capabilities the mount serves (`services/marketplace/doors/`).
  *
  * @module routes/marketplace/package-actions
  */
 import { z } from 'zod';
 import type { PackageType } from '@dorkos/marketplace';
 import { logger } from '../../lib/logger.js';
-import {
-  DisclosedEffectsSchema,
-  disclosedEffectsOf,
-} from '../../services/marketplace/preview/disclosed-effects.js';
+import { disclosedEffectsOf } from '../../services/marketplace/preview/disclosed-effects.js';
 import type { ApprovedPackage } from '../../services/marketplace/consent/global-plugin-consent.js';
 import type { OwnerConfirmedInstallContent } from '../../services/marketplace/installer/metadata.js';
 import { packageContentHash } from '../../services/marketplace/lib/content-hash.js';
-import { PackageNotInstalledError } from '../../services/marketplace/flows/uninstall/support.js';
-import {
-  installationUpdateName,
-  PackageNotInstalledForUpdateError,
-  pickInstallation,
-} from '../../services/marketplace/flows/update-selection.js';
 import { assertPackageName } from '../../services/marketplace/lib/package-paths.js';
-import { locateInstallRoot } from '../../services/marketplace/lib/locate-install.js';
-import { scanInstallationRecords } from '../../services/marketplace/installed-scanner.js';
 import { trustedCaller } from '../../services/core/capabilities/index.js';
-import { resolveDecisionAuthority } from '../../services/core/approvals/index.js';
 import { readCallerAuthority } from '../../lib/caller-authority.js';
-import {
-  KeptFilesChangedError,
-  keepPackageFiles,
-} from '../../services/marketplace/lib/integrity/keep-files.js';
 import type { MarketplaceRouteDeps, MarketplaceRoutes } from '../marketplace.js';
-import type { MarketplaceContext, MarketplaceRouteContext } from './context.js';
-import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
+import type { MarketplaceRouteContext } from './context.js';
+import { readJsonBody } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../../http/request-facts.js';
 import { runFrontDoorWrite } from '../front-door-step-up.js';
-import {
-  errorResponse,
-  InstallRequestBodySchema,
-  mapErrorToProblem,
-  validationFailed,
-} from './shared.js';
+import { errorResponse, InstallRequestBodySchema, validationFailed } from './shared.js';
 
 /** Body schema for `POST /api/marketplace/packages/:name/uninstall`. */
 const UninstallRequestBodySchema = z.object({
@@ -48,48 +29,7 @@ const UninstallRequestBodySchema = z.object({
 });
 
 /**
- * Body schema for `POST /api/marketplace/packages/:name/update-checks`: an advisory
- * check, nothing else. Strict, so the retired `apply` is refused with a 400
- * rather than silently read as a check: an update is applied only through
- * `POST /updates`, which shows what it runs first (DOR-2306).
- */
-const UpdateRequestBodySchema = z
-  .object({
-    projectPath: z.string().optional(),
-  })
-  .strict();
-
-/**
- * Body schema for `POST /api/marketplace/packages/:name/keep-files` (DOR-2341):
- * the key and, for a held-back global package, the review exactly as the
- * person was shown them.
- */
-const KeepFilesRequestBodySchema = z
-  .object({
-    projectPath: z.string().optional(),
-    installRoot: z.string().optional(),
-    keepKey: z.string().min(1),
-    review: z.object({ effects: DisclosedEffectsSchema, bindsTo: z.string().min(1) }).optional(),
-  })
-  .strict();
-
-/** Answer a keep-files that failed: files that changed since they were shown, or the mapped error. */
-function keepFilesFailed(c: MarketplaceContext, name: string, err: unknown): Response {
-  if (err instanceof KeptFilesChangedError) {
-    logger.info(`[Marketplace] Kept files of ${name} changed`, { error: err.message });
-    return problem(c, 'precondition_failed', {
-      detail: 'The kept files changed since you looked. Nothing was changed.',
-    });
-  }
-  const mapped = mapErrorToProblem(err);
-  if (mapped.status >= 500) {
-    logger.error(`[Marketplace] Failed to keep the files of ${name}`, err);
-  }
-  return sendProblem(c, mapped);
-}
-
-/**
- * Register the `/packages/:name/{preview,install,keep-files,uninstall,update-checks}` routes on
+ * Register the `/packages/:name/{preview,install,uninstall}` routes on
  * the marketplace router.
  *
  * @param app - The marketplace routes.
@@ -101,16 +41,7 @@ export function mountPackageActionRoutes(
   deps: MarketplaceRouteDeps,
   ctx: MarketplaceRouteContext
 ): void {
-  const {
-    installer,
-    uninstallFlow,
-    updateFlow,
-    dorkHome,
-    onPluginsChanged,
-    listAgentScopes,
-    consent,
-    heldBackCards,
-  } = deps;
+  const { installer, uninstallFlow, dorkHome, onPluginsChanged, consent } = deps;
   const { authorize, gateResponse, confineProjectPath, askAboutAgentInstall } = ctx;
 
   // POST /packages/:name/previews -- build a PermissionPreview without installing
@@ -276,70 +207,6 @@ export function mountPackageActionRoutes(
   });
 
   // POST /packages/:name/uninstall -- remove an installed package
-  // POST /packages/:name/keep-files -- a person's "Keep these as mine" for the
-  // files an update kept but nothing could sort (DOR-2341). The same bar as
-  // deciding a held-back package: claiming files decides what every later
-  // update keeps, so an agent cannot, and under login only a signed-in session
-  // can. Moves and deletes nothing; see `services/marketplace/lib/integrity/keep-files.ts`.
-  app.post('/packages/:name/keep-files', async (c) => {
-    const name = c.req.param('name');
-    const authority = readCallerAuthority(honoRequestFacts(c));
-    if (!trustedCaller(authority)) {
-      if (!resolveDecisionAuthority(authority).allowed) {
-        return problem(c, 'operator_only', {
-          detail: 'Only you can keep these files as yours, not an agent.',
-        });
-      }
-      return problem(c, 'person_only', {
-        detail:
-          'DorkOS requires sign-in. In the app, open Marketplace, Installed, then press Keep these as mine.',
-      });
-    }
-    const parsed = KeepFilesRequestBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) return validationFailed(c, parsed.error);
-    try {
-      assertPackageName(name);
-      const confined = await confineProjectPath(c, parsed.data.projectPath);
-      if (confined.refused) return confined.refused;
-      const root = await locateInstallRoot({
-        dorkHome,
-        name,
-        ...(confined.projectPath !== undefined && { projectPath: confined.projectPath }),
-        ...(parsed.data.installRoot !== undefined && { installRoot: parsed.data.installRoot }),
-      });
-      if (root === null) throw new PackageNotInstalledError(name);
-      const global = confined.projectPath === undefined;
-      const keep = {
-        dorkHome,
-        root,
-        name,
-        global,
-        keepKey: parsed.data.keepKey,
-        ...(global && parsed.data.review && { review: parsed.data.review }),
-      };
-      // Kept files stay in use, and a review here can let the package run, so
-      // the owner confirms it's them first (DOR-4355).
-      return await runFrontDoorWrite(c, {
-        kind: 'marketplace.install',
-        target: name,
-        input: keep,
-        reason: `Keep the leftover files of ${name} as yours.`,
-        subject: 'which code runs here',
-        run: async () => {
-          try {
-            const result = await keepPackageFiles(keep);
-            if (result.approved) await heldBackCards.onGranted();
-            return c.json(result);
-          } catch (err) {
-            return keepFilesFailed(c, name, err);
-          }
-        },
-      });
-    } catch (err) {
-      return keepFilesFailed(c, name, err);
-    }
-  });
-
   app.post('/packages/:name/uninstall', async (c) => {
     const name = c.req.param('name');
     const parsed = UninstallRequestBodySchema.safeParse(readJsonBody(c));
@@ -391,41 +258,6 @@ export function mountPackageActionRoutes(
       return c.json(result);
     } catch (err) {
       logger.error(`[Marketplace] Failed to uninstall package ${name}`, err);
-      return errorResponse(c, err);
-    }
-  });
-
-  // POST /packages/:name/update-checks -- advisory update check of one package.
-  //
-  // Advisory only. Applying an update goes through `POST /updates`, whose body
-  // carries what the person was shown each new version runs (DOR-2306); this
-  // body schema is strict, so a retired `apply: true` is a 400, never a check
-  // that a caller mistakes for an update.
-  app.post('/packages/:name/update-checks', async (c) => {
-    const name = c.req.param('name');
-    const parsed = UpdateRequestBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) return validationFailed(c, parsed.error);
-
-    try {
-      const confined = await confineProjectPath(c, parsed.data.projectPath);
-      if (confined.refused) return confined.refused;
-      // The flow checks one installation in this request's scope, so it cannot
-      // tell "installed in another scope" (a scoped `unknown` result) from
-      // "installed nowhere". The route can see every scope, so it answers the
-      // second as a 404. Without a project, the scope is the global slice of the
-      // every-scope scan, so nothing is walked twice.
-      const everywhere = await scanInstallationRecords(dorkHome, {
-        agents: listAgentScopes?.() ?? [],
-      });
-      const inScope = confined.projectPath
-        ? await scanInstallationRecords(dorkHome, { projectPath: confined.projectPath })
-        : everywhere.filter((r) => r.package.scope === 'global');
-      if (![...everywhere, ...inScope].some((r) => installationUpdateName(r) === name)) {
-        throw new PackageNotInstalledForUpdateError(name);
-      }
-      return c.json(await updateFlow.run({ name, installation: pickInstallation(inScope, name) }));
-    } catch (err) {
-      logger.error(`[Marketplace] Failed to check package ${name} for updates`, err);
       return errorResponse(c, err);
     }
   });

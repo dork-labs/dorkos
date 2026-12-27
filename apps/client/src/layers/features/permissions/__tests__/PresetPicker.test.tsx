@@ -101,6 +101,28 @@ describe('PresetPicker', () => {
     );
   });
 
+  it.each([
+    ['straight away', []],
+    [
+      'after the question about other agents',
+      [{ agentId: 'a1', agentName: 'auditor', area: 'rooms' as const, state: 'blocked' as const }],
+    ],
+  ])('hands the keyboard to the selected choice when Reset goes, %s', async (_when, exceptions) => {
+    const before = { ...OVERVIEW, preset: 'trusted' as const, changeCount: 2, exceptions };
+    const transport = renderPicker(before);
+    const reset = await screen.findByRole('button', { name: 'Reset to Trusted' });
+    vi.mocked(transport.getPermissions).mockResolvedValue({ ...before, changeCount: 0 });
+    reset.focus();
+    await userEvent.keyboard('{Enter}');
+    if (exceptions.length > 0) {
+      (await screen.findByRole('button', { name: 'Keep their settings' })).focus();
+      await userEvent.keyboard('{Enter}');
+    }
+    await waitFor(() => expect(reset).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Trusted' })).toHaveFocus());
+    expect(transport.setPermissionPreset).toHaveBeenCalledTimes(1);
+  });
+
   it('offers Show changes only where there is a list to narrow', async () => {
     const onToggle = vi.fn();
     renderPicker({ ...OVERVIEW, changeCount: 2 }, { on: false, onToggle });

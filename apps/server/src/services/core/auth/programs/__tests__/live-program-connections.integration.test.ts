@@ -16,6 +16,11 @@ import { WebSocket } from 'ws';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { apikey, createDb, eq, runMigrations, type Db } from '@dorkos/db';
+import {
+  PROGRAM_LEVELS,
+  type ProgramLevelName,
+  type ProgramReach,
+} from '@dorkos/shared/program-schemas';
 
 import { env } from '../../../../../env.js';
 import { createApiApp } from '../../../../../http/api-chain.js';
@@ -61,14 +66,24 @@ let cookie: string;
 /** The owner's own browser. */
 const ownerHeaders = () => ({ host: LOCAL, origin: ORIGIN, cookie });
 
-/** A key that reaches all chats. */
-async function program(): Promise<{ id: string; auth: { authorization: string } }> {
+/** A key that reaches all chats at Full autonomy, or as told; a null level is one never set. */
+async function program(
+  level: ProgramLevelName | null = 'Full autonomy',
+  reach: ProgramReach = 'all'
+): Promise<{ id: string; auth: { authorization: string } }> {
   const { id, key } = await getAuth()!.api.createApiKey({
     body: { userId: ownerId, name: 'Sync' },
   });
-  writeProgram(db, id, { reach: 'all' }, ownerId);
+  writeProgram(db, id, { reach, ...(level && { level: PROGRAM_LEVELS[level] }) }, ownerId);
   return { id, auth: { authorization: `Bearer ${key}` } };
 }
+
+/** Ask for a terminal, as whoever these headers name. */
+const openTerminal = (headers: Record<string, string>) =>
+  request(target.server)
+    .post('/api/terminal')
+    .set({ host: LOCAL, ...headers })
+    .send({ cwd: home });
 
 /** Everything a program can hold open, opened with its key. */
 async function openAll(auth: { authorization: string }) {
@@ -95,10 +110,7 @@ async function openAll(auth: { authorization: string }) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}/api/test/socket`, { headers });
   const closeCode = new Promise<number>((done) => ws.once('close', done));
   await new Promise((resolve, reject) => (ws.once('open', resolve), ws.once('error', reject)));
-  const terminal = await request(target.server)
-    .post('/api/terminal')
-    .set(headers)
-    .send({ cwd: home });
+  const terminal = await openTerminal(auth);
   expect(terminal.status).toBe(201);
   return { stream, ws, closeCode, terminalId: terminal.body.id as string };
 }
@@ -165,6 +177,33 @@ afterAll(() => {
   fs.rmSync(home, { recursive: true, force: true });
 });
 
+describe('opening a terminal', () => {
+  it.each([
+    ['Read only', 'all', 403],
+    [null, 'all', 403],
+    ['Ask first', 'all', 403],
+    ['Act', 'all', 403],
+    ['Full autonomy', 'all', 201],
+    ['Full autonomy', 'own', 403],
+  ] as const)('with a key at %s that reaches %s chats answers %i', async (level, reach, want) => {
+    const { auth } = await program(level, reach);
+    const before = made;
+    expect((await openTerminal(auth)).status).toBe(want);
+    expect(made - before).toBe(want === 201 ? 1 : 0);
+  });
+
+  it('works for the signed-in person, and for the saved key at this computer', async () => {
+    expect((await openTerminal({ origin: ORIGIN, cookie })).status).toBe(201);
+    const { id, auth } = await program(null);
+    installProgramReach(programReachStoreFor(db, () => id));
+    try {
+      expect((await openTerminal(auth)).status).toBe(201);
+    } finally {
+      installProgramReach(programReachStoreFor(db, () => undefined));
+    }
+  });
+});
+
 describe('settles connections when a credential changes', () => {
   it.each([
     ['removed', 4401, (id: string) => betterAuth('delete', { keyId: id })],
@@ -202,6 +241,33 @@ describe('settles connections when a credential changes', () => {
     expect(kept.ws.readyState).toBe(WebSocket.OPEN);
     expect(destroyed).not.toContain(kept.terminalId);
     kept.ws.close();
+  });
+
+  it('a key whose level is lowered loses its terminals, and only those', async () => {
+    const [changing, other] = [await program(), await program()];
+    const held = await openAll(changing.auth);
+    const kept = await openAll(other.auth);
+
+    writeProgram(db, changing.id, { level: PROGRAM_LEVELS.Act }, ownerId);
+    settleProgramConnections(db);
+
+    expect(destroyed).toContain(held.terminalId);
+    expect(destroyed).not.toContain(kept.terminalId);
+    expect(held.stream.isOpen()).toBe(true);
+    expect(held.ws.readyState).toBe(WebSocket.OPEN);
+    held.ws.close();
+    kept.ws.close();
+  });
+
+  it('a key lowered while its terminal was still opening', async () => {
+    const { id, auth } = await program();
+    vi.spyOn(terminals, 'create').mockImplementationOnce(async () => {
+      writeProgram(db, id, { level: null }, ownerId);
+      return 'term-late';
+    });
+    expect((await openTerminal(auth)).status).toBe(201);
+    settleProgramConnections(db);
+    expect(destroyed).toContain('term-late');
   });
 
   it('a key that changed between its check and its registration', async () => {
@@ -246,7 +312,11 @@ describe('settles connections when a credential changes', () => {
     });
     try {
       const user = await verifyRequestAuth({ ...facts, ingress: 'direct' });
-      expect(user).toMatchObject({ credential: 'api-key', reachedAll: true });
+      expect(user).toMatchObject({
+        credential: 'api-key',
+        reachedAll: true,
+        levelThen: PROGRAM_LEVELS['Full autonomy'],
+      });
     } finally {
       installProgramReach(programReachStoreFor(db, () => undefined));
     }

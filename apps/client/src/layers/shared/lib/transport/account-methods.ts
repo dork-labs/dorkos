@@ -102,7 +102,7 @@ export function createAccountMethods(baseUrl: string) {
     },
 
     async dismissFoundClaudeFolder(path: string): Promise<void> {
-      await api.call('runtimes.createClaudeCodeAccountsFoundDismiss', { body: { path } });
+      await api.call('runtimes.dismiss_found_folder', { body: { path } });
     },
 
     async getAccountEligibility(folder?: string): Promise<AccountEligibilityResponse> {

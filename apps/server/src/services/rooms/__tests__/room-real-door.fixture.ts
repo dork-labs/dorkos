@@ -51,6 +51,8 @@ import {
   setNotificationService,
 } from '../../notifications/notification-service.js';
 import { roomSessionPlace } from '../repo/room-turn-place.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../reseat/required-launch-store.js';
 
 // What startup registers (DOR-4928): unregistered, the place rule refuses every folder.
 registerClaudeCodeFacts();
