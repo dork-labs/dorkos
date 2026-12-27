@@ -96,7 +96,7 @@ const GATES: Record<string, string> = {
   // A marked note whose check is gone, or found another chat: refused at the send.
   'startup/steps/capability-wiring/notify-user-hold.ts':
     'startup/steps/capability-wiring/notify-user-hold.ts',
-  'services/session/local-browser/outside-turn.ts':
+  'startup/steps/permissions/local-browser-outside-turn.ts':
     'services/session/local-browser/handoff-guards/outside-turn-reason.ts',
 };
 

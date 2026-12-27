@@ -22,6 +22,7 @@ import {
   type LocalBrowserService,
 } from '../services/session/local-browser/service.js';
 import { decideSessionGate } from '../services/core/auth/session-gate.js';
+import { resolveAgentToken } from '../middleware/agent-identity.js';
 import {
   BROWSER_FAILED,
   BROWSER_INPUT,
@@ -91,7 +92,13 @@ export function createLocalBrowserRoutes(
     const state = await viewers.address(person, id, nonce, selected, () =>
       service.personState(selected)
     );
-    const decision = await decideSessionGate('GET', c.req.path, honoRequestFacts(c));
+    const decision = await decideSessionGate(
+      'GET',
+      c.req.path,
+      honoRequestFacts(c),
+      undefined,
+      resolveAgentToken
+    );
     if (!decision.allowed) throw new BrowserViewerError('viewer_denied');
     const fresh = { ...honoRequestFacts(c), user: decision.user };
     const still =

@@ -60,7 +60,7 @@ import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { composeRegistry, type CapabilityRegistry } from '../../../core/capabilities/index.js';
 import { memoryDomain } from '../../../memory/memory-capabilities.js';
 import { resetMemoryProvider } from '../../../memory/index.js';
-import { liveOutsideTurnCheck } from '../../../session/local-browser/outside-turn.js';
+import { liveOutsideTurnCheck } from '../../../../startup/steps/permissions/local-browser-outside-turn.js';
 import { BrowserHandover, type HandoverBrowser } from '../../../session/local-browser/handover.js';
 import type { SignInWindow } from '../../../session/local-browser/sign-in-window.js';
 import {

@@ -32,7 +32,7 @@ import type {
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { chatKeys, chatLaunchedByBinding, lastTurnHeld, turnHoldOf } from './continuation-hold.js';
-import { limitToCarryOn } from './chat-row/merged-holds.js';
+import { limitToCarryOn } from '@dorkos/shared/merged-holds';
 import { latestTurnLevelAmong } from './turn-levels.js';
 import { storedTeammatesOf, TEAMMATES_UNREADABLE } from './chat-row/chat-turn-record.js';
 import { ceilingCarrying } from './turn-marks.js';

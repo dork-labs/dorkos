@@ -21,7 +21,10 @@ import { logger } from '../../lib/logger.js';
 import type { CapabilityRegistry } from '../../services/core/capabilities/index.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
-import type { ServerPrincipalProof } from '../../services/core/connections-lease/index.js';
+import type {
+  LoopbackCaller,
+  ServerPrincipalProof,
+} from '../../services/core/connections-lease/index.js';
 import {
   createAgentRuntimeMcpServer,
   type ToolShapes,
@@ -29,11 +32,7 @@ import {
 import { getRunRecord } from '../../services/runs/index.js';
 import { runInToolCallScope } from '../../services/record/audit/index.js';
 import { createRunBindings } from '../../services/runs/run-bindings.js';
-import {
-  createToolsPort,
-  type LoopbackCaller,
-  type ServerToolsPort,
-} from '../../services/tools-port/index.js';
+import { createToolsPort, type ServerToolsPort } from '../../services/tools-port/index.js';
 import { agentPausedOnSpace, backgroundCalls } from './background-call-reads.js';
 import type { LoopbackHoldOf } from './loopback-hold.js';
 import { registryToolShapes, registryToolSource } from './registry-tool-source.js';

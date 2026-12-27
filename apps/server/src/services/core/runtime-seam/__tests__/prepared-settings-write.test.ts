@@ -15,6 +15,8 @@ import {
   SettingsPublicationError,
 } from '../prepared-settings-write.js';
 import type { SessionBirthWriteContext } from '../session-birth-write.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 function deferred<T>() {
   let resolve!: (value: T | PromiseLike<T>) => void;

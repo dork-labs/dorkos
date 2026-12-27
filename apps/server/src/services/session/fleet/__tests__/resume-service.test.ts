@@ -63,6 +63,8 @@ import {
   resumeConfirmedWait,
   type ResetProbe,
 } from '../resume-service.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 /** A minute: what the 60-second cap retry waited, before the turn port held a resume (T6e). */
 const A_MINUTE = 60_000;
@@ -76,8 +78,7 @@ const HELD = { permissionCeiling: 'runtime-default', continuationHold: true };
 
 type Window = AccountUsage['windows'][number];
 
-let db: Db;
-let notifications: NotificationService;
+let db: Db, notifications: NotificationService;
 let store: SessionLimitStore;
 let stopPlanning: () => void;
 let uninstallContinue: () => void;

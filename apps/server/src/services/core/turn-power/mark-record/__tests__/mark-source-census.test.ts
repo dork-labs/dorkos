@@ -14,7 +14,7 @@ const SRC = path.resolve(import.meta.dirname, '../../../../..');
 
 /** The calls that mark a turn as one that read outside text. */
 const MARKING_CALL =
-  /\b(markCallerTurnOutsider|markRunningTurnOutsider|noteReadMark|markChatTurnOutsideText|markCallerTurnWithSources|markRuntimeRead|reportOutsideRead)\(/g;
+  /\b(markCallerTurnOutsider|markRunningTurnOutsider|noteReadMark|markChatTurnOutsideText|markCallerTurnWithSources|markRuntimeRead|reportOutsideRead|(?<=spaceTurns\(\)\.)markOutsideText)\(/g;
 
 /**
  * A DorkOS read that passes on the sources of what it returned (spec `fewer-asks` §8.2.1) names
@@ -44,6 +44,7 @@ const FORWARDERS: Record<string, string> = {
   'services/runtimes/codex/tool-turn/outside-text-reads.ts': 'source',
   'services/runs/records/chat.ts': 'source',
   'startup/records/record-ports.ts': 'source',
+  'startup/runtimes/space-turn-wiring.ts': 'source',
 };
 
 /** Readers that cannot name a source, and why. */

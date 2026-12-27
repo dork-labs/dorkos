@@ -12,11 +12,11 @@ import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import type { FullAction } from '../../core/turn-power/full-autonomy.js';
 import type { ReadMarkSource } from '../../core/turn-power/live-outsider-turns.js';
-import type { McpAuthEvidencePort } from '../../mesh/mcp-revocation.js';
+import type { McpAuthEvidencePort } from '@dorkos/shared/mcp-auth-evidence';
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import type { RuntimeToolCall } from '../../record/audit/record-tool-use.js';
-import type { FailedSeatRecord } from '../../rooms/reseat/failed-seat-ledger.js';
+import type { FailedSeatRecord } from '@dorkos/shared/turn-start-carries';
 import type { TurnRun } from '../run-types.js';
 
 /** An agent, as the space's own directory knows it. */

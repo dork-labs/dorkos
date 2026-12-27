@@ -2,7 +2,9 @@
  * Attach each turn's rules object at the registration seam (gate note §6 step
  * 1): every turn a runtime is asked to run, a message or a command intent,
  * builds one from the bound it is sent with and hands it to the computer
- * side's holder before the runtime starts. It changes no argument.
+ * side's holder before the runtime starts. The runtime then starts with the
+ * options `spaceTurns().withinRules` hands back: on a Mac the very ones it was
+ * sent, on a computer apart from its home held to the object's level too.
  *
  * It fails closed (Security's conditions C2 and Q1): when nothing is wired,
  * the send names no run record, or the build throws, the turn is refused with
@@ -34,6 +36,7 @@ import type {
 } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { turnAgentOf } from '@dorkos/shared/agent-facts';
+import { spaceTurns, TurnRulesRefusedError } from '@dorkos/shared/space-turn-port';
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 
 /** What the seam hands the builder about one send. */
@@ -72,22 +75,6 @@ interface TurnRulesHandle {
 export type TurnRulesAttach = (
   request: TurnRulesRequest
 ) => TurnRulesHandle | Promise<TurnRulesHandle>;
-
-/** Thrown in place of a turn that has no rules object. */
-class TurnRulesRefusedError extends Error {
-  /** The machine-readable code every surface keys on. */
-  readonly code = 'turn_rules_refused';
-
-  /**
-   * Refuse a turn that could not get its rules object.
-   *
-   * @param why - What was missing, for the log; never shown as a reason to retry.
-   */
-  constructor(readonly why: 'not wired' | 'no run record' | 'build failed') {
-    super('This turn could not start: DorkOS could not check what it may do.');
-    this.name = 'TurnRulesRefusedError';
-  }
-}
 
 /** This computer's id on a Mac; the computer entry hands in its own. */
 const COMPUTER_ID = 'local';
@@ -152,15 +139,15 @@ async function holdOrRefuse(
  * runtime is asked to start; every event passes through the hold; the hold
  * learns when the stream ends.
  */
-async function* underRules(
+async function* underRules<O extends MessageOpts>(
   runtime: AgentRuntime,
   sessionId: string,
-  opts: MessageOpts | undefined,
-  start: () => AsyncGenerator<StreamEvent>
+  opts: O | undefined,
+  start: (held: O | undefined) => AsyncGenerator<StreamEvent>
 ): AsyncGenerator<StreamEvent> {
   const hold = await holdOrRefuse(runtime, sessionId, opts);
   try {
-    for await (const event of start()) {
+    for await (const event of start(spaceTurns().withinRules(sessionId, opts))) {
       hold.observe(event);
       yield event;
     }
@@ -189,11 +176,15 @@ export function attachTurnRules(runtime: AgentRuntime): AgentRuntime {
     get(target, prop) {
       if (prop === 'sendMessage') {
         return (sessionId: string, content: string, opts?: MessageOpts) =>
-          underRules(target, sessionId, opts, () => target.sendMessage(sessionId, content, opts));
+          underRules(target, sessionId, opts, (held) =>
+            target.sendMessage(sessionId, content, held)
+          );
       }
       if (prop === 'executeCommandIntent' && typeof target.executeCommandIntent === 'function') {
         return (...args: Parameters<AgentRuntime['executeCommandIntent']>) =>
-          underRules(target, args[0], args[2], () => target.executeCommandIntent(...args));
+          underRules(target, args[0], args[2], (held) =>
+            target.executeCommandIntent(args[0], args[1], held)
+          );
       }
       // Receiver is the real target, so methods touching private fields resolve.
       const value = Reflect.get(target, prop, target);

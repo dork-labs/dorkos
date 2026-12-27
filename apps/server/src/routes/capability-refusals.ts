@@ -65,11 +65,8 @@ import {
 } from '../services/core/capabilities/declarations/requires.js';
 import { INVALID_CURSOR_DETAIL } from '@dorkos/shared/paging';
 
-import type {
-  AuthorizeDecision,
-  TierDeniedPayload,
-  TierDeniedReason,
-} from '../services/core/capabilities/tier-enforcement.js';
+import type { TierDeniedPayload, TierDeniedReason } from '@dorkos/shared/tools-port';
+import type { AuthorizeDecision } from '../services/core/capabilities/tier-enforcement.js';
 import { NOT_ALLOWED_IN_SPACE } from '../services/core/member-checks/member-gate.js';
 
 /** One refusal as a caller reads it: a code from the shared list and a fixed sentence. */

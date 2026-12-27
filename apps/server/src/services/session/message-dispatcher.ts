@@ -171,7 +171,6 @@ import {
 } from './agent-compaction/context-warning.js';
 import { SESSIONS } from '../../config/constants.js';
 import { logger } from '../../lib/logger.js';
-import { carryBridgedSender } from '../core/turn-power/continuation-hold.js';
 import { commandIntentTurns, turnDeps } from './message-dispatcher/turn-deps.js';
 import {
   dispatchMutex,
@@ -1031,6 +1030,4 @@ onProjectorTurnBoundary(noteContextWarningBoundary);
 // The ending a turn's `turn_end` showed goes on its run at once (spec `turns-survive-restarts` §4.7).
 onProjectorTurnBoundary(recordTurnEnd);
 onProjectorRekey(linkSessionId);
-// A bridged chat's record of whose words it holds follows the link as it is learned (DOR-4593).
-onProjectorRekey(carryBridgedSender);
 onSessionRemoved(noteSessionOrphaned);

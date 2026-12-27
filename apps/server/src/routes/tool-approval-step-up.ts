@@ -8,7 +8,7 @@ import {
   grantsPower,
   refuseApprovalYesFromNetwork,
 } from '../services/core/approvals/model/approval-answer-policy.js';
-import { toolApprovalHash } from '../services/core/approvals/model/tool-approval-binding.js';
+import { toolApprovalHash } from '@dorkos/shared/approval-text';
 import type { StepUpCommitResult } from '../services/core/auth/step-up/step-up-holds.js';
 import { peekProjector } from '../services/session/session-state-projector.js';
 import { deskGoesOnWithoutSheet, holdForStepUp } from './step-up-guard.js';

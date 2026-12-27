@@ -125,7 +125,7 @@ import { getOrCreateProjector, streamGenerationOf } from '../../session/index.js
 import { peekLiveProjector } from './live-projector.js';
 import type { ProcessCapacity } from '@dorkos/shared/running-chats';
 import { reportClaudeMcpAuthFailures } from './tooling/mcp-auth-report.js';
-import type { McpAuthEvidencePort } from '../../mesh/mcp-revocation.js';
+import type { McpAuthEvidencePort } from '@dorkos/shared/mcp-auth-evidence';
 
 /**
  * Where a plugin reload that cost something goes to be remembered.
@@ -241,7 +241,8 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   private modelSettings: SessionSettingsPort | undefined;
   private readonly accountsAccess = new AccountsAccessContext({ shellReads: true });
   private mcpAuthEvidence: McpAuthEvidencePort | undefined;
-  private pluginReloadActivity: PluginReloadActivityPort | undefined;
+  /** Set by {@link setPluginReloadActivity}; the computer entry reads whether it was. */
+  pluginReloadActivity: PluginReloadActivityPort | undefined;
   private bindingRouter: RelayFacts['sessions'] | undefined;
   private bindingStore: RelayFacts['bindings'] | undefined;
   private adapterManager: RelayFacts['adapters'] | undefined;

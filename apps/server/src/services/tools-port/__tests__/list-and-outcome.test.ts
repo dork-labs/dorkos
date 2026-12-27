@@ -12,7 +12,8 @@ import { composeCapabilityRegistryForDocs } from '../../core/self-description/do
 import { registryToolSource } from '../../../startup/agent-tool-reach/registry-tool-source.js';
 import { createToolLister, type LeftOutTools } from '../list.js';
 import { CUT_MARK, MESSAGE_MAX, outcomeOf } from '../outcome.js';
-import type { LoopbackCaller, SourceTool, ToolSource } from '../types.js';
+import type { LoopbackCaller } from '../../core/connections-lease/index.js';
+import type { SourceTool, ToolSource } from '../types.js';
 
 const seeing = (hidden: string[] = []) =>
   ({ hiddenToolNames: new Set(hidden) }) as unknown as LoopbackCaller;

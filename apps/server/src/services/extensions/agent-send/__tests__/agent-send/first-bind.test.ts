@@ -23,6 +23,8 @@ import { createComputerTurnPort } from '../../../../session/turn-port/computer-t
 import { setRunAgentResolver } from '../../../../session/turn-port/index.js';
 import { setStartWorkService, StartWorkService } from '../../../start-work.js';
 import { describeSessionFor, liveSessionCwd, reserveKeptChat } from '../../agent-send-defaults.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../../rooms/reseat/required-launch-store.js';
 
 it('binds the opening message after restart and preserves the chosen model on the next send', async () => {
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'agent-send-')));

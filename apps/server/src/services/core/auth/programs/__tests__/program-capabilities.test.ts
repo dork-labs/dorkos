@@ -310,6 +310,30 @@ describe('changing a program (Security t1j round 2)', () => {
     expect(close.mock.calls).toEqual([['changed'], ['ended']]);
   });
 
+  it('closes the terminals a key opened when its level is lowered, not on a rename or a raise', async () => {
+    const made = await seed('Terminals', PROGRAM_LEVELS.Act);
+    const [terminal, stream] = [vi.fn(), vi.fn()];
+    const user = {
+      userId: deps.ownerId()!,
+      credential: 'api-key',
+      credentialId: made.id,
+      levelThen: PROGRAM_LEVELS.Act,
+    } as const;
+    registerWithCredential(user, terminal, 'terminal');
+    registerWithCredential(user, stream);
+
+    expect((await patch(made.id, { name: 'Renamed' })).status).toBe(200);
+    const raise = await patch(made.id, { level: PROGRAM_LEVELS['Full autonomy'] });
+    expect(raise.status).toBe(428);
+    const raised = await owner.confirm(raise.body.heldActionId as string);
+    expect(raised.body).toMatchObject({ ok: true });
+    expect(terminal).not.toHaveBeenCalled();
+
+    expect((await patch(made.id, { level: PROGRAM_LEVELS['Ask first'] })).status).toBe(200);
+    expect(terminal).toHaveBeenCalledExactlyOnceWith('changed');
+    expect(stream).not.toHaveBeenCalled();
+  });
+
   it('refuses a confirmation spent on another program, or on a wider change', async () => {
     const a = await seed('Confirmed A');
     const b = await seed('Other B');

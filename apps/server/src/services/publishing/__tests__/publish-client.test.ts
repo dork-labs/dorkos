@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { PUBLISH_URL_MESSAGE, publishUrlRefusal } from '../publish-url.js';
+import { PUBLISH_URL_MESSAGE, publishUrlRefusal } from '../../../lib/publishing/publish-url.js';
 import { CapabilityToolError } from '../../core/capabilities/capability-definition.js';
 import { PUBLISH_SHARING_OFF } from '@dork-labs/cloud-api';
 

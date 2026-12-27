@@ -5,14 +5,38 @@
  * @module services/core/permissions/permission-service-deps
  */
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
+import type { ActionConsent, CapabilitySource, CapabilityTier } from '@dorkos/shared/capabilities';
 import type {
   AgentPermissions,
+  PermissionAreaId,
   PermissionChange,
   PermissionConfigInput,
 } from '@dorkos/shared/permissions';
 import type { ActivityService } from '../../record/activity/activity-service.js';
-import type { PermissionActionInfo, PermissionAgentRef } from './permission-service.js';
+import type { PermissionAgentRef } from './permission-service.js';
 import type { LevelReach } from './level-reach-note.js';
+
+/** One action as the permission pages list it. */
+export interface PermissionActionInfo {
+  /** Capability id or hand-registered tool name. */
+  id: string;
+  /** The title a person reads. */
+  title: string;
+  /** The action's tier. */
+  tier: CapabilityTier;
+  /** Its area, or `null` for an action with no switch. */
+  area: PermissionAreaId | null;
+  /** The MCP tool name the action is listed under, when it has one. */
+  toolName?: string;
+  /** Its card shows the change it would make, so it is never Allowed (DOR-2328). */
+  alwaysAsks?: true;
+  /** A read that some calls turn into an action that asks (`escalate`). */
+  readMayAsk?: true;
+  /** It runs someone else's code, so an area-level Allowed still asks. */
+  consent?: ActionConsent;
+  /** The running extension it came from; absent on DorkOS's own actions (DOR-2685). */
+  source?: CapabilitySource;
+}
 
 /** The stored Files & commands stops: the global one, and each runtime's own. */
 export interface StoredTrustStops {

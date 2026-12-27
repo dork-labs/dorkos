@@ -117,6 +117,7 @@ export function permissionActions(
     ...(cap.describeApprovalChange || isAlwaysAskingExtensionTool(cap)
       ? { alwaysAsks: true as const }
       : {}),
+    ...(cap.tier === 'observe' && cap.escalate ? { readMayAsk: true as const } : {}),
     ...(cap.source ? { source: cap.source } : {}),
   }));
   // A scheduled task's mode and its approval, while that experiment is on (DOR-3703).
