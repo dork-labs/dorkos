@@ -98,13 +98,14 @@ describe('the file doors', () => {
     }
   });
 
-  it('are one of only three refusals that carry fields to the caller', () => {
-    // The others are a chat route's "another agent answers that chat" (A1 ruling R6) and the
-    // rule a shell's Linear query broke (DOR-5645).
+  it('are one of only four refusals that carry fields to the caller', () => {
+    // The others are a chat route's "another agent answers that chat" (A1 ruling R6), the claim
+    // feed's own (DOR-4978) and the rule a shell's Linear query broke (DOR-5645).
     expect(codesThatCarry()).toEqual([
       'FILE_CHANGED_SINCE_OPENED',
       'CHAT_ALREADY_BOUND',
       'LINEAR_QUERY_REFUSED',
+      'UNCLAIMED_CHAT_TAKEN',
     ]);
   });
 

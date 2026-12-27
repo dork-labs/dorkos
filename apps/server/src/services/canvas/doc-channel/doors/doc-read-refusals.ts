@@ -1,8 +1,8 @@
 /**
- * The canvas document reads' refusals as the mount answers them (DOR-5595):
+ * The canvas document doors' refusals as the mount answers them (DOR-5595):
  * one tool code per problem code and status a document route answers with,
  * each sending only the fixed sentences the hand routes send
- * (`doc-refusals.ts`), so a moved read refuses exactly as its hand route did.
+ * (`doc-refusals.ts`), so a moved read or write refuses exactly as its hand route did.
  *
  * @module services/canvas/doc-channel/doors/doc-read-refusals
  */
@@ -17,6 +17,7 @@ interface DocToolRefusal {
   readonly detail: string;
   readonly alsoSays: readonly string[];
   readonly status?: ProblemStatus;
+  readonly retries?: true;
 }
 
 /** Each document refusal's problem code and status, by tool code. */
@@ -42,7 +43,13 @@ const REFUSALS: Readonly<Record<string, [ProblemCode, ProblemStatus | undefined,
   CANVAS_DOC_NOT_FOUND: ['not_found', 404, 'The document is not available.'],
   CANVAS_DOC_CONFLICT: ['conflict', 409, 'The document changed. Refresh it before trying again.'],
   CANVAS_DOC_CHANGED: ['precondition_failed', undefined, 'The route changed. Review it again.'],
+  CANVAS_DOC_TOO_LARGE: ['request_too_large', 413, 'The document event is too large.'],
   CANVAS_DOC_APP_REFUSED: ['invalid_request', 422, 'The app does not accept this event.'],
+  CANVAS_DOC_BUSY: [
+    'rate_limited',
+    429,
+    'The document has too many pending events. Try again later.',
+  ],
   CANVAS_DOC_UNAVAILABLE: [
     'temporarily_unavailable',
     503,
@@ -53,7 +60,7 @@ const REFUSALS: Readonly<Record<string, [ProblemCode, ProblemStatus | undefined,
 };
 
 /**
- * The document reads' tool codes, each with the hand routes' problem code,
+ * The document doors' tool codes, each with the hand routes' problem code,
  * status and sentences, spread into the mount's table
  * (`routes/capability-refusals.ts`).
  */
@@ -61,7 +68,14 @@ export const CANVAS_DOC_TOOL_REFUSALS: Readonly<Record<string, DocToolRefusal>> 
   Object.fromEntries(
     Object.entries(REFUSALS).map(([tool, [code, status, detail]]) => [
       tool,
-      { code, detail, alsoSays: DOC_REFUSAL_SENTENCES, ...(status ? { status } : {}) },
+      {
+        code,
+        detail,
+        alsoSays: DOC_REFUSAL_SENTENCES,
+        ...(status ? { status } : {}),
+        // A full document says how long to wait, when it knows.
+        ...(code === 'rate_limited' ? { retries: true as const } : {}),
+      },
     ])
   );
 
@@ -81,5 +95,9 @@ export function docToolError(refusal: DocRefusal): CapabilityToolError {
   const code = docProblemCode(refusal);
   const status = code === 'precondition_failed' ? '' : refusal.status;
   const tool = TOOL_BY_ANSWER.get(`${code}:${status}`) ?? 'CANVAS_DOC_FAILED';
-  return new CapabilityToolError({ code: tool, error: refusal.detail });
+  return new CapabilityToolError({
+    code: tool,
+    error: refusal.detail,
+    ...(refusal.retryAfterMs === undefined ? {} : { retryAfterMs: refusal.retryAfterMs }),
+  });
 }

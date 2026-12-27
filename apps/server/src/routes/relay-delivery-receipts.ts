@@ -1,5 +1,8 @@
-/** HTTP receipt ownership and response boundaries, independent of message payloads. */
-import type { Context, Handler } from 'hono';
+/**
+ * Publishing a message with its delivery receipt, and its response boundaries. Reading one is
+ * `relay.get_delivery_status` on the mount (`services/relay/bus-doors/`).
+ */
+import type { Context } from 'hono';
 import {
   isDetachedAgentSubject,
   RelayReceiptUnavailableError,
@@ -7,15 +10,9 @@ import {
   type RelayCore,
   type PublishResult,
 } from '@dorkos/relay';
-import {
-  RelayDeliveryReceiptSchema,
-  RelayMessageIdSchema,
-  type RelaySendMessageRequest,
-} from '@dorkos/shared/relay-schemas';
-import { memberGateForRoute, memberMayAtRoute } from '../http/member-gate.js';
+import type { RelaySendMessageRequest } from '@dorkos/shared/relay-schemas';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { credentialGated } from '../services/core/auth/gate-policy.js';
-import { namedRouteAction } from '../services/core/member-checks/member-gate.js';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
 import type { AdapterManager } from '../services/relay/adapter-manager.js';
 import { logger } from '../lib/logger.js';
@@ -33,7 +30,7 @@ export interface RelayPublishDeps {
   activity?: ActivityService;
 }
 
-/** Delivery statuses can't be read or written right now. */
+/** Delivery statuses can't be written right now. */
 const RECEIPTS_UNAVAILABLE = 'Delivery status isn’t available right now. Try again soon.';
 
 /** The answer for a client that is gone: nothing more is written to it. */
@@ -101,49 +98,6 @@ export async function publishRelayMessage(
       detail: 'DorkOS couldn’t send that message. Check its address and sender.',
     });
   }
-}
-
-/** Authenticated, minimized SQL status; all missing/expired/inaccessible locators look alike. */
-export function createReceiptStatusHandler(relayCore: RelayCore): Handler<ApiEnv> {
-  return (c) => {
-    c.header('Cache-Control', 'no-store');
-    const enabled = loginEnabled(c);
-    const userId = verifiedUserId(c);
-    if (enabled && !userId) {
-      return c.json(authRequiredBody(), 401);
-    }
-    const name = 'relay.see_all_receipts';
-    const route = namedRouteAction(name);
-    const gate = memberGateForRoute(c, 'GET /api/relay/messages/:messageId/status', route);
-    if (gate instanceof Response) return gate;
-    const id = RelayMessageIdSchema.safeParse(c.req.param('messageId'));
-    if (!id.success) {
-      return problem(c, 'invalid_request', { detail: 'That isn’t a message id.' });
-    }
-    try {
-      const receipt = relayCore.getDeliveryReceipt(
-        id.data,
-        enabled
-          ? {
-              loginEnabled: true,
-              userId: userId!,
-              // The receipts with no owner are the Owner member's: their own id, or none.
-              installOwnerUserId: memberMayAtRoute(c, gate.member, name) ? userId : null,
-            }
-          : { loginEnabled: false }
-      );
-      if (!receipt) {
-        return problem(c, 'not_found', { detail: 'No delivery status for that message.' });
-      }
-      return c.json(RelayDeliveryReceiptSchema.parse(receipt));
-    } catch (error) {
-      if (cannotRespond(c)) return UNANSWERABLE();
-      if (!(error instanceof RelayReceiptUnavailableError)) {
-        logger.error('[relay] reading a delivery status failed', { error });
-      }
-      return problem(c, 'temporarily_unavailable', { detail: RECEIPTS_UNAVAILABLE });
-    }
-  };
 }
 
 /** Auxiliary activity cannot change publication outcome or disclose a thrown error. */

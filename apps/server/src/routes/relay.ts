@@ -1,7 +1,7 @@
 /**
- * Relay message bus routes — send messages, a delivery receipt, an address's
- * inbox and its removal, and external adapter management. The message reads,
- * mailboxes, dead letters, metrics and traces are capabilities the mount serves
+ * Relay message bus routes — send messages, an address's inbox and its removal,
+ * and external adapter management. The message reads, a delivery receipt, mailboxes,
+ * dead letters, metrics and traces are capabilities the mount serves
  * (`services/relay/bus-doors/`, DOR-4978).
  *
  * @module routes/relay
@@ -26,11 +26,7 @@ import {
 } from '../services/core/auth/sessions/network-level.js';
 import { createAdapterRoutes } from './relay-adapters.js';
 import { logger } from '../lib/logger.js';
-import {
-  createReceiptStatusHandler,
-  publishRelayMessage,
-  type RelayPublishDeps,
-} from './relay-delivery-receipts.js';
+import { publishRelayMessage, type RelayPublishDeps } from './relay-delivery-receipts.js';
 import {
   outsideAgentSendRefusal,
   outsideReplyRefusal,
@@ -74,8 +70,8 @@ const ENDPOINT_NOT_FOUND = 'That address has no mailbox.';
 const RESERVED_SUBJECT_REFUSAL = 'DorkOS keeps that address for itself. Send somewhere else.';
 
 /**
- * The Relay routes, mounted at `/api/relay`: sending a message, its receipt, an
- * address's inbox and removal, plus the connection routes when an adapter
+ * The Relay routes, mounted at `/api/relay`: sending a message, an address's
+ * inbox and removal, plus the connection routes when an adapter
  * manager is handed over.
  *
  * @param deps - The bus, and the optional adapter manager, traces and activity feed.
@@ -162,8 +158,6 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
     const sent = relayMessageSender(facts, result.data, deps.agentSubjectOf, newChat.place);
     return publishRelayMessage(c, deps, { ...result.data, ...sent });
   });
-
-  router.get('/messages/:messageId/status', createReceiptStatusHandler(relayCore));
 
   // GET /endpoints/:subject/inbox — Read inbox. The subject takes every
   // remaining segment but the last, as dots and slashes alike may sit in it.

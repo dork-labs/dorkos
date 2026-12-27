@@ -51,6 +51,7 @@ import { createConnectorRoutes, type ConnectorRoutesDeps } from '../routes/conne
 import {
   canvasDocBodyRule,
   createCanvasDocEventRoutes,
+  documentActorOf,
   type DocChannelHttp,
 } from '../routes/canvas-doc-events.js';
 import cloudRoutes from '../routes/cloud.js';
@@ -129,13 +130,9 @@ import { createSessionLocationsRoutes } from '../routes/session-locations.js';
 import { createSessionRoutes, type SessionRouteDeps } from '../routes/sessions.js';
 import { createShapesRoutes, type ShapesRouterDeps } from '../routes/shapes.js';
 import { createTasksRoutes, type TasksRouterDeps } from '../routes/tasks.js';
-import { createTerminalRoutes } from '../routes/terminal.js';
 import type { TerminalManager } from '../services/terminal/index.js';
 import { gateCommunityConnections, gateRemoteCommunities } from '../middleware/spaces-enabled.js';
-import {
-  createUnclaimedChatsRoutes,
-  type UnclaimedChatsRouterDeps,
-} from '../routes/unclaimed-chats.js';
+import type { ClaimFeedRouteDeps } from '../services/relay/claim-feed/claim-feed-capabilities.js';
 import { createTestControlRoutes, type TestControlDeps } from '../routes/test-control.js';
 import { createTestAccountWorldRoutes } from '../routes/test-account-world.js';
 import tunnelRoutes from '../routes/tunnel.js';
@@ -216,7 +213,7 @@ export interface ComposedGroupDeps {
   profile?: ProfileRouterDeps;
   /** The agent registry's routes (`/api/mesh`). Only handed over when the mesh started. */
   mesh?: MeshRouterDeps;
-  /** The embedded terminal's REST half (`/api/terminal`); its socket is an upgrade. */
+  /** The embedded terminals, behind `terminal.create` and `terminal.close`; the socket is an upgrade. */
   terminal?: TerminalManager;
   computers?: ComputerRoutesService;
   localBrowser?: LocalBrowserService;
@@ -299,7 +296,7 @@ export interface ComposedGroupDeps {
    * {@link ComposedGroupDeps.relay}, and only when the binding subsystem came
    * up with its store.
    */
-  unclaimedChats?: UnclaimedChatsRouterDeps;
+  unclaimedChats?: ClaimFeedRouteDeps;
 }
 
 /** What the moved route groups read from the running server, handed over by `index.ts`. */
@@ -374,9 +371,13 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   const registry = () => deps.capabilities;
   // The Relay-off 404, the marketplace-off 503, and the 404 where no agent computer is mounted
   // (DOR-4978).
-  const ports = withComputerPrecheck(
-    withMarketplacePrecheck(withRelayPrechecks(deps.capabilityPorts, deps), deps)
-  );
+  const ports: CapabilityDoorPorts = {
+    ...withComputerPrecheck(
+      withMarketplacePrecheck(withRelayPrechecks(deps.capabilityPorts, deps), deps)
+    ),
+    // Who writes to a canvas document: the document channel's own answer, read per request.
+    documentActor: (facts, access) => documentActorOf(deps.docChannel, facts, access),
+  };
   app.route('/', createCapabilityHttpRoutes({ registry, capabilities: capabilityRoutes, ports }));
   app.route('/api/health', createHealthRoutes(deps));
   app.route('/api/your-browser', createYourBrowserRoutes());
@@ -537,13 +538,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     app.route('/api/capabilities', createCapabilitiesInvokeRoutes(deps.capabilities, ports));
   }
   app.route('/api', createApiDocsRoutes());
-  if (deps.relay) {
-    app.route('/api/relay', createRelayRoutes(deps.relay));
-    // Its own paths only, none of which the Relay routes register.
-    if (deps.unclaimedChats) {
-      app.route('/api/relay/unclaimed-chats', createUnclaimedChatsRoutes(deps.unclaimedChats));
-    }
-  }
+  if (deps.relay) app.route('/api/relay', createRelayRoutes(deps.relay));
   // A hub's owner chatting with their linked computers; the `/api` 404 elsewhere.
   app.route('/api/hub/computers', createHubComputerRoutes());
   // A computer linking with its owner's code, or re-keying; the `/api` 404 elsewhere.
@@ -561,7 +556,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // A person's own signed-in devices, and signing them out (DOR-2969).
   app.route('/api/devices', createDevicesRoutes());
   app.route('/api/owner-factors', createOwnerFactorRoutes());
-  if (deps.terminal) app.route('/api/terminal', createTerminalRoutes(deps.terminal));
   if (deps.localBrowser) {
     const viewerInput = () => env.DORKOS_AGENT_BROWSER_STREAM && env.DORKOS_AGENT_BROWSER_INPUT;
     const viewers = new BrowserViewerRegistry(deps.localBrowser.viewerPages.resolve, viewerInput);

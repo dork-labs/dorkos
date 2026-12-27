@@ -4,7 +4,8 @@
  * the capability mount (DOR-4978), before any handler runs. On purpose: a
  * revoked token reaches nothing above reading. The hand routes answered it
  * `operator_only`, or ran the crash report, the port check, a window's
- * missed-turn report, the terminal close and the claim feed's Ignore. One route
+ * missed-turn report, the terminal's open and close, and the claim feed's Ignore
+ * and claim. One route
  * per area: the Inbox, push devices, crash reports, the port check, the chats
  * train's report, the terminal and the claim feed (the Claude sign-in list's
  * row is in `account-signin.test.ts`).
@@ -31,10 +32,11 @@ import {
   setChatWindowControl,
 } from '../../services/core/runtime-doors/chat-window-capabilities.js';
 import { setAppResourceControl } from '../../services/core/runtime-doors/chat-doors/chat-app-resource-capability.js';
-import { terminalCloseDomain } from '../../services/core/runtime-doors/terminal-close-capability.js';
+import { terminalDomain } from '../../services/core/runtime-doors/terminal/terminal-capabilities.js';
 import { harnessStatusDomain } from '../../services/core/runtime-doors/harness-status-capability.js';
 import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
 import { shapeListDomain } from '../../services/shapes/shape-list-capability.js';
+import { claimChatDomain } from '../../services/relay/claim-feed/claim-chat.js';
 import { claimFeedDomain } from '../../services/relay/claim-feed/claim-feed-capabilities.js';
 
 const REVOKED: AgentIdentity = {
@@ -70,7 +72,7 @@ const server = listeningServer(
         portCheckDeps: { probe: ran, personalComputer: () => true, frameScripts: ran as never },
       }),
       capabilityGroup(chatWindowDomain),
-      capabilityGroup(terminalCloseDomain, { terminalCloseDeps: { destroy: ran } }),
+      capabilityGroup(terminalDomain, { terminalDoorDeps: { create: ran, destroy: ran } }),
       // Two reads the hand routes answered whoever asked (DOR-4978): they still do.
       capabilityGroup(harnessStatusDomain, {
         harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
@@ -85,6 +87,12 @@ const server = listeningServer(
       // The claim feed (A1 train t6): Ignore ran for a revoked agent on the hand route.
       capabilityGroup(claimFeedDomain, {
         claimFeedDeps: { store: { list: ran, getById: ran, ignore: ran, block: ran } },
+      }),
+      capabilityGroup(claimChatDomain, {
+        claimChatDeps: {
+          store: { getById: ran, claim: ran },
+          bindingStore: { create: ran, getById: ran },
+        },
       }),
       // Forking a Shape, whose handler would read the active Shape through `ran`.
       capabilityGroup(shapeListDomain, {
@@ -133,7 +141,9 @@ describe('a revoked agent on the moved doors', () => {
       { serverName: 'made-up', uri: 'ui://made-up' },
     ],
     ['delete', '/api/terminal/t-1', {}],
+    ['post', '/api/terminal', { cwd: '/projects/revoked' }],
     ['post', '/api/relay/unclaimed-chats/c-1/ignore', {}],
+    ['post', '/api/relay/unclaimed-chats/c-1/binding', { agentId: 'agent-a' }],
     ['post', '/api/shapes/made-up/fork', { name: 'my-copy' }],
   ] as const)('%s %s is refused before its handler runs', async (method, path, body) => {
     const res = await request(server)[method](path).send(body);

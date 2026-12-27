@@ -172,7 +172,7 @@ export function createConnectorMethods(baseUrl: string) {
       connectionId: string,
       input: CreateConnectionEventSubscription
     ): Promise<ConnectionEventSubscription> {
-      return (await api.call('connectors.createConnectionsEventsSubscriptions', {
+      return (await api.call('connectors.add_event_subscription', {
         path: { connectionId },
         body: input,
       })) as ConnectionEventSubscription;

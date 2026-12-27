@@ -1,21 +1,18 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-// The chain these routes run behind reads config and the tunnel per request.
+// The chain these routes run behind reads config per request.
 vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
-}));
-vi.mock('../../services/core/tunnel-manager.js', () => ({
-  tunnelManager: { status: { enabled: false, connected: false, url: null } },
 }));
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { createTerminalRoutes } from '../terminal.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
-import { terminalCloseDomain } from '../../services/core/runtime-doors/terminal-close-capability.js';
+import { terminalDomain } from '../../services/core/runtime-doors/terminal/terminal-capabilities.js';
+import { terminalDoors } from '../../startup/steps/capability-wiring/route-door-deps.js';
 import {
   TerminalManager,
   type PtyLike,
@@ -45,29 +42,40 @@ function mockSpawn(_opts: SpawnPtyOptions): PtyLike {
 
 describe('terminal routes', () => {
   let boundary: string;
+  let manager: TerminalManager;
 
   beforeEach(() => {
     boundary = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'term-route-')));
-    const manager = new TerminalManager({
+    manager = new TerminalManager({
       spawn: mockSpawn,
       boundary,
       idleTimeoutMs: 60_000,
       maxTerminals: 1,
     });
-    // Teardown is `terminal.close` on the capability mount (DOR-4978).
+    // `terminal.create` and `terminal.close`, on the capability mount (DOR-4978).
     fixtureTarget.mount(
       honoGroupListener([
-        { path: '/api/terminal', routes: createTerminalRoutes(manager) },
-        capabilityGroup(terminalCloseDomain, {
-          terminalCloseDeps: { destroy: (id) => manager.destroy(id) },
-        }),
+        capabilityGroup(terminalDomain, { terminalDoorDeps: terminalDoors(manager) }),
       ])
     );
   });
 
   it('returns 400 for a missing/invalid body', async () => {
-    const res = await request(fixtureServer).post('/api/terminal').send({});
-    expect(res.status).toBe(400);
+    for (const body of [{}, { cwd: '' }, { cwd: boundary, size: { cols: 0, rows: 1 } }]) {
+      const res = await request(fixtureServer).post('/api/terminal').send(body);
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe('invalid_request');
+      expect(res.body.issues).toBeDefined();
+    }
+  });
+
+  it('keeps an unexpected error’s own words out of the answer', async () => {
+    const marker = 'made-up-private-marker';
+    vi.spyOn(manager, 'create').mockRejectedValueOnce(new Error(marker));
+    const res = await request(fixtureServer).post('/api/terminal').send({ cwd: boundary });
+    expect(res.status).toBe(500);
+    expect(res.body.code).toBe('internal_error');
+    expect(res.text).not.toContain(marker);
   });
 
   it('returns 403 when cwd escapes the boundary', async () => {
@@ -87,7 +95,10 @@ describe('terminal routes', () => {
     const res = await request(fixtureServer).post('/api/terminal').send({ cwd: boundary });
     expect(res.status).toBe(429);
     expect(res.type).toBe('application/problem+json');
-    expect(res.body.code).toBe('terminal_limit');
+    expect(res.body).toMatchObject({
+      code: 'terminal_limit',
+      detail: 'Too many terminals are open. Close one, then try again.',
+    });
   });
 
   it('returns 204 on teardown (idempotent)', async () => {

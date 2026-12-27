@@ -34,7 +34,7 @@ interface PersonChatFact {
 /** Tie something a call opened to the sign-in that opened it, without ever naming the session. */
 interface SignInLifetimeFact {
   /**
-   * Close it when that sign-in ends, as the hand routes did (`registerWithSignIn`). A caller with
+   * Close it when that sign-in ends, as a stream it opened ends (`http/raw-node-stream.ts`). A caller with
    * no browser session (a key, an open gate) names no sign-in, so nothing is tied.
    *
    * @param close - Ends it. Called at most once.
@@ -48,7 +48,7 @@ interface SignInLifetimeFact {
 interface CredentialLifetimeFact {
   /**
    * Close it when that credential ends: a browser session signed out, or an API key removed,
-   * turned off, expired or given a narrower reach, as `registerWithSignIn` ties a hand route's. A
+   * turned off, expired or given a narrower reach, as `http/raw-node-stream.ts` ties a stream. A
    * caller the gate asked for nothing names no credential, so nothing is tied.
    *
    * @param close - Ends it. Called at most once.

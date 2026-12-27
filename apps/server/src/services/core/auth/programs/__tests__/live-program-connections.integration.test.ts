@@ -27,7 +27,13 @@ import {
   programReachStoreFor,
 } from '../../../../../lib/program-reach/program-reach.js';
 import { createStepUpRoutes } from '../../../../../routes/step-up.js';
-import { createTerminalRoutes } from '../../../../../routes/terminal.js';
+import { capabilityGroup } from '../../../../../http/__tests__/capability-group.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
+import { createCapabilitiesInvokeRoutes } from '../../../../../routes/capabilities-invoke.js';
+import { composeRegistry } from '../../../capabilities/index.js';
+import { terminalDomain } from '../../../runtime-doors/terminal/terminal-capabilities.js';
+import { terminalDoors } from '../../../../../startup/steps/capability-wiring/route-door-deps.js';
 import { upgradeGuards } from '../../../../../startup/upgrade-guards.js';
 import '../../../../../startup/__tests__/wire-person-gate.js';
 import type { TerminalManager } from '../../../../terminal/index.js';
@@ -134,7 +140,14 @@ beforeAll(async () => {
       return new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve()));
     })
   );
-  app.route('/api/terminal', createTerminalRoutes(terminals));
+  const terminalDeps = { terminalDoorDeps: terminalDoors(terminals) };
+  app.route('/', capabilityGroup(terminalDomain, terminalDeps).routes);
+  app.route(
+    '/api/capabilities',
+    createCapabilitiesInvokeRoutes(
+      composeRegistry([terminalDomain], { logger: noopLogger, ...terminalDeps })
+    )
+  );
   target.mount(frontDoorListener(app));
   attachUpgradeRouter(
     target.server,
@@ -202,6 +215,19 @@ describe('settles connections when a credential changes', () => {
     expect(kept.ws.readyState).toBe(WebSocket.OPEN);
     expect(destroyed).not.toContain(kept.terminalId);
     kept.ws.close();
+  });
+
+  it('closes a terminal a key opened through /invoke, once the key is removed', async () => {
+    const { id, auth } = await program();
+    // By id a key's level decides, and only Full autonomy opens one with nobody asked.
+    writeProgram(db, id, { level: PROGRAM_LEVELS['Full autonomy'] }, ownerId);
+    const opened = await request(target.server)
+      .post('/api/capabilities/terminal.create/invoke')
+      .set({ host: LOCAL, ...auth })
+      .send({ cwd: home });
+    expect(opened.status).toBe(200);
+    await betterAuth('delete', { keyId: id });
+    expect(destroyed).toContain(opened.body.id);
   });
 
   it('a key that changed between its check and its registration', async () => {

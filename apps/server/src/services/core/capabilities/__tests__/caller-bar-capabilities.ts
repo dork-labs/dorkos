@@ -36,6 +36,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.list_event_subscriptions': 'account-decision',
   'connectors.get_event_source': 'account-decision',
   'connectors.remove_event_subscription': 'account-decision',
+  'connectors.add_event_subscription': 'account-decision',
   // Which agents change an app without asking (DOR-5645): the person's yes, never an agent's.
   'connectors.list_agent_allowances': 'account-decision',
   'connectors.list_allowance_teams': 'account-decision',

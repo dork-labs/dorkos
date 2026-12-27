@@ -11,9 +11,9 @@
  * | `relay.block_unclaimed_chat` | `POST /api/relay/unclaimed-chats/{id}/block`    |
  * | `relay.leave_unclaimed_chat` | `POST /api/relay/unclaimed-chats/{id}/leave`    |
  *
- * Claiming a chat (`POST .../{id}/binding`) stays a hand route: a claim that
- * starts the route looser than the default waits for the owner, and only for
- * that input.
+ * Claiming a chat (`POST .../{id}/binding`) is `relay.claim_chat`, in
+ * `claim-chat.ts`: a claim that starts the route looser than the default waits
+ * for the owner, and only for that input.
  *
  * ## Who may: the hand routes' readers and writers
  *
@@ -41,15 +41,22 @@ import {
 } from '../../core/capabilities/capability-definition.js';
 import { logError, logger } from '../../../lib/logger.js';
 import type { UnclaimedChatStore } from '../unclaimed-chat-store.js';
+import type { ClaimChatDeps } from './claim-chat.js';
 import { CLAIM_FEED_SENTENCES } from './claim-feed-words.js';
 
 /** What the claim feed's doors read: the store and the leave the hand routes held. */
-export interface ClaimFeedDeps {
+interface ClaimFeedDeps {
   /** The durable claim-feed store. */
   readonly store: Pick<UnclaimedChatStore, 'list' | 'getById' | 'ignore' | 'block'>;
   /** Leave a chat on its platform, when a leave is wired. */
   readonly leaveChat?: (adapterId: string, chatId: string) => Promise<void>;
 }
+
+/**
+ * What startup hands over for the claim feed: the list's and its quiet answers'
+ * deps, and the claim's.
+ */
+export type ClaimFeedRouteDeps = ClaimFeedDeps & ClaimChatDeps;
 
 declare module '../../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -69,19 +76,26 @@ function claimFeedDepsOf(deps: CapabilityDeps): ClaimFeedDeps {
 }
 
 /**
- * The claim feed's deps, only where its hand routes were mounted: with Relay
- * on and the store up. Elsewhere, none.
+ * The claim feed's deps and the claim's, only where their hand routes were
+ * mounted: with Relay on and the store up. Elsewhere, none.
  *
  * @param relayOn - Whether Relay's routes are mounted.
  * @param feed - The claim-feed route deps, when its store came up.
  */
 export function claimFeedDepsFrom(
   relayOn: boolean,
-  feed: ClaimFeedDeps | undefined
-): Pick<CapabilityDeps, 'claimFeedDeps'> {
+  feed: ClaimFeedRouteDeps | undefined
+): Pick<CapabilityDeps, 'claimFeedDeps' | 'claimChatDeps'> {
   if (!relayOn || !feed) return {};
+  const { store, leaveChat, bindingStore, meshCore, lifecycle } = feed;
   return {
-    claimFeedDeps: { store: feed.store, ...(feed.leaveChat && { leaveChat: feed.leaveChat }) },
+    claimFeedDeps: { store, ...(leaveChat && { leaveChat }) },
+    claimChatDeps: {
+      store,
+      bindingStore,
+      ...(meshCore && { meshCore }),
+      ...(lifecycle && { lifecycle }),
+    },
   };
 }
 

@@ -5,6 +5,19 @@
  * `capability-conformance-samples.ts`, which spreads them in.
  */
 
+/** Relay's bus with nothing on it, for its message doors (DOR-4978). */
+export const conformanceRelayCore = {
+  listMessages: () => ({ messages: [] }),
+  getMessageDetail: () => null,
+  getDeliveryReceipt: () => null,
+  listEndpoints: () => [],
+  registerEndpoint: async (subject: string) =>
+    ({ subject, hash: subject, maildirPath: '/nonexistent', registeredAt: '' }) as never,
+  getDeadLetters: async () => [],
+  removeDeadLetter: async () => undefined,
+  getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
+};
+
 /**
  * The chat-connection switches the connection doors call (turn off, turn back on): every
  * call answers nothing, so each door reaches its own refusal or its no-op.
@@ -108,6 +121,14 @@ export function conformanceMountMoveSamples(
     'connectors.list_event_definitions': { connectionId: 'conformance-connection' },
     'connectors.list_event_subscriptions': { connectionId: 'conformance-connection' },
     'connectors.get_event_source': { connectionId: 'conformance-connection' },
+    'connectors.add_event_subscription': {
+      connectionId: 'conformance-connection',
+      requestId: '6be1ef29-aa17-4050-8c29-dcb235c1c372',
+      definitionId: 'conformance-definition',
+      filter: {},
+      agentId: 'conformance-agent',
+      destination: { kind: 'agent', id: 'conformance-agent' },
+    },
     'connectors.remove_event_subscription': {
       connectionId: 'conformance-connection',
       subscriptionId: 'conformance-subscription',
@@ -129,5 +150,13 @@ export function conformanceMountMoveSamples(
     'relay.test_connection': { type: 'webhook', config: {} },
     'relay.add_connection': { type: 'webhook', id: 'conformance-connection', config: {} },
     'relay.save_connection': { id: 'conformance-connection', config: {} },
+    // Opening a terminal: nothing here can tie it to a sign-in, so it refuses, structured.
+    'terminal.create': { cwd: '/conformance-no-such-project' },
+    // Claiming a waiting chat, and a delivery receipt: none is kept here (DOR-4978).
+    'relay.claim_chat': { id: 'conformance-chat', claim: { agentId: 'conformance-agent' } },
+    'relay.get_delivery_status': { messageId: '01J0000000000000000000000A' },
+    // A canvas document's writes: only its own path writes, so below the mount each refuses.
+    'canvas.send_doc_event': { id: 'conformance-doc' },
+    'canvas.recover_doc_file_save': { id: 'conformance-doc', eventId: 'conformance-event' },
   };
 }

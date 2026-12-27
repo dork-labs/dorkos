@@ -64,10 +64,11 @@ import { continueOptionsDomain } from '../../core/runtime-doors/continue-options
 import { clientErrorDomain } from '../../telemetry/reporters/client-error-capability.js';
 import { feedbackHistoryDomain } from '../../telemetry/reporters/feedback-history-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
-import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
+import { terminalDomain } from '../runtime-doors/terminal/terminal-capabilities.js';
 import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
 import { readStateDoorDomain } from '../../identity/doors/read-state-capability.js';
 import { canvasDocReadDomain } from '../../canvas/doc-channel/doors/doc-read-capabilities.js';
+import { canvasDocWriteDomain } from '../../canvas/doc-channel/doors/doc-write-capabilities.js';
 import { workClaimDomain } from '../../conversations/claims/work-claim-capabilities.js';
 import { programClaimDomain } from '../../conversations/claims/program-claim-capabilities.js';
 import { programClaimNotes } from '../../conversations/claims/program-claim-service.js';
@@ -366,14 +367,14 @@ export function composeDorkOsCapabilityRegistry(
   // The person's extension doors, on `/api/extensions` behind the person bar, and the
   // mini app lists beside them, which any caller reads (DOR-4978).
   if (deps.extensionPersonDeps) domains.push(extensionPersonDomain, extensionListDomain);
-  // The Inbox's history and read state, on `/api/notifications` wherever the server keeps
-  // one, and the push devices beside it (DOR-4978).
+  // The Inbox's history and read state wherever the server keeps one, and push (DOR-4978).
   if (deps.notificationReadDeps) domains.push(notificationReadDomain);
   if (deps.pushDoorDeps) domains.push(pushDoorDomain);
   // The person's profile writes and read cursors, each on the caller's room author (DOR-4978).
   if (deps.profileDoorDeps) domains.push(profileDoorDomain);
   if (deps.readStateDoorDeps) domains.push(readStateDoorDomain);
   if (deps.canvasDocReadDeps) domains.push(canvasDocReadDomain);
+  if (deps.canvasDocWriteDeps) domains.push(canvasDocWriteDomain);
   // Chat from the web, on `/api/session-relay` (DOR-4978).
   if (deps.sessionRelayDeps) domains.push(sessionRelayDomain);
   // The chat-connection setup reads on `/api/relay`, while chat connections run (DOR-4978).
@@ -446,9 +447,8 @@ export function composeDorkOsCapabilityRegistry(
   // Unconditional too (C9b): the four core tools, which answer that DorkOS is still starting
   // until the tool deps exist.
   domains.push(coreAgentToolsDomain);
-  // Unconditional too (C9b): the chat-connection tools, listed and run only while the
-  // chat-connection manager runs (`requires`).
-  // Unconditional too (C9b): the trace tools, listed and run only while Relay runs (`requires`).
+  // Unconditional too (C9b): the chat-connection and trace tools, each listed and run only
+  // while the service it needs runs (`requires`).
   domains.push(relaySettingsAgentToolsDomain, relayTraceAgentToolsDomain);
   // Unconditional too (C9b): the agent directory tools. Mesh has no switch, so they need no
   // service; with no registry (a failed start) each answers that the directory is off.
@@ -472,8 +472,7 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(...spinOffDomains(Boolean(deps.preparedStarts)));
   // The app's simplest chat reads (DOR-4978); each folds in the session read guard.
   domains.push(sessionReadsDomain);
-  // The app's runtime setup reads and this computer's own reads (DOR-4978); they say so
-  // themselves before the runtimes start.
+  // Runtime setup and this computer's reads, which say so before runtimes start (DOR-4978).
   domains.push(runtimeReadsDomain, ...computerReadsDomains, projectsDomain, teamDomain);
   // Where network access stands, on every server as the hand route was (DOR-4978).
   domains.push(createLanAccessReadDomain(readLanAccessStatus));
@@ -494,14 +493,13 @@ export function composeDorkOsCapabilityRegistry(
     filesDomain,
     createDocumentsDomain(docReads)
   );
-  // The crash-report intake, the dev-server port check, closing a terminal and the default
-  // agent, each where its hand route answered (DOR-4978); the template list reads the data
-  // directory the template routes write.
+  // Each where its hand route answered (DOR-4978): the crash-report intake, the port check, the
+  // terminals and the default agent. The template list reads the template routes' directory.
   if (deps.clientErrorDeps) domains.push(clientErrorDomain);
   // This install's own feedback reports, where the feedback routes were mounted: every server.
   if (deps.feedbackHistoryDeps) domains.push(feedbackHistoryDomain);
   if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
-  if (deps.terminalCloseDeps) domains.push(terminalCloseDomain);
+  if (deps.terminalDoorDeps) domains.push(terminalDomain);
   if (deps.defaultAgentDeps) domains.push(defaultAgentDomain);
   if (deps.templateDeps) domains.push(templatesDomain);
   // A project's agent-file sharing, a folder's MCP servers and the installed Shapes, each
@@ -589,6 +587,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     profileDoorDomain,
     readStateDoorDomain,
     canvasDocReadDomain,
+    canvasDocWriteDomain,
     sessionRelayDomain,
     relaySetupReadDomain,
     claimFeedDomain,
@@ -659,7 +658,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     clientErrorDomain,
     feedbackHistoryDomain,
     workbenchPortCheckDomain,
-    terminalCloseDomain,
+    terminalDomain,
   ];
   const deps: CapabilityDeps = {
     logger: noopLogger,
@@ -683,10 +682,11 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
     feedbackHistoryDeps: {} as CapabilityDeps['feedbackHistoryDeps'],
     portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
-    terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],
+    terminalDoorDeps: {} as CapabilityDeps['terminalDoorDeps'],
     profileDoorDeps: {} as CapabilityDeps['profileDoorDeps'],
     readStateDoorDeps: {} as CapabilityDeps['readStateDoorDeps'],
     canvasDocReadDeps: {} as CapabilityDeps['canvasDocReadDeps'],
+    canvasDocWriteDeps: {} as CapabilityDeps['canvasDocWriteDeps'],
     sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
     relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
     claimFeedDeps: {} as CapabilityDeps['claimFeedDeps'],

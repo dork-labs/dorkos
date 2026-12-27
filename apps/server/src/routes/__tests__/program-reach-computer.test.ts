@@ -19,7 +19,8 @@ import { installPrograms } from '../../lib/program-reach/__tests__/program-fixtu
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { filesDomain } from '../../services/core/directory/file-capabilities.js';
-import { createTerminalRoutes } from '../terminal.js';
+import { terminalDomain } from '../../services/core/runtime-doors/terminal/terminal-capabilities.js';
+import { terminalDoors } from '../../startup/steps/capability-wiring/route-door-deps.js';
 
 const target = swappableServer();
 useProgramKeys([
@@ -46,10 +47,9 @@ beforeEach(() => {
   ]);
   target.mount(
     honoGroupListener([
-      {
-        path: '/api/terminal',
-        routes: createTerminalRoutes({ create, destroy: vi.fn() } as never),
-      },
+      capabilityGroup(terminalDomain, {
+        terminalDoorDeps: terminalDoors({ create, destroy: vi.fn() }),
+      }),
       capabilityGroup(filesDomain),
     ])
   );

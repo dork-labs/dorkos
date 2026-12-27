@@ -1,6 +1,6 @@
 /**
  * A connection's notifications on the capability mount (DOR-4978, DOR-5520): what updates an app
- * offers, the ones set up, where they come in, and removing one, on the paths
+ * offers, the ones set up, choosing them, where they come in, and removing one, on the paths
  * `routes/connector-events.ts` served by hand.
  *
  * Behind the account-decision bar like the other connection doors, person-only with no MCP
@@ -10,23 +10,32 @@
  * connector store's `503` first (`http.precheck: 'connector-store'`), as every other connection
  * door on the mount does.
  *
- * Choosing an app's updates and saving a signing secret stay hand routes: one answers `201` or
- * `202` by the new subscription's state, and the other wipes the secret off the request before
- * anything else can read it, neither of which the mount does.
+ * Choosing an app's updates waits for the owner to confirm it's them (DOR-4355): the sheet names
+ * the agent or the mini app they go to, bound to this owner and this request. It answers `201`
+ * once they are on, and `202` while the hosted side has yet to acknowledge them.
+ *
+ * Saving a signing secret stays a hand route: it wipes the secret off the request before anything
+ * else can read it, which the mount does not do.
  *
  * @module services/connectors/events/owner-event-capabilities
  */
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { stableStringify } from '@dorkos/shared/capabilities';
 import type { HttpInputRefusal, HttpSurface } from '@dorkos/shared/capabilities';
 import {
   ConnectionEventDefinitionPageSchema,
   ConnectionEventSourceStatusSchema,
   ConnectionEventSubscriptionPageSchema,
+  ConnectionEventSubscriptionSchema,
+  CreateConnectionEventSubscriptionSchema,
+  type ConnectorReceiveScope,
 } from '@dorkos/shared/connector-event-schemas';
 
 import {
   CapabilityToolError,
   defineCapability,
+  sealHeldState,
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
@@ -43,11 +52,20 @@ import {
 import {
   EVENTS_INVALID_TOOL_CODE,
   EVENTS_UNAVAILABLE_TOOL_CODE,
+  MINI_APP_CANNOT_READ_TOOL_CODE,
+  MINI_APP_NEEDS_DORKBOT_TOOL_CODE,
   NOT_FROM_THIS_DEVICE_TOOL_CODE,
 } from '../resources/owner-refusals.js';
-import { receiverNames, receiversOf, type ConnectorEventMiniApps } from './event-receivers.js';
+import type { ConnectorOwnerAuthority } from '../../core/connections-lease/index.js';
+import {
+  miniAppName,
+  receiverNames,
+  receiversOf,
+  type ConnectorEventMiniApps,
+} from './event-receivers.js';
 import type { ConnectorEventSettingsService } from './settings-service.js';
-import type { ManagedEventConsentAuthority } from './grant-port.js';
+import type { ConnectorEventGrantPort, ManagedEventConsentAuthority } from './grant-port.js';
+import { miniAppScope } from './mini-app-scope.js';
 import type { ConnectorSubscriptionService } from './subscription-service.js';
 import {
   ConnectorSubscriptionError,
@@ -59,6 +77,8 @@ export interface ConnectionEventDoorDeps {
   readonly store: Pick<ConnectorSubscriptionStore, 'db' | 'list' | 'get' | 'connection'>;
   readonly subscriptions: Pick<ConnectorSubscriptionService, 'discover' | 'remove'>;
   readonly settings: Pick<ConnectorEventSettingsService, 'describe'>;
+  /** Records the owner's choice of updates and switches them on. */
+  readonly grants: Pick<ConnectorEventGrantPort, 'describe' | 'approve'>;
   readonly managed: Pick<ManagedEventConsentAuthority, 'reconcile'>;
   /** The mini apps a subscription may name (§10.3); without it, none are named or offered. */
   readonly miniApps?: ConnectorEventMiniApps;
@@ -102,13 +122,19 @@ const SERVICE_TIMEOUT_MS = 30_000;
  *
  * @param deps - The registry's deps, for the managed-cloud reader.
  * @param error - What the service threw.
+ * @param logged - What the log keeps of an unknown failure.
  */
-function eventsRefusal(deps: CapabilityDeps, error: unknown): never {
+function eventsRefusal(
+  deps: CapabilityDeps,
+  error: unknown,
+  logged: Record<string, unknown> = logError(error)
+): never {
+  if (error instanceof CapabilityToolError) throw error;
   if (error instanceof z.ZodError)
     throw new CapabilityToolError({ code: EVENTS_INVALID_TOOL_CODE });
   const known = knownConnectionRefusal(deps, error, [[ConnectorSubscriptionError, 'SUBSCRIPTION']]);
   if (known) throw known;
-  logger.error('[connectors] a notification request failed', logError(error));
+  logger.error('[connectors] a notification request failed', logged);
   throw new CapabilityToolError({ code: EVENTS_UNAVAILABLE_TOOL_CODE });
 }
 
@@ -181,6 +207,142 @@ const listSubscriptionsCapability = defineCapability({
       });
     } catch (error) {
       eventsRefusal(deps, error);
+    }
+  },
+});
+
+const ADD_SUBSCRIPTION_ID = 'connectors.add_event_subscription';
+
+/** What the owner sends to choose updates, with the account the path names. */
+const AddSubscriptionInput = CreateConnectionEventSubscriptionSchema.extend({
+  connectionId: ConnectionId,
+});
+
+/** One owner's choice of updates, as the sheet binds it and the grant takes it. */
+interface ChosenUpdates {
+  readonly reviewId: string;
+  readonly scope: Omit<ConnectorReceiveScope, 'connectionId'>;
+}
+
+/**
+ * Read a choice of updates: its review, which belongs to this owner and this request id, and the
+ * scope it is made with. A mini app is checked first, and its updates are made for DorkBot.
+ */
+function chosenUpdates(
+  events: ConnectionEventDoorDeps,
+  owner: ConnectorOwnerAuthority,
+  input: z.infer<typeof AddSubscriptionInput>
+): ChosenUpdates {
+  const {
+    requestId,
+    connectionId,
+    extensionId,
+    manageExistingTrigger: _existing,
+    ...asked
+  } = input;
+  const reviewId = `owner-event:${createHash('sha256').update(stableStringify(owner)).digest('hex')}:${requestId}`;
+  if (!extensionId) return { reviewId, scope: asked };
+  const scope = miniAppScope(events, owner, connectionId, extensionId, asked);
+  if (scope === 'no_read_grant')
+    throw new CapabilityToolError({ code: MINI_APP_CANNOT_READ_TOOL_CODE });
+  if (scope === 'needs_dorkbot')
+    throw new CapabilityToolError({ code: MINI_APP_NEEDS_DORKBOT_TOOL_CODE });
+  return { reviewId, scope };
+}
+
+/**
+ * A choice's refusal. An unknown failure logs its class alone: the service's own words may quote
+ * what the app sent back.
+ */
+function addingRefusal(deps: CapabilityDeps, error: unknown): never {
+  eventsRefusal(deps, error, {
+    capability: ADD_SUBSCRIPTION_ID,
+    error: error instanceof Error ? error.name : typeof error,
+  });
+}
+
+/** `connectors.add_event_subscription`: send one account's updates to an agent or mini app. */
+const addSubscriptionCapability = defineCapability({
+  id: ADD_SUBSCRIPTION_ID,
+  title: 'Send an account’s updates to an agent',
+  description:
+    'Send one kind of update from one connected account to an agent, a room, a channel or a ' +
+    'mini app. `requestId` names one choice: the same one again answers the same, and a changed ' +
+    'one is refused. Answers 201 once they are on, or 202 while DorkOS waits for the hosted ' +
+    'side. Waits for the owner to confirm it’s them. Only the owner of this DorkOS.',
+  tier: 'act',
+  area: null,
+  areaNote: PERSON_ONLY_NOTE,
+  input: AddSubscriptionInput,
+  output: ConnectionEventSubscriptionSchema,
+  surfaces: {
+    http: {
+      method: 'post',
+      path: `${PATH}/subscriptions`,
+      stability: 'stable',
+      success: 201,
+      successes: [201, 202],
+      stepUp: { kind: 'setting', subject: 'connected apps' },
+      ...EVENT_DOOR,
+    },
+  },
+  stepUpHold: {
+    action: 'connection.grant',
+    readsOwner: true,
+    statement: (deps, input, { ownerAuthority }) => {
+      const events = eventDepsOf(deps);
+      const { connectionId, manageExistingTrigger, extensionId } = input;
+      try {
+        if (!ownerAuthority) throw new Error('A notification hold needs its owner.');
+        const { reviewId, scope } = chosenUpdates(events, ownerAuthority, input);
+        return {
+          target: connectionId,
+          // Carries `extensionId`, so a held choice commits only for the mini app the card named.
+          input: {
+            op: 'receive-updates',
+            connectionId,
+            reviewId,
+            manageExistingTrigger,
+            scope,
+            ...(extensionId && { extensionId }),
+          },
+          reason: extensionId
+            ? `Send updates from this app to the mini app ${miniAppName(events, extensionId)}.`
+            : 'Send updates from this app to one of your agents.',
+          // The agent they go to, so a confirm never sends them to another one.
+          heldState: scope.agentId,
+        };
+      } catch (error) {
+        addingRefusal(deps, error);
+      }
+    },
+  },
+  invoke: async (deps, input, context) => {
+    const owner = ownerOf(context);
+    const { connectionId, manageExistingTrigger, extensionId } = input;
+    try {
+      const events = eventDepsOf(deps);
+      const { reviewId, scope } = chosenUpdates(events, owner, input);
+      if (context.heldState !== undefined && context.heldState !== sealHeldState(scope.agentId))
+        throw new ConnectorSubscriptionError('definition_changed');
+      const result = await events.grants.approve(
+        owner,
+        {
+          reviewId,
+          scopes: [{ ...scope, connectionId: connectionId as never }],
+          manageExistingTriggers: manageExistingTrigger,
+          ...(extensionId && { extensionId }),
+        },
+        AbortSignal.timeout(SERVICE_TIMEOUT_MS)
+      );
+      const [selection, ...others] = result.selections;
+      if (result.state === 'unavailable' || !selection || others.length > 0)
+        throw new ConnectorSubscriptionError('definition_changed');
+      const subscription = events.store.get(owner, connectionId, selection.subscriptionId);
+      context.httpAnswer?.status(subscription.state === 'active' ? 201 : 202);
+      return ConnectionEventSubscriptionSchema.parse(receiverNames(events)(subscription));
+    } catch (error) {
+      addingRefusal(deps, error);
     }
   },
 });
@@ -275,6 +437,7 @@ export const connectionEventDomain: CapabilityDomain = {
   capabilities: [
     listDefinitionsCapability,
     listSubscriptionsCapability,
+    addSubscriptionCapability,
     getSourceCapability,
     removeSubscriptionCapability,
   ],

@@ -201,20 +201,17 @@ describe('export-openapi', () => {
     expect(post?.description).toContain('The server sets its sender.');
     expect(Object.keys(post?.responses ?? {}).sort()).toEqual(['200', '400', '401', '403', '503']);
     const status = paths['/api/relay/messages/{messageId}/status']?.get;
-    expect(Object.keys(status?.responses ?? {}).sort()).toEqual([
-      '200',
-      '400',
-      '401',
-      '404',
-      '503',
-    ]);
+    // The mount documents its standard answers beside these (DOR-4978).
+    expect(Object.keys(status?.responses ?? {})).toEqual(
+      expect.arrayContaining(['200', '400', '401', '404', '503'])
+    );
     expect(status?.responses?.['404']?.description).toContain('other-owner');
     // Receipt storage that is busy or gone answers a problem (DOR-4979); after
     // acceptance it still names the message and where to watch it.
     expect(JSON.stringify(post?.responses?.['503'])).toContain('temporarily_unavailable');
     expect(JSON.stringify(post?.responses?.['503'])).toContain('statusUrl');
     expect(JSON.stringify(status?.responses?.['503'])).toContain('application/problem+json');
-    expect(JSON.stringify(status?.responses?.['200'])).toContain('no-store');
+    expect(status?.description).toContain('no-store');
     const receipt = generateOpenAPISpec().components?.schemas?.RelayDeliveryReceipt;
     expect(JSON.stringify(receipt)).not.toMatch(/ownerUserId|observerToken|payload|subject/);
   });

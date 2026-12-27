@@ -24,6 +24,8 @@ const RELAY_BUS_SENTENCES = {
   tracingOff: 'Delivery tracing is off here.',
   noTrace: 'No trace for that message.',
   noMessage: 'That message doesn’t exist.',
+  noReceipt: 'No delivery status for that message.',
+  receiptsUnavailable: 'Delivery status isn’t available right now. Try again soon.',
   exchangesFailed: 'Couldn’t list message exchanges. Try again.',
   reservedAddress: 'DorkOS manages that address. Use one outside its own prefixes.',
   registerFailed: 'Couldn’t register that address. Check it, then try again.',
@@ -65,6 +67,8 @@ export const RELAY_BUS_TOOL_REFUSALS: Readonly<Record<string, RelayBusRefusal>> 
   RELAY_TRACING_OFF: { code: 'not_found', detail: S.tracingOff },
   RELAY_NO_TRACE: { code: 'not_found', detail: S.noTrace },
   RELAY_MESSAGE_NOT_FOUND: { code: 'not_found', detail: S.noMessage },
+  RELAY_NO_RECEIPT: { code: 'not_found', detail: S.noReceipt },
+  RELAY_RECEIPTS_UNAVAILABLE: { code: 'temporarily_unavailable', detail: S.receiptsUnavailable },
   RELAY_EXCHANGES_FAILED: { code: 'internal_error', detail: S.exchangesFailed },
   RELAY_ADDRESS_RESERVED: {
     code: 'reserved_subject',

@@ -6,8 +6,8 @@
  *
  * - the person and the owner's network device act as the owner;
  * - an agent token acts as its own agent, bound to that token;
- * - a revoked agent token is refused: `401` on the document routes, and the
- *   file-save routes' own "not available", as they always answered it;
+ * - a revoked agent token is refused: `401` on the document reads, the file-save
+ *   read's own "not available", and the gate's `403` on the two writes;
  * - an owner-account program key reads as the owner and never writes;
  * - another account's key and an approval token are never the owner;
  * - once an owner exists, a write with no person session is refused, as rooms refuse it.
@@ -140,6 +140,23 @@ async function invokeChannel(caller: Caller): Promise<Answer> {
   return res.status < 400 ? { status: res.status } : { status: res.status, code: res.body.code };
 }
 
+/** Both writes through `/invoke`, which names nobody to the document channel. */
+async function invokeWrites(caller: Caller): Promise<Answer[]> {
+  const answers: Answer[] = [];
+  for (const [id, input] of [
+    ['canvas.send_doc_event', { event: event() }],
+    [
+      'canvas.recover_doc_file_save',
+      { eventId: randomUUID(), recovery: { expectedIncarnation: incarnation } },
+    ],
+  ] as const) {
+    const url = `/api/capabilities/${id}/invoke`;
+    const res = await send('post', url, caller, { id: documentId, ...input });
+    answers.push({ status: res.status, code: res.body.code });
+  }
+  return answers;
+}
+
 /** Refused as the caller it is, before anything about the document is read. */
 const REFUSED = { status: 404, code: 'not_found' };
 const SAVES_REFUSED = { ...REFUSED, reason: 'not_operator' };
@@ -158,6 +175,8 @@ const OWNER_ANSWERS = {
   recover: { ...REFUSED, reason: null },
 };
 const NEEDS_SESSION = { status: 401, code: 'person_session_required' };
+/** The gate's refusal of an agent whose access was turned off, before either write runs. */
+const BLOCKED = { status: 403, code: 'forbidden' };
 const UNVERIFIED = { status: 401, code: 'agent_identity_unverified' };
 
 /** Open the install: a real database, auth, rooms, three agents and one chat's local document. */
@@ -282,6 +301,15 @@ function teardown(): void {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
+/** The signed-up owner, as the document channel knows them. */
+const ownerActor = () => ({
+  surface: 'http' as const,
+  principal: createServerPrincipal({
+    kind: 'operator',
+    owner: { kind: 'user', userId: readOwnerAccount()!.id },
+  }),
+});
+
 /**
  * Switch the four routes to a room's document the agent `own` is in. An agent
  * reaches a document over HTTP only through a room it is a member of.
@@ -296,14 +324,7 @@ async function useRoomDocument(): Promise<void> {
     type: 'url',
     url: 'https://example.test/shared',
   }).id;
-  const operator = {
-    surface: 'http' as const,
-    principal: createServerPrincipal({
-      kind: 'operator',
-      owner: { kind: 'user', userId: readOwnerAccount()!.id },
-    }),
-  };
-  incarnation = (await http.service.replay(documentId, operator)).incarnation;
+  incarnation = (await http.service.replay(documentId, ownerActor())).incarnation;
 }
 
 describe('canvas document callers, before anyone owns this install', () => {
@@ -323,9 +344,9 @@ describe('canvas document callers, before anyone owns this install', () => {
   it('refuses a revoked agent token', async () => {
     expect(await routes({ agent: tokens.revoked })).toEqual({
       channel: UNVERIFIED,
-      events: UNVERIFIED,
+      events: BLOCKED,
       fileSaves: SAVES_REFUSED,
-      recover: SAVES_REFUSED,
+      recover: BLOCKED,
     });
   });
 
@@ -372,6 +393,15 @@ describe('canvas document callers, once an owner exists', () => {
 
   it('lets the person, signed in, read and write', async () => {
     expect(await routes({ loginOn: true, cookie })).toEqual(OWNER_ANSWERS);
+  });
+
+  it('writes on the document’s own paths only: /invoke refuses the person and an agent', async () => {
+    const before = (await http.service.replay(documentId, ownerActor())).highWatermark;
+    for (const caller of [{ loginOn: true, cookie }, { agent: tokens.own }]) {
+      const answers = await invokeWrites(caller);
+      expect(answers.map(({ status }) => status)).toEqual([501, 501]);
+    }
+    expect((await http.service.replay(documentId, ownerActor())).highWatermark).toBe(before);
   });
 
   it("lets the owner's network device read and write the document", async () => {
@@ -431,9 +461,9 @@ describe('canvas document callers, once an owner exists', () => {
     expect(await routes({ agent: tokens.other })).toEqual(ALL_REFUSED);
     expect(await routes({ agent: tokens.revoked })).toEqual({
       channel: UNVERIFIED,
-      events: UNVERIFIED,
+      events: BLOCKED,
       fileSaves: SAVES_REFUSED,
-      recover: SAVES_REFUSED,
+      recover: BLOCKED,
     });
   });
 
