@@ -72,7 +72,7 @@ import { renameRefusal } from './renamed.js';
 import { writeChatCarriedOver } from './carry-over.js';
 import { writeLaunchChange } from './launch.js';
 import { runlessToolUse } from './runless.js';
-import { addOutsiderMark } from '../turn-levels/run-marks.js';
+import { addOutsiderMark, MarkNotKeptError } from '../turn-levels/run-marks.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
   portOf,
@@ -528,8 +528,14 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       }
       return written;
     } catch (error) {
-      // A missing port fails loudly, to the producer's wrapper; so does a required re-key.
-      if (required || error instanceof RecordWriterNotReadyError) throw error;
+      // A missing port fails loudly, to the producer's wrapper; so does a required re-key, and a
+      // mark that was not kept.
+      if (
+        required ||
+        error instanceof RecordWriterNotReadyError ||
+        error instanceof MarkNotKeptError
+      )
+        throw error;
       logger.warn('[runs] a record could not be written', {
         kind,
         error: error instanceof Error ? error.message : String(error),

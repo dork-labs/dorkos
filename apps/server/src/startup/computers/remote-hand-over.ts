@@ -72,7 +72,10 @@ import {
 import { createRunBackgroundWork } from '../../services/runs/run-background-work.js';
 import { stopRemoteRun } from '../../services/runs/remote-runs/remote-run-face.js';
 import { installAfterEndStop } from '../../services/runs/turn-levels/after-end-stops.js';
-import { installRunMarkRaised } from '../../services/runs/turn-levels/run-marks.js';
+import {
+  installRunMarkKeeper,
+  installRunMarkRaised,
+} from '../../services/runs/turn-levels/run-marks.js';
 import { createRunRulesVersion } from '../../services/runs/rules-version/run-rules-version.js';
 import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
 import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
@@ -85,8 +88,8 @@ import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
 import { turnToolList } from '../runtimes/turn-tool-list.js';
 import { localExtensionSource } from './extension-starts.js';
-import { keepChatMarks, keepRunMarksOnChat, withChatMarks } from './remote-chat-marks.js';
-import { isCleanStart, noteRemoteStart } from './remote-clean-turn.js';
+import { keepChatMarks, keepRunMarksOnChat, withChatMark } from './remote-chat-marks.js';
+import { noteRemoteStart } from './remote-clean-turn.js';
 import { RemoteRulesRestore } from './remote-rules-restore.js';
 import { remoteRenewals, stopBackground } from './remote-renewals.js';
 import { RemoteLivenessLines } from './remote-liveness.js';
@@ -337,8 +340,8 @@ function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept
   homeComputers.setRenewals(remoteRenewals({ home, prune: () => kept.prune(spared) }));
   rules.onBackground(recordBackgroundCopy);
   installAfterEndStop(stopBackground(rules, liveChannel));
+  installRunMarkKeeper(keepRunMarksOnChat);
   installRunMarkRaised((runId) => {
-    keepRunMarksOnChat(runId);
     void kept.marksRaised(runId, { outsider: true }).catch((error: unknown) => {
       logger.warn('[SpaceComputers] could not send a marked run its stricter rules', {
         error: (error as Error).name,
@@ -481,10 +484,11 @@ function remoteHandOver(
       const request = boundAtHome(asked);
       const agentId = request.agentId!;
       const facts = sessionAgentFacts();
-      const own = remoteRunInputsOf(request, computerId);
-      const inputs = isCleanStart(request) ? own : withChatMarks(own);
+      const inputs = withChatMark(asked, remoteRunInputsOf(request, computerId));
+      // First, as it throws when it cannot be kept: nothing is sent then.
+      keepChatMarks(request.sessionId, inputs.marks ?? {});
       rules.kept.keep(run.id, inputs);
-      noteRemoteStart(request);
+      noteRemoteStart(asked);
       // Kept on the row, so a copy signed again after a restart is never looser (W17).
       keepRunBounds(
         getRunRecord()!.store.frozen,
@@ -498,7 +502,6 @@ function remoteHandOver(
           ...(inputs.marks?.teammate ? { teammate: inputs.marks.teammate } : {}),
         }
       );
-      keepChatMarks(request.sessionId, inputs.marks ?? {});
       const { request: sent, task } = remoteTaskStart(refs.taskStore, request);
       return {
         request: sent,

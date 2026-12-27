@@ -9,8 +9,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulidx';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { eq, turnRuns, type Db } from '@dorkos/db';
+import { eq, sessionBirthAllocations, sessionMetadata, turnRuns, type Db } from '@dorkos/db';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
+import { refuseChatRows } from './chat-rows-refused.fixture.js';
 
 const CHAT = '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a2b';
 const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
@@ -195,6 +196,106 @@ describe('a chat on another computer, after the home restarts', () => {
     expect(after.withHeldChatMark(CHAT, {})).toEqual({ carriedMarks: { outsider: true } });
   });
 
+  it('marks a schedule’s turn, and leaves a room’s own to its posts', async () => {
+    const db = createTestDb();
+    const first = await boot(db);
+    await first.reads(first.runs(CLEAN));
+    const after = await boot(db);
+    const schedule = { origin: { kind: 'schedule' } } as Partial<TurnStartRequest>;
+    expect(after.marksOf(after.runs(schedule))).toEqual({ outsider: true });
+    const room = { origin: { kind: 'room' } } as Partial<TurnStartRequest>;
+    expect(after.marksOf(after.runs(room))).toEqual({});
+    expect(after.wakes()).toEqual({ outsider: true });
+  });
+
+  it('keeps no run’s mark its chat could not keep, and both once it is told again', async () => {
+    const db = createTestDb();
+    const first = await boot(db);
+    const run = first.runs(CLEAN);
+    const allow = refuseChatRows(db);
+    await expect(first.reads(run)).rejects.toMatchObject({ name: 'MarkNotKeptError' });
+    expect(first.marksOf(run)).toEqual({});
+    expect(() => first.sends({ ...MESSAGE, permissionCeiling: 'runtime-default' })).toThrow();
+    allow();
+    db.update(turnRuns).set({ status: 'settled' }).run();
+    await first.reads(run);
+    const after = await boot(db);
+    expect(after.marksOf(run)).toEqual({ outsider: true });
+    expect(after.wakes()).toEqual({ outsider: true });
+  });
+
+  it('never lends a limit the chat’s earlier turn on this computer had', async () => {
+    const db = createTestDb();
+    const first = await boot(db);
+    first.record.noteChatTurn(CHAT, { asks: 'never', reach: 'everything' } as never, undefined);
+    await first.reads(first.runs(CLEAN));
+    expect(first.carryOn()).toMatchObject({ permissionCeiling: 'runtime-default' });
+    const after = await boot(db);
+    expect(after.carryOn()).toMatchObject({ permissionCeiling: 'runtime-default' });
+  });
+
+  it('carries on under both the chat’s limit and the start’s own, whichever is stricter', async () => {
+    const saved = { asks: 'always', reach: 'workspace' };
+    const kept = { asks: 'never', reach: 'read' };
+    const held = { asks: 'never', reach: 'everything', outsider: true } as never;
+    const boundOf = (db: Db, id: string) => {
+      const row = db.select().from(turnRuns).where(eq(turnRuns.id, id)).get()!;
+      return (JSON.parse(row.permissionCeiling!) as { permissionCeiling: unknown })
+        .permissionCeiling;
+    };
+    const resume = {
+      origin: { kind: 'resume' },
+      permissionCeiling: saved,
+      continues: true,
+    } as unknown as Partial<TurnStartRequest>;
+
+    // The chat's latest turn ran here, held, with a limit that is known.
+    const db = createTestDb();
+    const here = await boot(db);
+    here.record.noteChatTurn(CHAT, held, { permissionCeiling: kept } as never);
+    let after = await boot(db);
+    let run = after.runs(resume);
+    expect(boundOf(db, run)).toEqual([saved, kept]);
+    expect(after.marksOf(run)).toEqual({ outsider: true });
+
+    // A turn on the other computer then read outside words, so the known limit is not enough.
+    await after.reads(run);
+    after = await boot(db);
+    run = after.runs(resume);
+    expect(boundOf(db, run)).toEqual([saved, 'runtime-default']);
+    expect(after.marksOf(run)).toEqual({ outsider: true });
+
+    // Nothing kept on the chat leaves the start's own.
+    after.runs(CLEAN);
+    await Promise.resolve();
+    after = await boot(db);
+    run = after.runs(resume);
+    expect(boundOf(db, run)).toEqual(saved);
+    expect(after.marksOf(run)).toEqual({});
+  });
+
+  it('marks a chat whose birth still waits for its first turn', async () => {
+    const db = createTestDb();
+    const first = await boot(db);
+    db.insert(sessionMetadata)
+      .values({ sessionId: CHAT, runtime: null, createdAt: new Date().toISOString() })
+      .onConflictDoNothing()
+      .run();
+    db.insert(sessionBirthAllocations)
+      .values({
+        sessionId: CHAT,
+        version: 1,
+        createdAt: new Date().toISOString(),
+        sourceKind: 'internal',
+        internalSource: { kind: 'server-mint', owner: 'todo-turn', mintedSessionId: CHAT },
+      })
+      .run();
+    first.runs({ ...MESSAGE, permissionCeiling: 'runtime-default' });
+    await first.reads(first.runs(MESSAGE));
+    const after = await boot(db);
+    expect(after.wakes()).toEqual({ outsider: true });
+  });
+
   it('keeps the marks when the clean turn never started, or its own start was held', async () => {
     const db = createTestDb();
     const first = await boot(db);
@@ -213,6 +314,20 @@ describe('a chat on another computer, after the home restarts', () => {
     await first.reads(earlier);
     const after = await boot(db);
     expect(after.wakes()).toEqual({ outsider: true });
+  });
+
+  it('never takes a room turn carried on for a clean one', async () => {
+    const db = createTestDb();
+    const first = await boot(db);
+    const cut = first.runs(CLEAN);
+    const room = { origin: { kind: 'room' }, continues: true } as Partial<TurnStartRequest>;
+    const carriedOn = first.sends(room);
+    await first.reads(cut);
+    expect(first.started(carriedOn, 'caller')).toBe(true);
+    first.ends(carriedOn);
+    const after = await boot(db);
+    expect(after.wakes()).toEqual({ outsider: true });
+    expect(after.marksOf(after.runs(room))).toEqual({ outsider: true });
   });
 
   it('counts marks that cannot be read as marked, on the run and on the chat', async () => {

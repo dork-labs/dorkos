@@ -51,6 +51,7 @@ import {
 } from '../remote-runs/remote-facts.js';
 import { isOwnedBy, remoteRunOwner } from './remote-owner.js';
 import type { RunStore } from '../run-store.js';
+import { MarkNotKeptError } from '../turn-levels/run-marks.js';
 
 /** How long a receipt is kept: 7 days after its run settles, or after it was made. */
 export const WIRE_RECEIPT_KEEP_MS = 7 * 24 * 60 * 60 * 1_000;
@@ -236,7 +237,7 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
    * write began is rolled back, and only its receipt stays. A writer whose port
    * is not registered is the home's own fault: it fails the whole call, the
    * receipt included, and the computer sends the report again. So does a turn
-   * that came before the end of the one it follows.
+   * that came before the end of the one it follows, and a mark that was not kept.
    */
   function attempt(report_: WireReport, caller: WireCaller): true | string {
     try {
@@ -247,7 +248,11 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
       });
     } catch (error) {
       if (error instanceof Refused) return error.why;
-      if (error instanceof RecordWriterNotReadyError || error instanceof SendAgainLaterError)
+      if (
+        error instanceof RecordWriterNotReadyError ||
+        error instanceof SendAgainLaterError ||
+        error instanceof MarkNotKeptError
+      )
         throw error;
       return 'a write the store refused';
     }

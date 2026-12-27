@@ -20,6 +20,11 @@ import { mintComputerRecordFrom } from '../../records/from.js';
 import { remoteRunOwner } from '../remote-owner.js';
 import { createRunBackgroundWork } from '../../run-background-work.js';
 import { RunStore, type TurnRun } from '../../run-store.js';
+import {
+  installRunMarkKeeper,
+  MarkNotKeptError,
+  runCarriesOutsiderMark,
+} from '../../turn-levels/run-marks.js';
 import { createTurnUsageStore } from '../../turn-usage/turn-usage-store.js';
 import { remoteFactsOver } from '../../remote-runs/__tests__/remote-fact-fakes.js';
 import {
@@ -147,6 +152,31 @@ describe('a report sent twice is written once', () => {
     receiver.receive(ended, { hostId: HOST });
     expect(once.status).toBe('ended');
     expect(store.get(run.id)).toEqual(once);
+  });
+});
+
+describe('a mark whose chat cannot keep it', () => {
+  afterEach(() => installRunMarkKeeper(null));
+
+  it('is not answered as taken, on a live run or an ended one, and is written when sent again', () => {
+    for (const status of ['running', 'ended'] as const) {
+      const run = runOf(chat(), status);
+      const actor = { kind: 'agent', agentId: AGENT };
+      const raised = { mark: 'outsider' };
+      const report = put({ kind: 'mark_raised', actor, at: NOW, runId: run.id, raised });
+      const before = receipts().length;
+      installRunMarkKeeper(() => {
+        throw new MarkNotKeptError();
+      });
+      expect(() => receiver.receive(report, { hostId: HOST })).toThrow(MarkNotKeptError);
+      expect(receipts()).toHaveLength(before);
+      expect(runCarriesOutsiderMark(store, run.id)).toBe(false);
+      installRunMarkKeeper(null);
+      setRecordPorts({ outsider: () => {}, lateMark: () => {} });
+      receiver.receive(report, { hostId: HOST });
+      expect(receipts()).toHaveLength(before + 1);
+      expect(runCarriesOutsiderMark(store, run.id)).toBe(true);
+    }
   });
 });
 

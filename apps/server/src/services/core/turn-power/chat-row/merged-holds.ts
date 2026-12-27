@@ -152,3 +152,19 @@ export function mergedSpinOffStart(
 
 /** How an agent's launch started, as `session_metadata.spin_off_start` records it. */
 type SpinOffStart = 'clean' | 'carried' | 'cleared' | 'legacy';
+
+/** How many chats a write cache remembers; the oldest go first. */
+export const WRITTEN_MAX = 10_000;
+
+/**
+ * Keep one chat's value, the oldest dropped first.
+ *
+ * @param map - The cache.
+ * @param key - The chat.
+ * @param value - Its value.
+ */
+export function remember<V>(map: Map<string, V>, key: string, value: V): void {
+  map.delete(key);
+  map.set(key, value);
+  if (map.size > WRITTEN_MAX) map.delete(map.keys().next().value as string);
+}

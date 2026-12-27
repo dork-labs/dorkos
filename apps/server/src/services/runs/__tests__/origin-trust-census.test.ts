@@ -129,7 +129,8 @@ const BASELINE: Record<string, number> = {
   'server/services/tasks/agent-mode/agent-mode-run-origin.ts': 1,
   'server/startup/agent-tool-reach/background-calls.ts': 1,
   'server/startup/computers/agent-run-starts.ts': 2,
-  'server/startup/computers/remote-clean-turn.ts': 2,
+  'server/startup/computers/remote-chat-marks.ts': 1, // a room's new turn takes its marks from its posts
+  'server/startup/computers/remote-clean-start.ts': 2, // moved from remote-clean-turn.ts
   'shared/turn-chat-box.ts': 2,
   'shared/turn-command-intent.ts': 7, // wordsWaitInComposer, moved from turn-port.ts
   'shared/turn-origin-marks.ts': 15,

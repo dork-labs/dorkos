@@ -12,17 +12,14 @@
  *
  * @module startup/computers/remote-clean-turn
  */
-import { isChatClientId } from '@dorkos/shared/chat-client-id';
-import { isExtensionClientId } from '@dorkos/shared/extension-id';
-import { RELAY_CLIENT_PREFIX } from '@dorkos/shared/session-relay';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import { endReadMark } from '../../services/core/turn-power/live-outsider-turns.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import { runMarksOf } from '../../services/runs/remote-runs/run-bounds.js';
 import type { TurnRun } from '../../services/runs/run-store.js';
 import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
-import { TURN_PORT_CLIENT_PREFIX } from '../../services/session/turn-port/client-id.js';
 import { endChatMarks } from './remote-chat-marks.js';
+import { isCleanStart } from './remote-clean-start.js';
 
 /** How many sent starts are remembered, oldest dropped first: one dropped ends no mark. */
 const MEMORY = 10_000;
@@ -31,32 +28,9 @@ const MEMORY = 10_000;
 const cleanStarts = new Set<string>();
 
 /**
- * Whether a start is a person's own message typed in the chat, or a room's
- * turn, with nothing held or marked in it.
- *
- * @param request - The start.
- */
-export function isCleanStart(request: TurnStartRequest): boolean {
-  if (request.continuationHold || request.unattended || request.carriedMarks) return false;
-  if (request.attempt > 1 || request.protectedWords || request.handoffCarry) return false;
-  if (request.permissionCeiling !== undefined) return false;
-  if (request.origin.kind === 'room') return !request.origin.externalAuthor;
-  const window = request.chatBox?.window;
-  return (
-    request.origin.kind === 'interactive' &&
-    request.launcher?.kind === 'person' &&
-    window !== undefined &&
-    !isChatClientId(window) &&
-    !isExtensionClientId(window) &&
-    !window.startsWith(RELAY_CLIENT_PREFIX) &&
-    !window.startsWith(TURN_PORT_CLIENT_PREFIX)
-  );
-}
-
-/**
  * Note a start on its way to another computer. The last send of a run decides.
  *
- * @param request - The start, as the home sends it.
+ * @param request - The start, as the home was asked for it.
  */
 export function noteRemoteStart(request: TurnStartRequest): void {
   cleanStarts.delete(request.runId);
@@ -77,5 +51,5 @@ export function remoteTurnStarted(run: Pick<TurnRun, 'id' | 'sessionId'>): void 
   const marks = store && runMarksOf(store.frozen, run.id);
   if (!marks || marks.outsider || marks.teammate) return;
   endReadMark(primaryOf(run.sessionId));
-  endChatMarks(run.id);
+  endChatMarks(run.id, run.sessionId);
 }
