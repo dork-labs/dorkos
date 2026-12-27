@@ -5,6 +5,7 @@ covers:
   - 'refactor(relay): claiming a waiting chat keeps its own route'
   - 'fix(api): a mailbox removal that fails answers and logs in plain, fixed words'
   - 'fix(api): testing a chat route counts as a read for a key, and says it only checks'
+  - 'refactor(server): leave out a front-door subject nothing on this branch uses'
 ---
 
 ### Changed
