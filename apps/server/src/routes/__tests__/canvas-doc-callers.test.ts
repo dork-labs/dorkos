@@ -174,6 +174,8 @@ const OWNER_ANSWERS = {
   fileSaves: { status: 200 },
   recover: { ...REFUSED, reason: null },
 };
+/** The key table's refusal: no key may make either write, whatever its level. */
+const NOT_FOR_KEYS = { status: 403, code: 'person_only' };
 const NEEDS_SESSION = { status: 401, code: 'person_session_required' };
 /** The gate's refusal of an agent whose access was turned off, before either write runs. */
 const BLOCKED = { status: 403, code: 'forbidden' };
@@ -444,18 +446,18 @@ describe('canvas document callers, once an owner exists', () => {
   it("reads with the owner's key, as its account, and never writes with it", async () => {
     expect(await routes({ loginOn: true, bearer: ownerKey })).toEqual({
       channel: { status: 200 },
-      events: NEEDS_SESSION,
+      events: NOT_FOR_KEYS,
       fileSaves: { status: 200 },
-      recover: NEEDS_SESSION,
+      recover: NOT_FOR_KEYS,
     });
   });
 
   it("never makes another account's key the owner", async () => {
     expect(await routes({ loginOn: true, bearer: otherKey })).toEqual({
       channel: REFUSED,
-      events: NEEDS_SESSION,
+      events: NOT_FOR_KEYS,
       fileSaves: SAVES_REFUSED,
-      recover: NEEDS_SESSION,
+      recover: NOT_FOR_KEYS,
     });
   });
 
