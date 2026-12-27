@@ -75,7 +75,7 @@ import {
   savedKeyRefusal,
 } from './program-refusals.js';
 import type { SavedKeyRef } from './saved-key.js';
-import { closeForProgram } from './live-program-connections.js';
+import { closeForProgram, closeTerminalsAbove } from './live-program-connections.js';
 
 declare module '../../capabilities/capability-definition.js' {
   interface CapabilityDeps {
@@ -453,6 +453,7 @@ export const updateProgramCapability = defineCapability({
     }
     const updated = getProgram(programs.db, owner, stored.programId);
     if (!updated) throw programNotFound();
+    closeTerminalsAbove(updated.programId, updated.level);
     programs.audit({
       action: 'program.updated',
       operation: 'modify',

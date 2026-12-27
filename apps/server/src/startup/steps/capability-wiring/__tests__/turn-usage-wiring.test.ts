@@ -18,6 +18,8 @@ import {
   realComputerReads,
 } from '../../../../services/runs/__tests__/computer-reads.fixture.js';
 import { wireTurnUsage } from '../turn-usage-wiring.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../../services/rooms/reseat/required-launch-store.js';
 
 const EPOCH = '01BOOTEPOCH000000000000000';
 const CHAT = 'chat-demo-wired-stop';

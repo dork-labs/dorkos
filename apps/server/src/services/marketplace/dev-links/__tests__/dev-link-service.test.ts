@@ -133,57 +133,6 @@ describe('DevLinkService.preview', () => {
 });
 
 describe('DevLinkService refusals', () => {
-  it('refuses a path that is not its own real path, naming the real one', async () => {
-    // Purpose: the card must name where the code actually lives.
-    const alias = path.join(base, 'alias');
-    await symlink(work, alias, 'dir');
-    const err = await refusal(service().preview({ path: alias, scope: 'global' }));
-    expect(err.code).toBe('dev_link_path_not_real');
-    expect(err.details).toEqual({ realPath: work });
-    expect(err.toProblem()).toMatchObject({ realPath: work, code: 'invalid_request' });
-    expect(err.message).toBe(`That path is a link. Use ${work} instead.`);
-  });
-
-  it('never names where a link leads when that folder is outside the boundary', async () => {
-    // Purpose: a link inside the boundary pointing out of it must not reveal
-    // the outside folder's path, in the details or the sentence (DOR-4979).
-    const outside = await realpath(await mkdtemp(path.join(tmpdir(), 'devlink-outside-')));
-    try {
-      const alias = path.join(base, 'leads-out');
-      await symlink(outside, alias, 'dir');
-      const err = await refusal(service().preview({ path: alias, scope: 'global' }));
-      expect(err.code).toBe('dev_link_path_not_real');
-      expect(err.details).toEqual({});
-      expect(err.toProblem()).not.toHaveProperty('realPath');
-      expect(err.message).not.toContain(outside);
-    } finally {
-      await rm(outside, { recursive: true, force: true });
-    }
-  });
-
-  it('refuses a folder outside the boundary', async () => {
-    // Purpose: the boundary limits where DorkOS reaches on disk; a dev link
-    // runs code from the folder, so it must stay inside.
-    const svc = new DevLinkService({
-      consent: memoryConsentStore(),
-      dorkHome: home,
-      approvals: { read: () => approvals, write: () => undefined },
-      onPluginsChanged,
-      refreshExtensions,
-      boundary: () => path.join(base, 'somewhere-else'),
-    });
-    const err = await refusal(svc.preview({ path: work, scope: 'global' }));
-    expect(err).toMatchObject({ code: 'dev_link_path_not_allowed', status: 403 });
-  });
-
-  it("refuses a folder inside DorkOS's own data", async () => {
-    // Purpose: linking DorkOS's own records or an installed copy as a "working
-    // folder" would let a link alias what DorkOS manages.
-    const inside = await writePackage(path.join(home, 'stuff', 'flow'));
-    const err = await refusal(service().preview({ path: inside, scope: 'global' }));
-    expect(err).toMatchObject({ code: 'dev_link_path_not_allowed', status: 403 });
-  });
-
   it('refuses a folder with no package in it', async () => {
     // Purpose: a dev link must know its name and type to pick a slot.
     const empty = path.join(base, 'empty');

@@ -7,6 +7,8 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { RuntimeRegistry } from '../../../core/runtime-registry.js';
 import { activeTurnStarterOf, recordTurnStarters } from '../active-turn-starter.js';
 import { registerWithTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 it.each(['claude-code', 'codex', 'opencode', 'doe', 'sample-future-runtime'])(
   'the registration seam tracks %s sends',

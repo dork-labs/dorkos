@@ -68,6 +68,11 @@ export function setPluginRestartActivity(next: PluginRestartActivityPort | undef
   activityPort = next;
 }
 
+/** Whether the line for an OpenCode restart has a writer. */
+export function pluginRestartActivityReady(): boolean {
+  return activityPort !== undefined;
+}
+
 /**
  * The computer's half of this slot (spec `space-computer-contract` §5.7): each restart's line
  * as a record on its chat's live run, for its home to write (`project-config-report.ts`).

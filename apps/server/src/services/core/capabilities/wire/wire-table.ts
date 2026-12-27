@@ -229,6 +229,8 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'cloud.keep_community',
   'cloud.restore_community',
   'cloud.cancel_move',
+  'marketplace.create_dev_link_preview',
+  'marketplace.create_update_check',
 ]);
 
 /** What the home does with one call from an agent computer. */

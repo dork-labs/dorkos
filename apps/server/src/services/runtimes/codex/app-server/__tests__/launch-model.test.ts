@@ -23,6 +23,8 @@ import {
 } from '../../../../session/session-state-projector.js';
 import { feedProjector } from '../../../../session/session-event-normalizer.js';
 import { readLogBackedHistory } from '../../../../session/log-backed-history.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../../rooms/reseat/required-launch-store.js';
 
 const harnesses: ReturnType<typeof makeAppServerHarness>[] = [];
 function setup(options?: Parameters<typeof makeAppServerHarness>[0]) {

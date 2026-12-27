@@ -63,6 +63,8 @@ import {
 } from '../../chat-message-wiring.js';
 import { installChatTurns } from '../../__tests__/chat-turns.fixture.js';
 import { useRealComputerReads } from '../../../../runs/__tests__/computer-reads.fixture.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../../rooms/reseat/required-launch-store.js';
 
 useRealComputerReads();
 

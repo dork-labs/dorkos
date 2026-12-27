@@ -19,6 +19,8 @@ import { runPreparedSettingsMutation } from '../../../../core/runtime-seam/prepa
 import type { SessionBirthWriteContext } from '../../../../core/runtime-seam/session-birth-write.js';
 import { createComputerRuntime } from '../index.js';
 import { ComputerSessionMap } from '../session-map.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../../rooms/reseat/required-launch-store.js';
 const cleanups: (() => void)[] = [];
 afterEach(() => {
   for (const close of cleanups.splice(0).reverse()) close();

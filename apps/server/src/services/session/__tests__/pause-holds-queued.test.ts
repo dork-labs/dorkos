@@ -43,13 +43,14 @@ import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { MessageQueueStore, setMessageQueueStore } from '../message-queue-store.js';
 import { disposeProjector, getOrCreateProjector } from '../session-state-projector.js';
 import { registerWithTestRunIds } from '../../../__tests__/setup/turn-rules-wiring.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 /** A made-up agent B, the one being paused. */
 const BETA = { id: '01BETAAGENTULID00000000000', home: '/demo/agents/beta' } as const;
 const PERSON: AuditActor = { accountId: 'install:demo', kind: 'person', name: 'Owner' };
 
-let db: Db;
-let queue: MessageQueueStore;
+let db: Db, queue: MessageQueueStore;
 let inner: FakeAgentRuntime;
 let pauses: AgentPauseService;
 let sessionId: string;

@@ -23,6 +23,8 @@ import {
   continueOnRuntime,
   installRuntimeMove,
 } from '../continue-on-runtime.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 let source: string;
 

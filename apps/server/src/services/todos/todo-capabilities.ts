@@ -391,7 +391,7 @@ export const todosDomain: CapabilityDomain = {
     }),
     defineCapability({
       id: 'todos.update',
-      title: 'Update a to-do',
+      title: 'Change a to-do',
       description:
         'Change a to-do. `state: "kept"` when it is done (put the outcome in `note`), `"dropped"` ' +
         'to decline it (say why in `note`). The first due date is kept: a move after the date has ' +
