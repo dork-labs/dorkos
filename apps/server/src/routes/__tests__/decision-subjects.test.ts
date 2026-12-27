@@ -16,7 +16,6 @@ import {
 
 import { assertNarrowDeclarations } from '../../services/core/capabilities/declarations/narrow-declarations.js';
 import { personBarPassed } from '../../services/core/capabilities/context/owner-authority.js';
-import { createRuntimesRoutes } from '../runtimes.js';
 import {
   barParityHarness,
   barredCapability,
@@ -25,10 +24,12 @@ import {
   type HandRoute,
 } from './bar-parity-harness.js';
 import { retiredMarketplaceBars } from './retired-marketplace-bars.js';
+import { retiredRuntimeBars } from './retired-runtime-bars.js';
 import { instructionsViewRoutes } from './settings-door-routes.js';
 
+// These routes are capabilities now, so their own checks are written out for this test.
 const AT_MARKETPLACE = { at: '/api/marketplace', routes: retiredMarketplaceBars } as const;
-const AT_RUNTIMES = { at: '/api/runtimes', routes: createRuntimesRoutes } as const;
+const AT_RUNTIMES = { at: '/api/runtimes', routes: retiredRuntimeBars } as const;
 
 /** Each subject's own route, and what it answers an agent and an API key with login on. */
 const SUBJECTS: Record<DecisionSubject, HandRoute & { agent: string; key: string }> = {

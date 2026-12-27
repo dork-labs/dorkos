@@ -157,6 +157,8 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['runtimes.set_max_agent_chats', 'settings'],
   ['config.update', 'settings'],
   ['mcp.poll_signin', 'sign-ins'],
+  // Try again on the page a sign-in ends on: only a browser at the home's computer may use it.
+  ['sign-in-landings.retry', 'sign-ins'],
   ['marketplace.create_package', 'packages'],
   ['marketplace.clear_cache', 'packages'],
   ['marketplace.prune_cache', 'packages'],

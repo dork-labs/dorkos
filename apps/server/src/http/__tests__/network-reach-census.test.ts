@@ -172,6 +172,13 @@ const PERSON_AT_THIS_COMPUTER_ROWS: ReadonlySet<string> = new Set([
   'DELETE /api/config/backups/:name',
 ]);
 
+/**
+ * The only refused row whose capability may declare the `place` bar, by row key: Try again on the
+ * page a sign-in ends on, whose group middleware refused every caller not at this computer
+ * `operator_only` before anything else, as the bar does (DOR-4978).
+ */
+const PLACE_ROWS: ReadonlySet<string> = new Set(['POST /api/sign-in-landings/:id/retries']);
+
 /** A route with every parameter filled in, as a request would name it. */
 function samplePath(route: string): string {
   return route.replace(/:[A-Za-z]+(?:\{[^}]*\})?/g, 'x');
@@ -320,6 +327,9 @@ describe('a moved route keeps its network reach', () => {
       const backup =
         PERSON_AT_THIS_COMPUTER_ROWS.has(entry) &&
         row.reason.startsWith('Backups: the handler’s own person bar refuses');
+      const place =
+        PLACE_ROWS.has(entry) &&
+        row.reason.startsWith('This computer only: the group middleware refuses');
       const bar = capability.surfaces.http?.callerBar;
       // The permission writes' bar runs after the network line, so every network caller of a
       // refused row it names still hears `not_from_network` first (`capability-dispatch.ts`).
@@ -328,6 +338,7 @@ describe('a moved route keeps its network reach', () => {
         (exempt && bar === 'this-computer') ||
         (browser && bar === 'local-browser') ||
         (backup && bar === 'person-at-this-computer') ||
+        (place && bar === 'place') ||
         afterNetwork;
       expect(allowed ? undefined : bar, 'caller bar').toBeUndefined();
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
@@ -344,7 +355,12 @@ describe('a moved route keeps its network reach', () => {
 
   it('pins the rows allowed a bar of their own to refused rows of the signed baseline', () => {
     const byKey = new Map(rows);
-    const pinned = [...THIS_COMPUTER_ROWS, ...LOCAL_BROWSER_ROWS, ...PERSON_AT_THIS_COMPUTER_ROWS];
+    const pinned = [
+      ...THIS_COMPUTER_ROWS,
+      ...LOCAL_BROWSER_ROWS,
+      ...PERSON_AT_THIS_COMPUTER_ROWS,
+      ...PLACE_ROWS,
+    ];
     for (const key of pinned) expect(byKey.get(key)?.reach, key).toBe('refused');
   });
 

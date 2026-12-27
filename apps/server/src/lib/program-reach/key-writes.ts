@@ -146,6 +146,7 @@ const BY_LEVEL = [
   'runtimes.set_max_agent_chats',
   'session.compact',
   'shapes.fork',
+  'sign-in-landings.retry',
   'tasks.create_task',
   'tasks.delete_task',
   'tasks.update_task',

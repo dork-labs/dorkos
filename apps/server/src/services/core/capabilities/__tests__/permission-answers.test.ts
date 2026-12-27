@@ -237,6 +237,7 @@ const NO_ROW: Record<string, string[]> = {
     'permissions.request_access',
     'runtime-control.prepare',
     'runtime-control.release',
+    'sign-in-landings.retry',
   ],
   'connected apps have grants of their own': [
     'connectors.execute_destructive',
@@ -268,6 +269,10 @@ const NO_ROW: Record<string, string[]> = {
   'a look at this computer that changes nothing': [
     'accounts_probe',
     'marketplace.create_dev_link_preview',
+    'runtimes.find_ollama',
+    'runtimes.list_doe_credits_models',
+    'runtimes.list_ollama_models',
+    'sign-in-landings.get',
     'workbench.check_frame_scripts',
     'workbench.check_port',
     'workspaces.read_ports',

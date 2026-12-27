@@ -195,6 +195,17 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'runtimes.set_account_no_auto_move': 'person',
   'runtimes.set_account_agents_may_pick': 'person',
   'runtimes.keep_credits_out_of_project': 'person',
+  // What the runtime setup screens and the sign-in page do, each behind its hand route's own bar
+  // (DOR-4978): only where the caller is, or the owner's or a person's.
+  'runtimes.list_doe_credits_models': 'place',
+  'runtimes.find_ollama': 'place',
+  'runtimes.list_ollama_models': 'place',
+  'sign-in-landings.get': 'place',
+  'sign-in-landings.retry': 'place',
+  'runtimes.start_login': 'front-door',
+  'runtimes.set_doe_inference': 'front-door',
+  'runtimes.check_account_usage': 'decision-authority',
+  'runtimes.dismiss_found_folder': 'decision-authority',
   'relay.confirm_connection_settings': 'account-owner',
   'relay.unconfirm_connection_settings': 'account-owner',
 };

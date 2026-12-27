@@ -345,6 +345,16 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       covers(1, 'Its `local-browser` bar runs the same check, `refuseLocalBrowserCaller`, first.'),
     ])
   ),
+  // The page a sign-in ends on (DOR-4978): both doors declare the `place` bar.
+  ...Object.fromEntries(
+    ['GET /api/sign-in-landings/:id', 'POST /api/sign-in-landings/:id/retries'].map((door) => [
+      `${door} skips ALL /api/sign-in-landings/*`,
+      covers(
+        1,
+        'Its `place` bar runs the same check, `isAtThisComputer`, in the same words, first.'
+      ),
+    ])
+  ),
   // A canvas document's reads (DOR-5595): the document group's catch-all answers only a path no
   // route serves, and its body limit is the chain's own rule, which runs before the mount.
   ...Object.fromEntries(

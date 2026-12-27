@@ -89,11 +89,7 @@ const EXCEPTIONS: Record<string, string> = {
   'runtimes POST /opencode/ollama/pull': 'Downloads a local model at this computer only.',
   'runtimes POST /opencode/ollama/provision': 'Points OpenCode at a local model on this computer.',
   'runtimes POST /opencode/provider/credential/checks': 'Tries a key; saves nothing.',
-  'runtimes POST /claude-code/accounts/:id/usage-checks': 'Reads usage; saves nothing.',
-  'runtimes POST /claude-code/accounts/found/dismiss': 'Hides a found account from the list.',
   'runtimes POST /:type/credential/checks': 'Tries a key; saves nothing.',
-  'runtimes POST /:type/login':
-    'Starts a runtime’s own sign-in, which the person finishes in its window.',
   'community-connections POST /navigation/move': 'Moves a space in the sidebar.',
   'community-connections PUT /navigation/installation': 'Chooses where a space shows.',
   'community-connections PUT /navigation/destination': 'Chooses where a space opens.',

@@ -222,6 +222,7 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'errors.report',
   'workbench.check_port',
   'workspaces.read_ports',
+  'sign-in-landings.retry',
   'cloud.start_community',
   'cloud.take_community_claim_link',
   'cloud.keep_community',

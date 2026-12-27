@@ -160,7 +160,6 @@ import {
   TrustedSourcesChangeResponseSchema,
 } from '@dorkos/shared/permissions';
 import { z } from 'zod';
-import { AccountUsageSchema, DismissFoundFolderRequestSchema } from '@dorkos/shared/account-usage';
 import { PackageTypeSchema } from '@dorkos/marketplace';
 import {
   ConflictReportSchema,
@@ -901,65 +900,8 @@ registry.registerPath({
 // `POST /api/sessions/{sessionId}/mcp-app/resource` is `sessions.read_app_resource`, described by
 // the mount (DOR-4978).
 
-// --- Account usage ---
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/runtimes/claude-code/accounts/{id}/usage-checks',
-  operationId: 'runtimes.check_account_usage',
-  tags: ['Runtimes'],
-  summary: "Check a Claude account's usage without running a turn",
-  description:
-    "Starts Claude Code in the account's own folder on a prompt that never sends a message, " +
-    'asks it for the account usage, and closes it: no turn runs, nothing is billed, and no ' +
-    'transcript is kept. On demand only, one probe per account at a time and at most one a ' +
-    'minute. `probe` says how it went: `ok` recorded new readings; `unavailable` (the account ' +
-    'has no plan limits), `failed` (with a `reason`) and `throttled` recorded nothing.',
-  request: {
-    params: z.object({
-      id: z
-        .string()
-        .openapi({ description: "A registry id, or `default` for this computer's own sign-in." }),
-    }),
-  },
-  responses: {
-    200: {
-      description: "The account's usage after the probe, and how the probe went",
-      content: {
-        'application/json': {
-          schema: z.object({
-            account: AccountUsageSchema,
-            probe: z.enum(['ok', 'unavailable', 'failed', 'throttled']),
-            reason: z.string().optional(),
-          }),
-        },
-      },
-    },
-    404: problemResponse('`not_found`: no Claude Code account has that id'),
-    503: problemResponse('`temporarily_unavailable`: the usage store is not running yet'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/runtimes/claude-code/accounts/found/dismiss',
-  tags: ['Runtimes'],
-  summary: 'Stop offering one found Claude account folder',
-  description:
-    'Adds the folder, in comparable form, to `runtimes.claudeCode.dismissedFolders` in one ' +
-    'read-modify-write, so it stays hidden across restarts. A folder that is already registered ' +
-    'or dismissed answers 204 as well.',
-  request: {
-    body: { content: { 'application/json': { schema: DismissFoundFolderRequestSchema } } },
-  },
-  responses: {
-    204: { description: 'The folder is hidden' },
-    400: problemResponse('`invalid_request`: no path, or a folder the found list does not offer'),
-    403: problemResponse(
-      '`person_only`: an agent, or (with login on) a caller that is not signed in'
-    ),
-  },
-});
+// An account's usage check and hiding a found folder are `runtimes.check_account_usage` and
+// `runtimes.dismiss_found_folder`, described by the mount (DOR-4978).
 
 // --- Workbench (embedded browser; DOR-216, DOR-1260; ADR 260708-185519) ---
 
