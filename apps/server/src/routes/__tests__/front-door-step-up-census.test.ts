@@ -83,9 +83,6 @@ const EXCEPTIONS: Record<string, string> = {
   'marketplace/package-actions POST /packages/:name/previews':
     'Shows what an install would do; installs nothing.',
   'marketplace/package-actions POST /packages/:name/uninstall': 'Removes a package.',
-  'marketplace/package-actions POST /packages/:name/update-checks':
-    'Checks for a newer version; applying one is held in updates.ts.',
-  'marketplace/dev-links POST /dev-links/previews': 'Shows what a link would run; links nothing.',
   'marketplace/dev-links DELETE /dev-links/:name': 'Removes a linked folder.',
   'marketplace/sources DELETE /sources': 'Removes a package source.',
   'runtimes POST /opencode/provision':

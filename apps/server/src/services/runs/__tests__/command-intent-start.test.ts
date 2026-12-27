@@ -20,6 +20,8 @@ import { createComputerTurnPort } from '../../session/turn-port/computer-turn-po
 import { getRunRecord, installRunRecord, uninstallRunRecord, type RunRecord } from '../index.js';
 import { RUN_LEASE_MS } from '../run-store.js';
 import { EFFECT_LEASE_MS } from '../effects/worker.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 const FOLDER = '/demo/agents/summary';
 const INSTRUCTIONS = 'keep the API decisions, drop the chatter';

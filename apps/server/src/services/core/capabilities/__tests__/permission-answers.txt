@@ -296,7 +296,7 @@ keep-awake: status
 lan-access: status
 link: resolve
 local_browser: act, ask_person, observe, screenshot, state
-marketplace: browse, cache_status, check_files, check_updates, clear_cache, create_source_refresh, get, list_held_back, list_installations, list_installed, list_marketplaces, list_sources, list_update_notices, prune_cache, read_installed, read_package, recommend, review_held_back, search
+marketplace: browse, cache_status, check_files, check_updates, clear_cache, create_dev_link_preview, create_source_refresh, create_update_check, get, list_held_back, list_installations, list_installed, list_marketplaces, list_sources, list_update_notices, prune_cache, read_installed, read_package, recommend, review_held_back, search
 mcp: browser_preset, config, list, poll_signin
 memory: read, write
 mesh: agent_health, get_agent, list_agent_paths, list_agents, list_reachable_agents, status, topology

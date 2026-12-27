@@ -10,6 +10,8 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { knownSessionCwd } from '../resolve-read-cwd.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const RUNTIME = 'known-cwd-fake';
 let db: Db;

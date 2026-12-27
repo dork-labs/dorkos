@@ -180,7 +180,7 @@
     "apps/server/src/services/marketplace/__tests__/integration.test.ts": 576,
     "apps/server/src/services/marketplace/__tests__/transaction.test.ts": 622,
     "apps/server/src/services/marketplace/consent/__tests__/global-plugin-consent.test.ts": 579,
-    "apps/server/src/services/marketplace/dev-links/__tests__/dev-link-service.test.ts": 800,
+    "apps/server/src/services/marketplace/dev-links/__tests__/dev-link-service.test.ts": 760,
     "apps/server/src/services/marketplace/dev-links/__tests__/dev-link-watcher.test.ts": 632,
     "apps/server/src/services/marketplace/flows/__tests__/update.test.ts": 847,
     "apps/server/src/services/marketplace/flows/uninstall/__tests__/uninstall-in-place.test.ts": 564,

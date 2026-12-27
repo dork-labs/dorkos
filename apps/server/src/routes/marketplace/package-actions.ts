@@ -1,5 +1,5 @@
 /**
- * Marketplace routes: `/packages/:name/{preview,install,keep-files,uninstall,update-checks}`: act on one package. Checking its files is `marketplace.check_files` on the capability mount.
+ * Marketplace routes: `/packages/:name/{preview,install,keep-files,uninstall}`: act on one package. Checking its files (`marketplace.check_files`) and checking it for an update (`marketplace.create_update_check`) are on the capability mount.
  *
  * @module routes/marketplace/package-actions
  */
@@ -14,14 +14,8 @@ import type { ApprovedPackage } from '../../services/marketplace/consent/global-
 import type { OwnerConfirmedInstallContent } from '../../services/marketplace/installer/metadata.js';
 import { packageContentHash } from '../../services/marketplace/lib/content-hash.js';
 import { PackageNotInstalledError } from '../../services/marketplace/flows/uninstall/support.js';
-import {
-  installationUpdateName,
-  PackageNotInstalledForUpdateError,
-  pickInstallation,
-} from '../../services/marketplace/flows/update-selection.js';
 import { assertPackageName } from '../../services/marketplace/lib/package-paths.js';
 import { locateInstallRoot } from '../../services/marketplace/lib/locate-install.js';
-import { scanInstallationRecords } from '../../services/marketplace/installed-scanner.js';
 import { trustedCaller } from '../../services/core/capabilities/index.js';
 import { resolveDecisionAuthority } from '../../services/core/approvals/index.js';
 import { readCallerAuthority } from '../../lib/caller-authority.js';
@@ -46,18 +40,6 @@ const UninstallRequestBodySchema = z.object({
   purge: z.boolean().optional(),
   projectPath: z.string().optional(),
 });
-
-/**
- * Body schema for `POST /api/marketplace/packages/:name/update-checks`: an advisory
- * check, nothing else. Strict, so the retired `apply` is refused with a 400
- * rather than silently read as a check: an update is applied only through
- * `POST /updates`, which shows what it runs first (DOR-2306).
- */
-const UpdateRequestBodySchema = z
-  .object({
-    projectPath: z.string().optional(),
-  })
-  .strict();
 
 /**
  * Body schema for `POST /api/marketplace/packages/:name/keep-files` (DOR-2341):
@@ -89,7 +71,7 @@ function keepFilesFailed(c: MarketplaceContext, name: string, err: unknown): Res
 }
 
 /**
- * Register the `/packages/:name/{preview,install,keep-files,uninstall,update-checks}` routes on
+ * Register the `/packages/:name/{preview,install,keep-files,uninstall}` routes on
  * the marketplace router.
  *
  * @param app - The marketplace routes.
@@ -101,16 +83,7 @@ export function mountPackageActionRoutes(
   deps: MarketplaceRouteDeps,
   ctx: MarketplaceRouteContext
 ): void {
-  const {
-    installer,
-    uninstallFlow,
-    updateFlow,
-    dorkHome,
-    onPluginsChanged,
-    listAgentScopes,
-    consent,
-    heldBackCards,
-  } = deps;
+  const { installer, uninstallFlow, dorkHome, onPluginsChanged, consent, heldBackCards } = deps;
   const { authorize, gateResponse, confineProjectPath, askAboutAgentInstall } = ctx;
 
   // POST /packages/:name/previews -- build a PermissionPreview without installing
@@ -391,41 +364,6 @@ export function mountPackageActionRoutes(
       return c.json(result);
     } catch (err) {
       logger.error(`[Marketplace] Failed to uninstall package ${name}`, err);
-      return errorResponse(c, err);
-    }
-  });
-
-  // POST /packages/:name/update-checks -- advisory update check of one package.
-  //
-  // Advisory only. Applying an update goes through `POST /updates`, whose body
-  // carries what the person was shown each new version runs (DOR-2306); this
-  // body schema is strict, so a retired `apply: true` is a 400, never a check
-  // that a caller mistakes for an update.
-  app.post('/packages/:name/update-checks', async (c) => {
-    const name = c.req.param('name');
-    const parsed = UpdateRequestBodySchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) return validationFailed(c, parsed.error);
-
-    try {
-      const confined = await confineProjectPath(c, parsed.data.projectPath);
-      if (confined.refused) return confined.refused;
-      // The flow checks one installation in this request's scope, so it cannot
-      // tell "installed in another scope" (a scoped `unknown` result) from
-      // "installed nowhere". The route can see every scope, so it answers the
-      // second as a 404. Without a project, the scope is the global slice of the
-      // every-scope scan, so nothing is walked twice.
-      const everywhere = await scanInstallationRecords(dorkHome, {
-        agents: listAgentScopes?.() ?? [],
-      });
-      const inScope = confined.projectPath
-        ? await scanInstallationRecords(dorkHome, { projectPath: confined.projectPath })
-        : everywhere.filter((r) => r.package.scope === 'global');
-      if (![...everywhere, ...inScope].some((r) => installationUpdateName(r) === name)) {
-        throw new PackageNotInstalledForUpdateError(name);
-      }
-      return c.json(await updateFlow.run({ name, installation: pickInstallation(inScope, name) }));
-    } catch (err) {
-      logger.error(`[Marketplace] Failed to check package ${name} for updates`, err);
       return errorResponse(c, err);
     }
   });

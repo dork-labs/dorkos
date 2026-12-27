@@ -77,9 +77,10 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 253 -> 231: 22 routes for computers, mini apps, room files, chats, app keys, the marketplace and
 // settings moved onto the mount (DOR-4978).
 // 231 -> 215: the Agent browser's page and handoff controls, its refused new profile and its two removals moved onto the mount, behind the local-browser bar (DOR-4978).
-// 215 -> 207: unlinking the DorkOS account, the instructions views, the approvals waiting, the sign-in
+// 215 -> 213: previewing a dev link and checking one package for an update moved onto the mount (DOR-4978).
+// 213 -> 205: unlinking the DorkOS account, the instructions views, the approvals waiting, the sign-in
 // checks, turning on the own tunnel, and a project's two agent-file writes (DOR-4978).
-const PENDING_CEILING = 207;
+const PENDING_CEILING = 205;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

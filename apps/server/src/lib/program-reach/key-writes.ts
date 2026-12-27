@@ -75,6 +75,7 @@ const BY_LEVEL = [
   'marketplace.clear_cache',
   'marketplace.create_package',
   'marketplace.create_source_refresh',
+  'marketplace.create_update_check',
   'marketplace.install',
   'marketplace.link',
   'marketplace.prune_cache',
@@ -204,6 +205,7 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A report of what the caller saw go wrong; it changes nothing else.
   'errors.report': 'records',
   'sessions.report_stream_health': 'records',
+  'marketplace.create_dev_link_preview': 'reads',
   'sessions.read_app_resource': 'reads',
   'work-queue.read_agent': 'reads',
   'workbench.check_frame_scripts': 'reads',

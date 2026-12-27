@@ -16,6 +16,8 @@ import {
   sessionAgentOf,
   setSessionAgentSources,
 } from '../session-agent.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const JUNO = '/agents/juno';
 const RIO = '/agents/rio';

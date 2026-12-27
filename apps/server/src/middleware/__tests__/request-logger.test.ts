@@ -74,6 +74,17 @@ describe('logRequest', () => {
     expect(line).toContain('[ticket]');
   });
 
+  it.each([
+    '/api/terminal/made-up-1',
+    '/api/terminal/made-up-1/socket',
+    '/api/t%65rminal/made-up-1',
+  ])('writes %s with a short label', (path) => {
+    logRequest('DELETE', path, 403, 1);
+    const line = JSON.stringify(vi.mocked(logger.warn).mock.calls);
+    expect(line).toContain('/api/terminal/[terminal]');
+    expect(line).not.toContain('made-up-1');
+  });
+
   it('never writes a query string, which may hold a secret', () => {
     logRequest('GET', '/api/sessions?token=s3cret&cwd=/x', 200, 1);
     const [fields] = vi.mocked(logger.debug).mock.calls[0] as [Record<string, unknown>, string];

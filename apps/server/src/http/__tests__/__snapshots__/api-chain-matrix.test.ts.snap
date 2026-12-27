@@ -10762,6 +10762,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -10878,6 +10882,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -10916,6 +10924,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -10954,6 +10966,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -10992,6 +11008,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -11075,6 +11095,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -11154,6 +11178,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > agent to
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -12520,6 +12548,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -12633,6 +12665,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -12671,6 +12707,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -12709,6 +12749,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -12747,6 +12791,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -12830,6 +12878,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -12909,6 +12961,10 @@ exports[`the chain matrix > login off, loopback host, loopback origin > good api
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -14437,6 +14493,10 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -14553,6 +14613,10 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -14591,6 +14655,10 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -14629,6 +14697,10 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -14667,6 +14739,10 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -14750,6 +14826,10 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -14829,6 +14909,10 @@ exports[`the chain matrix > login off, loopback host, none origin > agent token 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -16195,6 +16279,10 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -16308,6 +16396,10 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -16346,6 +16438,10 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -16384,6 +16480,10 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -16422,6 +16522,10 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -16505,6 +16609,10 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -16584,6 +16692,10 @@ exports[`the chain matrix > login off, loopback host, none origin > good api key
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -20664,6 +20776,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > agent toke
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -20780,6 +20896,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > agent toke
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -20818,6 +20938,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > agent toke
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -20856,6 +20980,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > agent toke
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -20894,6 +21022,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > agent toke
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -20977,6 +21109,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > agent toke
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -21056,6 +21192,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > agent toke
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -22057,6 +22197,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -22170,6 +22314,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -22208,6 +22356,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -22246,6 +22398,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -22284,6 +22440,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -22367,6 +22527,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -22446,6 +22610,10 @@ exports[`the chain matrix > login on, foreign host, loopback origin > good api k
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -23447,6 +23615,10 @@ exports[`the chain matrix > login on, foreign host, none origin > agent token an
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -23563,6 +23735,10 @@ exports[`the chain matrix > login on, foreign host, none origin > agent token an
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -23601,6 +23777,10 @@ exports[`the chain matrix > login on, foreign host, none origin > agent token an
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -23639,6 +23819,10 @@ exports[`the chain matrix > login on, foreign host, none origin > agent token an
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -23677,6 +23861,10 @@ exports[`the chain matrix > login on, foreign host, none origin > agent token an
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -23760,6 +23948,10 @@ exports[`the chain matrix > login on, foreign host, none origin > agent token an
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -23839,6 +24031,10 @@ exports[`the chain matrix > login on, foreign host, none origin > agent token an
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -24840,6 +25036,10 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -24953,6 +25153,10 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -24991,6 +25195,10 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -25029,6 +25237,10 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -25067,6 +25279,10 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -25150,6 +25366,10 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -25229,6 +25449,10 @@ exports[`the chain matrix > login on, foreign host, none origin > good api key, 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -28782,6 +29006,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > agent tok
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -28898,6 +29126,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > agent tok
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -28936,6 +29168,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > agent tok
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -28974,6 +29210,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > agent tok
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -29012,6 +29252,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > agent tok
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -29095,6 +29339,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > agent tok
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -29174,6 +29422,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > agent tok
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -30175,6 +30427,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -30288,6 +30544,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -30326,6 +30586,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -30364,6 +30628,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -30402,6 +30670,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -30485,6 +30757,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -30564,6 +30840,10 @@ exports[`the chain matrix > login on, loopback host, loopback origin > good api 
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -31803,6 +32083,10 @@ exports[`the chain matrix > login on, loopback host, none origin > agent token a
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -31919,6 +32203,10 @@ exports[`the chain matrix > login on, loopback host, none origin > agent token a
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -31957,6 +32245,10 @@ exports[`the chain matrix > login on, loopback host, none origin > agent token a
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -31995,6 +32287,10 @@ exports[`the chain matrix > login on, loopback host, none origin > agent token a
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -32033,6 +32329,10 @@ exports[`the chain matrix > login on, loopback host, none origin > agent token a
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -32116,6 +32416,10 @@ exports[`the chain matrix > login on, loopback host, none origin > agent token a
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -32195,6 +32499,10 @@ exports[`the chain matrix > login on, loopback host, none origin > agent token a
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -33196,6 +33504,10 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -33309,6 +33621,10 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -33347,6 +33663,10 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -33385,6 +33705,10 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -33423,6 +33747,10 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -33506,6 +33834,10 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },
@@ -33585,6 +33917,10 @@ exports[`the chain matrix > login on, loopback host, none origin > good api key,
     "user": {
       "credential": "api-key",
       "credentialId": "<key>",
+      "levelThen": {
+        "asks": "always",
+        "reach": "read",
+      },
       "userId": "<owner>",
     },
   },

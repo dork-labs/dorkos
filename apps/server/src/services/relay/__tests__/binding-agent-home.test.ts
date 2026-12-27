@@ -25,6 +25,8 @@ import {
 import { BindingSubsystem } from '../binding-subsystem.js';
 import type { AdapterMeshCoreLike } from '../adapter-manager.js';
 import { useRealComputerReads } from '../../runs/__tests__/computer-reads.fixture.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 useRealComputerReads();
 

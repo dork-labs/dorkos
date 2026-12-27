@@ -35,7 +35,7 @@ import { IMPLICIT_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import { readProjectRootList } from '@dorkos/shared/config-schema';
 import { ACCOUNT_NOT_ALLOWED_CODE, type ProjectRef } from '@dorkos/shared/project-schemas';
 
-import { projectRegistry } from '../../projects/project-registry.js';
+import { accountProjects, AccountProjectsUnavailableError } from '@dorkos/shared/account-projects';
 import { lookupProjectRoot } from '../project-root/resolve-project-root.js';
 import { configManager } from '../config-manager.js';
 
@@ -189,7 +189,7 @@ export function accountRuleRoots(claudeCode: unknown): Set<string> {
  * @param root - A project root, canonical.
  */
 export function projectRefFor(root: string): ProjectRef {
-  return { root, name: projectRegistry.nameFor(root) };
+  return { root, name: accountProjects().nameFor(root) };
 }
 
 function readRules(config: EligibilityConfigReader): EligibilityRules {
@@ -272,7 +272,8 @@ export function onlyProjectsOf(
 
 /**
  * The project a folder belongs to, through the server's one project registry.
- * An empty, missing or unresolvable folder is "no project"; it never throws.
+ * An empty, missing or unresolvable folder is "no project". Throws only when
+ * boot handed in no project list ({@link AccountProjectsUnavailableError}).
  *
  * @param cwd - Any folder, or nothing.
  * @param config - Where the account rules live, for a refused repository.
@@ -284,7 +285,8 @@ export async function projectOfFolder(
   if (!cwd || !path.isAbsolute(cwd)) return null;
   try {
     return await projectOfFolderOrThrow(cwd, config);
-  } catch {
+  } catch (err) {
+    if (err instanceof AccountProjectsUnavailableError) throw err;
     return null;
   }
 }
@@ -313,7 +315,7 @@ export async function projectOfFolderOrThrow(
     const root = ruleRootHolding(config, cwd);
     return root === null ? null : projectRefFor(root);
   }
-  return await projectRegistry.resolve(cwd);
+  return await accountProjects().resolve(cwd);
 }
 
 /**

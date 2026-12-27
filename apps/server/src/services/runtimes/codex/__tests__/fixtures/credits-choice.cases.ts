@@ -8,6 +8,8 @@ import { CodexRuntime } from '../../codex-runtime.js';
 import { CodexThreadMap } from '../../thread-map.js';
 import { threadRunsOnCredits } from '../../credits-launch.js';
 import { CREDITS_ENV_HOME, makeAppServerHarness } from '../app-server-harness.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../../rooms/reseat/required-launch-store.js';
 
 /** Exercise the real saved-model writes and app-server launch over a scripted catalog and thread. */
 export function creditsChoiceCases(cwd: string, arrange: () => () => void) {

@@ -32,6 +32,8 @@ import {
 import { getOrCreateProjector, disposeProjector, rekeyProjector } from '../../../session/index.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
 import { logger } from '../../../../lib/logger.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../reseat/required-launch-store.js';
 
 /** The placeholder `room-trigger.ts` mints before the first turn. */
 const PLACEHOLDER = '00dfdce7-1111-4222-8333-444444444444';

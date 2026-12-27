@@ -9,6 +9,7 @@
 import type {
   PermissionActionEntry,
   PermissionAreaEntry,
+  PermissionState,
   PermissionsResponse,
 } from '@dorkos/shared/permissions';
 import { STATE_LABEL } from './permission-copy';
@@ -79,6 +80,25 @@ export function ownSettings(stored: {
 }
 
 /**
+ * Whether an action is a read that Ask never stops, so its switch offers Block and Allow.
+ *
+ * @param action - The action.
+ */
+export function neverAsks(action: PermissionActionEntry): boolean {
+  return action.tier === 'observe' && !action.alwaysAsks && !action.readMayAsk;
+}
+
+/**
+ * The state an action's row shows: what will happen. Under Ask a read runs, so it says Allowed.
+ *
+ * @param action - The action, resolved at one layer.
+ */
+export function shownState(action: PermissionActionEntry): PermissionState {
+  const { state } = action.resolved;
+  return state === 'ask' && neverAsks(action) ? 'allowed' : state;
+}
+
+/**
  * The actions that end up in a different state from their area, whoever or
  * whatever decided it. Under Ask, a read that is Allowed is no exception: Ask
  * never stops a read.
@@ -92,8 +112,8 @@ export function exceptionsIn(area: {
   const { state } = area.resolved;
   return area.actions.filter(
     (action) =>
-      action.resolved.state !== state &&
-      !(state === 'ask' && action.tier === 'observe' && action.resolved.state === 'allowed')
+      shownState(action) !== state &&
+      !(state === 'ask' && neverAsks(action) && shownState(action) === 'allowed')
   );
 }
 
@@ -120,7 +140,7 @@ export function quietLine(
   if (first) {
     parts.push(
       exceptions.length === 1
-        ? `Except ${first.title}: ${STATE_LABEL[first.resolved.state]}`
+        ? `Except ${first.title}: ${STATE_LABEL[shownState(first)]}`
         : `Except ${exceptions.length} actions`
     );
   }
@@ -140,7 +160,8 @@ export function quietLine(
 export function readsRunUnderAsk(area: ListedArea): boolean {
   return (
     area.resolved.state === 'ask' &&
-    area.actions.some((action) => action.tier === 'observe' && action.resolved.state !== 'blocked')
+    !area.actions.some((action) => action.readMayAsk) &&
+    area.actions.some((action) => neverAsks(action) && action.resolved.state !== 'blocked')
   );
 }
 
