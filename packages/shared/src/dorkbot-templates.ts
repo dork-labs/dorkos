@@ -12,6 +12,13 @@ import { siteUrl } from './links.js';
 import type { Traits } from './mesh-schemas.js';
 
 /**
+ * DorkBot's agent name: its directory under `<dorkHome>/agents/` and the value
+ * `config.agents.defaultAgent` ships with. One constant, so the server's
+ * fallback agent, the folder it creates and the name a package can't take all agree.
+ */
+export const DORKBOT_AGENT_NAME = 'dorkbot';
+
+/**
  * Generate a AGENTS.md template for the DorkBot agent.
  *
  * This file is placed alongside SOUL.md and NOPE.md in the `.dork/`

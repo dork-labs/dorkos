@@ -160,6 +160,7 @@ let installed:
   | (RunRecord & {
       renew: ReturnType<typeof setInterval>;
       onResumed?: RunRecordOptions['onResumed'];
+      remote?: RunRecordOptions['remote'];
       stopResumes?: () => void;
     })
   | undefined;
@@ -184,6 +185,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     roomSlots,
     takeSeed,
     returnSeed,
+    callerRevoked,
     ...storeOpts
   } = opts;
   // Read per call, never captured: a clock taken while a test fakes `Date` stays frozen.
@@ -285,6 +287,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
     waitsOnPerson: runTurnWaitsOnPerson,
     ...(takeSeed ? { takeSeed } : {}),
     ...(returnSeed ? { returnSeed } : {}),
+    ...(callerRevoked ? { callerRevoked } : {}),
     starts: (): StartTurns => starts,
     pausedAgent: (agentId, cwd, sessionId) => admissionSources.pausedAgent(agentId, cwd, sessionId),
     preview: (run, start) => {
@@ -475,7 +478,7 @@ export function installRunRecord(db: Db, opts: RunRecordOptions): RunStore {
     }
   }, RUN_LEASE_RENEW_MS);
   renew.unref?.();
-  installed = { ...record, renew, ...(opts.onResumed ? { onResumed: opts.onResumed } : {}) };
+  installed = { ...record, renew, onResumed: opts.onResumed, remote: opts.remote };
   return store;
 }
 

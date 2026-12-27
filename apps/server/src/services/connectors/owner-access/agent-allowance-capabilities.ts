@@ -39,6 +39,7 @@ import {
 import { keysetPage, pageInOwnOrder } from '../../../lib/paging/keyset-page.js';
 import { ConnectorAgentAllowanceError } from '../access/agent-allowances.js';
 import { listAllowanceTeams } from '../access/allowance-teams.js';
+import { noteTeamNames } from '../access/team-names.js';
 import {
   ConnectionId,
   OWNER_BAR,
@@ -225,6 +226,7 @@ const listAllowanceTeamsCapability = defineCapability({
           listAllowanceTeams(reads, ownerOf(context), connectionId, agentId)
         )
       : { connectionId, agentId, available: false, teams: [] };
+    if (read.available) noteTeamNames(connectionId, read.teams);
     const page = pageInOwnOrder(
       `allowance-teams:${connectionId}:${agentId}`,
       read.teams,

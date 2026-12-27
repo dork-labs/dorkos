@@ -166,6 +166,11 @@ export const sessionMessageQueue = sqliteTable(
     state: text('state', { enum: ['waiting', 'in_turn', 'restored'] })
       .notNull()
       .default('waiting'),
+    // What started the row's run (`TurnOrigin['kind']`), written with the row. Session code never
+    // reads the run record, so the drain join and Send now read the kind here: a direct send's
+    // row is never folded into another run's turn (spec `send-to-an-agent` §18.1 item 7). NULL
+    // for a row an earlier version wrote, or one whose caller named no origin.
+    originKind: text('origin_kind'),
   },
   (t) => ({
     // (session_id, position) rather than session_id alone: every read of this

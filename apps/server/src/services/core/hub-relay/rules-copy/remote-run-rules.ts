@@ -19,6 +19,9 @@
  *   any read, hold the run to the strictest level (`READ_ONLY_LEVEL`: read
  *   only, always asking), never the runtime's default: missing never means
  *   looser.
+ * - **A pause** rides the copy as `paused: true` while the space holds the
+ *   agent paused (W19): a pause pushes it to every live run as a stricter
+ *   change, and a resume pushes a copy without it, not as a stricter one.
  * - **The end.** A run the home no longer counts as live is forgotten, and its
  *   copy dropped, before the next renewals are signed ({@link RemoteRunRules.prune}).
  *
@@ -30,7 +33,7 @@ import type {
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
 import { READ_ONLY_LEVEL, stricterLevel } from '@dorkos/shared/permission-semantics';
-import type { TurnRules } from '@dorkos/shared/turn-rules';
+import type { TurnRules, TurnRulesTools } from '@dorkos/shared/turn-rules';
 import type { RulesCopy } from '@dorkos/shared/wire/rules';
 import { logger } from '../../../../lib/logger.js';
 import type { HomeRules, RulesChannel } from './home-rules.js';
@@ -55,7 +58,12 @@ export interface RemoteRunInputs {
 /** The fields step 6's builder takes for one run: its bound is every bound that holds it. */
 interface RemoteRulesBuild extends RemoteRunInputs {
   readonly runId: string;
+  /** Which DorkOS tools the run is shown; absent hides every gated tool. */
+  readonly tools?: ToolList;
 }
+
+/** The tool list the home computed for a run. */
+type ToolList = Omit<TurnRulesTools, 'held'>;
 
 /**
  * The agent's level for one run as the home reads it, or `null` when nothing
@@ -76,6 +84,10 @@ export interface RemoteRunRulesDeps {
   channel(computerId: string): RulesChannel | null;
   /** The agent's level for a run, as the home reads it now. A throw counts as the strictest level. */
   levelOf: RemoteLevelOf;
+  /** The tools the run is shown, as the home reads them now; none, or a throw, shows it none. */
+  toolsOf?(inputs: RemoteRunInputs): Promise<ToolList | undefined>;
+  /** Whether the space holds the agent paused now (W19); none, never. */
+  paused?(agentId: string): boolean;
 }
 
 /** One kept run: its inputs and the agent levels that hold it. */
@@ -85,6 +97,8 @@ interface Kept {
   readonly level: TurnPermissionLevel | undefined;
   /** Whether the agent's level was read for this run; unread holds it to the strictest level. */
   readonly read: boolean;
+  /** The tool list as last read with the level. */
+  readonly tools?: ToolList;
 }
 
 /** The rules of every remote run this home sent, by run. */
@@ -107,7 +121,12 @@ export class RemoteRunRules {
    */
   keep(runId: string, inputs: RemoteRunInputs): void {
     const before = this.kept.get(runId);
-    this.kept.set(runId, { inputs, level: before?.level, read: before?.read ?? false });
+    this.kept.set(runId, {
+      inputs,
+      level: before?.level,
+      read: before?.read ?? false,
+      ...(before?.tools ? { tools: before.tools } : {}),
+    });
   }
 
   /**
@@ -122,7 +141,8 @@ export class RemoteRunRules {
 
   /**
    * The rules a run's copy carries now (the signer's builder port), or `null`
-   * for a run this home never kept.
+   * for a run this home never kept or whose marks it cannot read now: no copy
+   * is signed without them (Security's ruling A on C23b part 3).
    *
    * @param run - What the copy is for.
    */
@@ -131,13 +151,22 @@ export class RemoteRunRules {
     if (!kept) return null;
     const ceiling = ceilingOf(kept);
     const { permissionCeiling: _own, ...inputs } = kept.inputs;
-    return toCopyRules(
-      this.deps.build({
-        ...inputs,
-        runId: run.runId,
-        ...(ceiling === undefined ? {} : { permissionCeiling: ceiling }),
-      })
-    );
+    try {
+      const rules = toCopyRules(
+        this.deps.build({
+          ...inputs,
+          runId: run.runId,
+          ...(ceiling === undefined ? {} : { permissionCeiling: ceiling }),
+          ...(kept.tools ? { tools: kept.tools } : {}),
+        })
+      );
+      return this.deps.paused?.(kept.inputs.agentId) ? { ...rules, paused: true } : rules;
+    } catch (error) {
+      logger.warn('[HubRelay] A run’s rules could not be built, so no copy is signed', {
+        error: (error as Error).name,
+      });
+      return null;
+    }
   }
 
   /**
@@ -159,7 +188,34 @@ export class RemoteRunRules {
       const channel = this.deps.channel(view.run.computerId);
       if (channel === null) continue;
       // A background copy is re-signed as a renewal is: never past its deadline, none once it passed.
-      const put = await this.deps.rules().putRules(channel, view.run);
+      // Stricter by construction (the level only tightens): unacknowledged in 5 s, the run stops.
+      const put = await this.deps
+        .rules()
+        .putRules(channel, view.run, undefined, { stricter: true });
+      if (put.ok) pushed.push(runId);
+    }
+    return pushed;
+  }
+
+  /**
+   * The agent was paused or resumed (W19): push every live run of it a new
+   * copy, which carries `paused` from the space's pause now. A pause is a
+   * stricter change; a resume, the one change that loosens a copy, is not.
+   *
+   * @param agentId - The agent.
+   * @param paused - Whether it is paused now.
+   * @returns The runs a new copy was sent for.
+   */
+  async pauseChanged(agentId: string, paused: boolean): Promise<string[]> {
+    const pushed: string[] = [];
+    for (const [runId, kept] of [...this.kept]) {
+      if (kept.inputs.agentId !== agentId) continue;
+      const view = this.deps.rules().views.live(runId);
+      const channel = view ? this.deps.channel(view.run.computerId) : null;
+      if (!view || channel === null) continue;
+      const put = await this.deps
+        .rules()
+        .putRules(channel, view.run, undefined, { stricter: paused });
       if (put.ok) pushed.push(runId);
     }
     return pushed;
@@ -189,16 +245,18 @@ export class RemoteRunRules {
     }
   }
 
-  /** Read the agent's level for a kept run, holding it at the strictest read so far. */
+  /** Read the agent's level and tool list for a kept run, holding the level at the strictest so far. */
   private async hold(runId: string): Promise<void> {
     const kept = this.kept.get(runId);
     if (!kept) return;
     // Fail closed: a read that throws holds the run to the strictest level.
     const read = await this.deps.levelOf(runId, kept.inputs).catch(() => READ_ONLY_LEVEL);
+    const tools = await this.deps.toolsOf?.(kept.inputs).catch(() => undefined);
     const now = this.kept.get(runId);
     if (!now) return;
     const level = read === null ? now.level : now.level ? stricterLevel(now.level, read) : read;
-    this.kept.set(runId, { ...now, read: true, level });
+    const { tools: _before, ...rest } = now;
+    this.kept.set(runId, { ...rest, read: true, level, ...(tools ? { tools } : {}) });
   }
 }
 

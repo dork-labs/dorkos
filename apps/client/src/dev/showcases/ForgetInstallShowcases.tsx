@@ -56,29 +56,68 @@ function Demo({
   );
 }
 
-const READY: TelemetryForgetStatus = { available: true, linked: false, forgottenAt: null };
-const AFTER_FORGET: TelemetryForgetStatus = {
+const READY: TelemetryForgetStatus = {
   available: true,
-  linked: false,
+  linkedAvailable: true,
+  account: 'none',
+  forgottenAt: null,
+};
+const AFTER_FORGET: TelemetryForgetStatus = {
+  ...READY,
   forgottenAt: new Date(Date.now() - TWO_DAYS_MS).toISOString(),
 };
-const LINKED: TelemetryForgetStatus = { available: true, linked: true, forgottenAt: null };
+const LINKED: TelemetryForgetStatus = { ...READY, account: 'linked' };
+const LINKED_OFF: TelemetryForgetStatus = { ...LINKED, linkedAvailable: false };
+const LINKED_AFTER_FORGET: TelemetryForgetStatus = { ...AFTER_FORGET, account: 'linked' };
+const LINKING: TelemetryForgetStatus = { ...READY, account: 'linking' };
+const WAS_LINKED: TelemetryForgetStatus = { ...READY, account: 'was_linked' };
 const OFFLINE: TelemetryForgetResult = { ok: false, reason: 'unreachable' };
 const NOT_YET: TelemetryForgetResult = { ok: false, reason: 'unavailable' };
+const NOT_LINKED: TelemetryForgetResult = { ok: false, reason: 'not_linked' };
+const SHARING_OFF: TelemetryForgetResult = { ok: false, reason: 'not_linked_sharing_off' };
+const NOT_TIED: TelemetryForgetResult = { ok: false, reason: 'not_tied' };
+const REFUSED: TelemetryForgetResult = { ok: false, reason: 'key_refused' };
+const TOO_MANY: TelemetryForgetResult = { ok: false, reason: 'rate_limited' };
 
 /** The Forget this install card in each state it can reach. */
 export function ForgetInstallShowcases() {
   return (
     <PlaygroundSection
       title="Privacy & Data: Forget this install"
-      description="A new anonymous id, and a request that dorkos.ai delete what the old one sent. Press Forget, then Forget this install: the last two are refused."
+      description="A new anonymous id, and a request to delete what the old one sent. Press Forget, then Forget this install, to see each refusal."
     >
       <ShowcaseLabel>Ready</ShowcaseLabel>
       <Demo testId="forget-install-ready" status={READY} />
       <ShowcaseLabel>Two days after a forget</ShowcaseLabel>
       <Demo testId="forget-install-after-forget" status={AFTER_FORGET} />
-      <ShowcaseLabel>Linked to an account: the button is off</ShowcaseLabel>
+      <ShowcaseLabel>
+        Linked, while linked computers can’t be forgotten: the button is off
+      </ShowcaseLabel>
+      <Demo testId="forget-install-linked-off" status={LINKED_OFF} />
+      <ShowcaseLabel>Linked to an account, once they can</ShowcaseLabel>
       <Demo testId="forget-install-linked" status={LINKED} />
+      <ShowcaseLabel>Linked, two days after a forget</ShowcaseLabel>
+      <Demo
+        testId="forget-install-linked-after-forget"
+        status={LINKED_AFTER_FORGET}
+        result={NOT_TIED}
+      />
+      <ShowcaseLabel>A link waiting for approval: the button is off</ShowcaseLabel>
+      <Demo testId="forget-install-linking" status={LINKING} />
+      <ShowcaseLabel>Linked once, not now: the button is off</ShowcaseLabel>
+      <Demo testId="forget-install-was-linked" status={WAS_LINKED} />
+      <ShowcaseLabel>Linked, but the account has no record of the id</ShowcaseLabel>
+      <Demo testId="forget-install-not-linked" status={LINKED} result={NOT_LINKED} />
+      <ShowcaseLabel>The same, with account linking of usage data off</ShowcaseLabel>
+      <Demo testId="forget-install-sharing-off" status={LINKED} result={SHARING_OFF} />
+      <ShowcaseLabel>Linked, but the account refuses this computer’s key</ShowcaseLabel>
+      <Demo testId="forget-install-refused" status={LINKED} result={REFUSED} />
+      <ShowcaseLabel>Linked: asked too often</ShowcaseLabel>
+      <Demo testId="forget-install-too-many" status={LINKED} result={TOO_MANY} />
+      <ShowcaseLabel>Linked: not available yet</ShowcaseLabel>
+      <Demo testId="forget-install-linked-not-yet" status={LINKED} result={NOT_YET} />
+      <ShowcaseLabel>Linked: no usable answer</ShowcaseLabel>
+      <Demo testId="forget-install-linked-offline" status={LINKED} result={OFFLINE} />
       <ShowcaseLabel>Offline: the dialog keeps the error</ShowcaseLabel>
       <Demo testId="forget-install-offline" status={READY} result={OFFLINE} />
       <ShowcaseLabel>dorkos.ai can’t forget right now: nothing changes</ShowcaseLabel>

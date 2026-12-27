@@ -45,7 +45,10 @@ import { resolveDecisionAuthority } from '../services/core/approvals/index.js';
 import { getUserById, readOwnerAccount } from '../services/core/auth/index.js';
 import { configManager } from '../services/core/config-manager.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
-import { answerChatTurn } from '../services/runs/intents/answer-chat-turn.js';
+import {
+  answerChatTurn,
+  answersOnAnotherComputer,
+} from '../services/runs/intents/answer-chat-turn.js';
 import { resolveAnswererName } from '../services/identity/operator-profile.js';
 
 /**
@@ -226,11 +229,15 @@ const NOTHING_PENDING = (what: 'approval' | 'question' | 'elicitation'): Problem
 async function approveOne(
   c: Context<ApiEnv>,
   { sessionId, facts }: Answering,
-  { toolCallId, alwaysAllow, alwaysAllowBreadth }: AnswerOf<'approve'>,
+  { toolCallId, alwaysAllow: asked, alwaysAllowBreadth }: AnswerOf<'approve'>,
   resolveRuntime: ResolveRuntime
 ): Promise<Response> {
+  let alwaysAllow = asked;
   const network = refuseApprovalYesFromNetwork(facts);
   if (network) return problem(c, 'not_from_network', { detail: network.error });
+  // A standing yes never crosses to another computer: there, Always allow is a one-time
+  // yes, which grants nothing lasting and so needs no confirmation from away (W16).
+  if (answersOnAnotherComputer(sessionId)) alwaysAllow = undefined;
   const yes = {
     kind: 'tool',
     approved: true,

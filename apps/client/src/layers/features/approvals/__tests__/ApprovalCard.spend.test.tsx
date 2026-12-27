@@ -8,7 +8,6 @@
 import { describe, it, expect, vi, beforeAll, afterEach } from 'vitest';
 import type { ReactNode } from 'react';
 import { render, screen, cleanup, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Transport } from '@dorkos/shared/transport';
@@ -17,6 +16,7 @@ import { createMockTransport } from '@dorkos/test-utils';
 import { TransportProvider } from '@/layers/shared/model';
 import { discardSettlingApprovals } from '../model/settling-approvals';
 import { ApprovalCard } from '../ui/ApprovalCard';
+import { pressAnswer } from '@/test-helpers/press-answer';
 
 const NO_LIMIT: ApprovalSpend = {
   priceMicro: null,
@@ -124,14 +124,14 @@ describe('the paid-run card', () => {
 
   it('answers Allow once with the price on the receipt', async () => {
     const { transport } = renderCard(paidApproval(UNDER_LIMIT));
-    await userEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+    await pressAnswer(screen.getByRole('button', { name: 'Allow once' }));
     expect(transport.grantApproval).toHaveBeenCalledWith('01JZ0000000000000000000009', undefined);
     expect(await screen.findByText('Allowed once · $0.30')).toBeInTheDocument();
   });
 
   it('says nothing was spent on Don’t allow', async () => {
     renderCard(paidApproval(UNDER_LIMIT));
-    await userEvent.click(screen.getByRole('button', { name: 'Don’t allow' }));
+    await pressAnswer(screen.getByRole('button', { name: 'Don’t allow' }));
     expect(await screen.findByText('Not allowed. Nothing was spent.')).toBeInTheDocument();
   });
 
@@ -143,7 +143,7 @@ describe('the paid-run card', () => {
     renderCard(paidApproval(UNDER_LIMIT), {
       grantApproval: vi.fn().mockRejectedValue(refused),
     });
-    await userEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+    await pressAnswer(screen.getByRole('button', { name: 'Allow once' }));
     await waitFor(() =>
       expect(
         screen.getByText('The monthly limit was reached. Nothing was spent.')

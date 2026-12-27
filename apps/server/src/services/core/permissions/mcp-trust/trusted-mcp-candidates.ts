@@ -20,6 +20,7 @@
 import { createHash } from 'node:crypto';
 import {
   McpTrustCandidateListResponseSchema,
+  quoteMcpArg,
   TrustedMcpServerNameSchema,
   type McpTrustCandidate,
 } from '@dorkos/shared/permissions';
@@ -144,6 +145,32 @@ export function listMcpTrustCandidates(): ResolvedMcpCandidate[] {
   return [...found.values()].sort(
     (a, b) => a.server.localeCompare(b.server) || a.id.localeCompare(b.id)
   );
+}
+
+/** The longest short line a trusted entry keeps. */
+const ENDPOINT_LINE_MAX = 200;
+
+/** A path's last part: a command or folder by its own name, never where it sits. */
+function lastPart(path: string): string {
+  return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+}
+
+/**
+ * An endpoint's words as one short line, for the trusted list's row: the address as the card
+ * shows it (`https://host/path?token=…`), or the command by its own name with its arguments, each
+ * quoted where it holds a space, and the folder it starts in. Built only from the words, so every
+ * value they hide stays hidden; cut to {@link ENDPOINT_LINE_MAX} characters.
+ *
+ * @param words - A candidate's endpoint in words.
+ */
+export function mcpEndpointLine(words: McpTrustCandidate['endpoint']): string {
+  const line =
+    words.transport === 'stdio'
+      ? [lastPart(words.command), ...words.args.map(quoteMcpArg)].join(' ') +
+        (words.cwd ? ` (in ${lastPart(words.cwd)})` : '')
+      : words.url;
+  const clean = line.replace(/[\p{Cc}\p{Cf}]/gu, '');
+  return clean.length > ENDPOINT_LINE_MAX ? `${clean.slice(0, ENDPOINT_LINE_MAX - 1)}…` : clean;
 }
 
 /**

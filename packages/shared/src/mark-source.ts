@@ -92,7 +92,7 @@ export type ReadMarkSource =
       readonly place?: OutsideFilePlace;
       /**
        * The real path the read named, symlinks resolved, for the trusted-source check only. Never
-       * written to an audit row, and a computer's records never carry it; a carried hold keeps it
+       * written to an audit row; the space drops it from another computer's record; a carried hold keeps it
        * on the chat message's own stored row, so the receiver's check can judge it.
        */
       readonly path?: string;
@@ -122,8 +122,8 @@ export type CarriedHoldRead = boolean | { readonly sources: readonly ReadMarkSou
 /**
  * How a turn that started marked was started. `spin-off` is a `session_start` chat whose launcher's
  * turn held a mark, named from the server's own record of the launch, never from the tool's input.
- * `spin-off-cleared` is such a chat that started unmarked, because a person said yes to the brief
- * it was started with: its row marks nothing and names the approval.
+ * `spin-off-cleared` is only on rows an earlier version wrote (DOR-3349): such a chat that started
+ * unmarked, because a person said yes to its brief. Its row marks nothing and names the approval.
  */
 export type MarkStartKind =
   | 'stranger'

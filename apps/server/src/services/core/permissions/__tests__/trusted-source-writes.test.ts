@@ -18,6 +18,7 @@ import {
 } from '../trusted-source-writes.js';
 import {
   listMcpTrustCandidates,
+  mcpEndpointLine,
   setMcpCandidateSources,
 } from '../mcp-trust/trusted-mcp-candidates.js';
 import { mcpEndpointOf } from '../../../runtimes/shared/mcp-endpoints/mcp-endpoint-capture.js';
@@ -142,13 +143,18 @@ describe('adding and removing', () => {
       agentServers: () => [
         {
           cwd: '/agents/test-bot',
-          servers: { notes: { transport: 'http', url: 'https://user:pw@Notes.Example.com/mcp' } },
+          servers: {
+            notes: {
+              transport: 'http',
+              url: 'https://user:pw@Notes.Example.com/mcp?token=fake-query-secret',
+            },
+          },
         },
       ],
     });
     try {
       const [candidate] = listMcpTrustCandidates();
-      const { trustedSources } = await addTrustedSource(
+      const { trustedSources, eventId } = await addTrustedSource(
         { kind: 'mcp-server', candidate: candidate!.id },
         LOCAL
       );
@@ -157,14 +163,30 @@ describe('adding and removing', () => {
           kind: 'mcp-server',
           server: 'notes',
           endpoint: candidate!.fingerprint,
+          // The row's line still reads as an address, with the query's value hidden.
+          endpointLabel: expect.stringMatching(/^https:\/\/notes\.example\.com\/mcp\?token=…$/i),
         }),
       ]);
+      expect(JSON.stringify(trustedSources)).not.toContain('fake-query-secret');
+      expect(eventId).toBe(world.events[0]!.id);
       // The audit row names the server, never its address.
       expect(JSON.stringify(audits)).not.toContain('example.com');
       expect(world.events[0]!.summary).toBe('notes server: Trusted');
     } finally {
       setMcpCandidateSources(undefined);
     }
+  });
+
+  it('words a command’s line by its own name, each argument apart, hidden values still hidden', () => {
+    expect(
+      mcpEndpointLine({
+        transport: 'stdio',
+        command: '/Users/test/.local/bin/notes-mcp',
+        args: ['--api-key', '…', '--title', 'Team notes'],
+        cwd: '/Users/test/agents/wren',
+        envNames: ['NOTES_TOKEN'],
+      })
+    ).toBe('notes-mcp --api-key … --title "Team notes" (in wren)');
   });
 
   it('refuses a host path that could never match', async () => {

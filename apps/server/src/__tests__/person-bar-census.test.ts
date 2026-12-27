@@ -55,8 +55,6 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'routes/config.ts': ['refuseLocalTokenToAProgram'],
   'routes/config-write-authority.ts': ['requireOperatorCookieUnderLogin', 'trustedCaller'],
   'routes/extensions-approval.ts': ['refusedNotAPerson'],
-  'routes/extensions.ts': ['refusedNotAPerson'],
-  'routes/extensions-trusted-sources.ts': ['refusedNotAPerson'],
   'routes/extensions-person-bar.ts': ['assessPerson'],
   // The person bar itself, run by the hand routes and the mount (DOR-4978).
   'lib/http/person-bar.ts': ['requireOperatorCookieUnderLogin', 'trustedCaller'],

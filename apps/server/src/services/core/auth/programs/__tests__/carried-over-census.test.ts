@@ -82,6 +82,7 @@ import {
 } from '../../../capabilities/context/owner-authority.js';
 import { composeCapabilityRegistryForDocs } from '../../../self-description/dorkos-registry.js';
 import { extensionPersonDomain } from '../../../../extensions/http-capabilities/extension-person-capabilities.js';
+import { extensionSwitchCapabilities } from '../../../../extensions/http-capabilities/extension-switch-capabilities.js';
 import { directoryDomain } from '../../../directory/directory-capabilities.js';
 import { spaceComputersDomain } from '../../../../space-computers/space-computer-capabilities.js';
 import { conformancePersonDoorDeps } from '../../../capabilities/__tests__/capability-conformance-person-doors.js';
@@ -104,6 +105,8 @@ const BARRED_DOMAINS = [
   { name: 'runtimes', capabilities: [...accountRuleCapabilities] },
   programDomain,
   extensionPersonDomain,
+  // A person's switches for one mini app (DOR-4978): the person bar refuses a key.
+  { name: 'extensions', capabilities: [...extensionSwitchCapabilities] },
   directoryDomain,
   spaceComputersDomain,
   telemetryDestinationDomain,
@@ -153,6 +156,14 @@ function keyFacts(method: string): RequestFacts {
 }
 
 const SAMPLES = conformanceSampleInputs({ sandboxCwd: '/x', roomId: 'r', roomSlug: 'r' });
+
+/** Person-only capability doors that intentionally remain in the carried-over reach snapshot. */
+const PERSON_ONLY_REACH_TABLE = [
+  {
+    id: 'system.load_gate_waiting',
+    reason: 'The read-only waiting line is an intentional residual of the no-login posture.',
+  },
+] as const;
 
 /** Whether an error is a refusal of the caller: never a crash in a stand-in. */
 function refusesTheCaller(error: unknown): boolean {
@@ -342,5 +353,25 @@ describe('what a carried-over program can reach (Security t2d, condition a)', ()
         .map((c) => c.id)
         .sort();
     expect(barredIds([{ capabilities: all }])).toEqual(barredIds(BARRED_DOMAINS));
+  });
+
+  it('accounts for every person-only door a carried-over key reaches', () => {
+    const snapshot = JSON.parse(readFileSync(SNAPSHOT, 'utf8')) as string[];
+    const reached = new Set(snapshot.map((row) => row.split(' ')[0]));
+    const personOnlyReached = all
+      .filter((capability) => capability.surfaces.http?.audience === 'person')
+      .filter((capability) => reached.has(capability.id));
+    const tableIds = new Set<string>(PERSON_ONLY_REACH_TABLE.map((row) => row.id));
+
+    expect(
+      personOnlyReached
+        .filter((capability) => !tableIds.has(capability.id))
+        .map((capability) => capability.id)
+    ).toEqual([]);
+    expect(
+      PERSON_ONLY_REACH_TABLE.filter(
+        (row) => !personOnlyReached.some((capability) => capability.id === row.id)
+      ).map((row) => row.id)
+    ).toEqual([]);
   });
 });

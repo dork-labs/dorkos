@@ -68,6 +68,11 @@ import {
   type PermissionService,
   type PermissionWriter,
 } from '../services/core/permissions/index.js';
+import {
+  outsideTextOffSheetWords,
+  trustSheetWords,
+} from '../services/core/permissions/confirm-words/trust-words.js';
+import type { StepUpActionInput } from '../services/core/auth/step-up/step-up-holds.js';
 import { PERMISSION_PROBLEM } from './permission-refusals.js';
 import { decisionAuthorityOf } from '../services/core/capabilities/context/decision-authority-pass.js';
 import { getUserById, readOwnerAccount } from '../services/core/auth/index.js';
@@ -197,7 +202,10 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
   const raiseOrRun = (
     c: Context<ApiEnv>,
     raises: boolean,
-    held: { target: string; input: unknown; reason: string },
+    held: Pick<
+      StepUpActionInput,
+      'target' | 'input' | 'reason' | 'auditReason' | 'notes' | 'warnings' | 'confirmLabel'
+    >,
     run: () => Promise<Response>
   ): Promise<Response> =>
     raises
@@ -236,7 +244,7 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
       {
         target: 'trusted-sources',
         input: body.data,
-        reason: 'Trust a source, so reading it no longer marks a turn.',
+        ...trustSheetWords(body.data.entry),
       },
       run
     );
@@ -293,9 +301,12 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
     if (!body.success) return validationProblem(c, body.error);
     const id = c.req.param('agentId');
     let raises: boolean;
+    let turnsOff: boolean;
     try {
       const now = readAgentOutsideText(id);
-      raises = OUTSIDE_TEXT_RANK[body.data.stop ?? now.inherited] < OUTSIDE_TEXT_RANK[now.stop];
+      const next = body.data.stop ?? now.inherited;
+      raises = OUTSIDE_TEXT_RANK[next] < OUTSIDE_TEXT_RANK[now.stop];
+      turnsOff = next === 'off';
     } catch (err) {
       return sendPermissionError(c, err);
     }
@@ -317,7 +328,9 @@ export function createPermissionsRoutes(deps: PermissionsRouterDeps): Hono<ApiEn
       {
         target: id,
         input: body.data,
-        reason: 'Let this agent’s reads of outside text through without holding them.',
+        ...(turnsOff
+          ? outsideTextOffSheetWords(id)
+          : { reason: 'Let this agent’s reads of outside text through without holding them.' }),
       },
       run
     );

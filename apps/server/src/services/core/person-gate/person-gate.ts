@@ -65,6 +65,9 @@ type PresentedKeyFacts = PersonRequestFacts & { readonly rawHeaders?: readonly s
 /** A `stream` a client reopens when it drops, or a `terminal` holding a shell. */
 type LiveConnectionKind = 'stream' | 'terminal';
 
+/** Why a live thing closes: its credential ended, or what it may do changed. */
+type LiveCloseReason = 'ended' | 'changed';
+
 /** The account that owns this install. */
 interface PersonAccount {
   /** The account id. */
@@ -139,6 +142,18 @@ export interface PersonGate {
     kind?: LiveConnectionKind
   ): () => void;
   /**
+   * Register one live thing with the credential that opened it, a sign-in or
+   * a program's key, so it closes with it. Unwired: `close` runs at once.
+   *
+   * @param user - The identity the credential gate resolved.
+   * @param close - Ends it. Called at most once.
+   * @returns Unregister, for when it ends by itself.
+   */
+  registerWithCredential(
+    user: PersonGateUser,
+    close: (reason: LiveCloseReason) => void
+  ): () => void;
+  /**
    * Whether the network level refuses this socket upgrade. Unwired: `true`.
    *
    * @param req - The upgrade request.
@@ -175,6 +190,16 @@ export interface PersonGate {
   sessionRecord(sessionId: string): PersonSessionRecord | null;
 }
 
+/** Close what nothing could close later. */
+function closeAtOnce(close: () => void): () => void {
+  try {
+    close();
+  } catch {
+    // Closing is best effort; nothing stays registered either way.
+  }
+  return () => {};
+}
+
 /**
  * The person gate before startup hands one over: every answer refuses.
  *
@@ -184,14 +209,10 @@ export const UNWIRED_PERSON_GATE: PersonGate = Object.freeze({
   accessFor: () => 'refused' as const,
   verifyPerson: async () => null,
   checkPresentedKey: async () => ({ kind: 'refused' as const }),
-  registerLiveConnection: (_sessionId: string, _userId: string, close: () => void) => {
-    try {
-      close();
-    } catch {
-      // Closing is best effort; nothing stays registered either way.
-    }
-    return () => {};
-  },
+  registerLiveConnection: (_sessionId: string, _userId: string, close: () => void) =>
+    closeAtOnce(close),
+  registerWithCredential: (_user: PersonGateUser, close: (reason: LiveCloseReason) => void) =>
+    closeAtOnce(() => close('ended')),
   refusesUpgradeFromNetwork: () => true,
   canExpose: () => false,
   ownerAccount: () => null,

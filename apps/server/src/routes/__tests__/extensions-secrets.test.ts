@@ -46,6 +46,7 @@ import type { RequestListener } from 'node:http';
 import type { ExtensionRecord, ExtensionRecordPublic } from '@dorkos/extension-api';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createExtensionsRoutes } from '../extensions.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
@@ -134,14 +135,18 @@ function createApp(
   getCwd: () => string | null = () => TEST_CWD
 ): RequestListener {
   // Cast to satisfy the type -- our mock fulfills the interface structurally
-  return honoGroupListener({
-    path: '/api/extensions',
-    routes: createExtensionsRoutes({
-      manager: manager as unknown as Parameters<typeof createExtensionsRoutes>[0]['manager'],
-      dorkHome: DORK_HOME,
-      getCwd,
-    }),
-  });
+  return honoGroupListener([
+    // The secrets list is on the capability mount (DOR-4978).
+    { path: '/', routes: extensionDoorRoutes(manager as never, { dorkHome: DORK_HOME }) },
+    {
+      path: '/api/extensions',
+      routes: createExtensionsRoutes({
+        manager: manager as unknown as Parameters<typeof createExtensionsRoutes>[0]['manager'],
+        dorkHome: DORK_HOME,
+        getCwd,
+      }),
+    },
+  ]);
 }
 
 describe('Extension Secrets Routes', () => {
@@ -241,7 +246,7 @@ describe('Extension Secrets Routes', () => {
       expect(res.status).toBe(404);
       expect(res.headers['content-type']).toBe('application/problem+json');
       expect(res.body.code).toBe('not_found');
-      expect(res.body.detail).toContain('missing');
+      expect(res.body.detail).toBe('No extension with that id is installed.');
     });
 
     it('returns 400 for invalid extension ID', async () => {

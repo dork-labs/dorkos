@@ -12,7 +12,8 @@
  *   once, and a second waits `computer_not_ready`; `not_this_computer` waits
  *   `moving`; a start nothing of which left the home waits for its cause.
  * - **Cancelled** from `starting` (transition 9): any other refusal at the
- *   door, and a start too large to send, which `start()` refuses before
+ *   door, a start a stop on the home kept from leaving (`stopped`), and a
+ *   start too large to send, which `start()` refuses before
  *   anything is saved and so only reaches here from an older saved start.
  *
  * @module services/runs/remote-runs/remote-outcome
@@ -40,6 +41,8 @@ export function remoteHandOverStep(
   if (outcome.kind === 'no_answer') return { kind: 'await' };
   if (outcome.kind === 'not_sent') {
     if (outcome.why === 'too_large') return { kind: 'cancel', why: 'too_large' };
+    // A stop recorded on the home before the start left: it ends here, stopped (W16).
+    if (outcome.why === 'stopped') return { kind: 'cancel', why: 'stopped' };
     return {
       kind: 'requeue',
       wait: outcome.why === 'computer_away' ? 'computer_away' : 'computer_not_ready',

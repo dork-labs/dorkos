@@ -39,9 +39,13 @@
     },
     {
       "id": "capability-id-tier",
-      "why": "An agent-callable capability's id or permission tier changed, and no agent instruction file changed with it. Read from the patch: an added or removed `id: 'a.b'` or `tier: 'observe|act|destructive'` line in server source.",
+      "why": "An agent-callable capability's id or permission tier changed, and no agent instruction file changed with it. Read from the patch: an added or removed `id: 'a.b'` or `tier: 'observe|act|destructive'` line in server source. Not named-actions.ts: its tiers belong to member checks, and it defines no capability.",
       "paths": ["apps/server/src/**/*.ts"],
-      "exclude": ["**/__tests__/**", "**/*.test.ts"],
+      "exclude": [
+        "**/__tests__/**",
+        "**/*.test.ts",
+        "apps/server/src/services/core/member-checks/named-actions.ts"
+      ],
       "lines": "^[+-]\\s*(id:\\s*['\"][a-z][a-z0-9_]*\\.[a-z0-9_.]+['\"]|tier:\\s*['\"](observe|act|destructive)['\"])",
       "unlessAlso": [
         "**/AGENTS.md",

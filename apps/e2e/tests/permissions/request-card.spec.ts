@@ -1,6 +1,7 @@
 import type { APIRequestContext, Page } from '@playwright/test';
 import { test, expect } from '../../fixtures';
 import { pendingApprovalIds } from '../../fixtures/pending-approvals';
+import { pressAnswer } from '../../fixtures/press-answer';
 import { chooseTrusted, readPower, restorePower, type PowerSnapshot } from './trusted-preset';
 
 /**
@@ -161,7 +162,7 @@ test.describe('The request card @permissions', () => {
     await expect(card.getByRole('button', { name: 'Allow', exact: true })).toBeVisible();
     await expect(card.getByRole('button', { name: 'Always allow' })).toBeVisible();
     await expect(card.getByRole('button', { name: 'Don’t allow' })).toBeVisible();
-    await card.getByRole('button', { name: 'Allow', exact: true }).click();
+    await pressAnswer(card.getByRole('button', { name: 'Allow', exact: true }));
     await answerLanded(request, approvalId);
     await expect(card.getByText('Allowed once')).toBeVisible();
 
@@ -203,7 +204,7 @@ test.describe('The request card @permissions', () => {
 
     await gotoActivity(basePage);
     const card = await openCard(basePage.page, approvalId);
-    await card.getByRole('button', { name: 'Always allow' }).click();
+    await pressAnswer(card.getByRole('button', { name: 'Always allow' }));
     await answerLanded(request, approvalId);
     await expect(card.getByText(/^Always allowed for .*: Open a room$/)).toBeVisible();
 
@@ -227,8 +228,12 @@ test.describe('The request card @permissions', () => {
     await basePage.page.goto(`/?profile=${bot.id}&profilePage=permissions`);
     await basePage.waitForAppReady();
     const rooms = basePage.page.getByTestId('permission-row-rooms');
-    await expect(rooms.getByRole('radio', { name: 'Ask' })).toBeChecked();
     await expect(rooms.getByText('Except Open a room: Allowed')).toBeVisible();
+    // The panel can be too narrow for a closed row to show its switch.
+    await rooms.getByRole('button', { name: /^Rooms/ }).click();
+    await expect(
+      rooms.getByRole('radiogroup', { name: 'Rooms' }).getByRole('radio', { name: 'Ask' })
+    ).toBeChecked();
   });
 
   test('Rooms Blocked: request_permission raises a card with the reason, and Always allow runs the original call', async ({
@@ -275,7 +280,7 @@ test.describe('The request card @permissions', () => {
     const card = await openCard(basePage.page, approvalId);
     await expect(card.getByText(/is blocked from Rooms and is asking to be allowed/)).toBeVisible();
     await expect(card.getByText(reason)).toBeVisible();
-    await card.getByRole('button', { name: 'Always allow' }).click();
+    await pressAnswer(card.getByRole('button', { name: 'Always allow' }));
     await answerLanded(request, approvalId);
 
     const retried = await invokeAsAgent(
@@ -318,7 +323,7 @@ test.describe('The request card @permissions', () => {
 
     await gotoActivity(basePage);
     const card = await openCard(basePage.page, approvalId);
-    await card.getByRole('button', { name: 'Don’t allow' }).click();
+    await pressAnswer(card.getByRole('button', { name: 'Don’t allow' }));
     await answerLanded(request, approvalId);
     await expect(card.getByText('Not allowed')).toBeVisible();
 
@@ -360,7 +365,7 @@ test.describe('The request card @permissions', () => {
     await expect(
       card.getByText('Always allow isn’t offered here. This always needs your yes.')
     ).toBeVisible();
-    await card.getByRole('button', { name: 'Don’t allow' }).click();
+    await pressAnswer(card.getByRole('button', { name: 'Don’t allow' }));
     await answerLanded(request, approvalId);
     await expect(card.getByText('Not allowed')).toBeVisible();
   });
@@ -405,7 +410,7 @@ test.describe('The request card @permissions', () => {
     await expect(
       card.getByText("This request can't be shown in full, so it can't be allowed yet.")
     ).toBeVisible();
-    await card.getByRole('button', { name: 'Decline' }).click();
+    await pressAnswer(card.getByRole('button', { name: 'Decline' }));
     await answerLanded(request, approvalId);
     await expect(card.getByText('Not allowed')).toBeVisible();
   });

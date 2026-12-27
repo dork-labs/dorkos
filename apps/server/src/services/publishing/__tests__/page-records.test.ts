@@ -71,6 +71,60 @@ describe('a pages.json the store cannot read as its own', () => {
   });
 });
 
+describe('the room on a version', () => {
+  it('is kept as written, absent or malformed, and sets no file aside', async () => {
+    const store = createPageRecordStore(home, () => AT);
+    const odd = saved(2);
+    await store.saveVersion('pg_1', saved(1));
+    await store.saveVersion('pg_1', { ...odd, provenance: { ...odd.provenance, room: 'odd' } });
+    const versions = (await store.get('pg_1'))?.versions;
+    expect(versions?.['1']).not.toHaveProperty('room');
+    expect(versions?.['2']?.room).toBe('odd');
+    expect(await readdir(folder)).toEqual(['pages.json']);
+  });
+});
+
+describe('keeping a room worked out later', () => {
+  const room = 'dork:room:room-launch';
+  const stamped = (value: string | null): SavedVersion => {
+    const version = saved(1);
+    return { ...version, provenance: { ...version.provenance, room: value } };
+  };
+
+  it('stamps a version without one, and never changes a stamp, "none" included', async () => {
+    const store = createPageRecordStore(home, () => AT);
+    await store.saveVersion('pg_1', saved(1));
+    await store.saveVersion('pg_2', stamped(null));
+    await store.saveVersion('pg_3', stamped('dork:room:room-first'));
+    const found = { version: '1', chat: null, room };
+    await store.keepRooms({ pg_1: found, pg_2: found, pg_3: found });
+    const all = await store.all();
+    expect(['pg_1', 'pg_2', 'pg_3'].map((id) => all[id]?.versions['1']?.room)).toEqual([
+      room,
+      null,
+      'dork:room:room-first',
+    ]);
+  });
+
+  it('leaves a version that names another chat than the one looked up', async () => {
+    const store = createPageRecordStore(home, () => AT);
+    const other = saved(1);
+    const provenance = { ...other.provenance, chat: 'dork:chat:chat-other' };
+    await store.saveVersion('pg_1', { ...other, provenance });
+    await store.keepRooms({ pg_1: { version: '1', chat: 'dork:chat:chat-looked-up', room } });
+    expect((await store.get('pg_1'))?.versions['1']).not.toHaveProperty('room');
+  });
+
+  it('brings back no page or version that is gone, and writes nothing for one', async () => {
+    const store = createPageRecordStore(home, () => AT);
+    await store.keepRooms({ pg_gone: { version: '1', chat: null, room } });
+    expect(await readdir(folder)).toEqual([]);
+    await store.saveVersion('pg_1', saved(2));
+    await store.keepRooms({ pg_1: { version: '1', chat: null, room } });
+    expect(Object.keys((await store.get('pg_1'))?.versions ?? {})).toEqual(['2']);
+  });
+});
+
 describe('writes made at once', () => {
   it('all land, each after the one before', async () => {
     const store = createPageRecordStore(home, () => AT);

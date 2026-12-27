@@ -135,6 +135,18 @@ describe('turning a stored no back on', () => {
 });
 
 describe('reading it', () => {
+  it('says an unset choice waits too, as after a forget on a linked computer', async () => {
+    configManager.set('telemetry', {
+      ...configManager.get('telemetry'),
+      linkAnalyticsToAccount: undefined,
+    });
+    await holdAccountLinkUntilNextLink(holdHome);
+    expect((await owner.call('get', PATH)).body).toEqual({
+      linkAnalyticsToAccount: null,
+      waitingForLink: true,
+    });
+  });
+
   it('answers the stored choice and whether a yes waits for the next link', async () => {
     expect((await owner.call('get', PATH)).body).toEqual({
       linkAnalyticsToAccount: false,

@@ -7,15 +7,18 @@
  * a new copy at a higher version (G9). A renewal is not a change. A level the
  * home cannot read fails closed, to the strictest level.
  */
+import { setSwitchReadDrafts } from '../../../turn-power/chat-outside-words.js';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import type { RelayError } from '@dorkos/shared/session-relay';
 import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
+import type { TurnRulesTools } from '@dorkos/shared/turn-rules';
 import { RulesRequestFrameSchema, readRulesCopy, type RulesCopy } from '@dorkos/shared/wire/rules';
 import { SESSIONS } from '../../../../../config/constants.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
 import { buildTurnRules } from '../../../turn-power/turn-rules/builder.js';
-import { HomeRules, type RulesChannel } from '../home-rules.js';
+import { HomeRules, type RulesChannel, type UnacknowledgedPut } from '../home-rules.js';
 import { RemoteRunRules, type RemoteRunInputs } from '../remote-run-rules.js';
 import type { RulesCopyRun } from '../rules-signer.js';
 
@@ -36,19 +39,25 @@ const FULL = level('bypassPermissions');
 let levels: Map<string, TurnPermissionLevel | null | 'unreadable'>;
 /** Every rules.put the computer received, as the copy it carried. */
 let puts: RulesCopy[];
+/** The tools the home lists for a run now; `undefined` is no list, `'unreadable'` a failed read. */
+let tools: Omit<TurnRulesTools, 'held'> | undefined | 'unreadable';
 let channel: RulesChannel;
 let home: HomeRules;
 let kept: RemoteRunRules;
 /** The home's steady clock. */
 let now: number;
+/** The agents the space holds paused (W19). */
+let pausedAgents: Set<string>;
 
 beforeEach(() => {
   now = 0;
+  pausedAgents = new Set();
   levels = new Map([
     [AGENT, FULL],
     [OTHER, FULL],
   ]);
   puts = [];
+  tools = undefined;
   channel = {
     computerId: COMPUTER,
     async sendControl(_features, encode, parse) {
@@ -63,7 +72,7 @@ beforeEach(() => {
   };
   const versions = new Map<string, number>();
   kept = new RemoteRunRules({
-    build: (input) => buildTurnRules(input),
+    build: (input) => buildTurnRules({ ...input, chatIds: [input.sessionId] }),
     rules: () => home,
     channel: () => channel,
     levelOf: async (_runId, inputs) => {
@@ -71,6 +80,11 @@ beforeEach(() => {
       if (level === 'unreadable') throw new Error('The agent file could not be read.');
       return level;
     },
+    toolsOf: async () => {
+      if (tools === 'unreadable') throw new Error('The permissions could not be read.');
+      return tools;
+    },
+    paused: (agentId) => pausedAgents.has(agentId),
   });
   home = new HomeRules(
     {
@@ -111,6 +125,22 @@ describe('a remote run’s rules', () => {
     expect(putsFor(1)[0]?.rules.tier).toBe('owner');
   });
 
+  it('carry the list of tools the home computed, and none when it could not (C23b part 3, C)', async () => {
+    // Red when: the copy drops the list, or a failed read passes for a list that hides nothing.
+    tools = {
+      built: true,
+      hidden: ['relay_send'],
+      blockedAreas: ['relay'],
+      blockedNote: 'Blocked.',
+    };
+    await startRun(1);
+    expect(putsFor(1)[0]?.rules.tools).toEqual({ ...tools, held: [] });
+
+    tools = 'unreadable';
+    await startRun(2);
+    expect(putsFor(2)[0]?.rules.tools.built).toBe(false);
+  });
+
   it('hold a copy signed before any level read to the strictest level', async () => {
     kept.keep(runId(1), { computerId: COMPUTER, sessionId: chat(1), agentId: AGENT });
     const run = { computerId: COMPUTER, agentId: AGENT, runId: runId(1), sessionId: chat(1) };
@@ -130,6 +160,17 @@ describe('a remote run’s rules', () => {
 });
 
 describe('G9: two live turns of one agent, then a lowered level', () => {
+  it('pushes a lowered level as a stricter change: unacknowledged, the run is stopped (W16)', async () => {
+    await startRun(1);
+    const told: UnacknowledgedPut[] = [];
+    home.onUnacknowledged((put) => told.push(put));
+    const refused: RelayError = { status: 409, code: 'conflict', message: 'Refused.' };
+    channel = { computerId: COMPUTER, sendControl: async () => ({ ok: false, error: refused }) };
+    levels.set(AGENT, ASK);
+    expect(await kept.agentChanged(AGENT)).toEqual([]);
+    expect(told).toEqual([expect.objectContaining({ runId: runId(1), stricter: true })]);
+  });
+
   it('sends both runs a new copy with the new level at a higher version', async () => {
     await startRun(1);
     await startRun(2);
@@ -177,6 +218,49 @@ describe('G9: two live turns of one agent, then a lowered level', () => {
     if (!renewed.ok) throw new Error(renewed.reason);
     expect(renewed.copy.rules.level).toEqual(FULL);
     expect(renewed.copy.version).toBeGreaterThan(putsFor(1)[0]!.version);
+  });
+});
+
+describe('a run whose marks the home cannot read', () => {
+  it('gets no copy signed', async () => {
+    await startRun(1);
+    expect(home.renewalsFor(COMPUTER)).toHaveLength(1);
+    setSwitchReadDrafts(() => {
+      throw new Error('disk I/O error');
+    });
+    try {
+      expect(home.renewalsFor(COMPUTER)).toEqual([]);
+    } finally {
+      setSwitchReadDrafts(undefined);
+    }
+  });
+});
+
+describe('a pause on the copy (W19)', () => {
+  it('rides each live run’s copy as paused, pushed as a stricter change', async () => {
+    await startRun(1);
+    await startRun(2, OTHER);
+    expect(putsFor(1)[0]?.rules.paused).toBeUndefined();
+    pausedAgents.add(AGENT);
+    expect(await kept.pauseChanged(AGENT, true)).toEqual([runId(1)]);
+    expect(putsFor(1).at(-1)?.rules.paused).toBe(true);
+    expect(putsFor(2)).toHaveLength(1);
+    const told: UnacknowledgedPut[] = [];
+    home.onUnacknowledged((put) => told.push(put));
+    const refused: RelayError = { status: 409, code: 'conflict', message: 'Refused.' };
+    channel = { computerId: COMPUTER, sendControl: async () => ({ ok: false, error: refused }) };
+    pausedAgents.delete(AGENT);
+    expect(await kept.pauseChanged(AGENT, false)).toEqual([]);
+    expect(told).toEqual([expect.objectContaining({ runId: runId(1), stricter: false })]);
+  });
+
+  it('is gone from the copy a resume pushes', async () => {
+    pausedAgents.add(AGENT);
+    await startRun(1);
+    expect(putsFor(1)[0]?.rules.paused).toBe(true);
+    pausedAgents.delete(AGENT);
+    expect(await kept.pauseChanged(AGENT, false)).toEqual([runId(1)]);
+    expect(putsFor(1).at(-1)?.rules.paused).toBeUndefined();
   });
 });
 

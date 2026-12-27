@@ -31,7 +31,8 @@ import { buildRoomContext } from '../room-context.js';
 import { roomLaunchStepFor } from '../repo/room-launch-step.js';
 import { type LateRoomReply, type RoomTurnReply } from '../room-turn-port.js';
 import type { RoomTriggerDispatcher } from '../room-trigger.js';
-import { announceContinued, prepareSeat, reseatAfterLimit, settleSeatLaunch } from './reseat.js';
+import { prepareSeat, reseatAfterLimit, settleSeatLaunch } from './reseat.js';
+import { followTurnChat, noteTurnChat, type SeatedTurn } from './turn-seat.js';
 import { frameDecided, outcomeKeyOf } from './outcome.js';
 
 /**
@@ -126,6 +127,7 @@ export async function runOneInDispatch(
         target.sessionId,
         answered.map((one) => one.sessionId)
       );
+    const seated: SeatedTurn = { room, entry, agent: target, fromSessionId: target.sessionId };
     const result = await self.deps.runner.run({
       room,
       authorId: target.authorId,
@@ -218,8 +220,8 @@ export async function runOneInDispatch(
       // Onto the live claim, where a mid-turn `post_to_room` reads it: the
       // session id stamps the entry with the turn that wrote it (spec
       // `tool-only-room-replies` §D8).
-      onSessionBound: (id) => {
-        self.noteSessionBound(room.id, target.authorId, id);
+      onSessionBound: (id, continued) => {
+        noteTurnChat(self, seated, id, continued);
         // The chats whose posts woke this turn, so a run's post carries the run (DOR-3703, M7).
         noteRoomTurnWakers(
           id,
@@ -242,12 +244,8 @@ export async function runOneInDispatch(
     // transcript under it — so the binding follows the runner's answer rather
     // than the id minted before the turn. Written before anything is
     // delivered: a post that throws must not cost the room its memory.
-    if (result.sessionId !== target.sessionId) {
-      self.deps.store.rebindRoomSession(room.id, target.authorId, result.sessionId);
-    }
-    // Its account could not take the turn, so the turn went on in a new chat
-    // on another account (DOR-5190): said once, keyed by that chat.
-    if (result.continued) announceContinued(self, room, entry, target, result.continued);
+    // A turn admission carried on in a new chat moved its seat there already.
+    followTurnChat(self, seated, result);
 
     // Armed BEFORE this dispatch settles, so `idle()` cannot report a room
     // quiet while an answer is still on its way to it.

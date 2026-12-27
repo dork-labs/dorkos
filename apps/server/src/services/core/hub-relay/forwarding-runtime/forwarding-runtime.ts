@@ -28,6 +28,7 @@
 import type {
   AgentRuntime,
   DependencyCheck,
+  LiveSessionRef,
   LockHolder,
   RuntimeCapabilities,
   SessionOpts,
@@ -89,6 +90,7 @@ import {
   type ComputerSpace,
 } from './stream-generations.js';
 import { FrameQueue } from './frame-queue.js';
+import { endRemoteSessions, type RemoteSessionEnds } from './end-sessions.js';
 
 /**
  * A forwarding runtime's type.
@@ -133,6 +135,8 @@ export interface ForwardingRuntimeDeps {
   boundTo: (sessionId: string) => string | null;
   /** Hand an event the allow list did not take to the native cards: only a runtime's own ask is kept. */
   offerAsk: (raw: unknown) => void;
+  /** Ends this runtime's chats on the computer (`sessions.end`, W16); none, nothing is ended. */
+  ends?: RemoteSessionEnds;
 }
 
 /** A forwarding runtime: the reads of one runtime on one computer. */
@@ -243,9 +247,9 @@ export class ForwardingRuntime implements AgentRuntime {
     throw chatNotBound('Renaming a chat');
   }
 
-  async endSessionsWhere(): Promise<string[]> {
-    // No turn runs on another computer before W15; W16 sends `sessions.end`.
-    return [];
+  endSessionsWhere(belongs: (session: LiveSessionRef) => boolean): Promise<string[]> {
+    // The chats the computer named live, picked by the home's own record; `sessions.end` (W16).
+    return endRemoteSessions(this.deps.ends, this.deps.runtimeType, belongs);
   }
 
   // --- The reads ---

@@ -133,7 +133,14 @@ const listAgentRequestsCapability = defineCapability({
     requests: z.array(AgentRequestOwnerItemSchema),
     nextCursor: z.string().nullable(),
   }),
-  surfaces: { http: { method: 'get', path: '/api/connectors/agent-requests', ...OWNER_BAR } },
+  surfaces: {
+    http: {
+      method: 'get',
+      path: '/api/connectors/agent-requests',
+      stability: 'stable',
+      ...OWNER_BAR,
+    },
+  },
   invoke: async (deps, { state, sessionId, ...query }, context) => {
     const owner = ownerOf(context);
     const requests = agentRequestsOf(deps);
@@ -171,7 +178,12 @@ const getAgentRequestCapability = defineCapability({
   input: z.object({ requestId: z.string().min(1).describe('The agent’s request.') }),
   output: AgentRequestOwnerItemSchema,
   surfaces: {
-    http: { method: 'get', path: '/api/connectors/agent-requests/{requestId}', ...OWNER_BAR },
+    http: {
+      method: 'get',
+      path: '/api/connectors/agent-requests/{requestId}',
+      stability: 'stable',
+      ...OWNER_BAR,
+    },
   },
   invoke: async (deps, { requestId }, context) => {
     const owner = ownerOf(context);
@@ -201,6 +213,7 @@ const previewReconciliationCapability = defineCapability({
     http: {
       method: 'post',
       path: '/api/connectors/reconciliation/previews',
+      stability: 'stable',
       success: 201,
       ...OWNER_BAR,
     },
@@ -246,6 +259,7 @@ const reverseAccessChangeCapability = defineCapability({
     http: {
       method: 'post',
       path: '/api/connectors/access-changes/{changeId}/reversal',
+      stability: 'stable',
       ...OWNER_BAR,
     },
   },
@@ -282,6 +296,7 @@ const listAppActionsCapability = defineCapability({
     http: {
       method: 'get',
       path: '/api/connectors/apps/{toolkit}/actions',
+      stability: 'stable',
       noStore: true,
       ...OWNER_BAR,
     },

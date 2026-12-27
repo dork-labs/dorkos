@@ -2,7 +2,7 @@
 
     python3 -I scripts/release-qa/rows/test_rowlib.py     (scripts/test-release-qa-rows.sh runs it)
 """
-import pathlib, sys, tempfile, unittest
+import itertools, pathlib, sqlite3, statistics, sys, tempfile, time, unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import rowlib
@@ -84,6 +84,47 @@ class RowsKept(unittest.TestCase):
         self.assertIn('todos 5->None', detail)
 
 
+class SweptByAge(unittest.TestCase):
+    """release-qa run 51853370983: one pulse_dispatch_log row turned 7 days old mid-run and read as lost."""
+    START, DAY = 1_600_000_000, 86_400   # 2020: far from today, so a cut read from the clock fails here
+
+    def read(self, ages, turn_ages=()):
+        """A snapshot of a home whose rows are this many days old at the run's start."""
+        c = sqlite3.connect(':memory:')
+        c.execute('create table pulse_dispatch_log (scheduled_fire_time integer)')
+        c.execute('create table turn_context_bodies (created_at text)')
+        at = lambda d: self.START - d * self.DAY
+        c.executemany('insert into pulse_dispatch_log values (?)', [(int(at(d) * 1000),) for d in ages])
+        c.executemany('insert into turn_context_bodies values (?)',
+                      [(time.strftime('%Y-%m-%dT%H:%M:%S.000Z', time.gmtime(at(d))),) for d in turn_ages])
+        s = snap({'pulse_dispatch_log': len(ages), 'turn_context_bodies': len(turn_ages)})
+        s['recent'] = rowlib.recent_rows(c, set(s['counts']), rowlib.RETENTION, self.START)
+        c.close()
+        return s
+
+    def shrunk(self, before, after): return rowlib.shrunk(before, after, **RULES | {'retention': rowlib.RETENTION})
+
+    def test_a_row_that_ages_out_mid_run_is_not_a_loss(self):
+        self.assertEqual(self.shrunk(self.read([1, 5.9, 6.999]), self.read([1, 5.9])), [])
+
+    def test_a_row_inside_the_window_that_goes_is_a_loss(self):
+        self.assertEqual(self.shrunk(self.read([1, 5.9, 6.999]), self.read([1, 6.999])),
+                         ['pulse_dispatch_log rows inside its 7 days 2->1'])
+
+    def test_a_row_that_ages_out_is_named(self):
+        self.assertEqual(rowlib.aged_out(self.read([1, 6.999]), self.read([1]), rowlib.RETENTION),
+                         '; pulse_dispatch_log 2->1, aged out past 7 days (inside, less a day: 1->1)')
+        self.assertEqual(rowlib.aged_out(self.read([1]), self.read([1]), rowlib.RETENTION), '')
+
+    def test_the_days_match_the_servers(self):
+        src = (ROOT / 'apps/server/src/services/tasks/run-retention.ts').read_text()
+        self.assertIn(f"DISPATCH_LOG_TTL_MS = {rowlib.RETENTION['pulse_dispatch_log'][1]} * 24 * 60 * 60 * 1000;", src)
+
+    def test_text_times_are_still_read(self):
+        self.assertEqual(self.shrunk(self.read([], [2, 28, 29.5]), self.read([], [2])),
+                         ['turn_context_bodies rows inside its 30 days 2->1'])
+
+
 class ConfigRemovals(unittest.TestCase):
     REMOVALS = {'//': 'comment', '0.161.0': {'migration': 'dropLegacyMcpKey', 'removes': ['mcp.apiKey']}}
     BEFORE = {'mcp.apiKey': '"made-up"', 'mcp.enabled': 'true', 'ui.theme': '"dark"'}
@@ -150,6 +191,49 @@ class BackupTiming(unittest.TestCase):
     def test_no_samples_is_no_pass(self):
         self.assertFalse(rowlib.backup_verdict([], [40.0])['ok'])
         self.assertFalse(rowlib.backup_verdict([40.0], [])['ok'])
+
+
+def memory_verdict_before(news, olds, rounds):
+    """The memory row's judgement as rows.py made it before it printed each reading, kept to compare."""
+    if not len(news) == len(olds) == rounds: return False
+    return statistics.median(news) / statistics.median(olds) <= 1.5
+
+
+class Memory(unittest.TestCase):
+    MB = 1024
+
+    def test_the_same_readings_give_the_same_verdict_as_before(self):
+        values = [600, 751, 1100, 1126, 1127, 1700]
+        sides = [[x * self.MB for x in s] for s in itertools.product(values, repeat=3)] + [[], [751 * self.MB]]
+        seen = set()
+        for news, olds in itertools.product(sides, repeat=2):
+            ok = rowlib.memory_verdict(news, olds, 3, '0.1.0')[0]
+            self.assertEqual(ok, memory_verdict_before(news, olds, 3), (news, olds))
+            seen.add(ok)
+        self.assertEqual(seen, {True, False})
+
+    def test_the_bar_is_1_5x_and_inclusive(self):
+        self.assertTrue(rowlib.memory_verdict([1500] * 3, [1000] * 3, 3, '0.1.0')[0])
+        self.assertFalse(rowlib.memory_verdict([1501] * 3, [1000] * 3, 3, '0.1.0')[0])
+
+    def test_every_judged_reading_is_printed(self):
+        _, detail = rowlib.memory_verdict([x * self.MB for x in (745, 1100, 1130)], [x * self.MB for x in (751, 740, 1090)], 3, '0.1.0')
+        self.assertIn('candidate 1100 MB vs 0.1.0 751 MB = 1.46x', detail)
+        self.assertIn('new [745, 1100, 1130] old [751, 740, 1090] MB', detail)
+
+    def test_a_missing_reading_fails(self):
+        ok, detail = rowlib.memory_verdict([1000] * 2, [1000] * 3, 3, '0.1.0')
+        self.assertFalse(ok)
+        self.assertIn('candidate 2/3, 0.1.0 3/3', detail)
+
+    def test_the_split_adds_up_to_the_judged_total(self):
+        procs = rowlib.parse_rss('  4242  700001 node\n  4250   60002 /usr/local/bin/git\n 4251 0 node <defunct>\n\n')
+        self.assertEqual(procs, [(4242, 700001, 'node'), (4250, 60002, 'git'), (4251, 0, 'node <defunct>')])
+        self.assertEqual(rowlib.rss_total(procs), 760003)
+        self.assertEqual(rowlib.rss_detail(procs), '742 MB (760003 kB = node[4242] 700001 + git[4250] 60002 + node <defunct>[4251] 0)')
+
+    def test_no_reading_is_said_and_never_raises(self):
+        for procs in (None, [], [(4242, 0, 'node')]): self.assertEqual(rowlib.rss_detail(procs), 'no reading')
 
 
 if __name__ == '__main__':

@@ -109,6 +109,7 @@ import { setRemoteCommunityDb } from '../../services/communities/remote/state.js
 import { exposeDesktopSignInMint } from '../../services/core/auth/desktop-sign-in.js';
 import { readGatePosture } from '../../services/core/auth/gate-policy.js';
 import { startLiveConnectionSweep } from '../../services/core/auth/sessions/live-connections.js';
+import { startProgramConnectionSweep } from '../../services/core/auth/programs/live-program-connections.js';
 import { watchRemoteAccessSwitch } from '../../middleware/remote-access-switch.js';
 import {
   endSetupSignIns,
@@ -124,9 +125,11 @@ import {
 } from './work-graph.js';
 import { ActivityService } from '../../services/record/activity/activity-service.js';
 import { wireAuditTrail } from '../../services/record/audit/index.js';
+import { addPendingSettingsRecords } from '../../lib/command-line/pending-settings-records.js';
 import { wireKeyAudit } from '../hub/key-audit.js';
 import { wireAgentPause } from '../../services/mesh/pause/index.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
+import { directSendCallerRevoked } from './agent-persona-deps.js';
 import { isAgentLaunchCapFull } from '../../services/session/launch/launch-cap.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
@@ -243,6 +246,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     },
     ...runStartSources(db, refs),
     takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
+    // A program's direct send whose key no longer works never starts (send-to-an-agent §8.6).
+    callerRevoked: directSendCallerRevoked(db),
     returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),
     // Mesh and the pause service start later, so the turn port reads them at call time.
     agentHome: () => {
@@ -457,6 +462,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   // A sign-in ended outside this process (`dorkos auth reset-password` writes
   // the database directly) still closes what it had open, within a sweep.
   startLiveConnectionSweep((ids) => liveSessionIds(auth, ids));
+  startProgramConnectionSweep(db); // the same, for programs' keys
   // Turning Remote Access off closes every stream another device holds (DOR-3650).
   watchRemoteAccessSwitch();
   // The sign-in `dorkos auth enable` made while signing up is held by no
@@ -516,6 +522,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     installId: connectorInstallationId,
     readOwnerAccount,
   });
+  // What settings commands saved while the database could not take their rows.
+  addPendingSettingsRecords(dorkHome, db, auditAccounts);
   // The signing keys' rows (made, loaded), by fingerprint, before either key is read.
   wireKeyAudit();
   // A run's background calls are counted from their audit records as they land (C11-3).

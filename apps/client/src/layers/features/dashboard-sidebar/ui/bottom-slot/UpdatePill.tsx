@@ -4,8 +4,9 @@
  * Present only while there is something to say about an update. On the desktop
  * app that means a download in progress or one that failed (DOR-4846), a
  * downloaded update waiting for a restart, or one that was staged and then
- * failed to install; on a web or CLI install it means a newer
- * published version, and the pill hands over the one command that installs it.
+ * failed to install. Elsewhere it means a newer published version: the pill
+ * hands over the one command that installs it, or says where to install it when
+ * no command here can.
  *
  * It lived inside `SidebarFooterStrip`, stacked above the nav row. It is a
  * candidate in the sidebar's bottom slot now, so it takes its turn against the
@@ -21,9 +22,6 @@ import { Check, Copy, Download, RotateCw, X } from 'lucide-react';
 import { cn, useCopyFeedback } from '@/layers/shared/lib';
 import { Progress } from '@/layers/shared/ui';
 import type { UpdateReadiness } from './use-update-ready';
-
-/** The command that updates a web/CLI install, offered by the pill. */
-const UPDATE_COMMAND = 'npm update -g dorkos';
 
 /**
  * What the card says when an update was staged and then did not install.
@@ -119,9 +117,10 @@ export function UpdatePill({ update }: UpdatePillProps) {
   // the dismissal lands.
   const { copied, failed, copy } = useCopyFeedback();
 
+  const command = update.kind === 'command' ? update.command : null;
   const handleCopy = useCallback(() => {
-    void copy(UPDATE_COMMAND);
-  }, [copy]);
+    if (command) void copy(command);
+  }, [command, copy]);
 
   if (update.kind === 'none') return null;
 
@@ -207,6 +206,28 @@ export function UpdatePill({ update }: UpdatePillProps) {
     );
   }
 
+  const dismissButton = (
+    <button
+      type="button"
+      onClick={update.dismiss}
+      aria-label="Dismiss update notification"
+      className="text-sidebar-foreground/70 hover:text-sidebar-foreground focus-ring rounded-md p-0.5 transition-colors duration-150"
+    >
+      <X className="size-(--size-icon-xs)" />
+    </button>
+  );
+
+  if (update.kind === 'elsewhere') {
+    return (
+      <div role="group" aria-label="Update available" className="flex items-start gap-1 px-0.5">
+        <p className="text-sidebar-foreground/70 text-2xs flex-1 leading-snug">
+          {`${update.name} ${update.latestVersion} is available. ${update.instruction}`}
+        </p>
+        {dismissButton}
+      </div>
+    );
+  }
+
   return (
     <div className="flex items-center gap-1 px-0.5">
       <button
@@ -222,14 +243,7 @@ export function UpdatePill({ update }: UpdatePillProps) {
         )}
         {copyLabel(update.latestVersion, copied, failed)}
       </button>
-      <button
-        type="button"
-        onClick={update.dismiss}
-        aria-label="Dismiss update notification"
-        className="text-sidebar-foreground/70 hover:text-sidebar-foreground focus-ring rounded-md p-0.5 transition-colors duration-150"
-      >
-        <X className="size-(--size-icon-xs)" />
-      </button>
+      {dismissButton}
     </div>
   );
 }

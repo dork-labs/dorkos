@@ -180,7 +180,7 @@ describe('the dorkos tool-surface digest', () => {
   it('moves when a permission hides one tool from the list', () => {
     // Purpose: `hiddenToolNames` is applied before the digest, so a Blocked
     // tool leaves a warm process's list too (the "next turn" promise of
-    // `permission-tool-filter.ts`).
+    // `tool-visibility.ts`).
     const registry = composeCapabilityRegistryForDocs();
     expect(surfaceOf(registry, new Set(['relay_list_endpoints']))).not.toBe(surfaceOf(registry));
     // Hiding a name the list does not carry changes nothing.

@@ -144,7 +144,9 @@ const listDefinitionsCapability = defineCapability({
   areaNote: PERSON_ONLY_NOTE,
   input: z.object({ connectionId: ConnectionId, cursor: Cursor }).strict(),
   output: ConnectionEventDefinitionPageSchema,
-  surfaces: { http: { method: 'get', path: `${PATH}/definitions`, ...EVENT_DOOR } },
+  surfaces: {
+    http: { method: 'get', path: `${PATH}/definitions`, stability: 'stable', ...EVENT_DOOR },
+  },
   invoke: async (deps, { connectionId, cursor }, context) => {
     const owner = ownerOf(context);
     try {
@@ -173,7 +175,9 @@ const listSubscriptionsCapability = defineCapability({
   areaNote: PERSON_ONLY_NOTE,
   input: z.object({ connectionId: ConnectionId, cursor: Cursor }).strict(),
   output: ConnectionEventSubscriptionPageSchema,
-  surfaces: { http: { method: 'get', path: `${PATH}/subscriptions`, ...EVENT_DOOR } },
+  surfaces: {
+    http: { method: 'get', path: `${PATH}/subscriptions`, stability: 'stable', ...EVENT_DOOR },
+  },
   invoke: async (deps, { connectionId, cursor }, context) => {
     const owner = ownerOf(context);
     try {
@@ -202,7 +206,7 @@ const getSourceCapability = defineCapability({
   areaNote: PERSON_ONLY_NOTE,
   input: z.object({ connectionId: ConnectionId }).strict(),
   output: ConnectionEventSourceStatusSchema,
-  surfaces: { http: { method: 'get', path: `${PATH}/source`, ...EVENT_DOOR } },
+  surfaces: { http: { method: 'get', path: `${PATH}/source`, stability: 'stable', ...EVENT_DOOR } },
   invoke: async (deps, { connectionId }, context) => {
     const owner = ownerOf(context);
     try {
@@ -243,6 +247,7 @@ const removeSubscriptionCapability = defineCapability({
     http: {
       method: 'delete',
       path: `${PATH}/subscriptions/{subscriptionId}`,
+      stability: 'stable',
       success: 204,
       ...EVENT_DOOR,
     },

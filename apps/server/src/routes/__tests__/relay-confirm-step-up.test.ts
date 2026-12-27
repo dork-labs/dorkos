@@ -45,17 +45,17 @@ vi.mock('../../services/record/audit/audit-trail.js', async (importOriginal) => 
   recordAudit: vi.fn(),
 }));
 
-import { Hono } from 'hono';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { STEP_UP_TTL_MS, StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
 
-import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
 import { AdapterError, type AdapterManager } from '../../services/relay/adapter-manager.js';
-import { confirmReason, registerConfirmReferencesRoute } from '../relay-adapter-http.js';
+import { confirmReason } from '../relay-adapter-http.js';
+import { connectionWritePort } from '../relay-adapter-setting-routes.js';
+import { relayConnectionWritesGroup } from './relay-connection-writes-group.js';
 import { createStepUpRoutes, type StepUpRouteDeps } from '../step-up.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { relaySetupReadDomain } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
@@ -119,12 +119,10 @@ const stepUpDeps: StepUpRouteDeps = {
 let adapterManager: AdapterManager;
 
 function app(user: RequestUser | null = OWNER) {
-  const relay = new Hono<ApiEnv>();
-  registerConfirmReferencesRoute(relay, adapterManager, () => state.ownerId !== null);
   return target.mount(
     honoGroupListener(
       [
-        { path: '/api/relay', routes: relay },
+        relayConnectionWritesGroup(adapterManager),
         { path: '/api/step-up', routes: createStepUpRoutes(stepUpDeps) },
       ],
       {
@@ -241,14 +239,30 @@ describe('Confirm this setting, with "Confirm it’s you"', () => {
     expect(connection.paused).toBe(true);
   });
 
+  // The mount's owner bar runs afresh on the confirm and, refused, reads as no hold
+  // (Security t1j): nothing about the held action is told, and nothing is written.
   it('re-checks the owner when it commits: an owner replaced while the sheet was up writes nothing', async () => {
     const id = await heldId();
     // Another account now owns this install; the session that held it does not.
     state.notTheOwner = true;
     const res = await confirmWith(id, PASSWORD);
-    expect(res.body).toMatchObject({ ok: true, status: 403, result: { code: 'owner_only' } });
+    expect(res.body).toMatchObject({ status: 404 });
     expect(confirmReferences).not.toHaveBeenCalled();
     expect(connection.paused).toBe(true);
+  });
+
+  it('writes a confirm only for the owner, and only once they confirmed it, whatever reaches it', async () => {
+    const port = connectionWritePort({ adapterManager });
+    const owner = { owner: true, agentPresented: false, personHere: () => true };
+    await expect(port.confirmSettings('wh', 'fp-1', owner, false)).rejects.toThrow(/held/);
+    expect(confirmReferences).not.toHaveBeenCalled();
+    const notOwner = { ...owner, owner: false };
+    await expect(port.confirmSettings('wh', 'fp-1', notOwner, true)).rejects.toMatchObject({
+      payload: { code: 'RELAY_CONNECTION_PERSON_HERE' },
+    });
+    expect(confirmReferences).not.toHaveBeenCalled();
+    await port.confirmSettings('wh', 'fp-1', owner, true);
+    expect(confirmReferences).toHaveBeenCalledOnce();
   });
 
   it('Undo asks for nothing, and pauses it again', async () => {
@@ -259,6 +273,24 @@ describe('Confirm this setting, with "Confirm it’s you"', () => {
     expect(res.status).toBe(200);
     expect(connection.paused).toBe(true);
   });
+
+  it.each(['post', 'delete'] as const)(
+    'refuses a signed-in non-owner (%s), and records nothing (DOR-3271)',
+    async (method) => {
+      state.notTheOwner = true;
+      const res = await request(app())
+        [method]('/api/relay/adapters/wh/confirm-references')
+        .set('Origin', OWN_ORIGIN)
+        .send({ fingerprint: connection.fingerprint });
+      expect(res.status).toBe(403);
+      expect(res.headers['content-type']).toContain('application/problem+json');
+      expect(res.body).toMatchObject({
+        code: 'owner_only',
+        detail: 'Only the owner of this DorkOS can confirm this setting.',
+      });
+      expect(confirmReferences).not.toHaveBeenCalled();
+    }
+  );
 
   // Security's ruling on DOR-3467: with no owner there is no password to ask
   // for, so the person at this computer confirms with no sheet; a program never does.

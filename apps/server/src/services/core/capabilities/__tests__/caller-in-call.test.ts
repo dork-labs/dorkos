@@ -13,6 +13,7 @@ import { noopLogger } from '@dorkos/shared/logger';
 
 import { composeRegistry, type CapabilityHandlerContext } from '../index.js';
 import { defineCapability } from '../capability-definition.js';
+import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
 import { buildCaller, type CallerBuilderPorts } from '../context/caller.js';
 import type { RequestFacts } from '../../../../http/request-facts.js';
 import type { RequestUser } from '../../auth/session-gate.js';
@@ -115,6 +116,15 @@ describe('the caller, in its order', () => {
       true
     );
     expect(caller).toBeUndefined();
+  });
+
+  // The one exception to the case above (spec `send-to-an-agent` §6.2, P52): these act as
+  // their caller, so their approvals are bound to its key. Add one only with Security's yes.
+  it('keeps its caller on an approved retry only for the capabilities that bind it', () => {
+    const binding = composeCapabilityRegistryForDocs()
+      .capabilities.filter((capability) => capability.approvalBindsCaller)
+      .map((capability) => capability.id);
+    expect(binding).toEqual(['agent.send', 'runs.halt']);
   });
 
   it('is the person only by the person rule, with the owner’s account', async () => {

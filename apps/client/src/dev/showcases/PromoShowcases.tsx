@@ -166,7 +166,12 @@ function BottomSlotInPanel() {
       show: state === 'update',
       render: () => (
         <UpdatePill
-          update={{ kind: 'command', latestVersion: '9.9.9', dismiss: () => setState('empty') }}
+          update={{
+            kind: 'command',
+            latestVersion: '9.9.9',
+            command: 'npm update -g dorkos',
+            dismiss: () => setState('empty'),
+          }}
         />
       ),
     },
@@ -243,6 +248,16 @@ const DESKTOP_UPDATE_STATES: { label: string; update: UpdateReadiness }[] = [
   },
   { label: 'Ready to restart', update: { kind: 'desktop-restart', restart: () => {} } },
   { label: 'Install failed', update: { kind: 'desktop-install-failed', downloadFresh: () => {} } },
+  {
+    label: 'In a browser, on the Mac app’s server',
+    update: {
+      kind: 'elsewhere',
+      name: 'Mac app',
+      latestVersion: '0.139.0',
+      instruction: 'Install it from the app on your Mac.',
+      dismiss: () => {},
+    },
+  },
 ];
 
 /** Each desktop update state in a sidebar-width panel, side by side. */

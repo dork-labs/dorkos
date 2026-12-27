@@ -115,6 +115,18 @@ check 'no patch (a very large file): its content is unknown and counts' 0 "$?"
 hits_of "apps/server/src/services/mesh/doors/__tests__/agent-doors.test.ts=@@ -1 +1 @@
 +  tier: 'act',"
 check 'a tier in a test is not a hit' 1 "$rc"
+# The table of named member checks gives each a tier, but defines no capability.
+named=apps/server/src/services/core/member-checks/named-actions.ts
+hits_of "$named=@@ -1 +1 @@
++    tier: 'act',"
+check 'a tier in the named member checks is not a hit' "1 " "$rc $out"
+hits_of "$named=@@ -1 +1 @@
++    tier: 'act'," "$door=@@ -1 +1 @@
++  tier: 'act',"
+check '... and does not hide a capability tier changed with it' "0 capability-id-tier $door" "$rc $out"
+hits_of "${named%/*}/member-gate.ts=@@ -1 +1 @@
++  tier: 'act',"
+check '... only that file: its neighbours still count' 0 "$rc"
 hits_of "$door=@@ -1 +1 @@
 +  tier: 'act'," .claude/skills/mesh/SKILL.md
 check 'an instruction file changed with it: the PM case does not apply' 1 "$rc"
@@ -138,6 +150,7 @@ if git -C "$repo_root" rev-parse --git-dir >/dev/null 2>&1; then
     include "pm-go-paths";
     [$cfg[0].cases[].paths[] as $g | select(any($t[0][]; pm_glob_any([$g])) | not) | $g] | join(", ")')
   check 'every glob in the list matches a tracked file' '' "$stale"
+  check 'the excluded member-check table is still at its path' "$named" "$(git -C "$repo_root" ls-files -- "$named")"
 fi
 
 # --- bad input ---

@@ -19,6 +19,7 @@ import {
 } from '@dorkos/shared/permissions';
 import { useTransport } from '@/layers/shared/model';
 import { permissionKeys } from './permission-keys';
+import type { WriteOptions } from './use-outside-text';
 
 /**
  * The entries of a list answer that fit a trusted source's shape. Anything else, an answer that
@@ -49,16 +50,18 @@ export function useTrustedSources() {
 }
 
 /**
- * The MCP servers that can be trusted, each with its endpoint in words. A candidate that doesn't
- * fit its shape is left out, never offered. Read only once a person picks the MCP server kind,
- * where the picker mounts.
+ * The MCP servers that can be trusted, each with its endpoint in words, every page joined. A
+ * candidate that doesn't fit its shape is left out, never offered. Read only once a person picks
+ * the MCP server kind.
  *
+ * @param enabled - Whether to read them now; `false` until the MCP server kind is picked.
  * @returns The TanStack Query result for `GET /api/permissions/trusted-sources/mcp-candidates`.
  */
-export function useMcpTrustCandidates() {
+export function useMcpTrustCandidates(enabled = true) {
   const transport = useTransport();
   return useQuery({
     queryKey: permissionKeys.mcpTrustCandidates(),
+    enabled,
     queryFn: async (): Promise<McpTrustCandidate[]> => {
       const answer = await transport.listMcpTrustCandidates();
       const list = Array.isArray(answer?.candidates) ? answer.candidates : [];
@@ -80,14 +83,16 @@ interface AddTrustedSourceInput {
  * Trust a source. Not optimistic, like every permission write: it waits on the owner's
  * confirmation, and the list changes only when a fresh read says so.
  *
+ * @param options - Whether the caller shows a failure itself.
  * @returns The TanStack mutation.
  */
-export function useAddTrustedSource() {
+export function useAddTrustedSource({ showsFailure = false }: WriteOptions = {}) {
   const transport = useTransport();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ entry, surface }: AddTrustedSourceInput) =>
       transport.addTrustedSource({ entry, surface }),
+    meta: { suppressErrorToast: showsFailure },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: permissionKeys.all });
     },

@@ -55,6 +55,7 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   'connectors.revoke_mini_app_access': 'local',
   'connectors.set_chat_connection': 'local',
   'connectors.list_providers': 'local',
+  'connectors.remove_provider_key': 'local',
   // Which agents change an app without asking (DOR-5645): agent ids, names and team ids.
   'connectors.list_agent_allowances': 'local',
   'connectors.allow_agent_writes': 'local',

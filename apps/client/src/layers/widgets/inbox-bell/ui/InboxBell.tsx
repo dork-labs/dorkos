@@ -1,7 +1,7 @@
 import { resolvePill } from '../lib/inbox-pill';
 export { waitingLabel } from '../lib/inbox-pill';
 import { FailingScheduleList } from './FailingScheduleList';
-import { appRoutes } from '@/layers/shared/lib';
+import { appRoutes, getActionStepUpShowing } from '@/layers/shared/lib';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from '@tanstack/react-router';
 import { motion } from 'motion/react';
@@ -40,6 +40,7 @@ import {
   ApprovalsUnavailable,
   useApprovalCards,
   DeclinedHookReviews,
+  keepEscInAskLess,
 } from '@/layers/features/approvals';
 import { takeOffersShownInBell, useExtensionDecisionActions } from '@/layers/entities/extension';
 import { usePinnedDrainBeat } from '../model/use-pinned-drain-beat';
@@ -318,8 +319,17 @@ export function InboxBell() {
             side="bottom"
             className="w-[min(30rem,calc(100vw-1.5rem))]"
             // Esc in a security fix's skip confirm means Don’t skip, never close
-            // the Inbox: the popover hears Esc first, in the capture phase.
-            onEscapeKeyDown={keepEscInSkipConfirm}
+            // the Inbox: the popover hears Esc first, in the capture phase. In a card's
+            // "Ask less next time" it closes only that.
+            onEscapeKeyDown={(event) => {
+              keepEscInSkipConfirm(event);
+              keepEscInAskLess(event);
+            }}
+            // "Confirm it's you" opens over the Inbox for a change made in it; what it
+            // answers is shown on the card, so the Inbox stays.
+            onInteractOutside={(event) => {
+              if (getActionStepUpShowing() !== null) event.preventDefault();
+            }}
           >
             {/* Mobile sheet header. Returns null on desktop, where the headings
                 below take over — the two are exact complements at the same

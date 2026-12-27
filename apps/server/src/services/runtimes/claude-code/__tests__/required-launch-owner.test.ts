@@ -4,6 +4,7 @@ import { mkdtemp, mkdir, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { throughTestSeam } from '../../../../__tests__/setup/turn-rules-wiring.js';
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { eq, roomSeatLaunchRequirements, sessionMetadata, type Db } from '@dorkos/db';
@@ -139,9 +140,11 @@ async function fixture(persistent: boolean, requiredOwner: 'local' | 'global') {
   runtimeRegistry.setDb(globalDb);
   const id = randomUUID();
   constrain(requiredOwner === 'local' ? localDb : globalDb, id, home, root);
-  runtime = new ClaudeCodeRuntime(dorkHome, home);
-  owner.register(runtime);
-  runtime.setSessionSettings(owner);
+  const bare = new ClaudeCodeRuntime(dorkHome, home);
+  owner.register(bare);
+  bare.setSessionSettings(owner);
+  // Each send holds its rules object, as the registry's do; without one a turn counts as marked.
+  runtime = throughTestSeam(bare);
   const cli = persistent ? new FakeCli() : undefined;
   const queries: Array<ReturnType<typeof sdkQueryFor>> = [];
   if (cli) {

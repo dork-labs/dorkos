@@ -17,17 +17,28 @@ import type { Db } from '@dorkos/db';
 import type { RuntimeCapabilities, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
+import { hostRefOf } from '@dorkos/shared/space-computers';
+import type { AgentFactsPort } from '@dorkos/shared/agent-facts';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { Task, TaskRun } from '@dorkos/shared/types';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
+import type { TurnPromptBlocks } from '@dorkos/shared/wire/turns';
 import type { ServerRole } from '../../lib/server-role.js';
 import { serverRolePolicy } from '../compose/role-policy.js';
-import { computerConnection, homeComputers } from '../../services/core/hub-relay/index.js';
+import {
+  computerConnection,
+  forwardingRuntimes,
+  homeComputers,
+} from '../../services/core/hub-relay/index.js';
 import {
   ComputerFaces,
   installComputerFaces,
 } from '../../services/core/hub-relay/remote-face/computer-faces.js';
-import { buildPromptBlocks } from '../../services/core/hub-relay/remote-face/prompt-blocks.js';
+import {
+  buildPromptBlocks,
+  type PromptBlockFacts,
+  type PromptBlocksFor,
+} from '../../services/core/hub-relay/remote-face/prompt-blocks.js';
 import {
   HomeRules,
   type RulesChannel,
@@ -37,25 +48,34 @@ import {
   installRemoteRunRules,
   type RemoteRunInputs,
 } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
+import { resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
+import { toolsHeldInAMarkedTurn } from '../../services/core/capabilities/catalog/tool-visibility.js';
 import { hasMarks, marksForTurn } from '../../services/core/turn-power/turn-marks.js';
 import { buildTurnRules } from '../../services/core/turn-power/turn-rules/builder.js';
 import { chatFactsOf, sessionAgentNow } from '../../services/core/agent-identity/session-agent.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { resolveAgentIdForPath } from '../../services/mesh/agent-path-lookup.js';
+import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import type { RemoteStartDeps } from '../../services/runs/effects/handlers/start-remote.js';
 import { ChatComputerBindings } from '../../services/runs/remote-runs/chat-bindings.js';
 import { RemoteChatQueue } from '../../services/runs/remote-runs/remote-chat-queue.js';
 import { remoteRunLeases } from '../../services/runs/remote-runs/remote-lease.js';
+import { stopRemoteRun } from '../../services/runs/remote-runs/remote-run-face.js';
 import { createRunRulesVersion } from '../../services/runs/rules-version/run-rules-version.js';
+import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
 import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
+import { everyIdOf } from '../../services/session/resolution/session-key-registry.js';
 import { sessionAgentFacts } from '../../services/session/turn-port/agent-facts.js';
 import { getComputerTurnPort } from '../../services/session/turn-port/index.js';
 import { turnTrustOf } from '../../services/session/turn-port/intents/command-intent-launch.js';
 import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
+import { turnToolList } from '../runtimes/turn-tool-list.js';
 import { localExtensionSource } from './extension-starts.js';
+import { composeRemoteRunControls, recordUnusedAnswer } from './remote-run-controls.js';
+import { composeRemotePauses } from './remote-pauses.js';
 
 /** A run the home still counts as live. */
 const LIVE = new Set(['starting', 'started', 'running']);
@@ -209,6 +229,32 @@ export function remoteRunInputsOf(request: TurnStartRequest, computerId: string)
   };
 }
 
+/**
+ * A remote start's prompt blocks, built when it is sent: the agent's home and
+ * manifest as the home's facts port reads them now, so a manifest that turns
+ * memory off (`conventions.memory: false`) sends none, as a Mac's turn renders
+ * none; an agent the port cannot read sends no memory either.
+ *
+ * @param facts - The home's agent facts port.
+ * @param turn - The start, the computer it goes to, the placement read and its task.
+ * @internal Exported for testing.
+ */
+export async function remoteStartBlocks(
+  facts: Pick<AgentFactsPort, 'get'> & PromptBlockFacts,
+  turn: Omit<PromptBlocksFor, 'agentHome' | 'manifest' | 'task'> & {
+    readonly task?: PromptBlocksFor['task'];
+  }
+): Promise<TurnPromptBlocks> {
+  const agentId = turn.request.agentId;
+  const agent = agentId === undefined ? null : await facts.get(agentId).catch(() => null);
+  const { task, ...rest } = turn;
+  return buildPromptBlocks(facts, {
+    ...rest,
+    ...(agent ? { agentHome: agent.home, manifest: agent.manifest } : {}),
+    ...(task ? { task } : {}),
+  });
+}
+
 /** The computer's live connection while it is present, or `null`. */
 function liveChannel(computerId: string): RulesChannel | null {
   return homeComputers.present(computerId) ? computerConnection(computerId) : null;
@@ -230,10 +276,21 @@ function isLiveRun(runId: string): boolean {
 function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept: RemoteRunRules } {
   let home: HomeRules | null = null;
   const kept = new RemoteRunRules({
-    build: (input) => buildTurnRules(input),
+    build: (input) =>
+      buildTurnRules({
+        ...input,
+        chatIds: everyIdOf(input.sessionId),
+        heldTools: toolsHeldInAMarkedTurn(),
+      }),
     rules: () => home!,
     channel: liveChannel,
     levelOf: (_runId, inputs) => homeLevelOf(levels, inputs),
+    toolsOf: async (inputs) => {
+      const home = levels.agentPath(inputs.agentId);
+      return home ? turnToolList(resolveAgentHome(home), inputs.sessionId) : undefined;
+    },
+    // A pause rides each live run's copy as `paused: true` (W19).
+    paused: (agentId) => agentPause()?.isPaused(agentId) !== undefined,
   });
   home = new HomeRules({
     builder: { rules: (run) => kept.rulesOf(run) },
@@ -264,6 +321,7 @@ function remoteHandOver(
   if (role === 'agent-computer') return undefined;
   const computers = wireComputerReads(db);
   const bindings = new ChatComputerBindings(db);
+  const keptAnswers = new PendingAnswers(db);
   const rules = composeRules(db, {
     agentPath: (agentId) => refs.meshCore?.getProjectPath(agentId),
     runtimeOf: agentRuntimeOf(
@@ -278,9 +336,22 @@ function remoteHandOver(
       channel: () => liveChannel(computerId),
       latest: () => homeComputers.reports.latest(computerId)?.runs ?? null,
       rules: rules.home,
+      hostId: () => computers.hostOfChannel(computerId),
+      cards: () => forwardingRuntimes.nativeCards,
+      kept: () => keptAnswers,
+      unused: (answer) => recordUnusedAnswer(hostRefOf(answer.hostId), answer.runId),
     })
   );
   installComputerFaces(faces);
+  composeRemoteRunControls(computers, faces, rules.home);
+  composeRemotePauses({
+    computers,
+    rules: rules.home,
+    channel: liveChannel,
+    onReport: (listener) => homeComputers.onReport(listener),
+    bootOf: (computerId) => homeComputers.reports.latest(computerId)?.bootId,
+    steady: () => homeComputers.clock.steady(),
+  });
   const placementOf = (agentId: string) => {
     const placed = computers.placedOn(agentId);
     if (!placed) return null;
@@ -291,6 +362,7 @@ function remoteHandOver(
   return {
     queue: new RemoteChatQueue(db),
     leases: remoteRunLeases,
+    stopRun: stopRemoteRun,
     bindings,
     bindingOf: (sessionId) => bindings.get(sessionId),
     boundHere: (sessionId) => {
@@ -330,12 +402,11 @@ function remoteHandOver(
         // Built when the start is sent: the agent's level read then, before its copy is signed.
         blocks: async () => {
           await rules.kept.readLevel(run.id);
-          const agent = await facts.get(agentId).catch(() => null);
-          return buildPromptBlocks(facts, {
+          const placement = (id: string) => placementOf(id)?.computerId ?? null;
+          return remoteStartBlocks(facts, {
             request: sent,
             computerId,
-            placement: (id) => placementOf(id)?.computerId ?? null,
-            ...(agent ? { agentHome: agent.home, manifest: agent.manifest } : {}),
+            placement,
             ...(task ? { task } : {}),
           });
         },

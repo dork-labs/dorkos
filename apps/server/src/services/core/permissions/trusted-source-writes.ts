@@ -16,6 +16,7 @@ import { randomBytes } from 'node:crypto';
 import {
   connectionScopeValue,
   MAX_TRUSTED_SOURCES,
+  McpEndpointLabelSchema,
   McpTrustCandidateIdSchema,
   NARROWABLE_TOOLKIT_SCOPES,
   TRUSTED_CODE_HOSTS,
@@ -33,7 +34,7 @@ import type { ActivityService } from '../../record/activity/activity-service.js'
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import { recordPermissionChange, type PermissionWriter } from './permission-history.js';
 import { PermissionError } from './permission-values.js';
-import { mcpTrustCandidateById } from './mcp-trust/trusted-mcp-candidates.js';
+import { mcpEndpointLine, mcpTrustCandidateById } from './mcp-trust/trusted-mcp-candidates.js';
 
 /** The value a `trusted-source` change records for "on the list". */
 export const TRUSTED = 'trusted';
@@ -175,6 +176,8 @@ function changeOf(entry: TrustedSource, added: boolean): PermissionChange {
 export interface TrustedSourceWriteResult {
   changes: PermissionChange[];
   trustedSources: TrustedSource[];
+  /** The history line to Undo the change by; `null` when nothing changed or none was written. */
+  eventId: string | null;
 }
 
 /**
@@ -223,7 +226,14 @@ function placeOf(entry: TrustedSourceAdd): NewTrustedSource {
       400
     );
   }
-  return { kind: 'mcp-server', server: candidate.server, endpoint: candidate.fingerprint };
+  // The row's short line, from the same words the card showed: every hidden value stays hidden.
+  const label = McpEndpointLabelSchema.safeParse(mcpEndpointLine(candidate.endpoint));
+  return {
+    kind: 'mcp-server',
+    server: candidate.server,
+    endpoint: candidate.fingerprint,
+    ...(label.success ? { endpointLabel: label.data } : {}),
+  };
 }
 
 /**
@@ -245,7 +255,7 @@ export function addTrustedSource(
     const list = listTrustedSources();
     const key = trustedSourcePlaceKey(entry);
     if (list.some((kept) => trustedSourcePlaceKey(kept) === key)) {
-      return { changes: [], trustedSources: list };
+      return { changes: [], trustedSources: list, eventId: null };
     }
     // A path narrows only a code host, where a read can name its repo; anywhere else it would
     // never match, and the list would say a source is trusted that never is.
@@ -276,8 +286,8 @@ export function addTrustedSource(
     store.write(next);
     const changes = [changeOf(stored, true)];
     audit(stored, true, false);
-    await recordPermissionChange(activity, { changes, surface, writer });
-    return { changes, trustedSources: next };
+    const eventId = await recordPermissionChange(activity, { changes, surface, writer });
+    return { changes, trustedSources: next, eventId: eventId ?? null };
   });
 }
 
@@ -308,8 +318,8 @@ export function removeTrustedSource(
     store.write(next);
     const changes = [changeOf(entry, false)];
     audit(entry, false, false);
-    await recordPermissionChange(activity, { changes, surface, writer });
-    return { changes, trustedSources: next };
+    const eventId = await recordPermissionChange(activity, { changes, surface, writer });
+    return { changes, trustedSources: next, eventId: eventId ?? null };
   });
 }
 

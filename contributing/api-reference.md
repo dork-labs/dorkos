@@ -122,7 +122,7 @@ Every operation carries `x-stability`: `stable`, `preview` or `internal` (ADR `2
 **Where the value comes from**, first match wins (`services/core/openapi/stability.ts`):
 
 1. The operation's own declaration: `stability` on a capability's `http` surface, or `'x-stability'` on a hand `registerPath` call. For hand routes the place is `OPERATION_STABILITY`, one table beside the groups: the session list's paging, the session routes only the app calls, the two old streams kept until `/api/events` replaces them, and the operations public docs send people to in otherwise internal groups (a project's Claude accounts, an extension's secrets and the extension list). A key the document lacks fails the export.
-2. A capability with none is `internal` in a group marked internal, and `preview` everywhere else. A capability route is promised `stable` only by its own `stability: 'stable'`.
+2. A capability with none is `internal` in a group marked internal, and `preview` everywhere else. A capability route is promised `stable` only by its own `stability: 'stable'`, so keep the label when a hand route moves: the lint gate's `lost-stable` fails a `stable` operation that stops being one unless a new changelog fragment names it (`GET /api/x/{id}`) and its new label in one bullet.
 3. A hand route with none takes its route group's value in `GROUP_STABILITY`. A group missing from that table fails `pnpm docs:export-api`, so a new group is classified the day it is documented.
 
 **The groups**, from `GROUP_STABILITY`:
@@ -397,7 +397,7 @@ Every rule blocks except `hand-registered-path`, which is **advisory** (`blockin
 | `list-paging`          | A GET whose last segment is static and whose 200 body is a list, but which lacks a `cursor` and `limit` query parameter or a `nextCursor` in its body.                                                                                                                                                                                                                                                                                                                                | Page the list: accept `cursor` and `limit`, return `nextCursor`.                                                 |
 | `undocumented-route`   | Blocks per route, with no baseline. A served route (from the census) with no documented operation. `ALL` middleware, wildcards, `/api/test`, `/api/ext/{id}` and the allowlist's `keptOut` routes are left out (a `keptOut` route that is documented or not served fails outright); parameter names are ignored when matching. Known gap: an `ALL` or `/*` route answers requests but is never counted here, so a route served only that way can stay undocumented without a finding. | Document the route, then regenerate the docs (above).                                                            |
 | `unserved-operation`   | A documented operation no served route answers.                                                                                                                                                                                                                                                                                                                                                                                                                                       | Serve it, or remove it from the document.                                                                        |
-| `hand-registered-path` | Advisory. A `registerPath(` call site in the hand registry: `openapi-registry.ts`, `services/core/openapi/*.ts`, and any `*-openapi.ts` or `openapi.ts` under `apps/server/src`, less calls whose literal method and path are on the hand-route allowlist. It counts call sites, not paths, so a loop that registers several paths counts once (`computer-openapi.ts` does this).                                                                                                     | Move the route onto a capability `http` surface ([Moving a hand route](#moving-a-hand-route-onto-a-capability)). |
+| `hand-registered-path` | Advisory. A `registerPath(` call site in the hand registry: `openapi-registry.ts`, `services/core/openapi/*.ts`, and any `*-openapi.ts` or `openapi.ts` under `apps/server/src`, less calls whose literal method and path are on the hand-route allowlist. It counts call sites, not paths, so a loop that registers several paths counts once (`settings-openapi.ts` does this).                                                                                                     | Move the route onto a capability `http` surface ([Moving a hand route](#moving-a-hand-route-onto-a-capability)). |
 
 **What `list-paging` counts as a list.** The 200 body, or any one member of its `oneOf`, `anyOf` or `allOf` judged on its own (so an `allOf` errs toward counting), is a top-level array, or an object that wraps a collection. An object wraps one when at least one property is an array whose items are not plain values, or when every property is an array (`{ files: string[] }`: paths, ids and tags grow without bound). Items are plain when they are an `enum`, directly or through a `$ref`, or every listed type is `string`, `number`, `integer`, `boolean` or `null`; an array with no item schema is not plain. An `id` property makes the object one resource that holds arrays (an agent manifest), except when the segment before the last is a parameter (`/rooms/{id}/members`), where the `id` names the parent and the body is judged as a list. The object's other properties are not judged, because real lists carry `warnings` or counts beside their rows (`GET /api/sessions`).
 
@@ -412,6 +412,7 @@ Every rule blocks except `hand-registered-path`, which is **advisory** (`blockin
 | `down to N` or `none left`                                 | You fixed something. Run `pnpm check:api-lint -- --update` and commit the lowered baseline.                                                             |
 | `baseline raised` or `added to the baseline`               | The baseline was edited upward by hand. Revert that edit and fix the finding instead.                                                                   |
 | `undocumented-route: <route> is served but not documented` | Document the route, or, if it is never a callable API, give its allowlist entry `keptOut` (above).                                                      |
+| `lost-stable: <operation> was stable and is now <label>`   | Add `stability: 'stable'` to the capability's `http` surface and regenerate the docs, or, if you mean it, say so in a new changelog fragment.           |
 | `cannot run` (exit 2)                                      | An input is missing or not valid JSON, the baseline lists an `undocumented-route` entry, or `--base` is not a commit. A gate that cannot measure fails. |
 
 ### Adding a route that passes
@@ -788,7 +789,8 @@ Returns server runtime information (version, port, uptime, working directory, tu
 | Field                      | Type             | Description                                                                                                                                                                         |
 | -------------------------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `version`                  | `string`         | Current server version string                                                                                                                                                       |
-| `latestVersion`            | `string \| null` | Latest version from npm, or `null` if dev mode or lookup failed                                                                                                                     |
+| `latestVersion`            | `string \| null` | Newest version for this kind of install, or `null` in dev mode or when unknown                                                                                                      |
+| `installKind`              | `string`         | How this server was installed: `desktop-mac`, `desktop-windows`, `npm`, `homebrew`, `docker`, `dev` or `unknown`                                                                    |
 | `isDevMode`                | `boolean`        | Whether the server is running a development build (from `pnpm dev` or `tsx watch`). When `true`, `latestVersion` will be `null` and upgrade notifications are suppressed in the UI. |
 | `dismissedUpgradeVersions` | `string[]`       | List of version strings the user has dismissed upgrade notifications for. Managed via `PATCH /api/config` with `{ ui: { dismissedUpgradeVersions: [...] } }`.                       |
 
@@ -1097,6 +1099,78 @@ Change one agent's own areas, actions, or Files & commands stop.
 
 - `200` - `{ changes: PermissionChange[], permissions: AgentPermissionsResponse }`
 
+## Sending to an agent
+
+One capability sends words to an agent, `agent.send` (spec `send-to-an-agent` §4, §15, DOR-5319). Every door hands it the same input and reads the same answer; no door has its own rule for who is calling, the level, the chat or the mark. Today's doors are `POST /api/messages` and `POST /api/capabilities/agent.send/invoke`; the CLI (`dorkos ask`), the outside MCP tool `agent_send` and A2A come in later steps (D10 to D12). All three operations below are `x-stability: preview`.
+
+| Operation        | Kind                    | Method and path               | `operationId` |
+| ---------------- | ----------------------- | ----------------------------- | ------------- |
+| Send to an agent | Capability `agent.send` | `POST /api/messages`          | `agent.send`  |
+| Read a run       | Capability `runs.get`   | `GET /api/runs/{runId}`       | `runs.get`    |
+| Stop a run       | Capability `runs.halt`  | `POST /api/runs/{runId}/halt` | `runs.halt`   |
+
+The run stream, `GET /api/runs/{runId}/events`, comes with D9; the `202` already names it in `stream`.
+
+**Who is calling.** `context.caller`, a server-set union (person, program, agent, peer, each with its id), set by the HTTP dispatcher from what the session gate verified, never from a header, an input field or a tool argument. A call with none answers `403 caller_unidentified`. The caller key `<kind>:<id>` (`program:<key id>`, `agent:<agent id>`, `person:<owner id>`, `peer:<credential>`) keeps each caller's conversations, sends and limits apart.
+
+### POST /api/messages
+
+**Request body** (`AgentSendInputSchema`, `@dorkos/shared/agent-send-schemas`), strict: an unknown field is `400 invalid_request`.
+
+```json
+{
+  "to": "01JZAGENTAAA0000000000000A",
+  "words": "Draft the release notes.",
+  "conversationKey": "release-0.162",
+  "idempotencyKey": "release-notes-1",
+  "waitSeconds": 0
+}
+```
+
+- `to`: an agent id or a `dork:agent:` reference. A reference of another kind (`dork:chat:`, `dork:room:`) is `400`; an address answers `400` until this install's space has a slug (item 2).
+- `words`: 1 to 198,000 characters. The turn port's cap is 200,000; the rest is room for the label and fence the server adds.
+- `conversationKey`: keeps one chat for this caller and agent. Private to the caller: the same key from another caller is another chat. None means a new chat each time.
+- `idempotencyKey`: maps to the run's `start_key`, `send:<caller key>:<key>`. The same key with the same agent, words and conversation key answers the first run with `repeat: true`; with any of them different, `422 idempotency_key_reused`. While the first call with a key is still being accepted, a second waits up to five seconds, then answers `409 idempotency_key_in_flight` with `retryAfterMs`.
+- `waitSeconds`: 0 to 60. How long the answer may wait for the run to end; the work itself has no limit.
+
+There is no chat, folder, level, runtime or model field: the server decides them.
+
+**The level and the mark** are decided once, at acceptance, and recorded on the run (origin `direct-send`, its `marks` column). The turn never runs looser than the agent's current level, whatever its chat was raised to: every turn is held to it when it starts.
+
+| Caller                       | Bound on the turn                                 | Marked as outside words            |
+| ---------------------------- | ------------------------------------------------- | ---------------------------------- |
+| The person                   | the network hold, when the request is held to it  | No                                 |
+| A program                    | its own level, Read only until its owner sets one | Unless its owner trusted its words |
+| The command line's saved key | Read only, whatever its row says                  | Yes                                |
+| An agent (with its token)    | what its own running turns carry                  | When its own turn was marked       |
+| A peer                       | Read only                                         | Yes                                |
+
+A program's and a peer's words reach the agent inside the nonce fence; a trusted program's carry one "Sent by" line; an agent's read as another agent's chat message.
+
+**Responses:**
+
+- `202` at acceptance, never at turn start, with `Location: /api/runs/{runId}` (the invoke route sends the same body as a plain `200`, with no `Location`): `{ run, runId, chat, agent, status, queuePosition, repeat, conversationKey?, caller: { kind, name, level }, stream, reply? }`. `chat` is a `dork:chat:` link, never something to send to. `reply` is present only when `waitSeconds` was above 0 and the run ended in time.
+- `400 invalid_request`, `413 request_too_large`
+- `403 caller_unidentified`; `403 forbidden` when the calling agent's own `messages` area is Blocked
+- `404 not_found`, "No agent you can send to has that name.": no such agent, or one whose send policy does not admit this caller. The two bodies are the same.
+- `409 agent_paused` for the person only; any other caller's run is accepted and waits `paused`
+- `422 idempotency_key_reused`, `409 idempotency_key_in_flight`
+- `429 rate_limited` with `retryAfterMs`: 30 sends a minute, 1,000 a day and 50 runs not yet ended for each caller key, shared by every door. The person has none of these limits.
+
+### GET /api/runs/{runId}
+
+Read a run: `{ run, runId, chat, agent, status, waiting?, ending?, reply? }`. `runId` is the bare id or a `dork:turn:` reference. Once the run has ended, `reply` is `{ text, at, moreInChat, outsideWords, truncated? }`: the last assistant message the run wrote, read from the chat's history at read time, capped at 200,000 characters; `text` is `null` when the run wrote none; `outsideWords` says whether the chat ever held words from outside. Read class `self`: an agent reads the reply inside the fence for another agent's words, and its turn takes the outside mark when the run's chat ever held words from outside. The calling chat is read from the agent's token (`callerChatOf`); a token whose chat is not mid-turn is still answered, fenced, and marks no chat.
+
+Only the caller that started the run, the person, and a program whose key has all-chats reach may read it. Anyone else, and an id no run has, gets the same `404 not_found`, "No run you can read has that id." A run another door started is read by the person and an all-chats key. 120 reads a minute for each caller key.
+
+### POST /api/runs/{runId}/halt
+
+Whoever may read a run may stop it. A run not yet started is cancelled by the space side from the run record: its waiting row leaves the chat's queue, the chat's other waiting rows stay, and its ending detail says `stopped_by_caller` (not yet which caller). Answers `{ run, status, stopped: true }`. A run that has started answers `stopped: false` with the note "This run is running and can't be stopped from here yet. Stop it in the app." and goes on; stopping one run of a busy chat comes with D8. An ended run answers its status and nothing changes.
+
+**When the owner asks to be asked.** With the `messages` area at Ask, `agent.send` and `runs.halt` answer `202 approval_required`; retry the same call with `X-DorkOS-Approval`. Both declare `approvalBindsCaller`: the yes fits only the caller that asked, the retry is named by its own credential, and the level, marks, policy and limits are worked out at the retry. A call with no caller is refused before a card is raised. Declare it only for a handler that acts as whoever is calling, with Security's yes; `caller-in-call.test.ts` pins the list.
+
+**A send's run is never folded** into another run's turn: a drain join and Send now stop at a `direct-send` queue row (its `origin_kind`), so each send gets a turn of its own, its own reply and its own limits. A program's runs not yet started are cancelled `caller_revoked` when its key is revoked, disabled or expired, at admission and when the run's queue row drains.
+
 ## Relay Endpoints
 
 All relay endpoints are under `/api/relay/` and are mounted only when Relay is on (`relay.enabled`, default `true`, or the `DORKOS_RELAY_ENABLED` override; see [Feature Flags](#feature-flags)). When Relay is off, the relay router is not mounted and requests return 404.
@@ -1119,12 +1193,14 @@ Send a message to a subject pattern.
 
 The server sets the sender (`routes/relay-message-sender.ts`, DOR-5151). The person's own turn (`sessionLauncherOf`, the chat route's rule) keeps the `from` it names. A verified agent sends from its own registered address, anyone else from `relay.external.http`, and a caller other than the person naming a `relay.human.*` sender is refused, except a verified agent, which is sent from its own address. A message that is not the person's has its turn-shaping payload fields and `responseContext` removed and carries its agent's marks (`launcherTurnCeiling`). A verified agent's message to a chat's own address (`relay.agent.<runtime>.<sessionId>`) meets the chat route's place rule (`routes/relay-chat-place.ts`, `chatPlaceRefusal`, DOR-5200) and gets the same `403 DESK_NOT_OWN` answer.
 
+A program's message to a `relay.agent.*` subject (a caller that is neither the person nor a verified agent) is refused `403 forbidden`, "Send to an agent with POST /api/messages.", before anything is published; send to an agent with `agent.send` (`outsideAgentSendRefusal`, `routes/relay-message-sender.ts`).
+
 **Responses:**
 
 - `200` - Message sent: `{ messageId: string, deliveredTo: number }`
 - `400` - Validation error
 - `401` - Login requires a credential, or `person_session_required` for an app window without a session
-- `403` - Reserved sender, destination or reply address, `person_required` for a person's address from someone else, or `DESK_NOT_OWN` for a chat a verified agent may not send into
+- `403` - Reserved sender, destination or reply address, `person_only` for a person's address from someone else, `forbidden` for a program's message to an agent subject, or `desk_not_own` for a chat a verified agent may not send into
 
 ### GET /api/relay/messages
 

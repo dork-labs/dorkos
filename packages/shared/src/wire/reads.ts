@@ -43,7 +43,8 @@ import { AgentComputerWebFrameSchema } from '../session-relay-agent-computer.js'
 import { RuntimeTypeSchema } from './status.js';
 import { AgentsSyncRequestFrameSchema } from './agents.js';
 import { RulesRequestFrameSchema } from './rules-signed.js';
-import { TurnStartFrameSchema } from './turns.js';
+import { TurnControlFrameSchema, TurnStartFrameSchema } from './turns.js';
+import { PauseConfigFrameSchema } from './pause-config.js';
 import { KitCallRequestFrameSchema } from './kit.js';
 import type { AgentComputerFeature } from './features.js';
 
@@ -201,8 +202,9 @@ export type ReadRequestFrame = z.infer<typeof ReadRequestFrameSchema>;
  * What a home sends an agent computer: every frame of
  * `AgentComputerWebFrameSchema`, plus the reads, the agents' facts
  * (`wire/agents.ts`, W11), the rules copy (`wire/rules.ts`, W10), the kit
- * calls (`wire/kit.ts`, W13) and the whole `turn.start` (`wire/turns.ts`,
- * W15). An agent computer that names one decodes with this; the home sends
+ * calls (`wire/kit.ts`, W13), the whole `turn.start` (`wire/turns.ts`,
+ * W15), the turn's stop, answer and chats' end (W16), and pause, resume and the
+ * config notice (`wire/pause-config.ts`, W19). An agent computer that names one decodes with this; the home sends
  * each only once both named it.
  */
 export const HomeToAgentComputerFrameSchema = z.union([
@@ -212,6 +214,8 @@ export const HomeToAgentComputerFrameSchema = z.union([
   RulesRequestFrameSchema,
   KitCallRequestFrameSchema,
   TurnStartFrameSchema,
+  TurnControlFrameSchema,
+  PauseConfigFrameSchema,
 ]);
 
 /**

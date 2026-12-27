@@ -146,7 +146,11 @@ afterEach(() => {
 describe('a /compact sent to the route', () => {
   it('from the network runs at the runtime’s default at most, as a message would', async () => {
     const { intent } = await bothStarts(FROM_NETWORK);
-    expect(intent.permissionCeiling).toBe('runtime-default');
+    // With no person's session it is a caller DorkOS cannot name: the lowest level too (DOR-5325).
+    expect(intent.permissionCeiling).toEqual([
+      'runtime-default',
+      { asks: 'always', reach: 'read' },
+    ]);
   });
 
   it('from a marked agent carries that agent’s marks', async () => {

@@ -57,7 +57,7 @@ import { createConnectorRuntimeMcpServer } from '../../services/connectors/execu
 import { wireAllowanceGate } from './capability-wiring/allowance-gate.js';
 import { wireReadScope } from './permissions/trusted-sources-wiring.js';
 import { recordLinearQuery } from './capability-wiring/linear-query-audit.js';
-import { resolveToolVisibilityFor } from '../../services/runtimes/shared/permission-tool-filter.js';
+import { resolveToolVisibilityFor } from '../../services/core/capabilities/catalog/tool-visibility.js';
 import { connectorRuntimeConsumer } from '../../services/runtimes/connector-tools.js';
 import { connectorThreadKeys } from '../../services/connectors/principal/thread-keys.js';
 import { getExtensionConnectionServices } from '../../services/connectors/extensions/extension-connections-seam.js';
@@ -92,8 +92,7 @@ import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
 import { captureClientError } from '../../services/telemetry/reporters/error-reporter.js';
 import { feedbackHistoryDeps } from '../../services/telemetry/reporters/feedback-history-capability.js';
-import { probeLoopbackPort } from '../../services/workbench-serve/index.js';
-import { isPersonalComputer } from '../../services/core/server-role/role-checks.js';
+import { workbenchDoorDeps } from '../../routes/workbench-serve.js';
 import { experimentOn } from '../../services/core/config/describe-experiments.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { configDoorDeps } from '../../routes/config.js';
@@ -105,6 +104,7 @@ import {
   projectComputerPlacementById,
 } from '../../routes/computer-placement.js';
 import { agentDoorDeps } from './agent-persona-deps.js';
+import { directSendDepsFor } from './agent-persona-deps.js';
 import { savePersonFile } from '../../services/canvas/doc-channel/writes/person-file-save.js';
 import { seedHeartbeatFile } from '../../services/heartbeats/heartbeat-file.js';
 import { memoryTidyDepsFor } from './capability-wiring/memory-tidy-wiring.js';
@@ -233,9 +233,9 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       activityDeps: { activityService },
       // The Inbox's history, on `/api/notifications` wherever it was mounted by hand (DOR-4978).
       ...(deps.notifications && { notificationReadDeps: { service: deps.notifications } }),
-      // The app's crash reports and the dev-server port check, on every server (DOR-4978).
+      // The app's crash reports and the embedded browser's questions, on every server (DOR-4978).
       clientErrorDeps: { capture: captureClientError },
-      portCheckDeps: { probe: probeLoopbackPort, personalComputer: isPersonalComputer },
+      portCheckDeps: workbenchDoorDeps,
       // This install's own feedback reports, read from the site, on every server (DOR-4978).
       feedbackHistoryDeps,
       // A person's read cursors, on `/api/read-cursors` (DOR-4978): the stores the hand
@@ -304,7 +304,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
       connectionAccessDeps: built.connectionAccessDeps,
       providerKeyDeps: connectorRoutes.providers,
-      ...extensionPersonDoorDeps(refs.extensionManager, activityService), // DOR-4978
+      // DOR-4978: the stores live where the extension routes keep them.
+      ...extensionPersonDoorDeps(refs.extensionManager, activityService, deps.extensions?.dorkHome),
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
       ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
       // Terminal close, agent-file status, Shapes and the claim feed (DOR-4978).
@@ -323,6 +324,11 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       agentPauseDeps: { pauses: agentPauses },
       // A persona move finds its agent (DOR-4978); who may send to it directly (DOR-5314).
       ...agentDoorDeps(db, () => refs.meshCore),
+      ...directSendDepsFor(
+        db,
+        () => refs.meshCore,
+        chatTurnCapabilityDeps(() => refs.meshCore).chatTurnDeps
+      ), // agent.send and its runs (DOR-5319)
       // `approvals.withdraw`: an agent takes back its own waiting request (DOR-4586).
       approvalWithdrawDeps: { db },
       // `link.resolve`: what a `/r/<dork-uri>` link opens, for the caller (DOR-5046).

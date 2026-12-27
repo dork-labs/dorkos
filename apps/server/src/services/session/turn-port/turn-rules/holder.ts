@@ -5,9 +5,11 @@
  * The space side builds the object; this side keeps it per (chat, run) and
  * hands it to the runtime that runs the turn. The object is deeply frozen and
  * unsigned on a Mac. A renewal is a new object whose `notAfter` moved and
- * whose `version` did not: `version` rises only when the content (mode, marks
- * or bound) changes, and nothing here changes content. Nothing here lowers a
- * level, clears a mark or adds an allow rule.
+ * whose `version` did not. Only a raise changes content ({@link raiseTurnRules}):
+ * a mark the space placed while the run, or its background work, holds an
+ * object is added to it, `version` one up, and a renewal copies what is held
+ * now, the raise included. Nothing here lowers a level, clears a mark or adds
+ * an allow rule.
  *
  * A run's object outlives its stream while background work runs in its chat
  * (Security's condition C4, spec §5.2 "Must not change"): a helper or shell a
@@ -31,8 +33,14 @@
  * @module services/session/turn-port/turn-rules/holder
  */
 import type { StreamEvent } from '@dorkos/shared/types';
-import { deepFreeze, type TurnRules } from '@dorkos/shared/turn-rules';
+import {
+  deepFreeze,
+  raisedRules,
+  type TurnRules,
+  type TurnRulesRaise,
+} from '@dorkos/shared/turn-rules';
 import { SESSIONS } from '../../../../config/constants.js';
+import { logger } from '../../../../lib/logger.js';
 import { isHomePausedHere } from '../pause/pause-set.js';
 
 /** How many chats the holder remembers, oldest dropped first. */
@@ -57,6 +65,43 @@ interface HeldRun {
 const chats = new Map<string, Map<string, HeldRun>>();
 /** A renamed chat's new id to the id its objects are held under. */
 const aliases = new Map<string, string>();
+
+/**
+ * Whether each chat's last object to be let go was marked, for a message staged between two turns:
+ * oldest dropped first, and a chat with no entry reads as marked.
+ */
+const endedMarked = new Map<string, boolean>();
+
+/** Keep one chat's answer, newest last. */
+function noteEnded(id: string, marked: boolean): void {
+  endedMarked.delete(id);
+  endedMarked.set(id, marked);
+  if (endedMarked.size > MEMORY) endedMarked.delete(endedMarked.keys().next().value!);
+}
+
+/**
+ * Note a mark that landed on a chat holding no object: its last turn reads as marked from here.
+ *
+ * @param sessionId - The chat.
+ */
+export function noteLateMark(sessionId: string): void {
+  noteEnded(heldId(sessionId), true);
+}
+
+/**
+ * Whether a chat's words are a marked turn's right now: any object it holds, else the last one it
+ * let go. `undefined` for a chat this process never held one for: only the space can say then.
+ *
+ * @param sessionId - The chat, by any id it goes by.
+ */
+export function chatIsMarked(sessionId: string): boolean | undefined {
+  const now = Date.now();
+  const held = [...(runsOf(sessionId, false)?.values() ?? [])].filter(
+    (run) => now < run.rules.notAfter && !spent(sessionId, run, now)
+  );
+  if (held.length > 0) return held.some((run) => run.rules.marks.outsider);
+  return endedMarked.get(heldId(sessionId));
+}
 
 /** The id a chat's objects are held under, following one rename. */
 function heldId(sessionId: string): string {
@@ -84,6 +129,7 @@ function dropRun(sessionId: string, runId: string): void {
   const held = runs?.get(runId);
   if (!runs || !held) return;
   held.stop();
+  noteEnded(heldId(sessionId), held.rules.marks.outsider);
   runs.delete(runId);
   if (runs.size === 0) chats.delete(heldId(sessionId));
 }
@@ -140,6 +186,63 @@ export function turnRulesOf(
     ...(renamed ? { sessionId } : {}),
     ...(paused ? { paused: true } : {}),
   });
+}
+
+/** Told when a mark lands on a chat's held object. */
+const raiseWatchers = new Set<{ readonly sessionId: string; readonly onMarked: () => void }>();
+
+/**
+ * Add what the space says is true now to a run's held object: marks and outside-words facts only
+ * ever rise (`raisedRules`). An object held only for the run's background work takes it too (C4).
+ *
+ * @param sessionId - The chat the turn was sent in.
+ * @param runId - The run.
+ * @param raise - The marks and facts true now.
+ * @returns Whether an object is held for the run; `false` leaves the raise to the caller.
+ */
+export function raiseTurnRules(sessionId: string, runId: string, raise: TurnRulesRaise): boolean {
+  // Read first: it drops an object that lapsed or has nothing left to decide for.
+  if (turnRulesOf(sessionId, runId) === undefined) return false;
+  const held = runsOf(sessionId, false)?.get(runId);
+  if (!held) return false;
+  const before = held.rules;
+  held.rules = raisedRules(before, raise);
+  if (held.rules.marks.outsider && !before.marks.outsider) tellMarked(sessionId);
+  return true;
+}
+
+/**
+ * Tell every watcher of a chat that an outsider mark landed on it, whether or not it holds an
+ * object: one whose object lapsed may still be running. A watcher's failure never undoes the mark.
+ *
+ * @param sessionId - The chat, by any id it goes by.
+ */
+export function tellMarked(sessionId: string): void {
+  for (const watcher of [...raiseWatchers]) {
+    if (heldId(watcher.sessionId) !== heldId(sessionId)) continue;
+    try {
+      watcher.onMarked();
+    } catch (err) {
+      // The mark stands; a watcher that failed may have left a turn running that should stop.
+      logger.warn('[turn-rules] a mark watcher failed', {
+        err: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+}
+
+/**
+ * Hear when a chat takes an outsider mark, for a runtime whose turn cannot read its object again at
+ * each call (Codex's launch-time sandbox, DOR-5023). May be told of the same mark more than once.
+ *
+ * @param sessionId - The chat, by any id it goes by.
+ * @param onMarked - Called after the mark is in the object, when one is held.
+ * @returns Stops listening.
+ */
+export function onTurnRulesMarked(sessionId: string, onMarked: () => void): () => void {
+  const watcher = { sessionId, onMarked };
+  raiseWatchers.add(watcher);
+  return () => raiseWatchers.delete(watcher);
 }
 
 /**
@@ -300,4 +403,6 @@ export function aliasTurnRules(from: string, to: string): void {
 export function resetTurnRules(): void {
   for (const id of [...chats.keys()]) dropChat(id);
   aliases.clear();
+  raiseWatchers.clear();
+  endedMarked.clear();
 }

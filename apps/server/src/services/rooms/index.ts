@@ -147,6 +147,7 @@ export function createAgentLookup(db: Db): RoomAgentLookup {
         responseMode: behavior.success ? behavior.data.responseMode : 'always',
         emoji: row.icon,
         color: row.color,
+        ...(row.nickname ? { nickname: row.nickname } : {}),
       };
     },
   };

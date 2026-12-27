@@ -131,6 +131,7 @@ const setSpendingLimitCapability = defineCapability({
     http: {
       method: 'put',
       path: '/api/connectors/spending/limit',
+      stability: 'stable',
       ...SPENDING_BAR,
       inputRefusal: { detail: 'Enter an amount, like 40.' },
     },
@@ -198,6 +199,7 @@ const setSpendingPriceCapability = defineCapability({
     http: {
       method: 'put',
       path: '/api/connectors/spending/prices/{toolkit}',
+      stability: 'stable',
       ...SPENDING_BAR,
       inputRefusal: { detail: 'Enter an amount, like 0.30.', fields: { toolkit: 'No such app.' } },
     },

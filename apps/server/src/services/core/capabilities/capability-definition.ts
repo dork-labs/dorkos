@@ -49,6 +49,7 @@ import type { CapabilityStepUpHold } from './declarations/step-up-hold.js';
 import type { ToolCallEscalation, ToolCallEscalatorCall } from './tool-call-escalation.js';
 import type { LegacyGateActionId } from './declarations/gate-action.js';
 import type { CapabilityService } from './declarations/requires.js';
+import type { CallerIdentity } from './context/caller.js';
 import type { RoomAuthorAccess } from './context/room-author.js';
 import type { CapabilityHttpError } from './declarations/refusal-sentences.js';
 import type { ProblemCode } from '@dorkos/shared/problem';
@@ -318,6 +319,21 @@ export interface CapabilityDefinition<
    */
   approvalSubject?: ApprovalSubjectDeclaration;
   /**
+   * Bind this capability's approvals to the caller key as well as to the input
+   * (spec `send-to-an-agent` §6.2): another caller's retry does not fit and
+   * spends nothing, and the approved retry keeps its caller, named by its own
+   * credential. For a handler that acts as whoever is calling. A call with no
+   * caller is refused before the gate, so no card is raised for it. The census
+   * in `caller-in-call.test.ts` pins who declares it.
+   */
+  approvalBindsCaller?: true;
+  /**
+   * What the card calls a caller that is not an agent (a program by its name, a
+   * peer credential by its own), for a capability with
+   * {@link approvalBindsCaller}. Read from the server's records, never the call.
+   */
+  approvalRequester?: (deps: CapabilityDeps, caller: CallerIdentity) => string | undefined;
+  /**
    * Name the subject from the state the call would change, in place of the
    * registry lookup {@link approvalSubject} declares (DOR-5626): for a target a
    * call may name by its folder, only the file the write changes can say which
@@ -483,7 +499,7 @@ export interface CapabilityDefinition<
    * runs it in place of the gate, and it resolves with the `hold` approval the
    * handler runs on once nobody cancelled, or throws when somebody did.
    * `{ keptCardBecause }` means it would have been, but for that one reason,
-   * which the card then says (DOR-3242).
+   * which the card then says (DOR-3242, or the turn's outside text, spec `fewer-asks` §8.4).
    */
   cancelWindow?: (
     deps: CapabilityDeps,
@@ -492,7 +508,7 @@ export interface CapabilityDefinition<
     preflight: CapabilityPreflightResult
   ) => Promise<
     | (() => Promise<Extract<GrantedApproval, { via: 'hold' | 'allowance' }>>)
-    | { readonly keptCardBecause: 'network-open' }
+    | { readonly keptCardBecause: 'network-open' | 'outside-words' }
     | undefined
   >;
   /**
@@ -662,6 +678,8 @@ export { sealHeldState } from './declarations/held-state.js';
 export { HoldForConfirmation } from './declarations/held-state.js';
 /** The calling chat, from its verified agent token: the one check `chat-turn` and record-pr run. */
 export { callerChatOf } from './context/caller-chat.js';
+/** Who is calling, from a genuine caller pass: for a hook the gate runs before the handler. */
+export { callerContext, callerKeyOf } from './context/caller.js';
 export type { RoomAuthor } from './context/room-author.js';
 /** The one-way digest an agent token is stored under: a verified agent's binding (amendment 16). */
 export { agentCredentialDigest } from './context/caller-binding.js';

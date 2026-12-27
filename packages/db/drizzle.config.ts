@@ -86,6 +86,7 @@ export default defineConfig({
     './src/schema/runs/turn-run-bindings.ts',
     './src/schema/runs/extension-start-intents.ts',
     './src/schema/runs/run-background-work.ts',
+    './src/schema/runs/agent-sends.ts',
     './src/schema/runs/turn-usage.ts',
     './src/schema/runs/wake-registrations.ts',
     './src/schema/space-computers/space-computers.ts',
@@ -93,6 +94,7 @@ export default defineConfig({
     './src/schema/space-computers/computer-outbox.ts',
     './src/schema/space-computers/chat-computer-bindings.ts',
     './src/schema/space-computers/remote-chat-queue.ts',
+    './src/schema/space-computers/wire-pending-answers.ts',
   ],
   out: './drizzle',
   // Snapshot baselines are sorted by filename; keep future names after the timestamp migration.

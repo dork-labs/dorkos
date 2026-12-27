@@ -5,6 +5,7 @@
  * raise. Driven through the real launch spreads, the real level record and the
  * real own-folder gate; only the agent's set level stands in.
  */
+import { heldTestSession } from '../../../../__tests__/setup/turn-rules-wiring.js';
 import { startServices } from '../../../../startup/agent-tool-reach/session-start.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
@@ -79,7 +80,8 @@ async function runTurn(sessionId: string, opts: MessageOpts) {
 /** Whether the started chat's turn may open Bo's own folder setup: a raise. */
 async function startedMayRaise(sessionId: string, opts: MessageOpts): Promise<boolean> {
   await runTurn(sessionId, opts);
-  return resolveOwnFolderOpen({ home: BO, turnMode: FULL, session: {}, sessionId });
+  const session = heldTestSession(sessionId);
+  return resolveOwnFolderOpen({ home: BO, turnMode: FULL, session, sessionId });
 }
 
 afterEach(() => resetLiveOutsiderTurns());
@@ -101,6 +103,9 @@ describe('POST /:id/messages from an agent whose turn holds a network mark', () 
 
     const { carriedMarks: _dropped, ...unmarked } = launch;
     expect(await startedMayRaise('api-mark-dropped', unmarked)).toBe(true);
+
+    // A chat the person opens themselves starts clean, even while that agent's turn is marked.
+    expect(launcherTurnCeiling({ kind: 'person' }, {} as never)).toEqual({});
   });
 
   it('starts a clean chat from a clean turn, and it may raise', async () => {

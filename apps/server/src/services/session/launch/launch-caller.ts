@@ -25,8 +25,10 @@ import { protectedPathRoots } from '../../core/protected-paths/protected-path-ro
 
 /**
  * Who chose where a chat runs. `person`: the person, at the app. `agent`: an
- * agent DorkOS verified, by its home. `unidentified`: anything else that is
- * not the person (a program with no token, a revoked or expired token).
+ * agent DorkOS verified, by its home. `program`: one of the person's API keys,
+ * by its record id (spec `send-to-an-agent` §12.1). `unidentified`: anything
+ * else that is not the person (a caller with no key once an owner exists, a
+ * revoked or expired token).
  *
  * Absent on a launch the server places itself (a schedule, a beat, a room
  * turn, a carry-over), where no caller chose the folder.
@@ -34,6 +36,7 @@ import { protectedPathRoots } from '../../core/protected-paths/protected-path-ro
 export type SessionLauncher =
   | { readonly kind: 'person' }
   | { readonly kind: 'agent'; readonly agentPath: string }
+  | { readonly kind: 'program'; readonly keyId: string }
   | { readonly kind: 'unidentified' };
 
 /** Why {@link launchPlaceRefusal} refused, kept apart so `session_start` can keep its codes. */
@@ -233,6 +236,9 @@ export function launchPlaceRefusal(
           : PROTECTED_FOLDER_MESSAGE;
     return { code: 'PROTECTED_FOLDER', message };
   }
+  // A program feeds the chats its reach allows (the chain's gate holds it) at
+  // its own level, marked unless trusted: no agent's folder is its own to guard.
+  if (launcher.kind === 'program') return null;
   if (launcher.kind === 'unidentified') {
     const agents =
       place.agentPath !== undefined ||
@@ -257,7 +263,8 @@ export function launchPlaceRefusal(
 
 /**
  * What the chat's binding records as having launched it: the agent's Mesh id,
- * its home when Mesh cannot name it, or `unidentified`. `undefined` for a
+ * its home when Mesh cannot name it, `program:<key id>` for a program, or
+ * `unidentified`. `undefined` for a
  * person, whose own chat needs no such note.
  *
  * @param meshCore - Mesh, which names each registered home.
@@ -269,6 +276,7 @@ export function launchedByOf(
 ): string | undefined {
   if (launcher.kind === 'person') return undefined;
   if (launcher.kind === 'unidentified') return 'unidentified';
+  if (launcher.kind === 'program') return `program:${launcher.keyId}`;
   const own = realOr(launcher.agentPath);
   const agent = (meshCore?.listWithPaths() ?? []).find((a) => realOr(a.projectPath) === own);
   return agent?.id ?? launcher.agentPath;

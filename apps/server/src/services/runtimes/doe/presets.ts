@@ -46,6 +46,13 @@ export interface DoePreset {
 const HOSTED_LIMITS = { contextWindow: 128_000, maxOutputTokens: 8_192 };
 
 /**
+ * Limits for a service that starts on Claude, within what every current Claude
+ * model accepts. Claude always thinks now and its thinking counts as output, so
+ * the smaller hosted limit could be spent before the answer.
+ */
+const CLAUDE_LIMITS = { contextWindow: 200_000, maxOutputTokens: 32_000 };
+
+/**
  * The presets. Anthropic's endpoint carries no `/v1`: its client appends
  * `/v1/messages` itself, while the OpenAI-shaped clients append only the path
  * after the version.
@@ -70,8 +77,8 @@ export const DOE_PRESETS: Readonly<Record<DoePresetId, DoePreset>> = {
     endpoint: 'https://api.anthropic.com',
     modelsUrl: 'https://api.anthropic.com/v1/models',
     preferences: ['claude-sonnet', 'claude-opus', 'claude-haiku'],
-    fallbackModel: 'claude-sonnet-4-5',
-    limits: HOSTED_LIMITS,
+    fallbackModel: 'claude-sonnet-5-6',
+    limits: CLAUDE_LIMITS,
   },
   openrouter: {
     service: 'OpenRouter',
@@ -81,8 +88,8 @@ export const DOE_PRESETS: Readonly<Record<DoePresetId, DoePreset>> = {
     endpoint: 'https://openrouter.ai/api/v1',
     modelsUrl: 'https://openrouter.ai/api/v1/models',
     preferences: ['anthropic/claude-sonnet', 'openai/gpt-5', 'google/gemini'],
-    fallbackModel: 'anthropic/claude-sonnet-4.5',
-    limits: HOSTED_LIMITS,
+    fallbackModel: 'anthropic/claude-sonnet-5.6',
+    limits: CLAUDE_LIMITS,
   },
   local: {
     service: 'Ollama',

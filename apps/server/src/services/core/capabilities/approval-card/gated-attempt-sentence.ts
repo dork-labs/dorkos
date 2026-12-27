@@ -1,5 +1,6 @@
 /**
- * The sentence on an approval card: who asked and what they want to run.
+ * What an approval card says about a call: the sentence naming who asked and what they want to
+ * run, the label for who asked, and the one value shown verbatim beside it.
  * Split out of `tier-enforcement.ts`, which re-exports it and is the gate that
  * calls it.
  *
@@ -14,6 +15,7 @@ import type { AgentIdentity } from '../../agent-identity/agent-identity-service.
 import {
   extensionSourcePhrase,
   joinSummaryFields,
+  readApprovalInputPath,
   redactSecretsInText,
   renderRequesterLabel,
   subjectDisplayFields,
@@ -21,6 +23,27 @@ import {
 } from '../../approvals/index.js';
 // Type-only: the gate imports this module, never the reverse at runtime.
 import type { GatedAction } from '../tier-enforcement.js';
+import type { BoundCaller } from '../context/bound-caller.js';
+
+/** Who a card says asked: an agent, or a program or peer by its name. */
+type Asker = Pick<AgentIdentity, 'displayName' | 'agentPath'>;
+
+/**
+ * Who a card says asked, and the label its approval records; neither for a
+ * caller nothing names.
+ *
+ * @param identity - The calling agent, when it identified itself.
+ * @param boundCaller - The caller its approval is bound to, for one that is not an agent.
+ */
+export function askerOf(
+  identity: AgentIdentity | undefined,
+  boundCaller: BoundCaller | undefined
+): { who?: Asker; requestedBy?: string } {
+  const name = identity ? undefined : boundCaller?.name();
+  const who = identity ?? (name ? { displayName: name, agentPath: '' } : undefined);
+  if (!who) return {};
+  return { who, requestedBy: renderRequesterLabel(who.displayName || who.agentPath) };
+}
 
 /**
  * The plain sentence a person reads on the approval card.
@@ -80,7 +103,7 @@ import type { GatedAction } from '../tier-enforcement.js';
  *
  * @param action - The capability or tool being requested.
  * @param input - The parsed input the approval is bound to.
- * @param identity - The agent asking, when it identified itself.
+ * @param identity - The agent asking, when it identified itself, or a named program's label.
  * @param subject - The named target, when the caller could resolve one.
  * @param serviceAction - The connected-app action in words, when this is one.
  * @param sessionId - The calling chat, for an action whose card names what that chat found.
@@ -89,7 +112,7 @@ import type { GatedAction } from '../tier-enforcement.js';
 export function describeGatedAttempt(
   action: GatedAction,
   input: unknown,
-  identity?: AgentIdentity,
+  identity?: Asker,
   subject?: ApprovalSubject,
   serviceAction?: ApprovalServiceAction,
   sessionId?: string
@@ -133,4 +156,30 @@ export function describeGatedAttempt(
     );
   }
   return redactSecretsInText(`${who}wants to run "${action.title}"${detail}`);
+}
+
+/**
+ * The verbatim value the card shows beside the summary, when the action declares
+ * a detail field and the input actually carries a string there. Otherwise the
+ * action's own `approvalViewDetail`, when it declares one and it says anything
+ * (DOR-4775: the full list of settings a config patch changes).
+ *
+ * Only a string qualifies. An object or a number rendered into a card would be
+ * `[object Object]` or a bare digit sitting under a heading promising the full
+ * text, which is worse than showing nothing — and the conformance suite already
+ * requires the declared field to be a real one, so a non-string here means the
+ * caller simply did not send it (every detail field is optional today).
+ *
+ * Not swept or capped here: `ApprovalService.request` owns both, so every
+ * producer of a detail passes through one place, exactly as summaries do.
+ *
+ * @param action - The action being gated.
+ * @param input - The parsed input the approval binds to.
+ * @returns The value to store, or `undefined`.
+ */
+export function detailFor(action: GatedAction, input: unknown): string | undefined {
+  const value = action.approvalDetailField
+    ? readApprovalInputPath(input, action.approvalDetailField)
+    : undefined;
+  return typeof value === 'string' ? value : action.approvalViewDetail?.(input) || undefined;
 }

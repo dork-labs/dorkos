@@ -6,6 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ConnectorProviderBootstrapper } from '../../services/connectors/bootstrap.js';
 import type { CredentialStore } from '../../services/core/credential-provider.js';
 import { createConnectorProvidersRoutes } from '../connector-providers.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { providerKeyDomain } from '../../services/connectors/provider-keys/provider-key-capabilities.js';
+import { composeRegistry, type CapabilityDeps } from '../../services/core/capabilities/index.js';
+import { noopLogger } from '@dorkos/shared/logger';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 const SECRET = 'made-up-northwind-composio-key';
@@ -25,7 +30,20 @@ describe('provider key confirmation', () => {
     get: vi.fn(async () => null),
     delete: vi.fn(async () => undefined),
   };
+  const deps = {
+    providerKeyDeps: { bootstrapper, credentialStore: store },
+  } as unknown as Partial<CapabilityDeps>;
+  const ports = { prechecks: { 'connector-store': () => undefined } };
   const owner = frontDoorStepUpHarness(() => [
+    // Removing a key is on the capability mount and `/invoke` (DOR-4978).
+    capabilityGroup(providerKeyDomain, deps, ports),
+    {
+      path: '/api/capabilities',
+      routes: createCapabilitiesInvokeRoutes(
+        composeRegistry([providerKeyDomain], { logger: noopLogger, ...deps }),
+        ports
+      ),
+    },
     {
       path: '/api/connectors/providers',
       routes: createConnectorProvidersRoutes({
@@ -81,5 +99,18 @@ describe('provider key confirmation', () => {
     expect(res.status).toBe(200);
     expect(res.body.heldActionId).toBeUndefined();
     expect(store.delete).toHaveBeenCalledExactlyOnceWith('composio.apiKey');
+  });
+
+  it('refuses removing one from the network, on its own path and on /invoke', async () => {
+    for (const res of [
+      await owner.call('delete', PATH, 'lan'),
+      await owner
+        .call('post', '/api/capabilities/connectors.remove_provider_key/invoke', 'lan')
+        .send({ provider: 'composio' }),
+    ]) {
+      expect(res.status).toBe(403);
+      expect(res.body.code).toBe('not_from_network');
+    }
+    expect(store.delete).not.toHaveBeenCalled();
   });
 });

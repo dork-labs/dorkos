@@ -10,6 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import type { SessionStatus } from '@dorkos/shared/session-stream';
 import {
   agents,
   createDb,
@@ -30,6 +31,7 @@ import { createRoomOutboxLeases } from '../../../runs/effects/room-outbox-leases
 import { setRoomOutboxOwner } from '../../../runs/effects/handlers/room-outboxes.js';
 import { EFFECT_LEASE_MS } from '../../../runs/effects/worker.js';
 import { reportLeaseOwner } from '../report-back/report-lease-owner.js';
+import { LATER_WAIT_MS } from '../report-back/wait-reports.js';
 import {
   ChatReportBack,
   DEFER_RECHECK_MS,
@@ -319,3 +321,89 @@ it('boot ends an open report whose effect already ended, declined as never start
   expect(c.told).toEqual([]);
   expect(c.send).not.toHaveBeenCalled();
 });
+
+it.each([
+  ['the same boot', false],
+  ['the next boot, after a kill', true],
+])(
+  'a card opened after an answered one is looked at when due, by %s (DOR-5677)',
+  async (_, kill) => {
+    const cards = new Map([
+      ['card-1', true],
+      ['card-2', true],
+    ]);
+    const cardOpen = (id: string) => cards.get(id);
+    const blocked = { lifecycle: 'blocked', limit: null } as SessionStatus;
+    const wait = (card: string) => ({
+      key: `sorter:ask:${card}`,
+      what: `It asks for ${card}.`,
+      card,
+    });
+    const a = bootOf(BOOT_A, { cardOpen, statusOf: () => blocked });
+    await a.back.onWaiting('sorter', wait('card-1'));
+    expect(a.send).toHaveBeenCalledTimes(1);
+    cards.set('card-1', false);
+    await a.back.onWaiting('sorter', wait('card-2'));
+    expect(a.later).not.toHaveBeenCalled();
+
+    let last = a;
+    if (kill) {
+      last = bootOf(BOOT_B, { cardOpen });
+      last.record.recovery.recoverAtBoot();
+      await last.back.recoverPending();
+    }
+    now += LATER_WAIT_MS - 1;
+    await last.record.worker.runOnce();
+    await settle();
+    expect(a.send.mock.calls.length + (kill ? last.send.mock.calls.length : 0)).toBe(1);
+    now += 1;
+    await last.record.worker.runOnce();
+    await settle();
+    expect(a.send.mock.calls.length + (kill ? last.send.mock.calls.length : 0)).toBe(2);
+    expect(last.send.mock.calls.at(-1)![1].message).toContain('It asks for card-2.');
+  }
+);
+
+it.each([
+  ['a first card', false],
+  ['a card taken over from its look', true],
+])(
+  'reports %s asked again after a kill in its settle, before the old lease lapses (DOR-5677)',
+  async (_, takenOver) => {
+    const cards = new Map([['card-0', true]]);
+    const cardOpen = (id: string) => cards.get(id);
+    const blocked = { lifecycle: 'blocked', limit: null } as SessionStatus;
+    const wait = (card: string) => ({
+      key: `sorter:ask:${card}`,
+      what: `It asks for ${card}.`,
+      card,
+    });
+    let stuck = false;
+    const delay = () => (stuck ? new Promise<void>(() => {}) : Promise.resolve());
+    const a = bootOf(BOOT_A, { cardOpen, statusOf: () => blocked, delay });
+    cards.set('card-1', true);
+    if (takenOver) {
+      await a.back.onWaiting('sorter', wait('card-0'));
+      cards.set('card-0', false);
+      await a.back.onWaiting('sorter', wait('card-1'));
+      a.back.onTurnCutOff('sorter');
+      a.send.mockClear();
+    }
+    stuck = true;
+    void a.back.onWaiting('sorter', wait('card-1'));
+    await settle();
+    expect(a.send).not.toHaveBeenCalled();
+
+    // The kill, and a new boot while the dead one's lease still stands.
+    now += 1_000;
+    const b = bootOf(BOOT_B, { cardOpen, statusOf: () => blocked });
+    b.record.recovery.recoverAtBoot();
+    await b.back.recoverPending();
+    await b.back.onWaiting('sorter', wait('card-1'));
+    expect(b.send).toHaveBeenCalledTimes(1);
+    now += Math.max(RUN_LEASE_MS, EFFECT_LEASE_MS, LATER_WAIT_MS) + 1;
+    await b.record.worker.runOnce();
+    await settle();
+    expect(b.send).toHaveBeenCalledTimes(1);
+  }
+);

@@ -10,10 +10,21 @@ import { noteCallTarget, notifyChatWords, type NotifyChatLookups } from '../noti
 
 const TARGET = { bindingId: 'binding-0001', chatId: '-100424242' };
 
-function lookups(opts: { title?: string; connection?: string }): NotifyChatLookups {
+function lookups(opts: {
+  title?: string;
+  connection?: string;
+  everyChat?: boolean;
+}): NotifyChatLookups {
   return {
     bindingStore: {
-      getAll: () => [{ id: 'binding-0001', adapterId: 'tg-acme', label: opts.title ?? '' }],
+      getAll: () => [
+        {
+          id: 'binding-0001',
+          adapterId: 'tg-acme',
+          label: opts.title ?? '',
+          ...(opts.everyChat ? {} : { chatId: TARGET.chatId }),
+        },
+      ],
     },
     adapterManager: {
       listAdapters: () => [
@@ -36,6 +47,13 @@ describe("the card's words for a checked chat", () => {
     expect(notifyChatWords(TARGET, lookups({ title: 'Team chat', connection: 'Acme bot' }))).toBe(
       'Acme bot: Team chat'
     );
+  });
+
+  it('does not give one chat the name of a binding that covers every chat', () => {
+    expect(notifyChatWords(TARGET, lookups({ title: 'Team chat', everyChat: true }))).toBe(
+      'Telegram: one of the chats in “Team chat”'
+    );
+    expect(notifyChatWords(TARGET, lookups({ everyChat: true }))).toBe('a Telegram chat');
   });
 
   it('says what kind of chat it is when the chat has no name', () => {

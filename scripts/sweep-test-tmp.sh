@@ -26,11 +26,26 @@
 #             working directory in it, according to one `lsof` taken right
 #             before removal. If `lsof` is missing or fails, nothing is removed.
 #
+# Vitest's transform caches go under the same age and unused rules, with their
+# own shape. Vitest makes each one as `join(tmpdir(), nanoid())`, a name of 21
+# letters, digits, `_` or `-` with no prefix. Other things could be named like
+# that, so the contents have to fit too: folders named `ssr` or `client`, at
+# least one, holding only files named by 40 lowercase hex digits. One other
+# entry keeps the whole folder. Vitest removes its cache on a clean close, so an
+# old one is from a killed run. (A watch run left idle past the age floor would
+# lose its cache too, and needs a restart.)
+#
+# Node's compile cache, $TMPDIR/node-compile-cache, is trimmed file by file,
+# because nothing else prunes it. A file goes only if it is a regular file in
+# Node's own `v<version>-<arch>-<hash>-<uid>/<hash>` shape, was last modified
+# before the age floor, and is not open in any process. The folders stay. Node
+# writes a missing file again the next time it needs it.
+#
 # Never removed, by construction: anything outside $TMPDIR (the root is checked
 # before anything runs, every candidate is `$TMPDIR/<one name>` with no slash in
 # the name, `find` never follows symlinks and `rm -rf` removes a symlink, never
-# what it points to), and anything not on the allowlist: system and app folders
-# such as com.apple.*, TemporaryItems or node-compile-cache are not on it.
+# what it points to), and anything that fits none of the shapes above, such as
+# the system and app folders com.apple.* and TemporaryItems.
 #
 # Exit status: 0 when the sweep ran (also when nothing matched). 1 when a step
 # failed: lsof could not be read, a listing failed, or a removal failed. 2 on
@@ -143,6 +158,107 @@ ALLOWLIST=(
   'origin-janitor'
   'community-release-assets'
   'smoke-e2e-[a-z0-9-]{1,40}'
+  # The rest were added on 2026-12-26.
+  # apps/server route, http, startup and computer entry tests.
+  'computer-entry'
+  'confirm-front-door'
+  'dork-found-route-dork'
+  'dork-found-route-home'
+  'dorkos-chain-parity'
+  'dorkos-config-route'
+  'dorkos-contract'
+  'dorkos-contract-dist'
+  'dorkos-contract-renamed'
+  'dorkos-contract-renamed-nouns'
+  'dorkos-contract-unclaimed'
+  'dorkos-default-stop-e2e'
+  'dorkos-load-gate-routes'
+  'dorkos-person-reads'
+  'dorkos-program-keys'
+  'dorkos-received-message-http'
+  'dorkos-record-pr-http'
+  'dorkos-remote-off'
+  'dorkos-replay-boot'
+  'dorkos-seeded-agent'
+  'dorkos-sessions-routes'
+  'dorkos-test-owner'
+  'dorkos-tls-home'
+  'dorkos-writes-back'
+  'entry-scan'
+  'front-door-step-up'
+  'kept-earlier'
+  'marketplace-doors-work'
+  'owner-bar-moves'
+  'permission-views'
+  'send-file-root'
+  # apps/server runtime tests.
+  'claude-room'
+  'codex-credits-as'
+  'codex-linux-globs'
+  'codex-tool-turn'
+  'codex-turn-config'
+  'doe-project'
+  'dorkos-custody'
+  'guard-service'
+  'home-deny-server-writes'
+  'oc-command-ctx'
+  'opencode-tool-turn'
+  'own-folder-watch'
+  'own-plan'
+  # apps/server room, chat, session, run, task and turn-power tests.
+  'chat-link-lines'
+  'dorkos-agent-att'
+  'dorkos-external-agent'
+  'dorkos-external-marks'
+  'dorkos-room-files'
+  'dorkos-room-refresh'
+  'dorkos-teammate-mark-bo'
+  'dorkos-teammate-mark-tasks'
+  'hand-over-now'
+  'handoff-clock'
+  'marked-post-hold'
+  'move-runtime'
+  'quiet-pass'
+  'report-one-card'
+  'report-restart'
+  'restart-porter'
+  'room-real-door'
+  'unrecorded-chat-dork'
+  # apps/server, every other service's tests.
+  'account-card'
+  'account-card-home'
+  'checkbox-authority'
+  'community-administer'
+  'computer-rules'
+  'confirmed-marketplace-fixture'
+  'doc-render-cache'
+  'dorkos-account-link'
+  'dorkos-audit-update'
+  'dorkos-gen-ai'
+  'dorkos-relay-other'
+  'gate-action-id'
+  'install-fetch-binding'
+  'launch-check'
+  'not-staging'
+  'space-image'
+  'space-web'
+  'withdraw-card-home'
+  'withdraw-card-staged'
+  # packages/* and apps/desktop tests.
+  'ci-steward-fixture'
+  'desktop-telemetry-id'
+  'doe-compact'
+  'doe-lock'
+  'dorkos-empty-home'
+  'dorkos-harness-sync-test'
+  'snapshot-off-thread'
+  # scripts/ and .claude/scripts/ tests.
+  'chromium-age'
+  'deprecations-due'
+  'docs-staleness'
+  'docs-staleness-repo'
+  'dorkos-pr-plan'
+  'stamp-notes'
 )
 
 # Prefixes whose folders end in a UUID instead of mkdtemp's six characters.
@@ -243,6 +359,56 @@ top_level_names() {
   awk -v r="$root/" 'index($0, r) == 1 { s = substr($0, length(r) + 1); sub(/\/.*/, "", s); if (s != "") print s }' | sort -u
 }
 
+# The names in file $2 that, under root $1, hold a Vitest transform cache and
+# nothing else. The header says what one looks like.
+vitest_caches() {
+  local root="$1" names="$2" name dir odd hex=""
+  while ((${#hex} < 40 * 8)); do hex="${hex}[0-9a-f]"; done
+  while IFS= read -r name; do
+    dir="$root/$name"
+    [[ -d "$dir/ssr" && ! -L "$dir/ssr" ]] || [[ -d "$dir/client" && ! -L "$dir/client" ]] || continue
+    # Print everything that does not belong in a cache. Only a find that
+    # succeeded and printed nothing, not even an error, proves it is one.
+    # A bracket never matches a slash, so each -path fits one depth only.
+    if odd="$(find -P "$dir" -mindepth 1 \
+      ! \( -type d \( -path "$dir/ssr" -o -path "$dir/client" \) \) \
+      ! \( -type f \( -path "$dir/ssr/$hex" -o -path "$dir/client/$hex" \) \) \
+      -print 2>&1)" && [[ -z "$odd" ]]; then
+      echo "$name"
+    fi
+  done <"$names" | sort -u
+}
+
+# Remove the old files in Node's compile cache under root $1, using the lsof
+# listing in the work folder $2 and the age floor in minutes, $3.
+trim_node_cache() {
+  local root="$1" work="$2" minutes="$3"
+  local cache="$root/node-compile-cache" verb=removed count kb=0
+  if ((DRY_RUN)); then verb="would remove"; fi
+  [[ -d "$cache" && ! -L "$cache" && -O "$cache" ]] || return 0
+  # A name with a newline would print as two lines, and the first could be a
+  # neighbour's name, so those are left out.
+  if ! find -P "$cache" -mindepth 2 -maxdepth 2 -type f ! -mmin "-$minutes" ! -path $'*\n*' -print >"$work/node.old" 2>"$work/node.err"; then
+    note_error "could not list $cache: $(head -3 "$work/node.err")"
+    return 0
+  fi
+  # The optional `.XXXXXX` is a half-written file a killed process left behind.
+  awk -v r="$cache/" '
+    index($0, r) == 1 && substr($0, length(r) + 1) ~ /^v[0-9][0-9.]*-[a-z0-9_]+-[0-9a-f]+-[0-9]+\/[0-9a-f]+(\.[A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9][A-Za-z0-9])?$/
+  ' "$work/node.old" | sort -u >"$work/node.shaped"
+  sed -n 's/^n//p' "$work/lsof" | sed "s|^/var/folders/|/private/var/folders/|" | sort -u >"$work/node.open"
+  comm -23 "$work/node.shaped" "$work/node.open" >"$work/node.remove"
+  count="$(wc -l <"$work/node.remove" | tr -d ' ')"
+  if ((count > 0)); then
+    kb="$(tr '\n' '\0' <"$work/node.remove" | xargs -0 du -k 2>/dev/null | awk '{ t += $1 } END { print t + 0 }')" || true
+    if ((!DRY_RUN)) && ! tr '\n' '\0' <"$work/node.remove" | xargs -0 rm -f -- 2>"$work/node.err"; then
+      note_error "could not remove every old file in $cache: $(head -3 "$work/node.err")"
+      return 0
+    fi
+  fi
+  echo "node compile cache: $verb $count files older than ${MIN_AGE_HOURS}h ($(human_kb "${kb:-0}"))"
+}
+
 main() {
   while (($# > 0)); do
     case "$1" in
@@ -310,6 +476,11 @@ main() {
     note_error "could not match names against the allowlist"
     return 1
   fi
+  # Vitest caches, by name and contents. A name the allowlist already took is
+  # not looked at twice.
+  grep -E '^[A-Za-z0-9_-]{21}$' "$work/names" | comm -23 - "$work/candidates" >"$work/nanoids" || true
+  vitest_caches "$root" "$work/nanoids" >"$work/vitest"
+  sort -u -o "$work/candidates" "$work/candidates" "$work/vitest"
   local candidates
   candidates="$(wc -l <"$work/candidates" | tr -d ' ')"
 
@@ -398,33 +569,38 @@ main() {
   # 6. The log: one line per prefix, then the totals.
   local verb=removed
   if ((DRY_RUN)); then verb="would remove"; fi
-  # du prints `<kb><tab><path>`; every removed name ends in `-XXXXXX` or in
-  # `-<uuid>`, so the prefix is the name minus its last seven characters, or
-  # minus its last 37 when it ends in a UUID.
+  # du prints `<kb><tab><path>`; every removed name is a Vitest cache or ends in
+  # `-XXXXXX` or in `-<uuid>`, so the prefix is the name minus its last seven
+  # characters, or minus its last 37 when it ends in a UUID.
   local by_prefix freed_kb
   by_prefix="$(awk -F '\t' -v r="$root/" '
-    FNR == NR { if (index($2, r) == 1) kb[substr($2, length(r) + 1)] = $1; next }
+    FILENAME == ARGV[1] { vitest[$0] = 1; next }
+    FILENAME == ARGV[2] { if (index($2, r) == 1) kb[substr($2, length(r) + 1)] = $1; next }
     {
       u = 0
       if (match($0, /-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+-[0-9a-f]+$/) && RLENGTH == 37) {
         m = substr($0, RSTART)
         u = substr(m, 10, 1) == "-" && substr(m, 15, 1) == "-" && substr(m, 20, 1) == "-" && substr(m, 25, 1) == "-"
       }
-      if (u) p = substr($0, 1, RSTART - 1)
-      else p = substr($0, 1, length($0) - 7)
+      if ($0 in vitest) p = "Vitest caches"
+      else if (u) p = substr($0, 1, RSTART - 1) "-*"
+      else p = substr($0, 1, length($0) - 7) "-*"
       c[p]++; s[p] += kb[$0]; t += kb[$0] }
     END { for (p in c) printf "%d\t%d\t%s\n", c[p], s[p], p; printf "TOTAL\t%d\n", t }
-  ' "$work/sizes" "$work/removed")"
+  ' "$work/vitest" "$work/sizes" "$work/removed")"
   freed_kb="$(awk -F '\t' '$1 == "TOTAL" { print $2 }' <<<"$by_prefix")"
   awk -F '\t' '$1 != "TOTAL"' <<<"$by_prefix" | sort -t "$(printf '\t')" -k1,1nr |
     while IFS="$(printf '\t')" read -r count kb prefix; do
       [[ -n "$prefix" ]] || continue
-      echo "  $verb $count $prefix-* ($(human_kb "$kb"))"
+      echo "  $verb $count $prefix ($(human_kb "$kb"))"
     done
   echo "test tmp: $verb $removed of $candidates allowlisted entries ($(human_kb "${freed_kb:-0}")); kept $n_young younger than ${MIN_AGE_HOURS}h, $n_inuse in use, $n_unread unreadable; $total top-level entries before"
   if ((n_remove != removed)) && ((errors == 0)); then
     echo "note: $((n_remove - removed)) entries were skipped as symlinks or odd names"
   fi
+
+  # 7. Node's compile cache, file by file.
+  trim_node_cache "$root" "$work" "$minutes"
 
   if ((errors > 0)); then
     echo "test tmp sweep: finished with $errors error(s)" >&2

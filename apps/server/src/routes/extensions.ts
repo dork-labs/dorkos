@@ -1,11 +1,9 @@
 /**
- * Extension management routes -- discovery, enable/disable, bundle serving, and data storage.
+ * Extension management routes -- bundle serving, and data, secret and setting storage.
  *
- * The two WRITE routes here (`PUT` and `DELETE /:id/enabled`) run the same person
- * bar as the approval routes mounted alongside them, because they move the same
- * `operator-only` config section; restarting and removing one are capabilities
- * the mount serves behind that bar (`services/extensions/http-capabilities/`,
- * DOR-4978) — see
+ * Turning one on or off, moving one out of an agent's folder, trusting a source,
+ * restarting and removing one are capabilities the mount serves behind the
+ * person bar (`services/extensions/http-capabilities/`, DOR-4978) — see
  * {@link module:routes/extensions-person-bar} for the three bars, the residual
  * they leave in the login-off posture, and why the narrowing direction is barred
  * too (DOR-1507).
@@ -46,19 +44,13 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { registerExtensionApprovalRoutes } from './extensions-approval.js';
-import { registerExtensionStepUpRoutes } from './extensions-step-up.js';
-import { registerTrustedSourceRoutes } from './extensions-trusted-sources.js';
 import { registerExtensionInboxRoutes } from './extensions-inbox.js';
 import { registerExtensionStartWorkRoute } from './extensions-start-work.js';
 import { registerExtensionRoomRoutes } from './extensions-rooms.js';
 import { registerExtensionPrefsRoutes } from './extensions-prefs.js';
 import { liveForwardDeps, registerExtensionForwardRoutes } from './extensions-forward.js';
 import type { PersonForwardDeps } from '../services/extensions/forward/person-forward.js';
-import { refusedNotAPerson } from './extensions-person-bar.js';
-import {
-  EXTENSION_TOGGLE_BAR,
-  SAFE_EXT_ID,
-} from '../services/extensions/http-capabilities/extension-door-words.js';
+import { SAFE_EXT_ID } from '../services/extensions/http-capabilities/extension-door-words.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import { markedExtensionSecretRefusal } from './extension-secret-agent-gate.js';
 
@@ -123,133 +115,11 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
 
   // GET /api/extensions is `extensions.list` on the capability mount (DOR-4978).
 
-  // PUT /api/extensions/:id/enabled -- Turn an extension on
-  router.put('/:id/enabled', async (c) => {
-    const id = c.req.param('id');
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      // Identity before the state of the world, matching the order the tunnel
-      // and approval routes use: a caller that may not do this at all is told
-      // so, rather than being told whether the extension exists.
-      const refused = refusedNotAPerson(c, EXTENSION_TOGGLE_BAR);
-      if (refused) return refused;
-      // The same lasting setting `PATCH /api/config` holds for `extensions.enabled` (DOR-4355).
-      return await runFrontDoorWrite(c, {
-        kind: 'extensions.enable',
-        target: id,
-        input: {},
-        reason: `Turn on the extension ${id}.`,
-        subject: 'which extensions run',
-        run: () => enableExtension(c, id),
-      });
-    } catch (err) {
-      logger.error(`[Extensions] Failed to enable ${id}`, err);
-      return failed(c, 'turn the extension on');
-    }
-  });
+  // PUT and DELETE /api/extensions/:id/enabled are `extensions.enable_extension` and
+  // `extensions.disable_extension` on the capability mount (DOR-4978).
 
-  /** Turn one extension on, once its bars and confirmation have passed. */
-  async function enableExtension(c: Context<ApiEnv>, id: string): Promise<Response> {
-    try {
-      const result = await extensionManager.enable(id);
-      if (!result) {
-        return problem(c, 'not_found', { detail: `No extension named ${id} can be turned on.` });
-      }
-
-      await activity?.emit({
-        // Always the person today — the bar above refuses anything that named
-        // itself an agent — and read from the caller anyway, so this router has
-        // exactly one way of saying who acted and no route can drift back to
-        // asserting it.
-        ...readActivityActor(honoRequestFacts(c)),
-        category: 'config',
-        eventType: 'config.extension_installed',
-        resourceType: 'extension',
-        resourceId: id,
-        resourceLabel: result.extension.manifest.name,
-        summary: `Installed extension ${result.extension.manifest.name}`,
-      });
-
-      // Apply live across all connected clients — the bundle is already compiled
-      // (enable() awaits it), so clients hot-load the extension's contributions
-      // via the SSE `extension_reloaded` handler instead of requiring a page reload.
-      broadcastExtensionReloaded([id]);
-
-      return c.json(result);
-    } catch (err) {
-      logger.error(`[Extensions] Failed to enable ${id}`, err);
-      return failed(c, 'turn the extension on');
-    }
-  }
-
-  // DELETE /api/extensions/:id/enabled -- Turn an extension off
-  router.delete('/:id/enabled', async (c) => {
-    const id = c.req.param('id');
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      // Barred in this direction too, unlike `DELETE /api/tunnel`, which runs
-      // nothing because stopping only narrows exposure. `operator-only` is a rule
-      // about PATHS and never about values (`config-write-policy.ts`, pinned by
-      // its own drift guard), and silently switching off the extension somebody's
-      // work depends on is not a favour. The approval routes beside this one gate
-      // `revoke` for the same reason.
-      const refused = refusedNotAPerson(c, EXTENSION_TOGGLE_BAR);
-      if (refused) return refused;
-      const result = await extensionManager.disable(id);
-      if (!result) {
-        // `disable()` returns null for two distinct reasons: the extension does
-        // not exist, OR it exists but is a required core extension
-        // (`canDisable: false`). Distinguish them so the client gets an honest
-        // status — 409 Conflict for "exists but forbidden", not a misleading 404.
-        if (extensionManager.get(id)) {
-          return problem(c, 'conflict', { detail: `${id} is required, so it stays on.` });
-        }
-        return noSuchExtension(c, id);
-      }
-
-      await activity?.emit({
-        // Person-barred like turning one on, and read from the caller for the same
-        // reason.
-        ...readActivityActor(honoRequestFacts(c)),
-        category: 'config',
-        eventType: 'config.extension_removed',
-        resourceType: 'extension',
-        resourceId: id,
-        resourceLabel: result.extension.manifest.name,
-        summary: `Removed extension ${result.extension.manifest.name}`,
-      });
-
-      // Apply live across all connected clients — the SSE `extension_reloaded`
-      // handler deactivates the extension and removes its contributions in place,
-      // so disabling takes effect without a page reload.
-      broadcastExtensionReloaded([id]);
-
-      return c.json(result);
-    } catch (err) {
-      logger.error(`[Extensions] Failed to disable ${id}`, err);
-      return failed(c, 'turn the extension off');
-    }
-  });
-
-  // POST /api/extensions/:id/init-server -- Initialize server-side extension
-  router.post('/:id/init-server', async (c) => {
-    const id = c.req.param('id');
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      if (!extensionManager.get(id)) return noSuchExtension(c, id);
-      const result = await extensionManager.initializeServer(id);
-      if (!result.ok) {
-        logger.warn(`[Extensions] ${id} did not start: ${result.error}`);
-        return problem(c, 'upstream_unavailable', {
-          detail: 'Its server didn’t start. Check Settings.',
-        });
-      }
-      return c.json({ ok: true });
-    } catch (err) {
-      logger.error(`[Extensions] Failed to init server for ${id}`, err);
-      return failed(c, 'start the extension’s server');
-    }
-  });
+  // POST /api/extensions/:id/init-server is `extensions.init_server` on the capability mount
+  // (DOR-4978).
 
   // POST /api/extensions/rescans and /cwd-changed are `extensions.rescan` and
   // `extensions.follow_folder` on the capability mount (DOR-4978).
@@ -335,31 +205,8 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     }
   });
 
-  // GET /api/extensions/:id/secrets -- List declared secrets with isSet status (never returns values)
-  router.get('/:id/secrets', async (c) => {
-    const id = c.req.param('id');
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      const record = extensionManager.get(id);
-      if (!record) return noSuchExtension(c, id);
-
-      const declared = record.manifest.serverCapabilities?.secrets ?? [];
-      const store = new ExtensionSecretStore(id, dorkHome);
-      const result = await Promise.all(
-        declared.map(async (s) => ({
-          key: s.key,
-          label: s.label,
-          description: s.description,
-          required: s.required ?? false,
-          isSet: await store.has(s.key),
-        }))
-      );
-      return c.json(result);
-    } catch (err) {
-      logger.error(`[Extensions] Failed to list secrets for ${id}`, err);
-      return failed(c, 'list the extension’s secrets');
-    }
-  });
+  // GET /api/extensions/:id/secrets and /settings are `extensions.list_secrets` and
+  // `extensions.list_settings` on the capability mount (DOR-4978).
 
   // PUT /api/extensions/:id/secrets/:key -- Set a secret value (write-only)
   router.put('/:id/secrets/:key', async (c) => {
@@ -466,42 +313,6 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     }
   });
 
-  // GET /api/extensions/:id/settings -- List declared settings with current values
-  router.get('/:id/settings', async (c) => {
-    const id = c.req.param('id');
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      const record = extensionManager.get(id);
-      if (!record) return noSuchExtension(c, id);
-
-      const declared = record.manifest.serverCapabilities?.settings ?? [];
-      const store = new ExtensionSettingsStore(dorkHome, id);
-      const stored = await store.getAll();
-
-      return c.json(
-        declared.map((s) => {
-          const hasStored = s.key in stored;
-          return {
-            key: s.key,
-            type: s.type,
-            label: s.label,
-            description: s.description,
-            placeholder: s.placeholder,
-            group: s.group,
-            value: hasStored ? stored[s.key] : (s.default ?? null),
-            isDefault: !hasStored,
-            ...(s.options && { options: s.options }),
-            ...(s.min !== undefined && { min: s.min }),
-            ...(s.max !== undefined && { max: s.max }),
-          };
-        })
-      );
-    } catch (err) {
-      logger.error(`[Extensions] Failed to list settings for ${id}`, err);
-      return failed(c, 'list the extension’s settings');
-    }
-  });
-
   // PUT /api/extensions/:id/settings/:key -- Store a setting value
   router.put('/:id/settings/:key', async (c) => {
     const { id, key } = c.req.param();
@@ -582,13 +393,6 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
   });
 
   registerExtensionApprovalRoutes(router, extensionManager, SAFE_EXT_ID, activity);
-  registerExtensionStepUpRoutes(router, {
-    manager: extensionManager,
-    dorkHome,
-    safeId: SAFE_EXT_ID,
-    activity,
-  });
-  registerTrustedSourceRoutes(router, extensionManager, activity);
   registerExtensionInboxRoutes(router, extensionManager, dorkHome, SAFE_EXT_ID, activity);
   registerExtensionStartWorkRoute(router, extensionManager, SAFE_EXT_ID);
   registerExtensionRoomRoutes(router, extensionManager, SAFE_EXT_ID);

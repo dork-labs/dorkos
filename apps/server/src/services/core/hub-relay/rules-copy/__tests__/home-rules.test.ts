@@ -146,7 +146,9 @@ describe('putRules and dropRules', () => {
     home.onUnacknowledged((put) => seen.push(put));
     const refused = { status: 503, code: 'computer_offline', message: 'Away.' } as RelayError;
     await home.putRules(channel(() => refused).end, run(3));
-    expect(seen).toEqual([{ computerId: COMPUTER, runId: runId(3), version: 1, error: refused }]);
+    expect(seen).toEqual([
+      { computerId: COMPUTER, runId: runId(3), version: 1, error: refused, stricter: false },
+    ]);
   });
 });
 

@@ -45,7 +45,7 @@ describe('createApiClient', () => {
     const fetch = answering(200, {});
     const api = createApiClient({ baseUrl: '/api', fetch });
 
-    await api.call('computers.deleteControl', {
+    await api.call('computers.return_control', {
       body: { leaseId: 'l1' },
       headers: { 'X-Client-Id': 'window-1' },
     });

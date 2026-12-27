@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Transport } from '@dorkos/shared/transport';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
-import { TransportProvider } from '@/layers/shared/model';
+import { EventStreamProvider, TransportProvider } from '@/layers/shared/model';
 import { discardSettlingApprovals } from '../model/settling-approvals';
 import { discardDismissedSuggestions } from '../model/use-dismiss-suggestion';
 import { ApprovalCard } from '../ui/ApprovalCard';
@@ -29,10 +29,11 @@ export function buildApproval(overrides: Partial<PendingApproval> = {}): Pending
   };
 }
 
-/** Render one card over a mock transport. */
+/** Render one card over a mock transport, as a chat row draws it with `inChat`. */
 export function renderCard(
   approval: PendingApproval,
-  overrides: Partial<Transport> = {}
+  overrides: Partial<Transport> = {},
+  inChat = false
 ): { transport: Transport; container: HTMLElement; unmount: () => void } {
   const transport = createMockTransport(overrides);
   const queryClient = new QueryClient({
@@ -45,7 +46,16 @@ export function renderCard(
       </QueryClientProvider>
     );
   }
-  return { transport, ...render(<ApprovalCard approval={approval} />, { wrapper: Wrapper }) };
+  // A chat row reads the person's own list as well, which the live stream keeps in step.
+  const inChatRow = (
+    <EventStreamProvider>
+      <ApprovalCard approval={approval} inChat />
+    </EventStreamProvider>
+  );
+  return {
+    transport,
+    ...render(inChat ? inChatRow : <ApprovalCard approval={approval} />, { wrapper: Wrapper }),
+  };
 }
 
 /** Install the matchMedia stub and the per-test cleanup every ApprovalCard suite needs. */

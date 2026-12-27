@@ -45,6 +45,7 @@ import {
 import { discardSettlingApprovals } from '@/layers/features/approvals';
 import { PinnedTriageHeader } from '../ui/PinnedTriageHeader';
 import { type TriagePresenceSlot } from '../ui/PinnedTriageHeaderView';
+import { pressAnswer } from '@/test-helpers/press-answer';
 
 /** The header element itself, or `null` when it drew nothing at all. */
 function header(): HTMLElement | null {
@@ -385,7 +386,7 @@ describe('PinnedTriageHeader', () => {
 
     await screen.findByText('Uninstall a marketplace package');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Allow' }));
+    await pressAnswer(screen.getByRole('button', { name: 'Allow' }));
 
     expect(grantApproval).toHaveBeenCalledWith('01JZ0000000000000000000001', undefined);
     // Confirmed on the card while the request is still in flight.

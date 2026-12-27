@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { defaultKeyHasher } from '@better-auth/api-key';
 import { afterAll, beforeAll } from 'vitest';
-import { apikey, createDb, runMigrations } from '@dorkos/db';
+import { apikey, createDb, programCallers, runMigrations } from '@dorkos/db';
 import { initAuth } from '../../services/core/auth/index.js';
 
 /** One key: what the caller sends, and the record it verifies as. */
@@ -79,8 +79,13 @@ export function useProgramKeys(keys: readonly ProgramKey[]): void {
  *
  * @param dbPath - The server's database file (`<dork home>/dork.db`).
  * @param bearer - The `Authorization: Bearer` value the key is.
+ * @param reach - The reach its owner set. Left out, the key has no row: its own chats.
  */
-export async function writeProgramKey(dbPath: string, bearer: string): Promise<void> {
+export async function writeProgramKey(
+  dbPath: string,
+  bearer: string,
+  reach?: 'own' | 'all'
+): Promise<void> {
   const db = createDb(dbPath);
   const now = new Date();
   db.insert(apikey)
@@ -93,5 +98,10 @@ export async function writeProgramKey(dbPath: string, bearer: string): Promise<v
       updatedAt: now,
     })
     .run();
+  if (reach) {
+    db.insert(programCallers)
+      .values({ keyId: `key-${bearer}`, reach, updatedAt: now.toISOString() })
+      .run();
+  }
   db.$client.close();
 }

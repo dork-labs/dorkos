@@ -181,7 +181,7 @@ A schedule that leaves its runtime, model or effort on "follow the agent" also d
 
 Anything you create yourself in DorkOS starts armed. Clicking save **is** the approval.
 
-A schedule one of your agents makes starts armed too. You get a notification that names the agent, the task and when it runs, and **Pause** switches it off. The schedule keeps the agent's reason and the chat it came from, and Activity records it as scheduled by that agent. If you chose **Careful** in Permissions, it waits for your approval instead. A schedule that arrives over the external MCP connection always waits, because DorkOS can't tell that caller from someone outside.
+A schedule one of your agents makes starts armed too. You get a notification that names the agent, the task and when it runs, and **Pause** switches it off. The schedule keeps the agent's reason and the chat it came from, and Activity records it as scheduled by that agent. If you chose **Careful** in Permissions, it waits for your approval instead. A schedule that arrives over the external MCP connection always waits, because DorkOS can't tell that caller from someone outside. Only an app with an API key set to **All chats** can send one that way; see [Authentication](/docs/integrations/mcp-server#authentication).
 
 Schedules that were already waiting for you when this changed stay waiting. Each one is a question to you, and DorkOS doesn't answer it for you.
 

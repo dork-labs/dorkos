@@ -130,6 +130,7 @@ export function createCreatePackageHandler(deps: MarketplaceMcpDeps) {
       ...(context?.requestedBy ? { requestedBy: context.requestedBy } : {}),
       ...(context?.requestedByPath ? { requestedByPath: context.requestedByPath } : {}),
       ...(context?.outsideWords ? { outsideWords: true } : {}),
+      ...(context?.markReason ? { markReason: context.markReason } : {}),
     };
     // A person already approved this exact invocation at the capability tier gate;
     // asking again would be a second card for one action.

@@ -3,13 +3,22 @@
  *
  * @module features/permissions/lib/trusted-sources-copy
  */
+import { TRUST_SOURCE_ACTION } from '@dorkos/shared/permissions';
+
+// Said when a source is confirmed too, so they live with the confirm's words.
+export {
+  OUTSIDE_WRITERS_CONNECTION,
+  OUTSIDE_WRITERS_HOST,
+  OUTSIDE_WRITERS_MCP,
+  REPO_SCOPE_COVERS,
+  SCOPE_OTHER_WRITERS,
+} from '@dorkos/shared/permissions';
 
 /** The section's heading. */
 export const TRUSTED_SOURCES_TITLE = 'Trusted sources';
 
 /** The section's one line. */
-export const TRUSTED_SOURCES_DESCRIPTION =
-  'Reading these doesn’t make agents ask first. Only agents you made use this list.';
+export const TRUSTED_SOURCES_DESCRIPTION = 'Agents you made read these without asking first.';
 
 /** The list with nothing on it. */
 export const TRUSTED_SOURCES_EMPTY = 'Nothing trusted yet.';
@@ -25,11 +34,8 @@ export const TRUSTED_SOURCE_KIND_LABEL = {
   'mcp-server': 'MCP server',
 } as const;
 
-/** An MCP server can hand back text from anyone. */
-export const OUTSIDE_WRITERS_MCP = 'An MCP server can return text other people wrote.';
-
 /** An MCP entry stored with no endpoint: it matches nothing. */
-export const MCP_ENTRY_UNBOUND = 'Not tied to an address or command, so it trusts nothing.';
+export const MCP_ENTRY_UNBOUND = 'Added before addresses were checked. Remove it and add it again.';
 
 /** The MCP server picker. */
 export const TRUSTED_SOURCE_MCP_LABEL = 'Server';
@@ -39,7 +45,7 @@ export const TRUSTED_SOURCE_MCP_PLACEHOLDER = 'Pick a server';
 
 /** No MCP server to pick. */
 export const TRUSTED_SOURCE_NO_MCP_SERVERS =
-  'No MCP servers to trust yet. Servers you add or agents use show here.';
+  'No MCP servers yet. Servers your agents can use show up here.';
 
 /** The MCP servers couldn't be read. */
 export const TRUSTED_SOURCE_MCP_LOAD_ERROR = 'Couldn’t load MCP servers.';
@@ -52,7 +58,7 @@ export const MCP_ENDPOINT_BOUND = 'Trusted only while it runs exactly as shown h
 
 /** A launcher that fetches its code at start. A Security Must: said plainly. */
 export const MCP_ENDPOINT_UNPINNED =
-  'Its code downloads at each start and can change while this stays the same.';
+  'Not pinned to a version, so new code it downloads stays trusted.';
 
 /** The rows of a picked server's endpoint. */
 export const MCP_ENDPOINT_LABEL = {
@@ -79,13 +85,6 @@ export const MCP_ORIGIN_LABEL = {
   other: 'Settings outside DorkOS',
 } as const;
 
-/** A host or a code host's repos can take text from outside the team. */
-export const OUTSIDE_WRITERS_HOST = 'Public repos and pages accept text from anyone.';
-
-/** A connected account can take text from outside the team. */
-export const OUTSIDE_WRITERS_CONNECTION =
-  'Shared teams and channels in an app may include people outside your team.';
-
 /** The kind picker's accessible name. */
 export const TRUSTED_SOURCE_KIND_PICKER = 'Kind of source';
 
@@ -98,6 +97,18 @@ export const TRUSTED_SOURCE_ACCOUNT_PLACEHOLDER = 'Pick an account';
 /** No account to pick. */
 export const TRUSTED_SOURCE_NO_ACCOUNTS = 'No connected accounts yet.';
 
+/** The connected accounts couldn't be read. */
+export const TRUSTED_SOURCE_ACCOUNTS_LOAD_ERROR = 'Couldn’t load your accounts.';
+
+/** A failed read's retry button. */
+export const TRUSTED_SOURCE_TRY_AGAIN = 'Try again';
+
+/** Under the add control while the owner's confirmation, then the fresh list, is pending. */
+export const TRUSTED_SOURCE_WAITING = 'Waiting for your OK.';
+
+/** The Undo on the toast after a remove. */
+export const TRUSTED_SOURCE_UNDO = 'Undo';
+
 /** The optional field that narrows an account to one place, by app. */
 export const TRUSTED_SOURCE_SCOPE_LABEL = {
   linear: 'Team (optional)',
@@ -108,26 +119,29 @@ export const TRUSTED_SOURCE_SCOPE_LABEL = {
 /** The team picker's choice that narrows nothing. */
 export const TRUSTED_SOURCE_WHOLE_ACCOUNT = 'Whole account';
 
-/** The team picker while no agent can read the account's teams. */
-export const TRUSTED_SOURCE_TEAMS_UNAVAILABLE =
-  'Couldn’t read this account’s teams. Trust the whole account instead.';
+/** The team picker opened from a card: nothing is picked for the person. */
+export const TRUSTED_SOURCE_SCOPE_PLACEHOLDER = 'Pick a team or the whole account';
 
-/** Who else can write in a narrowed place. A Security Must: said plainly. */
-export const SCOPE_OTHER_WRITERS = {
-  linear: 'Guests and intake apps can write in a team too.',
-  github: 'Outside collaborators can push to a repo too.',
-  slack: 'Slack Connect and external members can post in a channel too.',
-} as const;
+/** No agent can read the account, so its teams can't be listed. */
+export const TRUSTED_SOURCE_TEAMS_NO_READER =
+  'No agent can see this account’s teams, so trust the whole account.';
 
-/** What a narrowed repo covers. A Security Must: said plainly. */
-export const REPO_SCOPE_COVERS =
-  'Only code, commits and branches count. Issues, pull requests and comments still ask first.';
+/** The account's teams couldn't be read. */
+export const TRUSTED_SOURCE_TEAMS_LOAD_ERROR = 'Couldn’t load teams.';
+
+/** The account has no teams. */
+export const TRUSTED_SOURCE_TEAMS_EMPTY = 'This account has no teams.';
+
+/** Where to find a Slack channel's ID. */
+export const TRUSTED_SOURCE_SLACK_CHANNEL_HELP =
+  'In Slack, open the channel’s details. The ID is at the bottom.';
 
 /** A typed repo that isn't one. */
-export const TRUSTED_SOURCE_BAD_REPO = 'Enter a repo like owner/name.';
+export const TRUSTED_SOURCE_BAD_REPO = 'Enter a repo like owner/name, or paste its link.';
 
 /** A typed channel that isn't a channel id. */
-export const TRUSTED_SOURCE_BAD_CHANNEL = 'Enter a channel ID like C0123ABCD.';
+export const TRUSTED_SOURCE_BAD_CHANNEL =
+  'Enter a channel ID like C0123ABCD, or paste the channel’s link.';
 
 /** A team that couldn't be used. */
 export const TRUSTED_SOURCE_PICK_TEAM = 'Pick a team from the list.';
@@ -142,10 +156,10 @@ export const TRUSTED_SOURCE_PATH_LABEL = 'Owner or repo (optional)';
 export const TRUSTED_SOURCE_FOLDER_LABEL = 'Folder path';
 
 /** The add button. */
-export const TRUSTED_SOURCE_ADD = 'Trust source';
+export const TRUSTED_SOURCE_ADD = TRUST_SOURCE_ACTION;
 
 /** The remove button. */
-export const TRUSTED_SOURCE_REMOVE = 'Remove';
+export const TRUSTED_SOURCE_REMOVE = 'Stop trusting';
 
 /** A host that isn't one. */
 export const TRUSTED_SOURCE_BAD_HOST = 'Enter a host like example.com.';
@@ -166,4 +180,13 @@ export const TRUSTED_SOURCE_PICK_ACCOUNT = 'Pick an account first.';
  */
 export function trustedSourceRemoveLabel(label: string): string {
   return `Stop trusting ${label}`;
+}
+
+/**
+ * The toast after a remove.
+ *
+ * @param label - The entry's label.
+ */
+export function trustedSourceRemoved(label: string): string {
+  return `Stopped trusting ${label}.`;
 }

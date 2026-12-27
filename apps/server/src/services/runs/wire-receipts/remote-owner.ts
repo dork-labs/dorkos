@@ -38,7 +38,6 @@ export function remoteRunOwner(hostId: string, bootId: string): string {
  * Whether a run's owner is another computer's boot, whichever.
  *
  * @param owner - The run's `ownerEpoch`.
- * @internal Exported for testing.
  */
 export function isRemoteRunOwner(owner: string | null): boolean {
   return owner !== null && owner.startsWith(PREFIX);
@@ -71,4 +70,17 @@ export function isOwnedByHost(owner: string | null, hostId: string): boolean {
   if (owner === null || host === undefined) return false;
   const rest = owner.slice(`${PREFIX}${host}:`.length);
   return owner.startsWith(`${PREFIX}${host}:`) && ULID.test(rest);
+}
+
+/**
+ * The computer record a remote owner names, as its `dork:host:` reference, or
+ * `null` for an owner that is not exactly one: what a run's stop or answer is
+ * routed by (W16), read here so nothing else splits the string.
+ *
+ * @param owner - The run's `ownerEpoch`.
+ */
+export function hostOfRemoteOwner(owner: string | null): string | null {
+  const match =
+    owner === null ? null : /^host:([0-9A-HJKMNP-TV-Z]{26}):([0-9A-HJKMNP-TV-Z]{26})$/.exec(owner);
+  return match ? `dork:host:${match[1]}` : null;
 }

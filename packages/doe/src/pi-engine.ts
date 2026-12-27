@@ -4,6 +4,7 @@ import { storedBusinessPrompt } from './prompt.js';
 import { confinedFetch } from './http-policy.js';
 import { CredentialRedactor } from './credential-redactor.js';
 import { cancellable, pause } from './cancellation.js';
+import { withoutStaleThinking } from './stale-thinking.js';
 import { randomUUID } from 'node:crypto';
 import { Agent } from '@earendil-works/pi-agent-core';
 import type { AgentMessage, AgentTool, StreamFn } from '@earendil-works/pi-agent-core';
@@ -132,23 +133,28 @@ export class PiEngine implements Engine {
               modelId: activeDescriptor.id,
               startedAt: Date.now(),
             };
-            const source = implementation.streamSimple(current, context, {
-              ...options,
-              apiKey: explicitKey,
-              maxTokens: activeDescriptor.maxOutputTokens,
-              maxRetries: 0,
-              fetch: confinedFetch(activeDescriptor.endpoint, (status) => {
-                responseStatus = status;
-              }),
-              cacheRetention: 'none',
-              env: { PI_CACHE_RETENTION: 'short' },
-              onResponse: (response) => {
-                responseStatus = response.status;
-              },
-              onProviderStreamEvent: async (event) => {
-                reportedUsage(event, usage);
-              },
-            });
+            const messages = withoutStaleThinking(current.id, context.messages);
+            const source = implementation.streamSimple(
+              current,
+              { ...context, messages },
+              {
+                ...options,
+                apiKey: explicitKey,
+                maxTokens: activeDescriptor.maxOutputTokens,
+                maxRetries: 0,
+                fetch: confinedFetch(activeDescriptor.endpoint, (status) => {
+                  responseStatus = status;
+                }),
+                cacheRetention: 'none',
+                env: { PI_CACHE_RETENTION: 'short' },
+                onResponse: (response) => {
+                  responseStatus = response.status;
+                },
+                onProviderStreamEvent: async (event) => {
+                  reportedUsage(event, usage);
+                },
+              }
+            );
             for await (const event of source) {
               if (
                 'delta' in event &&

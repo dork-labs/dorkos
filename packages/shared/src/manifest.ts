@@ -15,6 +15,7 @@ import {
   AgentWorkspaceBindingSchema,
 } from './mesh-schemas.js';
 import { CONVENTION_DIR } from './convention-files.js';
+import { stringifyForPrettier } from './prettier-json.js';
 import type { AgentManifest } from './mesh-schemas.js';
 import type { Logger } from './logger.js';
 
@@ -176,6 +177,9 @@ export async function probeManifest(projectPath: string): Promise<ManifestProbe>
  * file first, then atomically renames to `agent.json` to prevent partial
  * writes from corrupting the manifest.
  *
+ * The text is laid out the way prettier expects, because the agent may live in
+ * a repo that checks (DOR-3025).
+ *
  * Validates `manifest` against {@link AgentManifestSchema} before touching the
  * filesystem — persisting a schema-invalid manifest would make {@link readManifest}
  * `safeParse` it to `null` forever, so the write is rejected up front with a
@@ -202,7 +206,7 @@ export async function writeManifest(projectPath: string, manifest: AgentManifest
 
   const tempPath = path.join(dorkDir, `.agent-${randomUUID()}.tmp`);
 
-  const content = JSON.stringify(manifest, null, 2) + '\n';
+  const content = stringifyForPrettier(manifest);
   try {
     await fs.writeFile(tempPath, content, 'utf-8');
     await fs.rename(tempPath, manifestPath);
