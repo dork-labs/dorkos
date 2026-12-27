@@ -307,6 +307,8 @@ export async function bootInProcessTestServer(dorkHome: string): Promise<InProce
       resolveOwner: () => ({ kind: 'local_install', installationId }) as const,
       loginEnabled: personSessionRequired,
     },
+    // No connection store is opened here, so there is nothing to refuse for.
+    prechecks: { 'connector-store': () => undefined },
   };
 
   // **The test-control routes, mounted by handing them their deps.**

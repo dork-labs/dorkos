@@ -61,6 +61,7 @@ import type { CapabilityDoorPorts } from '../routes/capability-dispatch.js';
 import {
   assertNoCapabilityRouteCollisions,
   assertCallerBarWired,
+  assertPrechecksWired,
   createCapabilityHttpRoutes,
   mountedCapabilities,
 } from '../routes/capability-http.js';
@@ -534,6 +535,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   if (deps.capabilities) {
     // A capability behind an owner bar never runs without its policy (DOR-4978).
     assertCallerBarWired(deps.capabilities, ports);
+    assertPrechecksWired(deps.capabilities, ports);
     app.route('/api/capabilities', createCapabilitiesInvokeRoutes(deps.capabilities, ports));
   }
   app.route('/api', createApiDocsRoutes());
