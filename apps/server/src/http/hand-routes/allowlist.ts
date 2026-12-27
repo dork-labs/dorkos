@@ -585,7 +585,7 @@ export const HAND_ROUTE_ALLOWLIST: readonly HandRouteAllowlistEntry[] = [
     ['POST', '/api/browser-viewers/:viewerId/hand-back', VIEWER_CONTROL],
     ['POST', '/api/browser-viewers/:viewerId/copies', VIEWER_CONTROL],
     ['POST', '/api/browser-viewers/:viewerId/paste', VIEWER_CONTROL],
-    ['GET', '/api/local-browser/state', "The browser's state, for a view named by its nonce."],
+    ['GET', '/api/local-browser/state', "The browser's state, for the app's own view."],
   ]),
   // A proof in the body: never a capability input (Security t2d; DOR-4978).
   ...kept('proof-in-body', [
