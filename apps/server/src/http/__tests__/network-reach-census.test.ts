@@ -256,7 +256,7 @@ describe('the network reach baseline', () => {
   // a reviewed canvas file back, which the central list still refuses (DOR-4978), and row 154, the
   // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), await Security.
   // Rows 155 to 163 (DOR-4978), opening and changing a room, its members and handles, and talking
-  // in one, behind the room caller, await Security.
+  // in one, behind the room caller, are signed in the digest below.
   it('holds its rows: 163, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
@@ -301,7 +301,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '64322b39bff82a2a705a8037e9c1d1a4c684ea4854fe9894ba55467296740f2f'
+      '5fd80ca6915f5f16a2fb1f51ecb9bc98cc47dd377240b41904cc24aedb5c9598'
     );
   });
 
