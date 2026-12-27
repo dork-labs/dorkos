@@ -143,6 +143,18 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['rooms.halt', 'handler-rules'],
   ['rooms.halt_agent', 'handler-rules'],
   ['rooms.promote_hold', 'handler-rules'],
+  // Opening and changing a room, its members and handles, and talking in one (DOR-4978): the same
+  // caller, asked after the input. A post's turns keep the caller's own bound, and an agent is
+  // renamed only over an encrypted connection.
+  ['rooms.open', 'handler-rules'],
+  ['rooms.change_settings', 'handler-rules'],
+  ['rooms.seat_member', 'handler-rules'],
+  ['rooms.set_member_response', 'handler-rules'],
+  ['rooms.move_seat', 'handler-rules'],
+  ['rooms.rename_author', 'handler-rules'],
+  ['rooms.post_message', 'handler-rules'],
+  ['rooms.reply_in_thread', 'handler-rules'],
+  ['rooms.toggle_reaction', 'handler-rules'],
   // Removing a group of Relay's dead letters (DOR-4978): its signed row keeps the account-owner
   // bar, and no rule.
   ['relay.remove_dead_letters', 'handler-rules'],

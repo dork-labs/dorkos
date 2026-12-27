@@ -96,6 +96,28 @@ export const NETWORK_REACH_PROOFS: Readonly<
       invoke: 'refuses removing an app’s updates from a held device on /invoke',
     },
   },
+  // Posting and replying keep the caller's own turn bound, and a handle its encrypted line (DOR-4978).
+  'POST /api/rooms/:id/entries': {
+    'turn-limit': {
+      file: 'routes/__tests__/room-talk-mount.test.ts',
+      rest: 'holds a post from the network on the REST path',
+      invoke: 'holds a post from the network on /invoke',
+    },
+  },
+  'POST /api/rooms/:id/threads': {
+    'turn-limit': {
+      file: 'routes/__tests__/room-talk-mount.test.ts',
+      rest: 'holds a reply from the network on the REST path',
+      invoke: 'holds a reply from the network on /invoke',
+    },
+  },
+  'PATCH /api/rooms/authors/:authorId/handle': {
+    'no-plain-agent-rename': {
+      file: 'routes/__tests__/room-talk-mount.test.ts',
+      rest: 'refuses renaming an agent from the network in the clear on the REST path',
+      invoke: 'refuses renaming an agent from the network in the clear on /invoke',
+    },
+  },
 };
 
 /** Any call that would skip, park or narrow the tests in a file. */

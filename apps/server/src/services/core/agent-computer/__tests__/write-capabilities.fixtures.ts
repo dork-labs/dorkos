@@ -37,6 +37,9 @@ export const RUNS_HERE: ReadonlyMap<string, string> = new Map([
   // Rooms, to-dos and shared work.
   ['rooms.post', 'posts in a room the agent is in'],
   ['rooms.react', 'reacts to a room message'],
+  ['rooms.post_message', 'posts in a room, on the path the app uses'],
+  ['rooms.reply_in_thread', 'replies in a thread, on the path the app uses'],
+  ['rooms.toggle_reaction', 'reacts to a room message, on the path the app uses'],
   ['rooms.merge', 'merges the agent’s own copy of a room’s files'],
   ['rooms.set_up_files', 'sets up files for a room the agent is in'],
   ['rooms.create', 'opens a room for the agent’s work'],

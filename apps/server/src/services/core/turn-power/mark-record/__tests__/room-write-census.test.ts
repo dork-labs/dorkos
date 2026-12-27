@@ -82,6 +82,16 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.halt': { out: 'a person’s route; the room gets a line DorkOS writes' },
   'rooms.halt_agent': { out: 'a person’s route; the room gets a line DorkOS writes' },
   'rooms.promote_hold': { out: 'a person’s route; reorders a wait, carries no words' },
+  'rooms.change_settings': { out: 'the owner’s route; an agent is refused' },
+  'rooms.seat_member': { out: 'the owner’s route; an agent is refused' },
+  'rooms.set_member_response': { out: 'the owner’s route; an agent is refused' },
+  'rooms.move_seat': { out: 'a person’s route; an agent is refused' },
+  'rooms.rename_author': { out: 'a person’s route; an agent is refused' },
+  // The app's own paths, as they were; an agent's tools for the same are held above.
+  'rooms.open': { out: 'the app’s path; an agent opens a room with `rooms.create`' },
+  'rooms.post_message': { out: 'the app’s path; an agent posts with `rooms.post`' },
+  'rooms.reply_in_thread': { out: 'the app’s path; an agent replies with `rooms.post`' },
+  'rooms.toggle_reaction': { out: 'one emoji, no words' },
   'rooms.update_canvas_diff': { out: 'a person’s route; writes their reviewed file, no room line' },
   // A person's writes to a room's files: an agent is refused each before anything is written.
   'rooms.save_file': { out: 'a person’s route; an agent is refused' },

@@ -145,11 +145,6 @@ export const reseatCapabilities = [
         // Not idempotent: each call starts another fresh session.
         annotations: { idempotentHint: false },
       },
-      http: {
-        method: 'post',
-        path: '/api/rooms/{id}/members/{authorId}/reseat',
-        params: { id: 'roomId', authorId: 'agentId' },
-      },
     },
     invoke: (deps, input, context) => {
       const rooms = requireRoomDeps(deps);

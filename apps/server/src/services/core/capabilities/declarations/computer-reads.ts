@@ -51,6 +51,17 @@ export const COMPUTER_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.halt_agent': 'local',
   'rooms.promote_hold': 'local',
   'relay.remove_dead_letters': 'local',
+  // A person's own rooms (DOR-4978), as their twin tools answer: the room and its roster, or the
+  // entry's id and who it reached.
+  'rooms.open': 'local',
+  'rooms.change_settings': 'local',
+  'rooms.seat_member': 'local',
+  'rooms.set_member_response': 'local',
+  'rooms.move_seat': 'local',
+  'rooms.rename_author': 'local',
+  'rooms.post_message': 'local',
+  'rooms.reply_in_thread': 'local',
+  'rooms.toggle_reaction': 'local',
   // Dealing with changes made to a room's files outside DorkOS: an action, a count and a commit
   // id, and a person's alone.
   'rooms.repair_files': 'local',

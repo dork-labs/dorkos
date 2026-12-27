@@ -18,16 +18,6 @@ const SRC = fileURLToPath(new URL('../', import.meta.url));
  * (a file and a line of it that makes the viewer from the post's author).
  */
 const CALLERS: readonly (readonly [string, string, string, string, readonly [string, string]])[] = [
-  ...[0, 1].map(
-    () =>
-      [
-        'routes/rooms.ts',
-        'post',
-        'caller.viewer()',
-        'caller().id',
-        ['routes/room-route.ts', 'viewer: () => resolve().viewer()'],
-      ] as const
-  ),
   [
     'services/communities/local/local-community-adapter.ts',
     'post',
@@ -75,6 +65,13 @@ const CALLERS: readonly (readonly [string, string, string, string, readonly [str
       'services/rooms/handoff/seat-stand-in.ts',
       'roomAuthorFactsById(core.authors, handoff.authorId)',
     ],
+  ],
+  [
+    'services/rooms/manage/room-talk-capabilities.ts',
+    'post',
+    'caller.viewer()',
+    'authorId',
+    ['services/rooms/manage/room-talk-capabilities.ts', '{ id: authorId, kind } = caller.author;'],
   ],
   [
     'services/rooms/messages/room-posting.ts',
