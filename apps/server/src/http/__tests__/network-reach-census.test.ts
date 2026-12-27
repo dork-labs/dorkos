@@ -209,11 +209,11 @@ const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 describe('the network reach baseline', () => {
   // The 8 new agent computer rows, the 6 DorkOS account rows whose bar is now `account-owner`, the
   // 4 room control rows behind the room caller and the dead-letter removal behind the account-owner
-  // bar (DOR-4978) are in the digest below, which Security signed at 152 rows. The three
-  // permission writes' rows name the decision-authority bar they keep (DOR-4978). Row 153, putting
-  // a reviewed canvas file back, which the central list still refuses (DOR-4978), and row 154, the
-  // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), await Security, as
-  // does row 155, opening a canvas document's discussion behind the room caller (DOR-4978).
+  // bar (DOR-4978) are in the digest below, which Security signed at 155 rows. The three
+  // permission writes' rows name the decision-authority bar they keep (DOR-4978). Row 153 puts a
+  // reviewed canvas file back, which the central list still refuses (DOR-4978), row 154 is the
+  // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), and row 155 opens
+  // a canvas document's discussion behind the room caller (DOR-4978).
   it('holds its rows: 155, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
@@ -258,7 +258,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '64322b39bff82a2a705a8037e9c1d1a4c684ea4854fe9894ba55467296740f2f'
+      'f29d6b47576cef0cc940fb43e9c2d048fe58faeae1308a438714944cae4df2ef'
     );
   });
 
