@@ -86,9 +86,7 @@ describe('restarting to install an update (DOR-538)', () => {
 
     await autoUpdaterModule.restartToUpdate();
 
-    const [options] = vi.mocked(dialog.showMessageBox).mock.calls[0] as [
-      Electron.MessageBoxOptions,
-    ];
+    const options = (await getElectronMock()).shownMessageBox();
     // A restart is not a quit. Telling someone who clicked "Restart to install"
     // to close the window instead is advice that does not install their update,
     // and on the native branch there is no window to close.
@@ -172,9 +170,7 @@ describe('restarting to install an update (DOR-538)', () => {
     await app.emit('before-quit', { preventDefault: vi.fn() });
     await new Promise((resolve) => setImmediate(resolve));
 
-    const [options] = vi.mocked(dialog.showMessageBox).mock.calls[0] as [
-      Electron.MessageBoxOptions,
-    ];
+    const options = (await getElectronMock()).shownMessageBox();
     expect(options.message).toBe(
       '2 agents are still working or waiting on your answer. Quit anyway?'
     );
@@ -216,9 +212,9 @@ describe('restarting to install an update (DOR-538)', () => {
     await vi.waitFor(() => {
       expect(dialog.showMessageBox).toHaveBeenCalledTimes(2);
     });
-    const [agentPrompt] = vi.mocked(dialog.showMessageBox).mock.calls[1] as [
-      Electron.MessageBoxOptions,
-    ];
+    // Quitting with the box open answers it with `cancelId`: "Later".
+    expect((await getElectronMock()).shownMessageBox().cancelId).toBe(1);
+    const agentPrompt = (await getElectronMock()).shownMessageBox(1);
     expect(agentPrompt.message).toBe(
       '1 agent is still working or waiting on your answer. Restart anyway?'
     );
