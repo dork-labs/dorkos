@@ -1584,7 +1584,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List scheduled tasks
+         * Read the Schedules page
          * @description **Preview.** This operation may change in any release.
          *
          *     Every scheduled task, with its next run and, while one waits for approval, a preview of the few after it, a page at a time in the list’s own order: pass `nextCursor` back as `cursor` for the next page. A task made or deleted while paging can repeat or be missed. Agents usually use `tasks_list`.
@@ -31700,7 +31700,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description List scheduled tasks result */
+            /** @description Read the Schedules page result */
             200: {
                 headers: {
                     [name: string]: unknown;
