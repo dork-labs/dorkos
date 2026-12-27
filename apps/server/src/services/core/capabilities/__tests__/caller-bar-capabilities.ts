@@ -154,8 +154,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // What agents are told, and a project's two agent-file writes, by their subjects (DOR-4978).
   'instructions.view_template': 'decision-authority',
   'instructions.view_agent': 'decision-authority',
-  'harness.create_sync': 'decision-authority',
-  'harness.move_skill': 'decision-authority',
+  'harness.create_sync': 'person',
+  'harness.move_skill': 'person',
   // The Agent browser's human controls, in their hand routes' own decision (DOR-4978).
   'local-browser.get_modes': 'local-browser',
   'local-browser.list_profiles': 'local-browser',

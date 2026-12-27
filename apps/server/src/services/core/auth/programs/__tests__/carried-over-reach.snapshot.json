@@ -71,8 +71,6 @@
   "files.list_tree GET /api/files/tree (observe)",
   "files.read_text GET /api/files/content (observe)",
   "git.status GET /api/git/status (observe)",
-  "harness.create_sync POST /api/harness/syncs (act)",
-  "harness.move_skill POST /api/harness/adopt (act)",
   "harness.status GET /api/harness/status (observe)",
   "heartbeat.wakers_off GET /api/heartbeats/wakers-off (observe)",
   "instructions.view_agent GET /api/agents/{agentId}/instructions (observe)",

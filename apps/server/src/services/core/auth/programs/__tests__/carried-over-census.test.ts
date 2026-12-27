@@ -66,6 +66,7 @@ import { assessDecisionSubject } from '../../../../../lib/http/decision-subject-
 import { refuseUntrustedSourceWrite } from '../../../../../lib/http/package-source-bar.js';
 import { assessLocalBrowser } from '../../../../../lib/http/local-browser-bar.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
+import { harnessWriteDomain } from '../../../runtime-doors/settings/harness-write-capabilities.js';
 import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
 import { configManager, initConfigManager } from '../../../config-manager.js';
 import { initAuth } from '../../index.js';
@@ -103,6 +104,8 @@ import { accountRuleCapabilities } from '../../../runtime-doors/account-rules/ac
 
 /** The domains that hold every person-barred capability, with stand-in deps. */
 const BARRED_DOMAINS = [
+  // Syncing a project's agent files, and moving a skill (DOR-4978): the person bar refuses a key.
+  harnessWriteDomain,
   // Which Claude accounts work in which projects (DOR-4978): the person bar refuses a key.
   { name: 'runtimes', capabilities: [...accountRuleCapabilities] },
   programDomain,
@@ -164,6 +167,14 @@ const PERSON_ONLY_REACH_TABLE = [
   {
     id: 'system.load_gate_waiting',
     reason: 'The read-only waiting line is an intentional residual of the no-login posture.',
+  },
+  {
+    id: 'instructions.view_template',
+    reason: 'A read. With login off, a carried-over key reached it on its old path too.',
+  },
+  {
+    id: 'instructions.view_agent',
+    reason: 'A read. With login off, a carried-over key reached it on its old path too.',
   },
 ] as const;
 
