@@ -56,7 +56,7 @@
  * | `GET`    | `/api/rooms/{id}/entries` (takes `cursor`)              | `rooms.listEntries`                               |
  * | `POST`   | `/api/sessions`                                         | `sessions.create`                                 |
  * | `POST`   | `/api/sessions/{sessionId}/messages`                           | `sessions.createMessages`                         |
- * | `POST`   | `/api/connectors/connections/{id}/events/subscriptions` | `connectors.createConnectionsEventsSubscriptions` |
+ * | `POST`   | `/api/canvas/docs/{id}/work/{batchId}/replay`           | `canvas.createDocsWorkReplay`                     |
  * | `POST`   | `/api/session-relay/passkeys/start`                     | `sessionRelay.startPasskeys`                      |
  * | `POST`   | `/api/agents/{agentId}/pause`                           | `agents.pause`                                    |
  * | `POST`   | `/api/auth/revoke-session`                              | `auth.revokeSession`                              |

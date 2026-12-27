@@ -4124,7 +4124,6 @@
     "[\"types\",\"apps/server/src/routes/mcp.ts\",[\"McpCaller\",\"\",\"\",\"\"]]": 1,
     "[\"types\",\"apps/server/src/routes/team.ts\",[\"TeamMeshReader\",\"\",\"\",\"\"]]": 1,
     "[\"types\",\"apps/server/src/routes/team.ts\",[\"TeamRoomsReader\",\"\",\"\",\"\"]]": 1,
-    "[\"types\",\"apps/server/src/routes/unclaimed-chats.ts\",[\"UnclaimedChatsMeshLike\",\"\",\"\",\"\"]]": 1,
     "[\"types\",\"apps/server/src/services/canvas/doc-channel/delivery/final-budget.ts\",[\"DocBeforeClaimContext\",\"\",\"\",\"\"]]": 1,
     "[\"types\",\"apps/server/src/services/canvas/doc-channel/delivery/final-budget.ts\",[\"DocClaimBudgetDecision\",\"\",\"\",\"\"]]": 1,
     "[\"types\",\"apps/server/src/services/canvas/doc-channel/grants.ts\",[\"DocGrantedRoute\",\"\",\"\",\"\"]]": 1,

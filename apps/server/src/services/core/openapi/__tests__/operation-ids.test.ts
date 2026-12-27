@@ -36,12 +36,7 @@ describe('deriveOperationId', () => {
     ['post', '/api/sessions', false, 'sessions.create'],
     ['post', '/api/sessions/{id}/messages', false, 'sessions.createMessages'],
     ['post', '/api/rooms/{id}/members', false, 'rooms.createMembers'],
-    [
-      'post',
-      '/api/connectors/connections/{connectionId}/events/subscriptions',
-      false,
-      'connectors.createConnectionsEventsSubscriptions',
-    ],
+    ['post', '/api/canvas/docs/{id}/work/{batchId}/replay', false, 'canvas.createDocsWorkReplay'],
     ['post', '/mcp', false, 'mcp.create'],
     // PUT and PATCH update; DELETE deletes.
     ['patch', '/api/config', false, 'config.update'],

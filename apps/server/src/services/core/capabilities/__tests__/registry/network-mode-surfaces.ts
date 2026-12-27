@@ -9,6 +9,7 @@
 /** The pinned surfaces, sorted by capability id. */
 export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[] = [
   ['agent.pause', 'lowers-power', 'post', '/api/agents/{agentId}/pause', undefined],
+  ['canvas.send_doc_event', 'handler-rules', 'post', '/api/canvas/docs/{id}/events', undefined],
   [
     'chat.stop_background_work',
     'lowers-power',

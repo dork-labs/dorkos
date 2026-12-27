@@ -43,6 +43,7 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   // mini apps that receive them; a remove answers ids.
   'connectors.list_event_definitions': 'outside',
   'connectors.list_event_subscriptions': 'outside',
+  'connectors.add_event_subscription': 'outside',
   'connectors.get_event_source': 'outside',
   'connectors.remove_event_subscription': 'local',
   // The owner's access doors and the provider statuses (DOR-4978): agents are refused the doors;

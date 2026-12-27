@@ -345,6 +345,8 @@ export interface PersonAtThisComputerCopy {
  *   link and a yes to a held-back package (`routes/marketplace/`).
  * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
  * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`).
+ * - `connected apps`: sending an app's updates to an agent or mini app
+ *   (`connectors.add_event_subscription`, DOR-4978), and the connection routes that stay by hand.
  */
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
@@ -361,6 +363,7 @@ export const STEP_UP_SUBJECTS = [
   'which code runs here',
   'where packages come from',
   'chatting from the web',
+  'connected apps',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
@@ -456,6 +459,10 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send ?project=<folder>.',
   // Confirming a chat connection's settings (`relay.confirm_connection_settings`).
   'Say which settings you confirmed.',
+  // Reading a message's delivery status (`relay.get_delivery_status`, DOR-4978).
+  'That isn’t a message id.',
+  // Finishing one of a document's file saves (`canvas.recover_doc_file_save`, DOR-4978).
+  'That save recovery request isn’t valid.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

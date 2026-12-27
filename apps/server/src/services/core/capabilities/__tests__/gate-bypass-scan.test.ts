@@ -834,7 +834,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     allowed: {
       'services/relay/chat-routes/chat-route-writes.ts':
         "`POST /api/relay/bindings` and `binding_create` refuse a route that widens; `POST /api/relay/bindings/widenings` waits for the owner to confirm it's them (A1 ruling R6)",
-      'routes/unclaimed-chats.ts':
+      'services/relay/claim-feed/claim-chat.ts':
         "`POST /api/relay/unclaimed-chats/:id/binding`: a claim that starts looser than the default mode waits for the owner to confirm it's them (DOR-4355)",
     },
   },

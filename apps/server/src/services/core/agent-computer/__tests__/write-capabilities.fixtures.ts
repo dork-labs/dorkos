@@ -16,6 +16,9 @@ export const RUNS_HERE: ReadonlyMap<string, string> = new Map([
   // Its files, terminal and memory.
   ['files.copy', 'copies a file in the agent’s own folder'],
   ['terminal.close', 'closes a terminal; an agent already has a shell here'],
+  ['terminal.create', 'opens a terminal; an agent already has a shell here'],
+  ['canvas.send_doc_event', 'sends an event to a document the agent already reaches'],
+  ['canvas.recover_doc_file_save', 'finishes a save already made here; only its owner may'],
   ['memory.write', 'writes the agent’s own memory'],
   ['work-graph.record-pr', 'notes the pull request the agent’s own work opened'],
   // Its chats.

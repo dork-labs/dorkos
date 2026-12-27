@@ -148,6 +148,7 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'relay.ignore_unclaimed_chat',
   'relay.block_unclaimed_chat',
   'relay.leave_unclaimed_chat',
+  'relay.claim_chat',
   'relay.test_connection',
   'relay.add_connection',
   'relay.save_connection',

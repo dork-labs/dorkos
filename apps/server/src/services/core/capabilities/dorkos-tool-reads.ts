@@ -374,14 +374,18 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // Local only while `POST /api/feedback` refuses agent callers; if it ever takes words from a
   // room guest or a bridged sender, this becomes `outside`.
   'feedback.list_mine': 'local',
-  // Closing a terminal (DOR-4978): it answers nothing.
+  // Opening and closing a terminal (DOR-4978): an id DorkOS made, and nothing.
   'terminal.close': 'local',
+  'terminal.create': 'local',
   // A canvas document's receipt, routes, waiting work and save evidence (DOR-5595): ids, statuses
   // and labels DorkOS or the team wrote.
   'canvas.get_doc_event': 'local',
   'canvas.list_doc_routes': 'local',
   'canvas.list_doc_work': 'local',
   'canvas.list_doc_file_saves': 'local',
+  // Sending a document an event and finishing a save (DOR-4978) answer a receipt: ids and statuses.
+  'canvas.recover_doc_file_save': 'local',
+  'canvas.send_doc_event': 'local',
   'mcp.list': 'local',
   'mcp.add': 'local',
   'mcp.import': 'local',

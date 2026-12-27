@@ -76,7 +76,7 @@ const CONNECTOR_GATE_FOLDED_IN =
 const NOTIFICATION_OWNER =
   'The capability runs the account-decision bar, the same check with the same answers.';
 
-/** Why a canvas document's reads may skip the document group's catch-all. */
+/** Why a canvas document's doors may skip the document group's catch-all. */
 const CANVAS_DOCS_CATCH_ALL =
   'The catch-all answers only a path no route serves; the body limit is a chain rule, run first.';
 
@@ -214,6 +214,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
     [
       'GET /api/connectors/connections/:connectionId/events/definitions',
       'GET /api/connectors/connections/:connectionId/events/subscriptions',
+      'POST /api/connectors/connections/:connectionId/events/subscriptions',
       'GET /api/connectors/connections/:connectionId/events/source',
       'DELETE /api/connectors/connections/:connectionId/events/subscriptions/:subscriptionId',
     ].flatMap((door) => [
@@ -313,6 +314,8 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, string>> = Object.fre
       'GET /api/canvas/docs/:id/routes',
       'GET /api/canvas/docs/:id/work',
       'GET /api/canvas/docs/:id/file-saves',
+      'POST /api/canvas/docs/:id/events',
+      'POST /api/canvas/docs/:id/file-saves/:eventId/recover',
     ].map((door) => [`${door} skips ALL /api/canvas/docs/*`, CANVAS_DOCS_CATCH_ALL])
   ),
   // A person's own feedback reports (DOR-4978): the feedback group's catch-all answers only a

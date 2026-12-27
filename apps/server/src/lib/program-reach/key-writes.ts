@@ -125,6 +125,7 @@ const BY_LEVEL = [
   'relay.add_connection',
   'relay.add_mailbox',
   'relay.block_unclaimed_chat',
+  'relay.claim_chat',
   'relay.create_binding',
   'relay.delete_binding',
   'relay.disable_adapter',
@@ -154,6 +155,7 @@ const BY_LEVEL = [
   'templates.create',
   'templates.delete',
   'terminal.close',
+  'terminal.create',
   'todo_promises.add',
   'todo_promises.update',
   'todos.add',
@@ -196,6 +198,10 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A send runs at the key's own level; below Act, a halt stops only the key's own runs.
   'agent.send': 'own',
   'runs.halt': 'own',
+  // A document takes a page's events from the person or an agent in its room, and its owner
+  // alone finishes a file save.
+  'canvas.recover_doc_file_save': 'person',
+  'canvas.send_doc_event': 'person',
   // Closing a way in is open to every caller, and asks nobody.
   'remote-access.close': 'narrows',
   'tunnel.close_tunnel': 'narrows',
