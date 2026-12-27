@@ -22,6 +22,7 @@ import { runMarksOf } from '../../services/runs/remote-runs/run-bounds.js';
 import type { TurnRun } from '../../services/runs/run-store.js';
 import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
 import { TURN_PORT_CLIENT_PREFIX } from '../../services/session/turn-port/client-id.js';
+import { endChatMarks } from './remote-chat-marks.js';
 
 /** How many sent starts are remembered, oldest dropped first: one dropped ends no mark. */
 const MEMORY = 10_000;
@@ -35,7 +36,7 @@ const cleanStarts = new Set<string>();
  *
  * @param request - The start.
  */
-function isCleanStart(request: TurnStartRequest): boolean {
+export function isCleanStart(request: TurnStartRequest): boolean {
   if (request.continuationHold || request.unattended || request.carriedMarks) return false;
   if (request.attempt > 1 || request.protectedWords || request.handoffCarry) return false;
   if (request.permissionCeiling !== undefined) return false;
@@ -76,4 +77,5 @@ export function remoteTurnStarted(run: Pick<TurnRun, 'id' | 'sessionId'>): void 
   const marks = store && runMarksOf(store.frozen, run.id);
   if (!marks || marks.outsider || marks.teammate) return;
   endReadMark(primaryOf(run.sessionId));
+  endChatMarks(run.id);
 }

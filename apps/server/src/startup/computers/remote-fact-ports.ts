@@ -27,6 +27,7 @@ import type { TurnRun } from '../../services/runs/run-store.js';
 import { remoteRunOwner } from '../../services/runs/wire-receipts/remote-owner.js';
 import { computerRecordOfRef } from '../space-computers.js';
 import { createRefusalLimiter } from '../wire-tools/refusal-limit.js';
+import { chatMarksKept, keepRunMarksOnChat } from './remote-chat-marks.js';
 import { remoteTurnStarted } from './remote-clean-turn.js';
 import { remoteTurnEnded } from './remote-turn-end.js';
 
@@ -205,6 +206,7 @@ export function remoteFactPorts(
   now: () => number = Date.now
 ): RemoteFactPorts {
   const bindings = new ChatComputerBindings(db);
+  const recordOpened = openedRecorder(now);
   return {
     leases: remoteRunLeases,
     hostOfChat: (sessionId) => bindings.get(sessionId)?.hostId ?? null,
@@ -230,7 +232,11 @@ export function remoteFactPorts(
         });
       });
     },
-    opened: openedRecorder(now),
+    marksKept: chatMarksKept,
+    opened: (event) => {
+      if (event.kind === 'opened') keepRunMarksOnChat(event.runId);
+      recordOpened(event);
+    },
     turnStarted: remoteTurnStarted,
     turnEnded: remoteTurnEnded,
   };

@@ -110,6 +110,8 @@ export interface RemoteFactPorts {
   ): { agentId: string | null; folderAgentId: string | null };
   /** Tell a computer to stop one run it started that the home will not take. */
   stopOn(hostId: string, runId: string): void;
+  /** The marks a chat's row keeps from its turns before, on any computer (W17). */
+  marksKept?(sessionId: string): StoredMarks;
   /** Told of each run a computer opened, or tried to. */
   opened?(event: RemoteRunOpened): void;
   /** Told when a turn the home sent started, before any call of it is answered (W17). */
@@ -274,7 +276,10 @@ export function createRemoteFacts(
     if (live && live.status !== 'starting') throw new EarlierRunLiveError(live.id);
     countOpened(caller.hostId);
     // Read while a start on its way still has its owner: it may have reached the computer.
-    const marks = chatMarks(store, work, fact.sessionId);
+    const marks = unionMarks(
+      chatMarks(store, work, fact.sessionId),
+      ports.marksKept?.(fact.sessionId) ?? {}
+    );
     if (live) {
       store.move(live, 'queued', { ownerEpoch: null, leaseUntil: null }, 'runtime_opened');
       ports.leases.keepHeld(live.id, live.ownerEpoch!);

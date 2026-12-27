@@ -166,6 +166,8 @@ const NOT_GATES: Record<string, string> = {
   'startup/computers/remote-rules-restore.ts':
     'puts a remote run’s stored marks back in its rules copy after a restart',
   'startup/computers/remote-turn-end.ts': 'carries a remote run’s marks into its background copy',
+  'startup/computers/remote-chat-marks.ts':
+    'keeps a remote run’s marks on its chat’s row and joins them to a later start',
   'startup/computers/remote-clean-turn.ts':
     'whether a clean start on another computer ends the chat’s read mark',
   'startup/records/task-run-holds.ts':

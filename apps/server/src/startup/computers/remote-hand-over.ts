@@ -84,7 +84,8 @@ import type { ServerRefs } from '../server-refs.js';
 import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
 import { turnToolList } from '../runtimes/turn-tool-list.js';
 import { localExtensionSource } from './extension-starts.js';
-import { noteRemoteStart } from './remote-clean-turn.js';
+import { keepChatMarks, keepRunMarksOnChat, withChatMarks } from './remote-chat-marks.js';
+import { isCleanStart, noteRemoteStart } from './remote-clean-turn.js';
 import { RemoteRulesRestore } from './remote-rules-restore.js';
 import { remoteRenewals, stopBackground } from './remote-renewals.js';
 import { RemoteLivenessLines } from './remote-liveness.js';
@@ -323,6 +324,7 @@ function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept
   rules.onBackground(recordBackgroundCopy);
   installAfterEndStop(stopBackground(rules, liveChannel));
   installRunMarkRaised((runId) => {
+    keepRunMarksOnChat(runId);
     void kept.marksRaised(runId, { outsider: true }).catch((error: unknown) => {
       logger.warn('[SpaceComputers] could not send a marked run its stricter rules', {
         error: (error as Error).name,
@@ -464,7 +466,8 @@ function remoteHandOver(
     startOf: (run, request, computerId) => {
       const agentId = request.agentId!;
       const facts = sessionAgentFacts();
-      const inputs = remoteRunInputsOf(request, computerId);
+      const own = remoteRunInputsOf(request, computerId);
+      const inputs = isCleanStart(request) ? own : withChatMarks(own);
       rules.kept.keep(run.id, inputs);
       noteRemoteStart(request);
       // Kept on the row, so a copy signed again after a restart is never looser (W17).
@@ -480,6 +483,7 @@ function remoteHandOver(
           ...(inputs.marks?.teammate ? { teammate: inputs.marks.teammate } : {}),
         }
       );
+      keepChatMarks(request.sessionId, inputs.marks ?? {});
       const { request: sent, task } = remoteTaskStart(refs.taskStore, request);
       return {
         request: sent,
