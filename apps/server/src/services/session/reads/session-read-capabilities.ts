@@ -7,9 +7,6 @@
  * | `sessions.get_runtime_type` | `GET /api/sessions/{sessionId}/runtime-type` |
  * | `sessions.get_settings`     | `GET /api/sessions/{sessionId}/settings`     |
  *
- * The canvas document read (`GET /api/sessions/{sessionId}/canvas/{documentId}`) stays
- * by hand until the widget definition can be described as JSON Schema.
- *
  * ## Who may read what: exactly the hand routes' readers
  *
  * The session read guard (`routes/session-read-guard.ts`) runs in front of every

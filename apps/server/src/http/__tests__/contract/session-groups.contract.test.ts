@@ -633,7 +633,7 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'POST',
     path: `${S}/${fresh()}/canvas`,
     body: { content: { type: 'markdown', title: 'Notes', content: '# Notes' } },
-    expect: { status: 404, headers: PROBLEM_TYPE, body: problemBody('session_not_found') },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: MOUNT_SESSION_NOT_FOUND },
   },
   {
     name: 'GET /api/sessions/:id/canvas/:documentId nobody opened is a 404',

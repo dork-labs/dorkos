@@ -33,13 +33,27 @@ import type { ActivityService } from '../../../services/record/activity/activity
 import { recordAudit } from '../../../services/record/audit/audit-trail.js';
 import {
   ContinueError,
+  cancelAutoContinue,
   continueOptions,
 } from '../../../services/session/fleet/continue-service.js';
-import type { ContinueOptionsDeps } from '../../../services/core/runtime-doors/continue-options-capability.js';
+import type {
+  CancelContinueRefusal,
+  ContinueOptionsDeps,
+} from '../../../services/core/runtime-doors/continue-options-capability.js';
+
+/** Every way the continue service refuses to cancel a handoff. */
+const CANCEL_REFUSALS: ReadonlySet<string> = new Set<CancelContinueRefusal>([
+  'NO_LIMIT',
+  'NOT_HANDING_OFF',
+  'ALREADY_MOVED',
+  'MOVING',
+  'FLOW_UNREACHABLE',
+]);
 
 /**
  * Where a chat that ran out of usage could continue, read through the continue
  * service: `no-limit` for a chat that never ran out, its only refusal there.
+ * Cancelling its pending handoff runs there too, each refusal by its code.
  *
  * @internal Exported for testing.
  */
@@ -49,6 +63,16 @@ export const continueOptionsDeps: ContinueOptionsDeps = {
       return await continueOptions(sessionId);
     } catch (err) {
       if (err instanceof ContinueError && err.code === 'NO_LIMIT') return 'no-limit';
+      throw err;
+    }
+  },
+  cancel: async (sessionId) => {
+    try {
+      return { plan: await cancelAutoContinue(sessionId) };
+    } catch (err) {
+      if (err instanceof ContinueError && CANCEL_REFUSALS.has(err.code)) {
+        return err.code as CancelContinueRefusal;
+      }
       throw err;
     }
   },

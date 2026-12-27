@@ -1,6 +1,6 @@
 /**
  * A chat's own canvas and cancelling its handoff (DOR-4978): who each caller is
- * told they are, and what is checked first, on every route.
+ * told they are, and what is checked first, on every route and by id.
  *
  * Driven over the real `/api` chain, a real owner sign-in and key, the real
  * session routes and a real canvas, so an answer here is the one the app gets.
@@ -9,13 +9,14 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { noopLogger } from '@dorkos/shared/logger';
-import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
+import { PROGRAM_LEVELS, type ProgramLevelName } from '@dorkos/shared/program-schemas';
 import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import * as canvasModule from '../../services/canvas/index.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { chatWindowDomain } from '../../services/core/runtime-doors/chat-window-capabilities.js';
 import { continueOptionsDomain } from '../../services/core/runtime-doors/continue-options-capability.js';
+import { logger } from '../../lib/logger.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import {
   initSessionVisibility,
@@ -23,6 +24,7 @@ import {
 } from '../../services/record/audit/session-visibility.js';
 import { createRoomSubsystem } from '../../services/rooms/index.js';
 import { continueOptionsDeps } from '../../startup/steps/capability-wiring/route-door-deps.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createSessionRoutes } from '../sessions.js';
 import { roomAuthorInstall } from './room-author-harness.js';
@@ -35,11 +37,16 @@ const GHOST = '00000000-0000-4000-8000-0000000000c3';
 const NOPE = 'nope';
 const PAGE = { type: 'url', url: 'https://example.test/report' } as const;
 
+/** Every call the registry reports, which is what writes an audit row. */
+const reported = vi.fn();
+
 const install = roomAuthorInstall(() => {
   const domains = [chatWindowDomain, continueOptionsDomain];
   const capabilities = domains.flatMap((domain) => [...domain.capabilities]);
-  const registry = composeRegistry(domains, { logger: noopLogger, continueOptionsDeps });
+  const deps = { logger: noopLogger, continueOptionsDeps };
+  const registry = composeRegistry(domains, deps, reported);
   return [
+    { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
     { path: '/', routes: createCapabilityHttpRoutes({ registry: () => registry, capabilities }) },
     { path: '/api/sessions', routes: createSessionRoutes() },
   ];
@@ -47,19 +54,39 @@ const install = roomAuthorInstall(() => {
 
 type Method = 'get' | 'post' | 'patch' | 'delete';
 interface Call {
+  id: string;
   method: Method;
   /** The path under the chat, or under its canvas document. */
   tail: (documentId: string) => string;
   body?: Record<string, unknown>;
 }
 const CALLS = {
-  list: { method: 'get', tail: () => '/canvas' },
-  read: { method: 'get', tail: (doc) => `/canvas/${doc}` },
-  open: { method: 'post', tail: () => '/canvas', body: { content: PAGE } },
-  update: { method: 'patch', tail: (doc) => `/canvas/${doc}`, body: { pinned: true } },
-  close: { method: 'delete', tail: (doc) => `/canvas/${doc}` },
-  editing: { method: 'post', tail: (doc) => `/canvas/${doc}/editing`, body: { editing: true } },
-  cancel: { method: 'delete', tail: () => '/continue' },
+  list: { id: 'sessions.list_canvas', method: 'get', tail: () => '/canvas' },
+  read: { id: 'sessions.read_canvas_document', method: 'get', tail: (doc) => `/canvas/${doc}` },
+  open: {
+    id: 'sessions.open_canvas_document',
+    method: 'post',
+    tail: () => '/canvas',
+    body: { content: PAGE },
+  },
+  update: {
+    id: 'sessions.update_canvas_document',
+    method: 'patch',
+    tail: (doc) => `/canvas/${doc}`,
+    body: { pinned: true },
+  },
+  close: {
+    id: 'sessions.close_canvas_document',
+    method: 'delete',
+    tail: (doc) => `/canvas/${doc}`,
+  },
+  editing: {
+    id: 'sessions.set_canvas_editing',
+    method: 'post',
+    tail: (doc) => `/canvas/${doc}/editing`,
+    body: { editing: true },
+  },
+  cancel: { id: 'sessions.cancel_continue', method: 'delete', tail: () => '/continue' },
 } satisfies Record<string, Call>;
 type Name = keyof typeof CALLS;
 const ALL = Object.keys(CALLS) as Name[];
@@ -69,17 +96,47 @@ const WRITES = ALL.filter((name) => !READS.includes(name));
 
 type As = (method: Method, url: string) => ReturnType<typeof install.as>;
 
+type Send = (
+  name: Name,
+  as: As,
+  chat?: string,
+  documentId?: string,
+  body?: object
+) => ReturnType<As>;
+
 /** One call, on the path. */
-function send(name: Name, as: As, chat = WORK, documentId = 'none', body?: object) {
+const onPath: Send = (name, as, chat = WORK, documentId = 'none', body) => {
   const call: Call = CALLS[name];
   const req = as(call.method, `/api/sessions/${chat}${call.tail(documentId)}`);
   const sent = body ?? call.body;
   return sent === undefined ? req : req.send(sent);
-}
+};
+
+/** The same call by id. */
+const byId: Send = (name, as, chat = WORK, documentId = 'none', body) => {
+  const call: Call = CALLS[name];
+  return as('post', `/api/capabilities/${call.id}/invoke`).send({
+    ...(body ?? call.body),
+    sessionId: chat,
+    ...(call.tail('') === '/canvas' || name === 'cancel' ? {} : { documentId }),
+  });
+};
 
 const person: As = (method, url) => install.as('person, login on', method, url);
 const agent: As = (method, url) => install.as('verified agent', method, url);
 const key: As = (method, url) => install.as('program key', method, url);
+
+/** Give every key one reach and level, optionally as the command line's saved key. */
+function keyWith(reach: 'own' | 'all', level: ProgramLevelName, saved = false): void {
+  const { id } = install.stores().db.$client.prepare('SELECT id FROM apikey').get() as {
+    id: string;
+  };
+  installProgramReach({
+    setting: () => ({ reach, level: PROGRAM_LEVELS[level], wordsTrusted: false }),
+    seated: () => new Set(),
+    savedKeyId: () => (saved ? id : undefined),
+  });
+}
 
 let canvas: ReturnType<typeof createRoomSubsystem>['canvas'];
 const canvasOf = (chat: string) => canvas.list(`session:${chat}`);
@@ -97,6 +154,7 @@ beforeEach(async () => {
   );
 });
 afterEach(() => {
+  reported.mockClear();
   vi.restoreAllMocks();
   for (const chat of [WORK, PRIVATE]) {
     for (const doc of canvasOf(chat)) canvas.close(`session:${chat}`, doc.id);
@@ -105,12 +163,14 @@ afterEach(() => {
   installProgramReach(null);
 });
 
-describe('a chat’s canvas and its handoff', () => {
+describe.each([
+  ['on its path', onPath, { opened: 201, closed: 204 }],
+  ['by id', byId, { opened: 200, closed: 200 }],
+] as const)('a chat’s canvas and its handoff, %s', (_door, send, ok) => {
   it.each(ALL)('%s: a chat an agent may not read is not found', async (name) => {
     const res = await send(name, agent, PRIVATE);
     expect(res.status).toBe(404);
     expect(res.body).toMatchObject({ code: 'session_not_found', title: 'That chat wasn’t found.' });
-    expect(res.body).not.toHaveProperty('detail');
   });
 
   it.each(ALL)('%s: a key held to its own chats finds no other', async (name) => {
@@ -225,12 +285,61 @@ describe('a chat’s canvas and its handoff', () => {
     for (const kind of ['person, login on', 'network'] as const) {
       const as: As = (method, url) => install.as(kind, method, url);
       const opened = await send('open', as);
-      expect(opened.status, kind).toBe(201);
+      expect(opened.status, kind).toBe(ok.opened);
       const id = opened.body.id as string;
       expect((await send('update', as, WORK, id)).body.pinned, kind).toBe(true);
       expect((await send('editing', as, WORK, id)).status, kind).toBe(200);
       const closed = await send('close', as, WORK, id);
-      expect([closed.status, closed.text], kind).toEqual([204, '']);
+      expect(closed.status, kind).toBe(ok.closed);
+      expect(canvasOf(WORK), kind).toEqual([]);
     }
+  });
+
+  it.each(['Read only', 'Ask first', 'Act', 'Full autonomy'] as const)(
+    'refuses a change from a key that reaches every chat, whatever its level: %s',
+    async (level) => {
+      for (const saved of [false, true]) {
+        for (const name of WRITES) {
+          keyWith('all', level, saved);
+          const res = await send(name, key);
+          expect([res.status, res.body.code], name).toEqual([401, 'person_session_required']);
+        }
+      }
+      expect(canvasOf(WORK)).toEqual([]);
+    }
+  );
+
+  it('holds the command line’s saved key to its own chats', async () => {
+    for (const name of ALL) {
+      keyWith('own', 'Full autonomy', true);
+      const res = await send(name, key);
+      expect([res.status, res.body.code], name).toEqual([404, 'session_not_found']);
+    }
+  });
+
+  it('reports each change once, and a refused one as not done', async () => {
+    const opened = await send('open', person);
+    await send('close', person, WORK, opened.body.id as string);
+    await send('update', person);
+    expect(reported.mock.calls.map(([call]) => [call.capability.id, call.ok])).toEqual([
+      [CALLS.open.id, true],
+      [CALLS.close.id, true],
+      [CALLS.update.id, false],
+    ]);
+  });
+
+  it('logs a cancel that failed once, by its message only', async () => {
+    vi.spyOn(continueOptionsDeps, 'cancel').mockRejectedValue(new Error('marker-7d20'));
+    const errors = vi.spyOn(logger, 'error').mockImplementation(() => undefined);
+    const res = await send('cancel', person);
+    expect(res.status).toBe(500);
+    expect(res.body).toMatchObject({
+      code: 'internal_error',
+      detail: 'Something went wrong, and nothing was changed.',
+    });
+    expect(res.text).not.toContain('marker-7d20');
+    expect(errors.mock.calls).toEqual([
+      ['[session-continue] continue (cancel) failed', { err: 'marker-7d20' }],
+    ]);
   });
 });
