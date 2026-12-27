@@ -86007,7 +86007,8 @@
                   "installPath",
                   "version",
                   "contentHash"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -91046,7 +91047,8 @@
                     "maxItems": 500,
                     "description": "The agents it skips, in full."
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -96912,7 +96914,8 @@
                     ],
                     "description": "What it may read: `own` its own conversations, `all` every chat."
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -97551,7 +97554,8 @@
                 },
                 "required": [
                   "label"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -107498,7 +107502,8 @@
                 },
                 "required": [
                   "providerInstanceId"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -109943,7 +109948,8 @@
                 "required": [
                   "scope",
                   "teams"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -123650,7 +123656,8 @@
                   "from": {
                     "$ref": "#/components/schemas/TodoState"
                   }
-                }
+                },
+                "additionalProperties": false
               }
             }
           }
@@ -130588,7 +130595,8 @@
                 },
                 "required": [
                   "policy"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -134484,7 +134492,8 @@
                 },
                 "required": [
                   "runtime"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -135101,7 +135110,8 @@
                 },
                 "required": [
                   "name"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -148381,7 +148391,8 @@
                 },
                 "required": [
                   "price"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
@@ -149221,7 +149232,8 @@
                 },
                 "required": [
                   "on"
-                ]
+                ],
+                "additionalProperties": false
               }
             }
           }
