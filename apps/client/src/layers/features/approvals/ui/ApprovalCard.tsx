@@ -518,15 +518,15 @@ function CapabilityApprovalCard({
                 className="max-w-full"
                 requestedBy={approval.requestedBy}
                 hasAgentPath={approval.hasAgentPath}
+                agentId={approval.requesterAgentId}
                 origin={approval.origin}
                 via={approval.requestedVia}
               />
             </ApprovalRequesterRow>
           </div>
 
-          {/* The answers, or the receipt that replaces them. On a phone they
-            stack full width, Allow first; from the tablet breakpoint up they
-            sit in a row, end-aligned beside the summary. */}
+          {/* The answers, or the receipt that replaces them. A phone stacks them
+            full width, Allow first; from a tablet up they sit in a row, end-aligned. */}
           <div className="flex min-w-0 shrink-0 flex-col gap-1.5 md:items-start @[34rem]/approval:items-end">
             {decision ? (
               <AskCard.Receipt

@@ -120,12 +120,7 @@ export function SessionCommandItem({
       title={label}
       className={cn('flex gap-2 py-1.5', verb !== null ? 'items-start' : 'items-center')}
     >
-      <AgentAvatar
-        color={visual.color}
-        emoji={visual.emoji}
-        size="xs"
-        className={cn('shrink-0', verb !== null && 'mt-px')}
-      />
+      <AgentAvatar {...visual} size="xs" className={cn('shrink-0', verb !== null && 'mt-px')} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span data-slot="palette-session-line" className="flex w-full items-center gap-1.5 text-sm">
           {item.who ? (

@@ -1,9 +1,11 @@
 import { app } from 'electron';
-import { spawnSync } from 'node:child_process';
 import log from 'electron-log';
 import { TELEMETRY_DISABLE_ENV_VARS } from '@dorkos/shared/telemetry-consent';
 import { readDesktopEnv } from '../env';
-import { LOGIN_SHELL_PATH_MARKER, LOGIN_SHELL_PROBE_SCRIPT } from '../shared/login-shell-path';
+import type { LoginShellEnvMessage } from '../shared/login-shell-env';
+import { askLoginShell, splitPath, type ProbeResult } from './login-shell/probe';
+import { forgetShellWasSilent, tellShellIsSilent } from './login-shell/notice';
+import { readSavedPath, savePath } from './login-shell/saved-path';
 
 /**
  * Giving the server child the PATH the user actually has.
@@ -12,188 +14,188 @@ import { LOGIN_SHELL_PATH_MARKER, LOGIN_SHELL_PROBE_SCRIPT } from '../shared/log
  * by a shell — so it inherits launchd's `PATH=/usr/bin:/bin:/usr/sbin:/sbin`
  * and nothing else. None of the places developer tools actually live are on it:
  * not `~/.local/bin`, not `/opt/homebrew/bin`, not any `~/.nvm/versions/...`.
- * The server checks for `claude`, `codex` and `opencode` by looking them up on
- * PATH, so in a packaged app every one of those checks failed for anyone whose
- * tools were not bundled — while the same DorkOS started from a terminal found
- * them all (DOR-1335). Nothing about the tools was different; only the PATH was.
+ * So every lookup of `claude`, `gh` or `npx` failed in the packaged app while
+ * the same DorkOS started from a terminal found them all (DOR-1335).
  *
  * The fix is the one every GUI developer tool on macOS ends up with: ask the
- * user's own login shell what environment it exports, and put its PATH in front
- * of the one launchd handed down. Interactively (`-i`), because plenty of
- * people export PATH from `~/.zshrc`, which a non-interactive shell never
- * reads. Verified by hand against zsh and bash on macOS; tcsh and csh reject
- * the flags and take the fallback path below.
+ * user's own login shell what environment it exports (`login-shell/probe.ts`),
+ * and put its PATH in front of the one launchd handed down. Verified
+ * against zsh, bash and tcsh on macOS.
  *
- * Three properties make that safe to do on the start-up path:
+ * What makes that safe at launch:
  *
- * - **Once per process.** The server child is re-spawned on every crash
- *   recovery, and a shell start-up per restart would be seconds of delay for an
- *   answer that cannot have changed.
- * - **Bounded, and killed if it hangs.** An rc file that waits for input would
- *   otherwise stop the app from ever starting.
- * - **Never fatal.** Every failure path falls back to the inherited PATH and
- *   says why in the log. A worse PATH is a degraded app; no app is not.
+ * - **Only an answer is final.** A Mac that has just restarted can be too busy
+ *   for the shell to answer in time. A failure is never kept: the app asks
+ *   again, for as long as it runs, and never again once it has an answer.
+ * - **The start waits a little, not for everything.** {@link waitForLoginShell}
+ *   holds the server back for at most {@link FIRST_WAIT_MS}. After that it
+ *   starts with the last PATH the shell gave (`login-shell/saved-path.ts`), or
+ *   the inherited one, and a late answer is sent to the running server
+ *   ({@link loginShellMessage}), whose next chat then has it.
+ * - **Never fatal.** A worse PATH is a degraded app; no app is not. A shell
+ *   that stays silent is said out loud (`login-shell/notice.ts`).
  *
- * The same answer carries `DO_NOT_TRACK` and `DORKOS_TELEMETRY_DISABLED` when
- * the shell exports them (DOR-4990), so a person who set one in `~/.zshrc`
- * gets the same "send nothing" from the app as from a terminal. See
- * {@link resolveChildTelemetryEnv}, and {@link readLoginShellEnv} for the
- * updater's own switch (DOR-5052).
+ * The same answer carries the {@link OFF_SWITCHES} the shell exports
+ * (DOR-4990). Until it is in, nobody knows whether the person set one, so
+ * DorkOS acts as if they had set them all, and sends nothing.
  *
- * Skipped entirely in dev (the terminal's PATH is already inherited, and asking
- * a shell would only add start-up latency to every `pnpm dev:desktop`) and on
+ * Skipped entirely in dev (the terminal's PATH is already inherited) and on
  * Windows, which has no login-shell equivalent to read.
  *
  * @module main/shell-path
  */
 
 /**
- * The one command run in the user's shell: the whole exported environment,
- * between two markers. `shared/login-shell-path.ts` says why it asks for `env`
- * rather than `$PATH`, and why each variable ends in a NUL.
+ * The variables a person sets to stop DorkOS sending things on its own: the
+ * telemetry switches, and the one for update checks alone, which the server
+ * and the `dorkos` command honour too.
  */
-const PROBE_SCRIPT = LOGIN_SHELL_PROBE_SCRIPT;
+export const OFF_SWITCHES = [
+  'DORKOS_UPDATE_CHECK_DISABLED',
+  ...TELEMETRY_DISABLE_ENV_VARS,
+] as const;
 
-/**
- * How long the shell gets to answer.
- *
- * Generous against a cold, plugin-heavy `~/.zshrc` (oh-my-zsh with a dozen
- * plugins is a few hundred milliseconds; a first run after an update can be
- * more), and short enough that a shell which will never answer costs one
- * bounded pause rather than an app that never opens.
- */
-const PROBE_TIMEOUT_MS = 5_000;
+/** How long the server's start waits for the shell, counted from the first question. */
+const FIRST_WAIT_MS = 5_000;
+
+/** How long one question may take. A busy Mac needs far longer than the start waits. */
+const ASK_TIMEOUT_MS = 60_000;
+
+/** The waits between questions; the last one repeats. */
+const RETRY_DELAYS_MS = [15_000, 30_000, 60_000, 10 * 60_000] as const;
+
+/** How many questions in a row go unanswered before the person is told. */
+const FAILURES_BEFORE_NOTICE = 3;
 
 /** How many resolved entries to name in the log line, so it stays one line. */
 const LOGGED_ENTRIES = 3;
 
-/**
- * The login shell's PATH, or `null` if it could not be had. `undefined` means
- * nobody has asked yet — see the "once per process" note in the module doc.
- */
-let cachedShellPath: string | null | undefined;
+type Answer = Extract<ProbeResult, { ok: true }>;
 
-/**
- * The login shell's exported variables, from the same probe, or `null` when
- * the shell printed none. Read only after {@link probeShellOnce}.
- */
-let cachedShellEnv: ReadonlyMap<string, string> | null = null;
+/** What the shell said, once it has said it. */
+let answer: Answer | null = null;
 
-/** Split a PATH into its entries, dropping the empty ones a stray `:` leaves. */
-function splitPath(value: string): string[] {
-  return value.split(':').filter((entry) => entry !== '');
+/** The question being asked right now, if any; resolves to whether it was answered. */
+let asking: Promise<boolean> | null = null;
+
+/** When the first question was asked. */
+let firstAskedAt: number | null = null;
+
+let retryTimer: NodeJS.Timeout | null = null;
+let failures = 0;
+
+/** Whether a server was started with the saved PATH, for the log. */
+let usedSavedPath = false;
+
+const onAnswer: Array<() => void> = [];
+
+/** Whether this app reads the login shell at all. */
+function readsLoginShell(): boolean {
+  return app.isPackaged && process.platform !== 'win32';
+}
+
+/** Whether the shell should answer and has not yet. */
+function isUnanswered(): boolean {
+  return readsLoginShell() && answer === null;
 }
 
 /**
- * Whether a string is plausibly a PATH.
+ * Ask the shell now, unless it is being asked already, and arrange the next
+ * question if this one goes unanswered.
  *
- * The bar is one absolute entry. A shell that answered with nothing, or with
- * only relative entries, has produced something that would make the app worse
- * than launchd's four system directories — so it is treated as a failure rather
- * than used.
- *
- * @param value - The candidate PATH.
+ * @returns Whether the shell has answered.
  */
-function looksLikeAPath(value: string): boolean {
-  return splitPath(value).some((entry) => entry.startsWith('/'));
-}
-
-/**
- * Split an `env` dump into its variables.
- *
- * Read from `env -0`, each variable ends in a NUL, which no value can hold, so
- * a value with line breaks in it stays one value: an exported
- * `NOTE=$'hi\nDO_NOT_TRACK=1'` is `NOTE`, never a second variable (DOR-5052).
- * Only an `env` without `-0` gives a dump with no NUL in it; that one is read
- * a line at a time, as before, and a multi-line value can still split there.
- * The first of two same-named entries wins, as a child process would see it.
- *
- * @param dump - The text between the markers.
- * @returns Each variable's name and value.
- */
-function parseEnvDump(dump: string): ReadonlyMap<string, string> {
-  const records = dump.includes('\0') ? dump.split('\0') : dump.split('\n');
-  const vars = new Map<string, string>();
-  for (const record of records) {
-    const equals = record.indexOf('=');
-    if (equals <= 0) continue;
-    const name = record.slice(0, equals);
-    if (!vars.has(name)) vars.set(name, record.slice(equals + 1));
-  }
-  return vars;
-}
-
-/**
- * Pull the marked `env` dump out of everything the shell printed.
- *
- * The markers isolate the dump from whatever the user's rc files printed
- * around it; `PATH` is then read from inside that. A shell that never got
- * as far as printing the dump — one that rejected the flags, or died in an rc
- * file — has no opening marker and lands on `null` here rather than on a
- * half-parsed answer.
- *
- * @param stdout - The shell's complete stdout.
- * @returns The dump between the markers, or `null` when it is not there.
- */
-function extractEnvDump(stdout: string): string | null {
-  const start = stdout.indexOf(LOGIN_SHELL_PATH_MARKER);
-  if (start === -1) return null;
-  const dumpStart = start + LOGIN_SHELL_PATH_MARKER.length;
-  const end = stdout.indexOf(LOGIN_SHELL_PATH_MARKER, dumpStart);
-  if (end === -1) return null;
-  return stdout.slice(dumpStart, end);
-}
-
-/**
- * Ask the user's login shell for its PATH.
- *
- * `stderr` is captured but never read as a failure: rc files write to it
- * routinely (a missing iTerm integration file, a deprecation notice), and none
- * of it says anything about whether the answer is good. The exit status and the
- * marked value do.
- *
- * @returns The shell's PATH, or `null` with a logged reason.
- */
-function readLoginShellPath(): string | null {
-  const shell = readDesktopEnv().SHELL;
-  if (!shell) {
-    log.warn(
-      '[server] SHELL is not set, so DorkOS cannot read your login PATH. Tools installed ' +
-        'outside /usr/bin may not be found.'
-    );
-    return null;
-  }
-
-  const result = spawnSync(shell, ['-ilc', PROBE_SCRIPT], {
-    encoding: 'utf8',
-    timeout: PROBE_TIMEOUT_MS,
-    killSignal: 'SIGKILL',
-    // stdin closed, not inherited: an rc file that reads from a terminal would
-    // otherwise sit there until the timeout kills it.
-    stdio: ['ignore', 'pipe', 'pipe'],
+function ask(): Promise<boolean> {
+  if (answer) return Promise.resolve(true);
+  if (asking) return asking;
+  if (retryTimer) clearTimeout(retryTimer);
+  retryTimer = null;
+  firstAskedAt ??= Date.now();
+  const { SHELL: shell } = readDesktopEnv();
+  const question: Promise<ProbeResult> = shell
+    ? askLoginShell(shell, ASK_TIMEOUT_MS)
+    : Promise.resolve({ ok: false, reason: 'SHELL is not set' });
+  asking = question.then((result) => {
+    asking = null;
+    if (result.ok) heard(shell ?? '', result);
+    else unheard(shell, result.reason);
+    return result.ok;
   });
+  return asking;
+}
 
-  const complain = (reason: string): null => {
-    log.warn(
-      `[server] Could not read the PATH from ${shell} (${reason}), so DorkOS is using the ` +
-        'PATH it was started with. Tools installed outside /usr/bin may not be found.'
-    );
-    return null;
-  };
+/** The shell answered: keep it, and tell everyone who was waiting. */
+function heard(shell: string, result: Answer): void {
+  answer = result;
+  failures = 0;
+  const entries = splitPath(result.path);
+  log.info(
+    `[server] Read ${entries.length} PATH entries from ${shell}, starting ` +
+      `${entries.slice(0, LOGGED_ENTRIES).join(', ')}` +
+      (usedSavedPath ? '. They replace the PATH saved from the last launch.' : '')
+  );
+  savePath(shell, result.path);
+  forgetShellWasSilent();
+  for (const callback of onAnswer.splice(0)) {
+    try {
+      callback();
+    } catch (err) {
+      // The server's start waits on this answer, so nothing here may fail it.
+      log.error('[server] Something waiting for the login shell failed.', err);
+    }
+  }
+}
 
-  if (result.error) {
-    return complain(
-      result.signal ? `it did not answer within ${PROBE_TIMEOUT_MS}ms` : result.error.message
+/** The shell did not answer: say so in the log, and ask again later. */
+function unheard(shell: string | undefined, reason: string): void {
+  const delay = RETRY_DELAYS_MS[Math.min(failures, RETRY_DELAYS_MS.length - 1)]!;
+  failures += 1;
+  log.warn(
+    `[server] Could not read the PATH from ${shell ?? 'your login shell'} (${reason}). Tools ` +
+      `installed outside /usr/bin may not be found. Asking again in ${delay / 1000}s.`
+  );
+  retryTimer = setTimeout(() => void ask(), delay);
+  retryTimer.unref();
+  if (failures === FAILURES_BEFORE_NOTICE) {
+    tellShellIsSilent(ask).catch((err: unknown) =>
+      log.warn('[server] Could not show that the login shell is not answering.', err)
     );
   }
-  if (result.status !== 0) return complain(`it exited with code ${String(result.status)}`);
+}
 
-  const dump = extractEnvDump(result.stdout ?? '');
-  cachedShellEnv = dump === null ? null : parseEnvDump(dump);
-  const extracted = cachedShellEnv?.get('PATH') ?? null;
-  if (extracted === null) return complain('it printed no PATH');
-  if (!looksLikeAPath(extracted)) return complain('what it printed does not look like a PATH');
-  return extracted;
+/**
+ * Start asking the shell, and give it a moment before the server starts.
+ *
+ * Resolves as soon as the shell answers or refuses, and after
+ * {@link FIRST_WAIT_MS} at the latest. The moment is given once per launch: a
+ * server restarted later does not wait again.
+ */
+export async function waitForLoginShell(): Promise<void> {
+  if (!isUnanswered() || failures > 0) return;
+  const question = ask();
+  const left = (firstAskedAt ?? Date.now()) + FIRST_WAIT_MS - Date.now();
+  if (left <= 0) return;
+  let timer: NodeJS.Timeout | undefined;
+  const moment = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, left);
+  });
+  await Promise.race([question, moment]);
+  clearTimeout(timer);
+}
+
+/**
+ * Run `callback` once the shell has answered: at once if it has, or if this app
+ * does not ask one (dev, Windows).
+ *
+ * @param callback - What needed the answer.
+ */
+export function whenLoginShellAnswers(callback: () => void): void {
+  if (!isUnanswered()) {
+    callback();
+    return;
+  }
+  onAnswer.push(callback);
+  if (failures === 0) void ask();
 }
 
 /**
@@ -221,77 +223,77 @@ function mergePaths(resolved: string, inherited: string | undefined): string {
  * The PATH to hand the server child.
  *
  * @param inheritedPath - This process's own `PATH`, as launched.
- * @returns The merged PATH, or `inheritedPath` unchanged whenever the probe is
- *   skipped (dev, Windows) or could not produce a usable answer.
+ * @returns The shell's PATH, or the one it gave last time while it has not
+ *   answered, in front of `inheritedPath`; `inheritedPath` alone when there is
+ *   neither (and always in dev and on Windows).
  */
 export function resolveChildPath(inheritedPath: string | undefined): string | undefined {
-  if (!app.isPackaged || process.platform === 'win32') return inheritedPath;
-
-  const shellPath = probeShellOnce();
-  if (shellPath === null) return inheritedPath;
-  return mergePaths(shellPath, inheritedPath);
-}
-
-/**
- * Ask the login shell once per process, and log what it said about PATH.
- *
- * @returns The login shell's PATH, or `null` if it could not be had.
- */
-function probeShellOnce(): string | null {
-  if (cachedShellPath !== undefined) return cachedShellPath;
-  cachedShellPath = readLoginShellPath();
-  if (cachedShellPath !== null) {
-    const entries = splitPath(cachedShellPath);
-    log.info(
-      `[server] Read ${entries.length} PATH entries from ${readDesktopEnv().SHELL}, starting ` +
-        `${entries.slice(0, LOGGED_ENTRIES).join(', ')}`
-    );
-  }
-  return cachedShellPath;
+  if (!readsLoginShell()) return inheritedPath;
+  const { SHELL: shell } = readDesktopEnv();
+  if (answer) return mergePaths(answer.path, inheritedPath);
+  const saved = shell ? readSavedPath(shell) : null;
+  if (saved === null) return inheritedPath;
+  usedSavedPath = true;
+  log.info('[server] Using the PATH saved from the last launch until the login shell answers.');
+  return mergePaths(saved, inheritedPath);
 }
 
 /**
  * The variables in `names` that the login shell exports and this process was
  * not started with.
  *
- * A Finder launch never sees a variable set in `~/.zshrc`, so without this a
- * person who set `DO_NOT_TRACK=1` there got it from a terminal DorkOS and not
- * from the app. A name already in this process's environment is left to it;
- * only names the shell sets, and this process does not, are returned. Uses the
- * same single probe as {@link resolveChildPath} and, like it, is never fatal:
- * no answer means an empty result.
+ * A Finder launch never sees a variable set in `~/.zshrc`. A name already in
+ * this process's environment is left to it. Ask only once the shell has
+ * answered ({@link whenLoginShellAnswers}); before that, empty means "not known
+ * yet", never "not set".
  *
  * @param names - The variables to look for.
  * @param inherited - This process's own environment, as launched.
- * @returns The ones found; empty in dev, on Windows, or when the shell gave no
- *   answer.
+ * @returns The ones found; empty in dev and on Windows.
  */
 export function readLoginShellEnv(
   names: readonly string[],
   inherited: Readonly<Record<string, string | undefined>>
 ): Record<string, string> {
-  if (!app.isPackaged || process.platform === 'win32') return {};
-  probeShellOnce();
   const found: Record<string, string> = {};
-  if (cachedShellEnv === null) return found;
   for (const name of names) {
-    if (inherited[name] !== undefined) continue;
-    const value = cachedShellEnv.get(name);
-    if (value) found[name] = value;
+    const value = answer?.vars.get(name);
+    if (value && inherited[name] === undefined) found[name] = value;
   }
   return found;
 }
 
 /**
- * The telemetry switches (`DO_NOT_TRACK`, `DORKOS_TELEMETRY_DISABLED`) the
- * login shell exports, for the server child (DOR-4990). See
- * {@link readLoginShellEnv}.
+ * The {@link OFF_SWITCHES} for the server child (DOR-4990): what the login
+ * shell exports, or every switch on while it has not answered.
  *
- * @param inherited - This process's own environment, as launched.
+ * @param inherited - This process's own environment, as launched. A name it
+ *   carries is left to it.
  * @returns The switches to add to the child's environment.
  */
-export function resolveChildTelemetryEnv(
+export function resolveChildSwitches(
   inherited: Readonly<Record<string, string | undefined>>
 ): Record<string, string> {
-  return readLoginShellEnv(TELEMETRY_DISABLE_ENV_VARS, inherited);
+  if (!isUnanswered()) return readLoginShellEnv(OFF_SWITCHES, inherited);
+  const unknown = OFF_SWITCHES.filter((name) => inherited[name] === undefined);
+  return Object.fromEntries(unknown.map((name) => [name, '1']));
+}
+
+/**
+ * What to tell a server that started before the shell answered: the PATH, and
+ * what each off switch turned out to be (`null` for not set).
+ *
+ * @param inherited - This process's own environment, as launched.
+ */
+export function loginShellMessage(
+  inherited: Readonly<Record<string, string | undefined>>
+): LoginShellEnvMessage {
+  const switches = resolveChildSwitches(inherited);
+  const env: Record<string, string | null> = {};
+  for (const name of OFF_SWITCHES) {
+    if (inherited[name] === undefined) env[name] = switches[name] ?? null;
+  }
+  const childPath = resolveChildPath(inherited.PATH);
+  if (childPath) env.PATH = childPath;
+  return { type: 'login-shell-env', env };
 }

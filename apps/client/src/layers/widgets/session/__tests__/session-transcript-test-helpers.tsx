@@ -16,6 +16,7 @@ import { render, type RenderOptions, type RenderResult } from '@testing-library/
 import type { ReadCursor } from '@dorkos/shared/read-cursor-schemas';
 import type { Transport } from '@dorkos/shared/transport';
 import { createMockTransport } from '@dorkos/test-utils';
+import { TestProviders } from '@dorkos/test-utils/react-helpers';
 import { EventStreamProvider, TransportProvider } from '@/layers/shared/model';
 import { Conversation } from '@/layers/features/conversation';
 import { SESSION_CAPABILITIES } from '../model/session-capabilities';
@@ -96,16 +97,19 @@ export function renderWithTransport(
     wrapper: ({ children }: { children: React.ReactNode }) => (
       // The cursor is read over the transport and MOVED by a broadcast from the
       // same person's other windows, so a transcript needs both.
-      <EventStreamProvider>
-        <TransportProvider transport={transport}>
-          {/* The conversation a session page mounts around its transcript. Every
-            row reads what its conversation can do, so a bench without one is
-            testing a component in a state the app never puts it in. */}
-          <Conversation.Root surface="session" capabilities={SESSION_CAPABILITIES}>
-            {children}
-          </Conversation.Root>
-        </TransportProvider>
-      </EventStreamProvider>
+      // It looks its agents up by query, for their faces (DOR-5800).
+      <TestProviders>
+        <EventStreamProvider>
+          <TransportProvider transport={transport}>
+            {/* The conversation a session page mounts around its transcript. Every
+              row reads what its conversation can do, so a bench without one is
+              testing a component in a state the app never puts it in. */}
+            <Conversation.Root surface="session" capabilities={SESSION_CAPABILITIES}>
+              {children}
+            </Conversation.Root>
+          </TransportProvider>
+        </EventStreamProvider>
+      </TestProviders>
     ),
   });
 }

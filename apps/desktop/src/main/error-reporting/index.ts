@@ -61,7 +61,7 @@ export function reportMainProcessError(error: unknown): void {
  * report from here on. Called with the kill switches the login shell exports,
  * exactly as the server child gets them.
  *
- * @param shellTelemetryEnv - The child's telemetry env (`resolveChildTelemetryEnv`).
+ * @param shellTelemetryEnv - The child's telemetry env (`resolveChildSwitches`).
  */
 export function startDesktopErrorReporting(shellTelemetryEnv: Record<string, string>): void {
   try {

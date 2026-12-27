@@ -41,6 +41,7 @@ function Publisher({ publisher }: { publisher: PageRow['publisher'] }) {
           size="xs"
           color={face.color}
           emoji={face.emoji}
+          nickname={face.nickname}
           fallback={face.fallback}
           badge={null}
           aria-hidden

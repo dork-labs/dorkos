@@ -114,7 +114,7 @@ export function ExecutionExceptionsStrip({
                 className="hover:bg-accent flex w-full items-center gap-2 px-3 py-2 text-left transition-colors"
                 data-testid={report.isBroken ? 'execution-exception-broken' : 'execution-exception'}
               >
-                <AgentAvatar color={visual.color} emoji={visual.emoji} size="xs" />
+                <AgentAvatar {...visual} size="xs" />
                 {/* Stacked on a phone, side by side from `sm` up. A single line
                   at 390px put the name at three letters and ran the reason off
                   the right edge — and the reason is the whole point of the row.

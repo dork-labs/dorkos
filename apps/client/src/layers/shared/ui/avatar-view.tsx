@@ -43,7 +43,9 @@ export const AvatarView = memo(function AvatarView({
       aria-hidden
       data-slot="avatar-view"
       data-package={avatarPackage.id}
-      className="block size-full rounded-[inherit] [&>svg]:block [&>svg]:size-full"
+      // Important, because buttons and menu rows size every icon inside them to 16px,
+      // which left a gap between the face and its tile (DOR-5800).
+      className="block size-full rounded-[inherit] [&>svg]:block [&>svg]:size-full!"
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   );
