@@ -16,6 +16,10 @@ import { creditsAgentModelRefusal } from '../cloud/credits-model-gate.js';
 import { z } from 'zod';
 import { readManifest, writeManifest } from '@dorkos/shared/manifest';
 import {
+  withRegisteredNickname,
+  type RegisteredAgents,
+} from '../../../lib/identity/registered-nickname.js';
+import {
   UpdateAgentRequestSchema,
   UpdateAgentConventionsSchema,
 } from '@dorkos/shared/mesh-schemas';
@@ -238,7 +242,7 @@ function mergedFieldValue(
  * Minimal MeshCore surface: the post-write DB sync (ADR-0043), and the agent
  * lookup the reports-to chain is walked through when a patch names `reportsTo`.
  */
-interface MeshSyncLike extends Partial<ReportsToMesh> {
+interface MeshSyncLike extends Partial<ReportsToMesh>, RegisteredAgents {
   syncFromDisk(projectPath: string): Promise<SyncFromDiskResult>;
 }
 
@@ -510,5 +514,5 @@ export async function updateAgentManifest(opts: {
     recordReportsToChange(existing, existing.reportsTo ?? null, updated.reportsTo ?? null);
   }
 
-  return updated;
+  return withRegisteredNickname(updated, agentPath, meshCore);
 }

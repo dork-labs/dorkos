@@ -20,6 +20,15 @@ import {
   type TodoDirectChatPort,
 } from '../todo-direct-chat.js';
 import type { TodoTurnLaunch } from '../todo-turns.js';
+import { setComputerReads } from '../../core/computer-reads/computer-reads.js';
+import type { LaunchFacts } from '@dorkos/shared/turn-launch-facts';
+import { clampModeToCeiling } from '@dorkos/shared/permission-semantics';
+import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
+import {
+  CODEX_APP_SERVER_PERMISSION_MODES,
+  CODEX_CAPABILITIES,
+} from '../../runtimes/codex/runtime-constants.js';
+import { OPENCODE_CAPABILITIES } from '../../runtimes/opencode/runtime-constants.js';
 
 const CHAT = { roomId: 'room-dm', sessionId: 'session-dm' };
 
@@ -204,5 +213,51 @@ describe('the to-do launcher', () => {
       todoId: 'todo-1',
     });
     expect(db.select().from(roomEntries).all()).toEqual([]);
+  });
+});
+
+describe("an agent's level for its to-do turn (spec send-to-an-agent §12.4)", () => {
+  const ACT = { asks: 'when-risky', reach: 'edit' } as const;
+  /** The agent's level as the port reads it, with this computer answering `facts`. */
+  async function levelWith(facts: Pick<LaunchFacts, 'stop' | 'level'>) {
+    setComputerReads(() => ({
+      launchFacts: async () => ({
+        runtime: 'claude-code',
+        runtimeKnown: true,
+        runtimesReady: true,
+        ...facts,
+      }),
+    }));
+    try {
+      return await todoDirectChatPort(createTestDb()).agentLevel('/agents/a', 'claude-code');
+    } finally {
+      setComputerReads(undefined);
+    }
+  }
+
+  it('holds an agent with no stop of its own to Ask first under a looser runtime default', async () => {
+    expect(await levelWith({ stop: null, level: ACT })).toEqual({ asks: 'always', reach: 'edit' });
+  });
+
+  // Claude Code runs in Default, never Plan: the to-do works and asks before each change.
+  it.each([
+    ['Claude Code', CLAUDE_CODE_CAPABILITIES.permissionModes],
+    ['Codex', CODEX_CAPABILITIES.permissionModes],
+    ['Codex app server', CODEX_APP_SERVER_PERMISSION_MODES],
+    ['OpenCode', OPENCODE_CAPABILITIES.permissionModes],
+  ])('%s: with no stop, the turn runs in its own default mode and no looser', async (_n, modes) => {
+    const { asks, reach } = modes.values.find((m) => m.id === modes.default)!;
+    const bound = await levelWith({ stop: null, level: { asks, reach } });
+    expect(clampModeToCeiling(modes, 'default', bound)).toBe('default');
+    expect(clampModeToCeiling(modes, 'acceptEdits', bound)).toBe('default');
+    expect(clampModeToCeiling(modes, 'bypassPermissions', bound)).toBe('default');
+  });
+
+  it('holds a turn with no level to read to the runtime default', async () => {
+    expect(await levelWith({ stop: null })).toBe('runtime-default');
+  });
+
+  it('keeps an agent with a stop of its own at exactly that level', async () => {
+    expect(await levelWith({ stop: 'act', level: ACT })).toEqual(ACT);
   });
 });

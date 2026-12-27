@@ -32,6 +32,8 @@ import type { ActivityService } from '../services/record/activity/activity-servi
 import type { CapabilityRegistry } from '../services/core/capabilities/index.js';
 import type { NotificationService } from '../services/notifications/notification-service.js';
 import type { ApprovalService } from '../services/core/approvals/index.js';
+import type { HookApprovalGateway } from '../services/core/approvals/computer-asks/index.js';
+import type { PersonViewSources } from '../services/runtimes/context-preview/person-views.js';
 import type { MeshCore } from '@dorkos/mesh';
 import type { AgentMcpOAuthService } from '../services/mesh/agent-mcp-oauth-service.js';
 import {
@@ -41,10 +43,6 @@ import {
 import { keyLevelGate } from '../lib/program-reach/key-level-gate.js';
 import { createA2aRoutes, type A2aRouteDeps } from '../routes/a2a.js';
 import { createAdminRoutes, type AdminDeps } from '../routes/admin.js';
-import {
-  createAgentInstructionsRoutes,
-  type AgentInstructionsRouterDeps,
-} from '../routes/agent-instructions.js';
 import { createAgentsRoutes, type AgentsRouterDeps } from '../routes/agents.js';
 import { createApprovalsRoutes, type ApprovalsRouterOptions } from '../routes/approvals.js';
 import { createApiDocsRoutes } from '../routes/api-docs.js';
@@ -88,7 +86,6 @@ import {
 import feedbackRoutes, { feedbackBodyRule } from '../routes/feedback.js';
 import { createTelemetryCardRoutes } from '../routes/telemetry-card.js';
 import { createFileRoutes } from '../routes/files.js';
-import { createHarnessRoutes, type HarnessRouterDeps } from '../routes/harness.js';
 import { createHealthRoutes, type HealthRouteDeps } from '../routes/health.js';
 import { createHubComputerRoutes } from '../routes/hub-computers.js';
 import { createHubLinkingRoutes, hubLinkBodyRule } from '../routes/hub-link.js';
@@ -140,7 +137,8 @@ import {
 } from '../routes/unclaimed-chats.js';
 import { createTestControlRoutes, type TestControlDeps } from '../routes/test-control.js';
 import { createTestAccountWorldRoutes } from '../routes/test-account-world.js';
-import tunnelRoutes from '../routes/tunnel.js';
+// Serves no route: it hands the capability mount the person's own tunnel when it loads.
+import '../routes/tunnel.js';
 import { createLanAccessRoutes } from '../routes/lan-access.js';
 import type { GlobalMcpStore } from '../services/mesh/global-mcp/global-mcp-store.js';
 import type { GlobalMcpToolLedger } from '../services/mesh/global-mcp/global-mcp-tools.js';
@@ -173,8 +171,8 @@ export interface ComposedGroupDeps {
   sessionLocations?: SessionLocationStore;
   /** The data directory the user's own templates live in (`/api/templates`). */
   templates?: { dorkHome: string };
-  /** The agent-file status and Sync now (`/api/harness`). */
-  harness?: HarnessRouterDeps;
+  /** What the agent-file capabilities on `/api/harness` read; no hand route takes it. */
+  harness?: { dorkHome: string; approvals?: HookApprovalGateway };
   /**
    * Installed Shapes, and applying and forking them (`/api/shapes`). Only
    * handed over when the marketplace started (`startup/marketplace.ts`).
@@ -213,8 +211,8 @@ export interface ComposedGroupDeps {
   extensions?: Omit<ExtensionsRouterDeps, 'activity'>;
   /** What agents may do (`/api/permissions*`, `PATCH /api/agents/:agentId/permissions`). */
   permissions?: PermissionsRouterDeps;
-  /** What every agent is told, and what one agent will be told (spec `context-viewer`). */
-  agentInstructions?: AgentInstructionsRouterDeps;
+  /** What the agent instructions views read (spec `context-viewer`); no hand route takes it. */
+  agentInstructions?: PersonViewSources;
   /** The operator's photo and name (`/api/profile`). */
   profile?: ProfileRouterDeps;
   /** The agent registry's routes (`/api/mesh`). Only handed over when the mesh started. */
@@ -417,8 +415,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/uploads', uploadRoutes);
   // Always mounted; its account rules record changes in the activity feed when handed one.
   app.route('/api/runtimes', createRuntimesRoutes({ activity: deps.activity }));
-  // Owner-only front doors (tunnel, remote access, DorkOS account), behind the same chain.
-  app.route('/api/tunnel', tunnelRoutes);
+  // Owner-only front doors (network access, DorkOS account), behind the same chain.
   app.route('/api/lan-access', createLanAccessRoutes());
   app.route('/api/cloud', cloudRoutes);
   // Settings → Backups: its own group, beside config (DOR-4253).
@@ -460,7 +457,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
       createSessionLocationsRoutes(deps.sessionLocations, { ...(meshCore && { meshCore }) })
     );
   }
-  if (deps.harness) app.route('/api/harness', createHarnessRoutes(deps.harness));
   if (deps.shapes) app.route('/api/shapes', createShapesRoutes(deps.shapes));
   if (deps.marketplace) {
     app.route('/api/marketplace', createMarketplaceRoutes(deps.marketplace));
@@ -516,9 +512,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // several prefixes. Each registers only its own concrete paths, so the mount
   // claims nothing else: every other path still reaches its group or the `/api` 404.
   if (deps.permissions) app.route('/api', createPermissionsRoutes(deps.permissions));
-  if (deps.agentInstructions) {
-    app.route('/api', createAgentInstructionsRoutes(deps.agentInstructions));
-  }
   if (deps.mesh) app.route('/api/mesh', createMeshRoutes(deps.mesh));
   if (deps.discovery) app.route('/api/discovery', createDiscoveryRoutes(deps.discovery));
   // Five groups answer under `/api/agents`: the capability mount, the permissions group,

@@ -1,7 +1,6 @@
 {
   "$comment": "Hand routes still waiting to move onto a capability http surface (ADR 261123-170830). This list may only shrink: never add a route. See apps/server/src/http/__tests__/hand-route-census.test.ts.",
   "routes": [
-    "DELETE /api/cloud/account-link",
     "DELETE /api/communities/:ref/agents/:localAgentId",
     "DELETE /api/communities/:ref/rooms/:roomId/agents/:localAgentId/membership",
     "DELETE /api/communities/:ref/rooms/:roomId/membership",
@@ -19,10 +18,7 @@
     "DELETE /api/sessions/:id/continue",
     "DELETE /api/sessions/:id/queue/:messageId",
     "DELETE /api/workspaces/:id",
-    "GET /api/agent-instructions",
-    "GET /api/agents/:id/instructions",
     "GET /api/approvals/declined-hooks",
-    "GET /api/approvals/pending",
     "GET /api/cloud/communities/sign-in-hosts",
     "GET /api/communities/:ref/agents",
     "GET /api/communities/:ref/dms",
@@ -66,7 +62,6 @@
     "GET /api/extensions/:id/rooms/:roomId/threads/:entryId",
     "GET /api/extensions/:id/rooms/:roomId/unread",
     "GET /api/local-browser/state",
-    "GET /api/owner-factors",
     "GET /api/relay/endpoints/:subject{.+}/inbox",
     "GET /api/relay/messages/:messageId/status",
     "GET /api/runtimes/doe/credits-models",
@@ -125,8 +120,6 @@
     "POST /api/extensions/:id/start-work",
     "POST /api/extensions/approve-set",
     "POST /api/feedback",
-    "POST /api/harness/adopt",
-    "POST /api/harness/syncs",
     "POST /api/lan-access",
     "POST /api/local-browser/profiles/:id/agents",
     "POST /api/marketplace/dev-links",
@@ -212,7 +205,6 @@
     "PUT /api/extensions/:id/secrets/:key",
     "PUT /api/extensions/:id/settings/:key",
     "PUT /api/rooms/:id/follow",
-    "PUT /api/runtimes/doe/inference",
-    "PUT /api/tunnel"
+    "PUT /api/runtimes/doe/inference"
   ]
 }

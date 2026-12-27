@@ -18,6 +18,7 @@ import { personHereRefusal } from '../lib/caller-authority.js';
 import { computerOwner } from '../services/core/computer-owner/computer-owner.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { decideSessionGate } from '../services/core/auth/session-gate.js';
+import { resolveAgentToken } from '../middleware/agent-identity.js';
 import { browserViewerPrincipal } from '../services/session/browser-viewers/viewer-person.js';
 import { BrowserViewerError } from '../services/session/browser-viewers/viewer-contract.js';
 import type { BrowserViewerRegistry } from '../services/session/browser-viewers/viewer-registry.js';
@@ -108,7 +109,13 @@ export function createBrowserViewerRoutes(
   // A long-poll must not finish with the session snapshot from before it waited.
   const stillPerson = async (c: Parameters<typeof honoRequestFacts>[0]) => {
     const facts = honoRequestFacts(c);
-    const decision = await decideSessionGate('POST', c.req.path, facts);
+    const decision = await decideSessionGate(
+      'POST',
+      c.req.path,
+      facts,
+      undefined,
+      resolveAgentToken
+    );
     if (!decision.allowed) throw new BrowserViewerError('viewer_denied');
     const fresh = { ...facts, user: decision.user };
     // The re-read account, never the first read's, is the one the owner test asks about.

@@ -16,7 +16,7 @@ import { subscribeRuntimeTurns } from '../../../session/runtime-turns/runtime-tu
 import { getOrCreateProjector } from '../../../session/session-state-projector.js';
 import { ceilingForCarryOn } from '../carry-on-ceiling.js';
 import { setChatTurnRecordDb } from '../chat-row/chat-turn-record.js';
-import { mergedHolds, storedLimitOf } from '../chat-row/merged-holds.js';
+import { mergedHolds, storedLimitOf } from '@dorkos/shared/merged-holds';
 import { chatHeldStrangerWords } from '../continuation-hold.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
 import { lastTurnLevelOf, markRunningTurnOutsider, marksOf } from '../turn-levels.js';

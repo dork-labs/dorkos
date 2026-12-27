@@ -5,10 +5,13 @@
  * An agent's own settings live in its `.dork/agent.json`, and the agent can
  * edit that file with its own tools. Until now such an edit was recorded, not
  * blocked, so one turn could raise its agent to Full autonomy. This record is
- * the floor under that file: every write DorkOS makes to an agent's settings
- * lands here too, and every read takes, key by key, the STRICTER of the file
- * and this record (`stricterPermissions`). The file can tighten an agent; it
- * can never loosen one past what a person set.
+ * the floor under that file: every key a write DorkOS makes to an agent's
+ * settings chose lands here too, and every read takes, key by key, the STRICTER
+ * of the file and this record (`stricterPermissions`). The file can tighten an
+ * agent; it can never loosen one past what a person set.
+ *
+ * It holds only the keys a write chose (`PersonSetWrite`). A value the agent's
+ * own file holds, or one a reader worked out from both, is never copied in.
  *
  * It lives in DorkOS's own data directory, beside the observer's snapshot, so
  * an agent that can edit its own folder without asking cannot reach it.
@@ -21,9 +24,12 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import type { AgentPermissions } from '@dorkos/shared/permissions';
 import { dropOldNames, readThroughFoldWithTrust } from '@dorkos/shared/agent-id-fold';
-import { narrowArrivedPermissions, type NarrowingContext } from './arrival-narrowing.js';
+import type { NarrowingContext } from './arrival-narrowing.js';
+import { keepStricterChoices } from './person-set/keep-stricter.js';
+import { applyPersonSetWrite, type PersonSetWrite } from './person-set/person-set-write.js';
 
 /** Where the record lives, and where to report a failure. */
 export interface PersonSetPermissionsDeps {
@@ -46,8 +52,8 @@ interface RecordFile {
 /** The person-set floor under every agent's own settings file. */
 export class PersonSetPermissions {
   private agents = new Map<string, AgentPermissions>();
-  /** Writes made before the first seed lands, applied on top of it. */
-  private pending = new Map<string, AgentPermissions | undefined>();
+  /** Writes made before the first seed lands, applied on top of it in order. */
+  private pending: { agentId: string; write: PersonSetWrite }[] = [];
   private seeded = false;
   private broken = false;
 
@@ -111,38 +117,59 @@ export class PersonSetPermissions {
    * broken, which is the fail-closed answer.
    *
    * An entry read under an old name through a fold that may not grant, or for
-   * an agent the boot fold holds, applies only where it is stricter than the
-   * defaults (DOR-5632): it still limits the agent, and never loosens it.
+   * an agent the boot fold holds, is narrowed first (DOR-5632,
+   * `keepStricterChoices`): it still limits the agent, and never loosens it.
    *
    * @param agentId - The agent.
    */
   get(agentId: string): AgentPermissions | undefined {
-    if (!this.isSeeded()) return undefined;
+    return this.isSeeded() ? this.entry(agentId) : undefined;
+  }
+
+  /** The entry {@link get} answers with, whether or not the last save landed. */
+  private entry(agentId: string): AgentPermissions | undefined {
     // An entry still under an agent's old name applies to it (DOR-5604).
     const found = readThroughFoldWithTrust(this.agents, agentId);
     if (!found) return undefined;
     if (found.trusted && this.deps.held?.(agentId) !== true) return found.value;
-    return narrowArrivedPermissions(found.value, this.deps.defaults()).kept;
+    return keepStricterChoices(found.value, this.deps.defaults());
   }
 
   /**
-   * Record what DorkOS just wrote to an agent's settings.
+   * Record what a write to an agent's settings chose.
    *
    * @param agentId - The agent.
-   * @param next - Its settings as written, or `undefined` for the defaults.
+   * @param write - The keys it chose, or what it cleared.
    */
-  set(agentId: string, next: AgentPermissions | undefined): void {
+  apply(agentId: string, write: PersonSetWrite): void {
     // Before the first seed, kept and applied after it: the seed may have read
     // the history before this write was recorded.
     if (!this.seeded) {
-      this.pending.set(agentId, next);
+      this.pending.push({ agentId, write });
       return;
     }
+    if (this.patch(agentId, write)) this.save();
+  }
+
+  /** Apply one write to the entries in memory; whether there is anything to save. */
+  private patch(agentId: string, write: PersonSetWrite): boolean {
+    // A write that chose nothing and clears nothing leaves the entry as it is,
+    // not narrowed: an agent held for now keeps what it had.
+    if (write.kind !== 'chose') {
+      const stored = readThroughFoldWithTrust(this.agents, agentId)?.value;
+      const after = applyPersonSetWrite(stored, write, this.deps.defaults);
+      if (isDeepStrictEqual(after, stored)) return this.broken;
+    }
+    // Built on the entry as it applies to the agent, so one read under an old
+    // name is carried to the new id with the write, and one that may only
+    // narrow is carried narrowed.
+    const next = applyPersonSetWrite(this.entry(agentId), write, this.deps.defaults);
     // Written through the fold: an old name's entry never outlives this write.
-    dropOldNames(this.agents, agentId);
+    const dropped = dropOldNames(this.agents, agentId);
+    const same = JSON.stringify(this.agents.get(agentId)) === JSON.stringify(next);
     if (next) this.agents.set(agentId, next);
     else this.agents.delete(agentId);
-    this.save();
+    return dropped || !same || this.broken;
   }
 
   /**
@@ -154,12 +181,8 @@ export class PersonSetPermissions {
   seed(floors: ReadonlyMap<string, AgentPermissions>): void {
     if (this.seeded) return;
     this.agents = new Map(floors);
-    for (const [agentId, next] of this.pending) {
-      dropOldNames(this.agents, agentId);
-      if (next) this.agents.set(agentId, next);
-      else this.agents.delete(agentId);
-    }
-    this.pending.clear();
+    for (const { agentId, write } of this.pending) this.patch(agentId, write);
+    this.pending = [];
     this.seeded = true;
     this.broken = false;
     this.save();

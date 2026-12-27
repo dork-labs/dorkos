@@ -136,6 +136,11 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'cloud.undo_filled_credits': 'account-owner',
   'cloud.dismiss_credits_notice': 'account-owner',
   'cloud.cancel_move': 'account-owner',
+  // Unlinking the account, the own tunnel and the sign-in checks: the owner at the front door, each
+  // in its hand route's own words (DOR-4978).
+  'cloud.unlink_account': 'front-door',
+  'tunnel.open_tunnel': 'front-door',
+  'owner-factors.list': 'front-door',
   // Removing a group of Relay's dead letters, behind the owner bar (DOR-4978).
   'relay.remove_dead_letters': 'account-owner',
   // The owner at the front door, in the hand route's own bars: withdrawing remote access (DOR-4978).
@@ -146,6 +151,11 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'permissions.set_preset': 'decision-authority',
   'permissions.set_defaults': 'decision-authority',
   'permissions.undo_change': 'decision-authority',
+  // What agents are told, and a project's two agent-file writes, by their subjects (DOR-4978).
+  'instructions.view_template': 'decision-authority',
+  'instructions.view_agent': 'decision-authority',
+  'harness.create_sync': 'person',
+  'harness.move_skill': 'person',
   // The Agent browser's human controls, in their hand routes' own decision (DOR-4978).
   'local-browser.get_modes': 'local-browser',
   'local-browser.list_profiles': 'local-browser',

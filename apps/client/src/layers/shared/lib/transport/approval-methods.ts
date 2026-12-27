@@ -44,8 +44,10 @@ export function createApprovalMethods(baseUrl: string) {
       };
     },
     async listPendingApprovals(): Promise<PendingApprovalsResponse> {
-      const read = (cursor?: string) =>
-        api.call('approvals.listPending', { query: pageOf(cursor) });
+      const read = async (cursor?: string) =>
+        (await api.call('approvals.list_pending', {
+          query: pageOf(cursor),
+        })) as PendingApprovalsResponse & { nextCursor: string | null };
       return { approvals: (await readAllPages(read, (page) => page.approvals, PENDING)).rows };
     },
 

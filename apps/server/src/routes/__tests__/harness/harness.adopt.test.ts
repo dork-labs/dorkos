@@ -116,9 +116,7 @@ describe('POST /api/harness/adopt', () => {
   });
 
   it('VC-05: refuses a caller naming itself an agent with the same shape the sync refuses one', async () => {
-    // Seeded defect: swap `resolveDecisionAuthority` for `trustedCaller` and the
-    // person-in-a-terminal case below reds under login-on (DOR-502's shape);
-    // drop the bar entirely and the first call moves a file a person wrote.
+    // Seeded defect: drop the bar and the first call moves a file a person wrote.
     // The two refusals are compared field by field rather than by eye, so the
     // adopt's answer cannot drift away from the sync's.
     const repo = stageAdoptProject('adopt-agent');

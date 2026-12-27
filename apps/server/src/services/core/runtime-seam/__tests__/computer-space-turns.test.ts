@@ -25,7 +25,7 @@ import { buildTurnRules, TURN_RULES_LEASE_MS } from '../../turn-power/turn-rules
 import { setTurnRulesAttach } from '../attach-turn-rules.js';
 import { computerSpaceTurns } from '../computer-space-turns.js';
 import { decorateRuntime } from '../decorate-runtime.js';
-import { setSpaceTurns, spaceTurns } from '../space-turn-port.js';
+import { setSpaceTurns, spaceTurns } from '@dorkos/shared/space-turn-port';
 
 const EDIT = { asks: 'when-risky', reach: 'edit' } as const;
 const READ = { asks: 'always', reach: 'read' } as const;

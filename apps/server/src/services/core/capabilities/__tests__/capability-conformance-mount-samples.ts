@@ -133,5 +133,9 @@ export function conformanceMountMoveSamples(
     'marketplace.create_dev_link_preview': { path: '/made-up/conformance-folder', scope: 'global' },
     // Nothing is installed in the sandbox, so the check answers its own not-installed refusal.
     'marketplace.create_update_check': { name: 'nonexistent-conformance-pkg' },
+    // A person's instructions view and agent-file writes: behind their bar, so each refuses.
+    'instructions.view_agent': { agentId: 'conformance-agent' },
+    'harness.create_sync': { projectPath: '/conformance-no-such-project' },
+    'harness.move_skill': { projectPath: '/conformance-no-such-project', name: 'made-up' },
   };
 }

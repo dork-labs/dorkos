@@ -4,6 +4,8 @@
  *
  * @module capability-caller-bars
  */
+export * from './capability-decision-subjects.js';
+export * from './capability-package-source.js';
 
 /**
  * The caller bars a capability may declare on its HTTP surface
@@ -57,7 +59,12 @@
  *   holder of an approval token; with login on, a signed-in person, else `401 unauthenticated`),
  *   then `requireOperatorCookieUnderLogin` (with login on, a browser session, never an API key),
  *   each refused in {@link DECISION_AUTHORITY_REFUSAL}. Its pass carries the posture it rests on,
- *   which the write records as who made it.
+ *   which the write records as who made it. A surface that is not a permission write names what it
+ *   guards (`HttpSurface.decisionSubject`) and runs that hand route's own check instead.
+ * - `package-source`: who may change where packages come from (`lib/http/package-source-bar.ts`):
+ *   the function `/api/marketplace/sources` runs, for the declared write
+ *   (`HttpSurface.packageSourceWrite`): the person's session (`person_only`), then never an agent or
+ *   the holder of an approval token, then this computer (both `operator_only`).
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -70,7 +77,8 @@ export type HttpCallerBar =
   | 'person-at-this-computer'
   | 'front-door'
   | 'local-browser'
-  | 'decision-authority';
+  | 'decision-authority'
+  | 'package-source';
 
 /** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
 export const DECISION_AUTHORITY_REFUSAL =
@@ -92,7 +100,8 @@ export function runsPersonBar(bar: HttpCallerBar | undefined): boolean {
 /**
  * Whether a caller bar's own pass stands in for the person proof, so the mount mints none and the
  * audience check reads the pass instead: the person bars ({@link runsPersonBar}),
- * `account-owner`, `person-at-this-computer`, `front-door`, `local-browser` and `decision-authority`.
+ * `account-owner`, `person-at-this-computer`, `front-door`, `local-browser`, `decision-authority`
+ * and `package-source`.
  *
  * @param bar - A capability's declared bar, if any.
  */
@@ -103,7 +112,8 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
     bar === 'person-at-this-computer' ||
     bar === 'front-door' ||
     bar === 'local-browser' ||
-    bar === 'decision-authority'
+    bar === 'decision-authority' ||
+    bar === 'package-source'
   );
 }
 
@@ -117,15 +127,30 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  * - `MCP servers for every agent`: turning one on or changing who gets it
  *   (`mcp.set_global_server_access`, once `PATCH /api/mcp-servers/:name`): `refuseFrontDoorChange`
  *   alone, answered `operator_only`.
+ * - `your own tunnel`: opening it (`PUT /api/tunnel`): the cookie bar, the trusted-caller bar,
+ *   then the front door, in that route's own words. Not `remote access`, which has a connection bar.
  * - `which sources DorkOS trusts`: trusting, or no longer trusting, a code source
  *   (`extensions.trust_source`, `extensions.stop_trusting_source`, once
  *   `/api/extensions/trusted-sources`' hand routes): the person bar in their words, then
  *   `refuseFrontDoorChange`, answered `operator_only`.
+ * - `the DorkOS account link`: unlinking (`DELETE /api/cloud/account-link`): the `account-owner`
+ *   bar, then the front door.
+ * - `sign-in checks`: reading the owner's (`GET /api/owner-factors`): the front door, then a
+ *   signed-in session (`owner_only`). A change also asks for this computer, so it is not this one.
+ * - `a runtime's sign-in`: starting one (`POST /api/runtimes/:type/login`): this computer, then
+ *   the front door.
+ * - `model settings`: the DorkOS model setup (`PUT /api/runtimes/doe/inference`): this computer,
+ *   the `account-owner` bar, then the front door.
  */
 export const FRONT_DOOR_SUBJECTS = [
   'remote access',
   'MCP servers for every agent',
+  'your own tunnel',
   'which sources DorkOS trusts',
+  'the DorkOS account link',
+  'sign-in checks',
+  "a runtime's sign-in",
+  'model settings',
 ] as const;
 
 /** One of {@link FRONT_DOOR_SUBJECTS}. */
@@ -235,6 +260,11 @@ export const ACCOUNT_OWNER_SENTENCES = [
   'Only the owner of this DorkOS can confirm this setting.',
   'Only a person can give a connection this setting.',
   'Only the owner of this DorkOS can give a connection this setting.',
+  // Unlinking the DorkOS account and the DorkOS model setup, inside the `front-door` bar's own
+  // subjects (`lib/http/front-door-bar.ts`), as their hand routes say them.
+  'Only you can unlink this computer from its DorkOS account, from the DorkOS app.',
+  'Only the owner of this DorkOS can unlink this computer from its DorkOS account.',
+  'Only the owner can change model settings.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */
@@ -308,6 +338,10 @@ export interface PersonAtThisComputerCopy {
  *   `PUT /api/extensions/:id/enabled` held it.
  * - `which sources DorkOS trusts`: trusting a code source (`extensions.trust_source`, DOR-4978),
  *   as `POST /api/extensions/trusted-sources` held it.
+ * - `which code runs here`: a package's code starting to run here: an install, an update, a dev
+ *   link and a yes to a held-back package (`routes/marketplace/`).
+ * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
+ * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`).
  */
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
@@ -319,8 +353,11 @@ export const STEP_UP_SUBJECTS = [
   'the accounts and keys DorkOS uses',
   'which code DorkOS runs',
   'how DorkOS is set up',
-  'which extensions run',
   'which sources DorkOS trusts',
+  'which extensions run',
+  'which code runs here',
+  'where packages come from',
+  'chatting from the web',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */

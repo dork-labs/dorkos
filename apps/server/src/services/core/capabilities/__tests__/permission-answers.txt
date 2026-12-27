@@ -143,7 +143,7 @@ page: list_add, new_password, share_link, share_password, unshare
   no agent named              aarrr aarrr aarrr rrrrr rrrrr
 (no domain): binding_delete, create_agent, mesh_deny, mesh_discover, mesh_register, relay_disable_adapter, relay_enable_adapter, relay_reload_adapters, session_start, tasks_create, tasks_update
 operator: sidebar_add_to_group, sidebar_remove_from_group
-page: publish, update
+page: publish, take_down, update
 relay: update_binding
 
 == Answers
@@ -207,7 +207,7 @@ relay: add_connection, save_connection, test_connection, turn_on_connection
   no agent named              ddddd ddddd ddddd ddddd ddddd
 agent: get_send_policy, migrate_persona, set_send_policy
 chat: stop_background_work, view_received_message
-cloud: assign_seat, cancel_link_flow, cancel_move, check_account_link, dismiss_credits_notice, keep_community, open_billing_page, release_seat, request_account_deletion, request_account_export, restore_community, start_community, start_link_flow, take_community_claim_link, undo_filled_credits
+cloud: assign_seat, cancel_link_flow, cancel_move, check_account_link, dismiss_credits_notice, keep_community, open_billing_page, release_seat, request_account_deletion, request_account_export, restore_community, start_community, start_link_flow, take_community_claim_link, undo_filled_credits, unlink_account
 computers: create, get_frame, get_status, open_sign_in_window, return_control, send_input, start, start_chat, stop, take_control
 config: list_backups, remove_backup
 connectors: allow_agent_writes, answer_agent_request, apply_reconciliation, disconnect_connection, disconnect_impact, get_agent_request, get_agent_request_sign_in, get_connection, get_event_source, get_owner_access_change, get_review, get_sign_in, get_spending, get_writes_back, leave_agent_out, let_agent_back_in, list_agent_allowances, list_agent_connections, list_agent_requests, list_allowance_teams, list_app_actions, list_connections, list_event_definitions, list_event_subscriptions, list_every_agent_grants, list_exclusions, list_mini_app_access, list_owner_access_changes, list_reviews, list_session_connections, list_usage, pause_connection, preview_reconciliation, remove_connection, remove_event_subscription, remove_provider_key, rename_connection, reverse_access_change, revoke_mini_app_access, set_chat_connection, set_spending_limit, set_spending_price, shell_execute_read, shell_execute_write, shell_list_granted_operations, start_agent_request_sign_in, stop_agent_allowance, stop_every_agent_share
@@ -216,13 +216,16 @@ diff: advance_baseline
 directory: create
 extensions: disable_extension, dismiss_approval, enable_extension, forget_approval, move_out, remove, restart, revoke_run_approval, stop_trusting_source, trust_source
 files: create, delete, rename, reveal, save
+harness: create_sync, move_skill
 heartbeat: choose_triage_credits, view_page
+instructions: view_agent, view_template
 local-browser: create_profile, delete_profile, disconnect, finish_sign_in, forget_sign_ins, get_handoff_state, get_modes, hand_back, list_profiles, navigate, open_sign_in_window, open_window, pause, resume, select_tab, step_history, stop_handoff, stop_profile_share, take_over
 marketplace: list_dev_links, revert_update, skip_security_update
 mcp: add_global_server, check_global_args, check_global_tools, list_global_allows, list_global_servers, remove_global_server, replace_global_server, set_global_server_access, undo_global_allow
 memory: tidy_mode, tidy_now, tidy_runs, tidy_status, tidy_undo
 mesh: clear_denial, delete_agent_data, deny_folder, list_denied, register_agent, remove_agent, set_access_rule
 onboarding: post_welcome
+owner-factors: list
 page: opens, view_token
 permissions: set_defaults, set_preset, undo_change, view_mcp_trust_candidates, view_trusted_sources
 program: create, list, revoke, update
@@ -239,6 +242,7 @@ system: continue_without_shell_check, let_load_gate_job_through, load_gate_waiti
 tasks: view_connector_reads
 telemetry: account_link, add_destination, forget_install, forget_status, list_destinations, remove_destination, set_account_link, set_built_in_destination, test_destination, update_destination
 todos: add_as_person, add_promise_for_agent, change_as_person, change_promise, confirm_promise, run_again_as_person
+tunnel: open_tunnel
 work-claims: create_program_claim, delete_program_claim, list_program_claims
 work-queue: change_settings, stop_all, view_queue
 workspaces: pin
@@ -266,7 +270,7 @@ ui: patch_canvas_state, send_canvas_event
   no agent named              rrrrr rrrrr rrrrr rrrrr rrrrr
 (no domain): accounts_probe, accounts_usage, binding_list, binding_list_sessions, get_agent, get_extension_api, get_extension_errors, get_server_info, get_session_count, list_extensions, mesh_inspect, mesh_list, mesh_query_topology, mesh_status, ping, relay_get_metrics, relay_get_trace, relay_list_adapters, relay_list_endpoints, relay_notify_user, tasks_get_run_history, tasks_list
 agent: current, list_paused, pause, resume
-approvals: get_full_detail, withdraw
+approvals: get_full_detail, list_pending, withdraw
 audit: account_timeline, get, query, running_chats, transcript_read, verify
 canvas: get_doc_event, list_doc_file_saves, list_doc_routes, list_doc_work, read_doc_channel, read_session_document, read_session_state
 capabilities: get, list
@@ -299,7 +303,7 @@ mesh: agent_health, get_agent, list_agent_paths, list_agents, list_reachable_age
 models: get
 notifications: list, mark_all_read, mark_read
 operator: activity_list, agents_recent_activity, check_update, config_get, feedback_draft
-page: get, list, preview, take_down
+page: get, list, preview
 permissions: get, list, list_owner_made, request_access, view_agent, view_agent_level, view_agent_outside_text, view_history, view_outside_text
 profile: link_identity, remove_photo, unlink_identity, update
 projects: list

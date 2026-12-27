@@ -5776,270 +5776,6 @@
           "paths"
         ]
       },
-      "AgentInstructionsView": {
-        "type": "object",
-        "properties": {
-          "mode": {
-            "type": "string",
-            "enum": [
-              "template",
-              "preview"
-            ]
-          },
-          "runtime": {
-            "type": "string",
-            "enum": [
-              "claude-code",
-              "codex",
-              "opencode",
-              "doe"
-            ]
-          },
-          "place": {
-            "type": "string",
-            "enum": [
-              "direct",
-              "room",
-              "task"
-            ]
-          },
-          "level": {
-            "type": "string",
-            "enum": [
-              "ask",
-              "act",
-              "autonomy"
-            ]
-          },
-          "agentId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "runtimeNotes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "levelNote": {
-            "type": "string"
-          },
-          "blocks": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "title": {
-                  "type": "string"
-                },
-                "layer": {
-                  "type": "string",
-                  "enum": [
-                    "session",
-                    "turn"
-                  ]
-                },
-                "source": {
-                  "type": "string"
-                },
-                "condition": {
-                  "type": "string",
-                  "enum": [
-                    "always",
-                    "agent",
-                    "setting",
-                    "rooms",
-                    "tasks",
-                    "connection",
-                    "state"
-                  ]
-                },
-                "conditionNote": {
-                  "type": "string"
-                },
-                "locked": {
-                  "type": "boolean"
-                },
-                "editIn": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "delivery": {
-                  "type": "string",
-                  "enum": [
-                    "every-turn",
-                    "once"
-                  ]
-                },
-                "text": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "variables": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "tokens": {
-                  "type": "integer"
-                },
-                "overrideCount": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "id",
-                "title",
-                "layer",
-                "source",
-                "condition",
-                "conditionNote",
-                "locked",
-                "editIn",
-                "delivery",
-                "text",
-                "variables",
-                "tokens"
-              ]
-            }
-          },
-          "notIncluded": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "title": {
-                  "type": "string"
-                },
-                "layer": {
-                  "type": "string",
-                  "enum": [
-                    "session",
-                    "turn"
-                  ]
-                },
-                "source": {
-                  "type": "string"
-                },
-                "condition": {
-                  "type": "string",
-                  "enum": [
-                    "always",
-                    "agent",
-                    "setting",
-                    "rooms",
-                    "tasks",
-                    "connection",
-                    "state"
-                  ]
-                },
-                "conditionNote": {
-                  "type": "string"
-                },
-                "locked": {
-                  "type": "boolean"
-                },
-                "editIn": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "delivery": {
-                  "type": "string",
-                  "enum": [
-                    "every-turn",
-                    "once"
-                  ]
-                },
-                "text": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "variables": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "tokens": {
-                  "type": "integer"
-                },
-                "overrideCount": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "id",
-                "title",
-                "layer",
-                "source",
-                "condition",
-                "conditionNote",
-                "locked",
-                "editIn",
-                "delivery",
-                "text",
-                "variables",
-                "tokens"
-              ]
-            }
-          },
-          "variables": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "fillable": {
-                  "type": "boolean"
-                }
-              },
-              "required": [
-                "id",
-                "label",
-                "fillable"
-              ]
-            }
-          },
-          "tokens": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "mode",
-          "runtime",
-          "place",
-          "level",
-          "agentId",
-          "runtimeNotes",
-          "levelNote",
-          "blocks",
-          "notIncluded",
-          "variables",
-          "tokens"
-        ]
-      },
       "HeartbeatRequest": {
         "type": "object",
         "properties": {
@@ -27678,6 +27414,270 @@
           "busy"
         ]
       },
+      "AgentInstructionsView": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "template",
+              "preview"
+            ]
+          },
+          "runtime": {
+            "type": "string",
+            "enum": [
+              "claude-code",
+              "codex",
+              "opencode",
+              "doe"
+            ]
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "direct",
+              "room",
+              "task"
+            ]
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "ask",
+              "act",
+              "autonomy"
+            ]
+          },
+          "agentId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runtimeNotes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "levelNote": {
+            "type": "string"
+          },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "layer": {
+                  "type": "string",
+                  "enum": [
+                    "session",
+                    "turn"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "condition": {
+                  "type": "string",
+                  "enum": [
+                    "always",
+                    "agent",
+                    "setting",
+                    "rooms",
+                    "tasks",
+                    "connection",
+                    "state"
+                  ]
+                },
+                "conditionNote": {
+                  "type": "string"
+                },
+                "locked": {
+                  "type": "boolean"
+                },
+                "editIn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "delivery": {
+                  "type": "string",
+                  "enum": [
+                    "every-turn",
+                    "once"
+                  ]
+                },
+                "text": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "variables": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "tokens": {
+                  "type": "integer"
+                },
+                "overrideCount": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "layer",
+                "source",
+                "condition",
+                "conditionNote",
+                "locked",
+                "editIn",
+                "delivery",
+                "text",
+                "variables",
+                "tokens"
+              ]
+            }
+          },
+          "notIncluded": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "layer": {
+                  "type": "string",
+                  "enum": [
+                    "session",
+                    "turn"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "condition": {
+                  "type": "string",
+                  "enum": [
+                    "always",
+                    "agent",
+                    "setting",
+                    "rooms",
+                    "tasks",
+                    "connection",
+                    "state"
+                  ]
+                },
+                "conditionNote": {
+                  "type": "string"
+                },
+                "locked": {
+                  "type": "boolean"
+                },
+                "editIn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "delivery": {
+                  "type": "string",
+                  "enum": [
+                    "every-turn",
+                    "once"
+                  ]
+                },
+                "text": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "variables": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "tokens": {
+                  "type": "integer"
+                },
+                "overrideCount": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "layer",
+                "source",
+                "condition",
+                "conditionNote",
+                "locked",
+                "editIn",
+                "delivery",
+                "text",
+                "variables",
+                "tokens"
+              ]
+            }
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "fillable": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "id",
+                "label",
+                "fillable"
+              ]
+            }
+          },
+          "tokens": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "runtime",
+          "place",
+          "level",
+          "agentId",
+          "runtimeNotes",
+          "levelNote",
+          "blocks",
+          "notIncluded",
+          "variables",
+          "tokens"
+        ]
+      },
       "ShapeLiveLayoutCapture": {
         "type": "object",
         "properties": {
@@ -41108,123 +41108,6 @@
         "x-stability": "stable"
       }
     },
-    "/api/agents/{agentId}/instructions": {
-      "get": {
-        "tags": [
-          "Agents"
-        ],
-        "summary": "Read what one agent will be told",
-        "description": "Only a person can read this view. An agent, an approval token, or with login on anything but a signed-in browser, is refused. The same blocks as the template, filled in for this agent where they can be. `runtime` defaults to the agent’s own, or Claude Code when the view cannot show it.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The agent’s id."
-            },
-            "required": true,
-            "description": "The agent’s id.",
-            "name": "agentId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "claude-code",
-                "codex",
-                "opencode",
-                "doe"
-              ]
-            },
-            "required": false,
-            "name": "runtime",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "direct",
-                "room",
-                "task"
-              ],
-              "default": "direct"
-            },
-            "required": false,
-            "name": "place",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "enum": [
-                "ask",
-                "act",
-                "autonomy"
-              ],
-              "default": "act"
-            },
-            "required": false,
-            "name": "level",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "What this agent will be told",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentInstructionsView"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: `runtime`, `place` or `level` is not one listed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`unauthenticated`: login is on and no one is signed in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: the caller is not a person in a browser",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no agent with that id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "agents.getInstructions",
-        "x-stability": "stable"
-      }
-    },
     "/api/mesh/agents/{id}/heartbeat": {
       "post": {
         "tags": [
@@ -53242,258 +53125,6 @@
           }
         },
         "x-stability": "stable"
-      }
-    },
-    "/api/cloud/account-link": {
-      "delete": {
-        "operationId": "cloud.unlink_account",
-        "tags": [
-          "Cloud"
-        ],
-        "summary": "Unlink this instance (best-effort cloud revoke, then clear local state)",
-        "responses": {
-          "200": {
-            "description": "Unlinked",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "ok"
-                  ]
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Only the owner of this DorkOS may do this: never an agent (`person_only`), and with login on never an API key or another signed-in account (`owner_only`).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "This DorkOS is a hub, linked by DorkOS Cloud (`hub_linked_by_cloud`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "Unlinking failed on this computer (`internal_error`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview",
-        "description": "**Preview.** This operation may change in any release."
-      },
-      "get": {
-        "operationId": "cloud.get_account_link",
-        "tags": [
-          "Cloud"
-        ],
-        "summary": "Read where linking this computer to a DorkOS account stands",
-        "description": "**Preview.** This operation may change in any release.\n\nThe live link flow: whether this computer is linked, waiting for approval, or neither. The codes of a flow waiting for approval, and the name a new link would send, are shown only to the person who may start one; every other caller gets the state without them.",
-        "responses": {
-          "200": {
-            "description": "Read where linking this computer to a DorkOS account stands result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "state": {
-                      "type": "string",
-                      "enum": [
-                        "idle",
-                        "pending",
-                        "linked",
-                        "expired",
-                        "denied",
-                        "unlinked"
-                      ]
-                    },
-                    "accountLabel": {
-                      "type": "string"
-                    },
-                    "lastHeartbeatAt": {
-                      "type": "string"
-                    },
-                    "relinkOutcome": {
-                      "type": "string",
-                      "enum": [
-                        "denied",
-                        "expired",
-                        "failed"
-                      ],
-                      "description": "Present while linked after a relink ended without replacing the key: this computer stayed linked."
-                    },
-                    "pending": {
-                      "type": "object",
-                      "properties": {
-                        "userCode": {
-                          "type": "string",
-                          "description": "The 8-character code the human enters at the cloud."
-                        },
-                        "verificationUri": {
-                          "type": "string",
-                          "description": "Where the human goes to approve the link."
-                        },
-                        "verificationUriComplete": {
-                          "type": "string",
-                          "description": "The approval page with the code already filled in, when the service sent one."
-                        },
-                        "expiresAt": {
-                          "type": "string",
-                          "description": "ISO timestamp after which the code is dead."
-                        },
-                        "deviceName": {
-                          "type": "string",
-                          "description": "The name the account will call this computer once the code is approved."
-                        }
-                      },
-                      "required": [
-                        "userCode",
-                        "verificationUri",
-                        "expiresAt"
-                      ],
-                      "description": "The codes of the flow waiting for approval. Present only while pending."
-                    },
-                    "approvedCode": {
-                      "type": "string",
-                      "description": "The code whose approval made this link. Present only while linked by it, never after a relink that did not replace the link."
-                    },
-                    "suggestedDeviceName": {
-                      "type": "string",
-                      "description": "The name a link started now with no name would send."
-                    }
-                  },
-                  "required": [
-                    "state"
-                  ]
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
       }
     },
     "/api/shapes/{name}/applications": {
@@ -94802,7 +94433,7 @@
           "Page"
         ],
         "summary": "Take a published page down",
-        "description": "**Preview.** This operation may change in any release.\n\nTake a published page down: DorkOS Publish deletes its files and its link answers that the page is gone. It narrows who can open it, so it never needs a yes.",
+        "description": "**Preview.** This operation may change in any release.\n\nTake a published page down: DorkOS Publish deletes its files and its link answers that the page is gone. It follows the Published pages setting, as publishing does. The owner isn’t asked when they do it in the app.",
         "parameters": [
           {
             "schema": {
@@ -139306,31 +138937,94 @@
       "put": {
         "operationId": "tunnel.open_tunnel",
         "tags": [
-          "Access"
+          "Tunnel"
         ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          }
-        },
+        "summary": "Turn on your own tunnel",
+        "description": "**Preview.** This operation may change in any release.\n\nOpens your own tunnel, saves it as on and answers with its address. Waits for the owner to confirm it’s them (`428`). Needs a real login and an ngrok auth token. A tunnel already on answers `409` with its address in `url`. Only the owner, using the app.",
         "responses": {
           "200": {
-            "description": "The action completed",
+            "description": "Turn on your own tunnel result",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`tunnel_token_missing`: no ngrok auth token is saved.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           },
           "403": {
-            "description": "This caller cannot change access here",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already on (`tunnel_running`, its address in `url`), no real login yet (`auth_required_for_exposure`), or `TUNNEL_PORT` points where remote access can’t reach (`tunnel_port_mismatch`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the tunnel’s settings changed since the ask.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -139356,6 +139050,36 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the tunnel did not open.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
@@ -147227,6 +146951,331 @@
         "x-stability": "preview"
       }
     },
+    "/api/cloud/account-link": {
+      "delete": {
+        "operationId": "cloud.unlink_account",
+        "tags": [
+          "Cloud"
+        ],
+        "summary": "Unlink this computer from its DorkOS account",
+        "description": "**Preview.** This operation may change in any release.\n\nClears the account key this computer holds, then asks the service to revoke it as best it can. Only the owner of this DorkOS, at this computer, using the app. A hub is unlinked by DorkOS Cloud.",
+        "responses": {
+          "200": {
+            "description": "Unlink this computer from its DorkOS account result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the unlink did not finish.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "get": {
+        "operationId": "cloud.get_account_link",
+        "tags": [
+          "Cloud"
+        ],
+        "summary": "Read where linking this computer to a DorkOS account stands",
+        "description": "**Preview.** This operation may change in any release.\n\nThe live link flow: whether this computer is linked, waiting for approval, or neither. The codes of a flow waiting for approval, and the name a new link would send, are shown only to the person who may start one; every other caller gets the state without them.",
+        "responses": {
+          "200": {
+            "description": "Read where linking this computer to a DorkOS account stands result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "idle",
+                        "pending",
+                        "linked",
+                        "expired",
+                        "denied",
+                        "unlinked"
+                      ]
+                    },
+                    "accountLabel": {
+                      "type": "string"
+                    },
+                    "lastHeartbeatAt": {
+                      "type": "string"
+                    },
+                    "relinkOutcome": {
+                      "type": "string",
+                      "enum": [
+                        "denied",
+                        "expired",
+                        "failed"
+                      ],
+                      "description": "Present while linked after a relink ended without replacing the key: this computer stayed linked."
+                    },
+                    "pending": {
+                      "type": "object",
+                      "properties": {
+                        "userCode": {
+                          "type": "string",
+                          "description": "The 8-character code the human enters at the cloud."
+                        },
+                        "verificationUri": {
+                          "type": "string",
+                          "description": "Where the human goes to approve the link."
+                        },
+                        "verificationUriComplete": {
+                          "type": "string",
+                          "description": "The approval page with the code already filled in, when the service sent one."
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "description": "ISO timestamp after which the code is dead."
+                        },
+                        "deviceName": {
+                          "type": "string",
+                          "description": "The name the account will call this computer once the code is approved."
+                        }
+                      },
+                      "required": [
+                        "userCode",
+                        "verificationUri",
+                        "expiresAt"
+                      ],
+                      "description": "The codes of the flow waiting for approval. Present only while pending."
+                    },
+                    "approvedCode": {
+                      "type": "string",
+                      "description": "The code whose approval made this link. Present only while linked by it, never after a relink that did not replace the link."
+                    },
+                    "suggestedDeviceName": {
+                      "type": "string",
+                      "description": "The name a link started now with no name would send."
+                    }
+                  },
+                  "required": [
+                    "state"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/api/cloud/seats/{seatId}/assignment": {
       "delete": {
         "operationId": "cloud.release_seat",
@@ -154875,6 +154924,183 @@
           },
           "500": {
             "description": "The template could not be removed (`internal_error`).\n\nSays:\n\n- `internal_error` (`TEMPLATE_DELETE_FAILED`): “Couldn’t delete the template. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/agents/{agentId}/instructions": {
+      "get": {
+        "operationId": "instructions.view_agent",
+        "x-stability": "stable",
+        "tags": [
+          "Instructions"
+        ],
+        "summary": "Read what one agent will be told",
+        "description": "Only a person can read this view. An agent, an approval token, or with login on anything but a signed-in browser, is refused. The same blocks as the template, filled in for this agent where they can be. `runtime` defaults to the agent’s own, or Claude Code when the view cannot show it.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The agent’s id."
+            },
+            "required": true,
+            "description": "The agent’s id.",
+            "name": "agentId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "claude-code",
+                "codex",
+                "opencode",
+                "doe"
+              ]
+            },
+            "required": false,
+            "name": "runtime",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "direct",
+                "room",
+                "task"
+              ],
+              "default": "direct"
+            },
+            "required": false,
+            "name": "place",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ask",
+                "act",
+                "autonomy"
+              ],
+              "default": "act"
+            },
+            "required": false,
+            "name": "level",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read what one agent will be told result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentInstructionsView"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: `runtime`, `place` or `level` is not one listed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`unauthenticated`: login is on and no one is signed in.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: the caller is not a person in a browser.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no agent with that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
             "content": {
               "application/problem+json": {
                 "schema": {

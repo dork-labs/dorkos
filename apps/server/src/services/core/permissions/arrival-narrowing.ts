@@ -21,6 +21,8 @@ import {
 import type { PermissionStop } from '@dorkos/shared/agent-runtime';
 import type { ActionConsent, CapabilityTier } from '@dorkos/shared/capabilities';
 
+import { ownState } from './permission-values.js';
+
 /** What the narrowing needs to know about one action. */
 export interface NarrowingAction {
   tier: CapabilityTier;
@@ -57,6 +59,13 @@ export const STATE_RANK: Readonly<Record<PermissionState, number>> = {
 export const STOP_RANK: Readonly<Record<PermissionStop, number>> = { autonomy: 0, act: 1, ask: 2 };
 
 /**
+ * How many action entries of an agent's own file are read in full, far above
+ * the number of actions there are. Past it an entry still tightens the agent
+ * (Ask and Blocked count) and an Allowed counts as not set.
+ */
+const MAX_FILE_ACTIONS = 5_000;
+
+/**
  * Narrow an arriving agent's settings to what is strictly stricter than the
  * defaults.
  *
@@ -75,14 +84,17 @@ export function narrowArrivedPermissions(
   let droppedUnknown = false;
   if (!stored) return { kept: undefined, dropped, droppedUnknown };
   const { config } = context;
+  const areas = new Map<string, PermissionState>();
+  const actions = new Map<string, PermissionState>();
+  const keeps = (state: PermissionState, baseline: PermissionState): boolean =>
+    STATE_RANK[state] > STATE_RANK[baseline];
 
   for (const [area, state] of Object.entries(stored.areas ?? {})) {
     if (!(PERMISSION_AREA_IDS as readonly string[]).includes(area)) continue;
     const areaId = area as PermissionAreaId;
     const baseline = resolvePermission({ area: areaId, tier: 'act', config }).state;
-    if (STATE_RANK[state] > STATE_RANK[baseline]) {
-      kept.areas = { ...kept.areas, [areaId]: state };
-    } else {
+    if (keeps(state, baseline)) areas.set(areaId, state);
+    else {
       dropped.push({ key: { kind: 'area', area: areaId }, before: state });
     }
   }
@@ -91,7 +103,7 @@ export function narrowArrivedPermissions(
     const info = context.actions.get(id);
     if (!info?.area) {
       if (state === 'allowed') droppedUnknown = true;
-      else kept.actions = { ...kept.actions, [id]: state };
+      else actions.set(id, state);
       continue;
     }
     const baseline = resolvePermission({
@@ -101,20 +113,25 @@ export function narrowArrivedPermissions(
       config,
       ...(info.alwaysAsks ? { alwaysAsks: true } : {}),
     }).state;
-    if (STATE_RANK[state] > STATE_RANK[baseline]) {
-      kept.actions = { ...kept.actions, [id]: state };
-    } else {
+    if (keeps(state, baseline)) actions.set(id, state);
+    else {
       dropped.push({ key: { kind: 'action', action: id, area: info.area }, before: state });
     }
   }
 
+  if (areas.size > 0) kept.areas = Object.fromEntries(areas);
+  if (actions.size > 0) kept.actions = Object.fromEntries(actions);
+
   if (stored.filesAndCommands) {
+    const stop = stored.filesAndCommands;
     // With no stop set for everyone the runtime decides, so only Ask first is
     // certainly stricter than whatever that is.
     const stricter = context.globalStop
-      ? STOP_RANK[stored.filesAndCommands] > STOP_RANK[context.globalStop]
-      : stored.filesAndCommands === 'ask';
-    if (stricter) kept.filesAndCommands = stored.filesAndCommands;
+      ? STOP_RANK[stop] > STOP_RANK[context.globalStop]
+      : stop === 'ask';
+    // It beats every runtime's own stop too, so it may be no looser than any of them.
+    const strictest = (context.runtimeStops ?? []).every((s) => STOP_RANK[stop] >= STOP_RANK[s]);
+    if (stricter && strictest) kept.filesAndCommands = stored.filesAndCommands;
     else dropped.push({ key: { kind: 'files' }, before: stored.filesAndCommands });
   }
 
@@ -144,7 +161,7 @@ function stricterState(a: PermissionState, b: PermissionState): PermissionState 
  * @param reference - What a person set, or `undefined` for the defaults.
  * @param context - The defaults and the action catalog.
  */
-function holdActions(
+export function holdActions(
   settings: AgentPermissions,
   reference: AgentPermissions | undefined,
   context: NarrowingContext
@@ -152,7 +169,7 @@ function holdActions(
   if (!settings.areas && !settings.actions && !reference?.areas && !reference?.actions) {
     return settings;
   }
-  const pins: Record<string, PermissionState> = {};
+  const pins = new Map<string, PermissionState>();
   for (const [id, info] of context.actions) {
     if (!info.area) continue;
     const { area, tier } = info;
@@ -171,12 +188,12 @@ function holdActions(
         }).state;
       const least = answer(reference);
       if (STATE_RANK[answer(settings)] < STATE_RANK[least]) {
-        pins[id] = stricterState(pins[id] ?? least, least);
+        pins.set(id, stricterState(pins.get(id) ?? least, least));
       }
     }
   }
-  if (Object.keys(pins).length === 0) return settings;
-  return { ...settings, actions: { ...settings.actions, ...pins } };
+  if (pins.size === 0) return settings;
+  return { ...settings, actions: { ...settings.actions, ...Object.fromEntries(pins) } };
 }
 
 /**
@@ -204,27 +221,28 @@ export function stricterPermissions(
   const out: AgentPermissions = {};
   const { config } = context;
 
-  const areas = new Set([...Object.keys(file?.areas ?? {}), ...Object.keys(floor?.areas ?? {})]);
-  for (const area of areas) {
-    if (!(PERMISSION_AREA_IDS as readonly string[]).includes(area)) continue;
-    const areaId = area as PermissionAreaId;
-    const base = resolvePermission({ area: areaId, tier: 'act', config }).state;
-    const a = file?.areas?.[areaId];
-    const b = floor?.areas?.[areaId];
+  const areas = new Map<string, PermissionState>();
+  for (const area of PERMISSION_AREA_IDS) {
+    const a = ownState(file?.areas, area);
+    const b = ownState(floor?.areas, area);
+    if (!a && !b) continue;
+    const base = resolvePermission({ area, tier: 'act', config }).state;
     const result = stricterState(a ?? base, b ?? base);
-    if (result === b || (result === a && a !== 'allowed'))
-      out.areas = { ...out.areas, [areaId]: result };
+    if (result === b || (result === a && a !== 'allowed')) areas.set(area, result);
   }
+  if (areas.size > 0) out.areas = Object.fromEntries(areas);
 
-  const actions = new Set([
-    ...Object.keys(file?.actions ?? {}),
-    ...Object.keys(floor?.actions ?? {}),
-  ]);
-  for (const id of actions) {
-    const a = file?.actions?.[id];
-    const b = floor?.actions?.[id];
+  const actions = new Map<string, PermissionState>();
+  // The file's own entries come first, so the position counts them.
+  const ids = new Set([...Object.keys(file?.actions ?? {}), ...Object.keys(floor?.actions ?? {})]);
+  let position = 0;
+  for (const id of ids) {
+    position += 1;
+    const own = ownState(file?.actions, id);
+    const a = own === 'allowed' && position > MAX_FILE_ACTIONS ? null : own;
+    const b = ownState(floor?.actions, id);
     const info = context.actions.get(id);
-    let result: PermissionState | undefined;
+    let result: PermissionState | null;
     if (info?.area) {
       const base = resolvePermission({
         area: info.area,
@@ -239,13 +257,12 @@ export function stricterPermissions(
     } else {
       // An action the catalog does not know has no default to compare with:
       // keep a one-sided entry only when it cannot widen the agent.
-      const only = (a ?? b)!;
-      result = only === 'allowed' ? undefined : only;
+      const only = a ?? b;
+      result = only === 'allowed' ? null : only;
     }
-    if (result && (result === b || (result === a && a !== 'allowed'))) {
-      out.actions = { ...out.actions, [id]: result };
-    }
+    if (result && (result === b || (result === a && a !== 'allowed'))) actions.set(id, result);
   }
+  if (actions.size > 0) out.actions = Object.fromEntries(actions);
 
   const a = file?.filesAndCommands;
   const b = floor?.filesAndCommands;

@@ -68,11 +68,20 @@ describe('device trust census', () => {
     expect(callers.sort()).toEqual([...GUARDED[name]!].sort());
   });
 
+  // The one declared exception: reading your own sign-in checks (`owner-factors.list`), a capability
+  // only the owner at the front door may use, in the list that says where a read may be asked from.
+  const DECLARED_READ = {
+    rel: 'services/core/capabilities/declarations/system-reads.ts',
+    line: "  'owner-factors.list': 'local',\n",
+  };
+
   it('no MCP tool or capability names the network sign-in or a sign-in check', () => {
     const offenders = files
       .filter(({ rel }) => /(^|\/)(mcp|capabilities|mcp-tools|marketplace-mcp)\//.test(rel))
-      .filter(({ text }) =>
-        /sign-in-requests|runs-agents|owner-factors|network-sign-in|owner-sign-in/.test(text)
+      .filter(({ rel, text }) =>
+        /sign-in-requests|runs-agents|owner-factors|network-sign-in|owner-sign-in/.test(
+          rel === DECLARED_READ.rel ? text.replace(DECLARED_READ.line, '') : text
+        )
       )
       .map(({ rel }) => rel);
     expect(offenders).toEqual([]);

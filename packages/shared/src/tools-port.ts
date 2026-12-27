@@ -18,6 +18,7 @@
  * @module shared/tools-port
  */
 import { z } from 'zod';
+import type { CapabilityTier } from './capabilities.js';
 import { RelayAgentIdSchema } from './session-relay.js';
 import {
   RelayListedToolSchema,
@@ -244,3 +245,55 @@ export const TOOLS_PORT_FEATURE_FIELDS = {
   'tools.list.exposure': ['exposure'],
   'tools.call.images': ['images'],
 } as const satisfies Partial<Record<WireFeature, readonly string[]>>;
+
+/**
+ * Why a call was refused outright rather than queued for approval.
+ *
+ * - `operator_denied` — a person said no to this exact action.
+ * - `enforcement_unavailable` — the gate was never wired to an approval service,
+ *   so there is nobody to ask. Refused rather than allowed (`tier-enforcement.ts`, module doc).
+ * - `input_not_bindable` — the input cannot be canonicalized without losing
+ *   information, so no approval could honestly cover it. Refused, because an
+ *   approval bound to a hash that ignores part of the action is worse than none.
+ * - `permission_blocked` — the action's permission area (or the action itself)
+ *   resolved to Blocked for this caller (spec `agent-permissions` D3). Not a tier
+ *   answer; it shares this union so every surface that already renders a refusal
+ *   renders this one too, with no second shape to teach anybody.
+ * - `request_pending` — the agent asked past Blocked with `request_permission`
+ *   while an earlier request in the same area is still waiting on a person
+ *   (spec `agent-permissions` D8). No second card.
+ * - `recently_denied` — a person denied this agent this action in the last day.
+ * - `request_limit` — the agent made five blocked requests in the last hour.
+ */
+export type TierDeniedReason =
+  | 'operator_denied'
+  | 'enforcement_unavailable'
+  | 'input_not_bindable'
+  | 'permission_blocked'
+  | 'request_pending'
+  | 'recently_denied'
+  | 'request_limit';
+
+/** The result a refused caller receives instead of the capability's output. */
+export interface TierDeniedPayload {
+  /** Discriminator. Always `denied`. */
+  status: 'denied';
+  /** The capability that did NOT run. */
+  capabilityId: string;
+  /** Its human-facing title. */
+  capabilityTitle: string;
+  /** Its permission tier, from the registry. */
+  tier: CapabilityTier;
+  /** Why it was refused. */
+  reason: TierDeniedReason;
+  /**
+   * Whether asking a person could ever change this answer. `false` for a refusal
+   * nobody can approve past, so an agent does not loop on a request that can
+   * never be granted.
+   */
+  approvable: boolean;
+  /** One plain sentence a model can act on. */
+  message: string;
+  /** The approval a person denied, when that is why this was refused. */
+  approvalId?: string;
+}

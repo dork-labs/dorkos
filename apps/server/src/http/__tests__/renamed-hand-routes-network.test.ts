@@ -104,6 +104,7 @@ beforeAll(async () => {
   const cloudOwnerWrites = createCloudOwnerWriteDomain({
     cancelLink: unused,
     checkLink: unused,
+    unlink: unused,
     uploads: communityMoveUploads,
   });
   const app: RequestListener = frontDoorListener(

@@ -165,7 +165,7 @@
     "apps/server/src/services/core/capabilities/__tests__/tier-enforcement.test.ts": 596,
     "apps/server/src/services/core/permissions/__tests__/existing-chats-raise.test.ts": 536,
     "apps/server/src/services/core/permissions/__tests__/permission-undo.test.ts": 524,
-    "apps/server/src/services/core/safe-defaults/__tests__/protected-state.test.ts": 613,
+    "apps/server/src/services/core/config/protected/__tests__/protected-state.test.ts": 613,
     "apps/server/src/services/core/session-relay/__tests__/relay-approvable.test.ts": 521,
     "apps/server/src/services/core/session-relay/__tests__/relay-approvals.test.ts": 608,
     "apps/server/src/services/core/turn-power/__tests__/agent-level-bound.test.ts": 695,

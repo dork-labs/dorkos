@@ -6,6 +6,7 @@
  *
  * @module services/core/remote/doors/front-door-refusals
  */
+import { z } from 'zod';
 import type { ProblemCode } from '@dorkos/shared/problem';
 
 import { CapabilityToolError } from '../../capabilities/capability-definition.js';
@@ -18,12 +19,46 @@ import {
   type ManagedRemoteRefusalCode,
 } from '../managed-remote-refusals.js';
 
+/** What a tunnel already on answers beside its sentence, and nothing else. */
+const RunningTunnelSchema = z.object({ url: z.string().nullable() });
+
+/** One refusal: its problem code, its sentence and, for one, the member sent beside it. */
+interface FrontDoorRefusal {
+  readonly code: ProblemCode;
+  readonly detail: string;
+  readonly carries?: readonly string[];
+  readonly extensions?: (payload: unknown) => Readonly<Record<string, unknown>> | undefined;
+}
+
 /** Every refusal here: a tool code, its problem code and its one sentence. */
 export const FRONT_DOOR_TOOL_REFUSALS = {
   TUNNEL_CLOSE_FAILED: {
     code: 'internal_error',
     detail: 'Couldn’t close your link. DorkOS can’t tell if it’s still on.',
   },
+  // Turning your own tunnel on (`tunnel-open-capability.ts`), its address sent with the first so
+  // the app converges on a tunnel that is up. `carries` keeps the address out of the log.
+  TUNNEL_RUNNING: {
+    code: 'tunnel_running',
+    detail: 'Remote access is already on.',
+    carries: ['url'],
+    extensions: (payload: unknown) => RunningTunnelSchema.safeParse(payload).data,
+  },
+  TUNNEL_TOKEN_MISSING: { code: 'tunnel_token_missing', detail: 'Add an ngrok auth token first.' },
+  TUNNEL_SETTINGS_CHANGED: {
+    code: 'precondition_failed',
+    detail: 'Tunnel settings changed. Try again.',
+  },
+  TUNNEL_PORT_UNREACHABLE: {
+    code: 'tunnel_port_mismatch',
+    detail: 'Remote access can’t reach that port. Unset TUNNEL_PORT, or fix it.',
+  },
+  TUNNEL_START_FAILED: {
+    code: 'internal_error',
+    detail: 'Couldn’t open your link. Try again.',
+  },
+  // The sign-in checks read, when the owner went away since the bar (`owner-factors.list`).
+  SIGN_IN_CHECKS_OWNER_ONLY: { code: 'owner_only', detail: 'Sign in to change sign-in checks.' },
   // A managed change with no real login: the code the client routes into owner setup, in the
   // exposure guard's own sentence (`EXPOSURE_REQUIRES_LOGIN_MESSAGE`; a test pins the two equal).
   REMOTE_ACCESS_NEEDS_LOGIN: {
@@ -58,7 +93,7 @@ export const FRONT_DOOR_TOOL_REFUSALS = {
     code: 'upstream_unavailable',
     detail: 'DorkOS Cloud could not start setup. Try again.',
   },
-} as const satisfies Record<string, { code: ProblemCode; detail: string }>;
+} as const satisfies Record<string, FrontDoorRefusal>;
 
 /** One of the tool codes in {@link FRONT_DOOR_TOOL_REFUSALS}. */
 export type FrontDoorRefusalCode = keyof typeof FRONT_DOOR_TOOL_REFUSALS;
@@ -67,10 +102,18 @@ export type FrontDoorRefusalCode = keyof typeof FRONT_DOOR_TOOL_REFUSALS;
  * Refuse with one of the fixed refusals above.
  *
  * @param code - The tool code.
+ * @param members - What its entry sends beside the sentence, for one that sends any.
  * @throws Always: the `CapabilityToolError` the mount answers with its problem.
  */
-export function refuseFrontDoor(code: FrontDoorRefusalCode): never {
-  throw new CapabilityToolError({ code, error: FRONT_DOOR_TOOL_REFUSALS[code].detail });
+export function refuseFrontDoor(
+  code: FrontDoorRefusalCode,
+  members?: Readonly<Record<string, unknown>>
+): never {
+  throw new CapabilityToolError({
+    ...members,
+    code,
+    error: FRONT_DOOR_TOOL_REFUSALS[code].detail,
+  });
 }
 
 /** The problem code for each way the coordinator refuses, as the hand routes mapped it. */

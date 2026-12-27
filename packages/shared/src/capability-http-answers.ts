@@ -1,0 +1,143 @@
+/**
+ * How a capability's HTTP surface answers and what it may learn about the caller, beyond the
+ * plain "input in, `200` out" shape (`HttpSurface` extends {@link HttpAnswerSurface}). Each field
+ * is optional, and a surface that declares none of them answers exactly as before. Re-exported
+ * by `capabilities.ts`.
+ *
+ * Everything here is plain data the mount acts on (`apps/server/src/routes/capability-http.ts`);
+ * a handler never sees a header, a cookie or a key through any of it.
+ *
+ * @module capability-http-answers
+ */
+
+/** The success statuses a capability's HTTP route may answer with. */
+export type HttpSuccessStatus = 200 | 201 | 202 | 204;
+
+/**
+ * The request headers an answer may say it depends on ({@link HttpAnswerHeaders.vary}). A closed
+ * list: `Origin`, which every `/api` answer varies on, and the app catalog's sign-in setup header.
+ */
+export const HTTP_VARY_HEADERS = ['Origin', 'x-dorkos-catalog-auth-setup'] as const;
+
+/** One of {@link HTTP_VARY_HEADERS}. */
+export type HttpVaryHeader = (typeof HTTP_VARY_HEADERS)[number];
+
+/** The whole sentences a declared rate limit may refuse with ({@link HttpRateLimit.detail}). A closed list. */
+export const HTTP_RATE_LIMIT_SENTENCES = [
+  'Too many tests. Wait a minute, then try again.',
+  'Too many admin requests. Try again later.',
+] as const;
+
+/** One of {@link HTTP_RATE_LIMIT_SENTENCES}. */
+export type HttpRateLimitSentence = (typeof HTTP_RATE_LIMIT_SENTENCES)[number];
+
+/**
+ * The hand routes' own names a room caller may be resolved under, instead of the room routes'
+ * ({@link HttpAnswerSurface.roomCallerDoor}). A closed list: the member directory decides which
+ * credentials each name refuses.
+ *
+ * - `session-canvas`: a chat's own canvas.
+ * - `session-continue`: a chat continued on another account.
+ */
+export const HTTP_ROOM_CALLER_DOORS = ['session-canvas', 'session-continue'] as const;
+
+/** One of {@link HTTP_ROOM_CALLER_DOORS}. */
+export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
+
+/**
+ * The answers about its caller a capability may ask the mount for
+ * ({@link HttpAnswerSurface.callerFacts}). A closed list. Each is the hand routes' own function
+ * run on the real request, never on the input, only when the handler (or its hold) first reads
+ * it. The handler finds them at `context.request.callerFacts`, on the capability's own path and
+ * on `/invoke` alike. None refuses anything by itself, and MCP and in-process calls have none, so
+ * a handler that finds one absent refuses.
+ *
+ * - `clientIdAsSent`: the `X-Client-Id` header as sent, unchecked. It says which window, never who.
+ * - `connectorSetupAsked`: whether the caller asked for the app catalog's sign-in setup details.
+ * - `personAtTheApp`: whether this is a person in an app window. Only for ordering, never power.
+ * - `launcher`: who is starting a turn, as the launch rule reads it.
+ * - `personSession`: whether the person is missing only their session, so the app asks for it.
+ * - `personChat`: the first-Send bar's answer, and the owner key their chats are kept under.
+ * - `atThisComputer`: whether the request comes from this computer.
+ * - `signedInSession`: whether a browser session signed in, so a sheet has someone to ask.
+ * - `goesOnWithoutSheet`: whether the person at this computer needs no "Confirm it's you".
+ * - `answeringFrom`: the name of the other device an approval is answered from.
+ * - `signInLifetime`: end something this call opened when the sign-in that opened it ends.
+ */
+export const HTTP_CALLER_FACTS = [
+  'clientIdAsSent',
+  'connectorSetupAsked',
+  'personAtTheApp',
+  'launcher',
+  'personSession',
+  'personChat',
+  'atThisComputer',
+  'signedInSession',
+  'goesOnWithoutSheet',
+  'answeringFrom',
+  'signInLifetime',
+] as const;
+
+/** One of {@link HTTP_CALLER_FACTS}. */
+export type HttpCallerFact = (typeof HTTP_CALLER_FACTS)[number];
+
+/** Headers a capability's own path answers with ({@link HttpAnswerSurface.answerHeaders}). */
+export interface HttpAnswerHeaders {
+  /** The `Vary` names, `Origin` among them. */
+  vary: readonly HttpVaryHeader[];
+  /** The `Cache-Control` value, when the answer is one person's and must not be kept. */
+  cacheControl?: 'private, no-store';
+}
+
+/** A capability's own rate limit ({@link HttpAnswerSurface.rateLimit}). */
+export interface HttpRateLimit {
+  /** The window, in milliseconds. */
+  windowMs: number;
+  /** Calls one caller may make in any one window. */
+  limit: number;
+  /** The header family it answers with: `RateLimit-*` or the older `X-RateLimit-*`. */
+  headers: 'standard' | 'legacy';
+  /** The whole sentence of its `429`. */
+  detail: HttpRateLimitSentence;
+}
+
+/** The optional answer and caller fields of an `HttpSurface`. */
+export interface HttpAnswerSurface {
+  /**
+   * The other success statuses this route may answer with, picked per call by the handler
+   * (`context.httpAnswer.status(201)`). A call that picks none answers with `success`. `204` sends
+   * no body. `/invoke` always answers a success `200`, whatever was picked.
+   */
+  successes?: readonly HttpSuccessStatus[];
+  /** Headers its own path answers with once the input was accepted, on a success and on a handler's refusal. */
+  answerHeaders?: HttpAnswerHeaders;
+  /** The handler may say how long to wait beside a refusal (`context.httpAnswer.retryAfter(ms)`). */
+  retryAfter?: true;
+  /**
+   * Ask for a sign-in first: where the session gate asks for a credential, a caller that signed
+   * in as nobody gets the gate's own `401`, before any bar and before the input is read.
+   */
+  signInFirst?: true;
+  /** The path's `{name}` segments that may hold slashes. Any other segment stops at the next slash. */
+  spanningParams?: readonly string[];
+  /**
+   * The input field that takes the whole JSON body, whatever its shape, so nothing in the body can
+   * fill a field the path or query fills. Absent from the input when no body was sent.
+   */
+  bodyField?: string;
+  /**
+   * Its own rate limit, counted right after its prechecks and before any bar. The path and
+   * `/invoke` share one count per caller.
+   */
+  rateLimit?: HttpRateLimit;
+  /** With `roomCaller`, the hand route's name the caller is resolved under. Absent, the room routes'. */
+  roomCallerDoor?: HttpRoomCallerDoor;
+  /** The answers about its caller the handler may read. See {@link HTTP_CALLER_FACTS}. */
+  callerFacts?: readonly HttpCallerFact[];
+  /**
+   * The canvas document channel's actor, at read or write, made by the server from the real
+   * request and handed on as `context.documentActor`. Only on this path: every other door is
+   * refused, since a document grant is tied to the request that carried it.
+   */
+  documentActor?: 'read' | 'write';
+}

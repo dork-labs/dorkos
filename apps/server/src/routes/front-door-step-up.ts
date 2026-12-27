@@ -84,7 +84,7 @@ export async function resultOf(response: Response): Promise<StepUpCommitResult> 
  * Whether a front-door write waits for the confirmation sheet. With no owner yet there is no
  * password to ask for, so the write runs at once.
  */
-export function frontDoorWriteAsksSheet(): boolean {
+function frontDoorWriteAsksSheet(): boolean {
   return readOwnerAccount() !== null;
 }
 
