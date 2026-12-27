@@ -5,4 +5,4 @@ covers:
 
 ### Changed
 
-- Showing or replacing the local MCP token, and getting the one-time token for a reset, now tell browsers and proxies never to keep a copy of the answer (`Cache-Control: no-store`).
+- Showing or replacing the local MCP token, and getting the one-time token for a reset, tell browsers and proxies never to keep a copy of the answer (`Cache-Control: no-store`).
