@@ -143,6 +143,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['rooms.halt', 'handler-rules'],
   ['rooms.halt_agent', 'handler-rules'],
   ['rooms.promote_hold', 'handler-rules'],
+  // Opening a canvas document's discussion (DOR-4978): behind the same room caller, no rule.
+  ['rooms.discuss_canvas_document', 'handler-rules'],
   // Removing a group of Relay's dead letters (DOR-4978): its signed row keeps the account-owner
   // bar, and no rule.
   ['relay.remove_dead_letters', 'handler-rules'],

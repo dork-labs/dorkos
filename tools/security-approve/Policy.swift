@@ -29,8 +29,8 @@ let gatePathEntries = #"""
 ^apps/server/src/(harness-boot|startup/steps/config-and-database)\.ts$
 ^apps/server/src/services/runtimes/connect/(credentials|doe-credentials|persist-provider-credential)\.ts$
 ^apps/server/src/services/core/(protected-paths|untrusted-text)/
-^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings|session-birth-write|bind-session-write|recovery-birth-source|fresh-dm-birth|attach-turn-rules)\.ts$
-^apps/server/src/startup/runtimes/turn-(rules-wiring|tool-list)\.ts$
+^apps/server/src/services/core/runtime-seam/(session-location-store|person-draft-settings|session-birth-write|bind-session-write|recovery-birth-source|fresh-dm-birth|attach-turn-rules|space-turn-port|computer-space-turns|decorate-runtime)\.ts$
+^apps/server/src/startup/runtimes/(turn-(rules-wiring|tool-list)|space-turn-wiring)\.ts$
 ^apps/server/src/services/runtimes/claude-code/messaging/launch/(required-launch|launch-base-options)\.ts$
 ^apps/server/src/services/runtimes/(claude-code/(turn-bounds|connector-turn-context|tool-turn/live-tool-turn)|codex/tool-turn/prepared-turn-settings)\.ts$
 ^apps/server/src/services/runtimes/(codex/tool-turn/tool-turn-context|(doe|opencode)/tool-turn/context|doe/execute-turn)\.ts$
@@ -60,7 +60,7 @@ let gatePathEntries = #"""
 ^apps/server/src/startup/agent-tool-reach/
 ^apps/server/src/services/session/turn-context/index\.ts$
 ^apps/server/src/services/runs/(recovery/continue-after-restart|effects/start-payload)\.ts$
-^packages/shared/src/turn-port\.ts$
+^packages/shared/src/(turn-port|account-projects)\.ts$
 ^packages/shared/src/turn-(origin|origin-marks|command-intent)\.ts$
 ^packages/shared/src/(turn-rules|session-folders|send-policy-schemas|mark-source)\.ts$
 ^packages/shared/src/(tools-port|computer-records|computer-kit|mcp-limits|secret-text)\.ts$

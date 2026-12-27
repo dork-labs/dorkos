@@ -49,6 +49,8 @@ import {
   clearTestHomes,
   registerTestHomes,
 } from '../../core/agent-identity/__tests__/agent-home-fixture.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 describe('the claude-code adapter the factory builds', () => {
   let scratch: string;

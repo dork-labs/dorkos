@@ -170,6 +170,8 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'relay.unconfirm_connection_settings',
   'relay.remove_connection',
   'relay.remove_dead_letters',
+  'relay.remove_mailbox',
+  'relay.test_binding',
   'diff.revert',
   'relay.add_mailbox',
   'config.set_default_agent',
@@ -203,6 +205,7 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'rooms.update_canvas_diff',
   'rooms.halt',
   'rooms.halt_agent',
+  'rooms.merge_work',
   'notifications.mark_read',
   'notifications.mark_all_read',
   'push.save_subscription',
@@ -225,6 +228,12 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'cloud.keep_community',
   'cloud.restore_community',
   'cloud.cancel_move',
+  'marketplace.create_dev_link_preview',
+  'marketplace.create_update_check',
+  'cloud.unlink_account',
+  'tunnel.open_tunnel',
+  'harness.create_sync',
+  'harness.move_skill',
 ]);
 
 /** What the home does with one call from an agent computer. */

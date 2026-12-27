@@ -14,6 +14,8 @@ import {
   resolveChatPlace,
   type ResolveChatPlaceDeps,
 } from '../resolve-chat-place.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 const SESSION = 'chat-place-session';
 const AGENT = '/agents/beta';

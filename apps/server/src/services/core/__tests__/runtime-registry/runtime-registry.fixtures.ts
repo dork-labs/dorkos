@@ -5,6 +5,8 @@
 import type { AgentRuntime, RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import { sessionMetadata, eq, type Db } from '@dorkos/db';
 import type { TurnOrigin } from '../../../session/index.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 /** A minimal runtime of `type` that declares one `default` mode unless `overrides` say otherwise. */
 export function createMockRuntime(

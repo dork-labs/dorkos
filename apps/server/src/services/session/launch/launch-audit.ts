@@ -62,6 +62,11 @@ export function setLaunchAuditWriter(next: ((row: LaunchAuditRow) => void) | und
   writer = next;
 }
 
+/** Whether a launch row has a writer. */
+export function launchAuditWriterReady(): boolean {
+  return writer !== undefined;
+}
+
 /** One launch row as its home reads it: closed lists and ids only. */
 type LaunchChange = Pick<
   ComputerRecordOf<'launch_change'>,
@@ -81,6 +86,11 @@ let reporter: LaunchChangeReporter | undefined;
  */
 export function setLaunchChangeReporter(next: LaunchChangeReporter | undefined): void {
   reporter = next;
+}
+
+/** Whether a launch row has a way to this computer’s home. */
+export function launchChangeReporterReady(): boolean {
+  return reporter !== undefined;
 }
 
 /**

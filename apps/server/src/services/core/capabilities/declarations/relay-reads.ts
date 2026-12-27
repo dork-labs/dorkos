@@ -34,6 +34,11 @@ export const RELAY_READS: Readonly<Record<string, DorkosToolRead>> = {
   'relay.list_exchanges': 'outside',
   'relay.list_mailboxes': 'local',
   'relay.add_mailbox': 'local',
+  'relay.remove_mailbox': 'local',
+  // A mailbox read carries what each waiting message says; a chat route's test is ids and
+  // DorkOS's own words.
+  'relay.read_mailbox': 'outside',
+  'relay.test_binding': 'local',
   'relay.list_dead_letters': 'outside',
   'relay.group_dead_letters': 'outside',
   'relay.get_bus_metrics': 'local',

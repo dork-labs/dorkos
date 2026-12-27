@@ -23,4 +23,7 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // An agent's send policy: ids and choices its owner made (DOR-5314).
   'agent.get_send_policy': 'local',
   'agent.set_send_policy': 'local',
+  // A person's views of what agents are told (DOR-4978): DorkOS's own blocks, as `instructions.read`.
+  'instructions.view_template': 'local',
+  'instructions.view_agent': 'local',
 };

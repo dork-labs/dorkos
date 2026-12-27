@@ -88,7 +88,7 @@ interface Refusal {
    * The refusal's own fields sent beside the sentence as extension members, when
    * a client needs them to recover (a stale save's file as it is now). Only the
    * names listed here, and only string values or one flat object of strings, are
-   * sent. Three entries use it, `FILE_CHANGED_SINCE_OPENED` (`files.save`),
+   * sent. Four entries use it, `TUNNEL_RUNNING` (where the link already is), `FILE_CHANGED_SINCE_OPENED` (`files.save`),
    * `CHAT_ALREADY_BOUND` (the chat route writes) and `LINEAR_QUERY_REFUSED` (the rule a
    * checked Linear query broke, DOR-5645); {@link codesThatCarry} pins that.
    */
@@ -364,6 +364,7 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // Undo's `conflicts` too (`PERMISSIONS_UNKNOWN_AGENT` among them).
   ...PERMISSION_TOOL_REFUSALS,
   HEARTBEAT_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
+  INSTRUCTIONS_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
   HEARTBEATS_UNAVAILABLE: {
     code: 'temporarily_unavailable',
     detail: 'Heartbeats are not running on this server yet.',

@@ -1,8 +1,10 @@
 /**
  * The `decision-authority` bar's subjects (`http.decisionSubject`): for every kind of caller, a
  * capability declaring one answers on its REST path and on `/invoke` with the status, code and
- * sentence of that subject's hand route, asked side by side, and lets the same callers past. A
- * capability that names none keeps the permission writes' bars and their one sentence.
+ * sentence of that subject's own route, a hand route or the capability that replaced it
+ * (`settings-door-bars.test.ts` pins those answers; `retired-marketplace-bars.ts` keeps the
+ * marketplace's), asked side by side, and lets the same callers past. A capability that names
+ * none keeps the permission writes' bars and their one sentence.
  */
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -14,9 +16,6 @@ import {
 
 import { assertNarrowDeclarations } from '../../services/core/capabilities/declarations/narrow-declarations.js';
 import { personBarPassed } from '../../services/core/capabilities/context/owner-authority.js';
-import { createAgentInstructionsRoutes } from '../agent-instructions.js';
-import { createHarnessRoutes } from '../harness.js';
-import { createMarketplaceRoutes } from '../marketplace.js';
 import {
   barParityHarness,
   barredCapability,
@@ -24,40 +23,24 @@ import {
   expectParity,
   type HandRoute,
 } from './bar-parity-harness.js';
+import { retiredMarketplaceBars } from './retired-marketplace-bars.js';
 import { retiredRuntimeBars } from './retired-runtime-bars.js';
+import { instructionsViewRoutes } from './settings-door-routes.js';
 
-const harnessRoutes = () => createHarnessRoutes({ dorkHome: '/nowhere' });
-const marketplace = () =>
-  createMarketplaceRoutes({ dorkHome: '/nowhere', heldBackCards: {} } as never);
-const AT_MARKETPLACE = { at: '/api/marketplace', routes: marketplace } as const;
-// The routes are capabilities now, so their own checks are written out for this test.
+// These routes are capabilities now, so their own checks are written out for this test.
+const AT_MARKETPLACE = { at: '/api/marketplace', routes: retiredMarketplaceBars } as const;
 const AT_RUNTIMES = { at: '/api/runtimes', routes: retiredRuntimeBars } as const;
-const AT_HARNESS = { at: '/api/harness', routes: harnessRoutes } as const;
 
-/** Each subject's hand route, and what it answers an agent and an API key with login on. */
+/** Each subject's own route, and what it answers an agent and an API key with login on. */
 const SUBJECTS: Record<DecisionSubject, HandRoute & { agent: string; key: string }> = {
   'agent instructions': {
     method: 'GET',
-    at: '/api',
+    at: '',
     // A runtime it does not know, so a person is refused by the query, past the bar.
-    url: '/agent-instructions?runtime=made-up',
-    routes: () => createAgentInstructionsRoutes({} as never),
+    url: '/api/agent-instructions?runtime=made-up',
+    routes: instructionsViewRoutes,
     agent: 'person_only',
     key: 'person_only',
-  },
-  'syncing agent files': {
-    method: 'POST',
-    url: '/syncs',
-    ...AT_HARNESS,
-    agent: 'person_only',
-    key: 'past the bar',
-  },
-  'moving a skill': {
-    method: 'POST',
-    url: '/adopt',
-    ...AT_HARNESS,
-    agent: 'person_only',
-    key: 'past the bar',
   },
   'unlinking a dev link': {
     method: 'DELETE',
@@ -115,7 +98,7 @@ const codeOf = (answer: unknown): unknown =>
 
 describe.each(rows)('$subject', ({ hand, id }) => {
   it.each(Object.entries(CALLERS))(
-    '%s: the hand route’s own answer, on both doors',
+    '%s: its route’s own answer, on both doors',
     async (_kind, who) => {
       ran.mockClear();
       const answer = await harness.ask(who, id, hand);
@@ -158,7 +141,7 @@ describe('compose', () => {
     expect(
       compose({ callerBar: 'decision-authority', decisionSubject: 'the lights' as never })
     ).toThrow(/subject is from the closed list/);
-    expect(compose({ decisionSubject: 'moving a skill' })).toThrow(
+    expect(compose({ decisionSubject: 'keeping changed files' })).toThrow(
       /names a decision subject but not the decision-authority bar/
     );
   });

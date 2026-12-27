@@ -15,7 +15,9 @@ import { PermissionStateSwitch } from '@/layers/shared/ui';
 import { BLOCK_OR_ASK, READS_DONT_ASK, STATE_LABEL } from '../lib/permission-copy';
 import {
   layOutActions,
+  neverAsks,
   rankActions,
+  shownState,
   type ListedArea,
   type OwnSettings,
 } from '../lib/permission-list-view';
@@ -54,15 +56,16 @@ function ActionWhy({
   preset: PermissionPreset | null;
   agentName?: string;
 }) {
-  const state = STATE_LABEL[action.resolved.state];
+  const shown = shownState(action);
+  const state = STATE_LABEL[shown];
   return (
     <PermissionWhy
       question={`Why is ${action.title} set to ${state}${agentName ? ` for ${agentName}` : ''}?`}
-      sentence={stateWhy({
-        ...action.resolved,
-        preset,
-        fromExtension: action.source !== undefined,
-      })}
+      sentence={
+        shown === action.resolved.state
+          ? stateWhy({ ...action.resolved, preset, fromExtension: action.source !== undefined })
+          : `${state}. ${READS_DONT_ASK}`
+      }
       {...(action.lastChange ? { lastChange: action.lastChange } : {})}
     />
   );
@@ -97,13 +100,7 @@ function ActionRow({
     !here && action.resolved.destructiveAsk ? 'Always asks unless you set it here' : null,
     scope.kind === 'default' && affected !== undefined ? describeAffectedAgents(affected) : null,
   ].filter((fact) => fact !== null);
-  // Said once for the whole area where it is true of the whole area.
-  const notes = [
-    action.alwaysAsks && !area.floor ? BLOCK_OR_ASK : null,
-    action.tier === 'observe' && action.resolved.state === 'ask' && area.resolved.state !== 'ask'
-      ? READS_DONT_ASK
-      : null,
-  ].filter((note) => note !== null);
+  const state = shownState(action);
 
   return (
     <li
@@ -135,18 +132,20 @@ function ActionRow({
             </RowLink>
           ) : null}
         </div>
-        {notes.length > 0 ? (
-          <p className="text-muted-foreground text-xs">{notes.join(' ')}</p>
+        {/* Said once for the whole area where it is true of the whole area. */}
+        {action.alwaysAsks && !area.floor ? (
+          <p className="text-muted-foreground text-xs">{BLOCK_OR_ASK}</p>
         ) : null}
       </div>
       <PermissionStateSwitch
         className="@sm:shrink-0"
-        value={action.resolved.state}
+        value={state}
         floor={area.floor || action.alwaysAsks === true}
-        disabled={write.isPending}
+        neverAsks={neverAsks(action) && !area.floor}
         aria-label={action.title}
+        busy={write.isPending}
         onChange={(next) => {
-          if (next !== action.resolved.state) save(next);
+          if (next !== state) save(next);
         }}
       />
     </li>

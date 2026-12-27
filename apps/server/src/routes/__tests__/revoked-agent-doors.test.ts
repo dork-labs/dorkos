@@ -22,6 +22,7 @@ import { initConfigManager } from '../../services/core/config-manager.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
+import { pendingApprovalsDomain } from '../../services/core/approvals/doors/approval-pending-capability.js';
 import { notificationReadDomain } from '../../services/notifications/reads/notification-read-capabilities.js';
 import { pushDoorDomain } from '../../services/notifications/doors/push-door-capabilities.js';
 import { clientErrorDomain } from '../../services/telemetry/reporters/client-error-capability.js';
@@ -72,7 +73,13 @@ const server = listeningServer(
       }),
       capabilityGroup(chatWindowDomain),
       capabilityGroup(terminalCloseDomain, { terminalCloseDeps: { destroy: ran } }),
-      // Two reads the hand routes answered whoever asked (DOR-4978): they still do.
+      // Three reads the hand routes answered whoever asked (DOR-4978): they still do.
+      capabilityGroup(pendingApprovalsDomain, {
+        pendingApprovalDeps: {
+          approvals: { pendingFolders: () => [], listPending: () => [] },
+          resolveProjects: async () => undefined,
+        },
+      }),
       capabilityGroup(harnessStatusDomain, {
         harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
       }),
@@ -153,6 +160,7 @@ describe('a revoked agent on the moved doors', () => {
 
   it.each([
     ['/api/harness/status?projectPath=/nowhere', 404],
+    ['/api/approvals/pending', 200],
     ['/api/extensions/trusted-sources', 200],
   ] as const)('reads %s as the hand route let it', async (path, status) => {
     const res = await request(server).get(path);

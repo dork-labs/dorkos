@@ -143,7 +143,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/config.ts':
         'writeDefaultAgent, behind `config.set_default_agent` on PUT /agents/defaultAgent (DOR-4978) — a name, not a posture, and the operator-only paths on this router go through the guarded step instead (logConfigWrite: "the default-agent route")',
       'routes/tunnel.ts':
-        'start/stop — `tunnel.*` IS operator-only, so start runs the cookie bar then the agent bar before reaching here; stop (`tunnel.close_tunnel` on the mount) runs neither on purpose, because stopping only narrows exposure (DOR-1738). Also the host `remote-access.select_mode` runs for `off`: it writes `tunnel.enabled: false` only after the front-door bar the mount runs first; it only ever narrows (logConfigWrite: "turning remote access off")',
+        'start/stop — `tunnel.*` IS operator-only, so start (`tunnel.open_tunnel` on the mount, DOR-4978) runs the front-door bar, the cookie bar then the agent bar first, and "Confirm it\'s you", before reaching here; stop (`tunnel.close_tunnel` on the mount) runs neither on purpose, because stopping only narrows exposure (DOR-1738). Also the host `remote-access.select_mode` runs for `off`: it writes `tunnel.enabled: false` only after the front-door bar the mount runs first; it only ever narrows (logConfigWrite: "turning remote access off")',
       'services/core/lan-access/index.ts':
         '`writeLanAccessSetting`, the one writer of `server.lanAccess` (DOR-2930), operator-only. Two callers: `POST /api/lan-access`, which runs the cookie bar, the trusted-caller bar, the environment bar and `canExpose` before writing `true` and no bar for `false` (it only narrows, as `DELETE /api/tunnel`); and the controller, which only ever writes `false` when login is off. logConfigWrite: "Network access"',
       'routes/runtime-settings-reader.ts':
@@ -368,8 +368,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'points this install at a package feed it will fetch and run code from',
     call: 'sourceManager.add(',
     allowed: {
-      'routes/marketplace/sources.ts':
-        'the cockpit + CLI REST route — refuses any caller the agent bar (resolveDecisionAuthority) turns away, with no approval that could unlock it (DOR-502). Deliberately NOT the cookie bar: `dorkos marketplace add` is a terminal verb whose only credential is an API key, so demanding a cookie is a lockout (source-write-policy.ts)',
+      'services/marketplace/doors/marketplace-source-write-capabilities.ts':
+        '`marketplace.add_source` on `POST /api/marketplace/sources` (DOR-4978) — behind the `package-source` caller bar the mount runs first, with no approval that could unlock it (DOR-502), then "Confirm it\'s you"; `registry.invoke` refuses it with no pass from that bar',
       'services/marketplace-mcp/personal-marketplace.ts':
         'the boot-time bootstrap of the local personal marketplace; no request reaches it and the source it registers is always a file:// URL under this dork home',
     },
@@ -378,8 +378,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'drops a package feed, silently taking away every package it served',
     call: 'sourceManager.remove(',
     allowed: {
-      'routes/marketplace/sources.ts':
-        'the cockpit + CLI REST route — refuses any caller the agent bar (resolveDecisionAuthority) turns away (DOR-502); see the add entry above for why the cookie bar is not copied here',
+      'services/marketplace/doors/marketplace-source-write-capabilities.ts':
+        '`marketplace.remove_source` on `DELETE /api/marketplace/sources` (DOR-4978) — behind the same `package-source` caller bar as the add above; it runs at once',
     },
   },
   {
@@ -663,9 +663,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/marketplace/updates.ts':
         'a person applying the updates they were shown in their own cockpit, which asks no second time',
       'routes/marketplace/dev-links.ts':
-        'a person unlinking a dev link (the same bar as deciding an approval card), and recording that a link the gate let through was made by the person rather than on an agent card',
-      'routes/marketplace/held-back.ts':
-        'a person deciding a held-back package in their own terminal or app, the same bar as deciding an approval card (`routes/approvals.ts`)',
+        'recording that a link the gate let through was made by the person rather than on an agent card',
       'routes/agents.ts':
         'a person creating an agent from a template or a marketplace package in their own app (DOR-2325). It does not skip a gate: a person is SHOWN what a template brings (409 `needs_review`) and creates it with the hash they saw, and a package is held to the preview they saw. Everyone else gets an approval card for a template and is refused a package',
       'routes/workspaces.ts':
@@ -677,12 +675,10 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
         'a person clicking a Shape in their own cockpit — applying one writes files, rewrites config and creates and deletes scheduled work, so an agent is asked first (DOR-625)',
       'lib/http/person-bar.ts':
         "the one person bar every WRITE on the extensions router runs, the hand routes and the capability mount (`http.callerBar: 'person'`, DOR-4978) alike — approving an extension to run its code inside DorkOS (DOR-516) and, since DOR-1507, turning one on or off. Gated: both bars from `PATCH /api/config` for an operator-only setting, in the same order — the cookie bar under login, then this one — because every leaf those four routes write (`extensions.approvedToRun`, `extensions.enabled`, `extensions.disabled`) IS operator-only, plus a trusted-`Origin` bar the config route does not need because these routes are reachable by a plain cross-site POST. It is ONE module rather than a copy per route file precisely so a fifth write route cannot arrive with two of the three bars",
-      'routes/tunnel.ts':
-        'a person turning Remote Access on in their own cockpit, which publishes this machine and writes `tunnel.enabled` (DOR-1738). Gated: both bars from `PATCH /api/config` for an operator-only setting, in the same order — the cookie bar under login, then this one — because `tunnel.*` IS operator-only in config-write-policy and this route writes the flag straight through `configManager`, around the door that enforces that. `DELETE /api/tunnel` deliberately runs neither bar and reaches no effect on this list: stopping only ever narrows exposure, and gating it stranded a running tunnel once already (DOR-574)',
       'lib/http/front-door-bar.ts':
-        "a person starting DorkOS remote access setup, choosing a remote access mode or withdrawing it on this computer (DOR-2086), the one bar the capability mount runs for them (`http.callerBar: 'front-door'`, DOR-4978). Gated: the cookie bar under login, then this one, then the at-this-computer-or-encrypted check, then `refuseFrontDoorChange`; `canExpose` for anything managed stays in the setup capabilities. Withdrawal runs these bars but never `canExpose`, so it works with login or Cloud down; `remote-access.close` runs no bar on purpose: it only narrows",
+        "a person starting DorkOS remote access setup, choosing a remote access mode or withdrawing it on this computer (DOR-2086), or turning their own tunnel on, which publishes this machine and writes the operator-only `tunnel.enabled` (DOR-1738), the one bar the capability mount runs for them (`http.callerBar: 'front-door'`, DOR-4978). Gated: the cookie bar under login, then this one, then the at-this-computer-or-encrypted check, then `refuseFrontDoorChange`; `canExpose` for anything managed stays in the setup capabilities. Withdrawal runs these bars but never `canExpose`, so it works with login or Cloud down; `remote-access.close` runs no bar on purpose: it only narrows",
       'routes/lan-access.ts':
-        'a person turning on "Let devices on my network in", which opens this computer to its network and writes `server.lanAccess` (DOR-2930). Gated like `routes/tunnel.ts`: the cookie bar under login, then this one, because `server.lanAccess` IS operator-only and this route writes it around the door that enforces that, then the environment bar and `canExpose`. Turning it off runs no bar: it only narrows',
+        'a person turning on "Let devices on my network in", which opens this computer to its network and writes `server.lanAccess` (DOR-2930). Gated like turning on the own tunnel (`lib/http/front-door-bar.ts`): the cookie bar under login, then this one, because `server.lanAccess` IS operator-only and this route writes it around the door that enforces that, then the environment bar and `canExpose`. Turning it off runs no bar: it only narrows',
       'services/core/capabilities/trusted-caller.ts': 'the definition itself',
     },
   },

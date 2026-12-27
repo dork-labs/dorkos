@@ -4,7 +4,8 @@
  *
  * {@link settleProgramConnections} compares what is registered with the key
  * store and closes what no longer matches: a key that is gone, turned off or
- * expired, or one whose reach is narrower than when it connected. It runs
+ * expired, or one whose reach is narrower than when it connected. A key whose
+ * level was lowered loses the terminals it opened, and only those. It runs
  * after every change this process makes to a key, and on a timer
  * ({@link startProgramConnectionSweep}) for a key that expires, changes in
  * another process, or changes between a request's check and its registration.
@@ -14,7 +15,11 @@
  * @module services/core/auth/programs/live-program-connections
  */
 import type { Db } from '@dorkos/db';
+import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import { isNoLooserThan } from '@dorkos/shared/permission-semantics';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { logger } from '../../../../lib/logger.js';
+import { LOWEST_LEVEL } from '../../../../lib/program-reach/program-reach.js';
 import {
   LiveHolds,
   type LiveCloseReason,
@@ -23,7 +28,7 @@ import {
 } from '../sessions/live-holds.js';
 import { LIVE_CONNECTION_SWEEP_MS, registerLiveConnection } from '../sessions/live-connections.js';
 import type { RequestUser } from '../session-gate.js';
-import { liveProgramReaches } from './program-store.js';
+import { liveProgramSettings } from './program-store.js';
 
 /**
  * Most live things one key may hold open; the oldest stream closes past it.
@@ -35,6 +40,8 @@ const MAX_LIVE_PER_PROGRAM = 512;
 interface ProgramHold extends LiveHold {
   /** Whether the key reached all chats when it connected. */
   readonly reachedAll: boolean;
+  /** The key's level when it connected. */
+  readonly levelThen: TurnPermissionLevel;
 }
 
 const holds = new LiveHolds<ProgramHold>(MAX_LIVE_PER_PROGRAM);
@@ -58,7 +65,9 @@ export function registerWithCredential(
   }
   if (user?.credential === 'api-key' && user.credentialId) {
     const reachedAll = user.reachedAll === true;
-    return holds.register(user.credentialId, { userId: user.userId, kind, close, reachedAll });
+    const levelThen = user.levelThen ?? PROGRAM_LEVELS['Full autonomy'];
+    const hold = { userId: user.userId, kind, close, reachedAll, levelThen };
+    return holds.register(user.credentialId, hold);
   }
   return () => {};
 }
@@ -73,6 +82,21 @@ export function registerWithCredential(
  */
 export function closeForProgram(keyId: string, reason: LiveCloseReason): number {
   return holds.closeAll(keyId, reason);
+}
+
+/**
+ * Close the terminals one program opened at a higher level than it has now.
+ * Its other connections stay open: each call on them is checked by level.
+ *
+ * @param keyId - The key's record id.
+ * @param level - Its level now, or null for the lowest.
+ * @returns How many were closed.
+ */
+export function closeTerminalsAbove(keyId: string, level: TurnPermissionLevel | null): number {
+  const now = level ?? LOWEST_LEVEL;
+  const above = (hold: ProgramHold) =>
+    hold.kind === 'terminal' && !isNoLooserThan(now, hold.levelThen);
+  return holds.closeWhere(keyId, above, 'changed');
 }
 
 /** Close everything every program holds open: all keys ended at once. */
@@ -90,9 +114,9 @@ export function closeForEveryProgram(): void {
 export function settleProgramConnections(db: Db): number {
   const ids = holds.ids();
   if (ids.length === 0) return 0;
-  let reaches: ReadonlyMap<string, 'own' | 'all'>;
+  let settings: ReturnType<typeof liveProgramSettings>;
   try {
-    reaches = liveProgramReaches(db, ids);
+    settings = liveProgramSettings(db, ids);
   } catch (error) {
     logger.warn('[Auth] Could not check which programs are still live', {
       error: error instanceof Error ? error.message : String(error),
@@ -101,12 +125,12 @@ export function settleProgramConnections(db: Db): number {
   }
   let settled = 0;
   for (const id of ids) {
-    const reach = reaches.get(id);
-    if (reach === undefined) {
+    const now = settings.get(id);
+    if (now === undefined) {
       closeForProgram(id, 'ended');
-    } else if (reach === 'own' && holds.some(id, (hold) => hold.reachedAll)) {
+    } else if (now.reach === 'own' && holds.some(id, (hold) => hold.reachedAll)) {
       closeForProgram(id, 'changed');
-    } else {
+    } else if (closeTerminalsAbove(id, now.level) === 0) {
       continue;
     }
     settled += 1;

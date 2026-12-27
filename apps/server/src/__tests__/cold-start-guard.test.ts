@@ -18,6 +18,10 @@ const ALLOWED_FILES: Record<string, string> = {
   '__tests__/harness-boot-claude-code-facts.test.ts': 'in-process server boot',
   '__tests__/harness-boot-room-wiring.test.ts': 'in-process server boot',
   '__tests__/harness-boot-turn-start-hooks.test.ts': 'fresh module graph and server boot',
+  // Each boot, run for real from a fresh module graph.
+  '__tests__/boots-run-a-turn.test.ts': 'harness and computer entry boots',
+  // A fresh module graph per test, and the computer entry started from it.
+  '__tests__/computer-entry-space-ports.test.ts': 'fresh module graph and computer entry',
   // A fresh module graph per test, and the test runtime loaded cold.
   'services/rooms/__tests__/room-handoff.test.ts': 'fresh module graph and test runtime',
 };

@@ -1,4 +1,4 @@
-import { randomUUID } from 'crypto';
+import { randomBytes, randomUUID } from 'crypto';
 import { childEnvironment } from '@dorkos/shared/child-environment';
 import {
   TELEMETRY_DISABLE_ENV_VARS,
@@ -116,6 +116,8 @@ export interface TerminalSink {
 /** Live state for one terminal-session id. */
 interface TerminalInstance {
   id: string;
+  /** Names the terminal in log lines. */
+  label: string;
   cwd: string;
   pty: PtyLike;
   sink: TerminalSink | null;
@@ -227,6 +229,7 @@ export class TerminalManager {
 
     const instance: TerminalInstance = {
       id,
+      label: randomBytes(4).toString('hex'),
       cwd: resolvedCwd,
       pty: child,
       sink: null,
@@ -244,13 +247,26 @@ export class TerminalManager {
 
     // Start the idle timer immediately; attaching a socket clears it.
     this.armIdleTimer(instance);
-    logger.info('[terminal] spawned PTY', { id, cwd: resolvedCwd, pid: child.pid });
+    logger.info('[terminal] spawned PTY', {
+      terminal: instance.label,
+      cwd: resolvedCwd,
+      pid: child.pid,
+    });
     return id;
   }
 
   /** Whether a terminal with this id exists (used to gate socket upgrades). */
   has(id: string): boolean {
     return this.terminals.has(id);
+  }
+
+  /**
+   * The short name a log line gives a terminal.
+   *
+   * @param id - Terminal id.
+   */
+  labelOf(id: string): string | undefined {
+    return this.terminals.get(id)?.label;
   }
 
   /**
@@ -336,15 +352,15 @@ export class TerminalManager {
     try {
       inst.pty.kill();
     } catch (err) {
-      logger.warn('[terminal] error killing PTY', { id, err });
+      logger.warn('[terminal] error killing PTY', { terminal: inst.label, err });
     }
     inst.sink?.close();
     try {
       inst.onDestroyed?.();
     } catch (err) {
-      logger.warn('[terminal] teardown hook failed', { id, err });
+      logger.warn('[terminal] teardown hook failed', { terminal: inst.label, err });
     }
-    logger.info('[terminal] destroyed PTY', { id });
+    logger.info('[terminal] destroyed PTY', { terminal: inst.label });
   }
 
   /** Kill every PTY — called on server shutdown. */
@@ -376,7 +392,7 @@ export class TerminalManager {
   private armIdleTimer(inst: TerminalInstance): void {
     this.clearIdleTimer(inst);
     inst.idleTimer = setTimeout(() => {
-      logger.info('[terminal] idle teardown', { id: inst.id });
+      logger.info('[terminal] idle teardown', { terminal: inst.label });
       this.destroy(inst.id);
     }, this.idleTimeoutMs);
     // Do not keep the process alive solely for an idle terminal timer.

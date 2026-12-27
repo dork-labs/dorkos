@@ -22,6 +22,8 @@ import {
   resetHeldChatMarks,
 } from '../held-chat-mark.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../../rooms/reseat/required-launch-store.js';
 
 let counter = 0;
 const fresh = () => `held-chat-${(counter += 1)}`;

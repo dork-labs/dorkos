@@ -1,14 +1,22 @@
 /**
  * The typed refusals a dev link answers with (DOR-2696). Each carries a code
  * from `DevLinkErrorCode`, the HTTP status the routes answer with, and one
- * plain sentence that says what did not happen and what to do instead.
+ * plain sentence that says what did not happen and what to do instead. The
+ * path limit every door checks first lives here too.
  *
  * @module services/marketplace/dev-links/errors
  */
 import { problemBody } from '@dorkos/http-kit';
-import { isContained } from '../../../lib/boundary.js';
 import type { DevLinkErrorCode } from '@dorkos/shared/marketplace-schemas';
 import type { Problem, ProblemCode } from '@dorkos/shared/problem';
+
+/**
+ * The longest folder path a dev link takes. Well under what an approval card
+ * stores, so the card's description (which carries the path in full) always
+ * fits, and shared by the MCP tool and the HTTP doors so none answers a long path
+ * with a 500.
+ */
+export const DEV_LINK_PATH_MAX = 1024;
 
 /**
  * The fixed sentence each dev-link refusal answers with. The error's own message
@@ -31,6 +39,12 @@ const DETAIL_BY_CODE: Record<DevLinkErrorCode, string> = {
   dev_link_card_too_long: "This folder runs too much to show on one card, so it can't be linked.",
   package_is_dev_linked: 'This package runs from a dev link. Unlink it first.',
 };
+
+/**
+ * Every sentence a dev-link refusal may answer with, so the capability mount's
+ * refusal table sends exactly these and no other (`doors/marketplace-refusals.ts`).
+ */
+export const DEV_LINK_SENTENCES: readonly string[] = Object.freeze(Object.values(DETAIL_BY_CODE));
 
 /**
  * The problem code each dev-link status answers with. A folder that changed
@@ -100,31 +114,5 @@ export function packageIsDevLinked(name: string): DevLinkError {
     409,
     `${name} runs from a dev link. Unlink it first.`,
     { name }
-  );
-}
-
-/**
- * The refusal for a path that is a link: it names the real folder only when
- * the caller may use it, so a link pointing outside the boundary never reveals
- * where it leads (DOR-4979).
- *
- * @param real - The folder the link resolves to.
- * @param boundary - The directory boundary a linked folder must sit inside.
- */
-export function notItsRealPath(real: string, boundary: string): DevLinkError {
-  if (!isContained(real, boundary)) {
-    return new DevLinkError(
-      'dev_link_path_not_real',
-      400,
-      'That path is a link to a folder outside the folders DorkOS may use.'
-    );
-  }
-  return new DevLinkError(
-    'dev_link_path_not_real',
-    400,
-    `That path is a link. Use ${real} instead.`,
-    {
-      realPath: real,
-    }
   );
 }

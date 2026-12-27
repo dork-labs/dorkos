@@ -48,6 +48,8 @@ import { TaskSchedulerService } from '../task-scheduler-service.js';
 import { portTaskTurns } from '../execution/task-turns.js';
 import { isTerminalRunStatus } from '../lifecycle/run-statuses.js';
 import { taskInput, type Dispatchable } from './task-scheduler/task-scheduler.fixtures.js';
+// Hands the computer a room seat's required launch, as each boot does.
+import '../../rooms/reseat/required-launch-store.js';
 
 registerClaudeCodeFacts();
 
