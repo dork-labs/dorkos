@@ -63,7 +63,7 @@ A settings file you wrote by hand starts normally unless it includes retired set
     },
     DORKOS_UPDATE_CHECK_DISABLED: {
       description:
-        'Set to `1` or `true` to stop DorkOS asking npm for a newer version, both when the `dorkos` command starts and in the running server, and to stop the desktop app asking GitHub when it opens and every 4 hours. `DO_NOT_TRACK` and `DORKOS_TELEMETRY_DISABLED` stop the checks too.',
+        'Set to `1` or `true` to stop DorkOS looking for a newer version on its own: when the `dorkos` command starts, in the running server, and in the desktop app. `DO_NOT_TRACK` and `DORKOS_TELEMETRY_DISABLED` stop the checks too.',
       type: 'boolean',
       default: 'unset',
     },

@@ -71,6 +71,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // its tasks) ride here with no words of their own (DOR-4978).
     covers: [
       'chat.',
+      // Sending to an agent directly (DOR-5319): `runs.*` below reads and stops its run.
+      'agent.send',
       'session_start',
       'runtime-control.',
       'session.compact',
@@ -268,8 +270,15 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'create_agent',
       'get_agent',
       // Also a person's move of an old persona into SOUL.md (`agent.migrate_persona`,
-      // person-only, DOR-4978), and the agent a folder belongs to (`agent.current`).
-      'agent.',
+      // person-only, DOR-4978), the agent a folder belongs to (`agent.current`), and who may
+      // send to an agent. Each id by name: `agent.send` itself is a Chats act.
+      'agent.pause',
+      'agent.resume',
+      'agent.list_paused',
+      'agent.current',
+      'agent.migrate_persona',
+      'agent.get_send_policy',
+      'agent.set_send_policy',
       'operator.update_agent',
       'operator.sidebar_',
       // The agent templates a person added ride here with no words of their own (DOR-4978).
@@ -340,7 +349,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'git.',
       // Where network access and remote access stand, and the Inbox an agent reads as empty
       // (DOR-4978). Marking it read and the push devices refuse every agent. Closing managed
-      // access and turning off the own tunnel only narrow, so any caller may (DOR-574).
+      // access and turning off the own tunnel follow a key's level; people and agents may (DOR-574).
       'lan-access.',
       'remote-access.',
       'tunnel.',

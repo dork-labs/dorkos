@@ -21,6 +21,7 @@ import { describeExecutionDefaults } from '../services/session/resolution/resolv
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { localDialHost } from '@dorkos/shared/local-dial-host';
 import { effectiveTelemetryHere } from '../lib/distribution/channel-default.js';
+import { currentDistribution } from '../lib/distribution/index.js';
 import { env } from '../env.js';
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import {
@@ -116,6 +117,7 @@ router.get('/', async (c) => {
   return c.json({
     version: SERVER_VERSION,
     latestVersion,
+    installKind: currentDistribution().kind,
     isDevMode: IS_DEV_BUILD,
     // The one field in this DTO that describes the CALLER, not the server, and
     // the reason it is here: the connect endpoints under `/api/runtimes` are

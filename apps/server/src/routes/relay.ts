@@ -24,7 +24,6 @@ import {
   isFromNetwork,
   NETWORK_ACTION_REFUSAL,
 } from '../services/core/auth/sessions/network-level.js';
-import { keyBelowFull } from '../lib/program-reach/key-level-gate.js';
 import { createAdapterRoutes } from './relay-adapters.js';
 import { logger } from '../lib/logger.js';
 import {
@@ -33,10 +32,10 @@ import {
   type RelayPublishDeps,
 } from './relay-delivery-receipts.js';
 import {
+  outsideAgentSendRefusal,
   outsideReplyRefusal,
   personSenderRefusal,
   relayMessageSender,
-  staysAnAgentTurn,
   type AgentSubjectLookup,
 } from './relay-message-sender.js';
 import {
@@ -152,8 +151,9 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
     if (personOnly) return problem(c, 'person_only', personOnly);
     const outsideReply = outsideReplyRefusal(facts, result.data.replyTo);
     if (outsideReply) return problem(c, 'person_only', outsideReply);
-    const belowFull = staysAnAgentTurn(result.data) ? undefined : await keyBelowFull(facts);
-    if (belowFull) return problem(c, 'forbidden', belowFull);
+    // A program's message to an agent goes through `agent.send`, not here (spec `send-to-an-agent` §12.2).
+    const agentSendRefused = outsideAgentSendRefusal(facts, result.data.subject);
+    if (agentSendRefused) return problem(c, 'forbidden', agentSendRefused);
     // DOR-5209: a new chat opens where the sessions route would open it, or is refused as there.
     const newChat = await relayNewChatPlace(facts, reach, sources);
     if ('refused' in newChat) return launchRefusalReply(c, newChat.refused);

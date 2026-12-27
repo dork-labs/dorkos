@@ -298,23 +298,19 @@ describe('a spin-off reports into the room seat that started it (DOR-3488)', () 
     expect(runner.maxLive()).toBe(1);
   });
 
-  it('a seat busy with another aside waits, and two reports run one after the other', async () => {
+  it('a report that comes during another report’s turn waits for that turn to end', async () => {
     const seatId = await seat();
-    const read: string[] = [];
     script = async (request) => {
-      const said = /--- BEGIN SPIN-OFF REPORT \w+ ---\n[^\n]*\n([\s\S]*)\n--- END/.exec(
-        request.prompt
-      )?.[1];
-      if (said) read.push(said.split('\n').at(-1)!);
+      if (request.prompt.includes('first'))
+        service.handoffs.reports.deliver(seatId, report('second'));
       await new Promise((resolve) => setTimeout(resolve, 10));
       return null;
     };
 
     service.handoffs.reports.deliver(seatId, report('first'));
-    service.handoffs.reports.deliver(seatId, report('second'));
     await settle();
 
-    expect(read).toEqual(['first', 'second']);
+    expect(reportTurns().map((turn) => turn.prompt.includes('second'))).toEqual([false, true]);
     expect(runner.maxLive()).toBe(1);
   });
 

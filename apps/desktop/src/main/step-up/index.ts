@@ -21,7 +21,13 @@
  */
 import { join } from 'node:path';
 
-import { BrowserWindow, ipcMain, type IpcMainInvokeEvent, type WebContents } from 'electron';
+import {
+  BrowserWindow,
+  ipcMain,
+  screen,
+  type IpcMainInvokeEvent,
+  type WebContents,
+} from 'electron';
 import { PAGE_STAMP_META } from '@dorkos/shared/step-up';
 import log from 'electron-log';
 
@@ -51,6 +57,9 @@ export interface StepUpWindowDeps {
   /** The window's person proof, or `null`. */
   personProof: () => string | null;
 }
+
+/** Room kept for the window's own title bar when it grows. */
+const TITLE_BAR_HEIGHT = 40;
 
 /** The open windows, by the contents of each, so a preload only reaches its own. */
 const open = new Map<number, StepUpConfirmation>();
@@ -111,12 +120,20 @@ function confirmInWindow(
       nodeIntegration: false,
       webSecurity: true,
       spellcheck: false,
+      enablePreferredSizeMode: true,
     },
   });
   const { webContents } = window;
   open.set(webContents.id, confirmation);
   webContents.on('will-navigate', (event) => event.preventDefault());
   webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  // The server's words can need more room than the window opens with; its buttons must stay in view.
+  webContents.on('preferred-size-changed', (_event, needed) => {
+    const [width = 420, height = 0] = window.getContentSize();
+    const room = screen.getDisplayMatching(window.getBounds()).workArea.height - TITLE_BAR_HEIGHT;
+    const fits = Math.min(needed.height, room);
+    if (fits > height) window.setContentSize(width, fits);
+  });
   window.once('ready-to-show', () => window.show());
   void window.loadFile(join(__dirname, STEP_UP_PAGE_FILE));
   return new Promise((resolve) => {
