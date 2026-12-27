@@ -59,6 +59,7 @@ import { describe, expect, it } from 'vitest';
 import { codeOnly } from '../../../../../../../scripts/lib/code-only.mjs';
 import { IDENTITY_PROTECTED_EFFECTS, type ProtectedEffect } from './bypass-identity.js';
 import { DOE_CREDENTIAL_EFFECTS } from './doe-credential-effects.js';
+import { TIER_GATE_EFFECTS } from './tier-gate-effects.js';
 
 /** `apps/server/src`, resolved from this file rather than from the cwd. */
 const SERVER_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
@@ -398,29 +399,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     allowed: {},
   },
   ...IDENTITY_PROTECTED_EFFECTS,
-  {
-    what: 'runs the tier gate for a caller that performs the effect itself, instead of via registry.invoke',
-    call: 'authorizeCapability(',
-    allowed: {
-      'routes/marketplace/context.ts':
-        'the legacy marketplace mutation routes, which own a response contract the cockpit and CLI depend on; their shared `authorize` helper',
-      'services/core/capabilities/tier-enforcement.ts': 'the definition itself',
-    },
-  },
-  {
-    what: 'decides a permission tier, and is therefore the whole gate',
-    call: 'enforceCapabilityTier(',
-    allowed: {
-      // When DOR-4868 removes this helper, the registry.ts entry must return and
-      // registry.ts must call enforceCapabilityTier directly again.
-      'services/core/capabilities/package-review/continuation.ts':
-        'the registry invoke gate, extracted for DOR-4868; ordinary requests call enforceCapabilityTier, and only a same-session/input one-shot grant with the exact content token can continue (DOR-467)',
-      'routes/shapes.ts':
-        'POST /api/shapes/:name/applications, which owns its own effect and has no capability twin — shapes is not a registry domain, and minting one purely so authorizeCapability had something to look up would add an agent-invocable path to the effect being closed (DOR-625)',
-      'services/core/capabilities/tier-enforcement.ts':
-        'the definition itself, plus authorizeCapability next to it',
-    },
-  },
+  ...TIER_GATE_EFFECTS,
   {
     what: 'records the YES that lets a destructive action through, which is the whole gate',
     call: 'approvals.grant(',

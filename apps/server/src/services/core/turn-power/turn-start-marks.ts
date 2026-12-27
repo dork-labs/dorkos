@@ -15,6 +15,7 @@ import type { AgentRuntime, MessageOpts, TurnPermissionLevel } from '@dorkos/sha
 import type { CarriedHoldRead } from '@dorkos/shared/computer-records';
 import { strictestOrigin, type ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
+import { carriesOnHeldTurn } from './turn-marks.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { isOwnersCleanTurn } from './held-chat-mark.js';
 import { noteWordsJoinedTurn, startSourcesOf } from './carried-sources.js';
@@ -368,7 +369,7 @@ export function noteChainOriginAtStart(
  * `mark-record.ts` names stranger starts.
  */
 function plainStart(opts: MessageOpts | undefined, staged: boolean | undefined): boolean {
-  if (opts?.continuationHold === true || opts?.roomTurn !== undefined || staged === true) {
+  if (carriesOnHeldTurn(opts) || opts?.roomTurn !== undefined || staged === true) {
     return false;
   }
   const starter = opts?.turnStarter;
@@ -413,12 +414,14 @@ function originAtStart(
   pending: ChainOrigin | undefined
 ): ChainOrigin {
   // A continuation picks up the held turn before it: still that turn's chain, never a cleaner one.
-  if (opts?.continuationHold === true) {
+  const ceiling = opts?.permissionCeiling;
+  const strangers = ceiling !== undefined && ceilingHoldsForOutsider(ceiling);
+  if (carriesOnHeldTurn(opts)) {
+    if (strangers && opts?.continuationHold !== true) return 'stranger';
     return chainOriginOf(sessionId) === 'stranger' ? 'stranger' : 'unknown';
   }
   if (isOwnersCleanTurn(opts)) return 'team';
-  const ceiling = opts?.permissionCeiling;
-  if (ceiling !== undefined && ceilingHoldsForOutsider(ceiling)) return 'stranger';
+  if (strangers) return 'stranger';
   const bridged = opts?.turnStarter === 'telegram' || opts?.turnStarter === 'slack';
   if (bridged && level.outsider === true) return 'stranger';
   if (opts?.roomTurn !== undefined) return pending ?? 'unknown';

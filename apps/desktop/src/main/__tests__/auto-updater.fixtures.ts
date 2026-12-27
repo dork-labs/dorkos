@@ -44,4 +44,10 @@ export async function getUpdaterLog(): Promise<LogMock['updaterLogDouble']> {
 export function clearUpdateCheckSwitches(): void {
   for (const name of ['DORKOS_UPDATE_CHECK_DISABLED', 'DO_NOT_TRACK', 'DORKOS_TELEMETRY_DISABLED'])
     vi.stubEnv(name, '');
+  vi.stubEnv('SHELL', '/bin/zsh');
+}
+
+/** Let the mocked login shell answer; the launch check waits for it. */
+export function loginShellAnswers(): Promise<void> {
+  return new Promise((resolve) => setImmediate(resolve));
 }

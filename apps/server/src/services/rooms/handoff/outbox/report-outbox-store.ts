@@ -349,6 +349,17 @@ export class ReportOutboxStore {
     });
   }
 
+  /** Whether {@link claim} would take it now. Changes nothing. */
+  claimable(id: string, now: number): boolean {
+    const row = this.get(id);
+    return (
+      row?.state === 'ready' &&
+      heldHere(KIND, id) &&
+      (row.waitDeadlineAt === null || now < row.waitDeadlineAt) &&
+      this.valid(row)
+    );
+  }
+
   /** Seat callers claim at beforeRun, after placement; private sends claim before their first effect. */
   claim(id: string, now: number, state: 'running' | 'dispatching'): boolean {
     return this.db.transaction(

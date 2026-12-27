@@ -213,6 +213,7 @@ export function RoomCanvasBody({ roomId, view }: RoomCanvasBodyProps) {
       ...(author.emoji ? { emoji: author.emoji } : {}),
       ...(author.color ? { color: author.color } : {}),
       ...(author.imageUrl ? { imageUrl: author.imageUrl } : {}),
+      ...(author.nickname ? { nickname: author.nickname } : {}),
     });
     // Who is on each document right now, from the room's live presence. **Never
     // this reader**: a face telling you where you already are is noise, and it

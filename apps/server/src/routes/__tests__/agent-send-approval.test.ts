@@ -35,6 +35,7 @@ import { buildCaller } from '../../services/core/capabilities/context/caller.js'
 import { initPermissionGate } from '../../services/core/capabilities/permission-enforcement.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { writeSendPolicy } from '../../services/mesh/send-policy/send-policy-store.js';
+import { holdRun, releaseRun } from '../../services/session/turn-port/facts.js';
 import {
   AGENT,
   OTHER_AGENT,
@@ -57,12 +58,15 @@ let approvals: ApprovalService;
 let probed: CapabilityHandlerContext | undefined;
 const site = swappableServer();
 
-/** Another capability that asks, and says nothing about its caller. */
+/**
+ * Another capability that asks, and says nothing about its caller. It borrows a real id that a
+ * key runs by its level.
+ */
 const probeDomain = {
-  name: 'probe',
+  name: 'templates',
   capabilities: [
     defineCapability({
-      id: 'probe.act',
+      id: 'templates.create',
       title: 'Probe',
       description: 'Records its caller.',
       tier: 'act',
@@ -240,6 +244,7 @@ describe('an approved send', () => {
   });
 
   it('leaves every other capability’s approved retry with no caller', async () => {
+    serve([{ id: BUILD.keyId, row: { reach: 'own', levelJson: JSON.stringify(EDIT) } }]);
     const token = await approved(post('/api/probe-act', {}, BUILD));
     expect((await post('/api/probe-act', {}, BUILD, token)).status).toBe(200);
     expect(probed).toBeDefined();
@@ -274,16 +279,22 @@ describe('an approved halt', () => {
     expect((await halt(runId, BUILD, token)).body.stopped).toBe(true);
   });
 
-  it('leaves a run that started between the yes and the retry, with the note', async () => {
+  it('asks a run that started between the yes and the retry to stop, naming who asked', async () => {
     const runId = await queued();
     const token = await approved(halt(runId, BUILD));
     const { store } = world.record;
+    // Held, as a launch under way is, so it is not retired as dead.
+    holdRun(runId);
     store.move(store.get(runId)!, 'starting', store.lease());
-    expect((await halt(runId, BUILD, token)).body).toMatchObject({
+    const res = await halt(runId, BUILD, token);
+    const asked = store.get(runId)!.endingDetail.stopRequests;
+    releaseRun(runId);
+    // Not stopped yet, only sure to be: its turn has not begun.
+    expect(res.body).toMatchObject({
       stopped: false,
-      note: expect.stringContaining('Stop it in the app'),
+      note: expect.stringContaining('It will be stopped'),
     });
-    expect(status(runId)).toBe('starting');
+    expect(asked).toMatchObject([{ via: 'stop', by: `dork:program:${BUILD.keyId}` }]);
   });
 
   it('asks again, and stops nothing, once a key no longer reaches the run', async () => {

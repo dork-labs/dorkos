@@ -34,5 +34,5 @@ covers:
 
 ### Changed
 
-- Syncing agent files and moving a skill through the API now need you, signed in to DorkOS. An API key can't do either any more. The buttons in the app and the `dorkos harness` commands work as before.
+- Syncing agent files and moving a skill through the API now need you, signed in to DorkOS. No API key can do either any more, whatever its level, so a script that did needs another way: use the buttons in the app, or the `dorkos harness` commands on this computer. Both work as before.
 - Unlinking your DorkOS account, turning your own link on, syncing agent files, moving a skill, reading your sign-in checks, reading what your agents are told, and listing the approvals that wait on you now go through the same door as DorkOS's other actions. Apart from the change above, who may use each one, and what it asks you to confirm, stays the same.

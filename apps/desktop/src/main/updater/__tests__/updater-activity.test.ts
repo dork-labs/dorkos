@@ -31,7 +31,10 @@ async function boot() {
   const updater = await import('../../auto-updater');
   const win = new BrowserWindow({ width: 1200, height: 800 });
   updater.setupAutoUpdater(() => win as unknown as Electron.BrowserWindow);
+  // The first check waits for the login shell's answer.
+  await vi.advanceTimersByTimeAsync(0);
   const check = vi.mocked(autoUpdater.checkForUpdatesAndNotify);
+  expect(check).toHaveBeenCalledTimes(1);
   check.mockClear();
   const find = () => {
     autoUpdater.emit('checking-for-update');

@@ -273,7 +273,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     recovery: {
       capabilitiesOf: (type) =>
         runtimeRegistry.has(type) ? runtimeRegistry.get(type).getCapabilities() : undefined,
-      ceilingOf: (sessionId) => ceilingForCarryOn(sessionId).permissionCeiling,
+      ceilingOf: ceilingForCarryOn,
       cwdOf: (sessionId) => knownChatCwd(db, sessionId),
       // A room turn that already answered is history after a restart, never carried on.
       chainAnswered: (chainId) => new RoomTurnAnswers(db).answered(chainId),

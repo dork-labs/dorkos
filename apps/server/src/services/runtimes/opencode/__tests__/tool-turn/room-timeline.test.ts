@@ -18,6 +18,7 @@ const entrySchema = z.object({
   }),
 });
 
+// Two full room turns through a live listener: 3-5s on every CI run, too close to the 5s default.
 it('posts one addressed OpenCode room reply and keeps an unaddressed turn private', async () => {
   const fixture = await toolTurnFixture('home');
   const { client, emit } = fixture.sidecar;
@@ -49,4 +50,4 @@ it('posts one addressed OpenCode room reply and keeps an unaddressed turn privat
       }
     }
   );
-});
+}, 20_000);

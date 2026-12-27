@@ -18,6 +18,8 @@ export interface GroupDmMember {
   emoji?: string;
   /** The agent's colour, when the room has one cached. */
   color?: string;
+  /** The agent's stored nickname, which its Block Buddy is drawn from (DOR-3065). */
+  nickname?: string;
 }
 
 /**
@@ -60,6 +62,7 @@ export function groupDmMembers(
       displayName: author.displayName,
       ...(author.emoji ? { emoji: author.emoji } : {}),
       ...(author.color ? { color: author.color } : {}),
+      ...(author.nickname ? { nickname: author.nickname } : {}),
     });
   }
   return members;

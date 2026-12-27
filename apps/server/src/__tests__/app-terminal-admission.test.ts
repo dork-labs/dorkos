@@ -358,9 +358,11 @@ describe('main HTTP admission through the real app', () => {
     // 68 -> 69: the owner's own view of a published page, read-only (canvas-html).
     expect(mounts).toContain('/api/page-views');
     // 68 -> 67: remote access's last actions moved there too (DOR-4978).
-    // 67 -> 66: sharing agent files moved there too, so `/api/harness` is asked for by hand.
-    // 66 -> 65: the own tunnel moved there too, so `/api/tunnel` is asked for by hand.
-    expect(mounts).toHaveLength(65);
+    // 67 -> 68: one run's stream, `/api/runs` (spec `send-to-an-agent` §9.2).
+    expect(mounts).toContain('/api/runs');
+    // 68 -> 67: sharing agent files moved there too, so `/api/harness` is asked for by hand.
+    // 67 -> 66: the own tunnel moved there too, so `/api/tunnel` is asked for by hand.
+    expect(mounts).toHaveLength(66);
     const byHand = [
       '/',
       '/x/fixture',

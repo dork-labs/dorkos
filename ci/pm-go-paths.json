@@ -6,9 +6,9 @@
     "\"The PM's GO\"). The label never blocks a merge. Matching: scripts/ci/pm-go-paths.jq. Fixtures:",
     "scripts/test-pm-go-paths.sh. Only the PM's cases live here: migrations and auth/permissions are",
     "Security's and QA's, never listed. Globs: `**` any depth, `*` and `?` within one path segment.",
-    "A case with `lines` counts a file only when an added or removed line of its patch matches that",
-    "regex (or GitHub sent no patch). A case with `unlessAlso` does not apply when the same change",
-    "also touches one of those paths."
+    "A case with `rows` reads the changed rows of the file's patch, by the rule of that name in the",
+    "module; no patch, or a row it cannot read, counts. A case with `unlessAlso` does not apply when",
+    "the same change also touches one of those paths."
   ],
   "label": "pm-go-needed",
   "cases": [
@@ -39,14 +39,9 @@
     },
     {
       "id": "capability-id-tier",
-      "why": "An agent-callable capability's id or permission tier changed, and no agent instruction file changed with it. Read from the patch: an added or removed `id: 'a.b'` or `tier: 'observe|act|destructive'` line in server source. Not named-actions.ts: its tiers belong to member checks, and it defines no capability.",
-      "paths": ["apps/server/src/**/*.ts"],
-      "exclude": [
-        "**/__tests__/**",
-        "**/*.test.ts",
-        "apps/server/src/services/core/member-checks/named-actions.ts"
-      ],
-      "lines": "^[+-]\\s*(id:\\s*['\"][a-z][a-z0-9_]*\\.[a-z0-9_.]+['\"]|tier:\\s*['\"](observe|act|destructive)['\"])",
+      "why": "What an agent can call over MCP changed, and no agent instruction file changed with it. Read from the rows of the capability pin census, which a server test holds equal to the registry: a row added or removed, or its tier changed, where `mcp=` names a server; or `mcp=` going from `-` (no MCP server lists it) to a name, or back. A row that stays `mcp=-` never counts.",
+      "paths": ["apps/server/src/services/core/capabilities/__tests__/capability-pin-census.json"],
+      "rows": "capability-census",
       "unlessAlso": [
         "**/AGENTS.md",
         "**/CLAUDE.md",

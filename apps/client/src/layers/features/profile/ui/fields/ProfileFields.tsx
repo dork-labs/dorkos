@@ -101,6 +101,7 @@ export function ProfilePhotoField({ member }: ProfileFieldProps) {
               kind={face.kind}
               color={face.color}
               emoji={face.emoji}
+              nickname={face.nickname}
               imageUrl={face.imageUrl}
               fallback={face.fallback}
               origin={face.origin}

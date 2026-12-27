@@ -7,7 +7,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { SKIPPABLE_MIDDLEWARE, honoPath, mountedCapabilities } from '../capability-http.js';
+import { honoPath, mountedCapabilities } from '../capability-http.js';
+import { SKIPPABLE_MIDDLEWARE } from '../capability-mount-skips.js';
 
 /** The capability's route as a skip entry names it: `METHOD /hono/path`. */
 const doorOf = (method: string, path: string) => `${method.toUpperCase()} ${honoPath(path)}`;

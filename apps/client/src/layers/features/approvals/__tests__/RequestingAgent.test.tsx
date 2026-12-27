@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { act, render, screen, cleanup, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { hashToHslColor } from '@/layers/shared/lib';
+import { createMockTransport } from '@dorkos/test-utils/mock-factories';
+import { TestProviders } from '@dorkos/test-utils/react-helpers';
+import { hashToHslColor, setBlockBuddiesEnabled } from '@/layers/shared/lib';
+import { TransportProvider } from '@/layers/shared/model';
 import { RequestingAgent } from '../ui/RequestingAgent';
 
 /** What `backgroundColor` jsdom reports for a disc filled solid with `color`. */
@@ -100,6 +103,40 @@ describe('RequestingAgent', () => {
 
     expect(screen.getByText(/doesn’t know who asked/i)).toBeInTheDocument();
     expect(avatarIn(container)).toBeNull();
+  });
+});
+
+describe('with Block Buddies on (DOR-5800)', () => {
+  afterEach(() => act(() => setBlockBuddiesEnabled(false)));
+
+  it('wears the face of the agent DorkOS placed, never of the one the label names', async () => {
+    act(() => setBlockBuddiesEnabled(true));
+    const transport = createMockTransport({
+      listMeshAgentPaths: async () => ({
+        agents: [
+          { id: 'ops', name: 'ops', projectPath: '/w/ops', nickname: 'Calm Otter' },
+          { id: 'fin', name: 'Finance', projectPath: '/w/fin', nickname: 'Bold Heron' },
+        ],
+      }),
+    });
+    const face = (container: HTMLElement) =>
+      avatarIn(container).querySelector('[data-slot="avatar-view"]')?.innerHTML;
+    const draw = (agentId?: string) =>
+      render(
+        <TestProviders>
+          <TransportProvider transport={transport}>
+            <RequestingAgent requestedBy="Finance" hasAgentPath agentId={agentId} />
+          </TransportProvider>
+        </TestProviders>
+      ).container;
+
+    const placed = draw('ops');
+    const finance = draw('fin');
+    const unplaced = draw();
+    await waitFor(() => expect(face(finance)).toBeTruthy());
+    await waitFor(() => expect(face(placed)).toBeTruthy());
+    expect(face(placed)).not.toBe(face(finance));
+    expect(avatarIn(unplaced).textContent).toBe('F');
   });
 });
 

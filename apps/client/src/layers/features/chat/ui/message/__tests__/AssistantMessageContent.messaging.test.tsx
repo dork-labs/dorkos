@@ -6,9 +6,10 @@
  * "Auto-hide tool calls" never hides and a run of tool calls never folds away.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { screen, cleanup, fireEvent } from '@testing-library/react';
 import { AssistantMessageContent } from '../AssistantMessageContent';
 import type { ChatMessage } from '../../../model/use-chat-session';
+import { renderWithAgentLookup as render } from '../../../__tests__/agent-lookup-test-helpers';
 
 vi.mock('../StreamingText', () => ({
   StreamingText: ({ content }: { content: string }) => <span>{content}</span>,
@@ -51,7 +52,8 @@ vi.mock('../MessageContext', () => ({
   }),
 }));
 // The person's preference that hides every finished tool call, switched ON.
-vi.mock('@/layers/shared/model', () => ({
+vi.mock('@/layers/shared/model', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/layers/shared/model')>()),
   useAppStore: (select: (state: object) => unknown) =>
     select({ expandToolCalls: false, autoHideToolCalls: true }),
 }));

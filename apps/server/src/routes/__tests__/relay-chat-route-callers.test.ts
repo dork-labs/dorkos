@@ -29,11 +29,12 @@ import type { RelayCore } from '@dorkos/relay';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
 import { relayRoutesListener } from './relay-routes-listener.js';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
 
-// Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key reaches all chats.
-beforeEach(() => everyKeyReachesAll());
+// Spec right, setup changes (§8.7): this file tests each door's own answer to a key, so its key reaches all chats at Full.
+beforeEach(() => everyKeyReachesAll(PROGRAM_LEVELS['Full autonomy']));
 afterEach(() => installProgramReach(null));
 
 const REVOKED: AgentIdentity = {

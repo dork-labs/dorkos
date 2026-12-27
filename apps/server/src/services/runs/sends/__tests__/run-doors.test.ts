@@ -2,7 +2,7 @@
  * `runs.get` and `runs.halt` (spec `send-to-an-agent` §9.1, §9.5, §9.6), through
  * the registry over the real run record and send store: who may read a run
  * (P10), stopping one that has not started, one that has and one that ended
- * (P38, P44), and an agent reading a reply as another agent's words, its turn
+ * (P38, P44, P45), and an agent reading a reply as another agent's words, its turn
  * marked by its chat's history and not by the run's own start (P43, P50).
  * Real SQLite; the chat's history is the runtime's transcript, the one edge
  * stood in for.
@@ -13,7 +13,7 @@ import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulidx';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { sessionMetadata, type Db } from '@dorkos/db';
+import { eq, sessionMetadata, turnRuns, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { HistoryMessage, StreamEvent } from '@dorkos/shared/types';
@@ -62,6 +62,7 @@ import {
 } from '../../../../lib/program-reach/__tests__/program-fixture.js';
 import { getRunRecord, installRunRecord, uninstallRunRecord, type RunRecord } from '../../index.js';
 import { createRunFactsSink } from '../../run-facts-sink.js';
+import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import { AgentSendStore } from '../send-store.js';
 import { SendLimits } from '../send-limits.js';
 import type { DirectSendDeps } from '../send-deps.js';
@@ -88,6 +89,16 @@ let store: AgentSendStore;
 let registry: CapabilityRegistry;
 let report: (fact: RunFact) => void;
 let holds: Db;
+let db: Db;
+/** The computer face's stop for one run: it confirms. */
+const computerStop = vi.fn(async () => ({ outcome: 'acked' as const, runtime: 'claude-code' }));
+const removeQueued = vi.fn(() => true);
+/** The home's stop for a run another computer owns: that computer confirms. */
+const stopElsewhere = vi.fn(async () => ({ outcome: 'acked' as const, runtime: 'claude-code' }));
+const ELSEWHERE = remoteRunOwner(
+  'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01',
+  '01KJXYKJYW4N8QGQ5W4GB6YB01'
+);
 const histories = new Map<string, HistoryMessage[]>();
 const held: string[] = [];
 let counter = 0;
@@ -204,6 +215,9 @@ async function ranAtFull(sessionId: string) {
 
 beforeEach(() => {
   midTurn = true;
+  computerStop.mockClear();
+  stopElsewhere.mockClear();
+  removeQueued.mockClear();
   resetChosenTurns();
   resetLiveOutsiderTurns();
   holds = createTestDb();
@@ -214,14 +228,23 @@ beforeEach(() => {
     readConfig: () => ({ preset: 'trusted', defaults: { areas: {}, actions: {} } }),
     readAgentPermissions: async () => undefined,
   });
-  const db = installPrograms([
+  db = installPrograms([
     { id: 'key-a' },
     { id: 'key-b', row: { reach: 'own' } },
     { id: 'key-c', row: { reach: 'all' } },
     { id: 'key-ask', row: { reach: 'all', levelJson: levelJson('Ask first') } },
     { id: 'key-act', row: { reach: 'all', levelJson: levelJson('Act') } },
   ]);
-  installRunRecord(db, { epoch: '01BOOTEPOCHRUNDOORS00000000' });
+  installRunRecord(db, {
+    epoch: '01BOOTEPOCHRUNDOORS00000000',
+    computer: () => ({ stop: computerStop, removeQueued, withdraw: () => {} }) as never,
+    remote: {
+      stopRun: stopElsewhere,
+      placementOf: () => undefined,
+      bindingOf: () => undefined,
+      boundHere: () => true,
+    } as never,
+  });
   record = getRunRecord()!;
   report = createRunFactsSink(record.store).report;
   store = new AgentSendStore(db);
@@ -340,18 +363,73 @@ describe('stopping a run (§9.6, P38, P44)', () => {
     }
   );
 
-  it('leaves a run that has started as it is, with the note', async () => {
+  it.each([
+    ['this', null, computerStop, stopElsewhere],
+    ['another', ELSEWHERE, stopElsewhere, computerStop],
+  ])(
+    'stops a running run on %s computer alone, naming its caller; the waiting runs stay in order (P45)',
+    async (_where, owner, asked, notAsked) => {
+      const chat = fresh('p45');
+      const runId = ulid();
+      holdRun(runId);
+      held.push(runId);
+      report({
+        kind: 'started',
+        runId,
+        sessionId: chat,
+        runtime: 'claude-code',
+        runtimeTurnRef: 1,
+        openedBy: 'runtime',
+      });
+      sentBy(runId, chat, 'program:key-a');
+      if (owner) db.update(turnRuns).set({ ownerEpoch: owner }).where(eq(turnRuns.id, runId)).run();
+      const waiting = [queued(chat), queued(chat)];
+      const { refused } = await call('runs.halt', runId, as('key:key-ask'));
+      expect(refused).toMatchObject({ code: 'RUN_NOT_YOURS' });
+      expect(asked).not.toHaveBeenCalled();
+      const { answer } = await call('runs.halt', runId, as('key:key-a'));
+      expect(answer).toEqual({ run: `dork:turn:${runId}`, status: 'running', stopped: true });
+      expect(asked).toHaveBeenCalledOnce();
+      expect(asked.mock.calls[0]).toContain(runId);
+      expect(notAsked).not.toHaveBeenCalled();
+      const run = record.store.get(runId)!;
+      expect(run.ending).toBe('stopped');
+      expect(run.endingDetail.stopRequests).toMatchObject([
+        { via: 'stop', by: 'dork:program:key-a', outcome: 'acked' },
+      ]);
+      expect(removeQueued).not.toHaveBeenCalled();
+      const left = record.port.list(chat).filter((r) => r.status === 'queued');
+      expect(left.map((r) => r.id)).toEqual(waiting);
+    }
+  );
+
+  it('asks a run still launching to stop once it starts, and says nothing stopped yet (P44)', async () => {
     const runId = queued(fresh('live'));
     const { store: runs } = record;
+    // Held, as a launch under way is, so it is not retired as dead.
+    holdRun(runId);
+    held.push(runId);
     runs.move(runs.get(runId)!, 'starting', runs.lease());
     const { answer } = await call('runs.halt', runId, as('person'));
     expect(answer).toEqual({
       run: `dork:turn:${runId}`,
       status: 'starting',
       stopped: false,
-      note: "This run is running and can't be stopped from here yet. Stop it in the app.",
+      note: 'It is still starting. It will be stopped once it has started.',
     });
-    expect(runs.get(runId)?.status).toBe('starting');
+    expect(computerStop).not.toHaveBeenCalled();
+    expect(runs.get(runId)?.endingDetail.stopRequests).toMatchObject([
+      { via: 'stop', by: 'dork:person:owner-1' },
+    ]);
+  });
+
+  it('takes back a run whose launch was lost, so it never runs', async () => {
+    const runId = queued(fresh('lost'));
+    const { store: runs } = record;
+    // Nobody holds it: its launch died with its process.
+    runs.move(runs.get(runId)!, 'starting', runs.lease());
+    const { answer } = await call('runs.halt', runId, as('person'));
+    expect(answer).toEqual({ run: `dork:turn:${runId}`, status: 'cancelled', stopped: true });
   });
 
   it('answers an ended run its status and changes nothing', async () => {

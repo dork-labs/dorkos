@@ -147,6 +147,8 @@ export interface ReportTarget {
 export interface RoomSeatReport {
   /** Server-only final effect claim; never provided by a model or capability input. */
   beforeRun?: () => boolean;
+  /** Server-only: whether that claim would be granted now. Claims nothing. */
+  stillReady?: () => boolean;
   waitDeadlineAt?: number;
   outsideWords?: boolean;
   /** The spin-off. */

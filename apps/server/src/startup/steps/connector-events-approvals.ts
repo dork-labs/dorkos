@@ -190,6 +190,7 @@ export async function wireConnectorEventsAndApprovals(
       describeApprovalCapability(refs.capabilityRegistry, capabilityId),
     // A card from an agent computer names it by the name this home recorded, read when shown.
     computerNameOf: computerNameOfRef,
+    agentAtPath: (agentPath) => refs.meshCore?.getByPath(agentPath),
     // What would have kept a card from being raised, judged when it is shown (spec `fewer-asks` §8.4).
     markOffersNow: offersNow,
   });

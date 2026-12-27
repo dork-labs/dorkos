@@ -53,6 +53,12 @@ async function enableLogin(): Promise<void> {
   (await store()).set('auth', { enabled: true });
 }
 
+/** Every key at Full autonomy, so a setting's own bar is what answers, not the key's level. */
+async function keysAtFull(): Promise<void> {
+  const fixture = await import('../../../lib/program-reach/__tests__/program-fixture.js');
+  fixture.everyKeyReachesAll(PROGRAM_LEVELS['Full autonomy']);
+}
+
 /** Run `fn` with no owner account on this install. */
 async function withNoOwner(fn: () => Promise<void>): Promise<void> {
   owner.account = null;
@@ -92,10 +98,7 @@ describe('PATCH /api/config, who may write what', () => {
       await enableLogin();
       if (who === 'an agent') asAgent();
       else {
-        // At Full autonomy, so the setting's own bar is what answers, not the key's level.
-        const { everyKeyReachesAll } =
-          await import('../../../lib/program-reach/__tests__/program-fixture.js');
-        everyKeyReachesAll(PROGRAM_LEVELS['Full autonomy']);
+        await keysAtFull();
         caller.signedInUser = {
           userId: 'user_cockpit',
           credential: 'api-key',
@@ -346,6 +349,7 @@ describe('PATCH /api/config, who may write what', () => {
       // browser does (DOR-474), and dropping its agent header clears
       // `trustedCaller`. Before DOR-505 it could turn login off.
       await enableLogin();
+      await keysAtFull();
       caller.signedInUser = {
         userId: 'user_program',
         credential: 'api-key',

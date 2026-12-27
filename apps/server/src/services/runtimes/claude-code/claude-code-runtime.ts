@@ -525,11 +525,8 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   /**
    * @inheritdoc
    *
-   * The same three places {@link interruptQuery} looks for something to stop:
-   * a dispatched turn's query, a persistent session's first turn still booting,
-   * and a turn the agent started itself. A Relay delivery calls `sendMessage`
-   * directly and arms the first, so it is seen here though the server never
-   * dispatched it.
+   * The same three places {@link interruptQuery} looks: a dispatched turn's query (a Relay
+   * delivery's too), a first turn still booting, and a turn the agent started itself.
    */
   isTurnOpen(sessionId: string): boolean {
     return sessionTurnIsOpen(this.ending, sessionId);
@@ -692,7 +689,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
       const persistent = this.persistent.shouldDispatch(sessionId);
       // The resume path keeps no process between turns, so a turn there can
       // never end background work by restarting one (DOR-2065).
-      if (!persistent) opts?.dispatchHold?.proceed();
+      if (!persistent) await opts?.dispatchHold?.proceed();
       const stream = persistent
         ? this.persistent.dispatch({
             sessionId,
@@ -1463,9 +1460,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   }
 
   /** @inheritdoc */
-  getSessionWarmth(sessionId: string): SessionWarmth {
-    return this.pumps.warmth(sessionId);
-  }
+  getSessionWarmth = (sessionId: string): SessionWarmth => this.pumps.warmth(sessionId);
 
   /**
    * Stop every session running on DorkOS credits: interrupt a turn in flight
@@ -1474,17 +1469,12 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    * (ADR 261001-000811). The sessions themselves stay; their next turn is
    * refused until credits can be had again.
    */
-  async stopCreditsSessions(): Promise<void> {
-    await stopCreditsSessions(this.ending);
-  }
+  stopCreditsSessions = (): Promise<void> => stopCreditsSessions(this.ending);
 
   /**
    * @inheritdoc
    *
-   * Asks the session store, which holds every session this process has run,
-   * and skips the cold ones with nothing running. Each live one is ended, all
-   * at once, as an unlink ends a credits session: its turn interrupted, its
-   * process evicted (`end-sessions.ts`).
+   * Each live one is ended, all at once: its turn interrupted, its process evicted (`end-sessions.ts`).
    */
   async endSessionsWhere(...args: Parameters<AgentRuntime['endSessionsWhere']>) {
     return endSessionsWhere(this.ending, ...args);

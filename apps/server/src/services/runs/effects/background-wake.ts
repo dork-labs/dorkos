@@ -106,7 +106,10 @@ export interface BackgroundWakeDeps {
    */
   ceilingOf: (
     sessionId: string
-  ) => Pick<WakeRequest['start'], 'permissionCeiling' | 'continuationHold'>;
+  ) => Pick<
+    WakeRequest['start'],
+    'permissionCeiling' | 'continuationHold' | 'carriedMarks' | 'continues'
+  >;
   /** The folder the chat runs in: where this computer last saw it, else the default folder. */
   cwdOf: (sessionId: string) => string;
 }

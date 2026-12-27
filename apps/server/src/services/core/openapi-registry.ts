@@ -2122,6 +2122,7 @@ registry.registerPath({
   summary: 'Store a provider vendor key and register the provider live',
   description:
     'Stores the key in the encrypted credential store and reloads the provider — no restart. ' +
+    'Spaces and line breaks around the key are removed. ' +
     'The secret is never echoed; the response is the fresh provider status.',
   request: {
     params: z.object({ provider: z.string() }),
@@ -2134,7 +2135,9 @@ registry.registerPath({
       description: 'The provider status after the reload',
       content: { 'application/json': { schema: ConnectorProviderStatusSchema } },
     },
-    400: problemResponse('Unknown provider or empty secret'),
+    400: problemResponse(
+      'Unknown provider, or a secret that is empty or has a control character inside it'
+    ),
   },
 });
 

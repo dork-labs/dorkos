@@ -443,7 +443,7 @@ async function invokeAs(
       ...(active ? { signal: active.signal } : {}),
       ...(identity ? { identity } : {}),
       ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
-      ...(await callerAccountFacts(facts, call.rest)),
+      ...(await callerAccountFacts(facts)),
       ...(callerPass ? { callerPass } : {}),
       ...(authorPass ? { roomAuthorPass: authorPass } : {}),
       ...(room ? { roomCallerPass: room.pass } : {}),
