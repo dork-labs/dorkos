@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "date": "2026-12-26",
- "computed_at": "2026-12-27T02:13:38.127Z",
+ "computed_at": "2026-12-27T11:35:00.714Z",
  "constraint": "collector-health",
  "canary_since": "2026-09-21T05:17:15Z",
  "open": [
@@ -3537,83 +3537,5 @@
    "last_fired": "2026-12-26"
   }
  ],
- "cleared": [
-  {
-   "id": "main-canary:cc5a19b47bb4",
-   "rule": "main-canary",
-   "severity": "red",
-   "scope": "main-green",
-   "what": "main canary red on cc5a19b since 2026-12-24 07:13Z: browser-test.yml ×1.",
-   "action": "Fix main first. Everything merging behind it inherits the red, and the queue will eject PRs that did nothing wrong.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-24",
-   "last_fired": "2026-12-25"
-  },
-  {
-   "id": "main-canary-silent",
-   "rule": "main-canary",
-   "severity": "amber",
-   "scope": "tracked.time-to-detect",
-   "what": "main canary silent over 40h: browser-test.yml, test.yml.",
-   "action": "Check the schedule still exists and GitHub is still delivering it. A silent canary reads green.",
-   "ledger_entry": "261201-140129",
-   "first_fired": "2026-12-23",
-   "last_fired": "2026-12-25"
-  },
-  {
-   "id": "main-red:1b55f0957cff",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 104 min (1b55f09).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-19",
-   "last_fired": "2026-12-25"
-  },
-  {
-   "id": "gate-failure-spike:wf.credential-free-build.credential-free-build",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.credential-free-build.credential-free-build",
-   "what": "wf.credential-free-build.credential-free-build failed 3.1%, was 1.6% (1.98x). 7d vs 7d, n=941/706.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "261031-012000",
-   "first_fired": "2026-12-20",
-   "last_fired": "2026-12-25"
-  },
-  {
-   "id": "gate-failure-spike:wf.desktop-renderer.renderer-defines",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.desktop-renderer.renderer-defines",
-   "what": "wf.desktop-renderer.renderer-defines failed 2.8%, was 0.6% (4.96x). 7d vs 7d, n=214/177.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": null,
-   "first_fired": "2026-12-23",
-   "last_fired": "2026-12-25"
-  },
-  {
-   "id": "gate-failure-spike:wf.lint.lint",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.lint.lint",
-   "what": "wf.lint.lint failed 1.1%, was 0.6% (2.06x). 7d vs 7d, n=969/725.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "261125-065516",
-   "first_fired": "2026-12-18",
-   "last_fired": "2026-12-25"
-  },
-  {
-   "id": "gate-failure-spike:wf.not-held.not-held",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.not-held.not-held",
-   "what": "wf.not-held.not-held failed 10.2%, was 25.4% (0.4x). 7d vs 7d, n=1118/1080.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": null,
-   "first_fired": "2026-12-06",
-   "last_fired": "2026-12-25"
-  }
- ]
+ "cleared": []
 }
