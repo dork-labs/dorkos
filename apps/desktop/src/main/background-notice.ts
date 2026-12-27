@@ -1,7 +1,8 @@
-import { app, dialog } from 'electron';
+import { app } from 'electron';
 import { join } from 'node:path';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import log from 'electron-log';
+import { showMessageBox } from './message-box';
 
 /**
  * The one-time "we're still here" notice.
@@ -17,6 +18,12 @@ import log from 'electron-log';
 const PRIMARY_BUTTON = 0;
 
 const NOTICE_FILE = join(app.getPath('userData'), 'shell-notices.json');
+
+/**
+ * Whether this run of the app has said it, whatever became of the ledger: the
+ * notice's own window can be the last one to close, which asks for it again.
+ */
+let told = false;
 
 /** What has already been said, so it is never said twice. */
 interface ShellNotices {
@@ -70,13 +77,14 @@ function whereToFindIt(): string {
  */
 export async function announceBackgroundRunning(): Promise<void> {
   const notices = readNotices();
-  if (notices.backgroundRunning) return;
+  if (told || notices.backgroundRunning) return;
+  told = true;
 
   // Written before the dialog resolves: a person who quits from this very
   // dialog has still been told, and should not be told again next time.
   writeNotices({ ...notices, backgroundRunning: true });
 
-  const { response } = await dialog.showMessageBox({
+  const { response } = await showMessageBox(null, {
     type: 'info',
     title: 'DorkOS is still running',
     message: 'DorkOS is still running, so your agents keep working.',
@@ -87,6 +95,15 @@ export async function announceBackgroundRunning(): Promise<void> {
   });
 
   if (response !== PRIMARY_BUTTON) app.quit();
+}
+
+/**
+ * Forget that this run has said it, as if the app had just started.
+ *
+ * @internal Exported for testing only.
+ */
+export function resetBackgroundNotice(): void {
+  told = false;
 }
 
 /** @internal Exported for testing only — the file the ledger is kept in. */
