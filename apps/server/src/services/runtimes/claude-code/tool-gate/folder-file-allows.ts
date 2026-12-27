@@ -13,6 +13,10 @@
  * and what a person allowed this session ({@link FolderAllowWatch.rememberPersonAnswers}). A
  * file DorkOS cannot read, or a check that cannot finish, needs a person.
  *
+ * An action in a connected app (`app-actions/app-action-tools.ts`) is answered one call at a time: for those
+ * tools nothing is vouched for, so any kept rule that might allow the call puts it to a person.
+ * The rule stays where it is; nothing here edits a settings file.
+ *
  * @module services/runtimes/claude-code/tool-gate/folder-file-allows
  */
 import path from 'node:path';
@@ -29,6 +33,7 @@ import {
 } from '../folder-settings/person-always-allow.js';
 import { isRepoConfigApproved } from '../repo-settings/repo-config-consent.js';
 import { readLocalSettings } from '../repo-settings/repo-local-settings.js';
+import { isAppActionTool } from './app-actions/app-action-tools.js';
 import { reachesFiles, ruleCovers, ruleMayAllow } from './folder-rule-match.js';
 import {
   isTheHome,
@@ -190,8 +195,23 @@ export function watchFolderAllows(
     return out;
   }
 
+  /**
+   * The check for an action in a connected app: any kept rule that might allow it asks. Under Auto
+   * that is a card where Claude Code's classifier would decide with no rule there: a hook can ask,
+   * but cannot tell the CLI to pass over one rule.
+   */
+  function appActionMustAsk(toolName: string): boolean {
+    const mayAllow = (rule: string) => ruleMayAllow(rule, toolName);
+    if ([...turn.launchAllows, ...answered].some(mayAllow)) return true;
+    return states.some((state) => {
+      const now = readFolderSettingsEntries(state.folder, state.files);
+      return now.unreadable || now.rules.some(mayAllow);
+    });
+  }
+
   /** The check itself; throws on a failure the caller turns into a card. */
   async function mustAskNow(toolName: string, input: Record<string, unknown>): Promise<boolean> {
+    if (isAppActionTool(toolName)) return appActionMustAsk(toolName);
     const shared = [...turn.launchAllows, ...answered];
     const approvedEverywhere = new Set(shared);
     let reaches = false;

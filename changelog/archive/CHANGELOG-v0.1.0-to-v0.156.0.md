@@ -1,7 +1,20 @@
-# Changelog archive: v0.1.0 – v0.155.0
+# Changelog archive: v0.1.0 – v0.156.0
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.156.0] - 2026-12-18
+
+### Added
+
+- The DorkOS and DorkOS Community Docker images now include `env-names.json`, a list of every setting they read, with what each does. Compare your settings with it to catch a mistyped name. It never holds a value.
+
+### Changed
+
+- Linking this computer to your DorkOS account no longer has a separate "Link usage counts to your account" checkbox. Your usage data is tied to your account only while usage sharing is on, so turning usage sharing off, or unlinking, stops it (it does not undo an earlier link). If you turned account linking off before, it stays off. (DOR-5008)
+- When an agent asks you to approve a new version of its mini app, the update card now lists only what the app can newly do: new server code, new sites it connects to, new programs, new secrets, new places it shows. If nothing is new, the card says "No new power." Below that, the card lists which files were added, changed or removed (DOR-4852).
+- A mini app that only had screens and now adds server code asks again in Activity before that code runs (DOR-4852).
+- The paperclip leaves out Camera when your computer has no camera. The camera window says "Starting camera…" while it waits, shows a mirrored preview, and takes the photo with one round button. Space or Enter takes the photo, and Esc cancels. When the camera is blocked, it says where to turn it on: System Settings in the Mac app, or your browser's site settings (DOR-4220).
 
 ## [0.155.0] - 2026-12-17
 
@@ -10291,6 +10304,7 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.156.0]: https://github.com/dork-labs/dorkos/compare/v0.155.0...v0.156.0
 [0.155.0]: https://github.com/dork-labs/dorkos/compare/v0.154.0...v0.155.0
 [0.154.0]: https://github.com/dork-labs/dorkos/compare/v0.153.3...v0.154.0
 [0.153.3]: https://github.com/dork-labs/dorkos/compare/v0.153.2...v0.153.3

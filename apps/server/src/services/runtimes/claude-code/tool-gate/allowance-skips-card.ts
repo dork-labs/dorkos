@@ -7,8 +7,9 @@
  *
  * Only `connectors.execute_write` and `connectors.execute_destructive`, by both names each can reach
  * the gate under, and only where the
- * card would show: never in Plan, where a person asked for no changes, nor at Never ask, which
- * refuses what would card (`interactive-handlers.ts`). The execute tools never join the safe lists in
+ * card would show: never in Plan, where a person asked for no changes. At Never ask, which calls no
+ * `canUseTool`, only the held turn's hook asks here, so that its own question beside a kept rule
+ * does not refuse a write the allowance covers (`held-turn-hook.ts`). The execute tools never join the safe lists in
  * `auto-allow.ts`; this is a per-call answer, and any doubt (no connector turn, no principal, a
  * refusal) keeps the card.
  *

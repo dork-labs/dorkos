@@ -608,8 +608,9 @@ tracked:
     unit: count
     definition: >-
       Per daily release, the workflow_dispatch runs of daily-release.yml
-      between its cut and its back-merge PR opening, over the window's
-      releases; the verdict reads the worst one. Read by hand from
+      between its cut and its back-merge PR opening that a person started
+      (release-wake.yml's, by github-actions[bot], do not count), over the
+      window's releases; the verdict reads the worst one. Read by hand from
       `gh run list -w daily-release.yml` (ledgers 261220-024500 and
       261219-120000); not computed by the daily collector.
   - id: tracked.backmerge-deprecated-removal-reds
@@ -627,6 +628,17 @@ tracked:
       verdict reads the worst one. Read by hand from the release PR's
       merged_at and the tag's commit time (ledger 261219-200000); not computed
       by the daily collector.
+  - id: tracked.release-step-wake-minutes
+    unit: minutes
+    definition: >-
+      Per daily release, the longest time from a run that daily-release.yml
+      dispatched finishing (for Release Publish, from npm showing the version)
+      to the next daily-release.yml run that a person did not start, over the
+      window's releases; the verdict reads the worst one. A person's dispatch
+      of action=advance before that run counts as 1440. Read by hand from
+      `gh run list -w daily-release.yml`, the dispatched runs' updated_at and
+      `npm view dorkos time` (ledger 261227-154500); not computed by the daily
+      collector.
   - id: tracked.release-postpub-verdict-minutes
     unit: minutes
     definition: >-
