@@ -10,7 +10,7 @@
 import type { ReactNode } from 'react';
 import { ChevronRight, Pencil } from 'lucide-react';
 import type { TeamMember } from '@dorkos/shared/team-schemas';
-import { cn, useCopyFeedback } from '@/layers/shared/lib';
+import { cn, useBlockBuddies, useCopyFeedback } from '@/layers/shared/lib';
 import { Badge, Button, IdentityAvatar, IDENTITY_MARK_GROUP, PRESS_MARK } from '@/layers/shared/ui';
 import { teamMemberFace } from '@/layers/entities/team';
 import { useAgentPause } from '@/layers/entities/mesh';
@@ -53,7 +53,8 @@ export interface ProfileHeaderProps {
 /**
  * Draw the portrait.
  *
- * **The face never carries the live signal.** A ring or a pulsing dot on the
+ * **The face never carries the live signal**, except a Block Buddy's, which works
+ * while a turn is truly running. A ring or a pulsing dot on the
  * disc would say "right now" about a fact that is often an hour old, so the
  * status sentence says it in words and a 7px dot before it is the only live
  * indicator the profile spends (identity-micro-interactions §3D).
@@ -75,6 +76,7 @@ export function ProfileHeader({
   // `system` and `default`. Asked only of an agent.
   const pause = useAgentPause(member.agent?.manifestId ?? null);
   const ownerFace = owner ? teamMemberFace(owner) : null;
+  const buddyNickname = useBlockBuddies().worn(teamMemberFace(member));
 
   function copyHandle() {
     if (member.handle === null) return;
@@ -116,10 +118,10 @@ export function ProfileHeader({
           data-profile-return="appearance"
           className={cn(IDENTITY_MARK_GROUP, 'focus-ring relative rounded-2xl', PRESS_MARK)}
         >
-          <ProfileFace member={member} size="lg" />
+          <ProfileFace member={member} size="lg" working={runningChats > 0} />
         </button>
       ) : (
-        <ProfileFace member={member} size="lg" className="relative" />
+        <ProfileFace member={member} size="lg" working={runningChats > 0} className="relative" />
       )}
 
       <div className="mt-2 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1">
@@ -134,6 +136,11 @@ export function ProfileHeader({
           </Badge>
         )}
       </div>
+      {buddyNickname && (
+        <p data-slot="profile-buddy-name" className="text-muted-foreground text-xs">
+          {buddyNickname}
+        </p>
+      )}
 
       {/* The handle, which copies on tap, and beside it a quiet pencil that
           opens the Handle page on an agent you manage (DOR-3156). The pencil

@@ -2102,6 +2102,8 @@ A buddy is drawn only from the agent's stored `nickname`, never from its id. The
 
 It is a new top-level section, so conf writes its default before migrations run and no migration key is needed. Graduation is tracked in DOR-3065.
 
+How buddies move is one engine, `shared/lib/avatar-motion`, and one setting per device, kept in `localStorage` and not in the config: Settings → Appearance → **Animate avatars**. The rules and reasons are in ADR `261227-104611`.
+
 ### Agents setting a task's mode
 
 `tasks.agentModeControl` defaults to `true` (DOR-3703): a kill switch, not an experiment, so Experiments does not list it. People can change it in Settings or `config.json`; agents can read it but cannot change it.

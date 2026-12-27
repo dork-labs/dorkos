@@ -45,6 +45,8 @@ export interface AgentAvatarProps {
   nickname?: string;
   /** The buddy's side on a phone, for a slot that grows there. */
   buddyPhoneSize?: number;
+  /** Play the buddy's entrance: only where the agent itself is arriving. */
+  buddyEntrance?: boolean;
   className?: string;
 }
 
@@ -75,6 +77,7 @@ export function AgentAvatar({
   badge,
   nickname,
   buddyPhoneSize,
+  buddyEntrance,
   className,
 }: AgentAvatarProps) {
   return (
@@ -91,6 +94,7 @@ export function AgentAvatar({
       status={status}
       nickname={nickname}
       buddyPhoneSize={buddyPhoneSize}
+      buddyEntrance={buddyEntrance}
       className={className}
     />
   );

@@ -4,7 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Zap, Clock, UserRound, Heart, Copy, MessageCircle } from 'lucide-react';
 import { usePrefersReducedMotion } from '../lib/use-reduced-motion';
 import { useLodBand } from '../lib/use-lod-band';
-import { cn, formatRelativeTime, useCopyFeedback } from '@/layers/shared/lib';
+import { cn, formatRelativeTime, useBlockBuddies, useCopyFeedback } from '@/layers/shared/lib';
 import { Badge } from '@/layers/shared/ui/badge';
 import { Button } from '@/layers/shared/ui/button';
 import { AgentAvatar } from '@/layers/entities/agent';
@@ -41,9 +41,9 @@ export interface AgentNodeData extends Record<string, unknown> {
   onOpenChat?: (agentId: string, projectPath: string) => void;
 }
 
-/** Resolve the left-border color: agent color overrides namespace color. */
-function resolveBorderColor(d: AgentNodeData): string | undefined {
-  return d.color ?? d.namespaceColor ?? undefined;
+/** The left-border color: its Block Buddy's own, else the agent's, else the namespace's. */
+function useBorderColor(d: AgentNodeData): string | undefined {
+  return useBlockBuddies().color(d, d.color ?? d.namespaceColor);
 }
 
 /** Duration for LOD cross-fade animations (seconds). */
@@ -117,7 +117,7 @@ function CardHeader({ d }: { d: AgentNodeData }) {
 
 /** Compact pill rendered when zoom < 0.6 (~120x28px). */
 function CompactPill({ d, selected }: { d: AgentNodeData; selected?: boolean }) {
-  const borderColor = resolveBorderColor(d);
+  const borderColor = useBorderColor(d);
 
   return (
     <div
@@ -138,7 +138,7 @@ function CompactPill({ d, selected }: { d: AgentNodeData; selected?: boolean }) 
 
 /** Default card rendered when zoom is 0.6-1.2 (~200x72px). */
 function DefaultCard({ d, selected }: { d: AgentNodeData; selected?: boolean }) {
-  const borderColor = resolveBorderColor(d);
+  const borderColor = useBorderColor(d);
   const hasRelay = d.relayAdapters && d.relayAdapters.length > 0;
   const hasTasks = d.taskCount != null && d.taskCount > 0;
 
@@ -174,7 +174,7 @@ function DefaultCard({ d, selected }: { d: AgentNodeData; selected?: boolean }) 
 
 /** Expanded card rendered when zoom > 1.2 (~240x120px). */
 function ExpandedCard({ d, selected }: { d: AgentNodeData; selected?: boolean }) {
-  const borderColor = resolveBorderColor(d);
+  const borderColor = useBorderColor(d);
   const hasRelay = d.relayAdapters && d.relayAdapters.length > 0;
   const hasTasks = d.taskCount != null && d.taskCount > 0;
 

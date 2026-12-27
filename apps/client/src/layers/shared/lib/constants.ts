@@ -21,6 +21,10 @@ export const STORAGE_KEYS = {
   SETTINGS_ADVANCED_OPEN: 'dorkos-settings-advanced-open',
   /** Whether the Block Buddies experiment was on last time, so a reload draws no emoji first. */
   BLOCK_BUDDIES_ON: 'dorkos-block-buddies-on',
+  /** How much avatars move on this device: `on`, `working` or `off` (DOR-3065). */
+  AVATAR_MOTION: 'dorkos-avatar-motion',
+  /** Session storage: agents whose entrance has played, so a reload doesn't repeat it. */
+  AVATARS_ENTERED: 'dorkos-avatars-entered',
 } as const;
 
 /**
