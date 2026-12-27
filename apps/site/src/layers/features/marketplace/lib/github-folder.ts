@@ -26,14 +26,17 @@ export interface GithubFolder {
  *
  * @param source - The `git-subdir` source of a marketplace entry.
  * @returns The folder, or `null` when it isn't on github.com, or when its
- *   repository, branch or path could climb out of the address built from it.
+ *   repository, branch or path can't be put safely in an address.
  */
 export function githubFolderOf(source: GitSubdirSource): GithubFolder | null {
   const repo = GITHUB_REPO_RE.exec(source.url)?.[1];
   if (!repo) return null;
   const ref = source.sha ?? source.ref ?? 'HEAD';
+  const refParts = ref.split('/');
+  // An empty part would be dropped, and the folder's first part read as the branch.
+  if (refParts.includes('')) return null;
   const segments = source.path.split('/').filter((part) => part !== '' && part !== '.');
-  if ([...repo.split('/'), ...ref.split('/'), ...segments].some(isDotSegment)) return null;
+  if ([...repo.split('/'), ...refParts, ...segments].some(isUnsafePart)) return null;
   return { repo, ref, path: segments.join('/') };
 }
 
@@ -56,9 +59,12 @@ export function folderPageUrl({ repo, ref, path }: GithubFolder): string {
   return `https://github.com/${repo}/tree/${encodePath(ref, path)}`;
 }
 
-/** A URL parser resolves these away, which would land on a different repository or file. */
-function isDotSegment(part: string): boolean {
-  return part === '.' || part === '..';
+/**
+ * A URL parser resolves dot parts away, which would land on a different
+ * repository or file. Half of a surrogate pair makes `encodeURIComponent` throw.
+ */
+function isUnsafePart(part: string): boolean {
+  return part === '.' || part === '..' || /\p{Surrogate}/u.test(part);
 }
 
 /** Join path parts, encoding each segment and keeping the slashes a branch or folder has. */

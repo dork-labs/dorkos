@@ -62,10 +62,12 @@ interface RegistryDir {
  * @param dir - The package's directory in the registry repo.
  */
 async function fetchDirLastCommitDate({ path, ref }: RegistryDir): Promise<string | null> {
-  const from = ref === undefined ? '' : `&sha=${encodeURIComponent(ref)}`;
-  const url = `${COMMITS_API_ROOT}?path=${encodeURIComponent(path)}&per_page=1${from}`;
   let res: Response;
   try {
+    // Inside the `try`: encoding throws on malformed text, and one bad entry
+    // must not cost every other package its date.
+    const from = ref === undefined ? '' : `&sha=${encodeURIComponent(ref)}`;
+    const url = `${COMMITS_API_ROOT}?path=${encodeURIComponent(path)}&per_page=1${from}`;
     res = await fetch(url, {
       headers: { Accept: 'application/vnd.github+json' },
       next: { revalidate: REVALIDATE_SECONDS },

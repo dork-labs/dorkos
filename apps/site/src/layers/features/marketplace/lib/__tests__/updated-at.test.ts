@@ -152,6 +152,13 @@ describe('fetchRegistryUpdatedAt', () => {
     expect(result).toEqual({ flow: '2026-07-18T17:41:20Z' });
   });
 
+  it('omits a package whose folder is malformed text, keeping the rest of the map', async () => {
+    mockRegistry([entry('flow', './plugins/flow'), entry('broken', './plugins/\ud800')]);
+    fetchSpy.mockResolvedValue(commitResponse('2026-07-18T17:41:20Z'));
+
+    expect(await fetchRegistryUpdatedAt()).toEqual({ flow: '2026-07-18T17:41:20Z' });
+  });
+
   it('expands bare relative-path names using the registry pluginRoot', async () => {
     mockRegistry([entry('flow', 'flow')], './plugins');
     fetchSpy.mockResolvedValue(commitResponse('2026-07-18T17:41:20Z'));

@@ -71,7 +71,15 @@ describe('a package named by repository, folder and branch', () => {
     ['a repository that climbs', { url: 'https://github.com/a/..' }],
     ['a branch that climbs', { ref: '../../other/repo/main' }],
     ['a folder that climbs', { path: '../other' }],
-  ])('fetches no README for %s', (_, over) => {
-    expect(resolvePackageReadmeUrl(subdir(over))).toBeNull();
+    ['an empty branch', { ref: '' }],
+    ['a branch that is only a slash', { ref: '/' }],
+    ['a malformed branch', { ref: '\ud800' }],
+    ['a malformed folder', { path: 'plugins/\ud800' }],
+  ])('fetches no README for %s, and links only to its own address', (_, over) => {
+    const source = subdir(over);
+    expect(resolvePackageReadmeUrl(source)).toBeNull();
+    expect(sourceLink(source)).toBe(
+      ('url' in over ? over.url : 'https://github.com/dork-labs/marketplace').replace(/\.git$/, '')
+    );
   });
 });
