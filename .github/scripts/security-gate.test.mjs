@@ -232,6 +232,8 @@ test('the P0 deep-review list names the identity paths, and only security paths'
     // Security's 07:13 Musts, folded in at 13:19: the git runners and where a session runs.
     'apps/server/src/lib/git-safety.ts',
     'packages/shared/src/safe-git.ts',
+    // The marks a merged queue row carries on, from `core/turn-power/` (DOR-5158).
+    'packages/shared/src/merged-holds.ts',
     'apps/server/src/services/core/runtime-registry.ts',
     'apps/server/src/services/workspace/room-session-place.ts',
   ];

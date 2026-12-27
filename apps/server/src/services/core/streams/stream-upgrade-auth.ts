@@ -44,7 +44,7 @@
 import type { IncomingHttpHeaders, IncomingMessage } from 'node:http';
 import { ingressOf } from '../remote/ingress-mark.js';
 import { personGate, type PersonGateUser } from '../person-gate/person-gate.js';
-import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
+import type { AgentIdentity } from '../connections-lease/index.js';
 import type { RequestFacts } from '../../../http/request-facts.js';
 import type { UpgradeDecision } from './upgrade-router.js';
 

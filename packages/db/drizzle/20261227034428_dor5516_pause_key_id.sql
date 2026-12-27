@@ -1,0 +1,1 @@
+ALTER TABLE `agent_pauses` ADD `paused_by_key_id` text;

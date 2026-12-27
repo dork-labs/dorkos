@@ -33,9 +33,10 @@ const pairs = [
     'apps/server/src/startup/runtimes/turn-rules-wiring.ts',
     'apps/server/src/startup/runtimes/turn-rules-wiringx.ts',
   ],
+  ['packages/shared/src/space-turn-port.ts', 'packages/shared/src/space-turn-portx.ts'],
   [
-    'apps/server/src/services/core/runtime-seam/space-turn-port.ts',
-    'apps/server/src/services/core/runtime-seam/space-turn-portx.ts',
+    'apps/server/src/startup/steps/permissions/local-browser-outside-turn.ts',
+    'apps/server/src/startup/steps/permissions/local-browser-outside-turnx.ts',
   ],
   [
     'apps/server/src/services/core/runtime-seam/computer-space-turns.ts',
@@ -120,6 +121,13 @@ const pairs = [
   ['packages/shared/src/file-digest.ts', 'packages/shared/src/file-digestx.ts'],
   ['packages/shared/src/path-refusal.ts', 'packages/shared/src/path-refusalx.ts'],
   ['packages/shared/src/tree-disclosures.ts', 'packages/shared/src/tree-disclosuresx.ts'],
+  ['packages/shared/src/confirmation.ts', 'packages/shared/src/confirmationx.ts'],
+  ['packages/shared/src/mcp-auth-evidence.ts', 'packages/shared/src/mcp-auth-evidencex.ts'],
+  ['packages/shared/src/merged-holds.ts', 'packages/shared/src/merged-holdsx.ts'],
+  [
+    'apps/server/src/lib/publishing/publish-url.ts',
+    'apps/server/src/lib/publishingx/publish-url.ts',
+  ],
   [
     'apps/server/src/services/core/agent-templates/template-gate.ts',
     'apps/server/src/services/core/agent-templates/template-gatex.ts',
@@ -306,10 +314,6 @@ const pairs = [
   ['apps/server/eslint-rules/sides.json', 'apps/server/eslint-rules/sidesx.json'],
   ['apps/server/eslint-rules/computer-wall.js', 'apps/server/eslint-rules/computer-wallx.js'],
   ['scripts/lib/code-only.mjs', 'scripts/lib/code-onlyx.mjs'],
-  [
-    'apps/server/src/services/core/request-code/request-code.ts',
-    'apps/server/src/services/core/request-codex/request-code.ts',
-  ],
   [
     'apps/server/src/services/core/sign-in-notices/sign-in-check-notifications.ts',
     'apps/server/src/services/core/sign-in-noticesx/sign-in-check-notifications.ts',

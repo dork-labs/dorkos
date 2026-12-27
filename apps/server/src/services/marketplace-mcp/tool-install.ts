@@ -38,10 +38,8 @@ import { disclosedEffectsOf } from '../marketplace/preview/disclosed-effects.js'
 import type { InstallResult } from '../marketplace/types.js';
 import { BoundaryError, validateBoundary } from '../../lib/boundary.js';
 
-import type {
-  ConfirmationResult,
-  MarketplaceConfirmationContext,
-} from './confirmation-provider.js';
+import type { ConfirmationResult } from '@dorkos/shared/confirmation';
+import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
 import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import { toolErrorText } from './tool-errors.js';

@@ -355,12 +355,12 @@ export async function update(
   // Never set or moved by an update, and read again here: the lazy write may
   // have landed since the file was read, and this write would drop it (DOR-3065).
   const { nickname: _ignored, ...changes } = partial;
-  const nickname = deps.registry.get(agentId)?.nickname ?? base.nickname;
+  const nickname = deps.registry.ownNickname(agentId, base.nickname);
   const merged: AgentManifest = {
     ...base,
     ...changes,
     id: entry.id,
-    ...(nickname ? { nickname } : {}),
+    nickname,
   };
   await writeManifest(entry.projectPath, merged);
 

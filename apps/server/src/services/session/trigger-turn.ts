@@ -123,7 +123,7 @@ import { stoppedBeforeStart } from '@dorkos/shared/dispatch-hold';
 import { installedCommandNotStarted } from './launch/turn-not-started.js';
 import { DispatchContextCleanup } from './launch/dispatch-context-cleanup.js';
 import { runPrepareLaunch } from './launch/prepare-turn-launch.js';
-import { noteRoomTurnWords } from '../core/turn-power/turn-levels.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import type { ProtectedHandoffCarry as AsideCarry } from '@dorkos/shared/turn-start-carries';
 import { SESSIONS } from '../../config/constants.js';
 import { startSpan, SPAN, ATTR } from '../telemetry/index.js';
@@ -930,7 +930,7 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
     let stopped = opts.startWatch?.stopped() === true;
     // Synchronous: nothing may run between here and the send below.
     if (!commandUnavailable && !stopped) dispatchContext.takeStaged(additionalContext, stagedAt);
-    if (handoffCarry?.outsideWords) noteRoomTurnWords(sessionId, true);
+    if (handoffCarry?.outsideWords) spaceTurns().noteTurnWords(sessionId, true);
     const offerHold = deps.answersDispatchHold === true && !protectedLaunch.isProtectedTurn(opts);
     // The line (T11b, §4.7): a protected launch whose run was handed back, taken back or put
     // back is dropped here, and its words with it. Nothing is awaited after this check.

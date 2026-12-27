@@ -48,3 +48,32 @@ export function personReadsPastArea(
     permission.keeperRefusal === undefined
   );
 }
+
+/**
+ * What the owner is never asked about when they do it themself. Each one's web
+ * door is the owner's own button, and a card would ask them about their own click.
+ */
+const OWNER_NEVER_ASKED: ReadonlySet<string> = new Set(['page.take_down']);
+
+/**
+ * Whether an Ask is skipped because the owner is the one acting: an action in
+ * {@link OWNER_NEVER_ASKED}, no agent identity, and a request that proves the
+ * owner in person (`personProof`). Blocked still refuses.
+ *
+ * @param id - The capability id.
+ * @param supplied - The call's agent identity and request facts.
+ * @param permission - What the gate resolved for the call.
+ * @returns True when no card should be raised.
+ */
+export function ownerSkips(
+  id: string,
+  supplied: { readonly identity?: unknown; readonly request?: { readonly ownerProven: boolean } },
+  permission: CallPermission | null
+): boolean {
+  return (
+    permission?.state === 'ask' &&
+    OWNER_NEVER_ASKED.has(id) &&
+    !supplied.identity &&
+    supplied.request?.ownerProven === true
+  );
+}

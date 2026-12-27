@@ -9,12 +9,12 @@ import {
   applyProtectedState,
   PROTECTIVE_CARRYOVERS,
 } from '../protected-state.js';
-import { ConfigManager } from '../../config-manager.js';
-import { logger } from '../../../../lib/logger.js';
-import { configSchemaLeafPaths } from '../../operator/config-disclosure.js';
-import { recordedDefaultFor } from '../default-verdicts.js';
+import { ConfigManager } from '../../../config-manager.js';
+import { logger } from '../../../../../lib/logger.js';
+import { configSchemaLeafPaths } from '../../../operator/config-disclosure.js';
+import { recordedDefaultFor } from '../../../safe-defaults/default-verdicts.js';
 
-vi.mock('../../../../lib/logger.js', () => ({
+vi.mock('../../../../../lib/logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 

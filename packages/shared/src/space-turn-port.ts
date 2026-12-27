@@ -11,25 +11,39 @@
  * A Mac's server fills it with the store's own functions
  * (`startup/runtimes/space-turn-wiring.ts`) before any runtime registers. The
  * computer entry fills it with what its home answers
- * (`computer-space-turns.ts`).
+ * (`core/runtime-seam/computer-space-turns.ts`).
  *
  * Nothing filled in means closed: every send is refused before the runtime is
  * asked to run anything, and every other answer is the strictest there is.
  *
- * @module services/core/runtime-seam/space-turn-port
+ * @module shared/space-turn-port
  */
 import type {
   AgentRuntime,
   MessageOpts,
   TurnPermissionCeiling,
   TurnPermissionLevel,
-} from '@dorkos/shared/agent-runtime';
-import type { AgentExecutionDefaults } from '@dorkos/shared/agent-execution-defaults';
-import type { ReadMarkSource } from '@dorkos/shared/computer-records';
-import { ceilingBounds } from '@dorkos/shared/permission-semantics';
+} from './agent-runtime.js';
+import type { AgentExecutionDefaults } from './agent-execution-defaults.js';
+import type { ReadMarkSource } from './computer-records.js';
+import { ceilingBounds } from './permission-semantics.js';
 
 /** Reads a chat's stored permission mode, synchronously; a failure reads as none. */
 type StoredModeOf = (sessionId: string) => string | null | undefined;
+
+/** One thing a chat at Full autonomy did that a chat below Full is refused for. */
+export interface FullChatAction {
+  /** A short, stable id for what it was, such as `workspace.create`. */
+  actionId: string;
+  /** What it did, as a person reads it after the agent's name. */
+  did: string;
+  /** The limit a chat below Full meets there. */
+  limit: string;
+  /** The agent, by its home folder, when known. */
+  agentPath?: string;
+  /** The chat it ran in. */
+  sessionId: string;
+}
 
 /** What the space side does with, and knows about, the turns a computer runs. */
 export interface SpaceTurns {
@@ -56,6 +70,12 @@ export interface SpaceTurns {
   lastTurnLevel(sessionId: string): TurnPermissionLevel | undefined;
   /** Whether a person set the chat to Full autonomy. `false` for no chat. */
   chatRunsAtFull(sessionId: string | null | undefined): boolean;
+  /** Write the Activity line for something a chat at Full did past a limit. */
+  recordFullAction(action: FullChatAction): void;
+  /** Write the row of a browser handoff a chat's mark refused (spec `fewer-asks` §5.3). */
+  recordBrowserMarkRefusal(sessionId: string): void;
+  /** A message that is not a beat's entered the chat, so a beat running there is over. */
+  noteNonBeatMessage(sessionId: string): void;
   /** Note whether the words a chat's turn answers came from outside this machine. */
   noteTurnWords(sessionId: string, outside: boolean): void;
   /** The dispatcher's verdict that a launching message is the owner's own clean send. */
@@ -66,9 +86,12 @@ export interface SpaceTurns {
     forget(messageId: string): void;
   };
   /** The bound for any turn DorkOS starts on its own to carry a chat on, its mark included. */
-  ceilingForCarryOn(
-    sessionId: string
-  ): Pick<MessageOpts, 'permissionCeiling' | 'continuationHold' | 'carriedMarks' | 'continues'>;
+  ceilingForCarryOn(sessionId: string): Pick<
+    MessageOpts,
+    'permissionCeiling' | 'continuationHold' | 'continues'
+  > & {
+    carriedMarks?: { outsider: true };
+  };
   /** The ceiling for DorkOS's own move of a chat to another account. */
   ceilingForAutomaticMove(
     sessionId: string,
@@ -142,6 +165,9 @@ const UNWIRED: SpaceTurns = Object.freeze({
   withinRules: refuse,
   lastTurnLevel: () => undefined,
   chatRunsAtFull: () => false,
+  recordFullAction: refuse,
+  recordBrowserMarkRefusal: refuse,
+  noteNonBeatMessage: refuse,
   noteTurnWords: refuse,
   // Noting nothing leaves a held chat held.
   ownersCleanSend: Object.freeze({ note: () => undefined, forget: () => undefined }),
@@ -179,8 +205,8 @@ function gapsIn(whole: object, given: unknown, at = ''): string[] {
 
 /**
  * Refuse to boot with the port empty, or with an answer in it that is no
- * function, a member's own answers included: each boot calls it just before its first runtime registers, so a server never
- * starts fine and then refuses every turn.
+ * function, a member's own answers included. Each boot calls it just before its
+ * first runtime registers, so a server never starts fine and then refuses every turn.
  *
  * @throws Naming what was not filled in.
  */

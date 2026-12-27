@@ -205,7 +205,7 @@ describe('the computer entry', () => {
   itColdStart('takes the home’s half of a turn away when it stops', async () => {
     const { start } = await load();
     const entry = await start();
-    const { requireSpaceTurns } = await import('../services/core/runtime-seam/space-turn-port.js');
+    const { requireSpaceTurns } = await import('@dorkos/shared/space-turn-port');
     expect(() => requireSpaceTurns()).not.toThrow();
     await entry.stop();
     expect(() => requireSpaceTurns()).toThrow(/cannot start/u);
