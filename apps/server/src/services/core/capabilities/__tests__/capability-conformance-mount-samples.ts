@@ -127,6 +127,12 @@ export function conformanceMountMoveSamples(
     },
     // A tool server's app: the id is not a chat's, so it refuses, structured.
     'sessions.read_app_resource': { id: 'conformance-not-a-chat-id' },
+    // The chat's process and DevTools doors: the same.
+    'sessions.fork': { id: 'conformance-not-a-chat-id' },
+    'sessions.reload_plugins': { id: 'conformance-not-a-chat-id' },
+    'sessions.switch_now': { id: 'conformance-not-a-chat-id' },
+    'sessions.hand_in_page_captures': { id: 'conformance-not-a-chat-id' },
+    'sessions.hand_in_browser_result': { id: 'conformance-not-a-chat-id' },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },
     // Sending to an agent and its run: no call here has a caller, so each refuses

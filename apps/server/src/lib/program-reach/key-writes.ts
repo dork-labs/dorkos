@@ -144,6 +144,8 @@ const BY_LEVEL = [
   'runtimes.probe_account_usage',
   'runtimes.set_max_agent_chats',
   'session.compact',
+  'sessions.fork',
+  'sessions.reload_plugins',
   'shapes.fork',
   'tasks.create_task',
   'tasks.delete_task',
@@ -187,6 +189,8 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A room shows who wrote each thing, and a key has no name there. The room
   // routes refuse every key's write too (`PERSON_SESSION_REQUIRED`).
   'rooms.*': 'person',
+  // The owner's say-so to end an agent's work: the capability's own bar refuses every key too.
+  'sessions.switch_now': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
   // Only a program may call these, and only for its own claims.
   'work-claims.create_program_claim': 'own',
@@ -202,6 +206,8 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A report of what the caller saw go wrong; it changes nothing else.
   'errors.report': 'records',
   'sessions.report_stream_health': 'records',
+  'sessions.hand_in_page_captures': 'records',
+  'sessions.hand_in_browser_result': 'records',
   'marketplace.create_dev_link_preview': 'reads',
   'sessions.read_app_resource': 'reads',
   'work-queue.read_agent': 'reads',

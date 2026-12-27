@@ -33,7 +33,12 @@ describe('what a key may change, census', () => {
 
   it('lets every key call only these two, which note what went wrong', () => {
     const open = Object.keys(KEY_WRITES).filter((row) => KEY_WRITES[row] === 'records');
-    expect(open.sort()).toEqual(['errors.report', 'sessions.report_stream_health']);
+    expect(open.sort()).toEqual([
+      'errors.report',
+      'sessions.hand_in_browser_result',
+      'sessions.hand_in_page_captures',
+      'sessions.report_stream_health',
+    ]);
   });
 });
 

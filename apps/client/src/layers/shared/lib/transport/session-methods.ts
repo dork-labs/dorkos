@@ -214,7 +214,7 @@ export function createSessionMethods(
     asClaudePluginTransport(sessionId: string): ClaudePluginTransport {
       return {
         async reloadPlugins(): Promise<ReloadPluginsResult> {
-          return (await api.call('sessions.reloadPlugins', {
+          return (await api.call('sessions.reload_plugins', {
             path: { sessionId },
           })) as ReloadPluginsResult;
         },
@@ -357,7 +357,7 @@ export function createSessionMethods(
     },
 
     async switchSessionProcess(sessionId: string): Promise<{ switched: boolean }> {
-      const data = (await api.call('sessions.createProcessSwitch', {
+      const data = (await api.call('sessions.switch_now', {
         path: { sessionId },
         headers: { 'X-Client-Id': getClientId() },
       })) as { switched?: unknown };

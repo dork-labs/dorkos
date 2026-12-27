@@ -77,6 +77,8 @@ const OWNER_BAR_ROWS: ReadonlySet<string> = new Set([
   'POST /api/cloud/credits/undo-filled',
   'POST /api/cloud/credits/notices/dismiss',
   'POST /api/cloud/communities/moves/:moveId/cancel',
+  // Switch now (DOR-4978): the owner's alone, as the hand route refused everyone else.
+  'POST /api/sessions/:id/process/switch',
 ]);
 
 /**
@@ -256,8 +258,9 @@ describe('the network reach baseline', () => {
   // a reviewed canvas file back, which the central list still refuses (DOR-4978), and row 154, the
   // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), await Security.
   // Rows 155 to 163 (DOR-4978), opening and changing a room, its members and handles, and talking
-  // in one, behind the room caller, await Security.
-  it('holds its rows: 163, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // in one, behind the room caller, await Security. Rows 164 to 166 (DOR-4978), forking a chat,
+  // reloading its plugins and Switch now (the last behind the account-owner bar), await it too.
+  it('holds its rows: 166, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -268,12 +271,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 163,
+      all: 166,
       list: 9,
       refused: 45,
       observe: 19,
-      handlerRules: 90,
-      barred: 40,
+      handlerRules: 93,
+      barred: 41,
       movesWith: 2,
     });
   });

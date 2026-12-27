@@ -96,6 +96,13 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['sessions.report_stream_health', 'handler-rules'],
   // Showing a tool server's app inside a chat (DOR-4978): its signed row keeps no rule.
   ['sessions.read_app_resource', 'handler-rules'],
+  // Forking a chat, reloading its plugins, Switch now, and what its preview page reported
+  // (DOR-4978): their signed rows keep no rule, and Switch now keeps its owner bar.
+  ['sessions.fork', 'handler-rules'],
+  ['sessions.reload_plugins', 'handler-rules'],
+  ['sessions.switch_now', 'handler-rules'],
+  ['sessions.hand_in_page_captures', 'handler-rules'],
+  ['sessions.hand_in_browser_result', 'handler-rules'],
   // The claim feed's quiet answers (DOR-4978): `handler-rules` rows whose handler keeps no rule.
   ['relay.ignore_unclaimed_chat', 'handler-rules'],
   ['relay.block_unclaimed_chat', 'handler-rules'],

@@ -34,8 +34,13 @@ function lookupRefusal(err: unknown): ChatDetailRefusal | undefined {
   return undefined;
 }
 
-/** The runtime a chat runs on, or the refusal its lookup answers. Anything else is thrown. */
-async function runtimeOf(chatId: string) {
+/**
+ * The runtime a chat runs on, or the refusal its lookup answers. Anything else is thrown.
+ * The other chat doors' work asks it too (`session-process-control.ts`).
+ *
+ * @param chatId - A chat id that parsed.
+ */
+export async function runtimeOf(chatId: string) {
   try {
     return await runtimeRegistry.resolveForSession(chatId);
   } catch (err) {

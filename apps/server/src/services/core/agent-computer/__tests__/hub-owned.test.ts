@@ -102,6 +102,11 @@ const HOME_OWNED: HomeOwnedRow[] = [
     { id: 'made-up-chat', serverName: 'made-up', uri: 'ui://made-up' },
     'MCP servers',
   ],
+  ['sessions.fork', { id: 'made-up-chat', request: {} }, 'chats'],
+  ['sessions.reload_plugins', { id: 'made-up-chat' }, 'chats'],
+  ['sessions.switch_now', { id: 'made-up-chat' }, 'chats'],
+  ['sessions.hand_in_page_captures', { id: 'made-up-chat' }, 'window reports'],
+  ['sessions.hand_in_browser_result', { id: 'made-up-chat' }, 'window reports'],
 ];
 
 beforeEach(() => {

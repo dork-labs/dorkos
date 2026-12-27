@@ -143,6 +143,27 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
     1,
     '`sessions.report_stream_health` folds the session read guard in: an agent gets 404 for a chat it may not read.'
   ),
+  // Forking, reloading plugins, Switch now and what a preview page reported (`runtime-doors/chat-doors/`).
+  'POST /api/sessions/:sessionId/fork skips ALL /api/sessions/:id/*': covers(
+    1,
+    SESSION_READS_FOLD_THE_GUARD
+  ),
+  'POST /api/sessions/:sessionId/reload-plugins skips ALL /api/sessions/:id/*': covers(
+    1,
+    SESSION_READS_FOLD_THE_GUARD
+  ),
+  'POST /api/sessions/:sessionId/process/switch skips ALL /api/sessions/:id/*': covers(
+    1,
+    SESSION_READS_FOLD_THE_GUARD
+  ),
+  'POST /api/sessions/:sessionId/devtools/ingest skips ALL /api/sessions/:id/*': covers(
+    1,
+    SESSION_READS_FOLD_THE_GUARD
+  ),
+  'POST /api/sessions/:sessionId/devtools/action skips ALL /api/sessions/:id/*': covers(
+    1,
+    SESSION_READS_FOLD_THE_GUARD
+  ),
   // A chat's own reads fold it in too (`runtime-doors/chat-detail-capabilities.ts`).
   'GET /api/sessions/:sessionId/chat-messages skips ALL /api/sessions/:id/*': covers(
     1,

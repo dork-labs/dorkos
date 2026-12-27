@@ -623,6 +623,11 @@
       "rules": ["none"],
       "reason": "Chat level: working inside a chat at the chat’s own level."
     },
+    "POST /api/sessions/:id/fork": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
+    },
     "GET /api/sessions/:id/limit-history": {
       "reach": "observe",
       "reason": "A read: allowed from the network."
@@ -645,6 +650,17 @@
     "GET /api/sessions/:id/tasks": {
       "reach": "observe",
       "reason": "A read: allowed from the network."
+    },
+    "POST /api/sessions/:id/process/switch": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "account-owner",
+      "reason": "Chat level: the owner ends an agent’s background work so a held message runs."
+    },
+    "POST /api/sessions/:id/reload-plugins": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "reason": "Chat level: working inside a chat at the chat’s own level."
     },
     "POST /api/sessions/:id/ui-action": {
       "reach": "handler-rules",

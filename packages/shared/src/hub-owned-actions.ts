@@ -131,6 +131,10 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['rooms.repair_files', 'room files'],
   // Opening a tool server for its app: the REST path is refused to agents on an agent computer.
   ['sessions.read_app_resource', 'MCP servers'],
+  // A person's own buttons on a chat, pressed in the home's app.
+  ['sessions.fork', 'chats'],
+  ['sessions.reload_plugins', 'chats'],
+  ['sessions.switch_now', 'chats'],
   // Every write capability declares where it runs: the ones below run on the home. An agent on
   // an agent computer asks for some of them through its home, where the wire table answers.
   // Whether an agent is paused is the home's to say; it hands each pause to the computer itself.
@@ -189,6 +193,8 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['runtime-control.cancel', 'chat starts'],
   // What the app's own window reports or looks up, and no window opens on an agent computer.
   ['sessions.report_stream_health', 'window reports'],
+  ['sessions.hand_in_page_captures', 'window reports'],
+  ['sessions.hand_in_browser_result', 'window reports'],
   ['errors.report', 'crash reports'],
   ['workbench.check_port', 'port checks'],
   ['workspaces.read_ports', 'workspace ports'],

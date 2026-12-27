@@ -78,7 +78,7 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // settings moved onto the mount (DOR-4978).
 // 231 -> 215: the Agent browser's page and handoff controls, its refused new profile and its two removals moved onto the mount, behind the local-browser bar (DOR-4978).
 // 215 -> 213: previewing a dev link and checking one package for an update moved onto the mount (DOR-4978).
-const PENDING_CEILING = 204;
+const PENDING_CEILING = 199;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

@@ -2241,150 +2241,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/sessions/{sessionId}/devtools/ingest": {
-      "post": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Hand in a page’s console, network and screenshot captures",
-        "description": "The app forwards what a chat’s preview page reported, for the agent’s browser tools to read as unverified page evidence. Any well-formed chat id is taken, known or not. Captures are held in memory only, within a per-chat budget.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The app window sending it. Without it, captures still land, but nothing claims."
-            },
-            "required": false,
-            "description": "The app window sending it. Without it, captures still land, but nothing claims.",
-            "name": "x-client-id",
-            "in": "header"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DevtoolsIngest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Taken"
-          },
-          "400": {
-            "description": "`invalid_request`: the chat id is not a UUID, or the batch failed its checks",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`session_not_found`: an agent caller may not read this chat (the same answer as no such chat)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "`request_too_large`: a list, a console entry or the screenshot is over its size limit",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.createDevtoolsIngest",
-        "x-stability": "internal"
-      }
-    },
-    "/api/sessions/{sessionId}/devtools/action": {
-      "post": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Hand in the result of one browser action",
-        "description": "What one click, typing or other action the agent asked for did on the page, keyed by its `requestId`. A result nothing is waiting for any more is taken and dropped.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The app window sending it. Without it, captures still land, but nothing claims."
-            },
-            "required": false,
-            "description": "The app window sending it. Without it, captures still land, but nothing claims.",
-            "name": "x-client-id",
-            "in": "header"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DevtoolsActionResult"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Taken"
-          },
-          "400": {
-            "description": "`invalid_request`: the chat id is not a UUID, or the result failed its checks",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`session_not_found`: an agent caller may not read this chat (the same answer as no such chat)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.createDevtoolsAction",
-        "x-stability": "internal"
-      }
-    },
     "/api/sessions/{sessionId}/devtools/recording": {
       "post": {
         "tags": [
@@ -41432,6 +41288,292 @@
         "x-stability": "internal"
       }
     },
+    "/api/sessions/{sessionId}/devtools/ingest": {
+      "post": {
+        "operationId": "sessions.hand_in_page_captures",
+        "x-stability": "internal",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Hand in a page’s console, network and screenshot captures",
+        "description": "The app forwards what a chat’s preview page reported, for the agent’s browser tools to read as unverified page evidence. Any well-formed chat id is taken, known or not. Captures are held in memory only, within a per-chat budget. Send the window’s own id as `X-Client-Id`; without it, nothing is claimed for a window.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat, by its session id, known here or not."
+            },
+            "required": true,
+            "description": "The chat, by its session id, known here or not.",
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevtoolsIngest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Hand in a page’s console, network and screenshot captures result"
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not valid, or the body failed its checks.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: an agent caller may not read this chat.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "`request_too_large`: a list, a console entry or the screenshot is over its size limit.\n\nSays:\n\n- `request_too_large` (`PAGE_CAPTURES_TOO_LARGE`): “That DevTools batch is over the size limit.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sessions/{sessionId}/devtools/action": {
+      "post": {
+        "operationId": "sessions.hand_in_browser_result",
+        "x-stability": "internal",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Hand in the result of one browser action",
+        "description": "What one click, typing or other action the agent asked for did on the page, keyed by its `requestId`. A result nothing is waiting for any more is taken and dropped. Send the window’s own id as `X-Client-Id`; without it, nothing is claimed for a window.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat, by its session id, known here or not."
+            },
+            "required": true,
+            "description": "The chat, by its session id, known here or not.",
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DevtoolsActionResult"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Hand in the result of one browser action result"
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not valid, or the body failed its checks.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: an agent caller may not read this chat.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/onboarding/welcome": {
       "post": {
         "operationId": "onboarding.post_welcome",
@@ -47981,299 +48123,6 @@
           }
         ]
       },
-      "DevtoolsIngest": {
-        "type": "object",
-        "properties": {
-          "recordingStart": {
-            "type": "object",
-            "properties": {
-              "requestId": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 128
-              },
-              "recordingId": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 128
-              },
-              "phase": {
-                "type": "string",
-                "enum": [
-                  "reserved",
-                  "started"
-                ]
-              },
-              "ok": {
-                "type": "boolean"
-              },
-              "error": {
-                "type": "string",
-                "maxLength": 2048
-              }
-            },
-            "required": [
-              "requestId",
-              "recordingId",
-              "phase",
-              "ok"
-            ],
-            "additionalProperties": false
-          },
-          "hostOutcome": {
-            "type": "string",
-            "enum": [
-              "host",
-              "page-reported"
-            ]
-          },
-          "bridgeGeneration": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 128
-          },
-          "documentId": {
-            "type": "string",
-            "maxLength": 256
-          },
-          "logicalUrl": {
-            "type": "string",
-            "maxLength": 2048
-          },
-          "seq": {
-            "type": "number"
-          },
-          "dropped": {
-            "type": "boolean"
-          },
-          "reset": {
-            "type": "boolean"
-          },
-          "console": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DevtoolsConsoleEntry"
-            },
-            "maxItems": 500
-          },
-          "network": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/DevtoolsNetworkEntry"
-            },
-            "maxItems": 200
-          },
-          "screenshot": {
-            "$ref": "#/components/schemas/DevtoolsScreenshotResult"
-          },
-          "active": {
-            "type": "boolean"
-          },
-          "activation": {
-            "type": "boolean"
-          },
-          "instrumented": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "seq",
-          "console",
-          "network"
-        ]
-      },
-      "DevtoolsConsoleEntry": {
-        "type": "object",
-        "properties": {
-          "level": {
-            "$ref": "#/components/schemas/DevtoolsConsoleLevel"
-          },
-          "text": {
-            "type": "string",
-            "maxLength": 20000
-          },
-          "args": {
-            "type": "array",
-            "items": {},
-            "maxItems": 50
-          },
-          "stack": {
-            "type": "string",
-            "maxLength": 20000
-          },
-          "timestamp": {
-            "type": "number"
-          },
-          "source": {
-            "type": "string",
-            "maxLength": 2048
-          }
-        },
-        "required": [
-          "level",
-          "text",
-          "timestamp"
-        ]
-      },
-      "DevtoolsConsoleLevel": {
-        "type": "string",
-        "enum": [
-          "log",
-          "info",
-          "warn",
-          "error",
-          "debug"
-        ]
-      },
-      "DevtoolsNetworkEntry": {
-        "type": "object",
-        "properties": {
-          "method": {
-            "type": "string",
-            "maxLength": 16
-          },
-          "url": {
-            "type": "string",
-            "maxLength": 2048
-          },
-          "status": {
-            "type": "number"
-          },
-          "ok": {
-            "type": "boolean"
-          },
-          "durationMs": {
-            "type": "number"
-          },
-          "responseSize": {
-            "type": "number"
-          },
-          "timestamp": {
-            "type": "number"
-          },
-          "initiator": {
-            "type": "string",
-            "enum": [
-              "fetch",
-              "xhr"
-            ]
-          }
-        },
-        "required": [
-          "method",
-          "url",
-          "status",
-          "ok",
-          "durationMs",
-          "timestamp"
-        ]
-      },
-      "DevtoolsScreenshotResult": {
-        "type": "object",
-        "properties": {
-          "requestId": {
-            "type": "string",
-            "maxLength": 128
-          },
-          "dataUrl": {
-            "type": "string",
-            "maxLength": 900000
-          },
-          "error": {
-            "type": "string",
-            "maxLength": 2048
-          }
-        },
-        "required": [
-          "requestId"
-        ]
-      },
-      "DevtoolsActionResult": {
-        "type": "object",
-        "properties": {
-          "hostOutcome": {
-            "type": "string",
-            "enum": [
-              "host",
-              "page-reported"
-            ]
-          },
-          "bridgeGeneration": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 128
-          },
-          "requestId": {
-            "type": "string",
-            "maxLength": 128
-          },
-          "ok": {
-            "type": "boolean"
-          },
-          "did": {
-            "type": "string",
-            "maxLength": 2048
-          },
-          "matched": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "documentId": {
-            "type": "string",
-            "maxLength": 256
-          },
-          "page": {
-            "$ref": "#/components/schemas/BrowserPageSummary"
-          },
-          "outline": {
-            "type": "string",
-            "maxLength": 65536
-          },
-          "truncated": {
-            "type": "boolean"
-          },
-          "waitedMs": {
-            "type": "integer",
-            "minimum": 0
-          },
-          "captured": {
-            "type": "boolean"
-          },
-          "error": {
-            "type": "string",
-            "maxLength": 2048
-          }
-        },
-        "required": [
-          "requestId",
-          "ok"
-        ]
-      },
-      "BrowserPageSummary": {
-        "type": "object",
-        "properties": {
-          "title": {
-            "type": "string",
-            "maxLength": 512
-          },
-          "url": {
-            "type": "string",
-            "maxLength": 2048
-          },
-          "focused": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "maxLength": 256
-          }
-        },
-        "required": [
-          "title",
-          "url",
-          "focused"
-        ]
-      },
       "DevtoolsRecordingUpload": {
         "type": "object",
         "properties": {
@@ -54766,6 +54615,299 @@
           "microphone",
           "geolocation",
           "clipboard-write"
+        ]
+      },
+      "DevtoolsIngest": {
+        "type": "object",
+        "properties": {
+          "recordingStart": {
+            "type": "object",
+            "properties": {
+              "requestId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "recordingId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128
+              },
+              "phase": {
+                "type": "string",
+                "enum": [
+                  "reserved",
+                  "started"
+                ]
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "error": {
+                "type": "string",
+                "maxLength": 2048
+              }
+            },
+            "required": [
+              "requestId",
+              "recordingId",
+              "phase",
+              "ok"
+            ],
+            "additionalProperties": false
+          },
+          "hostOutcome": {
+            "type": "string",
+            "enum": [
+              "host",
+              "page-reported"
+            ]
+          },
+          "bridgeGeneration": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "documentId": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "logicalUrl": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "seq": {
+            "type": "number"
+          },
+          "dropped": {
+            "type": "boolean"
+          },
+          "reset": {
+            "type": "boolean"
+          },
+          "console": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DevtoolsConsoleEntry"
+            },
+            "maxItems": 500
+          },
+          "network": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DevtoolsNetworkEntry"
+            },
+            "maxItems": 200
+          },
+          "screenshot": {
+            "$ref": "#/components/schemas/DevtoolsScreenshotResult"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "activation": {
+            "type": "boolean"
+          },
+          "instrumented": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "seq",
+          "console",
+          "network"
+        ]
+      },
+      "DevtoolsConsoleEntry": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "$ref": "#/components/schemas/DevtoolsConsoleLevel"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "args": {
+            "type": "array",
+            "items": {},
+            "maxItems": 50
+          },
+          "stack": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "timestamp": {
+            "type": "number"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "level",
+          "text",
+          "timestamp"
+        ]
+      },
+      "DevtoolsConsoleLevel": {
+        "type": "string",
+        "enum": [
+          "log",
+          "info",
+          "warn",
+          "error",
+          "debug"
+        ]
+      },
+      "DevtoolsNetworkEntry": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "type": "string",
+            "maxLength": 16
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "status": {
+            "type": "number"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "durationMs": {
+            "type": "number"
+          },
+          "responseSize": {
+            "type": "number"
+          },
+          "timestamp": {
+            "type": "number"
+          },
+          "initiator": {
+            "type": "string",
+            "enum": [
+              "fetch",
+              "xhr"
+            ]
+          }
+        },
+        "required": [
+          "method",
+          "url",
+          "status",
+          "ok",
+          "durationMs",
+          "timestamp"
+        ]
+      },
+      "DevtoolsScreenshotResult": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "dataUrl": {
+            "type": "string",
+            "maxLength": 900000
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "requestId"
+        ]
+      },
+      "DevtoolsActionResult": {
+        "type": "object",
+        "properties": {
+          "hostOutcome": {
+            "type": "string",
+            "enum": [
+              "host",
+              "page-reported"
+            ]
+          },
+          "bridgeGeneration": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "requestId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "did": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "matched": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "documentId": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "page": {
+            "$ref": "#/components/schemas/BrowserPageSummary"
+          },
+          "outline": {
+            "type": "string",
+            "maxLength": 65536
+          },
+          "truncated": {
+            "type": "boolean"
+          },
+          "waitedMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "captured": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": "string",
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "requestId",
+          "ok"
+        ]
+      },
+      "BrowserPageSummary": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048
+          },
+          "focused": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "title",
+          "url",
+          "focused"
         ]
       },
       "DirectoryEntry": {

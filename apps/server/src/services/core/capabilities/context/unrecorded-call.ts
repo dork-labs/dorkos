@@ -25,12 +25,15 @@ import { roomAuthorRefusalOf } from './room-author.js';
 
 /**
  * The only capabilities that may declare `personCallsUnrecorded`; each id joins with its route,
- * in a reviewed edit. Talking in a room: the room's own log is the record of it.
+ * in a reviewed edit. Talking in a room: the room's own log is the record of it. What a page
+ * reported: the app's window hands it in by itself, many times a minute.
  */
 export const UNRECORDED_CAPABILITY_IDS: ReadonlySet<string> = new Set<string>([
   'rooms.post_message',
   'rooms.reply_in_thread',
   'rooms.toggle_reaction',
+  'sessions.hand_in_page_captures',
+  'sessions.hand_in_browser_result',
 ]);
 
 /**

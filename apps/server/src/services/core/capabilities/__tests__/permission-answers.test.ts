@@ -293,6 +293,8 @@ const NO_ROW: Record<string, string[]> = {
     'marketplace.prune_cache',
     'relay.add_mailbox',
     'runs.clear_turn_usage',
+    'sessions.hand_in_browser_result',
+    'sessions.hand_in_page_captures',
     'sessions.report_stream_health',
   ],
   'the app’s own panels': [
@@ -309,7 +311,9 @@ const NO_ROW: Record<string, string[]> = {
     'relay.reload_connections',
     'relay.save_connection',
     'relay.test_connection',
+    'sessions.fork',
     'sessions.read_app_resource',
+    'sessions.reload_plugins',
     'shapes.fork',
     'templates.create',
     'templates.delete',
