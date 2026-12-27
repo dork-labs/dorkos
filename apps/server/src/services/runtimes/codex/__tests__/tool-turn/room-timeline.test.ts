@@ -7,6 +7,7 @@ import { toolTurnFixture } from './fixture.js';
 const entrySchema = z.object({ url: z.string(), http_headers: z.record(z.string(), z.string()) });
 const serversSchema = z.object({ mcp_servers: z.record(z.string(), z.unknown()) });
 
+// Two full room turns through a live listener: 3-5s on every CI run, too close to the 5s default.
 it('posts one addressed Codex room reply and keeps an unaddressed turn private', async () => {
   const fixture = await toolTurnFixture();
   await roomTimeline(
@@ -31,4 +32,4 @@ it('posts one addressed Codex room reply and keeps an unaddressed turn private',
       }),
     (bearer) => fixture.h.threadKeys.noteToolsListed(bearer)
   );
-});
+}, 20_000);

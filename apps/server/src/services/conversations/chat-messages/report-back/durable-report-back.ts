@@ -174,6 +174,10 @@ export class DurableReportBack {
           ...(saved.seat && saved.seat !== 'unavailable'
             ? { seat: { roomId: saved.seat.roomId, authorId: saved.seat.authorId } }
             : {}),
+          stillReady: () =>
+            !this.isStopped() &&
+            saved.seat !== null &&
+            (claimed ? journal.holdsRunning(row.id) : journal.claimable(row.id, this.now())),
           beforeRun: () => {
             if (this.isStopped() || saved.seat === null) return false;
             claimed = claimed

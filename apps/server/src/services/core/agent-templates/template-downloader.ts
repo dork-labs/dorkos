@@ -137,7 +137,7 @@ const TEMPLATE_REPO_PATH_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:\/[A-Za-z0-9_.-]+)
 const TEMPLATE_SHORTHAND_RE = /^(?:github|gitlab|bitbucket):(.+)$/;
 
 /**
- * A branch, tag or SHA in a shorthand's `#ref` suffix.
+ * A branch, tag or SHA in a template source's `#ref` suffix.
  *
  * Narrow on purpose at both ends of the ref's journey. It becomes a path
  * segment in giget's provider URLs (`…/repos/<repo>/tarball/<ref>`), so `..` is
@@ -205,26 +205,28 @@ function isTemplateRepoPath(value: string): boolean {
  * @returns `true` when DorkOS will try to download from it.
  */
 export function isSupportedTemplateSource(source: string): boolean {
-  if (source.startsWith('https://') || source.startsWith('git@')) {
-    return isSafeGitUrl(source);
-  }
-
-  const shorthand = TEMPLATE_SHORTHAND_RE.exec(source);
-  if (!shorthand) {
-    // A bare `owner/repo` carries no `#ref`: giget routes a bare source to its
-    // template REGISTRY rather than to a provider, so `owner/repo#dev` has
-    // never resolved to anything. Only the shorthands below ever honoured one.
-    return isTemplateRepoPath(source);
-  }
-
-  const [repoPath, ref, ...extra] = shorthand[1].split('#');
+  // The `#ref` suffix is a template's own notation, not part of the address, so
+  // the two are checked apart.
+  const [address = '', ref, ...extra] = source.split('#');
   if (extra.length > 0) {
     return false;
   }
   if (ref !== undefined && !(TEMPLATE_REF_RE.test(ref) && !ref.includes('..'))) {
     return false;
   }
-  return isTemplateRepoPath(repoPath);
+
+  if (address.startsWith('https://') || address.startsWith('git@')) {
+    return isSafeGitUrl(address);
+  }
+
+  const shorthand = TEMPLATE_SHORTHAND_RE.exec(address);
+  if (!shorthand) {
+    // A bare `owner/repo` carries no `#ref`: giget routes a bare source to its
+    // template REGISTRY rather than to a provider, so `owner/repo#dev` has
+    // never resolved to anything.
+    return ref === undefined && isTemplateRepoPath(address);
+  }
+  return isTemplateRepoPath(shorthand[1]);
 }
 
 /**

@@ -8,7 +8,7 @@ import { PackageNameSchema } from '@dorkos/marketplace';
 import type { AgentHome } from '@dorkos/shared/agent-facts';
 import { isModelInvocable, SkillFrontmatterSchema } from '@dorkos/skills';
 import { parseSkillFile } from '@dorkos/skills/parser';
-import { readHomeSkillInstallMetadata } from '../installed-metadata.js';
+import { readContainedInstallMetadata } from '../installed-metadata.js';
 import { withInstallTargetLock } from '../transaction.js';
 import type { HomeSkillReceipt } from './home-skill-receipt.js';
 import { installFolderDigest, readVerifiedInstallText } from './install-digest.js';
@@ -106,7 +106,7 @@ function planRead(
 
 async function currentInstall(record: RegisteredInstall): Promise<boolean> {
   if ((await realpath(record.installRoot)) !== record.installRoot) return false;
-  const metadata = await readHomeSkillInstallMetadata(record.installRoot);
+  const metadata = await readContainedInstallMetadata(record.installRoot);
   return (
     metadata?.type === 'plugin' &&
     metadata.name === record.name &&
