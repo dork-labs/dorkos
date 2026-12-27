@@ -18,7 +18,13 @@ import {
 } from 'lucide-react';
 import type { AuthorKind } from '@dorkos/shared/room-schemas';
 import type { UiCanvasContent } from '@dorkos/shared/types';
-import { cn, hashToHslColor, initialOf, type CanvasView } from '@/layers/shared/lib';
+import {
+  cn,
+  hashToHslColor,
+  initialOf,
+  useBlockBuddies,
+  type CanvasView,
+} from '@/layers/shared/lib';
 import { ContributedIcon, IdentityAvatar, useRovingTabList } from '@/layers/shared/ui';
 
 const CONTENT_TYPE_ICONS = {
@@ -105,6 +111,8 @@ export interface CanvasDocumentAuthor {
   color?: string;
   /** Their photo, when they have one. */
   imageUrl?: string;
+  /** Agents only: the stored nickname its Block Buddy is drawn from (DOR-3065). */
+  nickname?: string;
 }
 
 /** A single open document, as the header needs to render its tab. */
@@ -165,20 +173,31 @@ function watchingSentence(watchers: readonly CanvasDocumentAuthor[]): string | n
  * those apart is how one of them ends up drifting from the other.
  */
 function CanvasTabWatchers({ watchers }: { watchers: readonly CanvasDocumentAuthor[] }) {
+  const buddies = useBlockBuddies();
   const sentence = watchingSentence(watchers);
   if (sentence === null) return null;
   const shown = watchers.slice(0, WATCHER_FACE_LIMIT);
   const extra = watchers.length - shown.length;
   return (
     <>
-      <span data-slot="canvas-tab-watchers" aria-hidden className="flex shrink-0 -space-x-1">
+      <span
+        data-slot="canvas-tab-watchers"
+        aria-hidden
+        className={cn('flex shrink-0', buddies.on ? 'items-center gap-0.5' : '-space-x-1')}
+      >
         {shown.map((watcher) => (
           <IdentityAvatar
             key={watcher.id}
             size="xs"
             // A ring in the strip's own background colour is what keeps two
             // overlapping discs readable as two faces rather than one blob.
-            className="ring-background text-3xs size-3.5 ring-1"
+            // A buddy never overlaps, and needs its 18px.
+            className={
+              buddies.draws(watcher.nickname)
+                ? 'text-3xs shrink-0'
+                : 'ring-background text-3xs size-3.5 ring-1'
+            }
+            nickname={watcher.nickname}
             kind={watcher.kind}
             color={watcher.color ?? hashToHslColor(watcher.id)}
             emoji={watcher.emoji}
@@ -236,6 +255,7 @@ export function CanvasHeader({
   onPin,
 }: CanvasHeaderProps) {
   const panelId = canvasPanelId(view);
+  const buddies = useBlockBuddies();
   const { getTabProps } = useRovingTabList({
     orderedIds: documents.map((doc) => doc.id),
     activeId: activeDocumentId,
@@ -290,10 +310,14 @@ export function CanvasHeader({
                 <IdentityAvatar
                   aria-hidden
                   size="xs"
-                  className="text-3xs size-3.5 shrink-0"
+                  // A buddy is mush under 16px, so it takes its own 18.
+                  className={
+                    buddies.draws(author.nickname) ? 'shrink-0' : 'text-3xs size-3.5 shrink-0'
+                  }
                   kind={author.kind}
                   color={author.color ?? hashToHslColor(author.id)}
                   emoji={author.emoji}
+                  nickname={author.nickname}
                   imageUrl={author.imageUrl}
                   badge={null}
                   fallback={initialOf(author.displayName)}

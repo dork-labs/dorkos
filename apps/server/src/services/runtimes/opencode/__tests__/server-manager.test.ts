@@ -7,7 +7,6 @@
  * on fake timers. See NOTES.md for the sidecar contract these tests pin down.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { EventEmitter } from 'node:events';
 import { existsSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -26,6 +25,7 @@ import { SIDECAR_TIMING } from '../sidecar-owner/timing.js';
 import { resolveOpenCodeBinaryPath } from '../providers/check-dependencies.js';
 import { configManager } from '../../../core/config-manager.js';
 import { resolveOpenCodeProviderEnv } from '../../../core/credential-env.js';
+import { FakeChild } from './fake-sidecar-child.js';
 
 vi.mock('node:child_process', () => ({
   spawn: vi.fn(),
@@ -56,38 +56,6 @@ vi.mock('../../../../lib/logger.js', () => ({
 
 const BINARY = '/usr/local/bin/opencode';
 const READY = new TextEncoder().encode('opencode server listening on http://127.0.0.1:4096\n');
-
-/** Stdout/stderr stand-in: an EventEmitter with the `resume()` drain hook. */
-class FakeStdio extends EventEmitter {
-  resume = vi.fn();
-}
-
-/** Scriptable `ChildProcess` stand-in: emits are driven by each test. */
-class FakeChild extends EventEmitter {
-  stdout = new FakeStdio();
-  stderr = new FakeStdio();
-  exitCode: number | null = null;
-  signalCode: NodeJS.Signals | null = null;
-  // A successful spawn yields a real OS pid; a spawn that errors (ENOENT)
-  // leaves it undefined. killChild() keys on it to know whether an 'exit' is
-  // ever coming, so tests set it to undefined to model a failed spawn.
-  pid: number | undefined = 4242;
-  killed = false;
-  kill = vi.fn((_signal?: NodeJS.Signals | number): boolean => {
-    this.killed = true;
-    return true;
-  });
-
-  emitReady(url = 'http://127.0.0.1:4096'): void {
-    this.stdout.emit('data', Buffer.from(`opencode server listening on ${url}\n`));
-  }
-
-  emitExit(code: number | null, signal: NodeJS.Signals | null = null): void {
-    this.exitCode = code;
-    this.signalCode = signal;
-    this.emit('exit', code, signal);
-  }
-}
 
 let children: FakeChild[] = [];
 
@@ -796,6 +764,25 @@ describe('OpenCodeServerManager', () => {
       // The detached exit must not enter the backoff ladder — no eager respawn.
       await vi.advanceTimersByTimeAsync(60_000);
       expect(spawn).toHaveBeenCalledTimes(1);
+    });
+
+    it('reboots with a PATH learned since it started, but never under a running turn', async () => {
+      vi.stubEnv('PATH', '/usr/bin');
+      const manager = new OpenCodeServerManager();
+      let busy = true;
+      manager.setBusyProbe(() => busy);
+      const { child } = await bootReady(manager);
+      vi.stubEnv('PATH', '/opt/made-up/bin:/usr/bin');
+      await manager.getClient('/repo');
+      await manager.prepareTurn(true);
+      expect(child.kill).not.toHaveBeenCalled();
+
+      busy = false;
+      const settled = manager.turnSettled();
+      child.emitExit(0, 'SIGTERM');
+      await settled;
+      await bootReady(manager);
+      expect(spawnEnv(1).PATH).toContain('/opt/made-up/bin');
     });
 
     it('stays a no-op (and stopped) after shutdown', async () => {

@@ -581,6 +581,8 @@ const callerTurnFields = {
    * only (T7, an approval's verdict and a finished sign-in).
    */
   continuationHold: z.literal(true).optional(),
+  /** DorkOS started the turn on its own to carry the chat on (`MessageOpts.continues`). */
+  continues: z.literal(true).optional(),
   /**
    * How an approval the agent asked for ended, rendered per runtime through the
    * shared writer (`MessageOpts.approvalVerdict`). Only an approval's wake sets it (T7).

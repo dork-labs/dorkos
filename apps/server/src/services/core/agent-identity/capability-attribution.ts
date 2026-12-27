@@ -52,6 +52,11 @@
  * the calling agent, and no Activity row; a read records nothing
  * ({@link recordUnderAuditAction}).
  *
+ * ## A failure is recorded by its code
+ *
+ * A failed row says which refusal it was, or what kind of error, never the
+ * error's own message ({@link errorCodeOf}). The caller still gets the message.
+ *
  * @module services/core/agent-identity/capability-attribution
  */
 import type { ActivityService } from '../../record/activity/activity-service.js';
@@ -73,6 +78,24 @@ const REQUEST_REFUSED_BECAUSE: Record<string, string> = {
   recently_denied: 'the answer to the same request was no less than a day ago',
   request_limit: 'it has already asked five times this hour',
 };
+
+/** One short word, as a refusal’s code and an error’s class name are, and prose or a path is not. */
+const CODE_WORD = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
+
+/**
+ * What a failed row says went wrong: the error's own code when it has one (on the
+ * error, or on the payload a `CapabilityToolError` carries), else its class.
+ *
+ * @param error - What the handler threw.
+ */
+function errorCodeOf(error: unknown): string {
+  if (!(error instanceof Error)) return 'unknown';
+  const { code, payload } = error as { code?: unknown; payload?: { code?: unknown } | null };
+  const word = [code, payload?.code, error.name].find(
+    (value) => typeof value === 'string' && CODE_WORD.test(value)
+  );
+  return typeof word === 'string' ? word : 'unknown';
+}
 
 /** What an invocation came to, for the feed. */
 interface AttributedOutcome {
@@ -196,7 +219,7 @@ export function personReadRecorder(): (
  * Record one call of a capability with an `auditAction`, as the hand-registered
  * tool gate recorded its tools (gone since C9b): the
  * action name, `remove` for a destructive call and `execute` otherwise, what it
- * acted on, the approval a person spent, and the error when it threw. It runs as
+ * acted on, the approval a person spent, and the error's code when it threw. It runs as
  * the calling agent, or as an unidentified one in session, exactly as the
  * handler did.
  *
@@ -225,9 +248,7 @@ function recordUnderAuditAction(
         operation: capability.tier === 'destructive' ? 'remove' : 'execute',
         target: subject ? { type: subject.kind, id: subject.id, name: subject.label } : null,
         outcome: ok ? 'ok' : 'failed',
-        ...(ok || error === undefined
-          ? {}
-          : { error: error instanceof Error ? error.message : String(error) }),
+        ...(ok || error === undefined ? {} : { error: errorCodeOf(error) }),
         ...(approval?.via === 'approval' ? { links: { approvalId: approval.approvalId } } : {}),
         summary: `${ok ? 'Ran' : 'Tried to run'} ${capability.title}${
           subject ? ` on ${subject.label}` : ''
@@ -296,9 +317,7 @@ export function createCapabilityAttributionObserver(
         operation: 'execute',
         target: { type: 'capability', id: capability.id, name: capability.title },
         outcome: ok ? 'ok' : 'failed',
-        ...(ok || error === undefined
-          ? {}
-          : { error: error instanceof Error ? error.message : String(error) }),
+        ...(ok || error === undefined ? {} : { error: errorCodeOf(error) }),
         ...(context.approval?.via === 'approval'
           ? { links: { approvalId: context.approval.approvalId } }
           : {}),

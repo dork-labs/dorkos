@@ -8,7 +8,7 @@ import { RemoteCredentialSchema, V1_ROUTES, type RemoteCredential } from '@dork-
 import { CloudApiResponseError } from '@dork-labs/cloud-api/client';
 
 import { logger } from '../../../lib/logger.js';
-import { problemOf, type CloudV1Context } from '../cloud/v1-client.js';
+import { isAbsent, problemOf, type CloudV1Context } from '../cloud/v1-client.js';
 
 /** How many fresh idempotency keys one setup tries when Cloud answers `conflict`. */
 const MAX_ISSUE_ATTEMPTS = 3;
@@ -17,8 +17,16 @@ const MAX_ISSUE_ATTEMPTS = 3;
  * Whether a failed read was a success this build could not parse: a service a
  * release ahead. The contract says to treat such an answer as ended.
  */
-export function unreadable(error: unknown): boolean {
+function unreadable(error: unknown): boolean {
   return error instanceof CloudApiResponseError && error.status < 400;
+}
+
+/**
+ * Whether a failed read of an enrolment request means it ended without enrolment: Cloud no longer
+ * holds it, or answered something this build cannot read.
+ */
+export function enrolmentRequestEnded(error: unknown): boolean {
+  return isAbsent(error) || unreadable(error);
 }
 
 /** A loggable name for an error: its class, never its message (which could carry a body). */

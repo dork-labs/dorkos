@@ -9,7 +9,8 @@
  * `deriveSourceProvenance`): a bare `owner/repo` for `github`-form entries, and
  * an https or ssh URL for the rest. Each GitHub shape reduces to the same
  * `owner/repo`; anything else (another host, a `file://` marketplace, a local
- * folder) has no trusted source.
+ * folder) has no trusted source, and neither does an `http://` or `git://`
+ * address.
  *
  * ## Only branches and tags
  *
@@ -44,6 +45,7 @@ const BARE_GITHUB_REPO = /^([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?$/;
 export function normalizeTrustedSource(sourceRepo: string | undefined | null): string | null {
   if (!sourceRepo) return null;
   const trimmed = sourceRepo.trim();
+  if (/^(?:http|git):\/\//i.test(trimmed)) return null;
   const bare = BARE_GITHUB_REPO.exec(trimmed);
   const repo = bare ? `${bare[1]}/${bare[2]}` : parseOriginRepo(trimmed);
   if (!repo) return null;

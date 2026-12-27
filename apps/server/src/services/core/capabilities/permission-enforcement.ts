@@ -473,7 +473,7 @@ export async function resolveCallPermission(
    */
   const noteIfUnasked = (state: CallPermission['state'] | null): void => {
     if (!marked || !full || !HELD_IN_A_MARKED_TURN.has(action.id)) return;
-    if (state !== null && state !== 'allowed') return;
+    if (identity?.inactive === 'revoked' || (state !== null && state !== 'allowed')) return;
     const chat = request.sessionId ?? principalTurn?.sessionId;
     const title = (action as { title?: unknown }).title;
     recordMarkedFullAction({
@@ -595,7 +595,7 @@ export async function resolveCallPermission(
     if (raised === undefined || raised.length > 0) {
       return keeperRefused(fullPersonSettingRefusal(raised ?? []));
     }
-    noteFullTightening();
+    if (identity?.inactive !== 'revoked') noteFullTightening();
     return { area: areas[0]!, state: 'allowed', source: 'floor', layer: 'floor' };
   }
 

@@ -22,6 +22,7 @@ import { UNPROVEN_TEAMMATE_ORIGIN } from '@dorkos/shared/permission-semantics';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { logger } from '../../../lib/logger.js';
 import { turnCostReader } from '../../telemetry/ai-metadata.js';
+import { boundCarryOnsAtLaunch } from './carry-on-ceiling.js';
 import { marksForTurn, marksOfLevel, teammateOrigins } from './turn-marks.js';
 import { lastTurnLevelOf } from './turn-levels.js';
 
@@ -48,10 +49,13 @@ export function setTeammateTurnCostSink(next: ((turn: TeammateTurnCost) => void)
  * Wrap a runtime so each turn a teammate started reports what it cost when it ends, however it
  * ends: finished, failed or abandoned by its reader.
  *
+ * Returned wrapped in {@link boundCarryOnsAtLaunch}, so a turn that carries its chat on is counted
+ * by the bound it starts with: the two cannot be applied in the wrong order.
+ *
  * @param runtime - The runtime to wrap.
  */
 export function meterTeammateTurns(runtime: AgentRuntime): AgentRuntime {
-  return new Proxy(runtime, {
+  const metering = new Proxy(runtime, {
     get(target, prop) {
       // A command intent is a turn too, and costs like one (DOR-3036).
       if (
@@ -88,6 +92,7 @@ export function meterTeammateTurns(runtime: AgentRuntime): AgentRuntime {
       return typeof value === 'function' ? value.bind(target) : value;
     },
   });
+  return boundCarryOnsAtLaunch(metering);
 }
 
 /** The space rooms a session's latest recorded turn carried a teammate's mark from. */

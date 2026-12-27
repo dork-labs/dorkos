@@ -34,12 +34,12 @@ export const LOGIN_SHELL_PATH_MARKER = '__dorkos_path__';
  * keeps `PATH` as a list, so `"$PATH"` there expands space-separated, which
  * parses as a single junk entry. `env` sidesteps the question entirely — it
  * prints what a child process spawned from that shell would actually receive,
- * colon-joined in every shell including fish. Shells that reject the flags
- * (tcsh/csh do) print no marker and the probe falls back cleanly.
+ * colon-joined in every shell including fish. `sh` runs it, because csh and
+ * tcsh have no `2>`.
  *
  * `env -0` ends each variable with a NUL instead of a line break, so a value
  * that holds a line break cannot pass for a second variable (DOR-5052). macOS
  * and GNU `env` both take `-0`; an `env` that refuses it prints nothing on
  * stdout, and the plain `env` after `||` answers instead.
  */
-export const LOGIN_SHELL_PROBE_SCRIPT = `printf %s '${LOGIN_SHELL_PATH_MARKER}'; env -0 2>/dev/null || env; printf %s '${LOGIN_SHELL_PATH_MARKER}'`;
+export const LOGIN_SHELL_PROBE_SCRIPT = `printf %s '${LOGIN_SHELL_PATH_MARKER}'; /bin/sh -c 'env -0 2>/dev/null || env'; printf %s '${LOGIN_SHELL_PATH_MARKER}'`;

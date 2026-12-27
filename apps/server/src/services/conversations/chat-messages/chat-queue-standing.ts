@@ -107,6 +107,10 @@ const NOT_DELIVERED: Record<TurnRefusal | typeof TURN_NO_ANSWER, string> = {
   'package-command-unavailable': 'Not delivered: the installed command is unavailable.',
   'runtime-not-ready':
     'Not delivered: the agent in that chat didn’t finish getting ready. Send it again.',
+  'start-not-recorded':
+    'Not delivered: that chat’s computer couldn’t record the message. Its person needs to look.',
+  'stopped-before-start':
+    'Not delivered: a person stopped that chat before its agent got the message.',
 };
 
 /**

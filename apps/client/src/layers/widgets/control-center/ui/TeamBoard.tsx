@@ -77,7 +77,13 @@ function AgentRow({
   return (
     <li data-testid="team-agent-row">
       <div className="flex h-11 min-w-0 items-center gap-2 px-2 text-xs">
-        <AgentAvatar color={row.agent.color} emoji={row.agent.emoji} size="xs" badge={null} />
+        <AgentAvatar
+          color={row.agent.color}
+          emoji={row.agent.emoji}
+          nickname={row.agent.nickname}
+          size="xs"
+          badge={null}
+        />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">{row.agent.name}</span>
           <FadeText text={teamRowCount(row)} className="text-muted-foreground" />

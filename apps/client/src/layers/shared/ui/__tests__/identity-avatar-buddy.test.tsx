@@ -82,6 +82,22 @@ describe('with the experiment on', () => {
     expect(disc().querySelector('.sr-only')?.textContent).toBeTruthy();
   });
 
+  it('draws the small dot only where the surface asked for one, and only while working', async () => {
+    const face = { kind: 'agent', color: '#336699', nickname: NICKNAME } as const;
+    render(
+      <>
+        <IdentityAvatar data-testid="disc" {...face} status="working" buddyDot />
+        <IdentityAvatar data-testid="no-dot" {...face} status="working" />
+        <IdentityAvatar data-testid="still" {...face} status="needs-you" buddyDot />
+      </>
+    );
+    await on();
+    const dot = '[data-slot="identity-buddy-dot"]';
+    expect(disc().querySelector(dot)).not.toBeNull();
+    expect(screen.getByTestId('no-dot').querySelector(dot)).toBeNull();
+    expect(screen.getByTestId('still').querySelector(dot)).toBeNull();
+  });
+
   it('wraps every edge token in hsl(), or the whole shadow draws nothing', async () => {
     render(<IdentityAvatar data-testid="disc" kind="agent" color="#336699" nickname={NICKNAME} />);
     await on();

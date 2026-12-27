@@ -41,6 +41,7 @@ import type {
   ConnectorMigrationResult,
   LegacyConnectionMigrationInput,
 } from './legacy-connection-migration.js';
+import { errorClass } from './unknown-failure.js';
 
 /** Default per-provider deadline for an aggregation call, in milliseconds. */
 const DEFAULT_PROVIDER_TIMEOUT_MS = 5_000;
@@ -51,6 +52,9 @@ const DEFAULT_PROVIDER_TIMEOUT_MS = 5_000;
  * several pages, so a 5-second budget would fail a large way on every run.
  */
 export const DEFAULT_SIGN_IN_REFRESH_TIMEOUT_MS = 20_000;
+
+/** A provider that did not answer in the time it had. */
+class ConnectorTimeoutError extends Error {}
 
 /** One provider's degradation notice — a backend that failed or timed out. */
 export interface ConnectorWarning {
@@ -66,8 +70,8 @@ export interface SignInRefreshFailure {
   providerInstanceId: ConnectorProviderInstanceId;
   /** Its backend type, e.g. `'composio'`. */
   provider: string;
-  /** What went wrong, from the service or the timeout; never a secret. */
-  message: string;
+  /** The class of what the listing threw. */
+  error: string;
 }
 
 /** The result of refreshing every registered instance's sign-in status. */
@@ -116,7 +120,10 @@ export interface ConnectorRegistryOpts {
  */
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    const timer = setTimeout(
+      () => reject(new ConnectorTimeoutError(`${label} timed out after ${ms}ms`)),
+      ms
+    );
     promise.then(
       (value) => {
         clearTimeout(timer);
@@ -531,7 +538,7 @@ export class ConnectorRegistry {
         failures.push({
           providerInstanceId: provider.instanceId,
           provider: provider.type,
-          message: result.reason instanceof Error ? result.reason.message : String(result.reason),
+          error: errorClass(result.reason),
         });
       }
     });

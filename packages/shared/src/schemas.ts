@@ -2218,9 +2218,16 @@ export const TerminalReasonSchema = z
 export type TerminalReason = z.infer<typeof TerminalReasonSchema>;
 
 /**
+ * How a turn ends when a Stop landed before the agent got its words: nothing
+ * was sent, so only DorkOS's own record of the turn holds them.
+ */
+export const STOPPED_BEFORE_START = 'stopped_before_start';
+
+/**
  * The terminal reasons that mean a turn was CUT SHORT rather than finishing or
  * failing — the SDK's two abort reasons, plus the `interrupted` DorkOS supplies
- * itself when a stop killed the process before the SDK could name one.
+ * itself when a stop killed the process before the SDK could name one, and
+ * {@link STOPPED_BEFORE_START}.
  *
  * **One source, because two readings of one turn may not disagree.** The
  * session projector settles these as the `interrupted` lifecycle, and the
@@ -2241,6 +2248,7 @@ export type TerminalReason = z.infer<typeof TerminalReasonSchema>;
  */
 export const INTERRUPTED_TERMINAL_REASONS: ReadonlySet<string> = new Set([
   'interrupted',
+  'stopped_before_start',
   'aborted_streaming',
   'aborted_tools',
 ]);

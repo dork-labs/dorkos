@@ -66,6 +66,8 @@ export interface IdentityHoverCardDescriptor {
    * emoji. Used as the caller gives it; this card builds no URLs.
    */
   imageUrl?: string;
+  /** Agents only: the stored nickname its Block Buddy is drawn from (DOR-3065). */
+  nickname?: string;
   /** Where a human participant is posting from. Ignored for `agent`/`system`. */
   origin?: IdentityOrigin;
   /** Runtime, model, and live working state. Ignored for `human`/`system`. */
@@ -210,7 +212,7 @@ function IdentityHoverCard({
   openOnClick = false,
   className,
 }: IdentityHoverCardProps) {
-  const { kind, displayName, handle, color, emoji, imageUrl, origin, agent } = identity;
+  const { kind, displayName, handle, color, emoji, imageUrl, nickname, origin, agent } = identity;
   // `IdentityAvatar` mixes this straight into `color-mix()`, and this app's
   // theme tokens store a bare `H S% L%` triple (e.g. `0 0% 9%`) rather than a
   // full `<color>` — an unwrapped `var(--muted-foreground)` here makes the
@@ -332,6 +334,8 @@ function IdentityHoverCard({
             color={avatarColor}
             emoji={emoji}
             imageUrl={imageUrl}
+            nickname={nickname}
+            buddyDot
             fallback={initialOf(displayName)}
             // Shape, fill and mark all come from the kind now, and the pulsing
             // dot from `status` — this card used to hand-roll all four, and

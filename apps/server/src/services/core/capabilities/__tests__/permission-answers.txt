@@ -217,7 +217,7 @@ directory: create
 extensions: disable_extension, dismiss_approval, enable_extension, forget_approval, move_out, remove, restart, revoke_run_approval, stop_trusting_source, trust_source
 files: create, delete, rename, reveal, save
 heartbeat: choose_triage_credits, view_page
-local-browser: get_modes, list_profiles, stop_profile_share
+local-browser: create_profile, delete_profile, disconnect, finish_sign_in, forget_sign_ins, get_handoff_state, get_modes, hand_back, list_profiles, navigate, open_sign_in_window, open_window, pause, resume, select_tab, step_history, stop_handoff, stop_profile_share, take_over
 marketplace: list_dev_links, revert_update, skip_security_update
 mcp: add_global_server, check_global_args, check_global_tools, list_global_allows, list_global_servers, remove_global_server, replace_global_server, set_global_server_access, undo_global_allow
 memory: tidy_mode, tidy_now, tidy_runs, tidy_status, tidy_undo
