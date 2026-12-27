@@ -11,7 +11,8 @@ import { createTestDb } from '@dorkos/test-utils/db';
 
 import { initAuth } from '../../services/core/auth/index.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
-import { SKIPPABLE_MIDDLEWARE, honoPath, mountedCapabilities } from '../capability-http.js';
+import { honoPath, mountedCapabilities } from '../capability-http.js';
+import { SKIPPABLE_MIDDLEWARE } from '../capability-mount-skips.js';
 import { ownerFactorsRoutes } from './settings-door-routes.js';
 
 const skips = Object.keys(SKIPPABLE_MIDDLEWARE).filter((key) =>
