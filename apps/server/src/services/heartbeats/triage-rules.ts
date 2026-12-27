@@ -5,7 +5,7 @@
  * - `quiet`: nothing needs the agent — only informational changes, and only
  *   ones that touch nothing serious.
  * - `work`: the agent should work on it now — a local message to it unanswered,
- *   a to-do it was just woken to start or check in on (DOR-3034), an overdue to-do, a failed or parked run, a lost connection, a failing
+ *   a to-do it was just woken to start or check in on (DOR-3034), an overdue to-do, a failed run, a lost connection, a failing
  *   check on its own branch, open work gone quiet (DOR-3674), a watch it asked
  *   for that fired (one-wake §10.4 gap 4).
  * - `undecided`: anything else, including any change with non-empty

@@ -83,7 +83,7 @@ const BASELINE: Record<string, number> = {
   // chat with no readable record reads as possibly cleared, so its reads fail closed.
   'server/services/core/runtime-seam/session-metadata-columns.ts': 2,
   'server/services/core/runtime-seam/spin-off-start.ts': 1,
-  'server/services/core/session-relay/relay-serves.ts': 15,
+  'server/services/core/session-relay/relay-serves.ts': 16,
   'server/services/notifications/emitters/run-lifecycle.ts': 2,
   'server/services/record/audit/session-visibility.ts': 1,
   'server/services/rooms/handoff/handoff-presentation.ts': 4,
@@ -94,7 +94,7 @@ const BASELINE: Record<string, number> = {
   'server/services/runs/effects/move-waiting-run.ts': 1,
   'server/services/runs/effects/start-turns.ts': 3,
   'server/services/runs/effects/todo-wake.ts': 2,
-  'server/services/runs/effects/turn-notices.ts': 1,
+  'server/services/runs/effects/turn-notices.ts': 2, // a schedule's run, and a refused schedule's turn
   'server/services/runs/extension-start/intents.ts': 7,
   'server/services/runs/hand-over-now.ts': 1,
   'server/services/runs/index.ts': 1,
@@ -110,13 +110,15 @@ const BASELINE: Record<string, number> = {
   'server/services/runs/wakes/wake-delivery.ts': 1,
   'server/services/runs/web-chat-cap.ts': 1,
   'server/services/runtimes/claude-code/sdk/server-failure-witness.ts': 1,
+  // A refused schedule's turn has no person waiting, so it queues for a slot as an agent's does.
+  'server/services/runtimes/claude-code/sessions/slot-wait/warm-pool-options.ts': 1,
   'server/services/session/fleet/limit-state.ts': 5,
-  'server/services/session/launch/launch-session.ts': 8,
+  'server/services/session/launch/launch-session.ts': 7,
   'server/services/session/launch/protected-launch.ts': 1,
   // A drain join never starts from a direct send's row, nor takes one in (DOR-5319, §18.1 item 7).
   'server/services/session/message-dispatcher/join-chat-rows.ts': 2,
   'server/startup/steps/permissions/local-browser-outside-turn.ts': 3,
-  'server/services/session/origin/turn-origin.ts': 45, // + wordsFromOrigin, Security 12-23/24
+  'server/services/session/origin/turn-origin.ts': 50, // + wordsFromOrigin (Security 12-23/24), turnStarterForOrigin
   'server/services/session/package-commands/package-command-turn.ts': 1,
   'server/services/session/turn-port/chat-box-launch.ts': 2,
   'server/services/session/turn-port/chat-message-launch.ts': 2,
@@ -131,9 +133,9 @@ const BASELINE: Record<string, number> = {
   'server/startup/computers/agent-run-starts.ts': 2,
   'shared/turn-chat-box.ts': 2,
   'shared/turn-command-intent.ts': 7, // wordsWaitInComposer, moved from turn-port.ts
-  'shared/turn-origin-marks.ts': 15,
-  'shared/turn-origin.ts': 15,
-  'shared/turn-port.ts': 15,
+  'shared/turn-origin-marks.ts': 16,
+  'shared/turn-origin.ts': 16,
+  'shared/turn-port.ts': 16,
 };
 
 describe('origin-kind trust sites', () => {

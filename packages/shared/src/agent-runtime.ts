@@ -1137,6 +1137,7 @@ export type TurnStarter =
   | 'outside-message'
   | 'agent'
   | 'room-messages'
+  | 'refused-schedule'
   | 'unknown';
 
 /** An installed command resolved for this exact, already-owned turn. */

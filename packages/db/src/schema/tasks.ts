@@ -236,6 +236,15 @@ export const pulseSchedules = sqliteTable('pulse_schedules', {
    * any gate: it is what the approval card shows, not an approval.
    */
   followedAgentChanges: text('followed_agent_changes'),
+  /**
+   * The refusal problem this schedule is in (DOR-4545), as JSON
+   * `{ id, refusals, lastRunId, told }`: the run that was refused first, how many
+   * have been since, the last of them, and whether anybody was told. Kept here
+   * because run history is pruned. Written with a refused run's ending, cleared
+   * by a run that completes or a message dropped untold, never by an edit. NULL:
+   * no problem.
+   */
+  refusalProblem: text('refusal_problem'),
   enabled: integer('enabled', { mode: 'boolean' }).notNull().default(true),
   /**
    * When this schedule stopped being able to run (switched off, waiting for

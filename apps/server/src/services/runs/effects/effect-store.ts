@@ -400,6 +400,23 @@ export class EffectStore {
   }
 
   /**
+   * How many wakes under a key prefix were saved for one agent since a moment,
+   * in whatever state: what a daily limit on them counts.
+   *
+   * @param keyPrefix - What the keys start with.
+   * @param agentId - The agent their payload names.
+   * @param since - Epoch ms.
+   */
+  countWakesFor(keyPrefix: string, agentId: string, since: number): number {
+    const row = this.db.get<{ saved: number }>(sql`
+      SELECT count(*) AS saved FROM ${turnEffects}
+      WHERE kind = 'wake_chat' AND substr(key, 1, ${keyPrefix.length}) = ${keyPrefix}
+        AND json_extract(payload_json, '$.agentId') = ${agentId}
+        AND created_at >= ${new Date(since).toISOString()}`);
+    return row.saved;
+  }
+
+  /**
    * Take back every lease another boot held and let run out (§6.2, rule 1;
    * §7.3, step 3): a `repeatable` effect goes back to `pending`, due now, and
    * a `once` effect is `unknown`, never run again. A lease this boot holds is
