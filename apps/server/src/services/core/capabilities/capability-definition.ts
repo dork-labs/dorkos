@@ -325,9 +325,9 @@ export interface CapabilityDefinition<
    * spends nothing, and the approved retry keeps its caller, named by its own
    * credential. For a handler that acts as whoever is calling. A call with no
    * caller is refused before the gate, so no card is raised for it. `'programs'`
-   * binds and names a program's key alone, and changes nothing for any other
-   * caller, a call with none included. The census in `caller-in-call.test.ts`
-   * pins who declares it.
+   * binds and names a program's key alone: a key's call that names no program is
+   * refused, and nothing changes for a call that came with no key. The census in
+   * `caller-in-call.test.ts` pins who declares it.
    */
   approvalBindsCaller?: true | 'programs';
   /**

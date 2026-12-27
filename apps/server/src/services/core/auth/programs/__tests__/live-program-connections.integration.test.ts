@@ -249,6 +249,17 @@ describe.each([
     expect(made).toBe(shells + 1);
   });
 
+  it.each(['Ask first', 'Act', 'Full autonomy'] as const)(
+    'refuses a key at %s that also sends an agent token nobody knows, with no card',
+    async (level) => {
+      const { auth } = await program(level);
+      const [shells, asked] = [made, cards().length];
+      const res = await openTerminal({ ...auth, 'x-dorkos-agent': 'dork_agent_made-up' }, door);
+      expect([res.status, res.body.code]).toEqual([403, 'caller_unidentified']);
+      expect([made, cards().length]).toEqual([shells, asked]);
+    }
+  );
+
   it.each([
     ['removed', (id: string) => betterAuth('delete', { keyId: id })],
     [

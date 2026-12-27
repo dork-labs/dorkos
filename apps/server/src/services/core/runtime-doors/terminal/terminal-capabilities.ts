@@ -129,7 +129,8 @@ const createTerminalCapability = defineCapability({
     403: {
       description:
         '`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` ' +
-        '(DorkOS may not read the folder, or the API key is Read only) or `not_from_network` ' +
+        '(DorkOS may not read the folder, or the API key is Read only), `caller_unidentified` ' +
+        '(an API key sent with an agent token DorkOS doesn’t know) or `not_from_network` ' +
         '(a sign-in on your network).',
     },
     429: { description: '`terminal_limit`: too many terminals are open; close one first.' },
