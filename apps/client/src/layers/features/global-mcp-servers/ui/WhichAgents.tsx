@@ -53,11 +53,11 @@ export function WhichAgents({ excluded, onChange, disabled }: WhichAgentsProps) 
           {agents.map((agent) => {
             const id = `${baseId}-${agent.id}`;
             const name = agent.displayName ?? agent.name;
-            const { color, emoji } = resolveAgentVisual(agent);
+            const visual = resolveAgentVisual(agent);
             const gets = !excluded.includes(agent.id);
             return (
               <li key={agent.id} className="flex min-h-11 items-center gap-3">
-                <AgentAvatar color={color} emoji={emoji} size="sm" badge={null} />
+                <AgentAvatar {...visual} size="sm" badge={null} />
                 <Label htmlFor={id} className="min-w-0 flex-1 cursor-pointer truncate py-2">
                   {name}
                 </Label>

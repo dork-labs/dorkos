@@ -7395,6 +7395,9 @@
           "hasAgentPath": {
             "type": "boolean"
           },
+          "requesterAgentId": {
+            "type": "string"
+          },
           "area": {
             "type": [
               "string",

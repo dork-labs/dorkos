@@ -293,12 +293,7 @@ export function TaskRow({
           <div className="flex min-w-0 items-start gap-1.5 [grid-area:head] sm:items-center">
             {shouldShowAgent && agent ? (
               <>
-                <AgentAvatar
-                  color={agentVisual!.color}
-                  emoji={agentVisual!.emoji}
-                  size="xs"
-                  className="shrink-0"
-                />
+                <AgentAvatar {...agentVisual!} size="xs" className="shrink-0" />
                 {/* Never shrinks below its own cap: a long schedule name
                       once crushed it to one letter at 390px. It keeps up to
                       30% of a phone line, then 40%, and ends in "…". */}

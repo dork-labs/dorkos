@@ -343,6 +343,8 @@ export function launchDispatch(
       ...(turn.continuationHold && (row?.content ?? plan.content) === plan.content
         ? { continuationHold: true as const }
         : {}),
+      // Kept however the row was reworded: it can only tighten the turn.
+      ...(turn.continues || kept?.continues ? { continues: true as const } : {}),
       // A mark the turn carries on from work it continues: it marks, and lowers nothing (DOR-3561).
       // A mini app's message carries one too, read from who queued the row (DOR-4594).
       ...(turn.carriedMarks?.outsider === true ||

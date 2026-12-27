@@ -116,6 +116,7 @@ const CARRY_FIELDS: ReadonlySet<string> = new Set([
   'docEvents',
   'carriedMarks',
   'continuationHold',
+  'continues',
   'unattended',
 ]);
 

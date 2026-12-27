@@ -29,7 +29,12 @@ import { resumeAfterMcpSignin, type McpSigninConnectedEvent } from '../mcp-signi
 import { installRunRecord, uninstallRunRecord, wakeChat } from '../../runs/index.js';
 import { disposeProjector, getOrCreateProjector } from '../../session/index.js';
 import { noteTurnHold, setContinuationHoldDb } from '../../core/turn-power/continuation-hold.js';
-import { TEAMMATE_LIMIT, ranUnder } from '../../core/turn-power/__tests__/teammate-turn.fixture.js';
+import {
+  LIMITED_AND_MARKED,
+  TEAMMATE_LIMIT,
+  ranUnder,
+  readUnderLimit,
+} from '../../core/turn-power/__tests__/teammate-turn.fixture.js';
 
 const AGENT_ID = '01HV7KJZZZ0000000000000000';
 const SERVER = 'granola';
@@ -266,5 +271,12 @@ describe('resumeAfterMcpSignin', () => {
     resumeAfterMcpSignin(EVENT, wakeChat, NOW);
     const [woken] = wakes().map(({ wake }) => wake.start);
     expect(woken!.permissionCeiling).toEqual(TEAMMATE_LIMIT);
+  });
+
+  it('starts the nudge with the limit and the mark of a turn that read outside words', async () => {
+    setContinuationHoldDb(createTestDb());
+    await readUnderLimit(SESSION_ID);
+    resumeAfterMcpSignin(EVENT, wakeChat, NOW);
+    expect(wakes()[0]!.wake.start).toMatchObject(LIMITED_AND_MARKED);
   });
 });

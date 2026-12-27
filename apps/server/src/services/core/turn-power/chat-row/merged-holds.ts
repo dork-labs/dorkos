@@ -5,30 +5,94 @@
  *
  * @module services/core/turn-power/chat-row/merged-holds
  */
-import type { TeammateOrigin } from '@dorkos/shared/agent-runtime';
-import { mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
+import type {
+  TeammateOrigin,
+  TurnPermissionBound,
+  TurnPermissionCeiling,
+} from '@dorkos/shared/agent-runtime';
+import { ceilingHoldsForOutsider, mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
+import { TurnPermissionCeilingSchema } from '@dorkos/shared/turn-port';
 
 /**
  * What a merged chat row keeps of the holds (DOR-4593): held if either row was, and a stranger's
- * if either was, or if either is not known. Only two vouched rows stay vouched.
+ * if either was, or if either is not known. Only two vouched rows stay vouched. A held row's limit
+ * is kept only when no other held row says something else.
  *
  * @param a - One row's holds.
  * @param b - The other row's holds.
  */
-export function mergedHolds(
-  a: { lastTurnHeld: boolean | null; bridgedSender: 'vouched' | 'stranger' | null },
-  b: { lastTurnHeld: boolean | null; bridgedSender: 'vouched' | 'stranger' | null }
-): { lastTurnHeld: boolean | null; bridgedSender: 'vouched' | 'stranger' | null } {
-  const held = a.lastTurnHeld === true || b.lastTurnHeld === true;
+export function mergedHolds(a: RowHolds, b: RowHolds): RowHolds {
+  const held = [a, b].filter((row) => row.lastTurnHeld === true);
+  const limits = new Set(held.map((row) => row.lastTurnLimit));
   return {
-    lastTurnHeld: held ? true : (a.lastTurnHeld ?? b.lastTurnHeld),
-    bridgedSender:
-      a.bridgedSender === 'vouched' && b.bridgedSender === 'vouched'
-        ? 'vouched'
-        : a.bridgedSender === 'stranger' || b.bridgedSender === 'stranger'
-          ? 'stranger'
-          : null,
+    lastTurnHeld: held.length > 0 ? true : (a.lastTurnHeld ?? b.lastTurnHeld),
+    lastTurnLimit: limits.size === 1 ? [...limits][0]! : null,
+    bridgedSender: mergedSender(a.bridgedSender, b.bridgedSender),
   };
+}
+
+/**
+ * Whose words two joined chats hold: a stranger's if either does, vouched for only if both are,
+ * else not known.
+ *
+ * @param a - One chat's record.
+ * @param b - The other's.
+ */
+export function mergedSender(
+  a: RowHolds['bridgedSender'],
+  b: RowHolds['bridgedSender']
+): RowHolds['bridgedSender'] {
+  if (a === 'stranger' || b === 'stranger') return 'stranger';
+  return a === 'vouched' && b === 'vouched' ? 'vouched' : null;
+}
+
+/** The holds one chat row keeps. */
+interface RowHolds {
+  lastTurnHeld: boolean | null;
+  lastTurnLimit: string | null;
+  bridgedSender: 'vouched' | 'stranger' | null;
+}
+
+/** A held turn that started with no limit, as `last_turn_limit` keeps it. */
+const NO_LIMIT = 'none';
+
+/**
+ * A turn's limit as its chat's row keeps it.
+ *
+ * @param ceiling - The ceiling the turn started with, if any.
+ * @param own - What the start itself held the turn to, beside the ceiling, if anything.
+ */
+export function storedLimitOf(
+  ceiling: TurnPermissionCeiling | undefined,
+  own?: TurnPermissionBound
+): string {
+  if (ceiling === undefined) return own === undefined ? NO_LIMIT : JSON.stringify(own);
+  // A held turn's limit is the hold: a second bound beside an empty list would replace it.
+  if (own === undefined || ceilingHoldsForOutsider(ceiling)) return JSON.stringify(ceiling);
+  const bounds: readonly unknown[] = Array.isArray(ceiling) ? ceiling : [ceiling];
+  const said = bounds.some((bound) => JSON.stringify(bound) === JSON.stringify(own));
+  return JSON.stringify(said ? ceiling : [...bounds, own]);
+}
+
+/**
+ * What a turn that carries on a held one starts with, from the row's `last_turn_limit`: that
+ * turn's own limit. `undefined` when the turn must be held to the runtime's default instead: the
+ * held turn was itself (a stranger started it), or its limit is not known or cannot be read.
+ *
+ * @param stored - The row's `last_turn_limit`.
+ */
+export function limitToCarryOn(
+  stored: string | null
+): { permissionCeiling?: TurnPermissionCeiling } | undefined {
+  if (stored === null) return undefined;
+  if (stored === NO_LIMIT) return {};
+  try {
+    const parsed = TurnPermissionCeilingSchema.safeParse(JSON.parse(stored));
+    if (!parsed.success || ceilingHoldsForOutsider(parsed.data)) return undefined;
+    return { permissionCeiling: parsed.data };
+  } catch {
+    return undefined;
+  }
 }
 
 /**

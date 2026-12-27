@@ -57,6 +57,9 @@
  * file. "The last release" is the newest `v*` tag on origin plus any newer
  * `release/v*` branch, which may be cut but not tagged yet. It is read only when
  * a removal or retype is not covered, and if it cannot be read the finding stands.
+ * This holds only while the base has no `CONFIG_MIGRATIONS` key waiting for a
+ * release: such a key runs on stored files at the next upgrade, so the last
+ * release's shape alone no longer says what those files will hold.
  * A build of `main` may leave the key in a file; conf keeps and ignores it
  * (DOR-1221).
  *
@@ -82,7 +85,12 @@ import {
   shapeOf,
   type ConfigShape,
 } from './shape.ts';
-import { MIGRATIONS_FILE, compareSemver, readMigrationTable } from '../release/migration-table.ts';
+import {
+  MIGRATIONS_FILE,
+  compareSemver,
+  pendingKeys,
+  readMigrationTable,
+} from '../release/migration-table.ts';
 import { exitOnHelp } from '../lib/gate-help.mjs';
 
 /** The committed shape, repo-relative. */
@@ -121,6 +129,16 @@ export interface Waiver {
   reason: string;
 }
 
+/** One release that counts as the last one. */
+export interface Release {
+  /** Its version, `X.Y.Z`. */
+  version: string;
+  /** Its config shape. */
+  shape: ConfigShape;
+  /** Its migrations file. */
+  migrations: string;
+}
+
 /** Everything one run compares. */
 export interface CheckInput {
   /** The shape at the base, or null when the base had no shape file yet. */
@@ -137,8 +155,8 @@ export interface CheckInput {
   baseWaivers: readonly Waiver[];
   /** The waivers at HEAD. */
   headWaivers: readonly Waiver[];
-  /** The shape of each release that counts as the last one; none when unread. */
-  releases?: readonly ConfigShape[];
+  /** Each release that counts as the last one; none when unread. */
+  releases?: readonly Release[];
 }
 
 /** The parent of a path: `a.b[]` for `a.b[].c`, `a.b` for `a.b[]`, `''` at the top. */
@@ -219,21 +237,30 @@ export function readWaivers(text: string, where: string): Waiver[] {
 }
 
 /** Whether `head` has `path`, and everything under it, exactly as every release does. */
-function matchesReleases(
-  path: string,
-  head: ConfigShape,
-  releases: readonly ConfigShape[]
-): boolean {
+function matchesReleases(path: string, head: ConfigShape, releases: readonly Release[]): boolean {
   const within = (key: string) =>
     key === path || key.startsWith(`${path}.`) || key.startsWith(`${path}[]`);
   return (
     releases.length > 0 &&
-    releases.every((release) =>
-      [...Object.keys(head), ...Object.keys(release)]
+    releases.every(({ shape }) =>
+      [...Object.keys(head), ...Object.keys(shape)]
         .filter(within)
-        .every((key) => head[key] === release[key])
+        .every((key) => head[key] === shape[key])
     )
   );
+}
+
+/**
+ * The base's migration keys that the newest of `releases` does not run: those
+ * above its version, and those merged too late to be in its table.
+ */
+function unreleasedKeys(baseMigrations: string | null, releases: readonly Release[]): string[] {
+  const newest = [...releases].sort((a, b) => compareSemver(b.version, a.version))[0];
+  if (!newest || baseMigrations === null) return [];
+  const keys = readMigrationTable(baseMigrations);
+  const above = pendingKeys(keys, newest.version);
+  const shipped = readMigrationTable(newest.migrations);
+  return keys.filter((key) => above.includes(key) || !shipped.includes(key));
 }
 
 /** Run the comparison; returns one line per finding, empty when the PR is covered. */
@@ -257,6 +284,8 @@ export function checkConfigMigration(input: CheckInput): { findings: string[]; n
           old.path === waiver.path && old.change === waiver.change && old.reason === waiver.reason
       )
   );
+  const releases = input.releases ?? [];
+  const waiting = unreleasedKeys(input.baseMigrations, releases);
   const findings: string[] = [];
   if (migration && needed.length) notes.push(`covered: the PR ${migration} in ${MIGRATIONS_FILE}`);
   for (const change of migration ? [] : needed) {
@@ -266,7 +295,8 @@ export function checkConfigMigration(input: CheckInput): { findings: string[]; n
     if (waiver) notes.push(`${change.kind} ${change.path}: no migration, because ${waiver.reason}`);
     else if (
       change.kind !== 'added' &&
-      matchesReleases(change.path, input.head, input.releases ?? [])
+      !waiting.length &&
+      matchesReleases(change.path, input.head, releases)
     )
       notes.push(
         `${change.kind} ${change.path}: needs no migration, the last release already has it this way`
@@ -331,7 +361,7 @@ function readAt(ref: string, path: string): string | null {
  * The refs that count as the last release, from `git ls-remote` output: the
  * newest `vX.Y.Z` tag, and every `release/vX.Y.Z` branch newer than it.
  */
-export function releaseRefs(lsRemote: string): { ref: string; sha: string }[] {
+export function releaseRefs(lsRemote: string): { ref: string; sha: string; version: string }[] {
   const refs = lsRemote.split('\n').flatMap((line) => {
     const match = /^([0-9a-f]{40})\trefs\/(tags|heads\/release)\/v(\d+\.\d+\.\d+)$/.exec(line);
     return match ? [{ sha: match[1]!, tag: match[2] === 'tags', version: match[3]! }] : [];
@@ -343,20 +373,23 @@ export function releaseRefs(lsRemote: string): { ref: string; sha: string }[] {
   return [newest, ...cut].map(({ sha, tag, version }) => ({
     ref: `${tag ? '' : 'release/'}v${version}`,
     sha,
+    version,
   }));
 }
 
-/** The config shape of each ref {@link releaseRefs} names; throws if one cannot be read. */
-function readReleases(): ConfigShape[] {
+/** What the gate reads of each ref {@link releaseRefs} names; throws if one cannot be read. */
+function readReleases(): Release[] {
   const listed = git(['ls-remote', 'origin', 'refs/tags/v*', 'refs/heads/release/v*']);
   // `--depth` in a full clone would cut its history short, so only a shallow one asks for it.
   const depth = git(['rev-parse', '--is-shallow-repository']).trim() === 'true';
-  return releaseRefs(listed).map(({ ref, sha }) => {
+  return releaseRefs(listed).map(({ ref, sha, version }) => {
     if (readAt(sha, SHAPE_PATH) === null)
       git(['fetch', '--no-tags', ...(depth ? ['--depth=1'] : []), 'origin', sha]);
     const text = readAt(sha, SHAPE_PATH);
     if (text === null) throw new Error(`${ref} has no ${SHAPE_PATH}`);
-    return parseShape(text, `${SHAPE_PATH} at ${ref}`);
+    const migrations = readAt(sha, MIGRATIONS_FILE);
+    if (migrations === null) throw new Error(`${ref} has no ${MIGRATIONS_FILE}`);
+    return { version, shape: parseShape(text, `${SHAPE_PATH} at ${ref}`), migrations };
   });
 }
 
