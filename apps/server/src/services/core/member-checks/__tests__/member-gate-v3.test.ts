@@ -155,6 +155,8 @@ const READERS: Record<string, string> = {
   'services/core/member-checks/member-gate.ts': 'memberMay, the one function a moved site asks',
   'services/core/agent-identity/capability-attribution.ts':
     "the audit line's outside mark (§7.2), never a decision",
+  'services/core/capabilities/context/unrecorded-call.ts':
+    "keeps an outside caller's audit row, never a decision about access",
 };
 
 /** A read of a context's `member`: `context.member`, `ctx?.member`, or `{ member } = context`. */
