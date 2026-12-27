@@ -14,6 +14,7 @@ import { cn } from '@/layers/shared/lib/utils';
 import { useAvatarPackage } from '@/layers/shared/lib/avatar-package/store';
 import type { IdentityOrigin } from '@/layers/shared/lib/identity-origin';
 import { AvatarView } from './avatar-view';
+import { BuddyEdge } from './buddy-edge';
 import { AGENT_GLYPH, platformGlyph } from './identity-glyphs';
 import {
   STATUS_DOT_COLOR,
@@ -111,28 +112,6 @@ const IDENTITY_MARK_GROUP = 'group/identity';
 
 /** A buddy's side in pixels at each size. The tile draws its own art per size. */
 const BUDDY_PX = { xs: 18, sm: 28, md: 36, lg: 48 } as const;
-
-/**
- * What a buddy wears outside its tile. A state never changes the face, so the
- * words and the ring carry what the pose starts.
- *
- * The 1px plate in the page colour is on every buddy: the genome holds each ground
- * at 3:1 against the page, not against a tinted row, so the plate gives it the
- * page back. `working` draws no ring, because rows keep their own moving dot.
- *
- * These tokens hold bare HSL numbers, so each needs its `hsl()`. Without it the
- * whole shadow is invalid and draws nothing, with no error anywhere.
- */
-const BUDDY_EDGE: Record<IdentityStatus, string> = {
-  idle: 'shadow-[0_0_0_1px_hsl(var(--background))]',
-  working: 'shadow-[0_0_0_1px_hsl(var(--background))]',
-  'needs-you':
-    'shadow-[0_0_0_1px_hsl(var(--background)),0_0_0_2.5px_hsl(var(--status-warning-fg))]',
-  error: 'shadow-[0_0_0_1px_hsl(var(--background)),0_0_0_2.5px_hsl(var(--destructive))]',
-};
-
-/** A full buddy's art can fade into the page, so its tile keeps a rim of its own ground. */
-const BUDDY_RIM = 'inset-ring-1 inset-ring-(color:--identity-color)';
 
 const identityAvatarVariants = cva(
   // The disc's own colour change rides the identity grammar's slowest speed and
@@ -343,6 +322,8 @@ export interface IdentityAvatarProps
   nickname?: string;
   /** The buddy's side on a phone, for a slot that grows there. */
   buddyPhoneSize?: number;
+  /** Draw a buddy's small working dot, for a surface with no moving dot of its own. */
+  buddyDot?: boolean;
 }
 
 /**
@@ -397,6 +378,7 @@ function IdentityAvatar({
   status = 'idle',
   nickname,
   buddyPhoneSize,
+  buddyDot = false,
   size,
   shape,
   variant,
@@ -552,22 +534,7 @@ function IdentityAvatar({
       }
     >
       {face}
-      {drawsBuddy && (
-        // A child, not the disc's own shadow: an inline `box-shadow` on the disc
-        // would beat the Mark tier's hover ring, which is also a box-shadow.
-        <span
-          aria-hidden
-          data-slot="identity-buddy-edge"
-          className={cn(
-            'pointer-events-none absolute inset-0 rounded-[inherit]',
-            BUDDY_EDGE[status],
-            !holdsBuddy && BUDDY_RIM
-          )}
-        />
-      )}
-      {drawsBuddy && status !== 'idle' && (
-        <span className="sr-only">{STATUS_DOT_LABEL[status]}</span>
-      )}
+      {drawsBuddy && <BuddyEdge status={status} loading={holdsBuddy} dot={buddyDot} />}
       {drawnBadge != null && !(drawsBuddy && badge === undefined) && (
         // Sized off the circle's own font size, exactly as the fallback glyph
         // is, so one rule covers all four diameters instead of a lookup per

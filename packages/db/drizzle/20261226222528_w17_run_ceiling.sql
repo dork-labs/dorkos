@@ -1,1 +1,0 @@
-ALTER TABLE `turn_runs` ADD `permission_ceiling` text;

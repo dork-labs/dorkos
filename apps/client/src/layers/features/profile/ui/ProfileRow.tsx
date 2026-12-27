@@ -8,7 +8,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Check, ChevronDown, ChevronRight, Copy, Lock, X } from 'lucide-react';
 import type { TeamMember } from '@dorkos/shared/team-schemas';
-import { cn, useCopyFeedback } from '@/layers/shared/lib';
+import { cn, useBlockBuddies, useCopyFeedback } from '@/layers/shared/lib';
 import {
   IdentityAvatar,
   PRESS_ROW,
@@ -55,10 +55,12 @@ function RowGlyph({
 
 /** The overlapping discs the Manages row draws before its count. */
 function FaceStack({ members }: { members: TeamMember[] }) {
+  // Buddies never overlap (DOR-3065): their eyes reach near the tile's edge.
+  const { on } = useBlockBuddies();
   const shown = members.slice(0, MAX_FACES);
   if (shown.length === 0) return null;
   return (
-    <span aria-hidden className="flex shrink-0 items-center">
+    <span aria-hidden className={cn('flex shrink-0 items-center', on && 'gap-0.5')}>
       {shown.map((member, index) => {
         const face = teamMemberFace(member);
         return (
@@ -69,12 +71,13 @@ function FaceStack({ members }: { members: TeamMember[] }) {
             color={face.color}
             emoji={face.emoji}
             imageUrl={face.imageUrl}
+            nickname={face.nickname}
             fallback={face.fallback}
             origin={face.origin}
             // No kind badge in a stack this small: three Bot marks in 40px say
             // nothing the squares do not already say.
             badge={null}
-            className={cn('ring-background ring-2', index > 0 && '-ml-1.5')}
+            className={cn(!on && 'ring-background ring-2', !on && index > 0 && '-ml-1.5')}
           />
         );
       })}

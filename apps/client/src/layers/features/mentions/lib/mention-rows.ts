@@ -49,6 +49,8 @@ export interface MentionRow {
   handle?: string;
   emoji?: string;
   color?: string;
+  /** Agents only: the stored nickname its Block Buddy is drawn from (DOR-3065). */
+  nickname?: string;
   /** Never landed on by the keyboard, never inserted by a click. */
   disabled: boolean;
   /** Why, in one short phrase, shown on the row. Only set when `disabled`. */
@@ -95,6 +97,7 @@ export function buildMentionRows(
       ...(handle ? { handle } : {}),
       ...(author.emoji ? { emoji: author.emoji } : {}),
       ...(author.color ? { color: author.color } : {}),
+      ...(author.nickname ? { nickname: author.nickname } : {}),
       disabled: !handle,
       // Shown rather than filtered out: a member who quietly vanished from the
       // picker is worse than one who is there with a reason.

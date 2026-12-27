@@ -15,8 +15,7 @@ import { AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import type { RefObject } from 'react';
 import type { SessionStatusEvent } from '@dorkos/shared/types';
-import type { QueuedMessage } from '@dorkos/shared/schemas';
-import { turnEnded } from '@dorkos/shared/schemas';
+import { turnEnded, type QueuedMessage } from '@dorkos/shared/schemas';
 import type { ComposerInputHandle } from '@/layers/features/composer';
 import { Conversation, useConversation } from '@/layers/features/conversation';
 import { SessionAsks } from './SessionAsks';
@@ -729,8 +728,7 @@ export function SessionComposer({
         </>
       }
       footer={
-        /* `asChild`, so the status line stays a direct child of the card exactly
-           as it was — the serialized-DOM baseline holds it to that. */
+        /* `asChild` keeps the status line a direct child of the card (DOM baseline). */
         <Conversation.Footer asChild>
           <ChatStatusSection
             sessionId={sessionId}
@@ -740,6 +738,7 @@ export function SessionComposer({
             agentName={agentName}
             agentColor={agentVisual.color}
             agentEmoji={agentVisual.emoji}
+            agentNickname={agentVisual.nickname}
             agentPath={selectedCwd ?? undefined}
             lineHidden={asDirectMessage}
           />

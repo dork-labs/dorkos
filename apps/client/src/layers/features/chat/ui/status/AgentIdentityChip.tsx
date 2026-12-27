@@ -13,6 +13,8 @@ interface AgentIdentityChipProps {
   agentColor?: string;
   /** Agent emoji character. */
   agentEmoji?: string;
+  /** The agent's stored nickname, for its Block Buddy (DOR-3065). */
+  agentNickname?: string;
   /** Agent working directory path (enables the context menu actions). */
   agentPath?: string;
   /** Show the avatar alone — the narrowest tier of the line's width budget. */
@@ -38,6 +40,7 @@ export function AgentIdentityChip({
   agentName,
   agentColor,
   agentEmoji,
+  agentNickname,
   agentPath,
   nameHidden,
 }: AgentIdentityChipProps) {
@@ -85,6 +88,7 @@ export function AgentIdentityChip({
             name={agentName}
             color={agentColor}
             emoji={agentEmoji}
+            nickname={agentNickname}
             nameHidden={nameHidden}
             onClick={handleOpenProfile}
             className="max-w-full"
@@ -96,6 +100,7 @@ export function AgentIdentityChip({
           name={agentName}
           color={agentColor}
           emoji={agentEmoji}
+          nickname={agentNickname}
           nameHidden={nameHidden}
           className="max-w-full"
         />

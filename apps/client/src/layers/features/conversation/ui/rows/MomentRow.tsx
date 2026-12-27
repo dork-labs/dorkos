@@ -127,6 +127,7 @@ export function MomentRow({
             color: subject.color,
             emoji: subject.emoji,
             imageUrl: subject.imageUrl,
+            nickname: subject.nickname,
             origin: subjectIdentity?.origin,
             // A chip per fact the host actually resolved, and nothing at all
             // for one it did not — never an invented runtime.

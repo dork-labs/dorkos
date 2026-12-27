@@ -85,58 +85,80 @@ jq -nc '[{filename: "apps/site/src/app/(public)/legal/page.tsx", previous_filena
 out=$("$SCRIPT" hits "$tmp/files.json")
 check 'moving a PM page out still counts' "privacy-telemetry apps/site/src/app/(public)/privacy/page.tsx" "$out"
 
-# --- capability ids and tiers, read from the patch ---
-door=apps/server/src/services/mesh/doors/agent-doors.ts
-hits_of "$door=@@ -1,3 +1,3 @@
-   id: 'agent.current',
+# --- what an agent can call, read from the changed rows of the pin census ---
+census=apps/server/src/services/core/capabilities/__tests__/capability-pin-census.json
+# row <id> <tier> <mcp> [<area> [<audience>]]: one row as the census holds it.
+row() {
+  local id=$1 level=$2 mcp=$3 area=${4:--} audience=${5:--}
+  printf '  "%s tier=%s area=%s audience=%s mcp=%s",' "$id" "$level" "$area" "$audience" "$mcp"
+}
+# census_of <-|+><row>...: the hits of a patch of the census with those lines.
+census_of() {
+  local patch='@@ -1,3 +1,3 @@
+ [' l
+  for l in "$@"; do patch+=$'\n'$l; done
+  hits_of "$census=$patch"
+}
+hit="0 capability-id-tier $census"
+census_of "+$(row chat.shout act in-session,external)"
+check 'a new capability an MCP server lists' "$hit" "$rc $out"
+census_of "-$(row chat.shout act in-session)"
+check 'a removed one' "$hit" "$rc $out"
+census_of "-$(row chat.shout act in-session)" "+$(row chat.yell act in-session)"
+check 'a renamed one' "$hit" "$rc $out"
+census_of "-$(row chat.shout observe external)" "+$(row chat.shout act external)"
+check 'its tier changed' "$hit" "$rc $out"
+census_of "+$(row chat.shout act -)"
+check 'a new one no MCP server lists is not a hit' "1 " "$rc $out"
+census_of "-$(row chat.shout act -)"
+check '... nor a removed one' "1 " "$rc $out"
+census_of "-$(row chat.shout observe -)" "+$(row chat.shout destructive -)"
+check '... nor its tier changed' "1 " "$rc $out"
+census_of "-$(row chat.shout act -)" "+$(row chat.shout act in-session)"
+check 'mcp= from - to a server (an agent gains the call)' "$hit" "$rc $out"
+census_of "-$(row chat.shout act in-session)" "+$(row chat.shout act -)"
+check 'mcp= from a server to - (an agent loses the call)' "$hit" "$rc $out"
+census_of "-$(row chat.shout act in-session)" "+$(row chat.shout act in-session,external)"
+check 'which servers list it is not a hit' "1 " "$rc $out"
+census_of "-$(row chat.shout act in-session)" "+$(row chat.shout act in-session messages person)"
+check 'its area and audience are not a hit' "1 " "$rc $out"
+census_of "-$(row a.x act in-session)" "-$(row b.x observe in-session)" "+$(row b.x observe in-session)" "+$(row a.x act in-session)"
+check 'rows are paired by id: moved rows are not a hit' "1 " "$rc $out"
+last=$(row chat.shout act in-session)
+census_of "-${last%,}" "+$last" "+$(row z.last act -)"
+check 'a comma gained by the last row is not a hit' "1 " "$rc $out"
+census_of " $(row chat.shout act in-session)" "+$(row z.last act -)"
+check 'an unchanged row (a context line) is not a hit' "1 " "$rc $out"
+jq -nc --arg f "$census" '[{filename: $f}]' >"$tmp/files.json"
+out=$("$SCRIPT" hits "$tmp/files.json")
+check 'no patch from GitHub: unknown, so it counts' "$hit" "$? $out"
+census_of '+  {"id": "chat.shout"},'
+check 'a changed line that is no census row: unknown, so it counts' "$hit" "$rc $out"
+jq -nc --arg f "$census" '[{filename: "elsewhere.json", previous_filename: $f}]' >"$tmp/files.json"
+out=$("$SCRIPT" hits "$tmp/files.json")
+check 'the census moved away counts' "$hit" "$? $out"
+hits_of "apps/server/src/services/mesh/doors/agent-doors.ts=@@ -1 +1 @@
 -  tier: 'observe',
 +  tier: 'act',"
-check 'a changed capability tier' "0 capability-id-tier $door" "$rc $out"
-hits_of "$door=@@ -1 +1 @@
--  id: 'agent.current',
-+  id: 'agent.whoami',"
-check 'a renamed capability id' 0 "$rc"
-hits_of "$door=@@ -1 +1 @@
-+  id: 'agent.new_door',"
-check 'a new capability id' 0 "$rc"
-hits_of "$door=@@ -1,2 +1,2 @@
-   id: 'agent.current',
-   tier: 'observe',
--  description: 'old',
-+  description: 'new',"
-check 'an unchanged id and tier (context lines) is not a hit' 1 "$rc"
-hits_of "$door=@@ -1 +1 @@
--  id: 'row-1',
-+  id: 'row-2',"
-check 'an id that is not a dotted capability id is not a hit' 1 "$rc"
-jq -nc --arg f "$door" '[{filename: $f}]' >"$tmp/files.json"
-"$SCRIPT" hits "$tmp/files.json" >/dev/null
-check 'no patch (a very large file): its content is unknown and counts' 0 "$?"
-hits_of "apps/server/src/services/mesh/doors/__tests__/agent-doors.test.ts=@@ -1 +1 @@
-+  tier: 'act',"
-check 'a tier in a test is not a hit' 1 "$rc"
-# The table of named member checks gives each a tier, but defines no capability.
-named=apps/server/src/services/core/member-checks/named-actions.ts
-hits_of "$named=@@ -1 +1 @@
-+    tier: 'act',"
-check 'a tier in the named member checks is not a hit' "1 " "$rc $out"
-hits_of "$named=@@ -1 +1 @@
-+    tier: 'act'," "$door=@@ -1 +1 @@
-+  tier: 'act',"
-check '... and does not hide a capability tier changed with it' "0 capability-id-tier $door" "$rc $out"
-hits_of "${named%/*}/member-gate.ts=@@ -1 +1 @@
-+  tier: 'act',"
-check '... only that file: its neighbours still count' 0 "$rc"
-hits_of "$door=@@ -1 +1 @@
-+  tier: 'act'," .claude/skills/mesh/SKILL.md
+check 'server source is not read: the census is what changes with it' "1 " "$rc $out"
+shout=$'@@ -1 +1,2 @@\n+'$(row chat.shout act in-session)
+hits_of "$census=$shout" .claude/skills/mesh/SKILL.md
 check 'an instruction file changed with it: the PM case does not apply' 1 "$rc"
-hits_of "$door=@@ -1 +1 @@
-+  tier: 'act'," AGENTS.md
+hits_of "$census=$shout" AGENTS.md
 check '... the root AGENTS.md counts as one' 1 "$rc"
-hits_of "$door=@@ -1 +1 @@
-+  tier: 'act'," meta/ROADMAP.md
+hits_of "$census=$shout" meta/ROADMAP.md
 check 'the roadmap is no instruction file: both cases count' "0 roadmap-demo-claims meta/ROADMAP.md
-capability-id-tier $door" "$rc $out"
+capability-id-tier $census" "$rc $out"
+# The real census: every row is one the rule can read.
+jq '[{filename: $f, patch: ([.[] | "+  " + tojson + ","] | join("\n"))}]' --arg f "$census" "$repo_root/$census" >"$tmp/files.json"
+unread=$(jq -r -L "$repo_root/scripts/ci" 'include "pm-go-paths"; .[0].patch | split("\n")[] | select(contains("mcp=-\"")) | {patch: .} | select(pm_census_hit) | .patch' "$tmp/files.json")
+check "the repository's census: every mcp=- row is read, and none is a hit" '' "$unread"
+check "... and every other row, added, is a hit" "$(jq '[.[] | select(endswith("mcp=-") | not)] | length' "$repo_root/$census")" \
+  "$(jq -r -L "$repo_root/scripts/ci" 'include "pm-go-paths"; [.[0].patch | split("\n")[] | {patch: .} | select(pm_census_hit)] | length' "$tmp/files.json")"
+jq '(.cases[] | select(.rows != null)).rows = "other"' "$repo_root/ci/pm-go-paths.json" >"$tmp/list.json"
+files "$census"
+"$SCRIPT" hits "$tmp/files.json" "$tmp/list.json" 2>/dev/null
+check 'a rows rule the module does not know: exit 2' 2 "$?"
 
 # --- several cases, list order ---
 hits_of meta/ROADMAP.md 'apps/site/src/app/(public)/privacy/page.tsx'
@@ -150,7 +172,6 @@ if git -C "$repo_root" rev-parse --git-dir >/dev/null 2>&1; then
     include "pm-go-paths";
     [$cfg[0].cases[].paths[] as $g | select(any($t[0][]; pm_glob_any([$g])) | not) | $g] | join(", ")')
   check 'every glob in the list matches a tracked file' '' "$stale"
-  check 'the excluded member-check table is still at its path' "$named" "$(git -C "$repo_root" ls-files -- "$named")"
 fi
 
 # --- bad input ---
@@ -205,6 +226,18 @@ echo '[{"filename":"README.md"},{"filename":"meta/ROADMAP.md"}]' >"$tmp/fx/files
 out=$(GH_WRITE_FAILS=1 "$SCRIPT" label 12)
 check "label: a fork's read-only token warns and passes" 0 "$?"
 check '... and says so' yes "$(grep -qF '::warning::pm-go-paths: could not add pm-go-needed to #12' <<<"$out" && echo yes || echo no)"
+jq -nc --arg f "$census" --arg p "$shout" '[{filename: $f, patch: $p}]' >"$tmp/fx/files"
+: >"$GH_LOG"
+"$SCRIPT" label 12 >/dev/null
+check 'label: an agent gains a call, labelled' yes "$(grep -qF -- '--method POST' "$GH_LOG" && echo yes || echo no)"
+jq -nc --arg f "$census" --arg p "${shout/mcp=in-session/mcp=-}" '[{filename: $f, patch: $p}]' >"$tmp/fx/files"
+: >"$GH_LOG"
+"$SCRIPT" label 12 >/dev/null
+check 'label: a row no MCP server lists, nothing written' no "$(grep -qF -- '--method POST' "$GH_LOG" && echo yes || echo no)"
+jq -nc --arg f "$census" '[{filename: $f}]' >"$tmp/fx/files"
+: >"$GH_LOG"
+"$SCRIPT" label 12 >/dev/null
+check 'label: the census with no patch, labelled' yes "$(grep -qF -- '--method POST' "$GH_LOG" && echo yes || echo no)"
 rm "$tmp/fx/files"
 out=$("$SCRIPT" label 12)
 check 'label: unreadable files warn and pass, writing nothing' "0 yes" "$? $(grep -qF '::warning::' <<<"$out" && echo yes || echo no)"

@@ -7,6 +7,7 @@ import { watchDataUpdate } from './data-update/watch';
 import { isDataUpdateRunning } from './data-update/progress';
 import { chooseServerPort } from './server-port';
 import { spawnServer, type ServerChild } from './server-spawn';
+import { waitForLoginShell } from './shell-path';
 import { formatServerOutput } from './server-output';
 import { recoverFromCrash } from './server-crash-recovery';
 import { describeLogLocation } from './log-location';
@@ -265,6 +266,8 @@ export async function startServer(): Promise<number> {
   expectedExit = false;
   let port: number;
   try {
+    // The shell first, so the port is claimed right after it was found free.
+    await waitForLoginShell();
     port = await chooseServerPort();
     child = spawnServer(port);
   } catch (err) {
