@@ -88,7 +88,7 @@ describe('where the key gate sits', () => {
       ...app.routes[at]!,
       handler: async (_c: unknown, next: () => unknown) => next(),
     };
-    const routes = app.routes.toSpliced(at + 1, 0, other as never);
+    const routes = [...app.routes.slice(0, at + 1), other as never, ...app.routes.slice(at + 1)];
     expect(() => assertNoCapabilityRouteCollisions({ routes }, mountedCapabilities())).toThrow(
       /skips middleware ALL \/\*/
     );
