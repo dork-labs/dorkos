@@ -16,6 +16,7 @@ import { ceilingBounds } from '@dorkos/shared/permission-semantics';
 import type { turnRulesOf } from '../../session/turn-port/turn-rules/holder.js';
 import {
   TurnRulesRefusedError,
+  type ExtensionWriteNotes,
   type SpaceTurns,
   type ToolCallReporter,
 } from '@dorkos/shared/space-turn-port';
@@ -26,7 +27,12 @@ import {
  */
 export type HomeTurnAnswers = Omit<
   SpaceTurns,
-  'recordLevels' | 'boundToAgentLevel' | 'meterTeammates' | 'withinRules' | 'toolCalls'
+  | 'recordLevels'
+  | 'boundToAgentLevel'
+  | 'meterTeammates'
+  | 'withinRules'
+  | 'toolCalls'
+  | 'extensionWrites'
 > & {
   /** Where tool calls go. Whether an approved read may run is not the home's to hand in here. */
   toolCalls: Omit<ToolCallReporter, 'recordApprovedRead'>;
@@ -34,6 +40,13 @@ export type HomeTurnAnswers = Omit<
 
 /** The holder's read (`turnRulesOf`): the in-date object of one chat's run, or none. */
 type HeldRules = typeof turnRulesOf;
+
+/** The bytes a tool should leave are worked out here, so the home cannot vouch for a write made here. */
+const VOUCHES_FOR_NOTHING: ExtensionWriteNotes = {
+  starting: async () => undefined,
+  done: async () => undefined,
+  failed: () => undefined,
+};
 
 /** Hold one send to its run's rules object, or refuse it. */
 function heldToRules<O extends MessageOpts>(
@@ -77,5 +90,6 @@ export function computerSpaceTurns(answers: HomeTurnAnswers, heldRules: HeldRule
       ...(answers as HomeTurnAnswers | undefined)?.toolCalls,
       recordApprovedRead: () => false,
     } as ToolCallReporter,
+    extensionWrites: VOUCHES_FOR_NOTHING,
   };
 }

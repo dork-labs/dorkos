@@ -10,7 +10,7 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import type { DirectoryGrant } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { logger } from '../../../../lib/logger.js';
-import { notify } from '../../../notifications/notification-service.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import {
   firstTimeToldAbout,
   folderAllowsWaitingStatus,
@@ -203,15 +203,10 @@ export async function applyFolderAllowsToLaunch(
     if (folderRulesToHome?.({ agentId: agent.id, hash: decision.hash }, launch.chatId)) {
       return undefined;
     }
-    void notify('agent.folder_rules_too_long', {
+    spaceTurns().tellFolderRulesTooLong({
       agentId: agent.id,
       agentName: agent.name,
       hash: decision.hash,
-    }).catch((err: unknown) => {
-      logger.warn('[FolderAllows] Could not tell the person a folder allow list is too long', {
-        agentId,
-        error: err instanceof Error ? err.message : String(err),
-      });
     });
     return undefined;
   }

@@ -289,6 +289,7 @@ describe('a tool call that once could not be sent', () => {
       agentPath: '/agents/ada',
       runless: { claimDiffered: true },
     });
+    expect(warn.mock.calls[0]![1]).toMatchObject({ chatId: run.sessionId, about: 'shell' });
   });
 });
 

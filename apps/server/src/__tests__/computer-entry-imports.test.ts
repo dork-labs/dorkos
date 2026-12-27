@@ -10,7 +10,8 @@
  *   list. That it never names a file its base's list does not is the
  *   `computer-entry-imports` ratchet's job (`pnpm ratchet --base`), which has
  *   the base commit; these tests run in a one-commit checkout.
- *   Its space section must be empty when C23b lands (I1).
+ *   Its space section is empty and stays empty (I1): the entry reaches no
+ *   space-side file, and a second test holds the list itself to that.
  * - A load the walk cannot follow fails: `computer-entry-graph.ts` says which.
  *
  * W3 proves each rule can fail, with a fixture entry that breaks it.
@@ -24,6 +25,7 @@ import { REPO_ROOT, scanLoads, walkEntryGraph, type EntryGraph } from './compute
 
 const ENTRY = 'apps/server/src/computer-entry.ts';
 const BASELINE = 'apps/server/src/__tests__/computer-entry-imports-baseline.json';
+const WALL_BASELINE = 'apps/server/eslint-rules/computer-wall.baseline.json';
 const FIXTURES = 'apps/server/src/__tests__/fixtures/computer-entry-graph';
 
 /** Forbidden in code, never on the list (C11). */
@@ -80,6 +82,17 @@ describe('the computer entry imports (C11)', () => {
     );
     expect(judge(graph, committed)).toEqual([]);
   }, 120_000);
+
+  it('lists no space-side file, and the wall allows no space-side import or table', () => {
+    // Purpose: fails if either baseline takes a space-side entry back, which the walk above
+    // would then accept (C23b's close, DOR-5158).
+    const wall = JSON.parse(readFileSync(join(REPO_ROOT, WALL_BASELINE), 'utf8')) as {
+      files: Record<string, { space: number; tables: number }>;
+    };
+    const allowed = Object.entries(wall.files).filter(([, n]) => n.space > 0 || n.tables > 0);
+    expect(committed.space).toEqual([]);
+    expect(allowed).toEqual([]);
+  });
 
   it('never lists a forbidden file', () => {
     const listed = [...committed.space, ...committed.frontDoor];

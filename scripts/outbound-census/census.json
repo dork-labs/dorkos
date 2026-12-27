@@ -303,7 +303,7 @@
     "offSwitch": "Do not give agents the browser"
   },
   {
-    "file": "apps/server/src/services/canvas/embed-check.ts",
+    "file": "apps/server/src/lib/embed-check.ts",
     "destination": "An https page an agent puts on a canvas",
     "class": "feature",
     "reason": "Asks the page's site once, with no cookies, whether it may be shown inside the app, so a page that refuses is refused before it draws a blank tab.",

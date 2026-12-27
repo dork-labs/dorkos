@@ -2,7 +2,7 @@
 import type { AgentSession } from '../agent-types.js';
 import { currentDispatch } from '../../../../lib/dispatch-context.js';
 import { isCreditsClaudeRoot } from '../credits-root.js';
-import { recordFailedSeatTurn } from '../../../rooms/reseat/failed-seat-record.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 
 /**
  * Fold only a structured server-error wrapper and positively observed previous-turn billing.
@@ -53,7 +53,7 @@ export function serverFailureWitness(
       billing: billing.perToken ? 'per-token' : 'subscription',
       inference: isCreditsClaudeRoot(billing.root) ? 'credits' : 'own-account',
     };
-    recordFailedSeatTurn(sessionId, session.cwd, session.priorServerFailure);
+    spaceTurns().failedSeats.record(sessionId, session.cwd, session.priorServerFailure);
   }
   return {
     reason: 'claude-server-error-terminal',
