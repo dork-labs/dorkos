@@ -61,7 +61,7 @@ import {
   writePlan,
 } from './limit-plans.js';
 import { getSessionLimitStore, type StoredSessionLimit } from './session-limit-store.js';
-import { ceilingForCarryOn } from '../../core/turn-power/carry-on-ceiling.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import {
   ACCOUNT_RESUME_SOURCE,
   clearPendingResumes,
@@ -465,7 +465,7 @@ async function resume(stored: StoredSessionLimit, watch: Watch): Promise<void> {
     cwd: cwdOf(stored),
     // Nobody asked for it: no stronger than the chat's latest turn (its hold, DOR-3037, and a
     // teammate's limit when one's room turn started its chain).
-    hold: ceilingForCarryOn(sessionId),
+    hold: spaceTurns().ceilingForCarryOn(sessionId),
     port: deps?.port?.(),
     marks: resumeMarks,
     launch,

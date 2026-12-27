@@ -21,7 +21,7 @@ import {
   MANIFEST_FILE,
 } from '@dorkos/shared/manifest';
 import { seedAgentFace } from '@dorkos/shared/agent-face';
-import { DEFAULT_TRAITS } from '@dorkos/shared/trait-renderer';
+import { DEFAULT_TRAITS, renderTraits } from '@dorkos/shared/trait-renderer';
 import { CreateAgentOptionsSchema } from '@dorkos/shared/mesh-schemas';
 import type { AgentManifest, CreateAgentOptions } from '@dorkos/shared/mesh-schemas';
 import {
@@ -32,7 +32,6 @@ import {
 } from '@dorkos/shared/convention-files';
 import { writeConventionFileIfAbsent } from '@dorkos/shared/convention-files-io';
 import { defaultMemoryTemplate } from '@dorkos/memory';
-import { renderTraits } from '@dorkos/shared/trait-renderer';
 import { dorkbotClaudeMdTemplate } from '@dorkos/shared/dorkbot-templates';
 import { scaffoldInstructions } from '@dorkos/harness';
 import { seedOperatingSkills } from '@dorkos/operating-skills';
@@ -51,6 +50,7 @@ import { reportAgentCreated } from '../../lib/telemetry-events/product-events.js
 import { stagePackageContents } from '../marketplace/lib/stage-package.js';
 import { creatorField, currentCreatorAgentId } from '../heartbeats/reports-to.js';
 import { chooseHeartbeatTemplate, seedHeartbeatFile } from '../heartbeats/heartbeat-file.js';
+import { withRegisteredNickname } from '../../lib/identity/registered-nickname.js';
 import { inspectTemplate, type TemplateGate } from './agent-templates/template-gate.js';
 import type { SyncFromDiskResult } from '@dorkos/mesh';
 
@@ -58,7 +58,7 @@ import type { SyncFromDiskResult } from '@dorkos/mesh';
 interface MeshCoreLike {
   syncFromDisk(projectPath: string): Promise<SyncFromDiskResult>;
   /** The agent registered at a path; used by a marketplace adoption (DOR-2245). */
-  getByPath?(projectPath: string): { id: string } | undefined;
+  getByPath?(projectPath: string): { id: string; nickname?: string } | undefined;
   /** Denied directories; a marketplace install lifts its own folder's denial. */
   listDenied?(): { path: string }[];
   /** Lift a denial. */
@@ -734,7 +734,7 @@ export async function createAgentWorkspace(
       reportAgentCreated({ templateSource: opts.template, runtime: manifest.runtime });
 
     result = {
-      manifest,
+      manifest: withRegisteredNickname(manifest, resolvedPath, meshCore),
       path: resolvedPath,
       meta,
       ...(adoptedManifest && {

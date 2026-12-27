@@ -3,15 +3,19 @@
  * holds (DOR-4593), the latest turn's teammates (DOR-5752) and how an agent's launch started
  * (`spin_off_start`). Each merge keeps the stricter of the two, so a rename never loosens a chat.
  *
- * @module services/core/turn-power/chat-row/merged-holds
+ * Shared because both sides of the computer wall apply it (spec `computer-side-starts-alone`,
+ * C23b): the computer merges the session row a rename joins, the space reads and merges the holds
+ * on it. Pure: values in, values out, no I/O and no state.
+ *
+ * @module shared/merged-holds
  */
 import type {
   TeammateOrigin,
   TurnPermissionBound,
   TurnPermissionCeiling,
-} from '@dorkos/shared/agent-runtime';
-import { ceilingHoldsForOutsider, mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
-import { TurnPermissionCeilingSchema } from '@dorkos/shared/turn-port';
+} from './agent-runtime.js';
+import { ceilingHoldsForOutsider, mergeTeammateOrigins } from './permission-semantics.js';
+import { TurnPermissionCeilingSchema } from './turn-port.js';
 
 /**
  * What a merged chat row keeps of the holds (DOR-4593): held if either row was, and a stranger's

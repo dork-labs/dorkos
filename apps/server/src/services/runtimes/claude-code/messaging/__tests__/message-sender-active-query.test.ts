@@ -104,6 +104,8 @@ describe('executeSdkQuery — activeQuery ownership (DOR-1088)', () => {
     vi.clearAllMocks();
   });
 
+  // The first launch loads its modules, which takes nearly the default 1 s wait on a quiet
+  // computer and more on a busy one. Both waits and the test get room for that.
   it('a late-settling frame leaves a newer turn’s activeQuery alone', async () => {
     const session = makeSession();
     // One gate per SDK stream, so each turn can be parked and finished by hand.
@@ -131,14 +133,14 @@ describe('executeSdkQuery — activeQuery ownership (DOR-1088)', () => {
     };
 
     const turnA = drain('first');
-    await vi.waitFor(() => expect(queries).toHaveLength(1));
+    await vi.waitFor(() => expect(queries).toHaveLength(1), { timeout: 10_000 });
     expect(session.activeQuery).toBe(queries[0]);
 
     // A second turn starts while the first is still open and takes the control
     // channel. This is the state the trigger queue now prevents; the guard below
     // must hold even when something gets past it.
     const turnB = drain('second');
-    await vi.waitFor(() => expect(queries).toHaveLength(2));
+    await vi.waitFor(() => expect(queries).toHaveLength(2), { timeout: 10_000 });
     expect(session.activeQuery).toBe(queries[1]);
 
     // The FIRST turn settles. It must put back only what it installed — and it
@@ -159,7 +161,7 @@ describe('executeSdkQuery — activeQuery ownership (DOR-1088)', () => {
     await turnB;
     expect(session.activeQuery).toBeUndefined();
     expect(session.lastQuery).toBe(queries[1]);
-  });
+  }, 20_000);
 
   it('a lone turn still clears the channel it owns', async () => {
     const session = makeSession();

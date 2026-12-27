@@ -6,7 +6,7 @@
  * @module services/session/local-browser/handoff-guards/outside-turn-reason
  */
 import { LocalBrowserError } from '../errors.js';
-import { recordBrowserMarkRefusal } from '../outside-turn.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 
 /** Which mark made a turn an outsider's. */
 export type OutsideTurnReason =
@@ -44,6 +44,6 @@ export function outsideTurnRefusal(
   reason: OutsideTurnReason,
   sessionId: string
 ): LocalBrowserError {
-  recordBrowserMarkRefusal(sessionId);
+  spaceTurns().recordBrowserMarkRefusal(sessionId);
   return new LocalBrowserError('outside_turn', OUTSIDE_TURN_REFUSALS[reason], { reason });
 }

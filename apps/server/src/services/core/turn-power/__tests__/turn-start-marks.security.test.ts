@@ -6,7 +6,7 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-
 import { markRunningTurnOutsider, recordTurnLevels } from '../turn-levels.js';
 import { turnStartedMarked } from '../turn-start-marks.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
-import { liveOutsideTurnCheck } from '../../../session/local-browser/outside-turn.js';
+import { liveOutsideTurnCheck } from '../../../../startup/steps/permissions/local-browser-outside-turn.js';
 
 let n = 0;
 const fresh = () => `sec-4693-${(n += 1)}`;

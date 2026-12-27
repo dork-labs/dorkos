@@ -9,7 +9,8 @@ import { requiredLaunchStore } from './required-launch-owner.js';
 import { lastTurnLevelOf } from '../../core/turn-power/turn-levels.js';
 import { carryFrom, joinCeilings } from '../handoff/seat-carry.js';
 import { logger } from '../../../lib/logger.js';
-import type { FailedSeatLedger, FailedSeatRecord } from './failed-seat-ledger.js';
+import type { FailedSeatRecord } from '@dorkos/shared/turn-start-carries';
+import type { FailedSeatLedger } from './failed-seat-ledger.js';
 
 /**
  * The failed turn's carry with its own level joined into the ceiling, or `null` when this process

@@ -3950,7 +3950,7 @@ export interface paths {
          * Take a published page down
          * @description **Preview.** This operation may change in any release.
          *
-         *     Take a published page down: DorkOS Publish deletes its files and its link answers that the page is gone. It narrows who can open it, so it never needs a yes.
+         *     Take a published page down: DorkOS Publish deletes its files and its link answers that the page is gone. It follows the Published pages setting, as publishing does. The owner isn’t asked when they do it in the app.
          */
         delete: operations["page.take_down"];
         options?: never;

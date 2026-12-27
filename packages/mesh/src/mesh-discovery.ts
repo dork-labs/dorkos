@@ -213,17 +213,17 @@ export async function* discover(
           // which in production falls back to the homedir and would poison
           // later reconciler walks with a whole-home root.
           //
-          // Read "did we already know this id?" BEFORE the upsert. The scanner
-          // re-yields every manifest-bearing directory it walks past, whether
-          // registered or not, and the reconciler runs a scan every five
-          // minutes — so the outcome alone cannot tell an adoption from a
-          // re-observation, and only this read can.
+          // Read "did we already know this id?" BEFORE the upsert: a scan re-yields
+          // every manifest-bearing directory it walks past, registered or not, so
+          // the outcome alone cannot tell an adoption from a re-observation.
           const { manifest, path: agentPath } = event.data;
           const alreadyKnown = deps.registry.get(manifest.id) !== undefined;
           const outcome = await upsertAutoImported(manifest, agentPath, deps, root, duplicates);
           if (!alreadyKnown && outcome === 'registered') {
             announceAdoption(manifest, agentPath, deps);
           }
+          // Yielded with the nickname the registry gave it.
+          manifest.nickname = deps.registry.nicknameAt(manifest.id, agentPath);
         }
         yield event;
       }
@@ -315,8 +315,7 @@ async function adoptExistingManifest(
 
   const manifest = await readManifest(projectPath, deps.logger);
   if (!manifest) {
-    // Readable a moment ago, not now — a concurrent write. Refuse for the same
-    // reason: what is on disk is the only copy of it.
+    // Readable a moment ago, not now: a concurrent write. The disk holds the only copy.
     throw new Error(
       `Refusing to register ${projectPath}: ${manifestPath} changed while it was being read.`
     );
@@ -345,7 +344,8 @@ async function adoptExistingManifest(
     agentId: manifest.id,
     projectPath,
   });
-  return manifest;
+  // With the nickname the registry gave it.
+  return { ...manifest, nickname: deps.registry.nicknameAt(manifest.id, projectPath) };
 }
 
 /**
@@ -553,7 +553,7 @@ function mintedNickname(id: string, deps: DiscoveryDeps): Pick<AgentManifest, 'n
  * @param namespace - Resolved namespace string
  * @param scanRoot - Root directory used for namespace derivation
  * @param deps - Discovery dependencies
- * @returns The manifest (unchanged, for caller convenience)
+ * @returns The manifest, with the nickname the registry gave it
  */
 async function registerInternal(
   projectPath: string,
@@ -594,7 +594,7 @@ async function registerInternal(
   }
 
   clearDenial(projectPath, deps);
-  return manifest;
+  return { ...manifest, nickname: deps.registry.nicknameAt(manifest.id, projectPath) };
 }
 
 /**

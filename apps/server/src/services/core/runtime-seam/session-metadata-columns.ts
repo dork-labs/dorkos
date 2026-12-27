@@ -13,11 +13,7 @@ import { strictestTrustModeId } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../lib/logger.js';
 import type { TurnOrigin } from '../../session/origin/turn-origin.js';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
-import {
-  mergedHolds,
-  mergedSpinOffStart,
-  mergedTeammates,
-} from '../turn-power/chat-row/merged-holds.js';
+import { mergedHolds, mergedSpinOffStart, mergedTeammates } from '@dorkos/shared/merged-holds';
 
 /** Reduce `SessionSettings` to only the explicitly-provided keys for an UPSERT patch. */
 export function pickSettings(
