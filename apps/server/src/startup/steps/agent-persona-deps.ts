@@ -40,6 +40,7 @@ import {
   callerChatOf,
   type ChatTurnPorts,
 } from '../../services/core/capabilities/context/caller-chat.js';
+import { withRegisteredNickname } from '../../lib/identity/registered-nickname.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import {
   readSendPolicy,
@@ -86,9 +87,17 @@ export const agentPersonaDeps: AgentHomeDeps = {
  */
 export function agentDoorDeps(
   db: Db,
-  mesh: () => Pick<MeshCore, 'get'> | undefined
+  mesh: () => Pick<MeshCore, 'get' | 'getByPath'> | undefined
 ): { agentHomeDeps: AgentHomeDeps; agentSendPolicyDeps: AgentSendPolicyDeps } {
-  return { agentHomeDeps: agentPersonaDeps, agentSendPolicyDeps: agentSendPolicyDepsFor(db, mesh) };
+  const agentHomeDeps: AgentHomeDeps = {
+    async agentAt(rawPath) {
+      const found = await agentPersonaDeps.agentAt(rawPath);
+      if (!found) return null;
+      const { home, manifest } = found;
+      return { home, manifest: withRegisteredNickname(manifest, home, mesh()) };
+    },
+  };
+  return { agentHomeDeps, agentSendPolicyDeps: agentSendPolicyDepsFor(db, mesh) };
 }
 
 /**

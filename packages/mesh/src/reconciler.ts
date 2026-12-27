@@ -10,7 +10,7 @@
  * @module mesh/reconciler
  */
 import { access } from 'node:fs/promises';
-import { writeNicknameOnce } from './agent-nicknames.js';
+import { writeNickname } from './agent-nicknames.js';
 import type { AgentRegistry, AgentRegistryEntry } from './agent-registry.js';
 import { readManifest } from './manifest.js';
 import { resolveNamespace } from './namespace-resolver.js';
@@ -116,9 +116,11 @@ export async function reconcile(deps: ReconcilerDeps): Promise<ReconcileResult> 
     if (!manifest) continue;
 
     // A nickname is written once (DOR-3065). A file that lost it to an
-    // overlapping write gets the same one back, so the face never moves.
-    if (entry.nickname && !manifest.nickname) {
-      await writeNicknameOnce(entry, entry.nickname).catch((err: unknown) => {
+    // overlapping write, or differs from the row, gets its own back, so the face
+    // never moves.
+    const nickname = registry.ownNickname(entry.id, manifest.nickname);
+    if (nickname && nickname !== manifest.nickname) {
+      await writeNickname(entry, nickname, () => false).catch((err: unknown) => {
         deps.logger.warn('[Mesh] Could not put an agent’s nickname back in its file', {
           agentId: entry.id,
           err,
@@ -126,7 +128,7 @@ export async function reconcile(deps: ReconcilerDeps): Promise<ReconcileResult> 
       });
     }
 
-    if (manifestDiffersFromEntry(manifest, entry)) {
+    if (nickname !== entry.nickname || manifestDiffersFromEntry(manifest, entry)) {
       const namespace = resolveNamespace(
         entry.projectPath,
         entry.scanRoot || defaultScanRoot,
@@ -144,7 +146,7 @@ export async function reconcile(deps: ReconcilerDeps): Promise<ReconcileResult> 
         personaEnabled: manifest.personaEnabled,
         color: manifest.color,
         icon: manifest.icon,
-        ...(manifest.nickname ? { nickname: manifest.nickname } : {}),
+        nickname,
         model: manifest.model,
         effort: manifest.effort,
         reportsTo: manifest.reportsTo,
@@ -223,7 +225,6 @@ function manifestDiffersFromEntry(manifest: AgentManifest, entry: AgentRegistryE
     (manifest.personaEnabled ?? true) !== (entry.personaEnabled ?? true) ||
     (manifest.color ?? undefined) !== (entry.color ?? undefined) ||
     (manifest.icon ?? undefined) !== (entry.icon ?? undefined) ||
-    (manifest.nickname ?? entry.nickname) !== entry.nickname ||
     (manifest.model ?? undefined) !== (entry.model ?? undefined) ||
     (manifest.effort ?? undefined) !== (entry.effort ?? undefined) ||
     (manifest.reportsTo ?? undefined) !== (entry.reportsTo ?? undefined) ||

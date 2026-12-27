@@ -12,6 +12,7 @@ import { homeOf, readHomeManifest } from '@dorkos/shared/agent-facts';
 import { env } from '../../../../env.js';
 import { SERVER_VERSION } from '../../../../lib/version.js';
 import { currentDistribution } from '../../../../lib/distribution/index.js';
+import { withRegisteredNickname } from '../../../../lib/identity/registered-nickname.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
 import { jsonContent, structuredJsonContent } from '../../agent-tool-kit/agent-tool-kit.js';
@@ -169,13 +170,14 @@ function createGetAgentHandler(deps: AgentToolDeps, caller: CoreToolCaller) {
       // a worktree or checkout of an agent's repo answers with the agent, and a
       // `.dork/` committed anywhere else answers nothing (spec `agent-home-desk`).
       const home = homeOf(reach.resolveAgentHome(resolveAgentCwd(deps, args)));
-      const manifest = home ? await readHomeManifest(home) : null;
-      if (!home || !manifest) {
+      const read = home ? await readHomeManifest(home) : null;
+      if (!home || !read) {
         return structuredJsonContent({
           agent: null,
           message: 'No agent registered for the specified directory',
         });
       }
+      const manifest = withRegisteredNickname(read, home, deps.meshCore);
       const agent = (await reach.anotherAgentAsks(caller, home))
         ? (reach.withoutPrivateToTheAgent(manifest) as typeof manifest)
         : manifest;
