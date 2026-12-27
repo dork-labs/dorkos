@@ -113,15 +113,37 @@ export function unavailableText(error: unknown): string | null {
   return UNAVAILABLE[reason] ?? UNAVAILABLE.no_account;
 }
 
+/** What the screen says when the person's own Published pages setting is Blocked. */
+const BLOCKED = 'Published pages is Blocked. Change it in Settings → Permissions, then try again.';
+
 /**
- * The sentence for a failed change: why publishing is unavailable, else the
- * server's own words, else {@link NO_ANSWER}.
+ * Whether a permission a person can change refused this. The server's words for
+ * it tell an agent how to ask, so the screen says its own.
+ *
+ * @param error - What the call threw.
+ */
+function isBlocked(error: unknown): boolean {
+  const details = responseErrorDetails(error);
+  const body = details?.body;
+  return (
+    details?.code === 'forbidden' &&
+    body !== null &&
+    typeof body === 'object' &&
+    'approvable' in body &&
+    body.approvable === true
+  );
+}
+
+/**
+ * The sentence for a failed change: why publishing is unavailable, else where
+ * to lift a Blocked setting, else the server's own words, else {@link NO_ANSWER}.
  *
  * @param error - What the call threw.
  */
 export function refusalText(error: unknown): string {
   const unavailable = unavailableText(error);
   if (unavailable) return unavailable;
+  if (isBlocked(error)) return BLOCKED;
   if (responseErrorDetails(error) && error instanceof Error && error.message) return error.message;
   return NO_ANSWER;
 }

@@ -42,15 +42,40 @@ describe('createPageView', () => {
   });
 });
 
-describe('takeDownPage', () => {
-  it('resolves once the page is down, and throws while a yes is still asked for', async () => {
-    const methods = createPageMethods(SERVER);
+describe('a page change', () => {
+  const methods = createPageMethods(SERVER);
+  const page = { pageId: 'pg_1' };
+  const expected = {
+    waysIn: { link: false, password: false, list: false },
+    newestVersion: 1,
+    pinnedVersion: null,
+    shownDigest: 'd',
+    passwordGeneration: 0,
+  };
+
+  it.each([
+    ['updatePage', () => methods.updatePage({ ...page, expectDigest: 'd', expect: expected })],
+    ['takeDownPage', () => methods.takeDownPage('pg_1')],
+    ['sharePagePassword', () => methods.sharePagePassword('pg_1')],
+    ['sharePageLink', () => methods.sharePageLink('pg_1')],
+    ['newPagePassword', () => methods.newPagePassword('pg_1')],
+    ['unsharePage', () => methods.unsharePage('pg_1')],
+    [
+      'addToPageList',
+      () => methods.addToPageList({ ...page, add: { kind: 'domain', value: 'example.com' } }),
+    ],
+  ])('%s throws when the answer only asks for a yes', async (_, change) => {
+    answer({ status: 'approval_required', approvalId: 'a-1' });
+    await expect(change()).rejects.toMatchObject({
+      status: 202,
+      message: expect.stringContaining('Nothing changed'),
+    });
+  });
+
+  it('answers a change that ran', async () => {
     answer({ takenDown: true });
     await expect(methods.takeDownPage('pg_1')).resolves.toBeUndefined();
-    answer({ status: 'approval_required', approvalId: 'a-1' });
-    await expect(methods.takeDownPage('pg_1')).rejects.toMatchObject({
-      status: 202,
-      message: expect.stringContaining('still up'),
-    });
+    answer({ page, password: 'made-up' });
+    await expect(methods.sharePagePassword('pg_1')).resolves.toMatchObject({ page });
   });
 });

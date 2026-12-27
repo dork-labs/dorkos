@@ -218,6 +218,21 @@ describe('PublishedPagesList', () => {
     );
   });
 
+  it('says where to change the setting when Published pages is Blocked', async () => {
+    const user = userEvent.setup();
+    const words = 'Blocked here. Ask a person for it with the request_permission tool.';
+    const blocked = refusal('forbidden', words, { approvable: true });
+    setup([Q3], {
+      previewPageUpdate: vi.fn().mockResolvedValue({ digest: 'd' }),
+      updatePage: vi.fn().mockRejectedValue(blocked),
+    });
+    await user.click(await screen.findByRole('button', { name: 'More for Q3 deck' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Update from source' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Published pages is Blocked. Change it in Settings → Permissions, then try again.'
+    );
+  });
+
   it('takes a page down only after the person confirms', async () => {
     const user = userEvent.setup();
     const takeDownPage = vi.fn().mockResolvedValue(undefined);

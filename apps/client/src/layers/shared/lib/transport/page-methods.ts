@@ -27,6 +27,20 @@ type PageViewAddress = Awaited<ReturnType<Transport['createPageView']>>;
 const COPY_TIMEOUT_MS = 5 * 60_000;
 
 /**
+ * A page change's own answer. Throws for a `202`, which asks for a yes instead:
+ * nothing has changed, and a yes alone would not run it, because the app never
+ * sends the call again. The owner is not asked, so signing in is the way on.
+ *
+ * @param answer - What the call answered.
+ * @param done - A field only a finished change answers.
+ */
+function finished<T extends object>(answer: object, done: keyof T & string): T {
+  if (done in answer) return answer as T;
+  const message = 'Nothing changed. Sign in as the owner, then try again.';
+  throw Object.assign(new Error(message), { status: 202 });
+}
+
+/**
  * Create the published page methods bound to a base URL.
  *
  * @param baseUrl - Server base URL (already includes `/api`).
@@ -62,41 +76,37 @@ export function createPageMethods(baseUrl: string) {
 
     async updatePage({ pageId, ...body }: PageUpdateInput): Promise<PageUpdateOutput> {
       const answer = await copyApi.call('page.update', { path: { pageId }, body });
-      return answer as PageUpdateOutput;
+      return finished<PageUpdateOutput>(answer, 'page');
     },
 
     async takeDownPage(pageId: string): Promise<void> {
       const answer = await api.call('page.take_down', { path: { pageId } });
-      // A `202` asks for a yes instead: the page is still up.
-      if (!('takenDown' in answer)) {
-        const message = 'The page is still up. Approve the request, or sign in and try again.';
-        throw Object.assign(new Error(message), { status: 202 });
-      }
+      finished<{ takenDown: true }>(answer, 'takenDown');
     },
 
     async sharePagePassword(pageId: string): Promise<PageShareOutput> {
       const answer = await api.call('page.share_password', { path: { pageId }, body: {} });
-      return answer as PageShareOutput;
+      return finished<PageShareOutput>(answer, 'page');
     },
 
     async sharePageLink(pageId: string): Promise<PageShareOutput> {
       const answer = await api.call('page.share_link', { path: { pageId }, body: {} });
-      return answer as PageShareOutput;
+      return finished<PageShareOutput>(answer, 'page');
     },
 
     async addToPageList({ pageId, add }: PageListAddInput): Promise<PageListAddOutput> {
       const answer = await api.call('page.list_add', { path: { pageId }, body: { add } });
-      return answer as PageListAddOutput;
+      return finished<PageListAddOutput>(answer, 'page');
     },
 
     async newPagePassword(pageId: string): Promise<PageShareOutput> {
       const answer = await api.call('page.new_password', { path: { pageId }, body: {} });
-      return answer as PageShareOutput;
+      return finished<PageShareOutput>(answer, 'page');
     },
 
     async unsharePage(pageId: string): Promise<PageShareOutput> {
       const answer = await api.call('page.unshare', { path: { pageId }, body: {} });
-      return answer as PageShareOutput;
+      return finished<PageShareOutput>(answer, 'page');
     },
 
     async createPageView(pageId: string): Promise<PageViewAddress> {
