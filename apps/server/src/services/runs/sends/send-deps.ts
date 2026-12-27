@@ -11,6 +11,7 @@ import type { HistoryMessage } from '@dorkos/shared/types';
 import type { CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import type { DirectSender } from '../../mesh/send-policy/send-policy-store.js';
 import type { RunStore } from '../run-store.js';
+import type { TurnRun } from '../run-types.js';
 import type { SpaceTurnPort } from '../turn-port.js';
 import type { AgentSendStore } from './send-store.js';
 import type { SendLimits } from './send-limits.js';
@@ -75,6 +76,12 @@ export interface DirectSendDeps {
    * to which agent home. A chat that is gone answers unbound.
    */
   readonly describeChat: (sessionId: string) => Promise<{ bound: boolean; agentPath?: string }>;
+  /**
+   * The words the agent has written so far in a run's own turn, for a run stream
+   * first opened mid-reply (§9.2); empty when the turn open in its chat is not
+   * this run's (`runtimeTurnRef`), or none is.
+   */
+  readonly replySoFar: (run: Pick<TurnRun, 'sessionId' | 'runtimeTurnRef'>) => string;
   // runs.get / runs.halt: the reply's read, fence and mark, handed in at boot the same way.
   /** A chat's history as the app reads it (`chatHistoryOf`): the runtime's own, senders stamped. */
   readonly chatHistory: (sessionId: string) => Promise<readonly HistoryMessage[]>;
