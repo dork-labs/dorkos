@@ -17,6 +17,7 @@ import {
 } from './bar-parity-harness.js';
 import { installPrograms } from '../../lib/program-reach/__tests__/program-fixture.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { invokeKeyWritesOf } from '../../lib/program-reach/key-writes.js';
 import { ownerFactorsDomain } from '../../services/core/auth/factors/owner-factors-capability.js';
 import { harnessWriteDomain } from '../../services/core/runtime-doors/settings/harness-write-capabilities.js';
 import { instructionsViewDomain } from '../../services/core/runtime-doors/settings/instructions-view-capabilities.js';
@@ -115,6 +116,12 @@ describe.each(AGENT_FILE_WRITES)('%s, a person’s alone', (id, domain, method, 
       for (const kind of ['a verified key, login on', 'a verified key, login off']) {
         expect(await askBoth(kind)).toEqual([refused, refused]);
       }
+      // And the rule for keys says so itself, whatever bar stands in front of it.
+      const rule = await invokeKeyWritesOf(
+        { user: CALLERS['a verified key, login on']!.user! },
+        () => true
+      );
+      expect(rule!.refusal(id, 'act')).toMatchObject({ code: 'person_only' });
     } finally {
       installProgramReach(null);
     }

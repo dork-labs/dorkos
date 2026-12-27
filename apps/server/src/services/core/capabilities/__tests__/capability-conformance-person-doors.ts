@@ -132,7 +132,8 @@ export const conformancePersonDoorDeps: Pick<
   terminalCloseDeps: { destroy: () => undefined },
   // `/api/harness/status`: no project folder is there.
   harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
-  // Behind the decision-authority bar, so a call with no mount pass is refused before these run.
+  // Behind the person bar and the decision-authority bar, so a call with no mount pass is refused
+  // before these run.
   harnessWriteDeps: {
     sync: async () => ({ ok: false, refusal: 'missing' }),
     moveSkill: async () => ({ ok: false, refusal: 'missing' }),

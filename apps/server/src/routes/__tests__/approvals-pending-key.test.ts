@@ -39,12 +39,20 @@ describe('the approvals waiting on a person, asked for with an API key', () => {
   afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
 
   beforeEach(() => {
-    approvals = new ApprovalService(createTestDb());
+    approvals = new ApprovalService(createTestDb(), {
+      markOffersNow: () => [{ kind: 'outside-text-off', agentId: 'agent-wren', agentName: 'Wren' }],
+    });
     approvals.request({
       capabilityId: 'marketplace.uninstall',
       inputHash: hashApprovalInput({ name: 'sentry-monitor' }),
       summary: 'Uninstall "sentry-monitor"',
       requestedBy: 'dorkbot',
+      markReason: {
+        kind: 'reads',
+        reads: [{ kind: 'website', host: 'intranet.example.com' }],
+        more: 0,
+        hold: { switchAgentId: 'agent-wren' },
+      },
     });
     installPrograms(
       [
@@ -89,6 +97,9 @@ describe('the approvals waiting on a person, asked for with an API key', () => {
     expect(rest.body.approvals).toHaveLength(1);
     const invoked = await request(app).post(byId).send({});
     expect(invoked.status).toBe(200);
+    // What the card may offer is a change only a person makes, so no key is shown it.
+    expect(rest.body.approvals[0].markReason).toBeDefined();
+    expect(rest.text + invoked.text).not.toMatch(/askLess|agent-wren/);
     expect(JSON.stringify(invoked.body)).toContain(rest.body.approvals[0].approvalId);
   });
 
