@@ -39,6 +39,8 @@ export const HELD_ROUTES: readonly string[] = [
   // An agent's setup, the words it runs on included.
   'PATCH /api/agents/current',
   'PATCH /api/mesh/agents/:id',
+  // Opening a terminal, which is a shell on this computer.
+  'POST /api/terminal',
 ];
 
 /**
