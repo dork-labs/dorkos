@@ -156,6 +156,7 @@ describe('the Always allow suggestion', () => {
         list: () => [],
         readPermissions: async () => undefined,
         writePermissions: async () => {},
+        saveChoice: () => {},
       },
       actions: () => [],
       activity,
