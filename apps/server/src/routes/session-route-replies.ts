@@ -8,12 +8,11 @@
  * @module routes/session-route-replies
  */
 import type { Context } from 'hono';
-import { problem } from '@dorkos/http-kit';
+import { problem, problemBody } from '@dorkos/http-kit';
+import type { Problem } from '@dorkos/shared/problem';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { ApiEnv } from '../http/api-chain.js';
-import { honoRequestFacts } from '../http/request-facts.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
-import { isFromNetwork } from '../services/core/auth/sessions/network-level.js';
 import {
   modeRaises,
   networkRaiseRefusal,
@@ -128,26 +127,24 @@ export function launchRefusalReply(c: Context<ApiEnv>, result: SessionLaunchRefu
 }
 
 /**
- * The refusal for a chat's permission mode raised from the network, or `undefined`
- * when the request is not from the network, names no mode, or does not raise it.
- * Measured against the chat's stored mode, else its runtime's default.
+ * The refusal for a network request that raises a chat's permission mode, or `undefined`
+ * when it names no mode or does not raise it. Measured against the chat's stored mode,
+ * else its runtime's default. Asked only of a request from the network.
  *
- * @param c - The request context.
  * @param runtime - The chat's runtime.
  * @param sessionId - The chat.
  * @param requested - The mode asked for, if any.
  */
-export async function networkModeRaiseReply(
-  c: Context<ApiEnv>,
+export async function networkModeRaise(
   runtime: AgentRuntime,
   sessionId: string,
   requested: string | undefined
-): Promise<Response | undefined> {
-  if (requested === undefined || !isFromNetwork(honoRequestFacts(c))) return undefined;
+): Promise<Problem | undefined> {
+  if (requested === undefined) return undefined;
   const stored = await runtimeRegistry.getSessionSettings(sessionId).catch(() => null);
   const declared = runtime.getCapabilities().permissionModes;
   if (!modeRaises(declared, stored?.permissionMode, requested)) return undefined;
-  return problem(c, 'not_from_network', { detail: networkRaiseRefusal().error });
+  return problemBody('not_from_network', { detail: networkRaiseRefusal().error });
 }
 
 /**

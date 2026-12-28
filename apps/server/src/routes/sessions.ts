@@ -14,7 +14,7 @@
  * @module routes/sessions
  */
 import { Hono } from 'hono';
-import { mountSessionSettingsPatch } from './session-settings-patch.js';
+import { sessionSettingsControl } from './session-settings-patch.js';
 import { mountSessionSendMessage } from './session-send-message.js';
 import type { SessionTurns } from './session-chat-box.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
@@ -66,7 +66,7 @@ import {
   emitChatActivity,
 } from '../services/conversations/chat-messages/chat-message-wiring.js';
 import { recordBackgroundStop } from '../services/conversations/chat-messages/stops/background-stop-record.js';
-import { mountWindowSignalRoutes } from './session-touch-handler.js';
+import { recordOpened } from './session-touch-handler.js';
 import { sessionCommandIntentHandler } from './session-command-intent-handler.js';
 import { interruptSessionChat } from './session-interrupt.js';
 import { stopChatTask } from '../services/runs/intents/stop-chat-task.js';
@@ -85,6 +85,8 @@ import { setChatDetailControl } from '../services/core/runtime-doors/chat-detail
 import { sessionDetailControl } from './session-detail-control.js';
 import { setChatReadControl } from '../services/core/runtime-doors/chat-read-capabilities.js';
 import { sessionReadControl } from './session-read-control.js';
+import { setChatSettingsControl } from '../services/core/runtime-doors/chat-writes/chat-settings-capability.js';
+import { setChatOpenedControl } from '../services/core/runtime-doors/chat-writes/chat-opened-capability.js';
 import type { RoomSessionPlacePort } from '../services/workspace/room-session-place.js';
 // A control request that outlived its bound is not a claude-code-only idea, but
 // claude-code is the only runtime with one today, so the class still lives with
@@ -255,6 +257,11 @@ export function createSessionRoutes(
   // GET /api/sessions, GET /api/sessions/:id and GET /api/sessions/recent are capabilities the mount serves
   // (`runtime-doors/chat-read-capabilities.ts`, DOR-4978), the read guard folded in; they read here.
   setChatReadControl(sessionReadControl(deps, sessionTurnControl.mayReadChat));
+  // PATCH /api/sessions/:id and POST /api/sessions/:id/opened are capabilities the mount
+  // serves too (`runtime-doors/chat-writes/chat-settings-capability.ts`, `chat-opened-capability.ts`).
+  const { mayReadChat } = sessionTurnControl;
+  setChatSettingsControl(sessionSettingsControl(deps, personBirth, mayReadChat));
+  setChatOpenedControl({ mayReadChat, recordOpened });
 
   // GET /api/sessions/:id/tasks - Get task state from SDK transcript
   router.get('/:id/tasks', async (c) => {
@@ -354,8 +361,6 @@ export function createSessionRoutes(
     return read ? c.json(read) : problem(c, 'not_found', { detail: 'No message has that id.' });
   });
 
-  mountSessionSettingsPatch(router, deps, personBirth);
-
   // POST /api/sessions/:id/fork, /reload-plugins, /process/switch, /devtools/ingest and
   // /devtools/action are capabilities the mount serves (`runtime-doors/chat-doors/`,
   // DOR-4978); their work is in `session-process-control.ts`.
@@ -369,12 +374,6 @@ export function createSessionRoutes(
   setChatDevtoolsControl(sessionDevtoolsControl(sessionTurnControl.mayReadChat));
 
   mountSessionSendMessage(router, deps, personBirth);
-
-  // POST /api/sessions/:id/opened — the chat page is showing this chat (spec
-  // `your-activity-first` D3) — and POST /api/sessions/:id/stream-health — a
-  // window that missed a turn says so, for the server log. Both mounted by
-  // `session-touch-handler.ts`.
-  mountWindowSignalRoutes(router);
 
   // GET|PATCH|DELETE|POST /api/sessions/:id/queue — the messages waiting on a session.
   // Handlers live in `session-queue-handler.ts` so this file stays under the size

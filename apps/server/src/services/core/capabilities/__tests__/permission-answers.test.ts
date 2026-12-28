@@ -261,7 +261,7 @@ const NO_ROW: Record<string, string[]> = {
     'connectors.execute_write',
   ],
   'it asks, or waits for a person to confirm': ['marketplace.link', 'relay.turn_on_connection'],
-  'its own rules decide, setting by setting': ['config.update'],
+  'its own rules decide, setting by setting': ['config.update', 'sessions.update'],
   'the commands a workspace runs have their own card': [
     'workspaces.create_workspace',
     'workspaces.delete',

@@ -28,6 +28,7 @@ import { TestModeRuntime } from '../../services/runtimes/test-mode/test-mode-run
 import { createSessionLocationsRoutes } from '../session-locations.js';
 import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
 import { createSessionRoutes } from '../sessions.js';
+import { chatReadRoutes } from './chat-read-routes.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { sessionLocationDomain } from '../../services/core/runtime-doors/session-locations/session-location-capability.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
@@ -91,6 +92,7 @@ const harness = frontDoorStepUpHarness(() => {
       path: '/api/sessions',
       routes: createSessionRoutes({ personBirth: sessionLocationStore(db) }),
     },
+    { path: '/', routes: chatReadRoutes() },
   ];
 });
 

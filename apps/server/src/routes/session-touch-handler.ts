@@ -6,19 +6,17 @@
  * All three routes that touch `session_touches` go through here, so they ask
  * one question — {@link isPersonAtTheApp} — and save under the same id. They
  * live here rather than in `routes/sessions.ts` to keep that file under the
- * size rule, mirroring `session-queue-handler.ts`. The window's other signal,
- * `POST /:id/stream-health`, is `sessions.report_stream_health` on the
- * capability mount (DOR-4978).
+ * size rule, mirroring `session-queue-handler.ts`. The open itself is
+ * `POST /:id/opened`, `sessions.mark_opened` on the capability mount
+ * (`services/core/runtime-doors/chat-writes/chat-opened-capability.ts`, DOR-4978).
  *
  * @module routes/session-touch-handler
  */
-import type { Context, Hono } from 'hono';
-import type { ApiEnv } from '../http/api-chain.js';
-import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
+import type { Problem } from '@dorkos/shared/problem';
+import type { RequestFacts } from '../http/request-facts.js';
 import { isPersonAtTheApp } from '../lib/caller-authority.js';
 import { logger } from '../lib/logger.js';
-import { parseSessionId } from '../lib/route-utils.js';
-import { invalidSessionId } from './session-route-replies.js';
+import { errorReply, logRequestError } from '../middleware/error-handler.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import {
   getSessionTouchStore,
@@ -27,27 +25,30 @@ import {
 import type { ResolveTouches } from '../services/session/origin/touched-by-you-overlay.js';
 
 /**
- * `POST /api/sessions/:id/opened` — the chat page is showing this chat (D3).
- *
- * Recorded only for a person at the app (D4); any other caller gets the same
- * 204 and nothing changes, so the answer tells a script nothing about the
- * rule. Takes no body, and nothing here reads one.
+ * Record that you opened a chat: its page is showing it (D3). The door,
+ * `sessions.mark_opened`, asks this only for a person at the app (D4).
  *
  * Saved under the chat's current id, exactly as `GET /:id` reads it: a link or
  * a tab can still hold an id the runtime has since retired, and a row under
  * that id is one no session list would ever match.
  *
- * @param c - The request context; `:id` is the chat
+ * What goes wrong is logged and answered as the `/api` chain does for any
+ * request (`middleware/error-handler.ts`).
+ *
+ * @param sessionId - The chat, an id that parsed.
+ * @returns The problem to answer with when it failed.
  */
-export async function sessionOpenedHandler(c: Context<ApiEnv>): Promise<Response> {
-  const sessionId = parseSessionId(c.req.param('id'));
-  if (!sessionId) return invalidSessionId(c);
-  if (isPersonAtTheApp(honoRequestFacts(c))) {
+export async function recordOpened(sessionId: string): Promise<Problem | undefined> {
+  try {
     const runtime = await runtimeRegistry.resolveForSession(sessionId);
     const currentId = runtime.getInternalSessionId(sessionId) ?? sessionId;
     getSessionTouchStore()?.recordOpened(currentId, new Date().toISOString());
+    return undefined;
+  } catch (thrown) {
+    const err = thrown instanceof Error ? thrown : new Error('', { cause: thrown });
+    logRequestError(err, 'POST', `/api/sessions/${sessionId}/opened`);
+    return errorReply(err).body;
   }
-  return c.body(null, 204);
 }
 
 /**
@@ -99,14 +100,4 @@ export function touchedSinceKeeper(
     }
     return kept;
   };
-}
-
-/**
- * Mount the signal an app window sends when it shows a chat: `POST /:id/opened`
- * (above).
- *
- * @param router - The `/api/sessions` route group.
- */
-export function mountWindowSignalRoutes(router: Hono<ApiEnv>): void {
-  router.post('/:id/opened', sessionOpenedHandler);
 }

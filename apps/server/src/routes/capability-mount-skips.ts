@@ -37,6 +37,10 @@ const TASK_STEP_UP_WRITES_ONLY = 'The task step-up asks only before a write, and
 const SESSION_READS_FOLD_THE_GUARD =
   'The chat reads fold the session read guard in: an agent gets 404 for a chat it may not read.';
 
+/** Why a chat's settings and its open (`runtime-doors/chat-writes/`) may skip the session read guard. */
+const CHAT_WRITES_FOLD_THE_GUARD =
+  'The call folds the session read guard in, ahead of its own checks: an agent gets 404 for a chat it may not read.';
+
 /** Why a door that declares the session read guard itself may skip it. */
 const READ_GUARD_DECLARED =
   'It declares `http.sessionReadGuard`, so the mount asks the same guard before anything else: an agent gets 404 for a chat it may not read.';
@@ -146,6 +150,14 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
   'POST /api/sessions/:sessionId/stream-health skips ALL /api/sessions/:id/*': covers(
     1,
     '`sessions.report_stream_health` folds the session read guard in: an agent gets 404 for a chat it may not read.'
+  ),
+  'PATCH /api/sessions/:sessionId skips ALL /api/sessions/:id/*': covers(
+    1,
+    CHAT_WRITES_FOLD_THE_GUARD
+  ),
+  'POST /api/sessions/:sessionId/opened skips ALL /api/sessions/:id/*': covers(
+    1,
+    CHAT_WRITES_FOLD_THE_GUARD
   ),
   // Forking, reloading plugins, Switch now and what a preview page reported (`runtime-doors/chat-doors/`).
   'POST /api/sessions/:sessionId/fork skips ALL /api/sessions/:id/*': covers(

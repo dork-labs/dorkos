@@ -233,6 +233,8 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'runtime-control.release',
   'runtime-control.cancel',
   'sessions.report_stream_health',
+  'sessions.mark_opened',
+  'sessions.update',
   'sessions.fork',
   'sessions.reload_plugins',
   'sessions.switch_now',

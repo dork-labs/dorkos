@@ -9,7 +9,8 @@
  * | `sessions.report_stream_health`     | `POST /api/sessions/{sessionId}/stream-health`    |
  *
  * The domain also carries a chat's own reads (`chat-detail-capabilities.ts`), the
- * chat itself and the recent list (`chat-read-capabilities.ts`), the chat's canvas
+ * chat itself and the recent list (`chat-read-capabilities.ts`), the change to its
+ * settings and that the window opened it (`chat-writes/`), the chat's canvas
  * (`chat-canvas/chat-canvas-capabilities.ts`), and forking a chat, reloading its
  * plugins, Switch now, what its preview page reported, and going on or waiting when
  * its account ran out (`chat-doors/`), which the same window asks for.
@@ -71,6 +72,8 @@ import { chatContinueCapabilities } from './chat-doors/chat-continue-capabilitie
 import { chatDevtoolsCapabilities } from './chat-doors/chat-devtools-capabilities.js';
 import { chatProcessCapabilities } from './chat-doors/chat-process-capabilities.js';
 import { chatReadCapabilities, principalOf } from './chat-read-capabilities.js';
+import { updateChatCapability } from './chat-writes/chat-settings-capability.js';
+import { markChatOpenedCapability } from './chat-writes/chat-opened-capability.js';
 
 /** What the window doors ask this computer: the hand routes' bodies. */
 export interface ChatWindowControl {
@@ -225,6 +228,8 @@ export const chatWindowDomain: CapabilityDomain = {
     }),
     ...chatDetailCapabilities,
     ...chatReadCapabilities,
+    updateChatCapability,
+    markChatOpenedCapability,
     ...chatAppResourceCapabilities,
     ...chatProcessCapabilities,
     ...chatContinueCapabilities,

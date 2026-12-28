@@ -717,7 +717,7 @@
   "POST /api/sessions/{sessionId}/interrupt": "sessions.interrupt",
   "POST /api/sessions/{sessionId}/mcp-app/resource": "sessions.read_app_resource",
   "POST /api/sessions/{sessionId}/messages": "sessions.createMessages",
-  "POST /api/sessions/{sessionId}/opened": "sessions.createOpened",
+  "POST /api/sessions/{sessionId}/opened": "sessions.mark_opened",
   "POST /api/sessions/{sessionId}/process/switch": "sessions.switch_now",
   "POST /api/sessions/{sessionId}/queue/{messageId}/steer": "sessions.createQueueSteer",
   "POST /api/sessions/{sessionId}/reload-plugins": "sessions.reload_plugins",

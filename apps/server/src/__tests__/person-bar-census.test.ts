@@ -79,7 +79,11 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'routes/extensions-rooms-bar.ts': ['personSessionRequired'],
   'routes/room-caller.ts': ['PERSON_SESSION_REQUIRED'],
   'routes/session-send-message.ts': ['httpLaunchOf', 'askForPersonBeforeChat'],
-  'routes/session-settings-patch.ts': ['personOnlyModeChange'],
+  // Only the person changes how much a chat may do: `sessions.update` (DOR-4978).
+  'services/core/runtime-doors/chat-writes/chat-settings-capability.ts': [
+    'clearsAgentBar',
+    "personSession?.missing('app')",
+  ],
   // The chat route's person question moved here with the launch rule (DOR-3644).
   'routes/session-launcher.ts': ['isPersonTurn'],
   'http/hono-api.ts': ['askForPersonBeforeTaskWrite'],

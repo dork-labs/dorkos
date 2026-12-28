@@ -290,6 +290,9 @@ export function conformanceMountMoveSamples(
     'sessions.cancel_continue': { sessionId: NO_CHAT },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },
+    // What a chat's window sends: not a chat id, so each refuses before any chat is touched.
+    'sessions.update': { id: 'conformance-not-a-chat-id', settings: {} },
+    'sessions.mark_opened': { id: 'conformance-not-a-chat-id' },
     // Sending to an agent and its run: no call here has a caller, so each refuses
     // `SEND_CALLER_UNIDENTIFIED`.
     'agent.send': { to: '01J0000000000000000000000A', words: 'A probe.' },
