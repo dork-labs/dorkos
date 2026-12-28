@@ -55,6 +55,7 @@ beforeEach(() => {
   everyKeyReachesAll();
   setSendMessageControl({
     mayReadChat: () => true,
+    folderRefusal: async () => undefined,
     isUnusedId: async () => false,
     send: async ({ chatId, request }) =>
       request.content.startsWith(REFUSED)

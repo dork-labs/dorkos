@@ -426,7 +426,7 @@ dorkos permissions undo <id>                           # Undo one of them
 
 See the [Permissions guide](/docs/guides/permissions) for the areas, the presets, and the request-card flow. One edge worth knowing: a permission covers what an agent asks DorkOS to do. An agent that can run terminal commands can still act outside DorkOS. If you want that closed too, turn on **Ask for a password on this computer too** (Settings, under Access), which makes every request prove it is you.
 
-**`dorkos program list`**: see your programs. A program is one of your API keys, with what it may do: its level, whether its messages count as yours, and what it may read: its own chats, or all chats and the files DorkOS can open. It never shows a key.
+**`dorkos program list`**: see your programs. A program is one of your API keys, with what it may do: its level, whether its messages count as yours, what it may read (its own chats, or all chats), and whether it can open files on this computer. It never shows a key.
 
 ```bash
 dorkos program list                                  # Your programs as a table

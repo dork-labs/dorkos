@@ -2,9 +2,9 @@
  * The owner's carried-over notice on the real notification service and store
  * (DOR-5313), through boot's own wiring (`wirePrograms`): one open row however
  * often boot looks again, a restart included, and closed once the last
- * carried-over key's reach is set.
+ * carried-over key's reach is set. The notices about files stand beside it.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { defaultKeyHasher } from '@better-auth/api-key';
@@ -17,6 +17,7 @@ import {
   runMigrations,
   type Db,
 } from '@dorkos/db';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 
 import {
   NotificationService,
@@ -62,12 +63,12 @@ afterEach(() => {
 });
 
 /** Every row of the kind, oldest first. */
-function rows() {
+function rows(kind = 'program.carried_over') {
   return db
     .select()
     .from(notifications)
     .all()
-    .filter((row) => row.kind === 'program.carried_over');
+    .filter((row) => row.kind === kind);
 }
 
 describe('the carried-over notice on the real Inbox', () => {
@@ -89,5 +90,59 @@ describe('the carried-over notice on the real Inbox', () => {
     await vi.waitFor(() => expect(rows()).toHaveLength(2));
     expect(unresolvedStanding('program.carried_over')).toEqual([]);
     expect(rows()[1]!.title).toBe('Every program from before the update is set');
+  });
+});
+
+describe('the notices about files on the real Inbox', () => {
+  /** A key with a row, as an owner left it before the switch: files never asked about. */
+  async function add(id: string, row: { reach: 'own' | 'all'; level?: string }, secret = id) {
+    const when = new Date(Date.UTC(2026, 10, 2));
+    const key = await defaultKeyHasher(secret);
+    db.insert(apikey)
+      .values({ id, name: id, referenceId: 'owner', key, createdAt: when, updatedAt: when })
+      .run();
+    db.insert(programCallers)
+      .values({ keyId: id, reach: row.reach, levelJson: row.level, updatedAt: when.toISOString() })
+      .run();
+  }
+  const ACT = JSON.stringify(PROGRAM_LEVELS.Act);
+  const FULL = JSON.stringify(PROGRAM_LEVELS['Full autonomy']);
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+  it('names each program to set, once, and closes when its files are set', async () => {
+    await add('Release helper', { reach: 'all', level: FULL });
+    await add('Command line', { reach: 'all' }, 'made-up-saved-key');
+    writeFileSync(path.join(home, 'api-key'), 'made-up-saved-key');
+    const { programDeps } = wirePrograms(db);
+    await vi.waitFor(() => expect(rows('program.files_unset')).toHaveLength(1));
+    // Not the one at Full, which has files, nor the command line's own key.
+    expect(rows('program.files_unset')[0]!.title).toBe(
+      'Files are now a separate choice for Old calendar sync'
+    );
+    wirePrograms(db);
+    await settle();
+    expect(rows('program.files_unset')).toHaveLength(1);
+
+    writeProgram(db, 'key-1', { files: false }, 'owner');
+    programDeps.onChange?.();
+    await vi.waitFor(() => expect(unresolvedStanding('program.files_unset')).toEqual([]));
+    // Lowered from Full, its files are off and were never asked about.
+    writeProgram(db, 'Release helper', { level: null }, 'owner');
+    programDeps.onChange?.();
+    await vi.waitFor(() => expect(unresolvedStanding('program.files_unset')).toHaveLength(1));
+  });
+
+  it('tells the owner once about programs set to Its own chats that could add agents', async () => {
+    await add('Nightly report', { reach: 'own', level: ACT });
+    await add('Reader', { reach: 'own' });
+    wirePrograms(db);
+    await vi.waitFor(() => expect(rows('program.own_chats_files')).toHaveLength(1));
+    expect(rows('program.own_chats_files')[0]!.title).toBe(
+      'Nightly report can’t add folders as agents'
+    );
+    await settle();
+    wirePrograms(db);
+    await settle();
+    expect(rows('program.own_chats_files')).toHaveLength(1);
   });
 });

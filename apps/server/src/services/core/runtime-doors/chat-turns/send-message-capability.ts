@@ -85,6 +85,19 @@ export interface SendMessageControl {
    */
   mayReadChat(context: CapabilityHandlerContext, chatId: string): boolean;
   /**
+   * Why this caller may not name these folders for the chat, or `undefined`: a program's key
+   * without files names only a registered agent's (`routes/key-folder.ts`).
+   *
+   * @param launch - The caller's own folder rule.
+   * @param chatId - A chat id that parsed.
+   * @param folders - The folders the message names; an absent one is skipped.
+   */
+  folderRefusal(
+    launch: MessageSender['turnLaunch'],
+    chatId: string,
+    folders: readonly (string | undefined)[]
+  ): Promise<Problem | undefined>;
+  /**
    * Whether no chat has this id, and none is being set up under it. A lookup that fails counts as
    * a chat that exists, so the read check decides.
    *
@@ -264,6 +277,10 @@ export const sendMessageCapability = defineCapability({
     const { id, ...request } = input;
     // The id's own check first, so an id that does not parse is never looked up.
     const chatId = readableChatId(id, context, ANY_CHAT);
+    // Asked before anything looks in a folder the message names.
+    const named = [request.cwd, request.agentPath];
+    const folderRefused = await control.folderRefusal(sender.turnLaunch, chatId, named);
+    if (folderRefused) throw chatProblemError(folderRefused);
     if (!(request.create === true && (await control.isUnusedId(chatId, request.cwd)))) {
       readableChatId(id, context, control);
     }

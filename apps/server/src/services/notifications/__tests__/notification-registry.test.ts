@@ -11,7 +11,7 @@ import {
   type NotificationPayloads,
 } from '../notification-registry.js';
 import { parseExtensionApprovalSubjectId } from '@dorkos/shared/extension-approval-schemas';
-import { STANDING } from './standing-kinds.js';
+import { PROGRAM_PAYLOADS, PROGRAM_TIERS, RECORDED_PROGRAMS, STANDING } from './standing-kinds.js';
 
 /**
  * One payload per kind, so every entry can be exercised. Typed against the
@@ -251,7 +251,7 @@ const PAYLOADS: { [K in NotificationKind]: NotificationPayloads[K] } = {
     fingerprint: 'fp-1',
   },
   'agent.folder_rules_too_long': { agentId: 'agent-1', agentName: 'Scout', hash: 'h-1' },
-  'program.carried_over': { since: '2026-11-29T00:00:00Z', names: ['Nightly report'], total: 1 },
+  ...PROGRAM_PAYLOADS,
   'extension.stopped': {
     extensionId: 'people',
     name: 'People',
@@ -347,8 +347,7 @@ const EXPECTED_TIERS: Record<NotificationKind, string> = {
   'signin.check_removed': 'notable',
   'agent.secret_files': 'notable',
   'agent.folder_rules_too_long': 'notable',
-  // Carried-over programs still reach all chats: the owner sets each (DOR-5313).
-  'program.carried_over': 'notable',
+  ...PROGRAM_TIERS,
   // The fixture is a restart: history only. One that stays off is notable (DOR-4785).
   'extension.stopped': 'quiet',
   // A start a mini app was answered for never ran: worth a glance (DOR-5232).
@@ -428,16 +427,15 @@ describe('notification registry', () => {
     expect([...standing].sort()).toEqual([...STANDING].sort());
   });
 
-  it('lets exactly three kinds record their own arrival, and says which', () => {
+  it('lets exactly four kinds record their own arrival, and says which', () => {
     // `standing-recorded` is the deliberate hole in the storage split: a kind
     // that reaches BOTH `notify()` and `resolveStanding()`. It is affordable
     // only for a condition with no durable owner AND wording that never goes
-    // stale, so a second member here is a decision somebody has to defend
-    // rather than a line that drifts in.
+    // stale, so a new member is a decision somebody has to defend.
     const recorded = NOTIFICATION_KINDS.filter(
       (k) => notificationEntry(k).storage === 'standing-recorded'
     );
-    expect(recorded).toEqual(['signin.required', 'program.carried_over', 'shell.check_down']);
+    expect(recorded).toEqual(['signin.required', ...RECORDED_PROGRAMS, 'shell.check_down']);
   });
 
   it('words a recorded standing kind so both of its rows stay true', () => {

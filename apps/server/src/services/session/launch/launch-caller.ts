@@ -207,6 +207,24 @@ export function isAnyAgentsFolder(
 }
 
 /**
+ * Whether `cwd` is surely a registered agent's folder: its home, a managed
+ * workspace or a linked worktree of it, or a folder inside its home. Unlike
+ * {@link isAnyAgentsFolder}, a folder whose owner can't be settled is not one,
+ * since here a yes lets a caller in.
+ *
+ * @param meshCore - Mesh, which lists the registered homes.
+ * @param cwd - The folder the caller named.
+ */
+export function isRegisteredAgentsFolder(
+  meshCore: Pick<MeshCore, 'listWithPaths'> | undefined,
+  cwd: string
+): boolean {
+  const { kind } = sessionAgentFacts().home(cwd);
+  if (kind === 'refused') return false;
+  return kind !== 'none' || owningHome(meshCore, cwd) !== undefined;
+}
+
+/**
  * Whether a caller other than the person may not start a new chat in `cwd`, or
  * post into a chat there that no agent runs (DOR-4060, DOR-5235), since every
  * file tool trusts a chat's own folder:

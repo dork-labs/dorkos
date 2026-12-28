@@ -21,6 +21,7 @@ import { ProgramLevelSchema, PROGRAM_LEVELS } from '@dorkos/shared/program-schem
 import { agentSendSeats, and, eq, inArray, programCallers, type Db } from '@dorkos/db';
 import { readCallerPrincipal } from '../caller-principal.js';
 import { chatCapabilityAnswer, opensNamedChat } from './chat-doors.js';
+import type { FilesHold } from './file-doors.js';
 import { ownReachRefusal } from './no-key-doors.js';
 import type { RequestFacts } from '../../http/request-facts.js';
 
@@ -38,6 +39,8 @@ interface ProgramSetting {
   readonly level: TurnPermissionLevel | null;
   /** Whether its words count as the owner's own. */
   readonly wordsTrusted: boolean;
+  /** Whether its owner turned on Files on this computer. Absent, never asked, counts as off. */
+  readonly files?: boolean;
 }
 
 /** Where the doors read programs and seats from; boot installs the database's. */
@@ -93,12 +96,18 @@ export function programReachStoreFor(
           reach: programCallers.reach,
           levelJson: programCallers.levelJson,
           wordsTrusted: programCallers.wordsTrusted,
+          files: programCallers.files,
         })
         .from(programCallers)
         .where(eq(programCallers.keyId, keyId))
         .get();
       if (!row) return undefined;
-      return { reach: row.reach, level: levelOf(row.levelJson), wordsTrusted: row.wordsTrusted };
+      return {
+        reach: row.reach,
+        level: levelOf(row.levelJson),
+        wordsTrusted: row.wordsTrusted,
+        files: row.files === true,
+      };
     },
     seated(callerKey, sessionIds) {
       if (sessionIds.length === 0) return new Set();
@@ -210,6 +219,27 @@ export function programTurnOf(keyId: string): {
  */
 export function isFullAutonomy({ asks, reach }: TurnPermissionLevel): boolean {
   return asks === 'never' && reach === 'everything';
+}
+
+/**
+ * Why a key has no files, or `undefined` when it has them: it reads all chats,
+ * and its owner turned on Files on this computer or set it to Full autonomy.
+ * Full counts only while the key is at Full, so nothing is saved for it, and
+ * the saved key never counts as Full (§7.4). Read on every question. A key with
+ * no record id, or one whose settings can't be read, has none.
+ *
+ * @param keyId - The key's record id, when it has one.
+ */
+export function filesHoldOf(keyId: string | undefined): FilesHold | undefined {
+  if (keyId === undefined) return 'own';
+  try {
+    const setting = store?.setting(keyId);
+    if (setting?.reach !== 'all') return 'own';
+    if (setting.files) return undefined;
+    return isFullAutonomy(programTurnOf(keyId).bound) ? undefined : 'all';
+  } catch {
+    return 'own';
+  }
 }
 
 /**

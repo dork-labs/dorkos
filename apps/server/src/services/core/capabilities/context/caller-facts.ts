@@ -102,6 +102,18 @@ interface TurnLaunchFact {
     named?: string
   ) => Promise<LaunchPlaceRefusal | null>;
   /**
+   * Why this caller may not name these folders, or `undefined` (`keyFolderRefusal`).
+   *
+   * @param meshCore - Mesh, which lists the registered homes.
+   * @param folders - The folders the call names; an absent one is skipped.
+   * @param chatId - The chat the call is about; one with a folder of its own passes.
+   */
+  readonly folderRefusal: (
+    meshCore: Pick<MeshCore, 'listWithPaths'> | undefined,
+    folders: readonly (string | undefined)[],
+    chatId?: string
+  ) => Promise<Problem | undefined>;
+  /**
    * The bound a room post's turn starts at (`roomPostBound`).
    *
    * @param roomKind - The room's kind, or `undefined` when it can't be read.

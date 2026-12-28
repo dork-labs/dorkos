@@ -3,7 +3,7 @@
  * rows stay true, and it never leaves the app.
  */
 import { describe, expect, it } from 'vitest';
-import { notificationEntry, resolvePerKind } from '../../notification-registry.js';
+import { notificationEntry, resolvePerKind } from '../../../notification-registry.js';
 
 describe('the carried-over programs notice', () => {
   it('words the carried-over programs notice so both rows stay true (DOR-5313)', () => {
@@ -15,9 +15,7 @@ describe('the carried-over programs notice', () => {
     expect(entry.title(many)).toBe('A, B?x, C and 2 more kept access to all chats');
     expect(entry.title(cleared)).toBe('Every program from before the update is set');
     // The spec's line, word for word (§8.5), and Review only while it stands.
-    expect(entry.body?.(raised)).toBe(
-      'They can read every chat and the files DorkOS can open, until you change that.'
-    );
+    expect(entry.body?.(raised)).toBe('They can read every chat, until you change that.');
     expect(entry.actions?.(raised)).toEqual([{ id: 'open', label: 'Review', style: 'primary' }]);
     expect(entry.actions?.(cleared)).toEqual([]);
     expect(entry.dedupeKey(raised)).toBe(entry.dedupeKey(cleared));

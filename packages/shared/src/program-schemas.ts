@@ -106,7 +106,7 @@ export function programLevelName(level: ProgramLevel | null): ProgramLevelName {
 export const ProgramReachSchema = z
   .enum(['own', 'all'])
   .describe(
-    'What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.'
+    'Which chats it may read: `own` its own conversations, `all` every chat on this computer.'
   );
 
 /** One {@link ProgramReachSchema}. */
@@ -135,6 +135,13 @@ export const ProgramViewSchema = z.object({
   carriedOver: z
     .boolean()
     .describe('True while its reach is still the `all` an upgrade kept for it, not one chosen.'),
+  files: z
+    .boolean()
+    .nullable()
+    .describe(
+      'Whether its owner turned on Files on this computer; null when never asked, which counts ' +
+        'as off. A key at Full autonomy that reads all chats has files either way.'
+    ),
   savedKey: z
     .boolean()
     .describe('True for the command line’s own saved key, which always runs at the lowest level.'),
@@ -168,18 +175,36 @@ export const ProgramCreatedSchema = ProgramViewSchema.extend({
 /** One {@link ProgramCreatedSchema}. */
 export type ProgramCreated = z.infer<typeof ProgramCreatedSchema>;
 
+/** What a write says when it turns files on for a key that reads only its own chats. */
+export const PROGRAM_FILES_NEED_ALL_CHATS =
+  'Files on this computer needs All chats. Set What it may read to All chats too.';
+
+/** The switch a write turns on or off. */
+const ProgramFilesSchema = z
+  .boolean()
+  .describe(
+    'Files on this computer: whether it may read files, list folders, add agents, and start ' +
+      'chats in any folder DorkOS can open. Needs `all` reach.'
+  );
+
 /** `program.create`'s input. */
-export const ProgramCreateInputSchema = z.strictObject({
-  name: ProgramNameSchema,
-  level: ProgramLevelSchema.nullable()
-    .optional()
-    .describe('Its level; left out or null for Read only, the lowest.'),
-  wordsTrusted: z
-    .boolean()
-    .optional()
-    .describe('Whether its messages count as the owner’s own. Off unless set.'),
-  reach: ProgramReachSchema.optional().describe('What it may read; `own` unless set.'),
-});
+export const ProgramCreateInputSchema = z
+  .strictObject({
+    name: ProgramNameSchema,
+    level: ProgramLevelSchema.nullable()
+      .optional()
+      .describe('Its level; left out or null for Read only, the lowest.'),
+    wordsTrusted: z
+      .boolean()
+      .optional()
+      .describe('Whether its messages count as the owner’s own. Off unless set.'),
+    reach: ProgramReachSchema.optional().describe('What it may read; `own` unless set.'),
+    files: ProgramFilesSchema.optional(),
+  })
+  .refine((input) => input.files !== true || input.reach === 'all', {
+    message: PROGRAM_FILES_NEED_ALL_CHATS,
+    path: ['files'],
+  });
 
 /** One {@link ProgramCreateInputSchema}. */
 export type ProgramCreateInput = z.infer<typeof ProgramCreateInputSchema>;
@@ -206,15 +231,21 @@ export const ProgramUpdateInputSchema = z
       .describe('Its new level; null for Read only, the lowest.'),
     wordsTrusted: z.boolean().optional().describe('Whether its messages count as the owner’s own.'),
     reach: ProgramReachSchema.optional(),
+    files: ProgramFilesSchema.optional(),
   })
   .refine(
     (input) =>
       input.name !== undefined ||
       input.level !== undefined ||
       input.wordsTrusted !== undefined ||
-      input.reach !== undefined,
-    { message: 'Say what to change: a name, a level, Trust its words or a reach.' }
-  );
+      input.reach !== undefined ||
+      input.files !== undefined,
+    { message: 'Say what to change: a name, a level, Trust its words, a reach or files.' }
+  )
+  .refine((input) => input.files !== true || input.reach !== 'own', {
+    message: PROGRAM_FILES_NEED_ALL_CHATS,
+    path: ['files'],
+  });
 
 /** One {@link ProgramUpdateInputSchema}. */
 export type ProgramUpdateInput = z.infer<typeof ProgramUpdateInputSchema>;
@@ -230,12 +261,13 @@ export const PROGRAM_SAVED_KEY_LINE =
   'This is the command line’s own key. Make a separate key to do more.';
 
 /** One thing a change gives a program that it doesn't have now. */
-export type ProgramGain = 'level' | 'wordsTrusted' | 'reach';
+export type ProgramGain = 'level' | 'wordsTrusted' | 'reach' | 'files';
 
 /**
  * What a change gives a program that it doesn't have, decided from the
- * program as stored: a looser level, Trust its words turned on, or a reach
- * widened from its own conversations to all chats. The one list the server's
+ * program as stored: a looser level, Trust its words turned on, a reach
+ * widened from its own conversations to all chats, or Files on this computer
+ * turned on. The one list the server's
  * "Confirm it's you" hold and the app's sheet both read, so what is held and
  * what the sheet names can't drift apart.
  *
@@ -243,8 +275,13 @@ export type ProgramGain = 'level' | 'wordsTrusted' | 'reach';
  * @param change - The change asked for: only the fields it names.
  */
 export function programGains(
-  stored: Pick<ProgramView, 'level' | 'wordsTrusted' | 'reach'>,
-  change: { level?: ProgramLevel | null; wordsTrusted?: boolean; reach?: ProgramReach }
+  stored: Pick<ProgramView, 'level' | 'wordsTrusted' | 'reach' | 'files'>,
+  change: {
+    level?: ProgramLevel | null;
+    wordsTrusted?: boolean;
+    reach?: ProgramReach;
+    files?: boolean;
+  }
 ): ProgramGain[] {
   const lowest = PROGRAM_LEVELS['Read only'];
   const gains: ProgramGain[] = [];
@@ -256,7 +293,19 @@ export function programGains(
   }
   if (change.wordsTrusted === true && !stored.wordsTrusted) gains.push('wordsTrusted');
   if (change.reach === 'all' && stored.reach === 'own') gains.push('reach');
+  if (change.files === true && stored.files !== true) gains.push('files');
   return gains;
+}
+
+/**
+ * Whether Full autonomy gives a program files whatever its switch says: at
+ * Full, for a key that reads all chats. Never saved, so a key whose level is
+ * lowered goes back to its own switch.
+ *
+ * @param program - Its level and reach.
+ */
+export function fullIncludesFiles(program: Pick<ProgramView, 'level' | 'reach'>): boolean {
+  return program.reach === 'all' && programLevelName(program.level) === 'Full autonomy';
 }
 
 // === A program's claims on work (DOR-5463) ===

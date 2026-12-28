@@ -11,6 +11,7 @@ import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apikey, eq, programCallers, user as userTable } from '@dorkos/db';
 import {
+  PROGRAM_FILES_NEED_ALL_CHATS,
   PROGRAM_LEVELS,
   PROGRAM_NAME_MAX,
   programLevelName,
@@ -29,6 +30,7 @@ import { composeRegistry } from '../../../capabilities/index.js';
 import { personBarPassed } from '../../../capabilities/context/owner-authority.js';
 import {
   ConfirmFirstRequired,
+  type ConfirmFirstSheet,
   personConfirmed,
   type FrontDoorConfirmFirst,
 } from '../../../capabilities/declarations/confirm-first.js';
@@ -42,6 +44,7 @@ import {
   type ProgramDeps,
 } from '../program-capabilities.js';
 import { programDepsFor } from '../program-deps.js';
+import { getProgram, writeProgram } from '../program-store.js';
 import { registerWithCredential } from '../live-program-connections.js';
 import { lastRemoteMcpUseAt, recordRemoteMcpSession } from '../../remote-mcp-audit.js';
 
@@ -59,6 +62,9 @@ const notice = {
   openSince: () => inbox.open,
 };
 
+/** The files notices' half: nothing here reads them (`startup/__tests__/programs-notice.test.ts`). */
+const quiet = { raise: () => undefined, resolve: () => undefined, openSince: () => undefined };
+
 const owner = frontDoorStepUpHarness(() => {
   const ownerId = () => owner.db().select().from(userTable).get()?.id ?? null;
   deps = programDepsFor(
@@ -66,7 +72,7 @@ const owner = frontDoorStepUpHarness(() => {
     home,
     recordAudit,
     ownerId,
-    notice,
+    { carriedOver: notice, files: { allChats: quiet, ownChats: async () => undefined } },
     lastRemoteMcpUseAt
   ).programDeps;
   registry = composeRegistry([programDomain], { logger: logger as never, programDeps: deps });
@@ -112,11 +118,15 @@ async function make(body: Record<string, unknown>) {
 }
 
 /** A program made straight through the deps, set as given: for rows about updates. */
-async function seed(name: string, level: ProgramLevel | null = null, reach: 'own' | 'all' = 'own') {
+async function seed(
+  name: string,
+  level: ProgramLevel | null = null,
+  reach: 'own' | 'all' = 'own',
+  files?: boolean
+) {
   const ownerId = deps.ownerId()!;
   const made = await deps.createKey(ownerId, name);
-  const { writeProgram } = await import('../program-store.js');
-  writeProgram(owner.db(), made.id, { level, reach }, ownerId);
+  writeProgram(owner.db(), made.id, { level, reach, files }, ownerId);
   return made;
 }
 
@@ -212,6 +222,30 @@ describe('changing a program (Security t1j round 2)', () => {
     expect((await patch(made.id, { reach: 'all' })).status).toBe(428);
   });
 
+  it('holds turning files on, and turns them off at once, with the reach too', async () => {
+    const made = await seed('Files', null, 'all');
+    const files = () => getProgram(owner.db(), deps.ownerId()!, made.id)?.files;
+    const changes = () =>
+      (audited as unknown as { action: string; change?: { field: string }[] }[])
+        .filter(({ action }) => action === 'program.updated')
+        .map(({ change }) => change?.filter(({ field }) => field === 'files'));
+    const asked = await patch(made.id, { files: true });
+    expect([asked.status, files()]).toEqual([428, false]);
+    await owner.confirm(asked.body.heldActionId as string);
+    expect(files()).toBe(true);
+    expect((await patch(made.id, { files: false })).status).toBe(200);
+    expect(files()).toBe(false);
+    // Narrowing takes files with it, and the audit says so.
+    const both = await seed('Narrowed', null, 'all', true);
+    expect((await patch(both.id, { reach: 'own' })).status).toBe(200);
+    expect(getProgram(owner.db(), deps.ownerId()!, both.id)?.files).toBe(false);
+    expect(changes()).toEqual([
+      [{ field: 'files', before: false, after: true }],
+      [{ field: 'files', before: true, after: false }],
+      [{ field: 'files', before: true, after: false }],
+    ]);
+  });
+
   it('holds a looser level, and runs it once confirmed', async () => {
     const made = await seed('Raise');
     const asked = await patch(made.id, { level: { asks: 'when-risky', reach: 'edit' } });
@@ -227,7 +261,7 @@ describe('changing a program (Security t1j round 2)', () => {
         { programDeps: deps } as never,
         { programId: made.id, ...change } as never,
         {}
-      );
+      ) as ConfirmFirstSheet;
     expect((await patch(made.id, { level: PROGRAM_LEVELS.Act })).status).toBe(428);
     // The name's direction override is dropped, so it can't reorder the line.
     expect(sheetFor({ level: PROGRAM_LEVELS.Act })).toMatchObject({
@@ -235,18 +269,9 @@ describe('changing a program (Security t1j round 2)', () => {
       reason: 'Let Nightly report work at the Act level.',
       notes: ['Level: Act.'],
     });
-    // One gain: the reason says it, so no note repeats it.
-    expect(sheetFor({ reach: 'all' })).toMatchObject({
-      reason: 'Let Nightly report read every chat and the files DorkOS can open.',
-      notes: [],
-    });
-    expect(sheetFor({ reach: 'all', wordsTrusted: true })).toMatchObject({
-      reason: 'Give Nightly report more power.',
-      notes: [
-        'Its messages count as yours.',
-        'It can read every chat and the files DorkOS can open.',
-      ],
-    });
+    // Its own chats has no files to turn on.
+    const refused = await patch(made.id, { files: true });
+    expect([refused.status, refused.body.detail]).toEqual([400, PROGRAM_FILES_NEED_ALL_CHATS]);
   });
 
   it('refuses a level between two named ones with 400, before any hold, on make and change', async () => {
@@ -370,7 +395,6 @@ describe('changing a program (Security t1j round 2)', () => {
     expect((await patch(made.id, { name: 'Renamed meanwhile' })).status).toBe(200);
     const done = await owner.confirm(asked.body.heldActionId as string);
     expect(done.body).toMatchObject({ status: 412 });
-    const { getProgram } = await import('../program-store.js');
     expect(getProgram(owner.db(), deps.ownerId()!, made.id)).toMatchObject({ reach: 'own' });
   });
 });

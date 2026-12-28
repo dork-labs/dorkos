@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import {
   PROGRAM_NAME_MAX,
   PROGRAM_SAVED_KEY_LINE,
+  fullIncludesFiles,
   programLevelName,
   type ProgramView,
 } from '@dorkos/shared/program-schemas';
@@ -37,6 +38,7 @@ import {
   type ProgramChange,
 } from '../lib/program-copy';
 import { useRevokeProgram, useUpdateProgram } from '../model/use-programs';
+import { ProgramFilesRow } from './ProgramFilesRow';
 
 /** Props for {@link ProgramEditSheet}. */
 export interface ProgramEditSheetProps {
@@ -49,11 +51,11 @@ export interface ProgramEditSheetProps {
 /**
  * One program's settings, as a sheet: a bottom sheet on a phone and a dialog on
  * a desktop. Rename it, set its level (the agent Files & commands picker's
- * names, plus Read only), what it may read and **Trust its words**, or revoke
- * it. A change that gives it more says so before saving, and the server holds
+ * names, plus Read only), what it may read, **Files on this computer** for one
+ * that reads all chats, and **Trust its words**, or revoke it. A change that gives it more says so before saving, and the server holds
  * it for "Confirm it's you". A carried-over program's reach counts as unset:
  * saving it sends the reach, so keeping All chats is one save that ends
- * "carried over". The command line's own key offers no raise, which the
+ * "carried over"; files never asked about are sent the same way. The command line's own key offers no raise, which the
  * server would refuse.
  */
 export function ProgramEditSheet({ program, onClose }: ProgramEditSheetProps) {
@@ -74,6 +76,8 @@ function SheetBody({ program, onClose }: { program: ProgramView; onClose: () => 
   const shownLevel = programLevelName(program.savedKey ? null : program.level);
   const [levelName, setLevelName] = useState(shownLevel);
   const [reach, setReach] = useState(program.reach);
+  const [files, setFiles] = useState(program.files === true);
+  const filesIncluded = fullIncludesFiles({ level: levelOfName(levelName), reach });
   // Its words are always marked, whatever is stored (spec §7.4).
   const shownTrusted = program.savedKey ? false : program.wordsTrusted;
   const [wordsTrusted, setWordsTrusted] = useState(shownTrusted);
@@ -83,6 +87,8 @@ function SheetBody({ program, onClose }: { program: ProgramView; onClose: () => 
     ...(levelName !== shownLevel ? { level: levelOfName(levelName) } : {}),
     // A carried-over reach was never chosen: saving chooses it, even unchanged.
     ...(reach !== program.reach || program.carriedOver ? { reach } : {}),
+    // Its own chats has no switch, and Full autonomy includes files: neither sends one.
+    ...(reach === 'all' && !filesIncluded && files !== program.files ? { files } : {}),
     ...(wordsTrusted !== shownTrusted ? { wordsTrusted } : {}),
   };
   const changed = Object.keys(change).length > 0;
@@ -142,18 +148,23 @@ function SheetBody({ program, onClose }: { program: ProgramView; onClose: () => 
         </fieldset>
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium">What it may read</legend>
-          <RadioGroup
-            value={reach}
-            onValueChange={(value) => setReach(value as typeof reach)}
-            aria-label="What it may read"
-          >
-            <Choice value="own" title="Its own chats" description="Only chats it started." />
-            <Choice
-              value="all"
-              title="All chats"
-              description="Every chat on this computer, and the files DorkOS can open."
+          {/* The gap the choices have between them, so Files is not read as one of them. */}
+          <div className="space-y-3 max-md:space-y-4">
+            <RadioGroup
+              value={reach}
+              onValueChange={(value) => setReach(value as typeof reach)}
+              aria-label="What it may read"
+            >
+              <Choice value="own" title="Its own chats" description="Only chats it started." />
+              <Choice value="all" title="All chats" description="Every chat on this computer." />
+            </RadioGroup>
+            <ProgramFilesRow
+              reach={reach}
+              included={filesIncluded}
+              checked={files}
+              onChange={setFiles}
             />
-          </RadioGroup>
+          </div>
         </fieldset>
         <SwitchSettingRow
           label="Trust its words"

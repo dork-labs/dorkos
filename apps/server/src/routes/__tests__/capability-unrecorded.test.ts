@@ -164,6 +164,7 @@ describe('personCallsUnrecorded', () => {
             asks: () => false,
             mayAsk: () => false,
             runsUnasked: () => false,
+            filesHold: () => undefined,
           },
         },
       ],

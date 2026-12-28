@@ -29,7 +29,7 @@ import type { ApiEnv } from '../../http/api-chain.js';
 import { honoRequestFacts, type RequestFacts } from '../../http/request-facts.js';
 import { isAtThisComputer } from '../../services/core/auth/gate-policy.js';
 import { doorMatches } from './chat-doors.js';
-import { invokeKeyWritesOf } from './key-writes.js';
+import { invokeKeyWritesOf, type KeyWrites } from './key-writes.js';
 
 /** Why a key at any level may call A2A. */
 const A2A_TURN = 'The turn it starts, and what it may stop, is held to the key’s level.';
@@ -76,6 +76,18 @@ function isHeld(method: string, path: string): boolean {
 }
 
 /**
+ * The rule for the key behind an HTTP request (`invokeKeyWritesOf`), or
+ * `undefined` for a caller that is no key.
+ *
+ * @param facts - The request's facts.
+ */
+export function requestKeyWrites(facts: RequestFacts): Promise<KeyWrites | undefined> {
+  return invokeKeyWritesOf({ identity: facts.agentIdentity, user: facts.user }, () =>
+    isAtThisComputer(facts)
+  );
+}
+
+/**
  * Why this caller may not use a route with no approval card, or `undefined`
  * when it may: only a program's key below Full autonomy is refused. The level
  * is read on every request.
@@ -83,9 +95,7 @@ function isHeld(method: string, path: string): boolean {
  * @param facts - The request's facts.
  */
 async function keyBelowFull(facts: RequestFacts): Promise<{ detail: string } | undefined> {
-  const rule = await invokeKeyWritesOf({ identity: facts.agentIdentity, user: facts.user }, () =>
-    isAtThisComputer(facts)
-  );
+  const rule = await requestKeyWrites(facts);
   return rule && !rule.runsUnasked() ? { detail: NEEDS_FULL } : undefined;
 }
 

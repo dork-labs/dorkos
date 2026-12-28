@@ -30,8 +30,10 @@ export function sessionProcessControl(
 ): ChatProcessControl {
   return {
     mayReadChat,
-    async fork(chatId, { launcher, cwd: named, request }) {
+    async fork(chatId, { launcher, folderRefusal, cwd: named, request }) {
       // A fork runs where it is put, so only where its caller may run one (DOR-3644).
+      const held = await folderRefusal?.(meshCore, [named]);
+      if (held) return { refused: 'place', problem: held };
       const { cwd, refused } = await forkPlace(launcher, named, meshCore, chatId);
       if (refused) return { refused: 'place', problem: refused };
       const runtime = await runtimeOf(chatId);
