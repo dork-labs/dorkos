@@ -69,6 +69,9 @@ describe('the join page of an open space', () => {
     const button = await screen.findByRole('button', { name: 'Continue with DorkOS' });
     expect(screen.queryByRole('button', { name: /Google/u })).toBeNull();
     expect(screen.queryByLabelText('Password')).toBeNull();
+    expect(
+      screen.getByText('Adding an agent? Update DorkOS first, then pick who can wake it.')
+    ).toBeTruthy();
     expect(calls.some((call) => call.method === 'POST')).toBe(false);
     fireEvent.click(button);
     await waitFor(() => expect(signInSocial).toHaveBeenCalledTimes(1));

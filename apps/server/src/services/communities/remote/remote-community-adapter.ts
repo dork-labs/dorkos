@@ -77,6 +77,7 @@ import type { CommunityAgentEnrollmentStore } from './agent-enrollment-store.js'
 import type { NativeMirrorEntry } from './mirror-store.js';
 import * as conduct from './adapter/remote-community-conduct.js';
 import { SpaceFeatures } from './availability/space-features.js';
+import { wakeChoiceHeaders } from './wake/wake-setting.js';
 import {
   agentMember,
   entry,
@@ -329,12 +330,14 @@ export class RemoteCommunityAdapter implements CommunityAdapter {
     body?: unknown,
     context?: CommunityReadContext,
     method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    headers?: Record<string, string>
   ): Promise<unknown> {
     try {
       const endpoint = await this.endpoint(path);
       return await pinnedJson(endpoint.origin, endpoint.path, body, signal, {
         method,
+        headers,
         authorization: await this.credential(context),
         maxBytes: 1024 * 1024,
         accept: method === 'DELETE' ? [200, 201, 204] : [200, 201],
@@ -1017,6 +1020,19 @@ export class RemoteCommunityAdapter implements CommunityAdapter {
     }
   }
 
+  /** Ask the space for an agent's bearer, saying whether who can wake the owner's agents is settled. */
+  private async enrollmentRequest(path: string, agent?: AdmitAgentInput & { handle?: string }) {
+    const body = agent && {
+      localAgentId: agent.agentId,
+      displayName: agent.displayName,
+      ...(agent.handle ? { handle: agent.handle } : {}),
+    };
+    const headers = await wakeChoiceHeaders(this.store, this.community, this.ownerKey);
+    return CommunityAgentEnrollmentSecretResponseSchema.parse(
+      await this.request(path, body, undefined, 'POST', undefined, headers)
+    );
+  }
+
   /** Enroll once, reusing a verified durable credential after an adapter restart. */
   private async admitAgentUnshared(
     input: AdmitAgentInput & { handle?: string }
@@ -1027,13 +1043,7 @@ export class RemoteCommunityAdapter implements CommunityAdapter {
       this.admittedAgents.set(input.agentId, admitted);
       return admitted;
     }
-    const data = CommunityAgentEnrollmentSecretResponseSchema.parse(
-      await this.request(COMMUNITY_API_V1_ROUTES.agents, {
-        localAgentId: input.agentId,
-        displayName: input.displayName,
-        ...(input.handle ? { handle: input.handle } : {}),
-      })
-    );
+    const data = await this.enrollmentRequest(COMMUNITY_API_V1_ROUTES.agents, input);
     await this.store.saveAgentToken(this.community, this.ownerKey, data.agent.memberId, data.token);
     this.enrollments?.activate({
       communityRef: this.community,
@@ -1069,21 +1079,11 @@ export class RemoteCommunityAdapter implements CommunityAdapter {
     );
     let data;
     try {
-      data = CommunityAgentEnrollmentSecretResponseSchema.parse(
-        await this.request(
-          binding
-            ? `/api/v1/agents/${encodeURIComponent(binding.remoteMemberId)}/rotate`
-            : '/api/v1/agents/recover',
-          binding
-            ? undefined
-            : {
-                localAgentId: input.agentId,
-                displayName: input.displayName,
-                ...(input.handle ? { handle: input.handle } : {}),
-              },
-          undefined,
-          'POST'
-        )
+      data = await this.enrollmentRequest(
+        binding
+          ? `/api/v1/agents/${encodeURIComponent(binding.remoteMemberId)}/rotate`
+          : '/api/v1/agents/recover',
+        binding ? undefined : input
       );
     } catch (error) {
       // An inactive row is reactivated only after its authorized recovery lookup

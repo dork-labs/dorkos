@@ -28,11 +28,20 @@ export function RemoteCommunityTeammates({
   community,
   online,
   canEnroll,
+  mustChooseWake = false,
+  onWakeChosen,
 }: {
   community: string;
   online: boolean;
   /** The owner may add an agent here, so the settings show even before one is added. */
   canEnroll: boolean;
+  /**
+   * The space asks for a pick, so none is shown as picked: choosing the value already in effect
+   * then saves it too.
+   */
+  mustChooseWake?: boolean;
+  /** A pick of who can wake the owner's agents was saved. */
+  onWakeChosen?: () => void;
 }) {
   const id = useId();
   const teammates = useCommunityTeammates(community);
@@ -69,14 +78,17 @@ export function RemoteCommunityTeammates({
           <div className="space-y-1">
             <Label htmlFor={`${id}-wake`}>Who can wake your agents</Label>
             <Select
-              value={teammates.data.wakeAgentsFrom}
+              value={mustChooseWake ? '' : teammates.data.wakeAgentsFrom}
               onValueChange={(value) =>
-                update.mutate({ wakeAgentsFrom: value === 'me' ? 'me' : 'members' })
+                update.mutate(
+                  { wakeAgentsFrom: value === 'me' ? 'me' : 'members' },
+                  { onSuccess: onWakeChosen }
+                )
               }
               disabled={!online || update.isPending}
             >
               <SelectTrigger id={`${id}-wake`} className="max-w-64">
-                <SelectValue />
+                <SelectValue placeholder="Choose who" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="members">Anyone in this space</SelectItem>

@@ -59,6 +59,13 @@ const jsonBody = (schema: z.ZodType) => ({ required: true, content: json(schema)
 /** The status a refused request answers with, by what refused it. */
 type Refusals = Record<number, ReturnType<typeof problemResponse>>;
 
+/** Every `403` a route here can answer. */
+const FORBIDDEN =
+  '`person_only` (login is on and no signed-in session came, or the caller is an agent), ' +
+  '`operator_only` (not signed in and not at this computer), `owner_only` (not the owner of ' +
+  'this DorkOS), `forbidden` (the connection or the space does not allow it), ' +
+  '`space_muted` or `space_rules_not_accepted`';
+
 /**
  * Refusals every route here can answer: the owner checks before the handler, and the space's
  * own answer, passed on in plain words of this app (`services/communities/remote/community-refusal.ts`).
@@ -71,12 +78,7 @@ function refusals(notFound?: string, checked?: string): Refusals {
     'the space refused the request with a 4xx status of its own, passed on as it came';
   return {
     400: problemResponse(`\`invalid_request\`: ${checked ? `${checked}, or ` : ''}${passedOn}`),
-    403: problemResponse(
-      '`person_only` (login is on and no signed-in session came, or the caller is an agent), ' +
-        '`operator_only` (not signed in and not at this computer), `owner_only` (not the owner of ' +
-        'this DorkOS), `forbidden` (the connection or the space does not allow it), ' +
-        '`space_muted` or `space_rules_not_accepted`'
-    ),
+    403: problemResponse(FORBIDDEN),
     404: problemResponse(
       `\`not_found\`: no space connection by that reference, ${notFound ? `${notFound}, ` : ''}` +
         'or the space says it is not available'
@@ -143,6 +145,10 @@ function registerAgentsOpenApi(registry: OpenAPIRegistry): void {
         content: json(RemoteCommunityEnrollmentResponseSchema),
       },
       ...refusals('no agent by that id on this computer', 'the `handle` is not a valid handle'),
+      403: problemResponse(
+        `${FORBIDDEN}, or \`space_wake_choice_required\` (an open space asks the owner to pick who ` +
+          'can wake their agents before it adds one)'
+      ),
       409: problemResponse(
         '`reconnect_required` (the sign-in at the space ended), `space_limit_reached` (the ' +
           'space’s limit on agents was reached), `space_unsupported` or `space_not_open`'

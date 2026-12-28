@@ -10373,7 +10373,7 @@
             }
           },
           "403": {
-            "description": "`person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted`",
+            "description": "`person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted`, or `space_wake_choice_required` (an open space asks the owner to pick who can wake their agents before it adds one)",
             "content": {
               "application/problem+json": {
                 "schema": {
