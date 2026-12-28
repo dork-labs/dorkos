@@ -55,6 +55,13 @@ export interface RunBackgroundWork {
    * @param backgroundWorkId - The runtime's id for the item.
    */
   runsOf(backgroundWorkId: string): string[];
+  /**
+   * The items a run registered, oldest first: what its background copy names
+   * when its turn ends on another computer (W17).
+   *
+   * @param runId - The run.
+   */
+  itemsOf(runId: string): string[];
 }
 
 /**
@@ -124,6 +131,15 @@ export function createRunBackgroundWork(db: Db, store: RunStore): RunBackgroundW
           )
         )
         .get();
+    },
+    itemsOf(runId) {
+      return db
+        .select({ id: runBackgroundWork.backgroundWorkId })
+        .from(runBackgroundWork)
+        .where(eq(runBackgroundWork.runId, runId))
+        .orderBy(runBackgroundWork.registeredAt)
+        .all()
+        .map((row) => row.id);
     },
     runsOf(backgroundWorkId) {
       return db

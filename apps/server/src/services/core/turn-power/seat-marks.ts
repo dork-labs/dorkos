@@ -11,7 +11,12 @@ import type { DbTransaction } from '@dorkos/db';
 import { forgetRoomTurnWords } from './outside-words.js';
 import { carryTurnLevel } from './turn-levels.js';
 import { chatHoldsOutsideText } from './chat-outside-words.js';
-import { writeMovedChatHold } from './continuation-hold.js';
+import {
+  chatHeldStrangerWords,
+  chatLaunchedByBinding,
+  lastTurnHeld,
+  writeMovedChatHold,
+} from './continuation-hold.js';
 import { carryEverSources } from './turn-start-marks.js';
 
 /**
@@ -27,6 +32,18 @@ import { carryEverSources } from './turn-start-marks.js';
 export function carrySessionMarks(from: string, to: string): void {
   carryTurnLevel(from, to);
   carryEverSources(from, to);
+}
+
+/**
+ * Whether a chat moved to another account starts held, so its first turn, which reads the old
+ * chat's words in its seed, is marked, and a restart keeps it: the old chat's latest turn was
+ * held, or a Telegram or Slack binding started it and a stranger spoke there. Read from the old
+ * chat's row, and saved with the new one's.
+ *
+ * @param from - The chat being moved, by any id it answers to.
+ */
+export function movedChatStartsHeld(from: string): boolean {
+  return lastTurnHeld(from) || (chatLaunchedByBinding(from) && chatHeldStrangerWords(from));
 }
 
 /**

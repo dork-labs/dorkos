@@ -16,7 +16,7 @@
  *
  * @module services/core/turn-power/chat-row/chat-turn-record
  */
-import { eq, sessionMetadata, type Db } from '@dorkos/db';
+import { eq, inArray, sessionMetadata, type Db } from '@dorkos/db';
 import type {
   AgentRuntime,
   MessageOpts,
@@ -24,11 +24,12 @@ import type {
   TurnPermissionBound,
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
-import { parseTeammates, storedLimitOf } from '@dorkos/shared/merged-holds';
+import { parseTeammates, remember, storedLimitOf } from '@dorkos/shared/merged-holds';
 import { levelOfMode, mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../../lib/logger.js';
 import {
   chatKeys,
+  holdWithNoLimit,
   lastTurnHeld,
   noteBridgedSender,
   noteTurnHold,
@@ -36,14 +37,12 @@ import {
   setContinuationHoldDb,
   writeChatRow,
 } from '../continuation-hold.js';
+import type { TurnMarks } from '../turn-marks.js';
 
 let db: Db | undefined;
 
 /** What this process last wrote per chat, so an unchanged answer writes nothing. */
 const written = new Map<string, string | null>();
-
-/** How many chats the write cache remembers; the oldest go first. */
-const WRITTEN_MAX = 10_000;
 
 /**
  * Hand over (or clear) the database a chat's turn record is kept in: the hold's too.
@@ -132,11 +131,50 @@ export function noteChatTeammates(
   if (written.has(sessionId) && written.get(sessionId) === value) return;
   if (!writeChatRow(sessionId, { lastTurnTeammates: value }, 'the turn’s teammates')) return;
   // Every id the row was written under now holds it, so a turn under another id is not skipped.
-  for (const id of chatKeys(sessionId)) {
-    written.delete(id);
-    written.set(id, value);
+  for (const id of chatKeys(sessionId)) remember(written, id, value);
+}
+
+/**
+ * Add what a turn on another computer carried to its chat's row (W17), under every id the chat
+ * answers to, in the caller's transaction when one is open. Its limit is not known here, so a held
+ * one reads as the runtime's default. Nothing this process remembers writing is trusted after: the
+ * caller's transaction may be undone. A row that exists is changed as it is, whatever its birth
+ * still waits for ({@link writeChatRow} would refuse it, each time).
+ *
+ * @param sessionId - The chat, by any id it answers to.
+ * @param marks - The marks to add.
+ * @returns Whether they were written. Never throws.
+ */
+export function raiseChatRow(sessionId: string, marks: TurnMarks): boolean {
+  const handle = db;
+  const set: Parameters<typeof writeChatRow>[1] = {};
+  if (marks.outsider === true) {
+    holdWithNoLimit(sessionId);
+    Object.assign(set, { lastTurnHeld: true, lastTurnLimit: null });
   }
-  while (written.size > WRITTEN_MAX) written.delete(written.keys().next().value as string);
+  const kept = marks.teammate === undefined ? undefined : storedTeammatesOf(sessionId);
+  // A record that cannot be read stays as it is: it already holds every later start.
+  if (marks.teammate !== undefined && kept !== TEAMMATES_UNREADABLE) {
+    for (const id of chatKeys(sessionId)) written.delete(id);
+    set.lastTurnTeammates = JSON.stringify(mergeTeammateOrigins(kept, marks.teammate));
+  }
+  if (Object.keys(set).length === 0) return true;
+  if (!handle) return false;
+  try {
+    const ids = chatKeys(sessionId);
+    const { changes } = handle
+      .update(sessionMetadata)
+      .set(set)
+      .where(inArray(sessionMetadata.sessionId, ids))
+      .run();
+    return changes === ids.length || writeChatRow(sessionId, set, 'a turn’s marks');
+  } catch (err) {
+    logger.warn('[chat-turn-record] could not add a turn’s marks', {
+      sessionId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return false;
+  }
 }
 
 /**

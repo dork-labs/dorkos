@@ -6,7 +6,7 @@
  */
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { setBlockBuddiesEnabled } from '@/layers/shared/lib';
+import { setBlockBuddiesEnabled, useBlockBuddies } from '@/layers/shared/lib';
 import { IdentityAvatar } from '../identity-avatar';
 
 const NICKNAME = 'Example Name';
@@ -144,5 +144,27 @@ describe('with the experiment on', () => {
     cleanup();
     render(<IdentityAvatar data-testid="disc" kind="agent" color="#336699" emoji="🦊" />);
     expect(disc().getAttribute('data-face')).toBe('🦊');
+  });
+});
+
+describe('the colour around a face', () => {
+  function Around({ imageUrl }: { imageUrl?: string }) {
+    const face = { nickname: NICKNAME, imageUrl };
+    return <span data-testid="around">{useBlockBuddies().color(face, '#336699')}</span>;
+  }
+
+  it('is the buddy’s own while one is drawn, and the agent’s for a photo or with it off', async () => {
+    const { rerender } = render(
+      <>
+        <IdentityAvatar data-testid="disc" kind="agent" color="#336699" nickname={NICKNAME} />
+        <Around />
+      </>
+    );
+    const around = () => screen.getByTestId('around').textContent;
+    expect(around()).toBe('#336699');
+    await on();
+    expect(around()).toBe(disc().style.getPropertyValue('--identity-color'));
+    rerender(<Around imageUrl="/photo.png" />);
+    expect(around()).toBe('#336699');
   });
 });

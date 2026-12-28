@@ -111,7 +111,7 @@ const identityMarkRing = {
 const IDENTITY_MARK_GROUP = 'group/identity';
 
 /** A buddy's side in pixels at each size. The tile draws its own art per size. */
-const BUDDY_PX = { xs: 18, sm: 28, md: 36, lg: 48 } as const;
+const BUDDY_PX = { xs: 18, sm: 28, md: 36, lg: 48, hero: 96 } as const;
 
 const identityAvatarVariants = cva(
   // The disc's own colour change rides the identity grammar's slowest speed and
@@ -131,6 +131,8 @@ const identityAvatarVariants = cva(
         sm: 'size-7 text-sm',
         md: 'size-9 text-lg',
         lg: 'size-12 text-2xl',
+        // A Block Buddy that is the subject of the view (DOR-3065).
+        hero: 'size-24 text-5xl max-md:size-18',
       },
       /**
        * Square is the agent shape, circle the person shape — a colourblind-safe
@@ -324,6 +326,8 @@ export interface IdentityAvatarProps
   buddyPhoneSize?: number;
   /** Draw a buddy's small working dot, for a surface with no moving dot of its own. */
   buddyDot?: boolean;
+  /** Play a buddy's entrance, once per agent per session. Never for a list or history. */
+  buddyEntrance?: boolean;
 }
 
 /**
@@ -379,6 +383,7 @@ function IdentityAvatar({
   nickname,
   buddyPhoneSize,
   buddyDot = false,
+  buddyEntrance = false,
   size,
   shape,
   variant,
@@ -435,7 +440,8 @@ function IdentityAvatar({
         expression={status}
         nickname={nickname}
         size={BUDDY_PX[size ?? 'sm']}
-        phoneSize={buddyPhoneSize}
+        phoneSize={buddyPhoneSize ?? (size === 'hero' ? 72 : undefined)}
+        entrance={buddyEntrance}
       />
     );
   } else if (holdsBuddy) {
@@ -559,17 +565,9 @@ function IdentityAvatar({
             // what keeps a rotating plate inside the disc's own bounds instead
             // of swinging out past its edge.
             //
-            // −6°, not more: at 8–12px the badge is a glyph on a plate, and
-            // past about 8° the tilt stops reading as a gesture and starts
-            // reading as a rendering fault.
-            //
-            // `motion-safe:` gates the END STATE, not just the travel — a
-            // deliberate departure from the spec's §2.6 table, which would have
-            // kept the tilt and dropped only the movement. The spec's own rule
-            // for reduced motion is "keep the fact, drop the motion", and this
-            // badge carries no fact: nothing about a 6° tilt tells you
-            // anything a still badge does not. With no fact to keep, an instant
-            // snap to a crooked badge is all cost, so the whole gesture goes.
+            // −6°, not more: past about 8° a mark this small reads as a rendering
+            // fault. `motion-safe:` gates the END STATE, not just the travel: the
+            // tilt carries no fact to keep, so the whole gesture goes.
             'origin-bottom-right transition-transform duration-(--identity-answer) ease-(--identity-ease-out)',
             'motion-safe:group-hover/avatar:scale-110 motion-safe:group-hover/avatar:-rotate-6'
           )}

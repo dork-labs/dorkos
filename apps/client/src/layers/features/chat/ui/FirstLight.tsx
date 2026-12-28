@@ -18,6 +18,7 @@
 import { motion, useReducedMotion } from 'motion/react';
 import { AgentAvatar, resolveAgentVisual } from '@/layers/entities/agent';
 import { useBuddyNickname } from '@/layers/entities/mesh';
+import { useAvatarMotion, useBlockBuddies } from '@/layers/shared/lib';
 import type { AgentBirthRecord } from '@/layers/shared/model';
 import { TypingDots } from './primitives';
 
@@ -27,8 +28,11 @@ import { TypingDots } from './primitives';
  * @param props.record - The session's birth record (name + visual identity).
  */
 export function FirstLight({ record }: { record: AgentBirthRecord }) {
-  const reducedMotion = useReducedMotion();
   const nickname = useBuddyNickname(record.agentId);
+  // "Animate avatars" speaks for buddies only, so it stills this one and no emoji.
+  const buddy = useBlockBuddies().draws(nickname);
+  const still = useAvatarMotion() !== 'on' && buddy;
+  const reducedMotion = useReducedMotion() || still;
   const visual = resolveAgentVisual({
     id: record.agentId,
     icon: record.icon,
@@ -47,7 +51,7 @@ export function FirstLight({ record }: { record: AgentBirthRecord }) {
           reducedMotion ? undefined : { duration: 3, repeat: Infinity, ease: 'easeInOut' }
         }
       >
-        <AgentAvatar {...visual} size="lg" />
+        <AgentAvatar {...visual} size="lg" buddyEntrance />
       </motion.div>
       <div className="flex flex-col items-center gap-3">
         <p className="text-muted-foreground text-base" aria-live="polite">

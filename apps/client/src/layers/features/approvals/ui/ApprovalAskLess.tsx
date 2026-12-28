@@ -52,9 +52,9 @@ export function keepEscInAskLess(event: { target: EventTarget | null; preventDef
   if (target?.closest?.(`[data-slot="${ASK_LESS_SLOT}"][data-open]`)) event.preventDefault();
 }
 
-/** A quiet text button: 44px tall on a phone. */
+/** A quiet text button: 44px tall on a phone, 24px from a tablet up. */
 const QUIET_BUTTON =
-  'focus-ring text-muted-foreground hover:text-foreground min-h-11 rounded-sm text-xs font-medium md:min-h-0';
+  'focus-ring text-muted-foreground hover:text-foreground min-h-11 rounded-sm text-xs font-medium md:min-h-6';
 
 /** One change: what it does, and its control beside it, or under it on a narrow card. */
 function Row({
@@ -281,14 +281,20 @@ export function ApprovalAskLess({
   // Kept from when it is first known, which for a card that arrives live is after it is drawn: a
   // later read may offer less, and must not take "Saved" and its Undo away.
   const [kept, setKept] = useState(approval.askLess);
-  if (!kept && listed) setKept(listed);
-  const askLess = kept ?? listed;
+  // A strip that came late would push the answers of a card that grows upwards. So a card that may
+  // still get one holds its place from the start, and a card that settled without one stays so.
+  const mayCome = kept !== undefined || (approval.markReason?.kind === 'reads' && listed !== null);
+  const [heldPlace, setHeldPlace] = useState<boolean>();
+  if (settled && heldPlace === undefined) setHeldPlace(mayCome);
+  const place = heldPlace ?? mayCome;
+  if (!kept && listed && place) setKept(listed);
+  const askLess = kept && (kept.offers.length > 0 || kept.onlyAtThisComputer) ? kept : undefined;
   const [open, setOpen] = useState(false);
   // Closing hides the panel and keeps it, so a change it saved can still be undone.
   const [opened, setOpened] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const panelId = useId();
-  if (!askLess || (askLess.offers.length === 0 && !askLess.onlyAtThisComputer)) return null;
+  if (!place) return null;
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!open) return;
@@ -305,8 +311,9 @@ export function ApprovalAskLess({
     <div
       data-slot={ASK_LESS_SLOT}
       data-open={open || undefined}
+      aria-hidden={!askLess || undefined}
       onKeyDown={onKeyDown}
-      className={cn('min-w-0 md:mt-1', !settled && 'invisible')}
+      className={cn('min-w-0 md:mt-1', (!settled || !askLess) && 'invisible')}
     >
       <button
         ref={trigger}
@@ -321,7 +328,7 @@ export function ApprovalAskLess({
       >
         {ASK_LESS_TRIGGER}
       </button>
-      {opened && (
+      {opened && askLess && (
         <div
           id={panelId}
           hidden={!open}

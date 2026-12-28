@@ -141,13 +141,18 @@ function usePendingQuery<T = PendingApprovalsResponse>(
  * never carries it, so a card that arrives while the app is open learns it from the read after.
  *
  * @param approvalId - The card.
+ * @returns Its offers; `null` when the person's own read had none; `undefined` until that read is in.
  */
-export function useListedAskLess(approvalId: string): ApprovalAskLess | undefined {
+export function useListedAskLess(approvalId: string): ApprovalAskLess | null | undefined {
   const { data } = usePendingQuery({
     enabled: false,
-    select: (list) => list.approvals.find((a) => a.approvalId === approvalId)?.askLess ?? null,
+    select: (list) => {
+      const card = list.approvals.find((a) => a.approvalId === approvalId);
+      // Only a read says how this browser answers, so a card without that came from the event.
+      return card?.askLess ?? (card?.answerNeedsStepUp === undefined ? undefined : null);
+    },
   });
-  return data ?? undefined;
+  return data;
 }
 
 /**

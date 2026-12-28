@@ -16,15 +16,83 @@ import type { RunStore } from '../run-store.js';
 /** The run store's query facet that keeps a run's marks. */
 type RunMarks = Pick<RunStore, 'frozen'>;
 
+/** What raising a run's mark reads: its chat's runs beside its marks. */
+type ChatRunMarks = RunMarks & Pick<RunStore, 'get' | 'listForChat' | 'transaction'>;
+
+/**
+ * A mark that could not be kept: nothing of it is written, and whoever reported
+ * it is never told it was taken, so a computer sends it again.
+ */
+export class MarkNotKeptError extends Error {
+  /** Say nothing was kept. */
+  constructor() {
+    super('That mark could not be saved. Send it again later.');
+    this.name = 'MarkNotKeptError';
+  }
+}
+
 /**
  * Add the outsider mark to a run's marks, through the run store. A run already
  * marked, or one that does not exist, is left as it is.
  *
+ * Every turn a runtime opened by itself later in the same chat is raised too,
+ * live or over (W17): such a turn took its marks from one before it, straight or
+ * through another, so a mark that comes after has to follow. Which one it
+ * followed is not stored, so all of them are raised: never too few.
+ *
  * @param store - The run store.
  * @param runId - The run.
+ * @returns The runs that carried no such mark before.
+ * @throws {MarkNotKeptError} When its chat's row could not keep it; no run is marked then.
  */
-export function addOutsiderMark(store: RunMarks, runId: string): void {
-  store.frozen.addOutsiderMark(runId);
+export function addOutsiderMark(store: ChatRunMarks, runId: string): string[] {
+  const run = store.get(runId);
+  if (!run) return [];
+  const later = store
+    .listForChat(run.sessionId)
+    .filter((one) => one.openedBy === 'runtime' && one.chatSeq > run.chatSeq);
+  const rose: string[] = [];
+  const newly = store.transaction(() => {
+    const unmarked = [run, ...later].flatMap(({ id }) => {
+      const marked = runCarriesOutsiderMark(store, id);
+      if (store.frozen.addOutsiderMark(id)) rose.push(id);
+      return marked ? [] : [id];
+    });
+    // Each time, not only the first: the chat's clean turn since may have ended what it kept.
+    keeper?.(runId);
+    return unmarked;
+  });
+  rose.forEach(tell);
+  return newly;
+}
+
+let keeper: ((runId: string) => void) | null = null;
+
+/**
+ * Install what keeps a run's mark on its chat, in the transaction that writes
+ * it on the run: a home's startup does (W17). `null` withdraws it.
+ *
+ * @param keep - Told the run; throws {@link MarkNotKeptError} when it cannot keep it.
+ */
+export function installRunMarkKeeper(keep: ((runId: string) => void) | null): void {
+  keeper = keep;
+}
+
+let raised: ((runId: string) => void) | null = null;
+
+/**
+ * Install what follows a run's mark: a home's startup signs the run's live
+ * rules copy again with it (W17). `null` withdraws it.
+ *
+ * @param listener - Told the run, once the write that raised it has committed.
+ */
+export function installRunMarkRaised(listener: ((runId: string) => void) | null): void {
+  raised = listener;
+}
+
+/** Tell the listener after the current transaction, which is synchronous, has ended. */
+function tell(runId: string): void {
+  if (raised) queueMicrotask(() => raised?.(runId));
 }
 
 /**

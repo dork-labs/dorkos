@@ -148,7 +148,7 @@ describe('Ask less next time', () => {
 
   it('only says where to go on a device that can’t make the change', async () => {
     const { panel } = await openPanel({ offers: [], onlyAtThisComputer: true });
-    expect(panel).toHaveTextContent('Do this on the computer running DorkOS.');
+    expect(panel).toHaveTextContent('To ask less, use the computer running DorkOS.');
     expect(within(panel).queryByRole('button')).not.toBeInTheDocument();
   });
 
@@ -192,6 +192,28 @@ describe('Ask less next time', () => {
       entry: { ...entry, scope: { ...entry.scope, label: 'Engineering' } },
       surface: 'request-card',
     });
+  });
+
+  it.each([
+    ['dorkos-2', 'dorkos-2 still asks if it reads one you don’t trust.'],
+    [undefined, 'This agent still asks if it reads one you don’t trust.'],
+  ])('calls the agent %s by the name it was given', async (requestedBy, line) => {
+    const user = userEvent.setup();
+    renderCard(buildApproval({ requestedBy, askLess: { offers: [{ kind: 'trust-settings' }] } }));
+    await user.click(await screen.findByRole('button', { name: 'Ask less next time' }));
+    expect(screen.getByText(line)).toBeInTheDocument();
+  });
+
+  it('holds its place on a card that may still get it, so it never pushes the answers', async () => {
+    // The live event carries no offers and doesn't say how this browser answers.
+    const live = buildApproval({
+      markReason: { kind: 'reads', reads: [{ kind: 'app', app: 'GitHub' }], more: 0 },
+      answerNeedsStepUp: undefined,
+    });
+    const { container } = renderCard(live);
+    const strip = container.querySelector('[data-slot="approval-ask-less"]');
+    expect(strip).toHaveClass('invisible');
+    expect(screen.queryByRole('button', { name: 'Ask less next time' })).not.toBeInTheDocument();
   });
 
   it('shows on a card that arrived live, once the person’s own list has it', async () => {

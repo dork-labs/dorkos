@@ -14,6 +14,7 @@ import type {
 } from '../../../../core/hub-relay/remote-face/remote-face.js';
 import { createRunRecord, type RunRecord } from '../../../index.js';
 import type { RemoteComputerState } from '../../../remote-runs/remote-admission.js';
+import { sendLateStop } from '../../../remote-runs/late-stops.js';
 import { RemoteLeases } from '../../../remote-runs/remote-lease.js';
 import { applyRemoteStatus } from '../../../remote-runs/status-handler.js';
 import { remoteRunOwner } from '../../../wire-receipts/remote-owner.js';
@@ -153,6 +154,7 @@ function depsWith(
         },
       }),
       leases,
+      sendLateStop,
     },
   } as unknown as StartTurnDeps;
   return { deps, leases };
