@@ -18,6 +18,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { auditEvents, type Db } from '@dorkos/db';
 
 import type { ConfigManager } from '../../config-manager.js';
+import '../../../../__tests__/setup/reaches-a-turn.js';
 
 describe('agent chats at once at the general settings doors', () => {
   let tmpDir: string;

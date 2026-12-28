@@ -46,6 +46,7 @@ import {
 import type { ConfigManager } from '../../config-manager.js';
 import type { OperatorToolResult } from '../operator-tool-handlers.js';
 import { SERVER_VERSION } from '../../../../lib/version.js';
+import '../../../../__tests__/setup/reaches-a-turn.js';
 
 /** The config sections these tests write, read straight off the store. */
 function snapshot(cm: ConfigManager) {

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import '../../../__tests__/setup/reaches-a-turn.js';
 
 /**
  * DOR-1509 adversarial review. This is the exact shape the reviewer

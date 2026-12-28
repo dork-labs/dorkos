@@ -7,6 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ComputerRecord } from '@dorkos/shared/computer-records';
+import '../../../../../__tests__/setup/reaches-a-turn.js';
 
 const { childFile, downSince } = vi.hoisted(() => ({
   childFile: vi.fn(),

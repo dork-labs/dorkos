@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COLD_START_TIMEOUT_MS, itColdStart } from '../../../__tests__/cold-start.js';
+import '../../../__tests__/setup/reaches-a-turn.js';
 
 const networkInterfaces = vi.hoisted(() => vi.fn<() => NodeJS.Dict<NetworkInterfaceInfo[]>>());
 vi.mock('node:os', async (original) => ({
