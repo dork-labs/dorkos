@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(space): an open space asks for a wake choice before it adds an agent'
+  - 'feat(space): the app brings the wake menu into view when a space asks for a pick'
 ---
 
 ### Changed

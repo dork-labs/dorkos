@@ -36,8 +36,8 @@ export function RemoteCommunityRoster({
   accessFingerprint: string;
 }) {
   const dms = useRemoteCommunityDms(community, true, accessFingerprint);
-  // The space that asked who can wake the person's agents, until they pick.
-  const [askedBy, setAskedBy] = useState<string | null>(null);
+  // The space that asked who can wake the person's agents, and how often, until they pick.
+  const [asked, setAsked] = useState<{ community: string; times: number } | null>(null);
   const canMessage = dms.data?.available === true;
   // The person's own agents need no direct message: they run on this computer.
   const me = useCommunityConnections().data?.find(
@@ -102,15 +102,20 @@ export function RemoteCommunityRoster({
           online={online}
           canEnroll
           accessFingerprint={accessFingerprint}
-          onWakeChoiceRequired={() => setAskedBy(community)}
+          onWakeChoiceRequired={() =>
+            setAsked((last) => ({
+              community,
+              times: last?.community === community ? last.times + 1 : 1,
+            }))
+          }
         />
       )}
       <RemoteCommunityTeammates
         community={community}
         online={online}
         canEnroll={canEnroll}
-        mustChooseWake={askedBy === community}
-        onWakeChosen={() => setAskedBy(null)}
+        wakeAsks={asked?.community === community ? asked.times : 0}
+        onWakeChosen={() => setAsked(null)}
       />
     </div>
   );

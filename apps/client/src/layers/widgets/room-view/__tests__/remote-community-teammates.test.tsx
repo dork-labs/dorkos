@@ -162,6 +162,7 @@ describe('a space that asks who can wake the agents first', () => {
 
     const wake = await screen.findByLabelText('Who can wake your agents');
     await waitFor(() => expect(wake).toHaveTextContent('Choose who'));
+    expect(wake).toHaveFocus();
     fireEvent.click(wake);
     fireEvent.click(await screen.findByRole('option', { name: 'Anyone in this space' }));
     await waitFor(() =>
