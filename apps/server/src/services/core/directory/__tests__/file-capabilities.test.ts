@@ -106,8 +106,8 @@ describe('the file doors', () => {
       'FILE_CHANGED_SINCE_OPENED',
       'CHAT_ALREADY_BOUND',
       'LINEAR_QUERY_REFUSED',
-      'TUNNEL_RUNNING',
       'UNCLAIMED_CHAT_TAKEN',
+      'TUNNEL_RUNNING',
     ]);
   });
 
