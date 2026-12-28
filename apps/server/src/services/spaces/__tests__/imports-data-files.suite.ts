@@ -125,11 +125,14 @@ export function importSuite(format: 2 | 3): void {
     };
   }
 
-  /** Run the import worker until nothing is due. */
+  /**
+   * Run the import worker until nothing is due. Work is made due a second ago: Postgres's `now()`
+   * keeps microseconds and `new Date()` drops them, so work due "now" can look not due yet.
+   */
   async function runImports(hooks: ImportWorkerHooks = {}): Promise<void> {
     for (let round = 0; round < 200; round++) {
       await h.pool.query(
-        'UPDATE community_imports SET next_attempt_at=now() WHERE settled_at IS NULL'
+        "UPDATE community_imports SET next_attempt_at=now()-interval '1 second' WHERE settled_at IS NULL"
       );
       await drainCleanup(h);
       const result = await sweepImports(h.pool, h.blobStore, limits(), new Date(), hooks);
