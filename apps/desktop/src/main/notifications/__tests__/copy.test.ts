@@ -63,8 +63,13 @@ describe('sessionLabelFor', () => {
 describe('askCopy', () => {
   it('titles an approval with the session label, and bodies it with the tool action', () => {
     const copy = askCopy(ask(approvalInteraction({ displayName: 'Delete a directory' })));
-    expect(copy.title).toBe('dorkos is waiting on your answer');
+    expect(copy.title).toBe('A chat in dorkos is waiting on your answer');
     expect(copy.body).toBe('Delete a directory');
+  });
+
+  it('titles it with the agent the chat is recorded for', () => {
+    const copy = askCopy({ ...ask(approvalInteraction()), agentPath: '/agents/ana' });
+    expect(copy.title).toBe('ana is waiting on your answer');
   });
 
   it('never leaks the raw tool input into the body', () => {

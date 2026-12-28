@@ -4,7 +4,7 @@
  * @module features/ask/lib/ask-headline
  */
 import type { InteractionPendingEvent } from '@dorkos/shared/interaction-events';
-import { agentNameFromCwd, describeInteraction } from '@/layers/entities/attention';
+import { askerFallbackName, describeInteraction } from '@/layers/entities/attention';
 
 /**
  * The headline for one Ask.
@@ -22,9 +22,9 @@ import { agentNameFromCwd, describeInteraction } from '@/layers/entities/attenti
  * left to say, and the card says that rather than inventing a verb.
  *
  * @param ask - The pending prompt.
- * @param agentName - What to call the agent; defaults to its directory's name.
+ * @param agentName - What to call the agent; defaults to {@link askerFallbackName}.
  */
 export function askHeadline(ask: InteractionPendingEvent, agentName?: string): string {
-  const who = agentName ?? agentNameFromCwd(ask.cwd);
+  const who = agentName ?? askerFallbackName(ask);
   return `${who} ${describeInteraction(ask.interaction)}`;
 }

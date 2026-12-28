@@ -44,6 +44,7 @@ function ask(
   overrides: {
     sessionId?: string;
     cwd?: string;
+    agentPath?: string | null;
     toolName?: string;
     interaction?: Partial<Extract<PendingInteractionDTO, { type: 'approval' }>>;
   } = {}
@@ -51,6 +52,7 @@ function ask(
   return {
     sessionId: overrides.sessionId ?? 'session-1',
     cwd: overrides.cwd ?? '/projects/meeting-notes',
+    agentPath: overrides.agentPath,
     interaction: {
       type: 'approval',
       id,
@@ -356,29 +358,33 @@ describe('what the card says', () => {
 describe('whose face it wears', () => {
   afterEach(() => act(() => setBlockBuddiesEnabled(false)));
 
-  it("wears the Block Buddy of the agent in the prompt's folder, alone or in a burst", async () => {
+  it('wears the face of the agent its chat is recorded for', async () => {
     act(() => setBlockBuddiesEnabled(true));
-    const cwd = '/w/ana';
+    const agentPath = '/w/ana';
+    const cwd = '/w/mio';
     wrap(
       <>
-        <InteractionAsk ask={ask('one', { cwd })} />
+        <InteractionAsk ask={ask('one', { agentPath, cwd })} />
         <AskStack
           items={[{ id: 'two', line: 'notes.md' }]}
           headline="Read 2 files"
-          cwd={cwd}
+          asker={{ agentPath, cwd }}
           onAllowAll={vi.fn()}
           onDenyAll={vi.fn()}
         />
-        <InteractionAsk ask={ask('three', { cwd: '/w/nobody' })} />
+        <InteractionAsk ask={ask('three', { agentPath: null, cwd: agentPath })} />
       </>,
       undefined,
-      [{ id: 'a1', name: 'ana', projectPath: cwd, nickname: 'Calm Otter' }]
+      [{ id: 'a1', name: 'ana', projectPath: agentPath, nickname: 'Calm Otter' }]
     );
     const buddies = () => document.querySelectorAll('[data-slot="avatar-view"]');
     await waitFor(() => expect(buddies()).toHaveLength(2));
     expect(
       document.querySelector('[data-interaction-id="three"] [data-slot="avatar-view"]')
     ).toBeNull();
+    const nobody = document.querySelector('[data-interaction-id="three"]')!;
+    expect(nobody.querySelector('[data-slot="identity-avatar"]')).toHaveAttribute('data-face', 'A');
+    expect(nobody).toHaveTextContent('A chat in ana');
   });
 });
 

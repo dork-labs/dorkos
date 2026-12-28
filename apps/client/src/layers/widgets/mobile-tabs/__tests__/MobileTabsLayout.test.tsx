@@ -149,6 +149,7 @@ function aQuestion(id = 'q-1'): InteractionPendingEvent {
   return {
     sessionId: 'session-question-1',
     cwd: '/projects/meeting-notes',
+    agentPath: '/projects/meeting-notes',
     interaction: {
       type: 'question',
       id,

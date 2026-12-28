@@ -330,7 +330,7 @@ describe('watchNotifications — Asks', () => {
     sendAskPending({ interaction: approval() });
 
     expect(host.shown).toHaveLength(1);
-    expect(host.shown[0]?.spec.title).toBe('myproj is waiting on your answer');
+    expect(host.shown[0]?.spec.title).toBe('A chat in myproj is waiting on your answer');
     expect(host.shown[0]?.spec.actions).toEqual([{ label: 'Allow' }, { label: 'Deny' }]);
   });
 

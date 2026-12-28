@@ -14,7 +14,8 @@ const NOW = Date.parse('2026-08-18T10:00:00.000Z');
 
 /** One prompt from a session in `/projects/meeting-notes`. */
 function ask(interaction: PendingInteractionDTO): InteractionPendingEvent {
-  return { sessionId: 'session-1', cwd: '/projects/meeting-notes', interaction };
+  const agentPath = '/projects/meeting-notes';
+  return { sessionId: 'session-1', cwd: '/projects/desk-7', agentPath, interaction };
 }
 
 /** A permission prompt, with only the fields a case cares about set. */

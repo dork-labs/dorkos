@@ -50,8 +50,13 @@ export const InteractionPendingEventSchema = z
   .object({
     /** The session whose turn is parked. */
     sessionId: z.string().min(1),
-    /** The session's working directory — the deep link, and the identity fallback. */
+    /** The session's working directory: where it runs. */
     cwd: z.string().min(1),
+    /**
+     * The folder of the agent this chat is recorded for: a card's name and face
+     * both come from it. Null when none is recorded, absent from an older server.
+     */
+    agentPath: z.string().min(1).nullable().optional(),
     /** What is being asked. Carries `type`, `id`, `startedAt`, `remainingMs`, and the kind's own fields. */
     interaction: PendingInteractionDTOSchema,
     /** The room this session answers in, when it is bound to one. */

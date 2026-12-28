@@ -4474,6 +4474,13 @@
             "type": "string",
             "minLength": 1
           },
+          "agentPath": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
           "interaction": {
             "$ref": "#/components/schemas/PendingInteractionDTO"
           },
