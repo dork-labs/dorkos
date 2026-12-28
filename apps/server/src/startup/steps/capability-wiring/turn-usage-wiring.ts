@@ -6,7 +6,7 @@
  *
  * @module startup/steps/capability-wiring/turn-usage-wiring
  */
-import { isDorkosTool } from '../../../services/record/audit/record-tool-use.js';
+import { isDorkosTool } from '../../../services/runtimes/shared/tools/record-tool-use.js';
 import { stopChatTurn } from '../../../services/runs/intents/stop-chat-turn.js';
 import { setChatStopper } from '../../../services/conversations/chat-messages/sending/recorded-stop.js';
 import { setTurnUsageOutsideWordsCheck } from '../../../services/runs/turn-usage/turn-usage-capability.js';

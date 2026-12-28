@@ -132,7 +132,7 @@ The `AgentRuntime` enum also includes `opencode` and `doe`, runtimes DorkOS runs
 
 Any directory that already contains a `.dork/agent.json` manifest is auto-imported: the agent is added to the registry without requiring approval again.
 
-Trigger a scan from the app with **Bring in existing projects** (see [Try it](#try-it)), or use the REST API:
+Trigger a scan from the app with **Bring in existing projects** (see [Try it](#try-it)), or use the REST API. With an API key, this needs the **Full autonomy** level:
 
 ```bash
 curl -N -X POST http://localhost:4242/api/discovery/scans \
@@ -268,7 +268,7 @@ The stats header above the graph shows aggregate counts: total agents, agents by
 
 ### Health monitoring
 
-Mesh tracks agent health through a heartbeat protocol. Agents send periodic heartbeats to signal they're alive and working.
+Mesh tracks agent health through a heartbeat protocol. Agents send periodic heartbeats to signal they're alive and working. With an API key, this needs the **Full autonomy** level:
 
 ```bash
 curl -X POST http://localhost:4242/api/mesh/agents/{agentId}/heartbeat \

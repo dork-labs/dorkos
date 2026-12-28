@@ -14,7 +14,11 @@
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import { ceilingBounds } from '@dorkos/shared/permission-semantics';
 import type { turnRulesOf } from '../../session/turn-port/turn-rules/holder.js';
-import { TurnRulesRefusedError, type SpaceTurns } from '@dorkos/shared/space-turn-port';
+import {
+  TurnRulesRefusedError,
+  type SpaceTurns,
+  type ToolCallReporter,
+} from '@dorkos/shared/space-turn-port';
 
 /**
  * What a home answers about the turns this computer runs. It has no say in how
@@ -22,8 +26,11 @@ import { TurnRulesRefusedError, type SpaceTurns } from '@dorkos/shared/space-tur
  */
 export type HomeTurnAnswers = Omit<
   SpaceTurns,
-  'recordLevels' | 'boundToAgentLevel' | 'meterTeammates' | 'withinRules'
->;
+  'recordLevels' | 'boundToAgentLevel' | 'meterTeammates' | 'withinRules' | 'toolCalls'
+> & {
+  /** Where tool calls go. Whether an approved read may run is not the home's to hand in here. */
+  toolCalls: Omit<ToolCallReporter, 'recordApprovedRead'>;
+};
 
 /** The holder's read (`turnRulesOf`): the in-date object of one chat's run, or none. */
 type HeldRules = typeof turnRulesOf;
@@ -64,5 +71,11 @@ export function computerSpaceTurns(answers: HomeTurnAnswers, heldRules: HeldRule
     boundToAgentLevel: (runtime) => runtime,
     meterTeammates: (runtime) => runtime,
     withinRules: (sessionId, opts) => heldToRules(heldRules, sessionId, opts),
+    // An approved read needs its row written first, and a record sent home is not yet written.
+    // Optional, so a home that answered nothing is refused by name (`requireSpaceTurns`), not here.
+    toolCalls: {
+      ...(answers as HomeTurnAnswers | undefined)?.toolCalls,
+      recordApprovedRead: () => false,
+    } as ToolCallReporter,
   };
 }

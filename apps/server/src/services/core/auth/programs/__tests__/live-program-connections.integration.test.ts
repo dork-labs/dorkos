@@ -27,6 +27,7 @@ import { createApiApp } from '../../../../../http/api-chain.js';
 import { mountBetterAuth } from '../../../../../http/better-auth.js';
 import { frontDoorListener } from '../../../../../http/front-door.js';
 import { streamToNodeResponse } from '../../../../../http/raw-node-stream.js';
+import { keyLevelGate } from '../../../../../lib/program-reach/key-level-gate.js';
 import {
   installProgramReach,
   programReachStoreFor,
@@ -138,6 +139,8 @@ beforeAll(async () => {
     admission: new MainRequestAdmission(),
     beforeBodyParsing: (early) => mountBetterAuth(early, { auth: getAuth()!, maxAttempts: 1000 }),
   });
+  // Ahead of every hand route, as `http/hono-api.ts` mounts it.
+  app.use(keyLevelGate);
   app.route('/api/step-up', createStepUpRoutes());
   app.get('/api/test/stream', (c) =>
     streamToNodeResponse(c, (res, { signal }) => {

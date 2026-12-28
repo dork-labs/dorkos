@@ -236,6 +236,68 @@ describe('TabbedDialog', () => {
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent(/beta/i);
   });
 
+  describe('on a phone', () => {
+    it('opens on the linked page, named in the Back button, and Back shows the list', () => {
+      viewport.mobile = true;
+      renderDialog({ initialTab: 'gamma' });
+
+      expect(screen.getByTestId('panel-gamma')).toBeInTheDocument();
+      expect(screen.queryByRole('list')).not.toBeInTheDocument();
+      // The sheet's own name, for screen readers.
+      expect(screen.getByRole('heading', { name: 'Gamma' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Gamma' }));
+      expect(screen.getByRole('list')).toBeInTheDocument();
+      expect(screen.queryByTestId('panel-gamma')).not.toBeInTheDocument();
+
+      // Picking another page still works: the link does not pull the person back.
+      fireEvent.click(screen.getByRole('button', { name: 'Beta' }));
+      expect(screen.getByTestId('panel-beta')).toBeInTheDocument();
+    });
+
+    it('opens on the list when the link names no page, or one that does not exist', () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      viewport.mobile = true;
+      renderDialog();
+      expect(screen.getByRole('list')).toBeInTheDocument();
+      cleanup();
+
+      renderDialog({ initialTab: 'nope' as TabId });
+      expect(screen.getByRole('list')).toBeInTheDocument();
+      vi.restoreAllMocks();
+    });
+
+    it('follows a new link while open, and never shows a blank page if that page goes away', () => {
+      viewport.mobile = true;
+      const dialog = (initialTab: TabId | null, tabs = MOCK_TABS) => (
+        <TabbedDialog<TabId>
+          open
+          onOpenChange={vi.fn()}
+          title="Test Dialog"
+          defaultTab="alpha"
+          initialTab={initialTab}
+          tabs={tabs}
+        />
+      );
+      const { rerender } = render(dialog(null));
+      expect(screen.getByRole('list')).toBeInTheDocument();
+      rerender(dialog('beta'));
+      expect(screen.getByTestId('panel-beta')).toBeInTheDocument();
+
+      // The open page goes away: the first page, named, rather than a blank one.
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      rerender(
+        dialog(
+          'beta',
+          MOCK_TABS.filter((tab) => tab.id !== 'beta')
+        )
+      );
+      expect(screen.getByTestId('panel-alpha')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Alpha' })).toBeInTheDocument();
+      vi.restoreAllMocks();
+    });
+  });
+
   // The fallback above is silent to the user by design (no toast) — but it
   // should not be silent to a developer chasing a stale-link report. DOR-854.
   it('warns in dev when initialTab is unknown, without surfacing anything to the user', () => {

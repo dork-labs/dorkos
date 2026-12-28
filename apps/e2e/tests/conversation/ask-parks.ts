@@ -91,6 +91,9 @@ export function registerAskParksTests(deps: AskParksDeps): void {
       page,
       request,
     }) => {
+      // This test loads the whole app four times. On a busy runner that alone can
+      // use up the suite's 30 s, and the last load is cut off part way.
+      test.setTimeout(90_000);
       const { sessionId } = await parkOnAnsweredNothing(page, request);
 
       // RELOAD MID-PARK, first, because this is the shape that shipped a lie:

@@ -11,7 +11,7 @@ import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { TrustedSource } from '@dorkos/shared/permissions';
-import { outsideTextMarker } from '../../../../record/audit/outside-text-stream.js';
+import { outsideTextMarker } from '../../../../runtimes/shared/tools/outside-text-stream.js';
 import {
   capturedMcpServersOf,
   fireLaunchProbes,

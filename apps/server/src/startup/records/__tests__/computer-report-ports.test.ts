@@ -11,7 +11,7 @@ import { AccountIds } from '../../../services/record/audit/account-ids.js';
 import { AuditLog } from '../../../services/record/audit/audit-log.js';
 import { initAuditTrail, resetAuditTrail } from '../../../services/record/audit/audit-trail.js';
 import { relayOwnerActor } from '../../../services/core/session-relay/live-deps.js';
-import { resetRecordedToolCalls } from '../../../services/record/audit/record-tool-use.js';
+import { resetRecordedToolCalls } from '../../../services/runtimes/shared/tools/record-tool-use.js';
 import { writeComputerRelay, writeRuntimeToolCall } from '../record-ports.js';
 
 const HOST = 'dork:host:01HZY8X3K7Q4M2N6P9R5T1V0WH';
