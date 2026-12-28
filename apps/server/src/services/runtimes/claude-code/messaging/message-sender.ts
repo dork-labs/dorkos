@@ -19,7 +19,7 @@ import {
   isContentEvent,
   isInteractiveEvent,
   isReportedFailure,
-} from '../../shared/empty-stream-guard.js';
+} from '@dorkos/shared/empty-stream-guard';
 import { fireLaunchProbes } from './launch-probes.js';
 import { recordClaudeTurnContext, systemAppendOf } from './turn-context/turn-context-record.js';
 import { launchQuery } from '../sdk/launch-query.js';

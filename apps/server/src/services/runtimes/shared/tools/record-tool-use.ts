@@ -1,4 +1,3 @@
-// computer-side code parked in record; moves with the stream proxy (PM item 68)
 /**
  * Every tool an agent runs inside its own runtime, in the audit log (spec
  * `audit-trail` PR3).
@@ -23,8 +22,9 @@
  *
  * The tool's name, a short target (the command, the file, an address's host and first path
  * segment), the outcome, and the session and tool-call ids that find it in the transcript; never
- * the full input or output. The audit writer sweeps the target, id and name, for secrets. Each
- * row is written through `tool-call-report.ts`, which on another computer sends it to its home.
+ * the full input or output. This file only says what ran: the space side names who ran it, reads
+ * the target, sweeps it for secrets and writes the row, through the turn port's `toolCalls`
+ * (`@dorkos/shared/space-turn-port`).
  *
  * ## What it skips
  *
@@ -48,54 +48,28 @@
  * with no hook that runs before a tool. That one is not best-effort: a mark
  * that cannot be placed ends the turn.
  *
- * @module services/record/audit/record-tool-use
+ * @module services/runtimes/shared/tools/record-tool-use
  */
-import path from 'node:path';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
+import type { AuditActor } from '@dorkos/shared/audit-schemas';
+import { spaceTurns, type RuntimeToolCall } from '@dorkos/shared/space-turn-port';
 import type { StreamEvent } from '@dorkos/shared/types';
-import type { AuditActor, AuditOperation, AuditTarget } from '@dorkos/shared/audit-schemas';
 import {
   CLAUDE_CODE_DORKOS_TOOL_PREFIX,
   CODEX_DORKOS_TOOL_PREFIX,
   OPENCODE_DORKOS_TOOL_PREFIX,
-} from '../../core/tool-names/tool-names.js';
-import { homeOf, resolveAgentHome, turnAgentOf } from '../../core/agent-identity/agent-home.js';
-import { auditTrail, recordAudit } from './audit-trail.js';
-import { writeToolCallRow } from './tool-call-report.js';
-import { redactAuditText } from './audit-redaction.js';
+} from '../../../core/tool-names/tool-names.js';
+import { homeOf, runtimeFacts, turnAgentOf } from '../../agent-facts.js';
 import { outsideTextMarker } from './outside-text-stream.js';
 
 /** The most of a tool's input kept while it streams in, to read its target. */
 const MAX_INPUT = 8_000;
-
-/** The longest target a row records. */
-const MAX_TARGET = 200;
 
 /** Sessions whose calls are remembered across turns; the oldest is forgotten first. */
 const MAX_REMEMBERED_SESSIONS = 500;
 
 /** Calls remembered per session; the oldest is forgotten first. */
 const MAX_REMEMBERED_CALLS = 2_000;
-
-/** Tools that only read: recorded as `access`, everything else as `execute`. */
-const READ_ONLY_TOOLS = new Set(
-  [
-    'Read',
-    'Grep',
-    'Glob',
-    'LS',
-    'WebFetch',
-    'WebSearch',
-    'NotebookRead',
-    'TodoRead',
-    'read',
-    'grep',
-    'glob',
-    'list',
-    'webfetch',
-    'websearch',
-  ].map((name) => name.toLowerCase())
-);
 
 /** How each runtime spells a DorkOS tool's name. */
 const DORKOS_PREFIX: Record<string, string> = {
@@ -141,154 +115,6 @@ export function isDorkosTool(runtime: string, name: string): boolean {
   if (runtime === 'doe') return isCapabilityToolName(name);
   const prefix = DORKOS_PREFIX[runtime];
   return prefix !== undefined && name.startsWith(prefix);
-}
-
-/** Parse a tool's input as JSON, or `undefined` when it is not. */
-function parseInput(input: string): Record<string, unknown> | undefined {
-  try {
-    const parsed: unknown = JSON.parse(input);
-    return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
-
-/** The first string among `keys` in `input`. */
-function firstString(input: Record<string, unknown>, keys: readonly string[]): string | undefined {
-  for (const key of keys) {
-    const value = input[key];
-    if (typeof value === 'string' && value.length > 0) return value;
-    if (Array.isArray(value) && value.every((part) => typeof part === 'string')) {
-      return value.join(' ');
-    }
-  }
-  return undefined;
-}
-
-/**
- * A web address cut to its host and first path segment: enough to say where a
- * request went, and short of where secrets ride (deeper path segments such as
- * a webhook's key, the query, the fragment).
- *
- * @param url - The address.
- */
-export function addressOf(url: string): string {
-  try {
-    const parsed = new URL(url);
-    const first = parsed.pathname.split('/').filter(Boolean)[0];
-    return `${parsed.host}${first ? `/${first}` : ''}`;
-  } catch {
-    return url.split(/[?#]/)[0]?.split('/').slice(0, 4).join('/') ?? url;
-  }
-}
-
-/**
- * A target value swept for secrets, then cut to {@link MAX_TARGET}. Swept
- * BEFORE it is cut: cutting first can leave the start of a key too short for
- * the sweep to recognise. The writer sweeps again, which is free.
- */
-function clip(value: string): string {
-  const swept = redactAuditText(value);
-  return swept.length <= MAX_TARGET ? swept : `${swept.slice(0, MAX_TARGET - 1)}…`;
-}
-
-/**
- * What a tool call acted on, read off its input: the command it ran, the file
- * it touched, the address it fetched. `null` when nothing recognisable names
- * one. The audit writer redacts both fields before anything is stored.
- *
- * @param name - The tool's name as the runtime reported it.
- * @param input - The tool's input as it streamed in (usually JSON).
- */
-export function toolTarget(name: string, input: string): AuditTarget | null {
-  const lower = name.toLowerCase();
-  if (lower.startsWith('mcp__')) return { type: 'mcp-tool', id: clip(name), name: clip(name) };
-  const parsed = parseInput(input);
-  if (lower === 'applypatch') {
-    // Codex names a patch's files as `{changes: [{path, kind}]}`; a raw patch
-    // names them in its `*** Update File:` lines. The first file is the target,
-    // and a patch touching more says how many.
-    const changes = parsed?.changes;
-    const files = Array.isArray(changes)
-      ? changes
-          .map((change: unknown) => (change as { path?: unknown })?.path)
-          .filter((file): file is string => typeof file === 'string')
-      : [...input.matchAll(/\*\*\* (?:Update|Add|Delete) File: (.+)/g)].map((m) => m[1]!.trim());
-    if (files.length === 0) return null;
-    const first = clip(files[0]!);
-    const more = files.length > 1 ? ` and ${files.length - 1} more` : '';
-    return { type: 'file', id: first, name: `${clip(path.basename(first))}${more}` };
-  }
-  if (!parsed) return null;
-  const command = firstString(parsed, ['command', 'cmd']);
-  if (command && (lower === 'bash' || lower === 'shell')) {
-    return { type: 'command', id: clip(command), name: clip(command) };
-  }
-  const url = firstString(parsed, ['url']);
-  if (url) {
-    const address = clip(addressOf(url));
-    return { type: 'url', id: address, name: address };
-  }
-  // `filepath` is OpenCode's edit ask (DOR-5023).
-  const file = firstString(parsed, ['file_path', 'filePath', 'filepath', 'path', 'notebook_path']);
-  if (file) return { type: 'file', id: clip(file), name: clip(path.basename(file)) };
-  const query = firstString(parsed, ['query', 'pattern']);
-  if (query) return { type: 'search', id: clip(query), name: clip(query) };
-  if (command) return { type: 'command', id: clip(command), name: clip(command) };
-  return null;
-}
-
-/** Whether a tool only reads. */
-export function operationOf(name: string): AuditOperation {
-  return READ_ONLY_TOOLS.has(name.toLowerCase()) ? 'access' : 'execute';
-}
-
-/**
- * Who a turn's tool calls are by: the agent whose home the turn stands in
- * (a worktree or subfolder of a home counts as that home), or the agent the
- * turn was dispatched as, resolved exactly as every other turn-path identity
- * check resolves it (`resolveAgentHome`). A turn standing in no agent's home
- * is an agent DorkOS cannot name.
- *
- * @param runtime - The runtime's type, for the name of an agent it cannot name.
- * @param opts - The turn's options.
- */
-export function toolActorOf(
-  runtime: string,
-  opts: Pick<MessageOpts, 'cwd' | 'forAgent' | 'roomTurn'> | undefined
-): AuditActor | undefined {
-  const trail = auditTrail();
-  if (!trail) return undefined;
-  const home = homeOf(resolveAgentHome(opts?.cwd, turnAgentOf(opts)));
-  return home
-    ? trail.accounts.agentAtHome(home)
-    : trail.accounts.unidentified(`A ${runtime} session outside any agent's home`);
-}
-
-/** One tool call to record. */
-export interface RuntimeToolCall {
-  /** The runtime's type. */
-  runtime: string;
-  /** The session it ran in. */
-  sessionId: string;
-  /** The runtime's id for the call. */
-  toolCallId: string;
-  /** The tool's name. */
-  name: string;
-  /** The tool's input as the runtime reported it. */
-  input: string;
-  /** Who ran it. */
-  actor: AuditActor;
-  /** The helper agent that ran it, when not the session's own agent. */
-  helperId?: string;
-  /** What it acted on, already read off its input; when set, `input` is not read. */
-  target?: AuditTarget | null;
-  /** The computer that reported it, when another computer did: its row's source says so. */
-  reportedBy?: { via: 'computer'; hostId: string };
-  /** Why the row reads as it does, in the space's words: a call with no live run (R1). */
-  reason?: string;
 }
 
 /**
@@ -348,55 +174,7 @@ export function recordRuntimeToolCall(
   if (isFinished(call.sessionId, call.toolCallId)) return;
   if (isDorkosTool(call.runtime, call.name)) return;
   markFinished(call.sessionId, call.toolCallId);
-  const target = call.target !== undefined ? call.target : toolTarget(call.name, call.input);
-  writeToolCallRow(call, {
-    actor: call.actor,
-    source: {
-      surface: 'runtime-tool',
-      runtime: call.runtime,
-      sessionId: call.sessionId,
-      toolCallId: call.toolCallId,
-      ...call.reportedBy,
-    },
-    action: 'runtime.tool_used',
-    operation: operationOf(call.name),
-    target,
-    outcome,
-    ...(error ? { error } : {}),
-    ...(call.reason ? { reason: call.reason } : {}),
-    ...(call.helperId ? { links: { causedBy: `helper:${call.helperId}` } } : {}),
-    summary: `${outcome === 'ok' ? 'Used' : 'Tried'} ${call.name}${
-      call.helperId ? ' (in a helper)' : ''
-    }${target?.name ? `: ${target.name}` : ''}`,
-  });
-}
-
-/**
- * Record what DorkOS did to a runtime's whole turn, such as a held turn's folders (DOR-5023).
- *
- * @param event - The runtime, session and actor, and what happened.
- * @returns Whether the row was written: a write the database refused answers `false`.
- */
-export function recordRuntimeTurnEvent(event: {
-  runtime: string;
-  sessionId: string;
-  actor: AuditActor;
-  action: string;
-  operation: AuditOperation;
-  outcome: 'ok' | 'refused';
-  summary: string;
-  reason: string;
-}): boolean {
-  return !!recordAudit({
-    actor: event.actor,
-    source: { surface: 'runtime-tool', runtime: event.runtime, sessionId: event.sessionId },
-    action: event.action,
-    operation: event.operation,
-    target: null,
-    outcome: event.outcome,
-    ...(event.outcome === 'refused' ? { error: event.reason } : { reason: event.reason }),
-    summary: event.summary,
-  });
+  spaceTurns().toolCalls.record({ ...call, outcome, ...(error ? { error } : {}) });
 }
 
 /**
@@ -413,26 +191,18 @@ function recordStillRunning(call: RuntimeToolCall): void {
     const oldest = waiting.keys().next().value;
     if (oldest !== undefined) waiting.delete(oldest);
   }
-  const target = toolTarget(call.name, call.input);
   // Remember the target, not the input: an input can be 8 KB, a target 200 bytes.
-  waiting.set(call.toolCallId, { ...call, input: '', target });
-  writeToolCallRow(call, {
-    actor: call.actor,
-    source: {
-      surface: 'runtime-tool',
-      runtime: call.runtime,
-      sessionId: call.sessionId,
-      toolCallId: call.toolCallId,
-    },
-    action: 'runtime.tool_started',
-    operation: operationOf(call.name),
-    target,
-    outcome: 'ok',
-    summary: `Began ${call.name}${target?.name ? `: ${target.name}` : ''}; no result before the reply ended`,
-  });
+  const target = spaceTurns().toolCalls.targetOf(call.name, call.input);
+  const remembered = target === undefined ? call : { ...call, input: '', target };
+  waiting.set(call.toolCallId, remembered);
+  spaceTurns().toolCalls.record({ ...call, phase: 'still_running', outcome: 'ok' });
 }
 
-/** Forget every remembered call. For tests. */
+/**
+ * Forget every remembered call. For tests.
+ *
+ * @internal Exported for testing.
+ */
 export function resetRecordedToolCalls(): void {
   finished.clear();
   stillRunning.clear();
@@ -469,7 +239,8 @@ async function* recordDuring(
   /** Every tool call id this turn saw, so a helper the runtime started through one is not counted again. */
   const seen = new Set<string>();
   let actor: AuditActor | undefined;
-  const actorOf = (): AuditActor | undefined => (actor ??= toolActorOf(runtime.type, opts));
+  const actorOf = (): AuditActor | undefined =>
+    (actor ??= spaceTurns().toolCalls.actorOf(runtime.type, opts));
   const callOf = (
     toolCallId: string,
     call: { name: string; input: string }
@@ -498,15 +269,16 @@ async function* recordDuring(
       const who = actorOf();
       if (!who) return;
       const description = typeof data.description === 'string' ? data.description : '';
-      const call = { runtime: runtime.type, sessionId, toolCallId: taskId, name: 'helper' };
-      writeToolCallRow(call, {
+      spaceTurns().toolCalls.record({
+        runtime: runtime.type,
+        sessionId,
+        toolCallId: taskId,
+        name: 'helper',
+        input: '',
         actor: who,
-        source: { surface: 'runtime-tool', runtime: runtime.type, sessionId, toolCallId: taskId },
-        action: 'runtime.helper_started',
-        operation: 'execute',
-        target: { type: 'helper', id: taskId, ...(description ? { name: description } : {}) },
+        phase: 'helper_started',
         outcome: 'ok',
-        summary: `Started a helper${description ? `: ${description}` : ''}`,
+        ...(description ? { description } : {}),
       });
       return;
     }
@@ -610,7 +382,7 @@ export function recordToolUse(
   // Where each session's latest sent turn stood, so a turn its agent starts later is recorded as,
   // and marked against, the same agent. Per wrapper: the registry wraps one per runtime type.
   // A turn under an id no sent turn used reads its folder from the runtime instead; the mark
-  // itself lands on the chat whichever id it comes under (`markRunningTurnOutsider`).
+  // itself lands on the chat whichever id it comes under (the port's `markOutsideText`).
   const places = new Map<string, TurnPlace>();
   const remember = (sessionId: string, opts: MessageOpts | undefined): void => {
     const cwd = opts?.cwd ?? opts?.roomTurn?.cwd;
@@ -637,7 +409,7 @@ export function recordToolUse(
    */
   const namesAnAgent = (cwd: string | undefined): boolean => {
     try {
-      return homeOf(resolveAgentHome(cwd)) !== undefined;
+      return homeOf(runtimeFacts().home(cwd)) !== undefined;
     } catch {
       return false;
     }

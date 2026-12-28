@@ -1,7 +1,7 @@
 /**
  * Records the tools a Claude Code helper agent uses (spec `audit-trail` PR3).
  *
- * The audit record of runtime tool calls (`services/record/audit/record-tool-use.ts`)
+ * The audit record of runtime tool calls (`runtimes/shared/tools/record-tool-use.ts`)
  * reads the turn's stream. A helper agent (the `Task`/`Agent` tool) runs its
  * own tools, and the stream mappers drop every message that carries a
  * `parent_tool_use_id`, so those calls never reach that reader. Claude Code
@@ -20,11 +20,8 @@
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
-import {
-  recordRuntimeToolCall,
-  recordRuntimeTurnEvent,
-  toolActorOf,
-} from '../../record/audit/record-tool-use.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
+import { recordRuntimeToolCall } from '../shared/tools/record-tool-use.js';
 import { logger } from '../../../lib/logger.js';
 import type { ShellRefusalRecorder } from './shell-guard/shell-path-guard.js';
 import { OUTSIDE_TEXT_AFTER } from './tool-gate/outside-text-hook.js';
@@ -65,7 +62,7 @@ export function createAuditToolHook(options: AuditToolHookOptions): HookCallback
           hookInput.hook_event_name === 'PostToolUseFailure') &&
         hookInput.agent_id
       ) {
-        actor ??= toolActorOf('claude-code', options.turn);
+        actor ??= spaceTurns().toolCalls.actorOf('claude-code', options.turn);
         if (actor) {
           const failed = hookInput.hook_event_name === 'PostToolUseFailure';
           recordRuntimeToolCall(
@@ -178,11 +175,11 @@ export function recordHeldTurn(
     | { kind: 'stopped'; heldBy: FolderHold }
 ): void {
   try {
-    const actor = toolActorOf(runtime, turn);
+    const actor = spaceTurns().toolCalls.actorOf(runtime, turn);
     if (!actor) return;
     const why = HELD_BY_WORDS[event.heldBy];
     const folders = event.kind === 'launched' && event.folders === 1 ? 'folder' : 'folders';
-    recordRuntimeTurnEvent({
+    spaceTurns().toolCalls.recordTurnEvent({
       runtime,
       sessionId: turn.sessionId,
       actor,
@@ -221,10 +218,10 @@ export function recordApprovedConnectorRead(
   call: { sessionId: string; toolCallId: string; rule: string }
 ): boolean {
   try {
-    const actor = toolActorOf('claude-code', options.turn);
+    const actor = spaceTurns().toolCalls.actorOf('claude-code', options.turn);
     if (!actor) return false;
-    // A database that refused the row answers `false`: no row, no read.
-    return recordRuntimeTurnEvent({
+    // Its own question: only a row already written answers `true`. No row, no read.
+    return spaceTurns().toolCalls.recordApprovedRead({
       runtime: 'claude-code',
       sessionId: call.sessionId,
       actor,
@@ -251,7 +248,7 @@ export function createShellRefusalRecorder(options: AuditToolHookOptions): Shell
   return ({ toolName, toolUseId, command, agentId, verdict, why, heldBy }) => {
     recordHeldFolderRefusal(options.sessionId, toolName, heldBy);
     try {
-      const actor = toolActorOf('claude-code', options.turn);
+      const actor = spaceTurns().toolCalls.actorOf('claude-code', options.turn);
       if (!actor) return;
       recordRuntimeToolCall(
         {
@@ -299,7 +296,7 @@ export function createFileRefusalRecorder(options: AuditToolHookOptions): FileRe
   return ({ toolName, toolUseId, input, agentId, heldBy }) => {
     recordHeldFolderRefusal(options.sessionId, toolName, heldBy);
     try {
-      const actor = toolActorOf('claude-code', options.turn);
+      const actor = spaceTurns().toolCalls.actorOf('claude-code', options.turn);
       if (!actor) return;
       recordRuntimeToolCall(
         {
@@ -343,7 +340,7 @@ export function recordRuntimeRefusal(
 ): void {
   recordHeldFolderRefusal(turn.sessionId, call.toolName, heldBy);
   try {
-    const actor = toolActorOf(runtime, turn);
+    const actor = spaceTurns().toolCalls.actorOf(runtime, turn);
     if (!actor) return;
     recordRuntimeToolCall(
       {

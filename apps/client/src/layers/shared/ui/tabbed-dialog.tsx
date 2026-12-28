@@ -186,11 +186,15 @@ export function TabbedDialog<T extends string>({
     }
   }, [initialTab, targetTab, defaultTab]);
 
-  const [activeTab, setActiveTab] = useDialogTabState<T>({
+  const [chosenTab, setActiveTab] = useDialogTabState<T>({
     open,
     initialTab: targetTab,
     defaultTab,
   });
+  // A tab can also go away while it is open: an extension unloads, or the
+  // config arrives and drops one. Same fallback, so no panel is ever blank.
+  const activeEntry = allTabs.find((tab) => tab.id === chosenTab);
+  const activeTab = activeEntry ? chosenTab : defaultTab;
 
   const activeInFold =
     foldedName !== undefined &&
@@ -279,7 +283,12 @@ export function TabbedDialog<T extends string>({
           maximized && 'md:h-[92svh] md:max-h-[92svh] md:w-[95vw] md:max-w-[90rem]'
         )}
       >
-        <NavigationLayout value={activeTab} onValueChange={(v) => setActiveTab(v as T)}>
+        <NavigationLayout
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as T)}
+          linkedValue={targetTab}
+          activeLabel={(activeEntry ?? allTabs.find((tab) => tab.id === defaultTab))?.label}
+        >
           <ResponsiveDialogFullscreenToggle />
           <NavigationLayoutDialogHeader>
             <ResponsiveDialogTitle className="text-sm font-medium">{title}</ResponsiveDialogTitle>

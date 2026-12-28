@@ -13,9 +13,9 @@ import type { UserConfig } from '@dorkos/shared/config-schema';
 import type { FullAction } from '../../core/turn-power/full-autonomy.js';
 import type { ReadMarkSource } from '../../core/turn-power/live-outsider-turns.js';
 import type { McpAuthEvidencePort } from '@dorkos/shared/mcp-auth-evidence';
+import type { RuntimeToolCall } from '@dorkos/shared/space-turn-port';
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
-import type { RuntimeToolCall } from '../../record/audit/record-tool-use.js';
 import type { FailedSeatRecord } from '@dorkos/shared/turn-start-carries';
 import type { TurnRun } from '../run-types.js';
 

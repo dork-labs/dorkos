@@ -30,7 +30,7 @@ import { chatRecordKnown } from '../../services/core/turn-power/continuation-hol
 import { createCarriedLevel } from '../../services/conversations/chat-origin/carried-level.js';
 import { noteNonBeatMessage } from '../../services/heartbeats/beat-turns.js';
 import { writeComputerNotice } from '../../services/notifications/computer-records/notice-port.js';
-import { markChatTurnOutsideText } from '../../services/record/audit/outside-text-stream.js';
+import { markChatTurnOutsideText } from '../../services/runtimes/shared/tools/outside-text-stream.js';
 import { writeTurnMarkedRow } from '../../services/record/audit/turn-marked-rows.js';
 import {
   setTurnMarkedSink,
@@ -68,12 +68,12 @@ import { setApprovalAnsweredListener } from '../../services/core/approvals/appro
 import { auditTrail, recordAudit } from '../../services/record/audit/audit-trail.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
 import { AGENT_PAUSED_CODE } from '@dorkos/shared/mesh-schemas';
+import { operationOf } from '../../services/record/audit/tool-call-row.js';
 import {
   isDorkosTool,
   isFinished,
-  operationOf,
   recordRuntimeToolCall,
-} from '../../services/record/audit/record-tool-use.js';
+} from '../../services/runtimes/shared/tools/record-tool-use.js';
 import { recordFailedSeatTurn } from '../../services/rooms/reseat/failed-seat-record.js';
 import { setRelayAuditWriter } from '../../services/core/session-relay/relay-audit.js';
 import { relayAuditWriterOnTrail } from './relay-audit-writer.js';
@@ -200,11 +200,11 @@ export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
   });
 };
 
-/** What a row with no run says (R1): that it had none, and when the computer named someone else. */
+/** What a row with no run says (R1): that the call named none, and when its caller read otherwise. */
 function runlessReason(claimDiffered: boolean): string {
   return claimDiffered
-    ? 'No turn was running; the computer named a different actor than DorkOS’s own record'
-    : 'No turn was running';
+    ? 'The call named no turn, and the computer’s account of who made it differs from DorkOS’s own record'
+    : 'The call named no turn';
 }
 
 /** What a row in each phase says, around the tool's already-cleaned name. */

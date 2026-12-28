@@ -175,13 +175,15 @@ DorkOS refuses reserved server senders, destinations, and reply addresses. It al
 
 - **You, in the app**, send from the address you choose, including a person's address such as `relay.human.console`. With nobody signed up yet, any program on this computer counts as you, because there is no one to sign in as.
 - **An agent** sends from its own address, whatever its `from` says. It can send into its own chat, but not into a chat that is another agent's, just as with the chat API. A new chat it starts, at an address no chat has yet, opens in its own folder and runs as that agent. The chat keeps that folder and agent on every later message, including after DorkOS restarts.
-- **Any other program** sends from `relay.external.http`. It can't send to an agent's address (`relay.agent.*`) here. DorkOS refuses it with `403` and the line "Send to an agent with POST /api/messages." Nothing is sent. Send to the agent with `POST /api/messages` instead.
+- **Any other program** sends from `relay.external.http`. It can't send to an agent's address (`relay.agent.*`) here. DorkOS refuses it with `403`, and nothing is sent. Send to the agent with `POST /api/messages` instead.
 
 A message to an address no chat has yet starts a new chat, and the chat API's folder rules apply to it.
 
 A program that names a person's address (`relay.human.*`) is refused. When the app's own window is refused this way, it asks for your password once and then sends. A per-user API key counts as a program here, not as you.
 
 Only you and your agents can have an answer sent to a chat outside DorkOS, such as Telegram or Slack, by naming it as `replyTo`. A program that names one gets a `403`, and so does an API key at any level. Leave `replyTo` out, or use an address of your own such as `relay.inbox.my-script`.
+
+An API key needs **Full autonomy** to use `POST /api/relay/messages`. A key at any level can message an agent with `POST /api/messages`.
 
 Your own message can shape the turn it starts with three fields:
 

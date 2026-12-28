@@ -25,6 +25,7 @@ import {
   toolRows,
 } from '../../../record/audit/__tests__/tool-use-harness.js';
 import { withTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
+import '../../agent-identity/__tests__/wire-test-facts.js';
 
 /**
  * A git linked worktree on disk, of a repo that is no agent's home, whose registry fails when it is

@@ -8,6 +8,9 @@ import { createConnectorExecutionRoutes } from '../connector-execution.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { withOwnerDoors } from './connector-owner-doors.js';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { ManagedConnectorCloudError } from '../../services/core/auth/cloud-link-client.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
@@ -138,6 +141,26 @@ describe('connector execution routes', () => {
         approvalToken: 'approval-a',
       })
     );
+  });
+
+  it.each([
+    ['Act', false],
+    ['Full autonomy', true],
+  ] as const)('hands the call its key’s level: %s', async (level, unasked) => {
+    everyKeyReachesAll(PROGRAM_LEVELS[level]);
+    try {
+      for (const door of ['executions', 'cli/executions']) {
+        invoke.mockClear();
+        await request(fixtureTarget.mount(buildApp({ user: PROGRAM_USER })))
+          .post(`/api/connectors/${door}`)
+          .set('Authorization', 'Bearer verified')
+          .send(EXECUTION)
+          .expect(200);
+        expect(invoke.mock.calls[0][2].keyWrites?.runsUnasked(), door).toBe(unasked);
+      }
+    } finally {
+      installProgramReach(null);
+    }
   });
 
   it('uses a server-owned CLI path for honest surface attribution', async () => {

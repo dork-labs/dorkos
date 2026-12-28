@@ -20,7 +20,8 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { DoeInferenceConfigSchema, type DoeInferenceConfig } from '@dorkos/shared/config-schema';
 import { clampModeToCeiling } from '@dorkos/shared/permission-semantics';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
-import { recordRuntimeToolCall, toolActorOf } from '../../record/audit/record-tool-use.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
+import { recordRuntimeToolCall } from '../shared/tools/record-tool-use.js';
 import { homeOf, readHomeManifest, turnAgentOf } from '@dorkos/shared/agent-facts';
 import { runtimeFacts } from '../agent-facts.js';
 import { agentRunsOnCredits } from '../../core/cloud/credits-model-gate.js';
@@ -260,7 +261,10 @@ export async function executeDoeTurn(
     let helperActor: AuditActor | undefined;
     mapper.onHelperTool = (call) => {
       try {
-        const actor = (helperActor ??= toolActorOf('doe', { ...(opts ?? {}), cwd }));
+        const actor = (helperActor ??= spaceTurns().toolCalls.actorOf('doe', {
+          ...(opts ?? {}),
+          cwd,
+        }));
         if (!actor) return;
         recordRuntimeToolCall(
           {
