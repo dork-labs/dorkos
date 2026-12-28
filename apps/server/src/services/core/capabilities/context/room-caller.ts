@@ -28,6 +28,8 @@
  *
  * @module services/core/capabilities/context/room-caller
  */
+import type { CapabilityDefinition } from '../capability-definition.js';
+import { CapabilityToolError } from '../mcp-envelope.js';
 import type { RoomViewer } from '../../member-checks/member-gate.js';
 import type { RoomAuthor } from './room-author.js';
 
@@ -81,6 +83,27 @@ export type RoomCallerPass = RoomCallerPassMarker;
  */
 export function mintRoomCallerPass(author: RoomAuthor, viewer: () => RoomViewer): RoomCallerPass {
   return new RoomCallerPassMarker(author, viewer);
+}
+
+/**
+ * Refuse a call of a capability that guards the chat it names (`http.sessionReadGuard`) and
+ * carries no genuine pass. Only the HTTP dispatcher runs that guard, and it mints the pass after
+ * it, so a call without one (MCP, in-process) never had its chat checked.
+ *
+ * @param capability - The capability being invoked.
+ * @param supplied - What the door handed `registry.invoke`.
+ * @throws CapabilityToolError `NOT_ON_THIS_SURFACE` from every door but the two HTTP ones.
+ */
+export function assertChatGuardRan(
+  capability: Pick<CapabilityDefinition, 'surfaces'>,
+  supplied: { readonly roomCallerPass?: unknown }
+): void {
+  if (capability.surfaces.http?.sessionReadGuard === undefined) return;
+  if (supplied.roomCallerPass instanceof RoomCallerPassMarker) return;
+  throw new CapabilityToolError({
+    code: 'NOT_ON_THIS_SURFACE',
+    error: 'Only the DorkOS API can do this.',
+  });
 }
 
 /**

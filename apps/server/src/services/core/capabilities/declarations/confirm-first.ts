@@ -273,7 +273,7 @@ export async function requireConfirmation(
 ): Promise<void> {
   const hold = capability.confirmFirst ?? capability.stepUpHold;
   if (!hold) return;
-  const call = holdCallOf(context);
+  const call = holdCallOf(context, hold);
   // A hold that decides on the request cannot decide without one: held, `when` never asked.
   const blind = hold.readsRequest === true && call.request === undefined;
   // A confirmation for exactly this call is spent, even when the call no longer needs one (the

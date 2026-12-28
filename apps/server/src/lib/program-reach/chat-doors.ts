@@ -46,6 +46,20 @@ export const NEW_CHAT_DOOR: ChatDoor = {
   asMissingChat: true,
 };
 
+/** The input field that, when `true`, opens a chat by the name the caller chose ({@link NEW_CHAT_DOOR}). */
+const NEW_CHAT_FIELD = 'create';
+
+/**
+ * Whether a message opens a new chat by a name its caller chose, read from the body on the REST path
+ * and from the input by id.
+ *
+ * @param message - The body or the input, whatever its shape.
+ */
+export function opensNamedChat(message: unknown): boolean {
+  if (typeof message !== 'object' || message === null) return false;
+  return (message as Record<string, unknown>)[NEW_CHAT_FIELD] === true;
+}
+
 /**
  * The person-only doors, asked before the seat doors so a static path under
  * `/api/sessions` never reads as a chat id.
@@ -196,6 +210,8 @@ export type ChatCapabilityAnswer =
   | {
       readonly seat: string;
       readonly ifNamed?: true;
+      /** The call may also open a chat by a name its caller chose: then it is the person's ({@link opensNamedChat}). */
+      readonly mayOpenChat?: true;
       /** The capability's own answer for a chat that does not exist, when it is not the default's. */
       readonly missing?: { readonly error: string; readonly code: string };
     }

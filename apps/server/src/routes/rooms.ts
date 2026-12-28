@@ -1,27 +1,19 @@
 /**
- * Room HTTP API (spec `rooms` §4) — thin handlers over the RoomService.
+ * What is left of the room HTTP API written by hand (spec `rooms` §4): the
+ * history download and the event stream, plus the groups mounted at the bottom,
+ * the attachments (`room-attachments.ts`), a room's own files (`room-files.ts`),
+ * the canvas (`room-canvas.ts`) and following (`room-follow.ts`).
  *
- * Two conventions worth knowing before reading:
+ * Everything else is a capability on the mount (DOR-4978), on the same caller:
+ * the JSON reads (`services/rooms/doors/room-read-doors.ts`), and opening,
+ * changing, posting and members (`services/rooms/manage/`).
  *
- * - **Posting is trigger-only.** `POST /:id/entries` returns 202 and the
- *   entry's identity; the entry itself reaches every reader over
- *   `GET /:id/events`, exactly as `POST /api/sessions/:id/messages` does
- *   (ADR-0264). The poster is a reader too, so it gets its own entry back on
- *   the stream and has one delivery path rather than two.
- * - **The caller is resolved to an author, never trusted from the body.** An
- *   agent presenting a VALID `X-DorkOS-Agent` posts as itself; a caller
- *   presenting one this machine cannot verify is refused 401 outright; anyone
- *   else posts as this install's owner. `resolveCaller` owns that decision and
- *   all of it — every handler here just asks {@link roomRoute} for the caller,
- *   and a route added below inherits the refusal without asking for it.
- *
- * The attachments (`room-attachments.ts`), a room's own files
- * (`room-files.ts`), the canvas (`room-canvas.ts`) and following
- * (`room-follow.ts`) are their own groups, mounted at the bottom.
- *
- * The JSON reads (the room list, threads, one room, a page of entries, where a
- * room's agents work) are capabilities on the mount (DOR-4978,
- * `services/rooms/doors/room-read-doors.ts`), on the same caller resolver.
+ * **The caller is resolved to an author, never trusted from the body.** An
+ * agent presenting a VALID `X-DorkOS-Agent` acts as itself; a caller
+ * presenting one this machine cannot verify is refused 401 outright; anyone
+ * else acts as this install's owner. `resolveCaller` owns that decision and
+ * all of it: every handler here just asks {@link roomRoute} for the caller,
+ * and a route added below inherits the refusal without asking for it.
  *
  * @module routes/rooms
  */
@@ -32,96 +24,18 @@ import {
   roomExportFilename,
   type RoomExportHeader,
 } from '@dorkos/shared/room-export-schemas';
-import {
-  AddRoomMemberRequestSchema,
-  CreateRoomRequestSchema,
-  PostThreadReplyRequestSchema,
-  PostToRoomRequestSchema,
-  SetAuthorHandleRequestSchema,
-  ToggleReactionRequestSchema,
-  UpdateMembershipRequestSchema,
-  UpdateRoomRequestSchema,
-  type PostToRoomResponse,
-} from '@dorkos/shared/room-schemas';
-import {
-  getRoomService,
-  RoomError,
-  toAuthorRef,
-  tryGetRoomRepoService,
-  type PostedEntry,
-} from '../services/rooms/index.js';
+import { getRoomService } from '../services/rooms/index.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { streamToNodeResponse } from '../http/raw-node-stream.js';
-import { problem, readJsonBody } from '@dorkos/http-kit';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { roomPostBound } from './room-post-bound.js';
-import { renameAuthorHandle } from '../services/rooms/handles/rename-author-handle.js';
-import { isFromNetwork } from '../services/core/auth/sessions/network-level.js';
 import { logger } from '../lib/logger.js';
 import { roomEventsHandler } from './room-events-handler.js';
 import roomAttachmentRoutes from './room-attachments.js';
 import roomFileRoutes from './room-files.js';
 import roomCanvasRoutes from './room-canvas.js';
 import roomFollowRoutes from './room-follow.js';
-import roomReseatRoutes from './room-reseat.js';
-import { parseOrRefuse, roomRoute, type RoomCaller } from './room-route.js';
+import { roomRoute } from './room-route.js';
 
 const router = new Hono<ApiEnv>();
-
-/**
- * POST / — open a channel or a DM.
- *
- * **201 when a room was created, 200 when one already existed.** A DM is
- * idempotent on its member set, so this can answer with a conversation that has
- * been running for weeks — and nothing in the body would say so. `created` is
- * stripped here rather than serialized, so the response stays exactly
- * `RoomWithRosterSchema` and the distinction rides the status line, where an
- * upsert's does.
- *
- * **A channel the person opens starts with its own files and `ROOM.md`**
- * (DOR-2112), set up before this answers so the room's panel shows them on
- * first look. Only for a room this call created: an existing room is never
- * given files by being opened again. `setUpForNewRoom` says no to a DM, to an
- * agent, and to an install with room files switched off, and never fails the
- * create.
- */
-router.post('/', (c) => {
-  const body = parseOrRefuse(c, CreateRoomRequestSchema, readJsonBody(c));
-  if (body instanceof Response) return body;
-  return roomRoute(c, 'POST /', async (caller) => {
-    const { created, ...room } = getRoomService().createRoom(body, caller.viewer());
-    if (created) await tryGetRoomRepoService()?.setUpForNewRoom(room.id, caller.viewer());
-    return c.json(room, created ? 201 : 200);
-  });
-});
-
-/**
- * PATCH /:id — title, topic, archive, this room's four automatic-reply limits,
- * and — on a bridged room — the `deliverNotices` override (chats-as-channels
- * spec §6.2). `NOT_A_BRIDGED_ROOM` (409) when `deliverNotices` is sent for a
- * room with no bridge.
- *
- * **This whole route is operator-only** (DOR-608): anyone but the person who
- * owns this install is refused 403 `OPERATOR_ONLY`, and an unverifiable agent
- * token is refused 401 by `resolveCaller` before this handler runs. Not merely
- * person-only — a second human author (an invited member, a cached remote one)
- * is refused too, for the reason `RoomService.seesEveryRoom` gives. An agent's
- * surface for a room's name and topic is the `update_room` capability verb,
- * which takes its own field refusals and cannot archive anything; `archived`
- * and the four limit fields are reachable from here and nowhere else.
- *
- * The gate lives in `RoomService.updateRoom` rather than in this handler, one
- * line after the visibility check, so a caller probing a room it cannot see
- * gets the same 404 reading it would. Sending a limit field as `null` clears
- * the room's override; omitting it leaves whatever is stored alone.
- */
-router.patch('/:id', (c) => {
-  const body = parseOrRefuse(c, UpdateRoomRequestSchema, readJsonBody(c));
-  if (body instanceof Response) return body;
-  return roomRoute(c, 'PATCH /:id', (caller) =>
-    c.json(getRoomService().updateRoom(c.req.param('id'), caller.viewer(), body))
-  );
-});
 
 /**
  * GET /:id/history — this room's whole history as a JSONL file (DOR-1225).
@@ -191,185 +105,6 @@ router.get('/:id/history', (c) =>
   })
 );
 
-/**
- * The 202 body for a write: the entry's identity, plus who the write reached.
- *
- * Shared by both posting routes, because a thread reply asks a room exactly what
- * a top-level message asks it. `triggered` and `skipped` are omitted — not
- * emptied — when dispatch threw, which is the one case where nothing knows who
- * the message reached; `PostToRoomResponse` reads an absent field as "this source
- * cannot say" precisely so that case is not reported as "nobody".
- *
- * @param entry - The committed entry, as `RoomService.post` handed it back.
- * @returns The response body, exactly `PostToRoomResponseSchema`.
- */
-function accepted(entry: PostedEntry): PostToRoomResponse {
-  return {
-    accepted: true,
-    entryId: entry.id,
-    seq: entry.seq,
-    ...(entry.dispatch
-      ? { triggered: entry.dispatch.triggered, skipped: entry.dispatch.skipped }
-      : {}),
-  };
-}
-
-/** The bound a post's turn starts at: see {@link roomPostBound}. */
-function postBound(
-  roomId: string,
-  facts: Parameters<typeof roomPostBound>[0],
-  caller: RoomCaller
-): 'runtime-default' | undefined {
-  return roomPostBound(
-    facts,
-    getRoomService().getRoom(roomId, caller.viewer())?.kind,
-    caller().kind
-  );
-}
-
-/**
- * POST /:id/entries — post. Trigger-only: 202 with the entry's identity, while
- * the entry itself rides the SSE stream to every reader including this one. The
- * body also says who it reached — see {@link accepted}.
- */
-router.post('/:id/entries', (c) => {
-  const body = parseOrRefuse(c, PostToRoomRequestSchema, readJsonBody(c));
-  if (body instanceof Response) return body;
-  return roomRoute(c, 'POST /:id/entries', (caller) => {
-    const entry = getRoomService().post(
-      c.req.param('id'),
-      caller.viewer(),
-      {
-        authorId: caller().id,
-        text: body.text,
-        sessionId: body.sessionId,
-        attachmentIds: body.attachmentIds,
-      },
-      caller().kind === 'agent',
-      postBound(c.req.param('id'), honoRequestFacts(c), caller)
-    );
-    return c.json(accepted(entry), 202);
-  });
-});
-
-/**
- * POST /:id/entries/:entryId/reactions — put one emoji on an entry, or take it
- * back.
- *
- * **POST rather than PUT, and the verb is the honest one.** The default body is
- * a toggle, and a toggle is not idempotent: sending it twice is not sending it
- * once, which is what PUT promises. `PUT /api/read-cursors/room/:id` IS
- * idempotent — it sets a cursor to a value — and the two must not be spelled
- * alike. What IS idempotent here whatever the body says is the KEY:
- * `(you, this entry, this emoji)` holds at most one reaction however many times
- * anyone asks.
- *
- * 202 for the same reason posting is 202: the entry's new reaction set reaches
- * every reader — this one included — over `GET /:id/events`, so there is one
- * delivery path rather than two. The body carries only what the caller cannot
- * derive from its own click.
- *
- * **Two notes for the client half (B3), because getting either wrong is a bug a
- * person would see.** First: **do not retry a bare toggle.** A timeout does not
- * tell you whether the write landed, and re-sending the flip undoes it — send
- * `{ on: true | false }` instead, which names the state and is safe to repeat.
- * Second: **the stream is authoritative, not this response.** Draw the pill
- * optimistically by all means, but reconcile against the `reaction` frame rather
- * than against `reacted` here: somebody else may have reacted between your click
- * and your answer, and the frame carries the entry's whole set while this body
- * only says what YOUR click did.
- */
-router.post('/:id/entries/:entryId/reactions', (c) => {
-  const body = parseOrRefuse(c, ToggleReactionRequestSchema, readJsonBody(c));
-  if (body instanceof Response) return body;
-  return roomRoute(c, 'POST /:id/entries/:entryId/reactions', (caller) => {
-    const entryId = c.req.param('entryId');
-    const { reacted, frequents } = getRoomService().toggleReaction(
-      c.req.param('id'),
-      entryId,
-      caller.viewer(),
-      body.emoji,
-      body.on
-    );
-    return c.json({ accepted: true, entryId, emoji: body.emoji, reacted, frequents }, 202);
-  });
-});
-
-/** POST /:id/members — add a member by author id or agent directory. */
-router.post('/:id/members', (c) => {
-  const body = parseOrRefuse(c, AddRoomMemberRequestSchema, readJsonBody(c));
-  if (body instanceof Response) return body;
-  return roomRoute(c, 'POST /:id/members', (caller) =>
-    c.json(getRoomService().addMember(c.req.param('id'), caller.viewer(), body), 201)
-  );
-});
-
-/** PATCH /:id/members/:authorId — change a member's response mode. */
-router.patch('/:id/members/:authorId', (c) => {
-  const body = parseOrRefuse(c, UpdateMembershipRequestSchema, readJsonBody(c));
-  if (body instanceof Response) return body;
-  return roomRoute(c, 'PATCH /:id/members/:authorId', (caller) =>
-    c.json(
-      getRoomService().updateMembership(
-        c.req.param('id'),
-        caller.viewer(),
-        c.req.param('authorId'),
-        body.responseMode
-      )
-    )
-  );
-});
-
-/**
- * PATCH /authors/:authorId/handle — set or clear an author's address.
- *
- * **Human-initiated only, and that is an invariant rather than a convention.**
- * Any caller presenting `X-DorkOS-Agent` is refused here — 403 when the token
- * resolves to a live agent, 401 from `resolveCaller` when it does not — there is
- * no MCP tool for it, and no capability exposes it. That is the instrument
- * chosen over a rate limit: an agent that could rename itself in a loop would
- * grow the tombstone table a row at a time forever, and removing the mechanism
- * beats tuning a throttle around it.
- *
- * **The 401 half is DOR-1361, and until it landed this paragraph was not true.**
- * `resolveCaller` used to read an unverifiable token as "no agent presented", so
- * an agent whose token had been revoked or had expired resolved to the install
- * owner and renamed as the person — in a loop, at whatever rate it liked, which
- * is precisely the mechanism this route claims not to have.
- *
- * **A person may rename an agent** (DOR-3156) on any encrypted connection: at
- * this computer, through the tunnel, or over `https` (DOR-3172). Plain-`http`
- * the network is the one way in where anyone on the same network can copy the
- * sign-in, so there an agent's handle is refused until the network gets `https`
- * (DOR-3173); the check reads the socket, so it lifts on its own then. A
- * person's own handle stays open everywhere. A rename of an agent writes one
- * quiet line in each room it is in (`renameAuthorHandle`).
- *
- * Declared before `/:id/…` would be a problem? No — `/authors` cannot be
- * mistaken for a room id, because a room id is a ULID and this path has a second
- * segment matched literally.
- */
-/** What a person on plain-`http` network reads when they try to rename an agent. */
-const PLAIN_NETWORK_AGENT_HANDLE_REFUSAL = 'Renaming an agent needs a secure connection.';
-
-router.patch('/authors/:authorId/handle', (c) => {
-  const body = parseOrRefuse(c, SetAuthorHandleRequestSchema, readJsonBody(c));
-  if (body instanceof Response) return body;
-  return roomRoute(c, 'PATCH /authors/:authorId/handle', (caller) => {
-    if (caller().kind !== 'human') {
-      throw new RoomError('OPERATOR_ONLY', 'Only a person can change a handle.');
-    }
-    const service = getRoomService();
-    const authorId = c.req.param('authorId');
-    const facts = honoRequestFacts(c);
-    const target = service.authorRegistry.getById(authorId);
-    if (target && target.kind !== 'human' && isFromNetwork(facts) && !facts.connectionEncrypted) {
-      return problem(c, 'not_from_network', { detail: PLAIN_NETWORK_AGENT_HANDLE_REFUSAL });
-    }
-    return c.json(toAuthorRef(renameAuthorHandle(service, caller().id, authorId, body.handle)));
-  });
-});
-
 /*
  * There is deliberately no `PUT /:id/read-cursor` here. A read cursor is not a
  * room concept — the same table answers for rooms, agent sessions and the inbox
@@ -388,45 +123,12 @@ router.patch('/authors/:authorId/handle', (c) => {
  * removal closes that door rather than taking a capability away.
  */
 
-/**
- * POST /:id/threads — reply inside a thread off an entry in this room.
- *
- * Entry-level, not room-level: a thread is a relation between entries
- * (ADR 260728-022013), so there is nothing to create before replying and this
- * one route writes the first reply and every later one. Trigger-only and 202 for
- * the same reason `POST /:id/entries` is — the reply rides the room's own SSE
- * stream to every reader, this caller included.
- *
- * It stays a separate route rather than an optional field on `/:id/entries` so
- * that writing into a thread is a deliberate act with a required target, never
- * an omitted parameter.
- */
-router.post('/:id/threads', (c) => {
-  const body = parseOrRefuse(c, PostThreadReplyRequestSchema, readJsonBody(c));
-  if (body instanceof Response) return body;
-  return roomRoute(c, 'POST /:id/threads', (caller) => {
-    const entry = getRoomService().post(
-      c.req.param('id'),
-      caller.viewer(),
-      {
-        authorId: caller().id,
-        text: body.text,
-        sessionId: body.sessionId,
-        replyTo: body.rootEntryId,
-        attachmentIds: body.attachmentIds,
-      },
-      caller().kind === 'agent',
-      postBound(c.req.param('id'), honoRequestFacts(c), caller)
-    );
-    return c.json(accepted(entry), 202);
-  });
-});
-
 /*
- * A person's room controls (removing a member, the room-wide and one-agent
- * stops, and promoting a waiting message) are capabilities the mount serves on
- * these same paths, with the room routes' own caller
- * (`services/rooms/manage/room-control-capabilities.ts`, DOR-4978).
+ * Opening and changing a room, its members and handles, posting, replying,
+ * reacting, and a person's room controls are capabilities the mount serves on
+ * these same paths, with the room routes' own caller (DOR-4978):
+ * `services/rooms/manage/room-membership-capabilities.ts`,
+ * `room-talk-capabilities.ts` and `room-control-capabilities.ts` beside it.
  */
 
 /**
@@ -452,6 +154,5 @@ router.route('/', roomAttachmentRoutes);
 router.route('/', roomFileRoutes);
 router.route('/:id/canvas', roomCanvasRoutes);
 router.route('/:id/follow', roomFollowRoutes);
-router.route('/:id/members/:authorId', roomReseatRoutes);
 
 export default router;

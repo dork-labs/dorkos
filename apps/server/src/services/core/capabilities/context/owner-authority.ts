@@ -123,6 +123,7 @@ import { assertProgramCaller } from './program-bar.js';
 import { DecisionAuthorityPassMarker } from './decision-authority-pass.js';
 import { assertDocumentActor } from './document-actor.js';
 import { assertAtPlace } from './place-pass.js';
+import { assertChatGuardRan } from './room-caller.js';
 
 declare module '../registry.js' {
   interface CapabilityInvocationContext {
@@ -333,8 +334,9 @@ export interface CallerBarContext {
  *   and `PROGRAM_KEY_REQUIRED` behind the `program` bar
  *   for a call whose caller is not a program (behind the `connector-program` bar, for one with no
  *   genuine proof for its door), and `NOT_ON_THIS_SURFACE` for a document's
- *   capability called anywhere but on its own path (`document-actor.ts`) and behind the `place`
- *   bar for a call the mount did not find at this computer (`place-pass.ts`).
+ *   capability called anywhere but on its own path (`document-actor.ts`), behind the `place`
+ *   bar for a call the mount did not find at this computer (`place-pass.ts`), or a guarded chat's
+ *   called where no guard ran (`room-caller.ts`).
  */
 export async function callerBarContext(
   capability: Pick<CapabilityDefinition, 'surfaces'>,
@@ -345,10 +347,12 @@ export async function callerBarContext(
     readonly callerPass?: unknown;
     readonly documentActorPass?: unknown;
     readonly placePass?: unknown;
+    readonly roomCallerPass?: unknown;
   },
   deps: Pick<CapabilityDeps, 'chatTurnDeps'>
 ): Promise<CallerBarContext> {
   assertDocumentActor(capability, supplied);
+  assertChatGuardRan(capability, supplied);
   const bar = capability.surfaces.http?.callerBar;
   if (bar === undefined) return {};
   if (bar === 'chat-turn') return { chatTurn: await chatTurnOf(deps, supplied) };

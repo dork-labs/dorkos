@@ -191,7 +191,15 @@ describe('a saved Block or Ask', () => {
  * no entry: with no row, it runs in every case. Add to this list only with a reason of that kind.
  */
 const NO_ROW: Record<string, string[]> = {
-  'talking in a room it belongs to': ['rooms.discuss_canvas_document', 'rooms.post', 'rooms.react'],
+  'talking in a room it belongs to': [
+    'rooms.discuss_canvas_document',
+    'rooms.post',
+    'rooms.post_message',
+    'rooms.react',
+    'rooms.reply_in_thread',
+    'rooms.toggle_reaction',
+  ],
+  'a room it is in from the start, with no other agent': ['rooms.open'],
   'the merge service checks membership and ownership': ['rooms.merge_work'],
   'its own notes, claims, records and wakes': [
     'heartbeat.end_beat',
@@ -255,14 +263,19 @@ const NO_ROW: Record<string, string[]> = {
     'push.remove_subscription',
     'push.save_subscription',
     'read-cursors.advance',
+    'rooms.change_settings',
     'rooms.create_file_from_attachment',
     'rooms.delete_file',
     'rooms.halt',
     'rooms.halt_agent',
+    'rooms.move_seat',
     'rooms.promote_hold',
     'rooms.remove_member',
+    'rooms.rename_author',
     'rooms.repair_files',
     'rooms.save_file',
+    'rooms.seat_member',
+    'rooms.set_member_response',
     'rooms.update_canvas_diff',
     'rooms.update_file',
     'sessions.save_location',

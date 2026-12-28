@@ -104,10 +104,11 @@ export type CapabilityNetworkMode = 'lowers-power' | 'person-held' | 'handler-ru
 /**
  * A refusal status a capability's HTTP route may document on its own. `502` and the rest after
  * `415` are for a moved hand route's own refusals ({@link ownRefusals}): an upstream
- * that failed, a row that is gone or locked, a full disk.
+ * that failed, a row that is gone or locked, a limit that is spent (`429`), a full disk.
  */
 export type CapabilityHttpErrorStatus =
-  400 | 403 | 404 | 409 | 410 | 412 | 413 | 415 | 422 | 423 | 500 | 501 | 502 | 503 | 504 | 507;
+  | (400 | 403 | 404 | 409 | 410 | 412 | 413 | 415 | 422 | 423 | 429)
+  | (500 | 501 | 502 | 503 | 504 | 507);
 
 /**
  * A capability declared by a service domain: the single source of truth every
@@ -405,6 +406,12 @@ export interface CapabilityDefinition<
    */
   auditAction?: `mcp.${string}`;
   /**
+   * A person's own call that ran leaves no audit row, as the hand route it replaces left none.
+   * Never a refused or failed call, nor one from an agent, a key or a caller nobody could name.
+   * Only the ids `UNRECORDED_CAPABILITY_IDS` lists may declare it (`context/unrecorded-call.ts`).
+   */
+  personCallsUnrecorded?: true;
+  /**
    * The hand-registered tool name this capability is gated by: its stored
    * permissions, approvals, card and refusals keep that id (C9a). Only a name on
    * the frozen list in `declarations/gate-action.ts`, and only the capability's
@@ -490,6 +497,11 @@ export interface CapabilityDefinition<
    * its hand route resolved it (ADR 261125-114705, amendment 13).
    */
   roomAuthorAccess?: RoomAuthorAccess;
+  /**
+   * With `http.bodyField`, the JSON body's schema for the API document, for a handler that checks
+   * the body itself (its field's own schema lets anything through). Only described, never enforced.
+   */
+  httpBody?: z.ZodType;
   /**
    * The refusals this capability's HTTP route documents beyond the dispatcher's
    * standard ones, by status: what each means and, when the problem carries more
@@ -684,9 +696,9 @@ export function isInvalidCursor(error: unknown): boolean {
 }
 
 /** Seal server state a confirm-first hold binds (`ConfirmFirstSheet.heldState`), for a handler to compare. */
-export { sealHeldState } from './declarations/held-state.js';
-/** What a `tryFirst` handler throws to hold its own call for the person's confirm (`try-first.ts`). */
-export { HoldForConfirmation } from './declarations/held-state.js';
+/** `HoldForConfirmation` is what a `tryFirst` handler throws to hold its own call (`try-first.ts`). */
+export { HoldForConfirmation, sealHeldState } from './declarations/held-state.js';
+export { decisionAuthorityOf } from './context/decision-authority-pass.js';
 /** The calling chat, from its verified agent token: the one check `chat-turn` and record-pr run. */
 export { callerChatOf } from './context/caller-chat.js';
 /** Who is calling, from a genuine caller pass: for a hook the gate runs before the handler. */

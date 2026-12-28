@@ -10,7 +10,11 @@ import type { ApiEnv } from '../../http/api-chain.js';
 import { honoRequestFacts } from '../../http/request-facts.js';
 import { askForPersonBeforeChat, personOnlyModeChange } from '../../http/person-session-refusal.js';
 import { isPersonAtTheApp } from '../../lib/caller-authority.js';
-import { CapabilityToolError, composeRegistry } from '../../services/core/capabilities/index.js';
+import {
+  CapabilityToolError,
+  composeRegistry,
+  type CapabilityDefinition,
+} from '../../services/core/capabilities/index.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { sessionLauncherOf } from '../session-launcher.js';
@@ -70,7 +74,7 @@ describe('http.callerFacts, the person at the app', () => {
 
 describe('http.callerFacts, the missing person session', () => {
   /** What the handler does with it: refuse, and leave the ask to the chain. */
-  const change = (from: 'window' | 'app') => ({
+  const change = (from: 'window' | 'app'): CapabilityDefinition => ({
     ...probe(
       `probe.${from}`,
       { method: 'post', path: `/api/probe-${from}`, callerFacts: ['personSession'] },
@@ -82,7 +86,7 @@ describe('http.callerFacts, the missing person session', () => {
       }
     ),
     // It changes nothing, so a key's level never decides what is compared.
-    tier: 'observe' as const,
+    tier: 'observe',
   });
   const capabilities = [change('window'), change('app')];
   const serve = () => {

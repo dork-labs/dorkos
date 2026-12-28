@@ -111,3 +111,33 @@ describe('a card that can be answered holds still', () => {
     await waitFor(() => expect(answerable()).toBe(true));
   });
 });
+
+describe('a held message in a chat', () => {
+  const WORDS = 'The offer letter goes out on Friday.';
+  const held = buildApproval({ capabilityId: 'rooms.post', detailWithheld: true });
+  const { detailWithheld: _left, ...own } = held;
+  const mine = { approvals: [{ ...own, detail: WORDS }] };
+
+  it('waits for the words, then shows them all before it can be answered', async () => {
+    const list = late<typeof mine>();
+    const { container } = renderCard(held, { listPendingApprovals: () => list.promise }, true);
+    await act(async () => {});
+    expect(answerable()).toBe(false);
+
+    await act(async () => list.resolve(mine));
+    await waitFor(() => expect(answerable()).toBe(true));
+    expect(drawn(container)).toContain(WORDS);
+    expect(drawn(container)).not.toContain('isn’t here');
+  });
+
+  it('can only be denied when the list can’t be read, and says where the words are', async () => {
+    const list = late<typeof mine>();
+    const { container } = renderCard(held, { listPendingApprovals: () => list.promise }, true);
+    await act(async () => list.reject(new Error('list failed')));
+    await waitFor(() => expect(answerable()).toBe(true));
+    expect(screen.queryByRole('button', { name: /^(Allow|Always allow)/ })).toBeNull();
+    expect(drawn(container)).toContain(
+      'The message isn’t here. To allow it, open this under Needs you.'
+    );
+  });
+});
