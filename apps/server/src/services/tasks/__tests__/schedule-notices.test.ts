@@ -90,15 +90,15 @@ describe('schedule notices', () => {
     expect(JSON.stringify(body)).not.toMatch(/Ignore|@everyone|evil/);
   });
 
-  it('reports blocks with fixed words and an Open run target', async () => {
+  it('leaves refused runs to their own rule: they post nothing and count toward nothing (DOR-4545)', async () => {
     const { finish, post } = setup();
     await finish('needs_attention');
-    const run = await finish('needs_attention');
-    expect(post.mock.calls[0][1].text).toContain(
-      'was blocked twice in a row: a command was refused.'
-    );
+    await finish('needs_attention');
+    await finish('failed');
+    expect(post).not.toHaveBeenCalled();
+    const run = await finish('failed');
+    expect(post).toHaveBeenCalledTimes(1);
     expect(post.mock.calls[0][1].scheduleRun.runId).toBe(run.id);
-    expect(post.mock.calls[0][1].notice).toBe('schedule_failed');
   });
 
   it('never calls a run and its retry, both broken by sleep, failed twice (DOR-3286)', async () => {
@@ -148,13 +148,13 @@ describe('schedule notice copy', () => {
     const { store, task, finish, post } = setup();
     store.updateTask(task.id, { displayName: 'This schedule has a very long name' });
     new ScheduleNotices({ store, post, timezone: () => 'America/Chicago' }).observe();
-    await finish('needs_attention');
-    await finish('needs_attention');
+    await finish('failed');
+    await finish('failed');
     const text = post.mock.calls[0][1].text;
     expect(text).toBe(
-      'This schedule… was blocked twice in a row: a command was refused. Next\u00a0try:\u00a03:00.'
+      'This schedule… failed twice in a row: an unknown error. Next\u00a0try:\u00a03:00.'
     );
-    expect(text.split(/\s+/)).toHaveLength(15);
+    expect(text.split(/\s+/).length).toBeLessThanOrEqual(15);
   });
 
   it('says the real cause in fixed words, keeping the next try when it fits (DOR-4121)', async () => {

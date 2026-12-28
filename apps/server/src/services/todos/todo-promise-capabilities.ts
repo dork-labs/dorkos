@@ -7,8 +7,8 @@
  * `todo_promise_add` takes no "who": the promise is the calling agent's own, read
  * off `context.identity`, and its chat is `context.sessionId`. A call with no
  * agent behind it is refused (`NO_AGENT`); a person adds one for an agent in the
- * app. `todo_promise_update` lets the promising agent or a person change one, and
- * refuses any other agent (`NOT_YOURS`). `todo_promises_list` reads every agent's
+ * app. `todo_promise_update` lets the promising agent change one, and refuses any
+ * other agent (`NOT_YOURS`); a person changes one in the app, not over MCP. `todo_promises_list` reads every agent's
  * list, because promises are readable by everyone in the space (canon §5.5).
  *
  * ## Permission
@@ -177,9 +177,8 @@ function turnLevelOf(
 /**
  * Who is changing a to-do: the calling agent, a person, or a refusal.
  *
- * A machine that claimed an identity which did not verify, or an in-session
- * chat with no agent, is never read as the person: that is the confusion that
- * once let a revoked agent act as the operator (DOR-1361).
+ * A machine that claimed an identity which did not verify is never read as the
+ * person (DOR-1361). Neither is an MCP call with no agent behind it.
  *
  * @param deps - The to-do deps.
  * @param context - The invocation context.
@@ -200,7 +199,7 @@ function actorOf(
       marks: marksOf(context.sessionId, context.identity?.agentPath),
     };
   }
-  if (context.agentIdentityPresented || context.mcpServer === 'in-session') return NO_AGENT;
+  if (context.agentIdentityPresented || context.mcpServer !== undefined) return NO_AGENT;
   return { kind: 'person' };
 }
 

@@ -124,10 +124,10 @@ describe('StartedByLine', () => {
       );
     });
 
-    it("names a lower level in the runtime's own words", () => {
+    it("names a different level in the runtime's own words", () => {
       render(<StartedByLine startedBy={startedAt('acceptEdits', false)} modes={CLAUDE_MODES} />);
       expect(screen.getByTestId('started-level-line').textContent).toBe(
-        'Started at Accept edits, lower than the chat that started it.'
+        'Started at Accept edits, a different level from the chat that started it.'
       );
     });
 

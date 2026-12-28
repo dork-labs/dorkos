@@ -280,7 +280,7 @@ describe('InboxRow: a failing schedule’s Open schedule (DOR-3123)', () => {
             ...failing,
             mark: 'refused',
             title: `${name} ${result}`,
-            body: 'It may have needed approval. Open the schedule to check its mode.',
+            body: 'Open the schedule. Change its task so it skips that command, or review its mode.',
           }}
           onOpen={() => {}}
         />

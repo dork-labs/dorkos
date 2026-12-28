@@ -22,6 +22,10 @@
  * watch still waiting and writes its ended notice. A watcher's wake that
  * expires before its run is made tells the person once (§5.4).
  *
+ * **A refused schedule's wake** (DOR-4545) names only the schedule and its runs;
+ * its delivery, and what follows one that ends with no turn, is
+ * `effects/refused-schedule.ts`.
+ *
  * @module services/runs/effects/handlers/wake-chat
  */
 import { WakeRequestSchema } from '@dorkos/shared/turn-port';
@@ -29,6 +33,12 @@ import { logger } from '../../../../lib/logger.js';
 import type { RunStore } from '../../run-store.js';
 import { TurnStartRefusedError, type SpaceTurnPort } from '../../turn-port.js';
 import { letGoOfWakeWords, WAKE_SOURCE } from '../wakes.js';
+import {
+  deliverRefusedSchedule,
+  REFUSED_SCHEDULE_SOURCE,
+  refusedScheduleNotDelivered,
+  type RefusedSchedules,
+} from '../refused-schedule.js';
 import type { EffectStore } from '../effect-store.js';
 import type { EffectHandler } from '../worker.js';
 import {
@@ -62,23 +72,28 @@ export interface WakeChatDeps {
   scheduleCeilingOf?: WatcherDeliveryDeps['scheduleCeilingOf'];
   /** Whose beat a chat is (`WatcherDeliveryDeps.beatOfChat`). */
   beatOfChat?: WatcherDeliveryDeps['beatOfChat'];
+  /** The tasks domain's reads for a refused schedule's wake (DOR-4545). */
+  refusedSchedules?: RefusedSchedules;
   /** The clock, epoch ms, for what an expiry writes. */
   now?: () => number;
 }
 
 /**
  * Which kind of `wake_chat` a payload is, by its `source` (one-wake §5.3, §5.6):
- * a watcher's fire, a watch's deadline, or, with no `source` at all, a T7 wake
- * (every wake saved before watchers, and every DorkOS wake since). Any other
- * `source` is one this build does not know.
+ * a watcher's fire, a watch's deadline, a refused schedule's (DOR-4545), or, with
+ * no `source` at all, a T7 wake (every wake saved before watchers, and every
+ * DorkOS wake since). Any other `source` is one this build does not know.
  */
-type WakeChatSource = 'watcher' | 'watcher-deadline' | 'wake' | 'unknown';
+type WakeChatSource =
+  'watcher' | 'watcher-deadline' | typeof REFUSED_SCHEDULE_SOURCE | 'wake' | 'unknown';
 
 /** The kind of `wake_chat` a payload is. */
 function sourceOf(payload: unknown): WakeChatSource {
   if (typeof payload !== 'object' || payload === null || !('source' in payload)) return 'wake';
   const { source } = payload;
-  return source === 'watcher' || source === 'watcher-deadline' ? source : 'unknown';
+  return source === 'watcher' || source === 'watcher-deadline' || source === REFUSED_SCHEDULE_SOURCE
+    ? source
+    : 'unknown';
 }
 
 /**
@@ -97,6 +112,7 @@ export function wakeChatHandler(deps: WakeChatDeps): EffectHandler {
         });
         return { kind: 'drop', reason: 'unknown_source' };
       }
+      if (source === REFUSED_SCHEDULE_SOURCE) return deliverRefusedSchedule(deps, effect, ctx);
       if (source === 'watcher') {
         const watcher = WatcherWakePayloadSchema.safeParse(effect.payload);
         if (!watcher.success) return { kind: 'drop', reason: 'unreadable_payload' };
@@ -163,6 +179,8 @@ export function wakeChatHandler(deps: WakeChatDeps): EffectHandler {
         }
         return;
       }
+      if (source === REFUSED_SCHEDULE_SOURCE)
+        refusedScheduleNotDelivered(deps, effect, nowOf(deps));
       if (source !== 'wake') return;
       // Ended with no run (dropped, or failed for good): its words go now. A
       // wake that made its run lets go of them when that run ends.
@@ -181,6 +199,8 @@ export function wakeChatHandler(deps: WakeChatDeps): EffectHandler {
         if (deadline.success) deps.wakes?.expireAtDeadline(deadline.data.registrationId);
         return;
       }
+      if (source === REFUSED_SCHEDULE_SOURCE)
+        refusedScheduleNotDelivered(deps, effect, nowOf(deps));
       if (source !== 'wake') return;
       letGoOfWakeWords(deps.effects, effect.id);
       // Nobody waits on a wake: its source moved on long ago. Kept for the record.
@@ -191,6 +211,9 @@ export function wakeChatHandler(deps: WakeChatDeps): EffectHandler {
     },
   };
 }
+
+/** The handler's clock, epoch ms. */
+const nowOf = (deps: Pick<WakeChatDeps, 'now'>): number => (deps.now ?? Date.now)();
 
 /**
  * A watcher's fire whose wake passed its deadline before its run was made:
@@ -207,7 +230,7 @@ function expireWatcherWake(deps: WakeChatDeps, effectId: string, fireId: string)
   deps.effects.insert(
     wakeNotDeliveredNotice(
       { fireId: fire.id, sessionId: registration.sessionId, extensionId: registration.extensionId },
-      (deps.now ?? Date.now)()
+      nowOf(deps)
     )
   );
   logger.info('[wakes] a watcher wake passed its deadline before its turn was asked for', {

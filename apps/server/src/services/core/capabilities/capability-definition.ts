@@ -323,9 +323,10 @@ export interface CapabilityDefinition<
    * Bind this capability's approvals to the caller key as well as to the input
    * (spec `send-to-an-agent` §6.2): another caller's retry does not fit and
    * spends nothing, and the approved retry keeps its caller, named by its own
-   * credential. For a handler that acts as whoever is calling. A call with no
-   * caller is refused before the gate, so no card is raised for it. The census
-   * in `caller-in-call.test.ts` pins who declares it.
+   * credential. A program's key is bound with or without it
+   * (`context/bound-caller.ts`). For a handler that acts as whoever is calling.
+   * A call with no caller is refused before the gate, so no card is raised for
+   * it. The census in `caller-in-call.test.ts` pins who declares it.
    */
   approvalBindsCaller?: true;
   /**

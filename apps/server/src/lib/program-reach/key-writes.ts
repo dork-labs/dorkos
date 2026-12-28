@@ -273,6 +273,11 @@ interface KeyCall {
 
 /** What one key may change, as the door that verified it built it. */
 export interface KeyWrites {
+  /**
+   * The verified key's record id. A person's yes to a call this key makes is for
+   * this key alone (`context/bound-caller.ts`). Absent only for a key with none.
+   */
+  readonly keyId?: string;
   /** Why the key may not run this capability, or `undefined` when it may. */
   refusal(id: string, tier: CapabilityTier): KeyRefusal | undefined;
   /** Whether a person is asked before the key makes this call. */
@@ -365,8 +370,9 @@ function asksByLevel(id: string, tier: CapabilityTier): boolean {
 }
 
 /** The rule for a key at the level `level` answers. */
-function byLevel(level: () => TurnPermissionLevel): KeyWrites {
+function byLevel(level: () => TurnPermissionLevel, keyId: string | undefined): KeyWrites {
   return {
+    ...(keyId === undefined ? {} : { keyId }),
     refusal(id, tier) {
       if (onlyReads(id, tier)) return undefined;
       const answer = keyWriteAnswer(id);
@@ -415,7 +421,7 @@ export function keyWritesOf(caller: KeyCallerFacts): KeyWrites | undefined {
   if (!key) return undefined;
   const { id } = key;
   // A key with no record id has no level to read, so it is Read only.
-  return byLevel(() => (id === undefined ? LOWEST_LEVEL : programTurnOf(id).bound));
+  return byLevel(() => (id === undefined ? LOWEST_LEVEL : programTurnOf(id).bound), id);
 }
 
 /**
@@ -432,6 +438,8 @@ export async function invokeKeyWritesOf(
   atThisComputer: () => boolean
 ): Promise<KeyWrites | undefined> {
   const id = keyBehind(caller)?.id;
-  if (id !== undefined && atThisComputer() && (await isSavedKey(id))) return SAVED_KEY_HERE;
+  if (id !== undefined && atThisComputer() && (await isSavedKey(id))) {
+    return { ...SAVED_KEY_HERE, keyId: id };
+  }
   return keyWritesOf(caller);
 }

@@ -145,7 +145,8 @@ function AskCardRoot({
 
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      // A held key never answers.
+      if (event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
       if (typingInto(event.target)) return;
       const key = event.key.toLowerCase();
       if (key === 'a' && onAllow) {

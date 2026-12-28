@@ -329,7 +329,7 @@ export function ChatPanel({
     setPermissionPickerOpen(false);
   }, [sessionId, setPermissionPickerOpen]);
 
-  const { handleToolRef, focusedOptionIndex } = useToolShortcuts(activeInteraction);
+  const { handleToolRef, focusedOptionIndex, keysReady } = useToolShortcuts(activeInteraction);
 
   useChatStatusSync(status, isWaitingForUser, isTextStreaming);
 
@@ -740,12 +740,11 @@ export function ChatPanel({
             active: activeInteraction,
             pendingApprovals: pendingInteractions.filter((tc) => tc.interactiveType === 'approval'),
             focusedOptionIndex,
+            keysReady,
             onToolRef: handleToolRef,
             onToolDecided: markToolCallResponded,
           }}
-          sync={{
-            connectionState: syncConnectionState,
-          }}
+          sync={{ connectionState: syncConnectionState }}
         />
       </div>
     </Conversation.Root>

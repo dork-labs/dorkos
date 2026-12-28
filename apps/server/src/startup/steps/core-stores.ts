@@ -54,6 +54,7 @@ import {
 } from '../../services/rooms/handoff/outbox/outbox-leases.js';
 import { createRoomOutboxLeases } from '../../services/runs/effects/room-outbox-leases.js';
 import { wireExtensionWakes } from './capability-wiring/extension-wakes.js';
+import { refusedScheduleReads } from './capability-wiring/schedules/refused-schedules.js';
 import { wireWakeFences } from './capability-wiring/wake-fences.js';
 import { projectRegistry } from '../../services/projects/project-registry.js';
 import { KnownProjectsStore } from '../../services/projects/known-projects-store.js';
@@ -308,6 +309,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
         return record && { name: record.manifest.name, on: record.status !== 'disabled' };
       },
       audit: (line) => void recordAudit(line),
+      // What an agent, or the person, is told when a schedule keeps being refused (DOR-4545).
+      refusedSchedules: refusedScheduleReads(db, refs),
     },
   });
   // Which boot carries out a room hand-off or a report is the outbox worker's lease on the

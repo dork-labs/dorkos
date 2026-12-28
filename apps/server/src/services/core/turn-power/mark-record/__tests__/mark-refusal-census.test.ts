@@ -152,6 +152,8 @@ const NOT_GATES: Record<string, string> = {
   'services/publishing/page-share-capabilities.ts': 'stamps the mark on the share row',
   'services/publishing/page-view.ts': 'computes whether a page marks its readers',
   'services/tasks/task-scheduler-service.ts': 'carries a run’s marks into its launch',
+  'services/tasks/notices/refused-schedule-turn.ts':
+    'carries the marks into the turn about a refused schedule; nothing is refused',
   'services/tasks/agent-tools/task-tool-mode.ts': 'a marked task never vouches for itself',
   'services/heartbeats/beat-launch.ts': 'carries a beat’s marks into its launch',
   'services/rooms/handoff/handoff-admission.ts': 'writes the mark into the hand-off',

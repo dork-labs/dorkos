@@ -17,7 +17,10 @@ import { roomOutboxHandlers } from './room-outboxes.js';
  * `wake_chat` and `start_turn` are built beside the record, which they also need.
  */
 export type EffectHandlerDeps = NotifyPersonDeps &
-  Pick<WakeChatDeps, 'chatExists' | 'roomForSession' | 'scheduleCeilingOf' | 'beatOfChat'> &
+  Pick<
+    WakeChatDeps,
+    'chatExists' | 'roomForSession' | 'scheduleCeilingOf' | 'beatOfChat' | 'refusedSchedules'
+  > &
   Pick<WakeStoreOptions, 'audit'> &
   Partial<Pick<WakeViewDeps, 'appOf'>>;
 

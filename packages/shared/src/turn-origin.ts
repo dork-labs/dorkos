@@ -178,6 +178,14 @@ export type TurnOrigin =
    */
   | { readonly kind: 'watcher-wake' }
   /**
+   * DorkOS tells the agent that owns a schedule that the schedule keeps being
+   * refused a tool, in a new chat (DOR-4545). The words are DorkOS's own, fixed.
+   * Nobody is watching it, like a beat, and every one starts under a named
+   * ceiling. It is its own member, not `chat-message`, because no other agent
+   * wrote to this one.
+   */
+  | { readonly kind: 'refused-schedule' }
+  /**
    * Someone sent words to an agent directly, through `agent.send` (spec
    * `send-to-an-agent` §7.1). The space side fills every field at acceptance
    * from the server-set caller; the computer never decides them, and no caller
@@ -238,6 +246,7 @@ export const TurnOriginSchema = z.discriminatedUnion('kind', [
   bareOrigin('resume'),
   bareOrigin('heartbeat'),
   bareOrigin('watcher-wake'),
+  bareOrigin('refused-schedule'),
   z.strictObject({
     kind: z.literal('direct-send'),
     caller: z.enum(DIRECT_SEND_CALLERS),
@@ -261,7 +270,7 @@ type AssertTurnOrigin = [z.output<typeof TurnOriginSchema>] extends [TurnOrigin]
 const _assertTurnOrigin: AssertTurnOrigin = true;
 void _assertTurnOrigin;
 
-/** Every {@link TurnOrigin} kind, read off the schema (19 today). */
+/** Every {@link TurnOrigin} kind, read off the schema (20 today). */
 export const TURN_ORIGIN_KINDS: readonly TurnOrigin['kind'][] = TurnOriginSchema.options.map(
   (option) => option.shape.kind.value
 );
@@ -302,6 +311,7 @@ export function wireOriginOf(origin: TurnOrigin): WireOrigin {
     case 'account-resume':
     case 'resume':
     case 'watcher-wake':
+    case 'refused-schedule':
     case 'direct-send':
     case 'test-harness':
       return 'chat';
