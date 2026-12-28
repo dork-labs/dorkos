@@ -1,16 +1,12 @@
 {
  "schema": 1,
- "updated_at": "2026-12-21T12:49:40.353Z",
+ "updated_at": "2026-12-28T02:39:31.341Z",
  "slos": {
   "headroom": {
    "floor": {
     "p95_over_timeout": 0.9
    },
    "weeks": [
-    {
-     "week": "2026-W40",
-     "status": "breach"
-    },
     {
      "week": "2026-W41",
      "status": "breach"
@@ -54,6 +50,10 @@
     {
      "week": "2026-W51",
      "status": "breach"
+    },
+    {
+     "week": "2026-W52",
+     "status": "ok"
     }
    ],
    "moved": []
@@ -64,10 +64,6 @@
    },
    "weeks": [
     {
-     "week": "2026-W40",
-     "status": "ok"
-    },
-    {
      "week": "2026-W41",
      "status": "breach"
     },
@@ -109,6 +105,10 @@
     },
     {
      "week": "2026-W51",
+     "status": "ok"
+    },
+    {
+     "week": "2026-W52",
      "status": "ok"
     }
    ],
@@ -128,10 +128,6 @@
    },
    "weeks": [
     {
-     "week": "2026-W40",
-     "status": "ok"
-    },
-    {
      "week": "2026-W41",
      "status": "ok"
     },
@@ -174,6 +170,10 @@
     {
      "week": "2026-W51",
      "status": "breach"
+    },
+    {
+     "week": "2026-W52",
+     "status": "ok"
     }
    ],
    "moved": [
@@ -197,10 +197,6 @@
    "floor": {},
    "weeks": [
     {
-     "week": "2026-W40",
-     "status": "unmeasured"
-    },
-    {
      "week": "2026-W41",
      "status": "unmeasured"
     },
@@ -242,6 +238,10 @@
     },
     {
      "week": "2026-W51",
+     "status": "met"
+    },
+    {
+     "week": "2026-W52",
      "status": "met"
     }
    ],
@@ -253,10 +253,6 @@
    },
    "weeks": [
     {
-     "week": "2026-W40",
-     "status": "breach"
-    },
-    {
      "week": "2026-W41",
      "status": "breach"
     },
@@ -299,6 +295,10 @@
     {
      "week": "2026-W51",
      "status": "breach"
+    },
+    {
+     "week": "2026-W52",
+     "status": "breach"
     }
    ],
    "moved": []
@@ -308,10 +308,6 @@
     "share": 0.945
    },
    "weeks": [
-    {
-     "week": "2026-W40",
-     "status": "ok"
-    },
     {
      "week": "2026-W41",
      "status": "ok"
@@ -355,6 +351,10 @@
     {
      "week": "2026-W51",
      "status": "breach"
+    },
+    {
+     "week": "2026-W52",
+     "status": "ok"
     }
    ],
    "moved": [
@@ -373,10 +373,6 @@
    },
    "weeks": [
     {
-     "week": "2026-W40",
-     "status": "insufficient"
-    },
-    {
      "week": "2026-W41",
      "status": "insufficient"
     },
@@ -419,6 +415,10 @@
     {
      "week": "2026-W51",
      "status": "insufficient"
+    },
+    {
+     "week": "2026-W52",
+     "status": "ok"
     }
    ],
    "moved": []
@@ -428,10 +428,6 @@
     "p90": 26
    },
    "weeks": [
-    {
-     "week": "2026-W40",
-     "status": "ok"
-    },
     {
      "week": "2026-W41",
      "status": "ok"
@@ -474,6 +470,10 @@
     },
     {
      "week": "2026-W51",
+     "status": "insufficient"
+    },
+    {
+     "week": "2026-W52",
      "status": "insufficient"
     }
    ],
@@ -493,10 +493,6 @@
    },
    "weeks": [
     {
-     "week": "2026-W40",
-     "status": "breach"
-    },
-    {
      "week": "2026-W41",
      "status": "ok"
     },
@@ -538,6 +534,10 @@
     },
     {
      "week": "2026-W51",
+     "status": "ok"
+    },
+    {
+     "week": "2026-W52",
      "status": "ok"
     }
    ],
@@ -557,10 +557,6 @@
    },
    "weeks": [
     {
-     "week": "2026-W40",
-     "status": "breach"
-    },
-    {
      "week": "2026-W41",
      "status": "breach"
     },
@@ -602,6 +598,10 @@
     },
     {
      "week": "2026-W51",
+     "status": "breach"
+    },
+    {
+     "week": "2026-W52",
      "status": "breach"
     }
    ],
@@ -613,10 +613,6 @@
    },
    "weeks": [
     {
-     "week": "2026-W40",
-     "status": "ok"
-    },
-    {
      "week": "2026-W41",
      "status": "ok"
     },
@@ -659,6 +655,10 @@
     {
      "week": "2026-W51",
      "status": "unmeasured"
+    },
+    {
+     "week": "2026-W52",
+     "status": "met"
     }
    ],
    "moved": [
@@ -678,10 +678,6 @@
    },
    "weeks": [
     {
-     "week": "2026-W40",
-     "status": "met"
-    },
-    {
      "week": "2026-W41",
      "status": "met"
     },
@@ -724,6 +720,10 @@
     {
      "week": "2026-W51",
      "status": "unmeasured"
+    },
+    {
+     "week": "2026-W52",
+     "status": "ok"
     }
    ],
    "moved": [
