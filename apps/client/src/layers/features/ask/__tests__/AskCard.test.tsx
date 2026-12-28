@@ -25,12 +25,15 @@ import type { ReactNode } from 'react';
 import type { ApprovalAnswerContext } from '@dorkos/shared/step-up';
 import { configKeys } from '@/layers/entities/config';
 import type { InteractionPendingEvent } from '@dorkos/shared/interaction-events';
+import type { AgentPathEntry } from '@dorkos/shared/mesh-schemas';
 import type { PendingInteractionDTO } from '@dorkos/shared/types';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
+import { setBlockBuddiesEnabled } from '@/layers/shared/lib';
 import { TransportProvider } from '@/layers/shared/model';
 import { clearAskReceipts, recordAskReceipt } from '@/layers/entities/attention';
 import { InteractionAsk } from '../ui/InteractionAsk';
 import { AskList } from '../ui/AskList';
+import { AskStack } from '../ui/AskStack';
 import { groupAsks } from '../lib/group-asks';
 
 const NOW = Date.parse('2026-08-18T10:00:00.000Z');
@@ -67,9 +70,10 @@ let transport: ReturnType<typeof createMockTransport>;
 /** Everything a card needs around it, and nothing else. */
 function wrap(
   children: ReactNode,
-  answerContext: ApprovalAnswerContext = { answerNeedsStepUp: false, onNetwork: false }
+  answerContext: ApprovalAnswerContext = { answerNeedsStepUp: false, onNetwork: false },
+  agents: AgentPathEntry[] = []
 ) {
-  transport = createMockTransport();
+  transport = createMockTransport({ listMeshAgentPaths: vi.fn().mockResolvedValue({ agents }) });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(configKeys.current(), {
     callerRoute: answerContext.answerNeedsStepUp ? 'tunnel' : 'local',
@@ -346,6 +350,35 @@ describe('what the card says', () => {
 
     expect(screen.getByText('2 min left')).toBeInTheDocument();
     expect(document.querySelector('[data-slot="ask-countdown"] [aria-hidden]')).not.toBeNull();
+  });
+});
+
+describe('whose face it wears', () => {
+  afterEach(() => act(() => setBlockBuddiesEnabled(false)));
+
+  it("wears the Block Buddy of the agent in the prompt's folder, alone or in a burst", async () => {
+    act(() => setBlockBuddiesEnabled(true));
+    const cwd = '/w/ana';
+    wrap(
+      <>
+        <InteractionAsk ask={ask('one', { cwd })} />
+        <AskStack
+          items={[{ id: 'two', line: 'notes.md' }]}
+          headline="Read 2 files"
+          cwd={cwd}
+          onAllowAll={vi.fn()}
+          onDenyAll={vi.fn()}
+        />
+        <InteractionAsk ask={ask('three', { cwd: '/w/nobody' })} />
+      </>,
+      undefined,
+      [{ id: 'a1', name: 'ana', projectPath: cwd, nickname: 'Calm Otter' }]
+    );
+    const buddies = () => document.querySelectorAll('[data-slot="avatar-view"]');
+    await waitFor(() => expect(buddies()).toHaveLength(2));
+    expect(
+      document.querySelector('[data-interaction-id="three"] [data-slot="avatar-view"]')
+    ).toBeNull();
   });
 });
 

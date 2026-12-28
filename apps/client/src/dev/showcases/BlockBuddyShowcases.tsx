@@ -8,8 +8,8 @@
  *
  * @module dev/showcases/BlockBuddyShowcases
  */
-import { useEffect } from 'react';
-import { IdentityAvatar, SIDEBAR_FACE, type IdentityStatus } from '@/layers/shared/ui';
+import { useEffect, useState } from 'react';
+import { Button, IdentityAvatar, SIDEBAR_FACE, type IdentityStatus } from '@/layers/shared/ui';
 import { setBlockBuddiesEnabled, type AgentVisual } from '@/layers/shared/lib';
 import { RoomAvatar } from '@/layers/entities/room';
 import { PlaygroundSection } from '../PlaygroundSection';
@@ -60,6 +60,41 @@ function Buddy({ nickname, status = 'idle' }: { nickname: string; status?: Ident
   );
 }
 
+/** Every size in one state, to see a change, the nudge, the working loop and the blink. */
+function BuddyMotion() {
+  const [status, setStatus] = useState<IdentityStatus>('idle');
+  return (
+    <div data-testid="buddy-motion" className="flex flex-col gap-4">
+      <div className="flex gap-2">
+        {STATES.map((state) => (
+          <Button
+            key={state}
+            size="sm"
+            variant={state === status ? 'secondary' : 'ghost'}
+            onClick={() => setStatus(state)}
+          >
+            {state}
+          </Button>
+        ))}
+      </div>
+      {NICKNAMES.slice(0, 4).map((nickname) => (
+        <div key={nickname} className="flex items-center gap-4">
+          {(['xs', 'sm', 'md', 'lg', 'hero'] as const).map((size) => (
+            <IdentityAvatar
+              key={size}
+              kind="agent"
+              size={size}
+              color="#888888"
+              nickname={nickname}
+              status={status}
+            />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** The spread of faces at list size, and each state on each surface. */
 export function BlockBuddyShowcases() {
   // The dev playground sits outside the app shell, so nothing syncs the flag here.
@@ -107,6 +142,10 @@ export function BlockBuddyShowcases() {
             );
           })}
         </div>
+      </ShowcaseDemo>
+      <ShowcaseLabel>Motion: pick a state (18, 28, 36, 48, 96)</ShowcaseLabel>
+      <ShowcaseDemo>
+        <BuddyMotion />
       </ShowcaseDemo>
       <ShowcaseLabel>Tile edge: the colour rim stops above 48px (28, 48, 72)</ShowcaseLabel>
       <ShowcaseDemo>

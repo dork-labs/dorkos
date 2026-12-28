@@ -58,12 +58,14 @@ export function AppearancePage({ member }: ProfilePageContentProps) {
   const auto = seedAgentFace(agent.id);
   const color = preview ?? agent.color ?? auto.color;
   const emoji = agent.icon ?? auto.icon;
+  const drawsBuddy = buddies.draws(agent.nickname);
+  const traits = agent.nickname ? buddies.describe(agent.nickname) : null;
 
   return (
     <div className="flex flex-col gap-5" data-slot="profile-appearance">
       <div className="flex justify-center pt-1">
         <IdentityAvatar
-          size="lg"
+          size={drawsBuddy ? 'hero' : 'lg'}
           kind={face.kind}
           color={color}
           emoji={emoji}
@@ -73,10 +75,14 @@ export function AppearancePage({ member }: ProfilePageContentProps) {
         />
       </div>
       {/* The pickers below still save, but a buddy ignores both, so say so. */}
-      {buddies.draws(agent.nickname) && (
-        <p className="text-muted-foreground -mt-3 text-center text-xs text-balance">
-          Block Buddies draws this face. Your color and icon return when you turn it off.
-        </p>
+      {agent.nickname && drawsBuddy && (
+        <div className="text-muted-foreground -mt-3 space-y-1 text-center text-xs text-balance">
+          <p data-slot="buddy-traits">
+            <span className="text-foreground font-medium">{agent.nickname}</span>
+            {traits && <span className="block">{traits}</span>}
+          </p>
+          <p>Block Buddies draws this face. Your color and icon return when you turn it off.</p>
+        </div>
       )}
 
       <AvatarPickerPanel agent={agent} onUpdate={update} onPreviewColor={setPreview} />

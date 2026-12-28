@@ -16,6 +16,7 @@ import {
   ResponsiveSheetTitle,
 } from '@/layers/shared/ui';
 import { takeProfileOpener } from '@/layers/shared/model';
+import { useBlockBuddies } from '@/layers/shared/lib';
 import { teamMemberFace } from '@/layers/entities/team';
 import { hasUnsavedProfileEdits } from '../model/profile-leave-guard';
 import { DiscardChangesDialog } from './DiscardChangesDialog';
@@ -34,6 +35,7 @@ interface ProfileSheetProps extends Omit<ProfileViewProps, 'home'> {
  */
 export function ProfileSheet({ open, onOpenChange, ...view }: ProfileSheetProps) {
   const face = teamMemberFace(view.member);
+  const color = useBlockBuddies().color(face, face.color);
   const [confirming, setConfirming] = useState(false);
 
   // Escape, the overlay and the X are all this one call, and all three used to
@@ -51,7 +53,7 @@ export function ProfileSheet({ open, onOpenChange, ...view }: ProfileSheetProps)
     <ResponsiveSheet open={open} onOpenChange={change}>
       <ResponsiveSheetContent
         data-slot="profile-sheet"
-        style={{ '--identity-color': face.color } as CSSProperties}
+        style={{ '--identity-color': color } as CSSProperties}
         className="flex flex-col gap-0 overflow-hidden p-0 outline-none"
         // Hand focus back to whatever opened this sheet, rather than Radix's
         // own default (DOR-1274). Radix restores to whatever had focus at MOUNT

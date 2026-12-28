@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
-import { act, render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { AgentListItem } from '../ui/AgentListItem';
+import { setBlockBuddiesEnabled } from '@/layers/shared/lib';
 import { SidebarProvider, TooltipProvider } from '@/layers/shared/ui';
 
 // ---------------------------------------------------------------------------
@@ -15,7 +16,11 @@ vi.mock('@/layers/shared/model', async (importOriginal) => {
 });
 
 vi.mock('@/layers/entities/agent', () => ({
-  AgentAvatar: ({ emoji }: { emoji: string }) => <span data-testid="agent-face">{emoji}</span>,
+  AgentAvatar: ({ emoji, status }: { emoji: string; status: string }) => (
+    <span data-testid="agent-face" data-status={status}>
+      {emoji}
+    </span>
+  ),
 }));
 
 interface MockAgentStatus {
@@ -252,6 +257,43 @@ describe('AgentListItem', () => {
     renderItem({ liveCount: 3 });
     expect(screen.getByRole('button', { name: /chat switcher/i })).toBeInTheDocument();
     expect(screen.getByTestId('activity-badge')).toHaveTextContent('Awaiting your approval');
+  });
+
+  it('poses a buddy as the row is marked, and leaves an emoji face alone', async () => {
+    mockAgentStatus.mockReturnValue({
+      kind: 'pendingApproval',
+      color: 'rgb(245,158,11)',
+      pulse: false,
+      label: 'Awaiting your approval',
+    });
+    renderItem({ visual: { color: '#aaaaaa', emoji: '🤖', nickname: 'Example Name' } });
+    expect(screen.getByTestId('agent-face')).toHaveAttribute('data-status', 'idle');
+    try {
+      act(() => setBlockBuddiesEnabled(true));
+      await waitFor(() =>
+        expect(screen.getByTestId('agent-face')).toHaveAttribute('data-status', 'needs-you')
+      );
+    } finally {
+      act(() => setBlockBuddiesEnabled(false));
+    }
+  });
+
+  it('says the error a buddy poses when the chip takes the place of its mark', async () => {
+    mockAgentStatus.mockReturnValue({
+      kind: 'error',
+      color: 'red',
+      pulse: false,
+      label: 'Error: check chat',
+    });
+    const visual = { color: '#aaaaaa', emoji: '🤖', nickname: 'Example Name' };
+    renderItem({ liveCount: 3, visual });
+    expect(row()).not.toHaveTextContent('Error: check chat');
+    try {
+      act(() => setBlockBuddiesEnabled(true));
+      await waitFor(() => expect(row()).toHaveTextContent('Error: check chat'));
+    } finally {
+      act(() => setBlockBuddiesEnabled(false));
+    }
   });
 
   it('opens the switcher from the chip, and only from the chip', () => {

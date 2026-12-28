@@ -47,6 +47,7 @@ import {
   SessionLaunchWarningShape,
 } from './session-launch-schemas.js';
 export {
+  LAUNCH_WARNING_WORDS,
   SessionDorkosToolsSchema,
   SessionLaunchWarningSchema,
   type SessionDorkosTools,
@@ -1342,6 +1343,23 @@ export const QueuedMessageSchema = z
     restored: z.boolean().optional(),
     /** The restored row has exact command input available on the chat history route. */
     packageCommandRestored: z.literal(true).optional(),
+    /**
+     * A restored draft of a chat on another computer: why its words came back
+     * (the home lost touch with that computer, or it restarted) and the name
+     * the home gave it (spec `space-computer-contract` §5.2, W17).
+     */
+    restoredFrom: z
+      .object({
+        why: z.enum(['lost_contact', 'computer_restarted']),
+        /** Absent when the home keeps no record of that computer. */
+        computerName: z.string().optional(),
+      })
+      .optional(),
+    /**
+     * True once that computer said, too late, that the agent did answer these
+     * words. The draft stays, and is never sent by itself.
+     */
+    answeredLate: z.literal(true).optional(),
   })
   .openapi('QueuedMessage');
 
