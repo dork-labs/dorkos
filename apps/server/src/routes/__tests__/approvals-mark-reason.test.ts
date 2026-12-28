@@ -21,6 +21,11 @@ import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { operatorAudience } from '../../services/notifications/notification-entitlement.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { pendingApprovalsDomain } from '../../services/core/approvals/doors/approval-pending-capability.js';
+import { projectsOfFolders } from '../../services/projects/project-registry.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { approvalGroups } from './approval-groups.js';
 
 const NAMED: ApprovalMarkReason = {
@@ -44,6 +49,16 @@ const OFFERS: ApprovalMarkOffer[] = [
 ];
 
 const target = swappableServer();
+/** The list by its id, beside its own path. */
+const byId = () => ({
+  path: '/api/capabilities',
+  routes: createCapabilitiesInvokeRoutes(
+    composeRegistry([pendingApprovalsDomain], {
+      logger: noopLogger,
+      pendingApprovalDeps: { approvals, resolveProjects: projectsOfFolders },
+    })
+  ),
+});
 let approvals: ApprovalService;
 let approvalId: string;
 let app: ReturnType<typeof target.mount>;
@@ -65,7 +80,7 @@ beforeEach(() => {
     markReason: { ...NAMED, hold: { switchAgentId: 'agent-wren' } },
   }).approvalId;
   app = target.mount(
-    honoGroupListener(approvalGroups(approvals, { isLoginEnabled: () => false }), {
+    honoGroupListener([...approvalGroups(approvals, { isLoginEnabled: () => false }), byId()], {
       before: async (c, next) => {
         if (c.req.header('x-test-via') === 'lan') {
           markIngress(c.env.incoming, 'lan');
@@ -148,14 +163,24 @@ describe.each(['rooms.post', 'rooms.post_message', 'rooms.reply_in_thread'])(
         detail: WORDS,
       }).approvalId;
     });
+    /** The card as the list gives it, on its path and by its id. */
     const read = async (agent: boolean) => {
-      const get = request(app).get('/api/approvals/pending');
-      const res = await (agent ? get.set(AGENT_IDENTITY_HEADER, 'any-token') : get);
-      return res.body.approvals.find((card: { approvalId: string }) => card.approvalId === id);
+      const reads = [
+        request(app).get('/api/approvals/pending'),
+        request(app).post('/api/capabilities/approvals.list_pending/invoke').send({}),
+      ];
+      const answers = await Promise.all(
+        reads.map((each) => (agent ? each.set(AGENT_IDENTITY_HEADER, 'any-token') : each))
+      );
+      return answers.map(({ body }) =>
+        (body.approvals ?? body.result.approvals).find(
+          (card: { approvalId: string }) => card.approvalId === id
+        )
+      );
     };
 
     it('reach the person, on their read and the live event', async () => {
-      expect(await read(false)).toMatchObject({ detail: WORDS });
+      for (const card of await read(false)) expect(card).toMatchObject({ detail: WORDS });
       expect(broadcast.mock.calls[0]!.slice(1)).toEqual([
         expect.objectContaining({ approvalId: id, detail: WORDS }),
         operatorAudience,
@@ -163,7 +188,7 @@ describe.each(['rooms.post', 'rooms.post_message', 'rooms.reply_in_thread'])(
     });
 
     it('never reach an agent or a chat’s stream, which are told they were left out', async () => {
-      for (const card of [await read(true), approvals.getPending(id)]) {
+      for (const card of [...(await read(true)), approvals.getPending(id)]) {
         expect(card).toMatchObject({ approvalId: id, detailWithheld: true });
         expect(JSON.stringify(card)).not.toContain('offer letter');
       }
