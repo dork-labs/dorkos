@@ -220,6 +220,25 @@ describe.each(DOORS)('an agent’s marked turn, on %s', (_name, door) => {
     const [card] = approvals.listPending();
     expect(card!.subject).toMatchObject({ kind: 'room', label: '#launch', id: guestRoom });
     expect(card!.summary).toContain('room: "#launch", text: "The plan is ready."');
+    expect(card!.detail).toBe('The plan is ready.');
+  });
+
+  it.each([
+    ['a post', (text: string) => post(guestRoom, { text })],
+    ['a reply', (text: string) => reply(guestRoom, { text })],
+  ])('the card for %s hides no words', async (_what, write) => {
+    await startTurn(true);
+    const long = `${'word '.repeat(2_000)}the last words`;
+    await door('agent seat', write(long));
+    expect(approvals.listPending()[0]!.detail).toBe(long);
+  });
+
+  it('the card for a message too long to show whole says so first', async () => {
+    await startTurn(true);
+    await door('agent seat', post(guestRoom, { text: 'word '.repeat(4_000) }));
+    expect(approvals.listPending()[0]!.detail).toMatch(
+      /^This message is too long to show whole\. These are its first 15,000 of 20,000 characters\.\n\nword word/
+    );
   });
 
   it.each([
