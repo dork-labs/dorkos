@@ -17,16 +17,16 @@
  * same literal set, and a turn that the pump forgives and the sender calls a
  * crash is a bug an operator meets at random. One module, one answer.
  *
- * @module services/runtimes/shared/empty-stream-guard
+ * @module shared/empty-stream-guard
  */
-import { isInterruptedTerminalReason } from '@dorkos/shared/schemas';
-import { isBlockingInteractionEventType } from '@dorkos/shared/session-stream';
+import { isInterruptedTerminalReason } from './schemas.js';
+import { isBlockingInteractionEventType } from './session-stream.js';
 import type {
   CompactBoundaryEvent,
   ErrorCategory,
   OperationProgressEvent,
   StreamEvent,
-} from '@dorkos/shared/types';
+} from './types.js';
 
 /**
  * Event types that are, on their own, proof the turn said or did something —

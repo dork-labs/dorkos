@@ -53,7 +53,15 @@ export function personReadsPastArea(
  * What the owner is never asked about when they do it themself. Each one's web
  * door is the owner's own button, and a card would ask them about their own click.
  */
-const OWNER_NEVER_ASKED: ReadonlySet<string> = new Set(['page.take_down']);
+const OWNER_NEVER_ASKED: ReadonlySet<string> = new Set([
+  'page.update',
+  'page.take_down',
+  'page.share_password',
+  'page.new_password',
+  'page.share_link',
+  'page.list_add',
+  'page.unshare',
+]);
 
 /**
  * Whether an Ask is skipped because the owner is the one acting: an action in

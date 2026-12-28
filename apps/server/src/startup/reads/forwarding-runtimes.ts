@@ -15,7 +15,7 @@ import {
   readLinkedComputersChecked,
 } from '../../services/core/hub-relay/index.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
-import { isDorkosTool } from '../../services/record/audit/record-tool-use.js';
+import { isDorkosTool } from '../../services/runtimes/shared/tools/record-tool-use.js';
 import { SessionLockManager } from '../../services/session/session-lock.js';
 
 /** Every runtime DorkOS runs a turn on, each with its own spelling of DorkOS's tools. */

@@ -263,7 +263,6 @@ test.describe('DorkOS credits first where nothing works yet @smoke', () => {
   test('on a phone-width screen the offer and every other way fit without sideways scroll', async ({
     page,
     basePage,
-    settingsPage,
   }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 320, height: 700 });
@@ -273,12 +272,7 @@ test.describe('DorkOS credits first where nothing works yet @smoke', () => {
 
     await page.goto('/?settings=runtimes');
     await basePage.waitForAppReady();
-    // On a phone, Settings opens on its list of sections. The dialog loads the
-    // first time it is wanted (DOR-2901), so wait for it before asking what it
-    // shows: an instant check would see no list yet and skip the tap.
-    await expect(settingsPage.dialog).toBeVisible({ timeout: 30_000 });
-    const runtimes = settingsPage.dialog.getByRole('button', { name: /^Runtimes/ });
-    if (await runtimes.isVisible()) await runtimes.click();
+    // The link names the page, so a phone opens on it, not on the list.
     // A runtime that is not connected opens with its connect step showing.
     const step = page.getByTestId('default-first-claude-code');
     await expect(step).toBeVisible({ timeout: 30_000 });

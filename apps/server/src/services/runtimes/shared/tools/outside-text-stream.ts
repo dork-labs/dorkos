@@ -24,14 +24,14 @@
  * The watcher also holds the turn's MCP endpoint capture open for as long as the stream runs
  * (`mcp-endpoint-capture.ts`), and names an MCP read's endpoint from it.
  *
- * @module services/record/audit/outside-text-stream
+ * @module services/runtimes/shared/tools/outside-text-stream
  */
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
-import { homeOf, resolveAgentHome, turnAgentOf } from '../../core/agent-identity/agent-home.js';
-import { markRunningTurnOutsider } from '../../core/turn-power/turn-levels.js';
-import type { CallPlace } from '../../runtimes/shared/tools/outside-file-places.js';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
+import { homeOf, runtimeFacts, turnAgentOf } from '../../agent-facts.js';
+import type { CallPlace } from './outside-file-places.js';
 import {
   clearedInstructionSources,
   clearedReadSources,
@@ -39,7 +39,7 @@ import {
   outsideTextSourceOf,
   toolReadsOutsideText,
   withMcpEndpoint,
-} from '../../runtimes/shared/tools/outside-text-tools.js';
+} from './outside-text-tools.js';
 
 /** The most of a call's streamed input kept; past it the input no longer parses, and a command marks. */
 const MAX_STREAMED_INPUT = 200_000;
@@ -63,7 +63,7 @@ const turnMarkers = new Map<string, (source: ReadMarkSource) => void>();
 export function markChatTurnOutsideText(sessionId: string, source: ReadMarkSource): void {
   const mark = turnMarkers.get(sessionId);
   if (mark) mark(source);
-  else markRunningTurnOutsider(sessionId, undefined, source);
+  else spaceTurns().markOutsideText(sessionId, undefined, source);
 }
 
 /** A turn's watcher: hand it each event, and end it when the turn's stream ends. */
@@ -117,7 +117,7 @@ export function outsideTextMarker(
   const placeOf = (): CallPlace => {
     if (place) return place;
     try {
-      agentHome = homeOf(resolveAgentHome(opts?.cwd, turnAgentOf(opts)));
+      agentHome = homeOf(runtimeFacts().home(opts?.cwd, turnAgentOf(opts)));
     } catch {
       // The mark still lands: on the chat, and on the agent the turn names, if any.
       unplaced = true;
@@ -132,8 +132,8 @@ export function outsideTextMarker(
   const mark = (source: ReadMarkSource): void => {
     placeOf();
     if (unplaced)
-      markRunningTurnOutsider(sessionId, unresolvedAgentPath, source, { mayTrust: false });
-    else markRunningTurnOutsider(sessionId, agentHome, source);
+      spaceTurns().markOutsideText(sessionId, unresolvedAgentPath, source, { mayTrust: false });
+    else spaceTurns().markOutsideText(sessionId, agentHome, source);
   };
   turnMarkers.delete(sessionId);
   turnMarkers.set(sessionId, mark);

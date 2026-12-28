@@ -135,7 +135,7 @@ const ALLOWED = new Map<string, string>([
       'nothing of its own.',
   ],
   [
-    'apps/server/src/services/record/audit/record-tool-use.ts',
+    'apps/server/src/services/runtimes/shared/tools/record-tool-use.ts',
     'The audit wrap (spec `audit-trail` PR3), a decorator on the same terms as the ' +
       'keep-awake one: registered at the same seam (`RuntimeRegistry.register`), it ' +
       'wraps the generator a caller already asked for, only reads the tool events ' +

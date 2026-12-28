@@ -25,8 +25,8 @@ import {
 import {
   recordRuntimeToolCall,
   resetRecordedToolCalls,
-  toolActorOf,
-} from '../../../services/record/audit/record-tool-use.js';
+} from '../../../services/runtimes/shared/tools/record-tool-use.js';
+import { toolActorOf } from '../../../services/record/audit/tool-call-row.js';
 import { chatAgentOf, wireRecordPorts, writeRuntimeToolCall } from '../record-ports.js';
 
 const CREATED = '2026-12-12T00:00:00.000Z';

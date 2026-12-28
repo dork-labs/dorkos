@@ -160,14 +160,15 @@ export interface ApprovalCardProps {
 export function ApprovalCard(props: ApprovalCardProps) {
   // Keyed: a card settles once, for one approval.
   const key = props.approval.approvalId;
-  return props.inChat && props.approval.markReason?.kind === 'reads' ? (
+  const { markReason, detailWithheld } = props.approval;
+  return props.inChat && (markReason?.kind === 'reads' || detailWithheld) ? (
     <NamedInChatCard key={key} {...props} />
   ) : (
     <SettlingCard key={key} {...props} namesReady />
   );
 }
 
-/** A chat's card whose reads have names to find in the person's own list. */
+/** A chat's card with names, or a message's words, to find in the person's own list. */
 function NamedInChatCard(props: ApprovalCardProps) {
   const { approval, ready } = useChatCardNames(props.approval);
   return <SettlingCard {...props} approval={approval} namesReady={ready} />;
@@ -489,6 +490,11 @@ function CapabilityApprovalCard({
                       )}
                     </pre>
                   )
+                )}
+                {approval.detailWithheld && (
+                  <p className="text-muted-foreground mt-1.5 text-xs">
+                    The whole message isn’t here. Read it under Needs you first.
+                  </p>
                 )}
                 {/* Outside the box, which holds only what changes: a name an agent
               can set, quoted and cut short by the server (DOR-4355 M4). */}

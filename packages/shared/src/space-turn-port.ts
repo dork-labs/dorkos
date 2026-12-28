@@ -25,6 +25,7 @@ import type {
   TurnPermissionLevel,
 } from './agent-runtime.js';
 import type { AgentExecutionDefaults } from './agent-execution-defaults.js';
+import type { AuditActor, AuditOperation, AuditTarget } from './audit-schemas.js';
 import type { ReadMarkSource } from './computer-records.js';
 import { ceilingBounds } from './permission-semantics.js';
 
@@ -43,6 +44,89 @@ export interface FullChatAction {
   agentPath?: string;
   /** The chat it ran in. */
   sessionId: string;
+}
+
+/** Where a turn stood and whom it acted for: what names who ran its tools. */
+export type ToolCallPlace = Pick<MessageOpts, 'cwd' | 'forAgent' | 'roomTurn'>;
+
+/** One tool call a runtime made, as the computer that ran it knows it. */
+export interface RuntimeToolCall {
+  /** The runtime's type. */
+  runtime: string;
+  /** The session it ran in. */
+  sessionId: string;
+  /** The runtime's id for the call; a started helper's own id. */
+  toolCallId: string;
+  /** The tool's name. */
+  name: string;
+  /** The tool's input as the runtime reported it. */
+  input: string;
+  /** Who ran it, as {@link ToolCallReporter.actorOf} answered. */
+  actor: AuditActor;
+  /** The helper agent that ran it, when not the session's own agent. */
+  helperId?: string;
+  /** What it acted on, when {@link ToolCallReporter.targetOf} already read it off the input. */
+  target?: AuditTarget | null;
+  /** The computer that reported it, when another computer did: its row's source says so. */
+  reportedBy?: { via: 'computer'; hostId: string };
+  /** Why the row reads as it does, in the space's words: a call with no live run (R1). */
+  reason?: string;
+}
+
+/** A tool call at the moment it is recorded. */
+export interface ToolCallReport extends RuntimeToolCall {
+  /** Still running when the reply ended, or a helper the runtime started; absent, it finished. */
+  phase?: 'still_running' | 'helper_started';
+  /** How it came out; `ok` for one that has not finished. */
+  outcome: 'ok' | 'failed' | 'refused';
+  /** What went wrong, when it failed or was refused. */
+  error?: string;
+  /** What a started helper was asked to do, in the runtime's words. */
+  description?: string;
+}
+
+/** What DorkOS did to a runtime's whole turn, such as a held turn's folders (DOR-5023). */
+export interface RuntimeTurnEvent {
+  /** The runtime's type. */
+  runtime: string;
+  /** The session. */
+  sessionId: string;
+  /** Who the turn was for. */
+  actor: AuditActor;
+  /** A short, stable id for what was done. */
+  action: string;
+  /** What kind of act it was. */
+  operation: AuditOperation;
+  /** Whether DorkOS went ahead or refused. */
+  outcome: 'ok' | 'refused';
+  /** What a person reads. */
+  summary: string;
+  /** Why, in one fixed line. */
+  reason: string;
+}
+
+/**
+ * The audit log, as a computer reports a runtime's tool calls to it. The space
+ * side names who acted, reads the target off the input, sweeps secrets and
+ * writes the row; the computer says only what ran.
+ */
+export interface ToolCallReporter {
+  /** Who a turn's tool calls are by, or `undefined` when nothing can be recorded. */
+  actorOf(runtime: string, place: ToolCallPlace | undefined): AuditActor | undefined;
+  /**
+   * What a call acted on, swept and short enough to remember in place of its
+   * input; `null` for nothing recognisable, `undefined` when only the home reads it.
+   */
+  targetOf(name: string, input: string): AuditTarget | null | undefined;
+  /** Record one tool call. Whether it was written, or handed to its home. */
+  record(report: ToolCallReport): boolean;
+  /** Record what DorkOS did to a whole turn. Whether it was written, or handed to its home. */
+  recordTurnEvent(event: RuntimeTurnEvent): boolean;
+  /**
+   * Record that an approved connector read may run. `true` only once the row is
+   * WRITTEN: one that was sent and not yet confirmed answers `false`, and the read is refused.
+   */
+  recordApprovedRead(event: RuntimeTurnEvent): boolean;
 }
 
 /** What the space side does with, and knows about, the turns a computer runs. */
@@ -116,6 +200,8 @@ export interface SpaceTurns {
     source: ReadMarkSource,
     options?: { mayTrust?: boolean }
   ) => void;
+  /** Where a runtime's tool calls, and what DorkOS did to its turns, are recorded. */
+  toolCalls: ToolCallReporter;
 }
 
 /** Thrown in place of a turn the seam cannot bound. */
@@ -179,6 +265,13 @@ const UNWIRED: SpaceTurns = Object.freeze({
   executionDefaults: async () => refuse(),
   inheritsLevel: async () => false,
   markOutsideText: refuse,
+  toolCalls: Object.freeze({
+    actorOf: () => undefined,
+    targetOf: () => undefined,
+    record: () => false,
+    recordTurnEvent: () => false,
+    recordApprovedRead: () => false,
+  }),
 });
 
 let filled: SpaceTurns | null = null;

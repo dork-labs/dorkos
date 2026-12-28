@@ -27,6 +27,8 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { closeResponseWithSignIn } from '../http/raw-node-stream.js';
 import { readJsonBody } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
+import type { CallerPass } from '../services/core/capabilities/context/caller.js';
+import { callerOfMcpRequest } from './capability-caller.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { honoMcpAuth } from '../middleware/mcp-auth.js';
 import { requireMcpEnabled } from '../middleware/mcp-enabled.js';
@@ -36,6 +38,7 @@ import type { AgentIdentity } from '../services/core/agent-identity/agent-identi
 import { logger } from '../lib/logger.js';
 import { keyWritesOf, type KeyWrites } from '../lib/program-reach/key-writes.js';
 import { outsideSeatScopeOf, type SeatScope } from '../lib/program-reach/program-reach.js';
+import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { recordRemoteMcpSession } from '../services/core/auth/remote-mcp-audit.js';
 import { sessionAccountFacts } from '../services/core/member-checks/member-directory.js';
 
@@ -75,6 +78,12 @@ export interface McpCaller {
   seatScope?: SeatScope;
   /** What the program's key behind the call may change, by its level. Absent for anyone else. */
   keyWrites?: KeyWrites;
+  /**
+   * Who is calling, minted from the gate's decision (`callerOfMcpRequest`):
+   * every capability tool hands it to the registry as `context.caller`
+   * (spec `send-to-an-agent` §6.2, D11).
+   */
+  callerPass?: CallerPass;
 }
 
 /** Builds a fresh MCP server per request, specialized to whoever is calling. */
@@ -160,12 +169,20 @@ export function createMcpEndpoint(serverFactory: McpServerFactory): Hono<ApiEnv>
       // A live agent has its own read rules; otherwise a key with `own` reach and a peer are seat-bound.
       const seatScope = outsideSeatScopeOf({ identity, user, peer: c.get('mcpPeer') });
       const keyWrites = keyWritesOf({ identity, user });
+      const callerPass = callerOfMcpRequest({
+        ...(identity ? { agentIdentity: identity } : {}),
+        agentIdentityPresented,
+        ...(user ? { user } : {}),
+        ...(c.get('mcpPeer') ? { peer: c.get('mcpPeer') } : {}),
+        networkTurnHeld: networkTurnHeld(honoRequestFacts(c)),
+      });
       const server = await serverFactory({
         ...(identity ? { identity } : {}),
         ...(agentIdentityPresented ? { agentIdentityPresented } : {}),
         ...sessionAccountFacts(user),
         ...(seatScope ? { seatScope } : {}),
         ...(keyWrites ? { keyWrites } : {}),
+        ...(callerPass ? { callerPass } : {}),
       });
       const transport = new WebStandardStreamableHTTPServerTransport({
         sessionIdGenerator: undefined, // stateless
