@@ -280,7 +280,12 @@ function CapabilityApprovalCard({
   const floor = approval.area !== null && isFloorArea(approval.area);
   // From the network an answer is Allow once or Deny (DOR-2969): Always allow is
   // neither offered nor suggested, and one line says where it lives.
-  const offersAlways = approval.alwaysOffered && !onNetwork && !approval.cannotAllow && !spend;
+  const offersAlways =
+    approval.alwaysOffered &&
+    !onNetwork &&
+    !approval.cannotAllow &&
+    !approval.detailWithheld &&
+    !spend;
   const suggest =
     offersAlways && approval.suggestAlways === true && !suggestionDismissed && !decision;
 
@@ -493,7 +498,7 @@ function CapabilityApprovalCard({
                 )}
                 {approval.detailWithheld && (
                   <p className="text-muted-foreground mt-1.5 text-xs">
-                    The whole message isn’t here. Read it under Needs you first.
+                    The message isn’t here. To allow it, open this under Needs you.
                   </p>
                 )}
                 {/* Outside the box, which holds only what changes: a name an agent
@@ -573,7 +578,7 @@ function CapabilityApprovalCard({
                 <ApprovalAnswers settled={settled} className="w-full md:w-auto">
                   <AskCard.Actions className="w-full flex-col items-stretch gap-2 md:w-auto md:flex-row md:items-center">
                     {/* A device on the network may only deny: the detail above stays, so the person sees what they refuse. */}
-                    {!approval.cannotAllow && !onNetwork && (
+                    {!approval.cannotAllow && !approval.detailWithheld && !onNetwork && (
                       <Button
                         size="sm"
                         data-slot="approval-allow"
