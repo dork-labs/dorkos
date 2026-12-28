@@ -377,6 +377,8 @@ export interface AgentFactsPort extends PackageFactsPort {
   insideRoomsDir(dir: string): boolean;
   /** The git kill switch: whether DorkOS may run `git` in a folder at all. */
   mayRunGit(dir: string): boolean;
+  /** Whether an API key, by its record id, is at Full autonomy now. */
+  keyHasFullAutonomy(keyId: string): boolean;
   /**
    * Why `forAgent` may not work in `cwd`, or `null` when it may (the desk guard).
    *
@@ -456,7 +458,7 @@ const unwired = (): never => {
  * The port before a space side wires it. It fails closed: no agent, no folder
  * is anybody's home (a turn for a named agent is refused), every folder counts
  * as inside the rooms' files (so no launch stands there), git runs nowhere, no
- * desk is an agent's, no token, every switch off, and each renderer and
+ * key is at Full autonomy, no desk is an agent's, no token, every switch off, and each renderer and
  * package read throws {@link AGENT_FACTS_UNWIRED}.
  */
 export const UNWIRED_AGENT_FACTS: AgentFactsPort = Object.freeze({
@@ -468,6 +470,7 @@ export const UNWIRED_AGENT_FACTS: AgentFactsPort = Object.freeze({
     forAgent === undefined ? { kind: 'none' } : { kind: 'refused', reason: 'unregistered-owner' },
   insideRoomsDir: () => true,
   mayRunGit: () => false,
+  keyHasFullAutonomy: () => false,
   deskRefusal: (forAgent: string, cwd: string): DeskRefusal => ({
     message: AGENT_FACTS_UNWIRED,
     cwd: path.resolve(cwd),

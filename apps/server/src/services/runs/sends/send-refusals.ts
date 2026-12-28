@@ -25,6 +25,7 @@ export const SEND_SENTENCES = {
   tooManyRuns: 'Wait for one of your runs to finish.',
   tooManyReads: 'Too many reads. Wait a moment, then try again.',
   paused: 'This agent is paused. Resume it, then send again.',
+  folderNeedsFull: 'A key needs Full autonomy to message an agent in that folder.',
   tooLarge: 'Those words are too long for this agent. Send fewer.',
   keyReused: 'That idempotency key was sent with a different request. Use a new key.',
   keyInFlight: 'The first request with that idempotency key is still being accepted.',
@@ -60,6 +61,7 @@ export const SEND_TOOL_REFUSALS: Readonly<Record<string, SendToolRefusal>> = {
     retries: true,
   },
   SEND_AGENT_PAUSED: { code: 'agent_paused', detail: SEND_SENTENCES.paused },
+  SEND_FOLDER_NEEDS_FULL: { code: 'protected_folder', detail: SEND_SENTENCES.folderNeedsFull },
   SEND_TOO_LARGE: { code: 'request_too_large', detail: SEND_SENTENCES.tooLarge },
   SEND_KEY_REUSED: { code: 'idempotency_key_reused', detail: SEND_SENTENCES.keyReused },
   SEND_KEY_IN_FLIGHT: {

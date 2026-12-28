@@ -54,6 +54,7 @@ import type { DirectSendDeps } from '../../services/runs/sends/send-deps.js';
 import { AGENT_SEND_SOURCE } from '../../services/runs/sends/send-keys.js';
 import { SendLimits } from '../../services/runs/sends/send-limits.js';
 import { setRunStreamDeps } from '../../services/runs/sends/run-doors.js';
+import { touchesRunLaterPlace } from '../../services/session/launch/launch-caller.js';
 import { runtimeMessageIdFor } from '../../services/session/message-dispatcher/pause-hold.js';
 import { AgentSendStore, agentSendWords } from '../../services/runs/sends/send-store.js';
 import { titleSentChats } from '../../services/runs/sends/send-titles.js';
@@ -152,6 +153,7 @@ export function directSendDepsFor(
       agentExists: (agentId) => mesh()?.get(agentId) !== undefined,
       admits: (agentId, sender) => sendPolicyAdmits(readSendPolicy(db, agentId).policy, sender),
       pausedAgent: (agentId) => agentPause()?.pausedAgent(agentId)?.name,
+      runsFilesLater: touchesRunLaterPlace,
       programName: (keyId) => programNamesOf(db, [keyId]).get(keyId) ?? 'Program',
       agentName: (agentId) => mesh()?.get(agentId)?.name ?? 'an agent',
       callingChat: async ({ identity, sessionId, serverPrincipal }) => {

@@ -21,6 +21,7 @@ import path from 'node:path';
 import { and, authors, eq, isNull, type Db } from '@dorkos/db';
 import { canonicalDir, type AgentFactsPort } from '@dorkos/shared/agent-facts';
 import { logger } from '../lib/logger.js';
+import { isFullAutonomy, programTurnOf } from '../lib/program-reach/program-reach.js';
 import { resolveAgentsDirectory } from '../lib/agents-home.js';
 import { configManager } from '../services/core/config-manager.js';
 import { setAgentHomeRegistry } from '../services/core/agent-identity/agent-home.js';
@@ -62,6 +63,7 @@ import { fillAgentFacts } from './compose/computer.js';
 export const agentFacts: AgentFactsPort = {
   ...agentIdentityFacts,
   ...packageFacts,
+  keyHasFullAutonomy: (keyId) => isFullAutonomy(programTurnOf(keyId).bound),
   promptFacts: () => ({
     tasksEnabled: isTasksEnabled(),
     relayEnabled: isRelayEnabled(),
