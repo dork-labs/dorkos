@@ -172,7 +172,9 @@ The key value is shown **exactly once** at creation. Copy it immediately: DorkOS
 <Step>
 ### Use it as a Bearer token
 
-Send the key as a Bearer token (a kind of key you attach to each request) in an `Authorization: Bearer <key>` header, to `/mcp` or any `/api/*` route.
+Send the key as a Bearer token (a kind of key you attach to each request) in an `Authorization: Bearer <key>` header, to `/mcp` or an `/api/*` route.
+
+Most reads work at any level. Many changes on `/api/*` need **Full autonomy**, set in Settings → Login & security → Programs. At **Ask first** or **Act**, use the tools on `/mcp` instead: they ask you first when the key's level says to. A **Read only** key can't make changes there either.
 
 **Reference:** here's what that looks like in practice.
 

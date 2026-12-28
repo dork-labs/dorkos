@@ -13,6 +13,7 @@ import { motion, useReducedMotion } from 'motion/react';
 import { Check, Lock, X, Shield, ShieldCheck } from 'lucide-react';
 import { useTransport } from '@/layers/shared/model';
 import { useOnNetwork, useConfig } from '@/layers/entities/config';
+import { useSessionRunsElsewhere } from '@/layers/entities/session';
 import type { AlwaysAllowBreadth, AlwaysAllowScope } from '@dorkos/shared/types';
 import {
   STEP_UP_NOT_ALLOWED_MESSAGE,
@@ -27,7 +28,7 @@ import { Kbd, Button, CompactResultRow } from '@/layers/shared/ui';
 import { AskCard, WARN_AT_S, URGENT_AT_S } from './AskCard';
 import { AlwaysAllowChoice } from './AlwaysAllowChoice';
 import { DenyReasonField } from './DenyReasonField';
-import { ASK_PARKED_LABEL } from '../lib/format-time-left';
+import { ASK_PARKED_LABEL, formatCountdown } from '../lib/format-time-left';
 import { alwaysAllowScopeLabel } from '../lib/always-allow-scope-label';
 import { WRAPPING_ACTION_CLASS } from '../lib/wrapping-action';
 
@@ -47,13 +48,6 @@ const confirmTransition = { duration: 0.12, ease: 'easeOut' as const } as const;
 
 /** Reduced motion gets the end state with no travel and no time. */
 const instantTransition = { duration: 0 } as const;
-
-/** Format seconds as m:ss or Ns for the visible countdown. */
-function formatCountdown(seconds: number): string {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `${s}s`;
-}
 
 interface ApprovalPromptProps {
   sessionId: string;
@@ -182,6 +176,10 @@ export function ApprovalPrompt({
   // server refuses one (DOR-2969), so the card neither offers it nor answers
   // its shortcut, and says once where it lives instead.
   const onNetwork = useOnNetwork();
+  // A run on another computer takes a one-time answer: nothing lasting crosses
+  // to it, so the card offers no Always allow, by button or by shortcut.
+  const elsewhere = useSessionRunsElsewhere(sessionId);
+  const offersAlways = approvalHasSuggestions && !elsewhere;
   const answerContext = useConfig().data?.approvalAnswerContext;
   // A whole-server rule on offer: "Always allow…" asks which first (DOR-4101).
   const mcp = parseMcpToolName(toolName);
@@ -434,7 +432,7 @@ export function ApprovalPrompt({
         if (!onNetwork && !choosing) handleApprove();
       },
       alwaysAllow() {
-        if (!onNetwork && !choosing) handleAlwaysAllow();
+        if (!onNetwork && !elsewhere && !choosing) handleAlwaysAllow();
       },
       deny() {
         // The open "Always allow" step hides these buttons, so Escape only closes it.
@@ -442,7 +440,7 @@ export function ApprovalPrompt({
         else handleDeny();
       },
     }),
-    [handleApprove, handleAlwaysAllow, handleDeny, onNetwork, choosing]
+    [handleApprove, handleAlwaysAllow, handleDeny, onNetwork, elsewhere, choosing]
   );
 
   /**
@@ -579,7 +577,7 @@ export function ApprovalPrompt({
         {/* A one-time Allow goes straight through; only the standing rule asks. */}
         <ApprovalAnswerNote
           context={answerContext}
-          confirms={approvalHasSuggestions ? 'Always allow asks you to confirm it’s you.' : null}
+          confirms={offersAlways ? 'Always allow asks you to confirm it’s you.' : null}
         />
         {/* A cancelled "Confirm it's you" is a choice, said calmly (DOR-4909). */}
         {error &&
@@ -630,7 +628,7 @@ export function ApprovalPrompt({
               {isActive && <Kbd className={ENTER_HINT_CLASS}>Enter</Kbd>}
             </Button>
           )}
-          {approvalHasSuggestions && !onNetwork && (
+          {offersAlways && !onNetwork && (
             <Button
               size="sm"
               variant="secondary"

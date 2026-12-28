@@ -20,6 +20,8 @@
  *   request carrying a key never is;
  * - the `program` bar (DOR-5463) admits exactly a key: a program's claims on
  *   work are its own to take, so those doors are reached on purpose;
+ * - the `connector-program` bar admits exactly a key too: a program's own reads of the
+ *   connected apps, as their hand routes had it;
  * - a confirm-first hold with no condition: it waits for the owner's password
  *   at this computer, which a key never gives;
  * - the person bar, run as the mount runs it (`assessPerson`, on the
@@ -63,6 +65,11 @@ import { assessPersonAtThisComputer } from '../../../../../lib/http/person-at-th
 import { assessFrontDoor } from '../../../../../lib/http/front-door-bar.js';
 import { assessDecisionAuthority } from '../../../../../lib/http/decision-authority-bar.js';
 import { assessDecisionSubject } from '../../../../../lib/http/decision-subject-bar.js';
+import {
+  resolveProgramPrincipal,
+  resolveReviewProgram,
+} from '../../../../../lib/http/connector-program-bar.js';
+import { createServerPrincipal } from '../../../../connectors/principal/server-principal.js';
 import { refuseUntrustedSourceWrite } from '../../../../../lib/http/package-source-bar.js';
 import { assessPlace } from '../../../../../lib/http/place-bar.js';
 import { assessLocalBrowser } from '../../../../../lib/http/local-browser-bar.js';
@@ -85,6 +92,8 @@ import {
   thisComputerPassed,
 } from '../../../capabilities/context/owner-authority.js';
 import { composeCapabilityRegistryForDocs } from '../../../self-description/dorkos-registry.js';
+import { extensionApproveCapabilities } from '../../../../extensions/http-capabilities/extension-approve-capabilities.js';
+import { setProjectSettingsCapability } from '../../../../extensions/http-capabilities/extension-project-settings-capability.js';
 import { extensionPersonDomain } from '../../../../extensions/http-capabilities/extension-person-capabilities.js';
 import { extensionSwitchCapabilities } from '../../../../extensions/http-capabilities/extension-switch-capabilities.js';
 import { directoryDomain } from '../../../directory/directory-capabilities.js';
@@ -111,6 +120,11 @@ const BARRED_DOMAINS = [
   { name: 'runtimes', capabilities: [...accountRuleCapabilities] },
   programDomain,
   extensionPersonDomain,
+  // A person's yes to a mini app's code, and its project settings: the person bar refuses a key.
+  {
+    name: 'extensions',
+    capabilities: [...extensionApproveCapabilities, setProjectSettingsCapability],
+  },
   // A person's switches for one mini app (DOR-4978): the person bar refuses a key.
   { name: 'extensions', capabilities: [...extensionSwitchCapabilities] },
   directoryDomain,
@@ -198,6 +212,7 @@ type Verdict =
   | 'decision-authority'
   | 'package-source'
   | 'place'
+  | 'connector-program'
   | 'chat-turn'
   | 'agent-shell'
   | 'held'
@@ -293,6 +308,26 @@ async function verdictOf(
   // Where the caller is, never who: the key's request is from this computer, so it goes on.
   if (http.callerBar === 'place') {
     return assessPlace(keyFacts(http.method), http.placeSentence!) ? 'place' : 'reached';
+  }
+  // A program's own connector reads: their hand routes' own check, which exists to let a key in.
+  if (http.callerBar === 'connector-program') {
+    const facts = {
+      ...keyFacts(http.method),
+      user: { userId: OWNER, credential: 'api-key', credentialId: 'fixture-key' },
+    } as const;
+    const owner = { kind: 'user', userId: OWNER } as const;
+    const policy = {
+      resolveOwner: () => owner,
+      loginEnabled: () => false,
+      programPrincipals: {
+        mint: () => createServerPrincipal({ kind: 'program', owner, credentialId: 'fixture-key' }),
+      },
+    };
+    const outcome =
+      http.connectorProgramDoor === 'access'
+        ? resolveProgramPrincipal(facts, policy)
+        : resolveReviewProgram(facts, policy);
+    return outcome.ok ? 'reached' : 'connector-program';
   }
   if (!runsPersonBar(http.callerBar)) return 'reached';
   // `this-computer` is the person bar, then the place: the key's request is from this computer.

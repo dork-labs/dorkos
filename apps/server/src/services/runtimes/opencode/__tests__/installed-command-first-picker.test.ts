@@ -39,6 +39,7 @@ import {
 import { OpenCodeRuntime } from '../opencode-runtime.js';
 import { OpenCodeSessionMap } from '../sessions/session-map.js';
 import { COMMAND, installFixture } from './installed-command-package-fixture.js';
+import { sessionLocationDomain } from '../../../../services/core/runtime-doors/session-locations/session-location-capability.js';
 import { registerWithTestRunIds } from '../../../../__tests__/setup/turn-rules-wiring.js';
 
 let root: string, workspace: string, dorkHome: string, mesh: MeshCore;
@@ -93,6 +94,8 @@ const harness = frontDoorStepUpHarness(() => {
   setRuntimeMenuReader(runtimeMenuReader(() => ({ personBirth, meshCore: mesh })));
   return [
     { path: '/api/sessions', routes: createSessionRoutes({ personBirth, meshCore: mesh }) },
+    // Saving a folder is `sessions.save_location` on the capability mount (DOR-4978).
+    capabilityGroup(sessionLocationDomain, { sessionLocationDeps: { store: personBirth } }),
     {
       path: '/api/session-locations',
       routes: createSessionLocationsRoutes(personBirth, { meshCore: mesh }),

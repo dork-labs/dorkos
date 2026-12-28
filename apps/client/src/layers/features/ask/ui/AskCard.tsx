@@ -25,6 +25,7 @@ import {
   type AgentAvatarProps,
   type AgentVisualSource,
 } from '@/layers/entities/agent';
+import { useBuddyNicknameAtPath } from '@/layers/entities/mesh';
 
 /**
  * The arrival gesture: the message-entrance grammar, unchanged.
@@ -217,10 +218,20 @@ interface AskCardFaceProps {
  * card. A surface holding the roster passes the agent and gets its chosen colour
  * and emoji; one that does not gets the deterministic pair the whole cockpit
  * already derives from a path, so the same session looks the same everywhere.
+ * Without an agent, its Block Buddy is looked up by the same directory (DOR-3065).
  */
 function AskCardFace({ cwd, agent, size = 'sm', className }: AskCardFaceProps) {
   const visual = useAgentVisual(agent ?? null, cwd);
-  return <AgentAvatar {...visual} size={size} badge={null} className={className} />;
+  const atPath = useBuddyNicknameAtPath(agent ? undefined : cwd);
+  return (
+    <AgentAvatar
+      {...visual}
+      nickname={visual.nickname ?? atPath}
+      size={size}
+      badge={null}
+      className={className}
+    />
+  );
 }
 
 /** The one sentence: who wants what. */

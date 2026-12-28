@@ -8,6 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/layers/shared/ui';
+import { DEFAULT_AVATAR_MOTION, setAvatarMotion } from '@/layers/shared/lib';
 import { useAppStore, useTheme } from '@/layers/shared/model';
 import { toast } from 'sonner';
 
@@ -31,6 +32,7 @@ export function ResetSettingsDialog({ open, onOpenChange }: ResetSettingsDialogP
   function handleReset() {
     resetAllSettings();
     setTheme('system');
+    setAvatarMotion(DEFAULT_AVATAR_MOTION);
     onOpenChange(false);
     toast.success('Settings are back to defaults');
   }

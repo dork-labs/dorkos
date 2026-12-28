@@ -265,6 +265,7 @@ const NO_ROW: Record<string, string[]> = {
     'rooms.save_file',
     'rooms.update_canvas_diff',
     'rooms.update_file',
+    'sessions.save_location',
   ],
   'a look at this computer that changes nothing': [
     'accounts_probe',

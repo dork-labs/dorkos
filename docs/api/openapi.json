@@ -1683,6 +1683,30 @@
             "enum": [
               true
             ]
+          },
+          "restoredFrom": {
+            "type": "object",
+            "properties": {
+              "why": {
+                "type": "string",
+                "enum": [
+                  "lost_contact",
+                  "computer_restarted"
+                ]
+              },
+              "computerName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "why"
+            ]
+          },
+          "answeredLate": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         },
         "required": [
@@ -12411,6 +12435,15 @@
           "notice": {
             "$ref": "#/components/schemas/RunNotice"
           },
+          "computerName": {
+            "type": "string"
+          },
+          "onAnotherComputer": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
           "runtimeTurnRef": {
             "type": [
               "integer",
@@ -12470,6 +12503,9 @@
           "restart_waited_on_you",
           "restart_chain_cap",
           "extension_stop_pending",
+          "lost_contact_unknown",
+          "computer_restarted",
+          "waiting_on_computer",
           null
         ]
       },
@@ -25303,7 +25339,8 @@
                     "repaired",
                     "duplicate",
                     "home-key-lost",
-                    "home-refused"
+                    "home-refused",
+                    "clock-ahead"
                   ]
                 },
                 "at": {
@@ -29765,240 +29802,6 @@
     }
   },
   "paths": {
-    "/api/connectors/accessible/subscriptions": {
-      "get": {
-        "tags": [
-          "Connections"
-        ],
-        "summary": "List notifications one agent is allowed to receive",
-        "description": "Requires a verified API key and an explicit owned agent. Read-only; operation grants do not imply receive access. No event content or private service references are returned.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
-            },
-            "required": true,
-            "name": "agentId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 1024
-            },
-            "required": false,
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            },
-            "required": false,
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Current agent-scoped receive grants.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "agentId": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 256
-                    },
-                    "subscriptions": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 256
-                          },
-                          "connectionId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "definitionId": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 256
-                          },
-                          "eventType": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 256
-                          },
-                          "displayName": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 512
-                          },
-                          "deliveryMode": {
-                            "type": "string",
-                            "enum": [
-                              "webhook",
-                              "polling",
-                              "unknown"
-                            ]
-                          },
-                          "expectedCadenceSeconds": {
-                            "type": [
-                              "integer",
-                              "null"
-                            ],
-                            "exclusiveMinimum": 0
-                          },
-                          "agentId": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 256
-                          },
-                          "destination": {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "agent",
-                                  "room",
-                                  "channel"
-                                ]
-                              },
-                              "id": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 256
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "id"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "filter": {
-                            "type": "object",
-                            "additionalProperties": {}
-                          },
-                          "scopeVersion": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0
-                          },
-                          "state": {
-                            "type": "string",
-                            "enum": [
-                              "active",
-                              "unavailable"
-                            ]
-                          },
-                          "toolkit": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 128
-                          },
-                          "label": {
-                            "type": "string",
-                            "maxLength": 512
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "connectionId",
-                          "definitionId",
-                          "eventType",
-                          "displayName",
-                          "deliveryMode",
-                          "expectedCadenceSeconds",
-                          "agentId",
-                          "destination",
-                          "filter",
-                          "scopeVersion",
-                          "state",
-                          "toolkit",
-                          "label"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "maxItems": 100
-                    },
-                    "nextCursor": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 1024
-                    }
-                  },
-                  "required": [
-                    "agentId",
-                    "subscriptions"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "An agent or cursor is invalid.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The API key is missing or no longer active.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Agent runtime credentials cannot act as a program API key.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "The agent is not owned by this API key user.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "connectors.listAccessibleSubscriptions",
-        "security": [
-          {
-            "apiKey": []
-          }
-        ],
-        "x-stability": "stable"
-      }
-    },
     "/api/connectors/connections/{connectionId}/events/subscriptions": {
       "post": {
         "tags": [
@@ -31247,379 +31050,6 @@
             }
           }
         }
-      }
-    },
-    "/api/connectors/accessible": {
-      "get": {
-        "tags": [
-          "Connectors"
-        ],
-        "summary": "List connections accessible to one owned agent",
-        "description": "By account name, then id. A page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only for the agent (and account) it was given for. An account granted, removed or renamed while paging can repeat or be missed; drop repeats by `connectionId`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "agentId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of the agent-scoped accessible connections",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "connections": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "connectionId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "toolkit": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "label": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": [
-                              "active",
-                              "expired",
-                              "revoked",
-                              "pending",
-                              "paused"
-                            ]
-                          },
-                          "custody": {
-                            "type": "string",
-                            "enum": [
-                              "managed",
-                              "self-host",
-                              "external"
-                            ]
-                          },
-                          "reconciliationStatus": {
-                            "type": "string",
-                            "enum": [
-                              "ready",
-                              "migration_needs_reconcile"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "connectionId",
-                          "toolkit",
-                          "label",
-                          "status",
-                          "custody",
-                          "reconciliationStatus"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "unavailable": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "connectionId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "toolkit": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "label": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "reason": {
-                            "type": "string",
-                            "enum": [
-                              "usable",
-                              "off_for_this_chat",
-                              "dorkos_account_unlinked",
-                              "dorkos_account_unavailable",
-                              "own_key_unavailable",
-                              "way_unreachable",
-                              "own_key_cannot_run_actions",
-                              "cannot_run_actions",
-                              "paused",
-                              "signing_in",
-                              "signed_out",
-                              "sign_in_unfinished",
-                              "needs_review",
-                              "access_update_failed",
-                              "access_updating",
-                              "disconnected",
-                              "disconnect_finishing",
-                              "disconnect_stuck",
-                              "gone_at_service"
-                            ]
-                          },
-                          "note": {
-                            "type": "string",
-                            "minLength": 1
-                          }
-                        },
-                        "required": [
-                          "connectionId",
-                          "toolkit",
-                          "label",
-                          "reason",
-                          "note"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "nextCursor": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "description": "Pass as `cursor` for the next page; null on the last one."
-                    }
-                  },
-                  "required": [
-                    "connections",
-                    "nextCursor"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The agent or page size is invalid, or the cursor is not this list’s",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "A verified program credential is required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "connectors.listAccessible",
-        "security": [
-          {
-            "apiKey": []
-          }
-        ],
-        "x-stability": "stable"
-      }
-    },
-    "/api/connectors/accessible/{connectionId}/operations": {
-      "get": {
-        "tags": [
-          "Connectors"
-        ],
-        "summary": "List exact granted operation revisions for one connection",
-        "description": "By operation slug, then revision id. A page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only for the agent (and account) it was given for. An operation granted or taken back while paging can repeat or be missed; drop repeats by `operationRevisionId`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "connectionId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "agentId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 4096,
-              "description": "The `nextCursor` of the page before; leave it out for the first page."
-            },
-            "required": false,
-            "description": "The `nextCursor` of the page before; leave it out for the first page.",
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50,
-              "description": "How many this page holds, 1 to 200."
-            },
-            "required": false,
-            "description": "How many this page holds, 1 to 200.",
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "One page of the exact agent-scoped operation revisions",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "connectionId": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "operations": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "operationRevisionId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "toolkit": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "operationSlug": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "toolkitVersion": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "capabilityClassification": {
-                            "type": "string",
-                            "enum": [
-                              "read",
-                              "write",
-                              "destructive"
-                            ]
-                          },
-                          "retryPolicy": {
-                            "type": "string",
-                            "enum": [
-                              "never",
-                              "provider_idempotency_key"
-                            ]
-                          },
-                          "inputSchema": {
-                            "type": "object",
-                            "additionalProperties": {}
-                          }
-                        },
-                        "required": [
-                          "operationRevisionId",
-                          "toolkit",
-                          "operationSlug",
-                          "toolkitVersion",
-                          "capabilityClassification",
-                          "retryPolicy",
-                          "inputSchema"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "nextCursor": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "description": "Pass as `cursor` for the next page; null on the last one."
-                    }
-                  },
-                  "required": [
-                    "connectionId",
-                    "operations",
-                    "nextCursor"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The agent or page size is invalid, or the cursor is not this list’s",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Connection absent, ungranted, or owned by someone else",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "connectors.listAccessibleOperations",
-        "security": [
-          {
-            "apiKey": []
-          }
-        ],
-        "x-stability": "stable"
       }
     },
     "/api/sessions/{sessionId}/continue": {
@@ -51836,719 +51266,6 @@
         }
       }
     },
-    "/api/connectors/catalog": {
-      "get": {
-        "tags": [
-          "Connectors"
-        ],
-        "summary": "List the provider-neutral connector catalog",
-        "description": "Returns one bounded account-free page. Hand-picked popular apps are always listed, even before any way to reach apps is set up; live services merge into them by service id. Native message adapters remain distinct from account routes.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "maxLength": 200
-            },
-            "required": false,
-            "name": "q",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 500
-            },
-            "required": false,
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            },
-            "required": false,
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Account-free connector catalog page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "services": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "serviceSlug": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          },
-                          "displayName": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          },
-                          "iconKey": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 200
-                          },
-                          "intents": {
-                            "type": "array",
-                            "items": {
-                              "oneOf": [
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "kind": {
-                                      "type": "string",
-                                      "enum": [
-                                        "messages"
-                                      ]
-                                    },
-                                    "displayName": {
-                                      "type": "string",
-                                      "minLength": 1,
-                                      "maxLength": 200
-                                    },
-                                    "relayAdapterType": {
-                                      "type": "string",
-                                      "minLength": 1,
-                                      "maxLength": 100
-                                    }
-                                  },
-                                  "required": [
-                                    "kind",
-                                    "displayName",
-                                    "relayAdapterType"
-                                  ],
-                                  "additionalProperties": false
-                                },
-                                {
-                                  "type": "object",
-                                  "properties": {
-                                    "kind": {
-                                      "type": "string",
-                                      "enum": [
-                                        "account"
-                                      ]
-                                    },
-                                    "displayName": {
-                                      "type": "string",
-                                      "minLength": 1,
-                                      "maxLength": 200
-                                    },
-                                    "routes": {
-                                      "type": "array",
-                                      "items": {
-                                        "type": "object",
-                                        "properties": {
-                                          "providerInstanceId": {
-                                            "type": "string",
-                                            "minLength": 1
-                                          },
-                                          "displayName": {
-                                            "type": "string",
-                                            "minLength": 1,
-                                            "maxLength": 200
-                                          },
-                                          "mode": {
-                                            "type": "string",
-                                            "enum": [
-                                              "managed",
-                                              "byo"
-                                            ]
-                                          },
-                                          "custody": {
-                                            "type": "string",
-                                            "enum": [
-                                              "managed",
-                                              "self-host",
-                                              "external"
-                                            ]
-                                          },
-                                          "payer": {
-                                            "type": "string",
-                                            "enum": [
-                                              "operator_byo",
-                                              "dorkos_managed"
-                                            ]
-                                          },
-                                          "capabilities": {
-                                            "type": "object",
-                                            "properties": {
-                                              "catalog": {
-                                                "oneOf": [
-                                                  {
-                                                    "type": "object",
-                                                    "properties": {
-                                                      "status": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                          "available"
-                                                        ]
-                                                      }
-                                                    },
-                                                    "required": [
-                                                      "status"
-                                                    ]
-                                                  },
-                                                  {
-                                                    "type": "object",
-                                                    "properties": {
-                                                      "status": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                          "unsupported"
-                                                        ]
-                                                      },
-                                                      "reason": {
-                                                        "type": "string",
-                                                        "minLength": 1
-                                                      }
-                                                    },
-                                                    "required": [
-                                                      "status",
-                                                      "reason"
-                                                    ]
-                                                  }
-                                                ]
-                                              },
-                                              "authentication": {
-                                                "oneOf": [
-                                                  {
-                                                    "type": "object",
-                                                    "properties": {
-                                                      "status": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                          "available"
-                                                        ]
-                                                      }
-                                                    },
-                                                    "required": [
-                                                      "status"
-                                                    ]
-                                                  },
-                                                  {
-                                                    "type": "object",
-                                                    "properties": {
-                                                      "status": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                          "unsupported"
-                                                        ]
-                                                      },
-                                                      "reason": {
-                                                        "type": "string",
-                                                        "minLength": 1
-                                                      }
-                                                    },
-                                                    "required": [
-                                                      "status",
-                                                      "reason"
-                                                    ]
-                                                  }
-                                                ]
-                                              },
-                                              "accounts": {
-                                                "oneOf": [
-                                                  {
-                                                    "type": "object",
-                                                    "properties": {
-                                                      "status": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                          "available"
-                                                        ]
-                                                      }
-                                                    },
-                                                    "required": [
-                                                      "status"
-                                                    ]
-                                                  },
-                                                  {
-                                                    "type": "object",
-                                                    "properties": {
-                                                      "status": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                          "unsupported"
-                                                        ]
-                                                      },
-                                                      "reason": {
-                                                        "type": "string",
-                                                        "minLength": 1
-                                                      }
-                                                    },
-                                                    "required": [
-                                                      "status",
-                                                      "reason"
-                                                    ]
-                                                  }
-                                                ]
-                                              },
-                                              "operations": {
-                                                "oneOf": [
-                                                  {
-                                                    "type": "object",
-                                                    "properties": {
-                                                      "status": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                          "available"
-                                                        ]
-                                                      }
-                                                    },
-                                                    "required": [
-                                                      "status"
-                                                    ]
-                                                  },
-                                                  {
-                                                    "type": "object",
-                                                    "properties": {
-                                                      "status": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                          "unsupported"
-                                                        ]
-                                                      },
-                                                      "reason": {
-                                                        "type": "string",
-                                                        "minLength": 1
-                                                      }
-                                                    },
-                                                    "required": [
-                                                      "status",
-                                                      "reason"
-                                                    ]
-                                                  }
-                                                ]
-                                              },
-                                              "execution": {
-                                                "oneOf": [
-                                                  {
-                                                    "type": "object",
-                                                    "properties": {
-                                                      "status": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                          "available"
-                                                        ]
-                                                      }
-                                                    },
-                                                    "required": [
-                                                      "status"
-                                                    ]
-                                                  },
-                                                  {
-                                                    "type": "object",
-                                                    "properties": {
-                                                      "status": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                          "unsupported"
-                                                        ]
-                                                      },
-                                                      "reason": {
-                                                        "type": "string",
-                                                        "minLength": 1
-                                                      }
-                                                    },
-                                                    "required": [
-                                                      "status",
-                                                      "reason"
-                                                    ]
-                                                  }
-                                                ]
-                                              },
-                                              "triggers": {
-                                                "oneOf": [
-                                                  {
-                                                    "type": "object",
-                                                    "properties": {
-                                                      "status": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                          "available"
-                                                        ]
-                                                      }
-                                                    },
-                                                    "required": [
-                                                      "status"
-                                                    ]
-                                                  },
-                                                  {
-                                                    "type": "object",
-                                                    "properties": {
-                                                      "status": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                          "unsupported"
-                                                        ]
-                                                      },
-                                                      "reason": {
-                                                        "type": "string",
-                                                        "minLength": 1
-                                                      }
-                                                    },
-                                                    "required": [
-                                                      "status",
-                                                      "reason"
-                                                    ]
-                                                  }
-                                                ]
-                                              }
-                                            },
-                                            "required": [
-                                              "catalog",
-                                              "authentication",
-                                              "accounts",
-                                              "operations",
-                                              "execution",
-                                              "triggers"
-                                            ]
-                                          },
-                                          "disclosure": {
-                                            "type": "string",
-                                            "minLength": 1,
-                                            "maxLength": 1000
-                                          },
-                                          "authKind": {
-                                            "type": "string",
-                                            "enum": [
-                                              "oauth2",
-                                              "api-key",
-                                              "none"
-                                            ]
-                                          },
-                                          "authenticationSetup": {
-                                            "type": "object",
-                                            "properties": {
-                                              "kind": {
-                                                "type": "string",
-                                                "enum": [
-                                                  "oauth",
-                                                  "fields",
-                                                  "none",
-                                                  "unsupported"
-                                                ]
-                                              },
-                                              "source": {
-                                                "type": "string",
-                                                "enum": [
-                                                  "configured",
-                                                  "managed",
-                                                  "account-fields",
-                                                  "unsupported"
-                                                ]
-                                              },
-                                              "scheme": {
-                                                "type": "string",
-                                                "minLength": 1,
-                                                "maxLength": 100
-                                              },
-                                              "requiresAccountFields": {
-                                                "type": "boolean"
-                                              }
-                                            },
-                                            "required": [
-                                              "kind",
-                                              "source",
-                                              "requiresAccountFields"
-                                            ],
-                                            "additionalProperties": false
-                                          },
-                                          "signInThrough": {
-                                            "type": "string",
-                                            "minLength": 1,
-                                            "maxLength": 100
-                                          }
-                                        },
-                                        "required": [
-                                          "providerInstanceId",
-                                          "displayName",
-                                          "mode",
-                                          "custody",
-                                          "payer",
-                                          "capabilities",
-                                          "disclosure",
-                                          "authKind"
-                                        ],
-                                        "additionalProperties": false
-                                      },
-                                      "maxItems": 20
-                                    }
-                                  },
-                                  "required": [
-                                    "kind",
-                                    "displayName",
-                                    "routes"
-                                  ],
-                                  "additionalProperties": false
-                                }
-                              ]
-                            },
-                            "minItems": 1,
-                            "maxItems": 20
-                          },
-                          "description": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 300
-                          },
-                          "logo": {
-                            "type": "string",
-                            "maxLength": 300,
-                            "pattern": "^\\/api\\/connectors\\/catalog\\/logos\\/[a-z0-9][a-z0-9_-]{0,99}$"
-                          },
-                          "category": {
-                            "type": "string",
-                            "enum": [
-                              "email",
-                              "calendar",
-                              "chat",
-                              "docs",
-                              "files",
-                              "code",
-                              "tasks",
-                              "sales",
-                              "developer"
-                            ]
-                          },
-                          "popular": {
-                            "type": "boolean"
-                          },
-                          "signInName": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 100
-                          }
-                        },
-                        "required": [
-                          "serviceSlug",
-                          "displayName",
-                          "iconKey",
-                          "intents"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "maxItems": 100
-                    },
-                    "nextCursor": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 500
-                    },
-                    "warnings": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "code": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 100
-                          },
-                          "message": {
-                            "type": "string",
-                            "minLength": 1,
-                            "maxLength": 1000
-                          }
-                        },
-                        "required": [
-                          "code",
-                          "message"
-                        ],
-                        "additionalProperties": false
-                      },
-                      "maxItems": 50
-                    },
-                    "appConnections": {
-                      "type": "object",
-                      "properties": {
-                        "ways": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "dorkos_account",
-                                  "own_key"
-                                ]
-                              },
-                              "type": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 100
-                              },
-                              "status": {
-                                "type": "string",
-                                "enum": [
-                                  "ready",
-                                  "unavailable",
-                                  "unlinked"
-                                ]
-                              },
-                              "providerInstanceId": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "signInThrough": {
-                                "type": "string",
-                                "minLength": 1,
-                                "maxLength": 100
-                              },
-                              "canRunActions": {
-                                "type": "boolean"
-                              },
-                              "keyCanFix": {
-                                "type": "boolean"
-                              }
-                            },
-                            "required": [
-                              "kind",
-                              "type",
-                              "status"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "maxItems": 20
-                        },
-                        "newApps": {
-                          "oneOf": [
-                            {
-                              "type": "object",
-                              "properties": {
-                                "status": {
-                                  "type": "string",
-                                  "enum": [
-                                    "ready"
-                                  ]
-                                },
-                                "way": {
-                                  "type": "object",
-                                  "properties": {
-                                    "kind": {
-                                      "type": "string",
-                                      "enum": [
-                                        "dorkos_account",
-                                        "own_key"
-                                      ]
-                                    },
-                                    "type": {
-                                      "type": "string",
-                                      "minLength": 1,
-                                      "maxLength": 100
-                                    },
-                                    "status": {
-                                      "type": "string",
-                                      "enum": [
-                                        "ready",
-                                        "unavailable",
-                                        "unlinked"
-                                      ]
-                                    },
-                                    "providerInstanceId": {
-                                      "type": "string",
-                                      "minLength": 1
-                                    },
-                                    "signInThrough": {
-                                      "type": "string",
-                                      "minLength": 1,
-                                      "maxLength": 100
-                                    },
-                                    "canRunActions": {
-                                      "type": "boolean"
-                                    },
-                                    "keyCanFix": {
-                                      "type": "boolean"
-                                    }
-                                  },
-                                  "required": [
-                                    "kind",
-                                    "type",
-                                    "status"
-                                  ],
-                                  "additionalProperties": false
-                                }
-                              },
-                              "required": [
-                                "status",
-                                "way"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "status": {
-                                  "type": "string",
-                                  "enum": [
-                                    "setup_needed"
-                                  ]
-                                },
-                                "reason": {
-                                  "type": "string",
-                                  "enum": [
-                                    "nothing_set_up",
-                                    "dorkos_account_unavailable",
-                                    "dorkos_account_unlinked",
-                                    "own_key_unavailable"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "status",
-                                "reason"
-                              ],
-                              "additionalProperties": false
-                            }
-                          ]
-                        }
-                      },
-                      "required": [
-                        "ways",
-                        "newApps"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "services",
-                    "warnings"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid catalog query or cursor",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "connectors.listCatalog",
-        "x-stability": "stable"
-      }
-    },
     "/api/connectors/catalog/logos/{serviceSlug}": {
       "get": {
         "tags": [
@@ -66664,372 +65381,6 @@
         "x-stability": "preview"
       }
     },
-    "/api/connectors/program/reviews/{reviewRequestId}": {
-      "get": {
-        "tags": [
-          "Connectors"
-        ],
-        "summary": "Read requester-safe status for one program review",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "reviewRequestId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Requester-safe lifecycle and outcome",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "reviewRequestId": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "reviewUrl": {
-                          "type": "string"
-                        },
-                        "targetStatus": {
-                          "type": "string",
-                          "enum": [
-                            "available",
-                            "unavailable"
-                          ]
-                        },
-                        "expiresAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "pending"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "reviewRequestId",
-                        "reviewUrl",
-                        "targetStatus",
-                        "expiresAt",
-                        "state"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "reviewRequestId": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "reviewUrl": {
-                          "type": "string"
-                        },
-                        "targetStatus": {
-                          "type": "string",
-                          "enum": [
-                            "available",
-                            "unavailable"
-                          ]
-                        },
-                        "expiresAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "resolving"
-                          ]
-                        },
-                        "resolvedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "reviewRequestId",
-                        "reviewUrl",
-                        "targetStatus",
-                        "expiresAt",
-                        "state",
-                        "resolvedAt"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "reviewRequestId": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "reviewUrl": {
-                          "type": "string"
-                        },
-                        "targetStatus": {
-                          "type": "string",
-                          "enum": [
-                            "available",
-                            "unavailable"
-                          ]
-                        },
-                        "expiresAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "expired"
-                          ]
-                        },
-                        "resolvedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        }
-                      },
-                      "required": [
-                        "reviewRequestId",
-                        "reviewUrl",
-                        "targetStatus",
-                        "expiresAt",
-                        "state",
-                        "resolvedAt"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "reviewRequestId": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "reviewUrl": {
-                          "type": "string"
-                        },
-                        "targetStatus": {
-                          "type": "string",
-                          "enum": [
-                            "available",
-                            "unavailable"
-                          ]
-                        },
-                        "expiresAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "denied"
-                          ]
-                        },
-                        "resolvedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "outcome": {
-                          "type": "string",
-                          "enum": [
-                            "denied"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "reviewRequestId",
-                        "reviewUrl",
-                        "targetStatus",
-                        "expiresAt",
-                        "state",
-                        "resolvedAt",
-                        "outcome"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "reviewRequestId": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "reviewUrl": {
-                          "type": "string"
-                        },
-                        "targetStatus": {
-                          "type": "string",
-                          "enum": [
-                            "available",
-                            "unavailable"
-                          ]
-                        },
-                        "expiresAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "approved"
-                          ]
-                        },
-                        "resolvedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "outcome": {
-                          "type": "string",
-                          "enum": [
-                            "applied"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "reviewRequestId",
-                        "reviewUrl",
-                        "targetStatus",
-                        "expiresAt",
-                        "state",
-                        "resolvedAt",
-                        "outcome"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "reviewRequestId": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "reviewUrl": {
-                          "type": "string"
-                        },
-                        "targetStatus": {
-                          "type": "string",
-                          "enum": [
-                            "available",
-                            "unavailable"
-                          ]
-                        },
-                        "expiresAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "approved"
-                          ]
-                        },
-                        "resolvedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "outcome": {
-                          "type": "string",
-                          "enum": [
-                            "authentication_required"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "reviewRequestId",
-                        "reviewUrl",
-                        "targetStatus",
-                        "expiresAt",
-                        "state",
-                        "resolvedAt",
-                        "outcome"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "reviewRequestId": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "reviewUrl": {
-                          "type": "string"
-                        },
-                        "targetStatus": {
-                          "type": "string",
-                          "enum": [
-                            "available",
-                            "unavailable"
-                          ]
-                        },
-                        "expiresAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "approved"
-                          ]
-                        },
-                        "resolvedAt": {
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "outcome": {
-                          "type": "string",
-                          "enum": [
-                            "outcome_unknown"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "reviewRequestId",
-                        "reviewUrl",
-                        "targetStatus",
-                        "expiresAt",
-                        "state",
-                        "resolvedAt",
-                        "outcome"
-                      ],
-                      "additionalProperties": false
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Review absent or belongs to another requester",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "connectors.getProgramReviews",
-        "security": [
-          {
-            "apiKey": []
-          }
-        ],
-        "x-stability": "stable"
-      }
-    },
     "/api/connectors/reviews/{reviewRequestId}/decision": {
       "post": {
         "tags": [
@@ -73399,175 +71750,6 @@
           }
         },
         "operationId": "connectors.createCliExecutions",
-        "security": [
-          {
-            "apiKey": []
-          }
-        ],
-        "x-stability": "stable"
-      }
-    },
-    "/api/connectors/usage/agent": {
-      "get": {
-        "tags": [
-          "Connectors"
-        ],
-        "summary": "List connector usage for one owned agent",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "agentId",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false,
-            "name": "cursor",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100
-            },
-            "required": false,
-            "name": "limit",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Agent-scoped connector usage page",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "logicalOperationId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "attemptIndex": {
-                            "type": "integer",
-                            "exclusiveMinimum": 0
-                          },
-                          "surface": {
-                            "type": "string",
-                            "enum": [
-                              "mcp",
-                              "rest",
-                              "cli",
-                              "event",
-                              "extension"
-                            ]
-                          },
-                          "actorKind": {
-                            "type": "string",
-                            "enum": [
-                              "operator",
-                              "agent",
-                              "program",
-                              "event",
-                              "runtime",
-                              "extension"
-                            ]
-                          },
-                          "agentId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "connectionId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "toolkit": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "operationRevisionId": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "operationSlug": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "payer": {
-                            "type": "string",
-                            "enum": [
-                              "operator_byo",
-                              "dorkos_managed"
-                            ]
-                          },
-                          "outcome": {
-                            "type": "string",
-                            "enum": [
-                              "success",
-                              "error",
-                              "cancelled",
-                              "outcome_unknown",
-                              "unsupported"
-                            ]
-                          },
-                          "errorCode": {
-                            "type": "string",
-                            "minLength": 1
-                          },
-                          "startedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "completedAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          }
-                        },
-                        "required": [
-                          "logicalOperationId",
-                          "attemptIndex",
-                          "surface",
-                          "actorKind",
-                          "connectionId",
-                          "toolkit",
-                          "operationRevisionId",
-                          "operationSlug",
-                          "payer",
-                          "startedAt"
-                        ],
-                        "additionalProperties": false
-                      }
-                    },
-                    "nextCursor": {
-                      "type": "string",
-                      "minLength": 1
-                    }
-                  },
-                  "required": [
-                    "items"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "connectors.listUsageAgent",
         "security": [
           {
             "apiKey": []
@@ -111891,6 +110073,2376 @@
             }
           }
         }
+      }
+    },
+    "/api/connectors/catalog": {
+      "get": {
+        "operationId": "connectors.list_catalog",
+        "x-stability": "stable",
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "List the apps DorkOS can connect",
+        "description": "Returns one bounded account-free page. Hand-picked popular apps are always listed, even before any way to reach apps is set up; live services merge into them by service id. A Telegram or Slack chat is listed apart from signing in to an account there.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "description": "Only apps that match these words."
+            },
+            "required": false,
+            "description": "Only apps that match these words.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500,
+              "description": "Where the last page ended."
+            },
+            "required": false,
+            "description": "Where the last page ended.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "How many to return."
+            },
+            "required": false,
+            "description": "How many to return.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the apps DorkOS can connect result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "serviceSlug": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "displayName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "iconKey": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 200
+                          },
+                          "intents": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "messages"
+                                      ]
+                                    },
+                                    "displayName": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    },
+                                    "relayAdapterType": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "displayName",
+                                    "relayAdapterType"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "account"
+                                      ]
+                                    },
+                                    "displayName": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 200
+                                    },
+                                    "routes": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "providerInstanceId": {
+                                            "type": "string",
+                                            "minLength": 1
+                                          },
+                                          "displayName": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 200
+                                          },
+                                          "mode": {
+                                            "type": "string",
+                                            "enum": [
+                                              "managed",
+                                              "byo"
+                                            ]
+                                          },
+                                          "custody": {
+                                            "type": "string",
+                                            "enum": [
+                                              "managed",
+                                              "self-host",
+                                              "external"
+                                            ]
+                                          },
+                                          "payer": {
+                                            "type": "string",
+                                            "enum": [
+                                              "operator_byo",
+                                              "dorkos_managed"
+                                            ]
+                                          },
+                                          "capabilities": {
+                                            "type": "object",
+                                            "properties": {
+                                              "catalog": {
+                                                "oneOf": [
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "available"
+                                                        ]
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "status"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "unsupported"
+                                                        ]
+                                                      },
+                                                      "reason": {
+                                                        "type": "string",
+                                                        "minLength": 1
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "status",
+                                                      "reason"
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              "authentication": {
+                                                "oneOf": [
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "available"
+                                                        ]
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "status"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "unsupported"
+                                                        ]
+                                                      },
+                                                      "reason": {
+                                                        "type": "string",
+                                                        "minLength": 1
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "status",
+                                                      "reason"
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              "accounts": {
+                                                "oneOf": [
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "available"
+                                                        ]
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "status"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "unsupported"
+                                                        ]
+                                                      },
+                                                      "reason": {
+                                                        "type": "string",
+                                                        "minLength": 1
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "status",
+                                                      "reason"
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              "operations": {
+                                                "oneOf": [
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "available"
+                                                        ]
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "status"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "unsupported"
+                                                        ]
+                                                      },
+                                                      "reason": {
+                                                        "type": "string",
+                                                        "minLength": 1
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "status",
+                                                      "reason"
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              "execution": {
+                                                "oneOf": [
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "available"
+                                                        ]
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "status"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "unsupported"
+                                                        ]
+                                                      },
+                                                      "reason": {
+                                                        "type": "string",
+                                                        "minLength": 1
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "status",
+                                                      "reason"
+                                                    ]
+                                                  }
+                                                ]
+                                              },
+                                              "triggers": {
+                                                "oneOf": [
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "available"
+                                                        ]
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "status"
+                                                    ]
+                                                  },
+                                                  {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "status": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                          "unsupported"
+                                                        ]
+                                                      },
+                                                      "reason": {
+                                                        "type": "string",
+                                                        "minLength": 1
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "status",
+                                                      "reason"
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "catalog",
+                                              "authentication",
+                                              "accounts",
+                                              "operations",
+                                              "execution",
+                                              "triggers"
+                                            ]
+                                          },
+                                          "disclosure": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 1000
+                                          },
+                                          "authKind": {
+                                            "type": "string",
+                                            "enum": [
+                                              "oauth2",
+                                              "api-key",
+                                              "none"
+                                            ]
+                                          },
+                                          "authenticationSetup": {
+                                            "type": "object",
+                                            "properties": {
+                                              "kind": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "oauth",
+                                                  "fields",
+                                                  "none",
+                                                  "unsupported"
+                                                ]
+                                              },
+                                              "source": {
+                                                "type": "string",
+                                                "enum": [
+                                                  "configured",
+                                                  "managed",
+                                                  "account-fields",
+                                                  "unsupported"
+                                                ]
+                                              },
+                                              "scheme": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 100
+                                              },
+                                              "requiresAccountFields": {
+                                                "type": "boolean"
+                                              }
+                                            },
+                                            "required": [
+                                              "kind",
+                                              "source",
+                                              "requiresAccountFields"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "signInThrough": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 100
+                                          }
+                                        },
+                                        "required": [
+                                          "providerInstanceId",
+                                          "displayName",
+                                          "mode",
+                                          "custody",
+                                          "payer",
+                                          "capabilities",
+                                          "disclosure",
+                                          "authKind"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      "maxItems": 20
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "displayName",
+                                    "routes"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "minItems": 1,
+                            "maxItems": 20
+                          },
+                          "description": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 300
+                          },
+                          "logo": {
+                            "type": "string",
+                            "maxLength": 300,
+                            "pattern": "^\\/api\\/connectors\\/catalog\\/logos\\/[a-z0-9][a-z0-9_-]{0,99}$"
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "email",
+                              "calendar",
+                              "chat",
+                              "docs",
+                              "files",
+                              "code",
+                              "tasks",
+                              "sales",
+                              "developer"
+                            ]
+                          },
+                          "popular": {
+                            "type": "boolean"
+                          },
+                          "signInName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          }
+                        },
+                        "required": [
+                          "serviceSlug",
+                          "displayName",
+                          "iconKey",
+                          "intents"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 100
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 500
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "code": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "message": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 1000
+                          }
+                        },
+                        "required": [
+                          "code",
+                          "message"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 50
+                    },
+                    "appConnections": {
+                      "type": "object",
+                      "properties": {
+                        "ways": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "dorkos_account",
+                                  "own_key"
+                                ]
+                              },
+                              "type": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "ready",
+                                  "unavailable",
+                                  "unlinked"
+                                ]
+                              },
+                              "providerInstanceId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "signInThrough": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              },
+                              "canRunActions": {
+                                "type": "boolean"
+                              },
+                              "keyCanFix": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "type",
+                              "status"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 20
+                        },
+                        "newApps": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "ready"
+                                  ]
+                                },
+                                "way": {
+                                  "type": "object",
+                                  "properties": {
+                                    "kind": {
+                                      "type": "string",
+                                      "enum": [
+                                        "dorkos_account",
+                                        "own_key"
+                                      ]
+                                    },
+                                    "type": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    },
+                                    "status": {
+                                      "type": "string",
+                                      "enum": [
+                                        "ready",
+                                        "unavailable",
+                                        "unlinked"
+                                      ]
+                                    },
+                                    "providerInstanceId": {
+                                      "type": "string",
+                                      "minLength": 1
+                                    },
+                                    "signInThrough": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 100
+                                    },
+                                    "canRunActions": {
+                                      "type": "boolean"
+                                    },
+                                    "keyCanFix": {
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "kind",
+                                    "type",
+                                    "status"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "way"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "status": {
+                                  "type": "string",
+                                  "enum": [
+                                    "setup_needed"
+                                  ]
+                                },
+                                "reason": {
+                                  "type": "string",
+                                  "enum": [
+                                    "nothing_set_up",
+                                    "dorkos_account_unavailable",
+                                    "dorkos_account_unlinked",
+                                    "own_key_unavailable"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "status",
+                                "reason"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "ways",
+                        "newApps"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "services",
+                    "warnings"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/connectors/accessible": {
+      "get": {
+        "operationId": "connectors.list_accessible_connections",
+        "x-stability": "stable",
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "List connections accessible to one owned agent",
+        "description": "By account name, then id. A page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only for the agent (and account) it was given for. An account granted, removed or renamed while paging can repeat or be missed; drop repeats by `connectionId`. Takes a personal API key only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "agentId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List connections accessible to one owned agent result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connections": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "connectionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "toolkit": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "expired",
+                              "revoked",
+                              "pending",
+                              "paused"
+                            ]
+                          },
+                          "custody": {
+                            "type": "string",
+                            "enum": [
+                              "managed",
+                              "self-host",
+                              "external"
+                            ]
+                          },
+                          "reconciliationStatus": {
+                            "type": "string",
+                            "enum": [
+                              "ready",
+                              "migration_needs_reconcile"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "connectionId",
+                          "toolkit",
+                          "label",
+                          "status",
+                          "custody",
+                          "reconciliationStatus"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "unavailable": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "connectionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "toolkit": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "label": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "reason": {
+                            "type": "string",
+                            "enum": [
+                              "usable",
+                              "off_for_this_chat",
+                              "dorkos_account_unlinked",
+                              "dorkos_account_unavailable",
+                              "own_key_unavailable",
+                              "way_unreachable",
+                              "own_key_cannot_run_actions",
+                              "cannot_run_actions",
+                              "paused",
+                              "signing_in",
+                              "signed_out",
+                              "sign_in_unfinished",
+                              "needs_review",
+                              "access_update_failed",
+                              "access_updating",
+                              "disconnected",
+                              "disconnect_finishing",
+                              "disconnect_stuck",
+                              "gone_at_service"
+                            ]
+                          },
+                          "note": {
+                            "type": "string",
+                            "minLength": 1
+                          }
+                        },
+                        "required": [
+                          "connectionId",
+                          "toolkit",
+                          "label",
+                          "reason",
+                          "note"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "connections",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
+    "/api/connectors/accessible/{connectionId}/operations": {
+      "get": {
+        "operationId": "connectors.list_accessible_operations",
+        "x-stability": "stable",
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "List the actions one agent may run on one account",
+        "description": "By operation slug, then revision id. A page at a time: pass `nextCursor` back as `cursor` for the next. A cursor works only for the agent (and account) it was given for. An operation granted or taken back while paging can repeat or be missed; drop repeats by `operationRevisionId`. Takes a personal API key only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The connected account’s id."
+            },
+            "required": true,
+            "description": "The connected account’s id.",
+            "name": "connectionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            },
+            "required": true,
+            "name": "agentId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096,
+              "description": "The `nextCursor` of the page before; leave it out for the first page."
+            },
+            "required": false,
+            "description": "The `nextCursor` of the page before; leave it out for the first page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "description": "How many this page holds, 1 to 200."
+            },
+            "required": false,
+            "description": "How many this page holds, 1 to 200.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the actions one agent may run on one account result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "connectionId": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "operations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "operationRevisionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "toolkit": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "operationSlug": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "toolkitVersion": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "capabilityClassification": {
+                            "type": "string",
+                            "enum": [
+                              "read",
+                              "write",
+                              "destructive"
+                            ]
+                          },
+                          "retryPolicy": {
+                            "type": "string",
+                            "enum": [
+                              "never",
+                              "provider_idempotency_key"
+                            ]
+                          },
+                          "inputSchema": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "operationRevisionId",
+                          "toolkit",
+                          "operationSlug",
+                          "toolkitVersion",
+                          "capabilityClassification",
+                          "retryPolicy",
+                          "inputSchema"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Pass as `cursor` for the next page; null on the last one."
+                    }
+                  },
+                  "required": [
+                    "connectionId",
+                    "operations",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
+    "/api/connectors/accessible/subscriptions": {
+      "get": {
+        "operationId": "connectors.list_accessible_subscriptions",
+        "x-stability": "stable",
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "List notifications one agent is allowed to receive",
+        "description": "The notifications one agent was approved to receive, a page at a time. A grant to run an app’s actions does not imply receive access. No event content or private service references are returned. Takes a personal API key only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "required": true,
+            "name": "agentId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1024
+            },
+            "required": false,
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            },
+            "required": false,
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List notifications one agent is allowed to receive result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "agentId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "subscriptions": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          },
+                          "connectionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "definitionId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          },
+                          "eventType": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          },
+                          "displayName": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 512
+                          },
+                          "deliveryMode": {
+                            "type": "string",
+                            "enum": [
+                              "webhook",
+                              "polling",
+                              "unknown"
+                            ]
+                          },
+                          "expectedCadenceSeconds": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "exclusiveMinimum": 0
+                          },
+                          "agentId": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 256
+                          },
+                          "destination": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "agent",
+                                  "room",
+                                  "channel"
+                                ]
+                              },
+                              "id": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 256
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "filter": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          },
+                          "scopeVersion": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "active",
+                              "unavailable"
+                            ]
+                          },
+                          "toolkit": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 128
+                          },
+                          "label": {
+                            "type": "string",
+                            "maxLength": 512
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "connectionId",
+                          "definitionId",
+                          "eventType",
+                          "displayName",
+                          "deliveryMode",
+                          "expectedCadenceSeconds",
+                          "agentId",
+                          "destination",
+                          "filter",
+                          "scopeVersion",
+                          "state",
+                          "toolkit",
+                          "label"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 100
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 1024
+                    }
+                  },
+                  "required": [
+                    "agentId",
+                    "subscriptions"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
+    "/api/connectors/usage/agent": {
+      "get": {
+        "operationId": "connectors.list_agent_usage",
+        "x-stability": "stable",
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "List how one agent used the connected apps",
+        "description": "Every action one agent ran in a connected app, newest first, a page at a time: from where, and how it ended. Takes a personal API key only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The agent."
+            },
+            "required": true,
+            "description": "The agent.",
+            "name": "agentId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Where the last page ended."
+            },
+            "required": false,
+            "description": "Where the last page ended.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "How many to return."
+            },
+            "required": false,
+            "description": "How many to return.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List how one agent used the connected apps result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "logicalOperationId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "attemptIndex": {
+                            "type": "integer",
+                            "exclusiveMinimum": 0
+                          },
+                          "surface": {
+                            "type": "string",
+                            "enum": [
+                              "mcp",
+                              "rest",
+                              "cli",
+                              "event",
+                              "extension"
+                            ]
+                          },
+                          "actorKind": {
+                            "type": "string",
+                            "enum": [
+                              "operator",
+                              "agent",
+                              "program",
+                              "event",
+                              "runtime",
+                              "extension"
+                            ]
+                          },
+                          "agentId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "connectionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "toolkit": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "operationRevisionId": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "operationSlug": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "payer": {
+                            "type": "string",
+                            "enum": [
+                              "operator_byo",
+                              "dorkos_managed"
+                            ]
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": [
+                              "success",
+                              "error",
+                              "cancelled",
+                              "outcome_unknown",
+                              "unsupported"
+                            ]
+                          },
+                          "errorCode": {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          "startedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "completedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "logicalOperationId",
+                          "attemptIndex",
+                          "surface",
+                          "actorKind",
+                          "connectionId",
+                          "toolkit",
+                          "operationRevisionId",
+                          "operationSlug",
+                          "payer",
+                          "startedAt"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
+      }
+    },
+    "/api/connectors/program/reviews/{reviewRequestId}": {
+      "get": {
+        "operationId": "connectors.get_program_review",
+        "x-stability": "stable",
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "Read requester-safe status for one program review",
+        "description": "How one account change this program asked for stands: waiting, answered or expired, and where the owner reviews it. Only the API key that asked can read it. Takes a personal API key only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The requested change’s id."
+            },
+            "required": true,
+            "description": "The requested change’s id.",
+            "name": "reviewRequestId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read requester-safe status for one program review result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "reviewRequestId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "reviewUrl": {
+                          "type": "string"
+                        },
+                        "targetStatus": {
+                          "type": "string",
+                          "enum": [
+                            "available",
+                            "unavailable"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "pending"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "reviewRequestId",
+                        "reviewUrl",
+                        "targetStatus",
+                        "expiresAt",
+                        "state"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "reviewRequestId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "reviewUrl": {
+                          "type": "string"
+                        },
+                        "targetStatus": {
+                          "type": "string",
+                          "enum": [
+                            "available",
+                            "unavailable"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "resolving"
+                          ]
+                        },
+                        "resolvedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "reviewRequestId",
+                        "reviewUrl",
+                        "targetStatus",
+                        "expiresAt",
+                        "state",
+                        "resolvedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "reviewRequestId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "reviewUrl": {
+                          "type": "string"
+                        },
+                        "targetStatus": {
+                          "type": "string",
+                          "enum": [
+                            "available",
+                            "unavailable"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "expired"
+                          ]
+                        },
+                        "resolvedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "reviewRequestId",
+                        "reviewUrl",
+                        "targetStatus",
+                        "expiresAt",
+                        "state",
+                        "resolvedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "reviewRequestId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "reviewUrl": {
+                          "type": "string"
+                        },
+                        "targetStatus": {
+                          "type": "string",
+                          "enum": [
+                            "available",
+                            "unavailable"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "denied"
+                          ]
+                        },
+                        "resolvedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "denied"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "reviewRequestId",
+                        "reviewUrl",
+                        "targetStatus",
+                        "expiresAt",
+                        "state",
+                        "resolvedAt",
+                        "outcome"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "reviewRequestId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "reviewUrl": {
+                          "type": "string"
+                        },
+                        "targetStatus": {
+                          "type": "string",
+                          "enum": [
+                            "available",
+                            "unavailable"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "approved"
+                          ]
+                        },
+                        "resolvedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "applied"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "reviewRequestId",
+                        "reviewUrl",
+                        "targetStatus",
+                        "expiresAt",
+                        "state",
+                        "resolvedAt",
+                        "outcome"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "reviewRequestId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "reviewUrl": {
+                          "type": "string"
+                        },
+                        "targetStatus": {
+                          "type": "string",
+                          "enum": [
+                            "available",
+                            "unavailable"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "approved"
+                          ]
+                        },
+                        "resolvedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "authentication_required"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "reviewRequestId",
+                        "reviewUrl",
+                        "targetStatus",
+                        "expiresAt",
+                        "state",
+                        "resolvedAt",
+                        "outcome"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "reviewRequestId": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "reviewUrl": {
+                          "type": "string"
+                        },
+                        "targetStatus": {
+                          "type": "string",
+                          "enum": [
+                            "available",
+                            "unavailable"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "approved"
+                          ]
+                        },
+                        "resolvedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "outcome": {
+                          "type": "string",
+                          "enum": [
+                            "outcome_unknown"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "reviewRequestId",
+                        "reviewUrl",
+                        "targetStatus",
+                        "expiresAt",
+                        "state",
+                        "resolvedAt",
+                        "outcome"
+                      ],
+                      "additionalProperties": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: DorkOS hit an error.\n\nSays:\n\n- `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "apiKey": []
+          }
+        ]
       }
     },
     "/api/extensions": {

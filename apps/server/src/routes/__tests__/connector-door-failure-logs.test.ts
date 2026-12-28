@@ -70,7 +70,12 @@ const deps = {
     pollAuthentication: fail,
   },
   agentApprovals: fail,
-  usage: { listOperatorUsage: fail },
+  usage: {
+    listOperatorUsage: fail,
+    listConnections: fail,
+    listOperations: fail,
+    listAgentUsage: fail,
+  },
   narrowing: { undo: fail },
   allowances: { list: fail, allow: fail, stop: fail },
   teamReads: { db: { select: fail } },
@@ -82,7 +87,6 @@ const deps = {
     mint: () => createServerPrincipal({ kind: 'program', owner: OWNER, credentialId: 'key-a' }),
   },
   authorization: { capabilityIdForTarget: fail },
-  access: { listConnections: fail, listOperations: fail, listAgentUsage: fail },
   eventAccess: { listSubscriptions: fail },
 };
 const providers = {
@@ -195,6 +199,7 @@ describe('a connection request whose service fails', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it.each<[string, Verb, string, object?]>([
+    ['list_catalog', 'get', '/catalog'],
     ['disconnect_impact', 'get', `${ACCOUNT}/disconnect-impact`],
     ['rename_connection', 'patch', ACCOUNT, { label: 'Northwind mail' }],
     ['remove_connection', 'delete', `${ACCOUNT}/listing`],
@@ -216,14 +221,28 @@ describe('a connection request whose service fails', () => {
     expect(inspect(logs, { depth: null })).not.toContain('made-up');
   });
 
-  it('logs only the door and the error’s class for remove_provider_key', async () => {
-    const at = '/providers/composio/credential';
-    const { status, body: answer, logs } = await answerAndLogs('delete', at);
-    expect(status).toBe(500);
-    expect(answer).toEqual(failed('DorkOS hit an error. It’s in the server log.'));
-    expect(logs[0]).toEqual([[LINE, { id: 'connectors.remove_provider_key', error: 'TypeError' }]]);
-    expect(inspect(logs, { depth: null })).not.toContain('made-up');
-  });
+  it.each<[string, Verb, string, Record<string, string>?]>([
+    ['remove_provider_key', 'delete', '/providers/composio/credential'],
+    ['get_program_review', 'get', '/program/reviews/review-a', PROGRAM],
+    ['list_accessible_connections', 'get', '/accessible?agentId=agent-a', PROGRAM],
+    [
+      'list_accessible_operations',
+      'get',
+      '/accessible/connection-a/operations?agentId=agent-a',
+      PROGRAM,
+    ],
+    ['list_accessible_subscriptions', 'get', '/accessible/subscriptions?agentId=agent-a', PROGRAM],
+    ['list_agent_usage', 'get', '/usage/agent?agentId=agent-a', PROGRAM],
+  ])(
+    'logs only the door and the error’s class, in the server’s words, for %s',
+    async (door, verb, at, headers) => {
+      const { status, body: answer, logs } = await answerAndLogs(verb, at, undefined, headers);
+      expect(status).toBe(500);
+      expect(answer).toEqual(failed('DorkOS hit an error. It’s in the server log.'));
+      expect(logs[0]).toEqual([[LINE, { id: `connectors.${door}`, error: 'TypeError' }]]);
+      expect(inspect(logs, { depth: null })).not.toContain('made-up');
+    }
+  );
 
   it.each<[string, Verb, string, object?]>([
     ['get_review', 'get', '/reviews/review-a'],
@@ -347,7 +366,6 @@ describe('a connection request whose service fails', () => {
   );
 
   it.each<[string, Verb, string, object?]>([
-    ['/catalog', 'get', '/catalog'],
     ['/catalog/logos/:serviceSlug', 'get', '/catalog/logos/gmail'],
     [
       '/connections',
@@ -386,23 +404,6 @@ describe('a connection request whose service fails', () => {
       '/reviews/review-a/decision',
       { decision: 'denied' },
     ],
-    ['/program/reviews/:reviewRequestId', 'get', '/program/reviews/review-a', undefined, PROGRAM],
-    ['/accessible', 'get', '/accessible?agentId=agent-a', undefined, PROGRAM],
-    [
-      '/accessible/:connectionId/operations',
-      'get',
-      '/accessible/connection-a/operations?agentId=agent-a',
-      undefined,
-      PROGRAM,
-    ],
-    [
-      '/accessible/subscriptions',
-      'get',
-      '/accessible/subscriptions?agentId=agent-a',
-      undefined,
-      PROGRAM,
-    ],
-    ['/usage/agent', 'get', '/usage/agent?agentId=agent-a', undefined, PROGRAM],
     ['/holds/:holdId', 'delete', '/holds/hold-a'],
     [
       '/connections/:connectionId/writes-back',

@@ -162,6 +162,22 @@ describe('the per-run stop (D7, D13)', () => {
     expect(got).toHaveLength(1);
   });
 
+  it('keeps an owed stop while the computer only owes facts about the run', async () => {
+    const { channel, got } = computerEnd(acking({ outcome: 'closed', runtime: 'claude-code' }));
+    const state = { channel: null as RulesChannel | null, latest: status() };
+    const { face } = faceOn(state);
+    await face.stop(RUN);
+    state.channel = channel;
+    state.latest = { ...status(), held: [], owed: [RUN] };
+    await face.statusApplied();
+    state.latest = { ...status(), held: [], owedMore: true };
+    await face.statusApplied();
+    expect(got).toEqual([]);
+    state.latest = status();
+    await face.statusApplied();
+    expect(got).toEqual([{ op: 'rules.drop', runId: RUN }]);
+  });
+
   it('owes nothing for a run the computer no longer holds, or the face let go', async () => {
     const { channel, got } = computerEnd(acking({ outcome: 'closed', runtime: 'claude-code' }));
     const state = { channel: null as RulesChannel | null, latest: status() };

@@ -17,6 +17,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 import { initBoundary } from '../../lib/boundary.js';
+import { keyLevelGate } from '../../lib/program-reach/key-level-gate.js';
 import { installPrograms } from '../../lib/program-reach/__tests__/program-fixture.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { setAgentHomeRegistry } from '../../services/core/agent-identity/agent-home.js';
@@ -99,10 +100,14 @@ beforeEach(() => {
       return { id: AGENT_ID, name: 'made-up-agent', runtime: 'claude-code' };
     },
   } as unknown as MeshCore;
-  const listener = honoGroupListener([
-    { path: '/api/agents', routes: createAgentsRoutes() },
-    { path: '/api/mesh', routes: createMeshRoutes({ meshCore }) },
-  ]);
+  const listener = honoGroupListener(
+    [
+      { path: '/api/agents', routes: createAgentsRoutes() },
+      { path: '/api/mesh', routes: createMeshRoutes({ meshCore }) },
+    ],
+    // Where `http/hono-api.ts` mounts it: after the chain, ahead of the hand groups.
+    { before: keyLevelGate }
+  );
   target.mount((req, res) => {
     if (via !== 'direct') markIngress(req, via);
     listener(req, res);

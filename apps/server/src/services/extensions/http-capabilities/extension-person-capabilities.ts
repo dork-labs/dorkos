@@ -15,10 +15,10 @@
  * (`personBarActivityActor`), never as the person.
  *
  * Every refusal is a fixed sentence (`extension-door-words.ts`). The rest of
- * the group's person doors are beside this file: turning one on or off, taking a
- * yes back and moving one out (`extension-switch-capabilities.ts`), and the
- * trusted sources (`extension-trust-capabilities.ts`). Approving and "Allow all"
- * stay hand routes for now (`routes/extensions-approval*.ts`). A
+ * the group's person doors are beside this file: allowing one to run and "Allow all"
+ * (`extension-approve-capabilities.ts`), turning one on or off, taking a yes back and
+ * moving one out (`extension-switch-capabilities.ts`), and the trusted sources
+ * (`extension-trust-capabilities.ts`). A
  * network sign-in is refused all four before the mount, by the network level's
  * refused-route list, as on the hand routes.
  *
@@ -92,7 +92,16 @@ export interface ExtensionPersonDeps {
   readonly resolveProject?: (
     dir: string,
     extensionId: string
-  ) => Promise<{ readonly root: string } | null | 'outside'>;
+  ) => Promise<{ readonly root: string; readonly name: string } | null | 'outside'>;
+  /**
+   * The projects one mini app is set up in: the ones that hold a copy of it, and the ones it
+   * reported (`extensions.set_project_settings`). Absent, it is set up in none.
+   */
+  readonly projectsOf?: (
+    extensionId: string
+  ) => Promise<readonly { readonly root: string; readonly name: string }[]>;
+  /** The folder a project-scoped mini app keeps its data under, or null while none is open. */
+  readonly getCwd?: () => string | null;
 }
 
 declare module '../../core/capabilities/capability-definition.js' {
@@ -121,10 +130,19 @@ export function extensionPersonDepsOf(deps: CapabilityDeps): ExtensionPersonDeps
  */
 export async function readyExtensionPersonDeps(deps: CapabilityDeps): Promise<ExtensionPersonDeps> {
   const ready = extensionPersonDepsOf(deps);
-  const state = await waitForExtensions(ready.manager);
+  await extensionsAreReady(ready.manager);
+  return ready;
+}
+
+/**
+ * Wait for the extension system's first start, or refuse as {@link readyExtensionPersonDeps} says.
+ *
+ * @param manager - The extension manager.
+ */
+export async function extensionsAreReady(manager: object): Promise<void> {
+  const state = await waitForExtensions(manager);
   if (state === 'starting') refuse('EXTENSIONS_STARTING');
   if (state === 'failed') refuse('EXTENSIONS_NOT_STARTED');
-  return ready;
 }
 
 /** A refusal from the fixed table (`EXTENSION_DOOR_TOOL_REFUSALS`). */

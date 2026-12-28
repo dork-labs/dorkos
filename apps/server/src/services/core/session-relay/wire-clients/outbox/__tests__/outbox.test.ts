@@ -17,9 +17,9 @@ import {
   setRecordPorts,
 } from '../../../../../runs/records/index.js';
 import { createRunBackgroundWork } from '../../../../../runs/run-background-work.js';
-import { createRunFactsSink } from '../../../../../runs/run-facts-sink.js';
 import { RunStore } from '../../../../../runs/run-store.js';
 import { createTurnUsageStore } from '../../../../../runs/turn-usage/turn-usage-store.js';
+import { remoteFactsOver } from '../../../../../runs/remote-runs/__tests__/remote-fact-fakes.js';
 import { createWireReceiver } from '../../../../../runs/wire-receipts/wire-receiver.js';
 import { remoteRunOwner } from '../../../../../runs/wire-receipts/remote-owner.js';
 import { outboxReports, RequiredRekeyOverWireError } from '../outbox-sink.js';
@@ -275,7 +275,7 @@ describe('sent twice, written once on the home (D3, D4)', () => {
       db,
       store,
       writers: createRecordWriters({ work: createRunBackgroundWork(db, store), store }),
-      report: (f) => createRunFactsSink(store).report(f),
+      facts: remoteFactsOver(store),
       usage: createTurnUsageStore(db, store),
     });
     const sink = outboxReports(outbox);

@@ -43,7 +43,6 @@ import {
 } from './openapi/security-schemes.js';
 import { SERVER_VERSION } from '../../lib/version.js';
 import { registerExtensionDecisionsOpenApi } from '../extensions/inbox/extension-decisions-openapi.js';
-import { registerExtensionApprovalSetOpenApi } from '../extensions/groups/extension-approval-set-openapi.js';
 import { registerExtensionMediaOpenApi } from '../extensions/http/media-openapi.js';
 import { registerConfigBackupsOpenApi } from './config/backups/backups-openapi.js';
 import {
@@ -125,10 +124,6 @@ import {
 } from '@dorkos/shared/search-schemas';
 import { DeepHealthResponseSchema } from '@dorkos/shared/health-schemas';
 import { registerApprovalsOpenApi } from './approvals/approval-openapi.js';
-import {
-  ApproveExtensionRequestSchema,
-  ExtensionTrustOfferSchema,
-} from '@dorkos/shared/extension-approval-schemas';
 import { registerCapabilitiesInOpenApi } from './capabilities/index.js';
 import { composeCapabilityRegistryForDocs } from './self-description/dorkos-registry.js';
 import { ConnectorProviderStatusSchema } from '@dorkos/shared/connector-provider';
@@ -139,12 +134,10 @@ import {
   ConnectorManagementReviewDecisionSchema,
   ConnectorManagementReviewItemSchema,
   ConnectorProgramReviewStatusSchema,
-  ConnectorUsagePageSchema,
 } from '@dorkos/shared/connector-schemas';
 import {
   ConnectorAuthenticationFlowCreateRequestSchema,
   ConnectorAuthenticationFlowStateSchema,
-  ConnectorCatalogResourcePageSchema,
   CONNECTOR_LOGO_SERVICE_ID,
   ConnectorLifecycleResultSchema,
   ConnectorReconnectRequestSchema,
@@ -1695,31 +1688,6 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
-  path: '/api/connectors/catalog',
-  tags: ['Connectors'],
-  summary: 'List the provider-neutral connector catalog',
-  description:
-    'Returns one bounded account-free page. Hand-picked popular apps are always listed, even ' +
-    'before any way to reach apps is set up; live services merge into them by service id. ' +
-    'Native message adapters remain distinct from account routes.',
-  request: {
-    query: z.object({
-      q: z.string().max(200).optional(),
-      cursor: z.string().min(1).max(500).optional(),
-      limit: z.coerce.number().int().min(1).max(100).optional(),
-    }),
-  },
-  responses: {
-    200: {
-      description: 'Account-free connector catalog page',
-      content: { 'application/json': { schema: ConnectorCatalogResourcePageSchema } },
-    },
-    400: problemResponse('Invalid catalog query or cursor'),
-  },
-});
-
-registry.registerPath({
-  method: 'get',
   path: '/api/connectors/catalog/logos/{serviceSlug}',
   tags: ['Connectors'],
   summary: 'Get one catalog app’s logo',
@@ -1831,21 +1799,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/program/reviews/{reviewRequestId}',
-  tags: ['Connectors'],
-  summary: 'Read requester-safe status for one program review',
-  request: { params: z.object({ reviewRequestId: z.string().min(1) }) },
-  responses: {
-    200: {
-      description: 'Requester-safe lifecycle and outcome',
-      content: { 'application/json': { schema: ConnectorProgramReviewStatusSchema } },
-    },
-    404: problemResponse('Review absent or belongs to another requester'),
-  },
-});
-
-registry.registerPath({
   method: 'post',
   path: '/api/connectors/reviews/{reviewRequestId}/decision',
   tags: ['Connectors'],
@@ -1891,27 +1844,6 @@ for (const surface of ['executions', 'cli/executions'] as const) {
   });
 }
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/connectors/usage/agent',
-  tags: ['Connectors'],
-  summary: 'List connector usage for one owned agent',
-  request: {
-    query: z.object({
-      agentId: z.string().min(1),
-      cursor: z.string().min(1).optional(),
-      limit: z.coerce.number().int().min(1).max(100).optional(),
-    }),
-  },
-  responses: {
-    500: INTERNAL_ERROR_RESPONSE,
-    200: {
-      description: 'Agent-scoped connector usage page',
-      content: { 'application/json': { schema: ConnectorUsagePageSchema } },
-    },
-  },
-});
-
 // --- Adding, changing, widening and moving a chat route are capabilities on the mount
 // (`services/relay/chat-routes/`, A1 ruling R6). ---
 
@@ -1950,52 +1882,8 @@ registry.registerPath({
 
 registerApprovalsOpenApi(registry);
 
-registry.registerPath({
-  method: 'put',
-  path: '/api/extensions/{id}/run-approval',
-  operationId: 'extensions.approve_run',
-  tags: ['Extensions'],
-  summary: 'Turn on an extension waiting to run',
-  description:
-    'Records that a person allowed this extension to run code inside DorkOS, bound to the copy on ' +
-    'disk (its folder and the plugin that carried it), and starts it. The body is optional: send ' +
-    'the path, version and plugin of the copy the person was shown (the Activity inbox always ' +
-    'does), and the approval is refused with `412 precondition_failed` unless the copy on disk is still ' +
-    'exactly that one, so an old row can never turn on a copy that took its place. Clears any ' +
-    '"Not now" for this id. A caller naming itself an agent is refused in every posture, and a ' +
-    'signed-in person is required when login is on. There is no MCP tool for this. When the ' +
-    'copy provably came from a source the person does not trust yet (DorkOS’s own installer ' +
-    'recorded where it fetched it from), the response carries `trustOffer`: the app shows ' +
-    '"Next time, trust everything from <source>?" once, right after the answer.',
-  request: {
-    params: z.object({ id: z.string() }),
-    body: {
-      required: false,
-      content: { 'application/json': { schema: ApproveExtensionRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Turned on; the updated extension record, and a one-time trust offer if any',
-      content: {
-        'application/json': {
-          schema: z.object({
-            extension: z.record(z.string(), z.unknown()),
-            trustOffer: ExtensionTrustOfferSchema.optional(),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: an invalid extension id or body'),
-    401: problemResponse('`unauthenticated`: login is on and the caller is not signed in'),
-    403: problemResponse('`person_only`: an agent or another site cannot turn an extension on'),
-    404: problemResponse('`not_found`: no such extension'),
-    409: problemResponse(
-      '`conflict`: the extension ships with DorkOS, or its copy cannot be checked (`detail` says which)'
-    ),
-    412: problemResponse('`precondition_failed`: the copy changed since the person saw it'),
-  },
-});
+// `PUT /api/extensions/{id}/run-approval` and `POST /api/extensions/approve-set` are
+// `extensions.approve_run` and `extensions.approve_set`, described by the mount (DOR-4978).
 
 // The trusted sources (`/api/extensions/trusted-sources`) are capabilities the mount describes
 // (`extensions.trust_source` and its siblings, DOR-4978).
@@ -3248,7 +3136,6 @@ const capabilityRoutes = registerCapabilitiesInOpenApi(
 
 // Extension decisions and per-project settings (spec `flow-multiproject` §7).
 registerExtensionDecisionsOpenApi(registry);
-registerExtensionApprovalSetOpenApi(registry);
 registerExtensionMediaOpenApi(registry);
 registerConfigBackupsOpenApi(registry);
 registerLateDomainOpenApi(registry);

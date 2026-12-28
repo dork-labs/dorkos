@@ -188,6 +188,8 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['runtime-control.cancel', 'chat starts'],
   // What the app's own window reports or looks up, and no window opens on an agent computer.
   ['sessions.report_stream_health', 'window reports'],
+  // The folders a person starts chats in, kept by the home.
+  ['sessions.save_location', 'chat folders'],
   ['errors.report', 'crash reports'],
   ['workbench.check_port', 'port checks'],
   ['workspaces.read_ports', 'workspace ports'],

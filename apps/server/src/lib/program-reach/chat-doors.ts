@@ -282,6 +282,11 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'extensions.list_secrets': 'person',
   // A mini app's open decisions are the person's Inbox, with the chat each came from.
   'extensions.list_decisions': 'person',
+  'extensions.list_inbox_decisions': 'person',
+  // What a mini app saved, and the folders a person starts chats in, as on their paths.
+  'extensions.get_data': 'person',
+  'extensions.get_prefs': 'person',
+  'sessions.save_location': 'person',
   // What an agent is told every turn: its files and its persona.
   'agent.current': 'person',
   'agent.migrate_persona': 'person',
@@ -353,7 +358,8 @@ export const NOT_CHAT_DOMAINS: Readonly<Record<string, string>> = {
   extensions: SETUP,
   capabilities: 'the catalog of what a caller may call',
   connector: SETUP,
-  connectors: 'connections and their actions; chat-scoped ones are rows, owner doors bar a key',
+  connectors:
+    'connections and their actions; chat-scoped ones are rows, owner doors bar a key, and a program’s own reads name no chat',
   cloud: 'the account’s cloud plan, seats and communities',
   page: 'published pages',
   permissions: SETUP,

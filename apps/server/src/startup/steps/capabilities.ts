@@ -300,12 +300,19 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
           db,
         }),
         events: connectorRoutes.events, // a connection's notifications (DOR-5520)
+        // The notifications an agent may receive, as a program reads them by its API key.
+        eventAccess: new ConnectorEventAccessQueryService(
+          connectorEventSubscriptions,
+          { ownsAgent: connectorOwnsAgent },
+          connectorProgramPrincipals,
+          managedEventConsent
+        ),
       },
       // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
       connectionAccessDeps: built.connectionAccessDeps,
       providerKeyDeps: connectorRoutes.providers,
       // DOR-4978: the stores live where the extension routes keep them.
-      ...extensionPersonDoorDeps(refs.extensionManager, activityService, deps.extensions?.dorkHome),
+      ...extensionPersonDoorDeps(refs.extensionManager, activityService, deps.extensions),
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
       ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
       // Terminal close, agent-file status, Shapes and the claim feed (DOR-4978).
@@ -512,14 +519,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
     connectorRegistry,
     capabilities: refs.capabilityRegistry,
     authorization: connectorAuthorization,
-    access: connectorAccess,
     programPrincipals: connectorProgramPrincipals,
-    eventAccess: new ConnectorEventAccessQueryService(
-      connectorEventSubscriptions,
-      { ownsAgent: connectorOwnsAgent },
-      connectorProgramPrincipals,
-      managedEventConsent
-    ),
     ...connectorOwnerBoundary,
   };
   // GET /api/capabilities/catalog — the self-description catalog. (The bare

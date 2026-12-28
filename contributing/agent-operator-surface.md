@@ -109,7 +109,7 @@ A `CapabilityDefinition` carries a `surfaces` object with three optional project
 
 ### Ordinary MCP input schemas
 
-Both ordinary MCP paths register the full `ZodObject` returned by `capabilityMcpInputObject`. It clones the advertised object with top-level strictness, preserves object refinements and field defaults, and adds `approvalToken` only when `canRaiseApproval` permits it. Nested JSON maps stay open according to their own declarations. The capability's executable `input` is never mutated.
+Both ordinary MCP paths register the full `ZodObject` returned by `capabilityMcpInputObject`. It clones the advertised object with top-level strictness, preserves object refinements and field defaults, and adds `approvalToken` only when `canRaiseApproval` permits it. For a program's key on `/mcp`, that includes every tool its level can ask a person about. Nested JSON maps stay open according to their own declarations. The capability's executable `input` is never mutated.
 
 `capabilityInputObject` peels outer preprocessing pipes only to recover the advertised object. The original executable schema stays on the registry, which parses before permission checks, approval hashing and execution. The shared MCP wrapper removes the retry token before that original parse. Do not introduce a second parsed-input invocation path.
 

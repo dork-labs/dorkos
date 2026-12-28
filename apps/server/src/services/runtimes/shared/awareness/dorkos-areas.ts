@@ -158,7 +158,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // `connectors.get_event_source`, `connectors.remove_event_subscription`, DOR-5520), behind
     // the account-decision bar, which refuse agents; let_agent_back_in, answer_agent_request,
     // start_agent_request_sign_in, allow_agent_writes and reverse_access_change also wait for the
-    // owner to confirm it's them.
+    // owner to confirm it's them. A program's own reads by its API key refuse agents too:
+    // `connectors.list_accessible_connections`, `connectors.list_accessible_operations`,
+    // `connectors.list_accessible_subscriptions`, `connectors.list_agent_usage` and
+    // `connectors.get_program_review`. `connectors.list_catalog` is the app catalog.
     covers: ['connector.', 'connectors.'],
     areas: ['permissions'],
     gate: 'per-app grant',
@@ -354,7 +357,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'git.',
       // Where network access and remote access stand, and the Inbox an agent reads as empty
       // (DOR-4978). Marking it read and the push devices refuse every agent. Closing managed
-      // access and turning off the own tunnel only narrow, so any caller may (DOR-574).
+      // access and turning off the own tunnel follow a key's level; people and agents may (DOR-574).
       'lan-access.',
       'remote-access.',
       'tunnel.',

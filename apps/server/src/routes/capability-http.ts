@@ -53,6 +53,7 @@ import { problem, sendProblem } from '@dorkos/http-kit';
 import { experimentOffProblem } from './capability-prechecks.js';
 import { precheckOf } from './cloud-account-prechecks.js';
 import { SKIPPABLE_MIDDLEWARE } from './capability-mount-skips.js';
+import { keyLevelGate } from '../lib/program-reach/key-level-gate.js';
 import { assertHttpShape } from './capability-http-shape.js';
 import { bodyDisagreesWithPath, requestInput } from './capability-http-input.js';
 
@@ -209,7 +210,7 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
 
 /**
  * Refuse to start when the registry holds a capability behind the account-decision
- * bar (`http.callerBar: 'account-decision'`) and the doors were given no policy to
+ * or the connector-program bar (`http.callerBar`) and the doors were given no policy to
  * run it with (the person bar needs none: the mount runs `assessPerson` itself).
  * Without one the mount mints no proof and the registry refuses every such call:
  * a wiring fault, said at boot rather than as a refusal on each request.
@@ -222,15 +223,21 @@ export function assertCallerBarWired(
   registry: Pick<CapabilityRegistry, 'capabilities'>,
   ports: CapabilityDoorPorts | undefined
 ): void {
-  if (ports?.accountDecision) return;
-  const barred = registry.capabilities
-    .filter((capability) => capability.surfaces.http?.callerBar === 'account-decision')
-    .map((capability) => capability.id);
-  if (barred.length > 0) {
-    throw new Error(
-      `Capabilities ${barred.join(', ')} declare the account-decision bar, but the HTTP ` +
-        'doors were given no policy for it (`capabilityPorts.accountDecision`).'
-    );
+  const policies = [
+    ['account-decision', 'accountDecision'],
+    ['connector-program', 'connectorProgram'],
+  ] as const;
+  for (const [bar, port] of policies) {
+    if (ports?.[port]) continue;
+    const barred = registry.capabilities
+      .filter((capability) => capability.surfaces.http?.callerBar === bar)
+      .map((capability) => capability.id);
+    if (barred.length > 0) {
+      throw new Error(
+        `Capabilities ${barred.join(', ')} declare the ${bar} bar, but the HTTP ` +
+          `doors were given no policy for it (\`capabilityPorts.${port}\`).`
+      );
+    }
   }
 }
 
@@ -355,6 +362,8 @@ interface AppRoute {
   readonly shape: string;
   readonly segments: readonly PatternSegment[];
   readonly mounted: boolean;
+  /** Whether it is the one gate for a program's key, told by what it runs. */
+  readonly keyGate: boolean;
 }
 
 /** One capability path, and where the app mounted it (`-1` when it did not). */
@@ -377,6 +386,7 @@ function appRoutes(app: Pick<Hono, 'routes'>): AppRoute[] {
     shape: routeKey(route.method, route.path),
     segments: patternSegments(route.path),
     mounted: isMountRoute(route.handler),
+    keyGate: (route.handler as unknown) === keyLevelGate,
   }));
 }
 
@@ -400,15 +410,17 @@ function servedPaths(
 
 /**
  * How many middlewares (`ALL`) registered after the mount cover one capability
- * path, by the key a {@link SKIPPABLE_MIDDLEWARE} row has.
+ * path, by the key a {@link SKIPPABLE_MIDDLEWARE} row has. The one gate for a
+ * program's key is not counted: it sits behind the mount on purpose, since a
+ * mounted path answers a key itself (DOR-5325).
  */
 function skippedBy(
   served: ServedPath,
   routes: readonly AppRoute[]
 ): Map<string, { label: string; count: number }> {
   const skipped = new Map<string, { label: string; count: number }>();
-  for (const { index, label, method, mounted, segments } of routes) {
-    if (mounted || method !== 'ALL' || index <= served.at) continue;
+  for (const { index, label, method, mounted, keyGate, segments } of routes) {
+    if (mounted || keyGate || method !== 'ALL' || index <= served.at) continue;
     if (!patternsOverlap(served.segments, segments)) continue;
     const key = `${served.method} ${served.path} skips ${label}`;
     skipped.set(key, { label, count: (skipped.get(key)?.count ?? 0) + 1 });
@@ -449,7 +461,8 @@ export function skippedMiddlewareCounts(
  * capability would take it); and hand middleware (`ALL`) registered after it
  * on a path it covers, which would never run for the capability, unless a
  * {@link SKIPPABLE_MIDDLEWARE} row says why it has nothing to do there and
- * states at least as many as the app holds. Middleware registered before the
+ * states at least as many as the app holds. The one exception that needs no row
+ * is the gate for a program's key (`keyLevelGate`). Middleware registered before the
  * mount runs first, as for every route, and is not a claim. The mount's own
  * routes are never counted against each other.
  *

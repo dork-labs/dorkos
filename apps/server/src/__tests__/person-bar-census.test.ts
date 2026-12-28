@@ -61,7 +61,10 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'routes/tasks.ts': ['clearsTheAgentBar'],
   'routes/config.ts': ['refuseLocalTokenToAProgram'],
   'routes/config-write-authority.ts': ['requireOperatorCookieUnderLogin', 'trustedCaller'],
-  'routes/extensions-approval.ts': ['refusedNotAPerson'],
+  // A person's yes to a mini app's code is a capability behind the mount's person bar (DOR-4978).
+  'services/extensions/http-capabilities/extension-approve-capabilities.ts': [
+    "callerBar: 'person'",
+  ],
   'routes/extensions-person-bar.ts': ['assessPerson'],
   // The person bar itself, run by the hand routes and the mount (DOR-4978).
   'lib/http/person-bar.ts': ['requireOperatorCookieUnderLogin', 'trustedCaller'],
@@ -69,6 +72,8 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'routes/marketplace/package-actions.ts': ['trustedCaller'],
   'routes/connector-management.ts': ['resolveConnectorOperator'],
   'routes/connector-resources.ts': ['resolveConnectorOperator'],
+  // Who may ask for a review of an account change: the owner's part is the account-decision bar.
+  'lib/http/connector-program-bar.ts': ['accountDecisionBar(facts, policy)'],
   'routes/extensions-rooms-bar.ts': ['personSessionRequired'],
   'routes/room-caller.ts': ['PERSON_SESSION_REQUIRED'],
   'routes/session-send-message.ts': ['httpLaunchOf', 'askForPersonBeforeChat'],

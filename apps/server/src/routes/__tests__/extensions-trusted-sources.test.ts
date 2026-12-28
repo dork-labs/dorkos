@@ -85,7 +85,7 @@ describe('trusted sources', () => {
     signedInUser = undefined;
     manager = {
       get: vi.fn().mockReturnValue(flowRecord),
-      approveToRun: vi.fn().mockResolvedValue({ id: 'flow' }),
+      approveToRun: vi.fn().mockResolvedValue(flowRecord),
       trustOfferFor: vi
         .fn()
         .mockImplementation(() =>

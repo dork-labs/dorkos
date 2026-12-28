@@ -4,6 +4,7 @@
  *
  * @module capability-caller-bars
  */
+export * from './capability-connector-program.js';
 export * from './capability-decision-subjects.js';
 export * from './capability-package-source.js';
 export * from './capability-place-bar.js';
@@ -71,6 +72,10 @@ export * from './capability-place-bar.js';
  *   (`HttpSurface.placeSentence`). A person, an agent and a program here all pass, so it proves
  *   nobody's authority: never with an audience, a network mode, a hold or an MCP surface. Not the
  *   `this-computer` bar, which is a person's: this one admits a container-port request with a cookie.
+ * - `connector-program`: only a program, by its own verified API key, at the connector doors made
+ *   for one (`lib/http/connector-program-bar.ts`): the check their hand routes run, for the declared
+ *   door (`HttpSurface.connectorProgramDoor`), in its order and words. Not the `program` bar, which
+ *   refuses every other caller with one sentence and never takes an approval token beside a key.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -85,7 +90,8 @@ export type HttpCallerBar =
   | 'local-browser'
   | 'decision-authority'
   | 'package-source'
-  | 'place';
+  | 'place'
+  | 'connector-program';
 
 /** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
 export const DECISION_AUTHORITY_REFUSAL =
@@ -468,6 +474,13 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Check the model, endpoint, and token limits.',
   'Choose an account from Runtimes.',
   'Send the folder to hide as `path`.',
+  // A person's yes to a mini app's code (`extensions.approve_run`, `extensions.approve_set`).
+  'Send the path and version of the extension you were shown.',
+  'Send the plugin and the extensions you were shown.',
+  // A mini app's settings for one project (`extensions.set_project_settings`).
+  'Send { project, value }.',
+  // Saving a folder to start chats in (`sessions.save_location`).
+  'Choose a valid chat folder.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

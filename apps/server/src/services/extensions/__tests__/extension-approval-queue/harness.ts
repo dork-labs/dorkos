@@ -84,7 +84,10 @@ import {
   startExtensionApprovalQueue,
   type ExtensionApprovalQueue,
 } from '../../extension-approval-queue.js';
-import { createExtensionsRoutes } from '../../../../routes/extensions.js';
+import {
+  broadcastExtensionReloaded,
+  createExtensionsRoutes,
+} from '../../../../routes/extensions.js';
 import { extensionDoorRoutes } from '../../http-capabilities/__tests__/extension-doors-fixture.js';
 import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
 
@@ -215,7 +218,10 @@ beforeEach(async () => {
         }),
       },
       // "Not now" and the rest of the person's doors are on the capability mount (DOR-4978).
-      { path: '/', routes: extensionDoorRoutes(h.manager) },
+      {
+        path: '/',
+        routes: extensionDoorRoutes(h.manager, { broadcastReloaded: broadcastExtensionReloaded }),
+      },
     ])
   );
 });

@@ -126,14 +126,21 @@ export function capabilitiesForMcpServer(
  * invocation wrapper removes it before registry parsing and approval binding.
  *
  * @param capability - The capability whose advertised input to project.
+ * @param caller - Who the tool is shown to: a program's key can be asked about
+ *   a call no other caller is, and its retry carries the token too.
  * @returns A strict full object for ordinary MCP registration, or a
  *   key-dropping one for a capability whose MCP surface says `unknownArguments: 'drop'`.
  */
-export function capabilityMcpInputObject(capability: CapabilityDefinition): z.ZodObject {
+export function capabilityMcpInputObject(
+  capability: CapabilityDefinition,
+  caller?: Pick<CapabilityInvocationContext, 'keyWrites'>
+): z.ZodObject {
   // A tool moved off the hand gate drops an unknown argument, as it always did (C9a).
   const object = capabilityInputObject(capability);
   const input = capability.surfaces.mcp?.unknownArguments === 'drop' ? object : object.strict();
-  return canRaiseApproval(capability) ? input.safeExtend(approvalTokenArgument()) : input;
+  return canRaiseApproval(capability, caller?.keyWrites)
+    ? input.safeExtend(approvalTokenArgument())
+    : input;
 }
 
 /**
@@ -303,7 +310,7 @@ export async function invokeCapabilityAsMcpResult(
   // call has one to lift off — anything else gets its arguments through untouched
   // rather than silently losing a field of that name.
   const { approvalToken, input } =
-    capability && canRaiseApproval(capability)
+    capability && canRaiseApproval(capability, context?.keyWrites)
       ? splitApprovalToken(args)
       : { approvalToken: undefined, input: args };
 
