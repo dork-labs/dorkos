@@ -68,6 +68,8 @@ export interface ApiErrorBody {
   status?: string | number;
   /** Plain-language explanation carried by a structured refusal. */
   message?: string;
+  /** On a permission refusal: whether asking a person could get past it. */
+  approvable?: boolean;
   /** Machine-readable error code, e.g. `AUTH_REQUIRED` from the login gate. */
   code?: string;
 }
@@ -225,6 +227,18 @@ function agentIdentityHeaders(baseUrl: string): Record<string, string> {
   return token && reachesTurnServer(baseUrl) ? { 'X-DorkOS-Agent': token } : {};
 }
 
+/**
+ * What a call made now does with this process's agent token: `none` when there
+ * is no token, `sent` when the call carries it, and `withheld` when the caller
+ * chose another server (`DORKOS_PORT`), which did not mint it. A withheld call
+ * would go out under a saved key or no name at all.
+ */
+export function agentTokenUse(): 'none' | 'sent' | 'withheld' {
+  // eslint-disable-next-line no-restricted-syntax -- DORKOS_AGENT_TOKEN is injected into the spawned agent's env by the server, not CLI config
+  if (!process.env.DORKOS_AGENT_TOKEN?.trim()) return 'none';
+  return 'X-DorkOS-Agent' in agentIdentityHeaders(getServerBaseUrl()) ? 'sent' : 'withheld';
+}
+
 /** Absolute path of the file the CLI reads a saved API key from. */
 function apiKeyFilePath(): string {
   return path.join(resolveDorkHome(), API_KEY_FILE_NAME);
@@ -246,7 +260,17 @@ export function resolveApiKey(): string | null {
   // eslint-disable-next-line no-restricted-syntax -- read at call time so a command can set it before dispatch
   const fromEnv = process.env[API_KEY_ENV_VAR]?.trim();
   if (fromEnv) return fromEnv;
+  return readSavedApiKey();
+}
 
+/**
+ * The key saved in `<dork home>/api-key`, the command line's own key, whether
+ * or not `DORKOS_API_KEY` is set. The server runs that key at the lowest level
+ * whatever its program row says, so `dorkos ask` tells it apart from any other.
+ *
+ * @returns The trimmed saved key, or `null` when the file is missing or empty.
+ */
+export function readSavedApiKey(): string | null {
   try {
     const fromFile = fs.readFileSync(apiKeyFilePath(), 'utf-8').trim();
     if (fromFile) return fromFile;
@@ -356,13 +380,15 @@ export async function apiCall<T>(
  * @param apiPath - Path on the server (must start with `/`).
  * @param body - Optional request body to JSON-encode.
  * @param headers - Extra request headers, merged last.
+ * @param signal - Aborts the request and its body, e.g. on Ctrl-C while a stream is read.
  * @returns The successful response, body untouched.
  */
 export async function apiRequest(
   method: string,
   apiPath: string,
   body?: unknown,
-  headers?: Record<string, string>
+  headers?: Record<string, string>,
+  signal?: AbortSignal
 ): Promise<Response> {
   const baseUrl = getServerBaseUrl();
   const url = `${baseUrl}${apiPath}`;
@@ -384,6 +410,7 @@ export async function apiRequest(
         ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
+      ...(signal ? { signal } : {}),
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

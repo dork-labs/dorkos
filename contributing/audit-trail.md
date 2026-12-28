@@ -68,7 +68,7 @@ The request scope is lazy: the actor and credential are read the first time some
 
 ## Runtime tool calls (PR3)
 
-`services/record/audit/record-tool-use.ts` wraps every runtime at the registration seam (`core/runtime-seam/decorate-runtime.ts`) and writes one `runtime.tool_used` row per tool call when it settles (`status` `complete` or `error`). It reads only the runtime-neutral `StreamEvent`s, so a new runtime is covered as long as its mapper emits `toolCallId`, `toolName`, `input` and a terminal `status`. Rules a change here must keep:
+`services/runtimes/shared/tools/record-tool-use.ts` wraps every runtime at the registration seam (`core/runtime-seam/decorate-runtime.ts`) and reports each tool call when it settles (`status` `complete` or `error`), through the turn port's `toolCalls` (`@dorkos/shared/space-turn-port`). `services/record/audit/tool-call-row.ts` turns a report into one `runtime.tool_used` row; an agent computer sends it home as a record instead (`core/record-producer/tool-call-records.ts`). The observer reads only the runtime-neutral `StreamEvent`s, so a new runtime is covered as long as its mapper emits `toolCallId`, `toolName`, `input` and a terminal `status`. Rules a change here must keep:
 
 - Claude's `tool_call_end` is not terminal (DOR-2011); only a terminal status settles a call, and a call settles once.
 - DorkOS's own tools are skipped, as each runtime spells them (`mcp__dorkos__*` for Claude Code and Codex, `dorkos_*` for OpenCode, the bare MCP tool name a capability lists, for Doe); the gate records them. Only the running runtime's spelling counts.
@@ -76,6 +76,7 @@ The request scope is lazy: the actor and credential are read the first time some
 - Helper agents: Claude Code's helper calls never reach the stream, so `runtimes/claude-code/audit-tool-hooks.ts` records them from the SDK `PostToolUse`/`PostToolUseFailure` hooks (only inputs with an `agent_id`); Doe's arrive through `DoeTurnEvents.onHelperTool`. Host OpenCode's live mapper reports completed and failed calls from an active helper through the injected `openCodeHelperTools` observer. The report contains the call's input and outcome, with the parent turn supplying its actor. Codex reports the helper's start (`runtime.helper_started`).
 - The actor is the agent whose home the turn stands in, resolved by `resolveAgentHome` like every other turn-path identity check (`toolActorOf`), named by its mesh id and display name.
 - The actor is named explicitly on each row: an async generator's body runs in its consumer's ALS context, so the scope is not reliable there.
+- An approved connector read runs only once its row is written (`recordApprovedRead`). "Sent home" is not written, so an agent computer refuses the read.
 - Target extraction is `toolTarget`; add a tool shape there with a row in its test table. Never record a full input or output: the transcript already has it. A target is swept for secrets before it is cut short, and the writer sweeps `target.id` as well as `target.name`.
 
 ## Pausing an agent (PR5)

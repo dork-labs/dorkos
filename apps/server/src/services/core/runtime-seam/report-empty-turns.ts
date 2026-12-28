@@ -4,7 +4,7 @@
  * Claude Code always told the person "The agent did not respond" when a turn
  * ended with nothing to show. Codex, OpenCode and Doe did not: the reply just
  * stopped, and the person was left looking at a finished turn with no words in
- * it and no reason. The decision lives in `runtimes/shared/empty-stream-guard.ts`;
+ * it and no reason. The decision lives in `@dorkos/shared/empty-stream-guard`;
  * this decorator applies it once, at the registration seam, so every runtime
  * that can be registered gets it and a new one cannot be built without it.
  *
@@ -22,7 +22,7 @@ import {
   emptyTurnFailure,
   watchForEmptyTurn,
   type EmptyTurnWatch,
-} from '../../runtimes/shared/empty-stream-guard.js';
+} from '@dorkos/shared/empty-stream-guard';
 
 /**
  * Whether the room this turn answers in owns what its silence means.

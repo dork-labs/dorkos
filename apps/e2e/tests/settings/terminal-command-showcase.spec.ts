@@ -166,14 +166,8 @@ test.describe('Terminal command showcase @smoke', () => {
       };
     }, ALIAS_LINE);
     await page.goto('/?settings=terminal-command');
-    // On a phone, Settings opens on its list of sections; the person taps one to open it.
-    // The open section's sheet is named for the section, not "Settings", so it is found
-    // as the one dialog on the page.
-    await page
-      .getByRole('dialog', { name: 'Settings' })
-      .getByRole('button', { name: 'Terminal command', exact: true })
-      .click({ timeout: PLAYGROUND_COLD_START_MS });
-    const dialog = page.getByRole('dialog');
+    // The link names the section, so a phone opens on it, in a sheet named for it.
+    const dialog = page.getByRole('dialog', { name: 'Terminal command' });
     await expect(
       dialog.getByText('Installed, but Terminal can’t find it yet.', { exact: false })
     ).toBeVisible({ timeout: PLAYGROUND_COLD_START_MS });

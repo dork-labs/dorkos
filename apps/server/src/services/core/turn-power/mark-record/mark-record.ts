@@ -155,11 +155,6 @@ export function setTurnMarkedSink(next: TurnMarkedSink | undefined): void {
   sink = next;
 }
 
-/** Whether a `turn.marked` row has somewhere to go. */
-export function turnMarkedSinkReady(): boolean {
-  return sink !== undefined;
-}
-
 /**
  * Session (first id) → the turn its kept keys belong to, the keys already written, and the ids of
  * the rows stored for that turn, oldest first.
