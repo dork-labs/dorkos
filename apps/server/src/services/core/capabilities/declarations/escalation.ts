@@ -18,13 +18,15 @@
 import type { ApprovalOrigin } from '@dorkos/shared/approval-schemas';
 import type { CapabilityDefinition, CapabilityDeps } from '../capability-definition.js';
 import type { CapabilityInvocationContext } from '../registry.js';
-import type { CallPermission } from '../permission-enforcement.js';
+import { resolveCallPermission, type CallPermission } from '../permission-enforcement.js';
 import type { GatedAction, TierEnforcementDecision } from '../tier-enforcement.js';
 import {
   noteEscalatedGrant,
   runToolCallEscalator,
+  type PermissionForAction,
   type ToolCallContext,
 } from '../tool-call-escalation.js';
+import { principalTurnOf } from '../marked-turn-holds.js';
 import { forceWireCard, wireComputerOf } from '../wire/wire-gate.js';
 
 /** The gate's first refusal, the agent computer's or the wire table's (W12), for `registry.ts`. */
@@ -142,7 +144,15 @@ async function escalateOwnCall(
     ...(supplied.sessionId ? { sessionId: supplied.sessionId } : {}),
     ...(supplied.cwd ? { cwd: supplied.cwd } : {}),
   };
-  const escalation = await runToolCallEscalator((call) => escalate(deps, call), {
+  const permissionFor: PermissionForAction = (action) =>
+    resolveCallPermission({
+      action,
+      input,
+      ...(supplied.identity ? { identity: supplied.identity } : {}),
+      ...(supplied.sessionId ? { sessionId: supplied.sessionId } : {}),
+      ...principalTurnOf(supplied.serverPrincipal),
+    });
+  const escalation = await runToolCallEscalator((call) => escalate(deps, call, permissionFor), {
     action: capability,
     input,
     permission,

@@ -244,6 +244,7 @@ import {
 import type { RoomMergeService } from './repo/room-merge-service.js';
 import type { RoomRepoService } from './repo/room-repo-service.js';
 import { setUpRoomFilesCapability } from './repo/room-setup-capability.js';
+import { ROOM_MERGE_ACTION } from './doors/room-merge-action.js';
 import { repoStatusCapability } from './repo/repo-status-capability.js';
 
 /**
@@ -524,8 +525,7 @@ export const roomsDomain: CapabilityDomain = {
       },
     }),
     defineCapability({
-      id: 'rooms.merge',
-      title: 'Merge your work into the room',
+      ...ROOM_MERGE_ACTION,
       description:
         'Bring the work you have committed in this room’s working copy into the room itself, ' +
         'where everyone else can see it and build on it. ' +
@@ -538,12 +538,6 @@ export const roomsDomain: CapabilityDomain = {
         'right now, yours waits its turn. ' +
         'When it lands, the room gets one line saying what you merged — you do not need to ' +
         'announce it as well.',
-      tier: 'act',
-      area: 'rooms',
-      // A person may set Rooms to Ask, so this can raise a card: these are
-      // the arguments it shows (spec `agent-permissions` D2).
-      approvalDisplayFields: ['roomId', 'summary'],
-      approvalSubject: { field: 'roomId', kind: 'room' },
       input: z.object({
         roomId: z
           .string()

@@ -200,7 +200,7 @@ const NO_ROW: Record<string, string[]> = {
     'rooms.toggle_reaction',
   ],
   'a room it is in from the start, with no other agent': ['rooms.open'],
-  'the merge service checks membership and ownership': ['rooms.merge_work'],
+  'an agent’s call is decided as `rooms.merge`, which has the row': ['rooms.merge_work'],
   'its own notes, claims, records and wakes': [
     'heartbeat.end_beat',
     'memory.write',
