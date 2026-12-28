@@ -13,8 +13,7 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import type { ExtensionRecord } from '@dorkos/extension-api';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { createExtensionsRoutes } from '../extensions.js';
-import { PREFS_MAX_BYTES } from '../extensions-prefs.js';
+import { PREFS_MAX_BYTES } from '../../services/extensions/http-capabilities/extension-saved-data-capabilities.js';
 import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 
@@ -44,18 +43,7 @@ beforeEach(async () => {
     listShadowedPublic: vi.fn().mockReturnValue([]),
   };
   target.mount(
-    honoGroupListener([
-      // Reading it back is `extensions.get_prefs` on the capability mount (DOR-4978).
-      { path: '/', routes: extensionDoorRoutes(manager as never, { dorkHome }) },
-      {
-        path: '/api/extensions',
-        routes: createExtensionsRoutes({
-          manager: manager as unknown as Parameters<typeof createExtensionsRoutes>[0]['manager'],
-          dorkHome,
-          getCwd: () => null,
-        }),
-      },
-    ])
+    honoGroupListener([{ path: '/', routes: extensionDoorRoutes(manager as never, { dorkHome }) }])
   );
 });
 afterEach(async () => {

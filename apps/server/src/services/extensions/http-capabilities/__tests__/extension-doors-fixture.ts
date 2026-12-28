@@ -12,9 +12,15 @@ import { Hono } from 'hono';
 import type { ApiEnv } from '../../../../http/api-chain.js';
 import { createCapabilitiesInvokeRoutes } from '../../../../routes/capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../../../../routes/capability-http.js';
-import { composeRegistry } from '../../../core/capabilities/index.js';
+import {
+  composeRegistry,
+  type CapabilityInvocationObserver,
+} from '../../../core/capabilities/index.js';
 import { projectRegistry } from '../../../projects/project-registry.js';
-import { personActivityActor } from '../../../record/activity/activity-actor.js';
+import {
+  activityActorForIdentity,
+  personActivityActor,
+} from '../../../record/activity/activity-actor.js';
 import type { ExtensionManager } from '../../extension-manager.js';
 import {
   extensionPersonDomain,
@@ -33,28 +39,43 @@ const DOMAINS = [extensionPersonDomain, extensionListDomain, extensionDecisionLi
  * @param extra - The broadcast, the Activity feed, the waiting list's request code, the data
  *   directory and the trusted sources, when the test reads them.
  * @param log - The registry's log, for a test that reads what a failure writes.
+ * @param observer - What each call is reported to, for a test that reads the audit log.
  */
 export function extensionDoorRoutes(
   manager: Partial<ExtensionManager>,
   extra: Partial<Omit<ExtensionPersonDeps, 'manager'>> = {},
-  log: Logger = noopLogger
+  log: Logger = noopLogger,
+  observer?: CapabilityInvocationObserver
 ): Hono<ApiEnv> {
-  const registry = composeRegistry(DOMAINS, {
-    logger: log,
-    extensionDecisionListDeps: { manager },
-    extensionPersonDeps: {
-      manager: manager as ExtensionManager,
-      broadcastReloaded: extra.broadcastReloaded ?? (() => {}),
-      resolveProject: extra.resolveProject ?? ((dir, id) => projectRegistry.resolveWithin(dir, id)),
-      projectsOf: extra.projectsOf ?? ((id) => projectRegistry.listForExtension(id)),
-      personActor: personActivityActor,
-      ...(extra.activity ? { activity: extra.activity } : {}),
-      ...(extra.approvalRequestCode ? { approvalRequestCode: extra.approvalRequestCode } : {}),
-      ...(extra.dorkHome ? { dorkHome: extra.dorkHome } : {}),
-      ...(extra.getCwd ? { getCwd: extra.getCwd } : {}),
-      ...(extra.trustedSources ? { trustedSources: extra.trustedSources } : {}),
+  const registry = composeRegistry(
+    DOMAINS,
+    {
+      logger: log,
+      extensionDecisionListDeps: {
+        manager,
+        personActor: personActivityActor,
+        ...(extra.activity ? { activity: extra.activity } : {}),
+      },
+      extensionPersonDeps: {
+        manager: manager as ExtensionManager,
+        broadcastReloaded: extra.broadcastReloaded ?? (() => {}),
+        resolveProject:
+          extra.resolveProject ?? ((dir, id) => projectRegistry.resolveWithin(dir, id)),
+        projectsOf: extra.projectsOf ?? ((id) => projectRegistry.listForExtension(id)),
+        personActor: personActivityActor,
+        actorFor: ({ identity, agentIdentityPresented }) =>
+          identity || agentIdentityPresented
+            ? activityActorForIdentity(identity)
+            : personActivityActor(),
+        ...(extra.activity ? { activity: extra.activity } : {}),
+        ...(extra.approvalRequestCode ? { approvalRequestCode: extra.approvalRequestCode } : {}),
+        ...(extra.dorkHome ? { dorkHome: extra.dorkHome } : {}),
+        ...(extra.getCwd ? { getCwd: extra.getCwd } : {}),
+        ...(extra.trustedSources ? { trustedSources: extra.trustedSources } : {}),
+      },
     },
-  });
+    observer
+  );
   const rest = createCapabilityHttpRoutes({
     registry: () => registry,
     capabilities: DOMAINS.flatMap((domain) => domain.capabilities),

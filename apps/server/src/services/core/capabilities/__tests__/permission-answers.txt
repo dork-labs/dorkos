@@ -256,7 +256,7 @@ connectors: add_event_subscription, allow_agent_writes, answer_agent_request, ap
 debug: doc_channel_metrics
 diff: advance_baseline
 directory: create
-extensions: approve_run, approve_set, disable_extension, dismiss_approval, enable_extension, forget_approval, move_out, remove, restart, revoke_run_approval, set_project_settings, stop_trusting_source, trust_source
+extensions: answer_decision, answer_offer, answer_own_decision, approve_run, approve_set, disable_extension, dismiss_approval, enable_extension, forget_approval, move_out, remove, restart, revoke_run_approval, set_project_settings, stop_trusting_source, trust_source
 files: create, delete, rename, reveal, save
 harness: create_sync, move_skill
 heartbeat: choose_triage_credits, view_page
@@ -390,6 +390,7 @@ workspaces: create_workspace, delete, get, list, lookup, read_ports, scan
   no agent named              xxxxx xxxxx xxxxx xxxxx xxxxx
 agent: send
 canvas: recover_doc_file_save, send_doc_event
+extensions: create_media_ticket, remove_secret, reset_setting, save_data, save_prefs, set_secret, set_setting
 runs: halt
 runtimes: find_ollama, list_doe_credits_models, list_ollama_models
 sessions: cancel_continue, close_canvas_document, continue, list_canvas, open_canvas_document, read_canvas_document, set_canvas_editing, update_canvas_document, wait_for_reset

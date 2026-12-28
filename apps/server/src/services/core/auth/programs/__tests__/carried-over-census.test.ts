@@ -18,6 +18,8 @@
  *   registry's `callerBarContext` refuses a key at either; the `agent-shell`
  *   bar (DOR-5645) wants that too, and only through its own door, which a
  *   request carrying a key never is;
+ * - the `mini-app` bar (DOR-4978): a write behind it has a `person` answer in `KEY_WRITES`, so
+ *   the key rule the mount runs refuses every key, whatever its level;
  * - the `program` bar (DOR-5463) admits exactly a key: a program's claims on
  *   work are its own to take, so those doors are reached on purpose;
  * - the `connector-program` bar admits exactly a key too: a program's own reads of the
@@ -73,6 +75,7 @@ import { createServerPrincipal } from '../../../../connectors/principal/server-p
 import { refuseUntrustedSourceWrite } from '../../../../../lib/http/package-source-bar.js';
 import { assessPlace } from '../../../../../lib/http/place-bar.js';
 import { assessLocalBrowser } from '../../../../../lib/http/local-browser-bar.js';
+import { keyWritesOf } from '../../../../../lib/program-reach/key-writes.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { harnessWriteDomain } from '../../../runtime-doors/settings/harness-write-capabilities.js';
 import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
@@ -93,6 +96,10 @@ import {
 } from '../../../capabilities/context/owner-authority.js';
 import { composeCapabilityRegistryForDocs } from '../../../self-description/dorkos-registry.js';
 import { extensionApproveCapabilities } from '../../../../extensions/http-capabilities/extension-approve-capabilities.js';
+import {
+  answerOwnDecisionCapability,
+  extensionDecisionAnswerCapabilities,
+} from '../../../../extensions/http-capabilities/extension-decision-answer-capabilities.js';
 import { setProjectSettingsCapability } from '../../../../extensions/http-capabilities/extension-project-settings-capability.js';
 import { extensionPersonDomain } from '../../../../extensions/http-capabilities/extension-person-capabilities.js';
 import { extensionSwitchCapabilities } from '../../../../extensions/http-capabilities/extension-switch-capabilities.js';
@@ -127,6 +134,11 @@ const BARRED_DOMAINS = [
   },
   // A person's switches for one mini app (DOR-4978): the person bar refuses a key.
   { name: 'extensions', capabilities: [...extensionSwitchCapabilities] },
+  // Answering what a mini app asked (DOR-4978): the person bar refuses a key.
+  {
+    name: 'extensions',
+    capabilities: [...extensionDecisionAnswerCapabilities, answerOwnDecisionCapability],
+  },
   directoryDomain,
   spaceComputersDomain,
   telemetryDestinationDomain,
@@ -215,6 +227,7 @@ type Verdict =
   | 'connector-program'
   | 'chat-turn'
   | 'agent-shell'
+  | 'key-rule'
   | 'held'
   | 'person-bar'
   | 'handler'
@@ -304,6 +317,13 @@ async function verdictOf(
   if (http.callerBar === 'package-source') {
     const refused = refuseUntrustedSourceWrite(keyFacts(http.method), http.packageSourceWrite!);
     return refused ? 'package-source' : 'reached';
+  }
+  // A mini app's own writes (DOR-4978): no key may, whatever its level.
+  if (http.callerBar === 'mini-app') {
+    const rule = keyWritesOf({ user: { credential: 'api-key', credentialId: 'made-up-key' } })!;
+    return rule.refusal(capability.id, capability.tier)?.code === 'person_only'
+      ? 'key-rule'
+      : 'reached';
   }
   // Where the caller is, never who: the key's request is from this computer, so it goes on.
   if (http.callerBar === 'place') {

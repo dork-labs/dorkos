@@ -117,6 +117,7 @@ import {
 import { accountDecisionPassed } from '../services/core/capabilities/context/owner-authority.js';
 import { isMarkedCrossSite, isTrustedRequestOrigin } from '../lib/http/person-bar.js';
 import {
+  passesOf,
   personBarCheck,
   type CallerBarCheck,
   type CallerBarPasses,
@@ -273,7 +274,7 @@ export async function dispatchCapability(
   // The caller bar, before the input is read (DOR-4978): the same function the
   // hand routes run, so the order, codes and step-up note match. Then any request
   // fact it declares (`http.requestFacts`), as the hand guards checked it next.
-  const bar = http ? withRequestFacts(http, callerBarOf(http, dispatch.ports)) : undefined;
+  const bar = http ? withRequestFacts(http, callerBarOf(http, dispatch.ports, input)) : undefined;
   const asked = bar?.(facts);
   if (asked && !asked.ok) return sendProblem(c, asked.problem);
   // A front-door confirm-first capability runs its bar first, as its hand route
@@ -345,10 +346,12 @@ export async function dispatchCapability(
  *
  * @param http - The capability's HTTP surface.
  * @param ports - What the doors were given, for the two bars that need a policy.
+ * @param input - The call's raw input, for the `mini-app` bar.
  */
 function callerBarOf(
   http: HttpSurface,
-  ports: CapabilityDoorPorts | undefined
+  ports: CapabilityDoorPorts | undefined,
+  input: unknown
 ): CallerBarCheck | undefined {
   if (http.callerBar === 'connector-program') {
     return connectorProgramCheck(http, ports?.connectorProgram);
@@ -374,7 +377,7 @@ function callerBarOf(
     };
   }
   // `person`, `this-computer` (and the place) and `account-owner` (`capability-person-bars.ts`).
-  return personBarCheck(http);
+  return personBarCheck(http, input);
 }
 
 /**
@@ -485,10 +488,7 @@ async function invokeAs(
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),
       ...callerSplitFor(capability, facts, call.rest === true),
-      ...(call.accountDecision ? { accountDecision: call.accountDecision } : {}),
-      ...(call.personBar ? { personBar: call.personBar } : {}),
-      ...(call.placePass ? { placePass: call.placePass } : {}),
-      ...(call.connectorProgramPass ? { connectorProgramPass: call.connectorProgramPass } : {}),
+      ...passesOf(call),
       request: capabilityRequestFacts(
         facts,
         restRead && person !== undefined && !presentsProgramCredential(facts),
@@ -517,6 +517,7 @@ async function invokeAs(
         accountDecision: _owner,
         personBar: _person,
         connectorProgramPass: _program,
+        miniAppPass: _app,
         bar,
         ...held
       } = call;

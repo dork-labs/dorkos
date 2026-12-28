@@ -318,6 +318,14 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   // What a mini app saved, and the folders a person starts chats in, as on their paths.
   'extensions.get_data': 'person',
   'extensions.get_prefs': 'person',
+  // Writing them, and a mini app's secrets, settings and video links, as on their paths.
+  'extensions.save_data': 'person',
+  'extensions.save_prefs': 'person',
+  'extensions.create_media_ticket': 'person',
+  'extensions.set_secret': 'person',
+  'extensions.remove_secret': 'person',
+  'extensions.set_setting': 'person',
+  'extensions.reset_setting': 'person',
   'sessions.save_location': 'person',
   'sessions.create_location_chat': 'person',
   'sessions.create_agent_chat': 'person',

@@ -28,7 +28,6 @@ import { registerCommunityRoomsOpenApi } from './communities/rooms-openapi.js';
 import { registerCommunityAgentsOpenApi } from './communities/agents-openapi.js';
 import { registerCommunityConnectionsOpenApi } from './communities/connections-openapi.js';
 import { registerExtensionForwardOpenApi } from './extensions/forward-openapi.js';
-import { registerExtensionSettingsOpenApi } from './extensions/extension-settings-openapi.js';
 import { registerExtensionAppOpenApi } from './extensions/extension-app-openapi.js';
 import { registerExtensionRoomsOpenApi } from './extensions/extension-rooms-openapi.js';
 import { registerAdminSystemOpenApi } from './host/admin-system-openapi.js';
@@ -74,7 +73,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerCommunityAgentsOpenApi(registry);
   registerCommunityConnectionsOpenApi(registry);
   registerExtensionForwardOpenApi(registry);
-  registerExtensionSettingsOpenApi(registry);
   registerExtensionAppOpenApi(registry);
   registerExtensionRoomsOpenApi(registry);
   registerAdminSystemOpenApi(registry);

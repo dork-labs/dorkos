@@ -45,7 +45,6 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import type { RequestListener } from 'node:http';
 import type { ExtensionRecord, ExtensionRecordPublic } from '@dorkos/extension-api';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { createExtensionsRoutes } from '../extensions.js';
 import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 
 const fixtureTarget = swappableServer();
@@ -136,16 +135,7 @@ function createApp(
 ): RequestListener {
   // Cast to satisfy the type -- our mock fulfills the interface structurally
   return honoGroupListener([
-    // The secrets list is on the capability mount (DOR-4978).
-    { path: '/', routes: extensionDoorRoutes(manager as never, { dorkHome: DORK_HOME }) },
-    {
-      path: '/api/extensions',
-      routes: createExtensionsRoutes({
-        manager: manager as unknown as Parameters<typeof createExtensionsRoutes>[0]['manager'],
-        dorkHome: DORK_HOME,
-        getCwd,
-      }),
-    },
+    { path: '/', routes: extensionDoorRoutes(manager as never, { dorkHome: DORK_HOME, getCwd }) },
   ]);
 }
 

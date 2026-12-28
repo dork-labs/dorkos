@@ -129,8 +129,6 @@ describe('trusted sources', () => {
               manager: manager as unknown as Parameters<
                 typeof createExtensionsRoutes
               >[0]['manager'],
-              dorkHome: '/tmp/dork-test',
-              getCwd: () => null,
             }),
           },
         ],

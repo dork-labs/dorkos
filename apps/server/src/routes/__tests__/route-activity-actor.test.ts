@@ -288,11 +288,13 @@ describe('no route names the Activity feed actor by hand', () => {
     // works, rather than letting the guard quietly go blind.
     // 28 -> 27: a mini app's project settings are recorded in
     // `services/extensions/inbox/settings-change-record.ts` (DOR-4978).
+    // 27 -> 23: a mini app's secret and setting writes are recorded in
+    // `services/extensions/http-capabilities/extension-store-write-capabilities.ts` (DOR-4978).
     const total = files.reduce(
       (sum, file) => sum + emitCallSites(readFileSync(path.join(ROUTES_DIR, file), 'utf-8')).length,
       0
     );
-    expect(total).toBeGreaterThanOrEqual(27);
+    expect(total).toBeGreaterThanOrEqual(23);
   });
 
   it('spreads readActivityActor into every emit that follows its caller', () => {

@@ -234,6 +234,14 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   'sessions.update_canvas_document': 'person',
   'sessions.close_canvas_document': 'person',
   'sessions.set_canvas_editing': 'person',
+  // One mini app's own data, secrets, settings and video links: its page, its person or an agent.
+  'extensions.save_data': 'person',
+  'extensions.save_prefs': 'person',
+  'extensions.create_media_ticket': 'person',
+  'extensions.set_secret': 'person',
+  'extensions.remove_secret': 'person',
+  'extensions.set_setting': 'person',
+  'extensions.reset_setting': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
   ...Object.fromEntries(FULL_ONLY.map((id) => [id, 'full' as const])),
   // Only a program may call these, and only for its own claims.

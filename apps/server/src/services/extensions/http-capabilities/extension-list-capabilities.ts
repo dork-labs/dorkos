@@ -10,7 +10,10 @@
  *
  * Its domain also carries the two rescans (`extension-folder-capabilities.ts`), the
  * approval and step-up lists (`extension-approval-list-capabilities.ts`), one mini
- * app's own reads and server start (`extension-store-capabilities.ts`), what it saved
+ * app's own reads and server start (`extension-store-capabilities.ts`), its secrets and
+ * settings (`extension-store-write-capabilities.ts`), its video links
+ * (`extension-media-ticket-capability.ts`), its own page's answers
+ * (`extension-decision-answer-capabilities.ts`), what it saved
  * (`extension-saved-data-capabilities.ts`), a person's yes to its code
  * (`extension-approve-capabilities.ts`), its settings for one project
  * (`extension-project-settings-capability.ts`), a person's switches for one
@@ -60,6 +63,9 @@ import {
 } from './extension-folder-capabilities.js';
 import { extensionApprovalListCapabilities } from './extension-approval-list-capabilities.js';
 import { extensionStoreCapabilities } from './extension-store-capabilities.js';
+import { extensionStoreWriteCapabilities } from './extension-store-write-capabilities.js';
+import { createMediaTicketCapability } from './extension-media-ticket-capability.js';
+import { answerOwnDecisionCapability } from './extension-decision-answer-capabilities.js';
 import { extensionApproveCapabilities } from './extension-approve-capabilities.js';
 import { setProjectSettingsCapability } from './extension-project-settings-capability.js';
 import { extensionSavedDataCapabilities } from './extension-saved-data-capabilities.js';
@@ -207,6 +213,9 @@ export const extensionListDomain: CapabilityDomain = {
     followFolderCapability,
     ...extensionApprovalListCapabilities,
     ...extensionStoreCapabilities,
+    ...extensionStoreWriteCapabilities,
+    createMediaTicketCapability,
+    answerOwnDecisionCapability,
     ...extensionSavedDataCapabilities,
     ...extensionApproveCapabilities,
     setProjectSettingsCapability,

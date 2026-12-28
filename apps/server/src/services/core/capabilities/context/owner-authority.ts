@@ -123,6 +123,7 @@ import { assertProgramCaller } from './program-bar.js';
 import { DecisionAuthorityPassMarker } from './decision-authority-pass.js';
 import { assertDocumentActor } from './document-actor.js';
 import { assertAtPlace } from './place-pass.js';
+import { assertMiniAppPassed } from './mini-app-pass.js';
 import { assertChatGuardRan } from './room-caller.js';
 
 declare module '../registry.js' {
@@ -323,6 +324,7 @@ export interface CallerBarContext {
  * @param capability - The capability being invoked.
  * @param supplied - The call's proofs, if any, and what its surface verified.
  * @param deps - The registry's deps, for the `chat-turn` bar's reads.
+ * @param input - The call's raw input, whose `id` the `mini-app` bar's pass must name.
  * @returns The frozen owner, the person bar's pass, the calling chat or the program; empty
  *   for a capability without a bar.
  * @throws CapabilityToolError `PERSON_ONLY` when the capability declares a
@@ -335,8 +337,9 @@ export interface CallerBarContext {
  *   for a call whose caller is not a program (behind the `connector-program` bar, for one with no
  *   genuine proof for its door), and `NOT_ON_THIS_SURFACE` for a document's
  *   capability called anywhere but on its own path (`document-actor.ts`), behind the `place`
- *   bar for a call the mount did not find at this computer (`place-pass.ts`), or a guarded chat's
- *   called where no guard ran (`room-caller.ts`).
+ *   bar for a call the mount did not find at this computer (`place-pass.ts`), behind the `mini-app`
+ *   bar for a call without that door's own pass for that mini app (`mini-app-pass.ts`), or a guarded
+ *   chat's called where no guard ran (`room-caller.ts`).
  */
 export async function callerBarContext(
   capability: Pick<CapabilityDefinition, 'surfaces'>,
@@ -348,8 +351,10 @@ export async function callerBarContext(
     readonly documentActorPass?: unknown;
     readonly placePass?: unknown;
     readonly roomCallerPass?: unknown;
+    readonly miniAppPass?: unknown;
   },
-  deps: Pick<CapabilityDeps, 'chatTurnDeps'>
+  deps: Pick<CapabilityDeps, 'chatTurnDeps'>,
+  input?: unknown
 ): Promise<CallerBarContext> {
   assertDocumentActor(capability, supplied);
   assertChatGuardRan(capability, supplied);
@@ -368,6 +373,10 @@ export async function callerBarContext(
   if (bar === 'connector-program') {
     const http = capability.surfaces.http!;
     return { connectorProgram: connectorProgramFor(http, supplied.connectorProgramPass) };
+  }
+  if (bar === 'mini-app') {
+    assertMiniAppPassed(capability.surfaces.http!, supplied, input);
+    return {};
   }
   if (
     bar === 'person' ||

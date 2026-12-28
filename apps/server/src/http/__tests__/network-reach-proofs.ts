@@ -133,6 +133,48 @@ export const NETWORK_REACH_PROOFS: Readonly<
       invoke: 'refuses renaming an agent from the network in the clear on /invoke',
     },
   },
+  // A person's answers to a mini app (DOR-4978).
+  'POST /api/extension-decisions/:id/action': {
+    'no-yes': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'refuses a yes to a decision from the network on the REST path',
+      invoke: 'refuses a yes to a decision from the network on /invoke',
+    },
+    'deny-runs': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'takes a no to a decision from the network on the REST path',
+      invoke: 'takes a no to a decision from the network on /invoke',
+    },
+  },
+  'POST /api/extension-decisions/:id/offer': {
+    'no-yes': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'refuses accepting an offer from the network on the REST path',
+      invoke: 'refuses accepting an offer from the network on /invoke',
+    },
+    'no-standing-yes': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'refuses accepting an offer from the network on the REST path',
+      invoke: 'refuses accepting an offer from the network on /invoke',
+    },
+    'deny-runs': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'takes a dismissed offer from the network on the REST path',
+      invoke: 'takes a dismissed offer from the network on /invoke',
+    },
+  },
+  'POST /api/extensions/:id/decisions/:decisionId/action': {
+    'no-yes': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'refuses a yes in the mini app from the network on the REST path',
+      invoke: 'refuses a yes in the mini app from the network on /invoke',
+    },
+    'deny-runs': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'takes a no in the mini app from the network on the REST path',
+      invoke: 'takes a no in the mini app from the network on /invoke',
+    },
+  },
 };
 
 /** Any call that would skip, park or narrow the tests in a file. */

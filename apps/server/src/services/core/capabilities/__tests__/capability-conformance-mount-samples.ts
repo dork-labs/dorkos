@@ -200,6 +200,27 @@ export function conformanceMountMoveSamples(
     'extensions.init_server': { id: 'conformance-ext' },
     'extensions.get_data': { id: 'conformance-ext' },
     'extensions.get_prefs': { id: 'conformance-ext' },
+    // One mini app's own writes: behind the mini app bar, refused before the handler.
+    'extensions.save_data': { id: 'conformance-ext', value: {} },
+    'extensions.save_prefs': { id: 'conformance-ext', value: {} },
+    'extensions.create_media_ticket': { id: 'conformance-ext', path: '/made-up.mp4' },
+    'extensions.set_secret': { id: 'conformance-ext', key: 'made_up', value: 'made-up' },
+    'extensions.remove_secret': { id: 'conformance-ext', key: 'made_up' },
+    'extensions.set_setting': { id: 'conformance-ext', key: 'made_up', value: true },
+    'extensions.reset_setting': { id: 'conformance-ext', key: 'made_up' },
+    // A person's answers to what a mini app asked: behind the person bar.
+    'extensions.answer_decision': {
+      id: '01JZDECS0NAAAAAAAAAAAAAAAA',
+      action: 'approve',
+      revision: 1,
+    },
+    'extensions.answer_offer': { id: '01JZDECS0NAAAAAAAAAAAAAAAA', accept: false },
+    'extensions.answer_own_decision': {
+      id: 'conformance-ext',
+      decisionId: '01JZDECS0NAAAAAAAAAAAAAAAA',
+      action: 'approve',
+      revision: 1,
+    },
     // A person's yes and their project settings: behind the person bar, refused before the handler.
     'extensions.approve_run': {
       id: 'conformance-ext',

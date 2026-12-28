@@ -1,56 +1,27 @@
 /**
- * Extension management routes -- bundle serving, and data, secret and setting storage.
+ * Extension routes that stay by hand: serving a bundle, and the group's rooms, start-work and
+ * forward routes, each in its own file.
  *
- * Turning one on or off, moving one out of an agent's folder, trusting a source,
- * restarting and removing one are capabilities the mount serves behind the
- * person bar (`services/extensions/http-capabilities/`, DOR-4978) — see
- * {@link module:routes/extensions-person-bar} for the three bars, the residual
- * they leave in the login-off posture, and why the narrowing direction is barred
- * too (DOR-1507).
- *
- * The secrets and settings routes are NOT behind that bar — they hold an
- * extension's own per-extension data rather than a leaf of `extensions` in
- * `~/.dork/config.json` — so an agent may legitimately write them. They, and
- * the data route, are bound to the caller instead (DOR-3066,
- * {@link module:routes/extension-write-binding}). A person setting a secret
- * waits for the owner to confirm it's them (DOR-4355); an agent's goes on, and
- * removing one stays immediate. Every route
- * here that records an Activity event therefore reads WHO asked
- * (`readActivityActor`) instead of asserting it was the person; they all claimed
- * `user` / `'You'` before DOR-1801, so an agent setting an API key showed up in
- * the feed as the operator's own action.
- *
- * The two DELETE routes joined them in DOR-1829: removing a secret is at least as
- * worth recording as setting one, and they were silent. `PUT /:id/data` is the
- * one write here that stays silent on purpose — the reason is at that route.
+ * Everything else on `/api/extensions` is a capability the mount serves
+ * (`services/extensions/http-capabilities/`, DOR-4978): the person's switches behind the person
+ * bar ({@link module:routes/extensions-person-bar}, DOR-1507), and one mini app's data, secrets
+ * and settings, bound to the mini app its path names
+ * ({@link module:routes/extension-write-binding}, DOR-3066).
  *
  * @module routes/extensions
  */
 import { Hono, type Context } from 'hono';
-import { z } from 'zod';
 import type { ExtensionManager } from '../services/extensions/extension-manager.js';
-import { refusedExtensionWrite } from './extension-write-binding.js';
-import type { ActivityService } from '../services/record/activity/activity-service.js';
 import { logger } from '../lib/logger.js';
 import { eventFanOut } from '../services/core/event-fan-out.js';
-import { writeFileAtomic } from '@dorkos/shared/atomic-write';
-import { ExtensionSecretStore } from '../lib/secret-store/extension-secrets.js';
-import { ExtensionSettingsStore } from '../services/extensions/settings/extension-settings.js';
-import { resolveBlobPath } from '../services/extensions/extension-data-paths.js';
 import { noteStepUpRisksBeforeServing } from '../services/extensions/step-up/step-up-extension-risk.js';
-import { readActivityActor } from '../services/record/activity/activity-actor.js';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { registerExtensionInboxRoutes } from './extensions-inbox.js';
+import { problem } from '@dorkos/http-kit';
 import { registerExtensionStartWorkRoute } from './extensions-start-work.js';
 import { registerExtensionRoomRoutes } from './extensions-rooms.js';
-import { registerExtensionPrefsRoutes } from './extensions-prefs.js';
 import { liveForwardDeps, registerExtensionForwardRoutes } from './extensions-forward.js';
 import type { PersonForwardDeps } from '../services/extensions/forward/person-forward.js';
 import { SAFE_EXT_ID } from '../services/extensions/http-capabilities/extension-door-words.js';
-import { runFrontDoorWrite } from './front-door-step-up.js';
-import { markedExtensionSecretRefusal } from './extension-secret-agent-gate.js';
 
 /**
  * Tell every reader of `GET /api/events` that extensions were reloaded, as
@@ -67,24 +38,10 @@ export function broadcastExtensionReloaded(extensionIds: string[]): void {
   });
 }
 
-const SetSecretBodySchema = z.object({
-  value: z.string().min(1),
-});
-
-const SetSettingBodySchema = z.object({
-  value: z.union([z.string(), z.number(), z.boolean()]),
-});
-
 /** What the `/api/extensions` routes read. */
 export interface ExtensionsRouterDeps {
   /** The extension manager, for lifecycle operations. */
   manager: ExtensionManager;
-  /** The resolved data directory, for extension data storage paths. */
-  dorkHome: string;
-  /** The current working directory, for a project extension's data. */
-  getCwd: () => string | null;
-  /** The Activity feed changes are recorded in, when the server has one. */
-  activity?: Pick<ActivityService, 'emit'>;
   /** Mesh, when it is running: the agent a mini app forwards to (DOR-3325). */
   mesh?: PersonForwardDeps['mesh'];
 }
@@ -92,10 +49,6 @@ export interface ExtensionsRouterDeps {
 /** The answer for an id outside {@link SAFE_EXT_ID}. */
 const invalidId = (c: Context<ApiEnv>) =>
   problem(c, 'invalid_request', { detail: 'Use an extension id in lowercase, like my-extension.' });
-
-/** The answer for an extension this computer does not have. */
-const noSuchExtension = (c: Context<ApiEnv>, id: string) =>
-  problem(c, 'not_found', { detail: `No extension named ${id} is installed.` });
 
 /** A server fault, said in a sentence: what failed, and to try again. */
 const failed = (c: Context<ApiEnv>, what: string) =>
@@ -108,7 +61,7 @@ const failed = (c: Context<ApiEnv>, what: string) =>
  * @returns The routes, for `app.route('/api/extensions', …)`.
  */
 export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv> {
-  const { manager: extensionManager, dorkHome, getCwd, activity } = deps;
+  const { manager: extensionManager } = deps;
   const router = new Hono<ApiEnv>();
 
   // GET /api/extensions is `extensions.list` on the capability mount (DOR-4978).
@@ -151,238 +104,11 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     }
   });
 
-  // GET /api/extensions/:id/data is `extensions.get_data` on the capability mount (DOR-4978).
+  // One mini app's data, secrets, settings, screen data and decision answers are on the capability
+  // mount too (`services/extensions/http-capabilities/`, DOR-4978).
 
-  // PUT /api/extensions/:id/data -- Write extension's persistent data
-  //
-  // Bound to the caller (DOR-3066): an extension may write its own blob only,
-  // and a write with no extension stamp needs a person or an agent
-  // (`extension-write-binding.ts`).
-  //
-  // **Deliberately writes no Activity, unlike every other write on this router**
-  // (DOR-1829 considered it and declined). The secrets and settings routes each
-  // record one line per deliberate act by a person or an agent. This one is the
-  // extension API's `saveData`, called by extension CODE at whatever rate that
-  // code likes: the shipped `hello-world` extension writes its visit counter on
-  // every single activation, so an unconditional emit here would put a row in the
-  // operator's feed each time they open a page. A feed nobody can read is worth
-  // less than a quieter one, and the write itself is bounded — the data lands
-  // under the extension's own scope-resolved directory.
-  // If this ever needs recording, it needs collapsing (one line per extension per
-  // window) rather than one line per call, and that is its own piece of work.
-  router.put('/:id/data', async (c) => {
-    const id = c.req.param('id');
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      const refused = refusedExtensionWrite(c, id);
-      if (refused) return refused;
-      const dataPath = resolveBlobPath(id, extensionManager, dorkHome, getCwd);
-      if (!dataPath) return noSuchExtension(c, id);
-
-      await writeFileAtomic(dataPath, JSON.stringify(readJsonBody(c), null, 2));
-      return c.json({ ok: true }, 200);
-    } catch (err) {
-      logger.error(`[Extensions] Failed to write data for ${id}`, err);
-      return failed(c, 'save the extension’s data');
-    }
-  });
-
-  // GET /api/extensions/:id/secrets and /settings are `extensions.list_secrets` and
-  // `extensions.list_settings` on the capability mount (DOR-4978).
-
-  // PUT /api/extensions/:id/secrets/:key -- Set a secret value (write-only)
-  router.put('/:id/secrets/:key', async (c) => {
-    const { id, key } = c.req.param();
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      const refused = refusedExtensionWrite(c, id);
-      if (refused) return refused;
-      const parsed = SetSecretBodySchema.safeParse(readJsonBody(c));
-      if (!parsed.success) return validationProblem(c, parsed.error);
-
-      const record = extensionManager.get(id);
-      if (!record) return noSuchExtension(c, id);
-
-      // Validate key is declared in manifest
-      const declared = record.manifest.serverCapabilities?.secrets ?? [];
-      if (!declared.some((s) => s.key === key)) {
-        return problem(c, 'invalid_request', {
-          detail: `${id} doesn’t declare a secret named ${key}.`,
-        });
-      }
-
-      const { value } = parsed.data;
-      const run = async () => {
-        await new ExtensionSecretStore(id, dorkHome).set(key, value);
-        await activity?.emit({
-          // No person bar on this route, so this genuinely varies: an agent that
-          // identified itself is named, and the feed stops crediting the person
-          // with a machine's write (DOR-1801). A held write is confirmed by the
-          // same browser that asked, so the asking request names who acted.
-          ...readActivityActor(honoRequestFacts(c)),
-          category: 'config',
-          eventType: 'config.extension_updated',
-          resourceType: 'extension',
-          resourceId: id,
-          resourceLabel: record.manifest.name,
-          summary: `Updated secret "${key}" for extension ${record.manifest.name}`,
-        });
-        return c.json({ ok: true });
-      };
-      // An agent may still set one (DOR-1801); a person's waits for the owner (DOR-4355).
-      // The value stays out of the held input, so the sheet never carries it.
-      const caller = honoRequestFacts(c);
-      // Not from a turn that read outside words, or an agent DorkOS can't name (Security S3).
-      const marked = markedExtensionSecretRefusal(c);
-      if (marked) return problem(c, 'forbidden', { detail: marked.error });
-      if (caller.agentIdentity !== undefined) return await run();
-      return await runFrontDoorWrite(c, {
-        kind: 'extensions.secret',
-        target: id,
-        input: { key },
-        reason: `Save the secret ${key} for the extension ${id}.`,
-        subject: 'the secrets extensions hold',
-        run: async () => {
-          try {
-            return await run();
-          } catch (err) {
-            logger.error(`[Extensions] Failed to set secret for ${id}`, err);
-            return failed(c, 'save the secret');
-          }
-        },
-      });
-    } catch (err) {
-      logger.error(`[Extensions] Failed to set secret for ${id}`, err);
-      return failed(c, 'save the secret');
-    }
-  });
-
-  // DELETE /api/extensions/:id/secrets/:key -- Remove a secret
-  router.delete('/:id/secrets/:key', async (c) => {
-    const { id, key } = c.req.param();
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      const refused = refusedExtensionWrite(c, id);
-      if (refused) return refused;
-      const record = extensionManager.get(id);
-      if (!record) return noSuchExtension(c, id);
-
-      const store = new ExtensionSecretStore(id, dorkHome);
-      // Asked BEFORE the delete, because `delete` is idempotent and says nothing
-      // about whether anything was there. A feed line reading "Removed secret X"
-      // for a secret that was never set is the same small lie this route family
-      // was fixed for in DOR-1801 — one about the verb rather than the actor.
-      const wasSet = await store.has(key);
-      await store.delete(key);
-
-      if (wasSet) {
-        await activity?.emit({
-          // Ungated like its `PUT` twin, and attributed the same way (DOR-1829).
-          ...readActivityActor(honoRequestFacts(c)),
-          category: 'config',
-          eventType: 'config.extension_updated',
-          resourceType: 'extension',
-          resourceId: id,
-          resourceLabel: record.manifest.name,
-          summary: `Removed secret "${key}" from extension ${record.manifest.name}`,
-        });
-      }
-
-      return c.json({ ok: true });
-    } catch (err) {
-      logger.error(`[Extensions] Failed to delete secret for ${id}`, err);
-      return failed(c, 'delete the secret');
-    }
-  });
-
-  // PUT /api/extensions/:id/settings/:key -- Store a setting value
-  router.put('/:id/settings/:key', async (c) => {
-    const { id, key } = c.req.param();
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      const refused = refusedExtensionWrite(c, id);
-      if (refused) return refused;
-      const parsed = SetSettingBodySchema.safeParse(readJsonBody(c));
-      if (!parsed.success) return validationProblem(c, parsed.error);
-
-      const record = extensionManager.get(id);
-      if (!record) return noSuchExtension(c, id);
-
-      // Validate key is declared in manifest
-      const declared = record.manifest.serverCapabilities?.settings ?? [];
-      if (!declared.some((s) => s.key === key)) {
-        return problem(c, 'invalid_request', {
-          detail: `${id} doesn’t declare a setting named ${key}.`,
-        });
-      }
-
-      const store = new ExtensionSettingsStore(dorkHome, id);
-      await store.set(key, parsed.data.value);
-
-      await activity?.emit({
-        // Ungated like the secrets route beside it, and attributed the same way.
-        ...readActivityActor(honoRequestFacts(c)),
-        category: 'config',
-        eventType: 'config.extension_updated',
-        resourceType: 'extension',
-        resourceId: id,
-        resourceLabel: record.manifest.name,
-        summary: `Updated setting "${key}" for extension ${record.manifest.name}`,
-      });
-
-      return c.json({ ok: true });
-    } catch (err) {
-      logger.error(`[Extensions] Failed to set setting for ${id}`, err);
-      return failed(c, 'save the setting');
-    }
-  });
-
-  // DELETE /api/extensions/:id/settings/:key -- Reset setting to default
-  router.delete('/:id/settings/:key', async (c) => {
-    const { id, key } = c.req.param();
-    try {
-      if (!SAFE_EXT_ID.test(id)) return invalidId(c);
-      const refused = refusedExtensionWrite(c, id);
-      if (refused) return refused;
-      const record = extensionManager.get(id);
-      if (!record) return noSuchExtension(c, id);
-
-      const store = new ExtensionSettingsStore(dorkHome, id);
-      // Read first, for the reason the secrets route above states: resetting a
-      // setting that was already at its default changed nothing, and a feed that
-      // reports it is padding.
-      const hadStoredValue = (await store.get(key)) !== null;
-      await store.delete(key);
-
-      if (hadStoredValue) {
-        await activity?.emit({
-          // Ungated like its `PUT` twin, and attributed the same way (DOR-1829).
-          ...readActivityActor(honoRequestFacts(c)),
-          category: 'config',
-          eventType: 'config.extension_updated',
-          resourceType: 'extension',
-          resourceId: id,
-          resourceLabel: record.manifest.name,
-          summary: `Reset setting "${key}" to its default for extension ${record.manifest.name}`,
-        });
-      }
-
-      return c.json({ ok: true });
-    } catch (err) {
-      logger.error(`[Extensions] Failed to delete setting for ${id}`, err);
-      return failed(c, 'delete the setting');
-    }
-  });
-
-  registerExtensionInboxRoutes(router, SAFE_EXT_ID);
   registerExtensionStartWorkRoute(router, extensionManager, SAFE_EXT_ID);
   registerExtensionRoomRoutes(router, extensionManager, SAFE_EXT_ID);
-  registerExtensionPrefsRoutes(router, {
-    manager: extensionManager,
-    dorkHome,
-    getCwd,
-    safeId: SAFE_EXT_ID,
-  });
   registerExtensionForwardRoutes(router, extensionManager, SAFE_EXT_ID, liveForwardDeps(deps.mesh));
   return router;
 }

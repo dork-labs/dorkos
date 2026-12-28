@@ -56,6 +56,24 @@ function everyAction() {
 
 type HomeOwnedRow = [id: string, input: Record<string, unknown>, what: string];
 
+/** One mini app's own writes, and a person's answers to what it asked. */
+const MINI_APP_WRITES: HomeOwnedRow[] = [
+  ['extensions.save_data', { id: 'made-up', value: {} }, 'extensions'],
+  ['extensions.save_prefs', { id: 'made-up', value: {} }, 'extensions'],
+  ['extensions.create_media_ticket', { id: 'made-up', path: '/a.mp4' }, 'extensions'],
+  ['extensions.set_secret', { id: 'made-up', key: 'k', value: 'made-up' }, 'extensions'],
+  ['extensions.remove_secret', { id: 'made-up', key: 'k' }, 'extensions'],
+  ['extensions.set_setting', { id: 'made-up', key: 'k', value: true }, 'extensions'],
+  ['extensions.reset_setting', { id: 'made-up', key: 'k' }, 'extensions'],
+  ['extensions.answer_decision', { id: 'd-1', action: 'approve', revision: 1 }, 'extensions'],
+  ['extensions.answer_offer', { id: 'd-1', accept: false }, 'extensions'],
+  [
+    'extensions.answer_own_decision',
+    { id: 'made-up', decisionId: 'd-1', action: 'approve', revision: 1 },
+    'extensions',
+  ],
+];
+
 /** What the home keeps to itself, by the action's own id: id, input, what it changes. */
 const HOME_OWNED: HomeOwnedRow[] = [
   ['diff.revert', { cwd: '/made-up', path: 'a.ts', sessionId: 'made-up-chat' }, 'reviewed edits'],
@@ -285,6 +303,7 @@ describe('the gates that run actions', () => {
     ['feedback.create', { kind: 'bug', message: 'made up' }, 'reports to the DorkOS team'],
     // An agent on an agent computer leaves what its home owns alone.
     ...HOME_OWNED,
+    ...MINI_APP_WRITES,
     // A person's own presses on a chat, which the registry runs only for a proven person.
     ['sessions.switch_now', { id: 'made-up-chat' }, 'chats'],
     ['sessions.continue', { sessionId: 'made-up-chat', request: {} }, 'chat moves'],

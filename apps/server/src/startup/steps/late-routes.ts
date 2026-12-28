@@ -224,12 +224,6 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   deps.push = { subscriptions: pushSubscriptions, channel: webPushChannel };
   mountedRouters.push('push');
 
-  // The bell and the Activity inbox answer extension decisions here (spec
-  // `flow-multiproject` §7.3). Always mounted: with no extension system it
-  // simply lists nothing.
-  deps.extensionDecisions = { activity: activityService };
-  mountedRouters.push('extension-decisions');
-
   // Extensions — managing them, and each running extension's own API under
   // `/api/ext/:id/*` — when the extension system initialized successfully.
   if (refs.extensionManager) {

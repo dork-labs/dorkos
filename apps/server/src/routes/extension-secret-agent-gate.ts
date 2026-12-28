@@ -8,30 +8,26 @@
  *
  * @module routes/extension-secret-agent-gate
  */
-import type { Context } from 'hono';
 import { env } from '../env.js';
-import type { ApiEnv } from '../http/api-chain.js';
-import { honoRequestFacts } from '../http/request-facts.js';
+import type { RequestFacts } from '../http/request-facts.js';
 import { presentsAgentIdentity } from '../lib/http/agent-identity-header.js';
 import { marksHold, recordMarkRefused } from '../services/core/turn-power/turn-marks.js';
 import { markedTurnSecretRefusal } from '../services/relay/secrets/marked-turn-secret-gate.js';
 import { keptMarksOf } from '../services/core/turn-power/outsider-turn.js';
+import type { AgentSecretWrite } from '../services/core/capabilities/context/caller-facts.js';
 
 /**
- * The refusal for an agent setting an extension secret from a marked turn or
- * with an agent header DorkOS can't resolve, or `null` when the caller isn't
- * one. A person, a signed-in account and an API key present no agent header,
- * so they aren't this rule's to judge.
+ * Whether an agent may enter an extension secret on this request (`http.callerFacts:
+ * agentSecretWrite`): not from a marked turn, nor with an agent header DorkOS can't resolve. A
+ * person, a signed-in account and an API key present no agent header, so they aren't this rule's
+ * to judge. A marked turn's refusal is recorded.
  *
- * @param c - The request.
+ * @param facts - The request's facts.
  */
-export function markedExtensionSecretRefusal(
-  c: Context<ApiEnv>
-): ReturnType<typeof markedTurnSecretRefusal> {
-  const facts = honoRequestFacts(c);
+export function agentSecretWriteOf(facts: RequestFacts): AgentSecretWrite {
   const identity = facts.agentIdentity;
   const unidentified = identity === undefined && presentsAgentIdentity(facts);
-  if (identity === undefined && !unidentified) return null;
+  if (identity === undefined && !unidentified) return 'allowed';
   // An HTTP agent call names no chat, so its marks are read through its verified agent folder.
   const turnMarked =
     identity !== undefined && marksHold(keptMarksOf(undefined, identity.agentPath));
@@ -42,8 +38,8 @@ export function markedExtensionSecretRefusal(
     unidentified,
     typedSecret: true,
   });
-  if (refusal && turnMarked) {
-    recordMarkRefused({ agentPath: identity.agentPath }, 'extensions.secret', 'secret');
-  }
-  return refusal;
+  if (!refusal) return 'allowed';
+  if (!turnMarked) return 'unknown-agent';
+  recordMarkRefused({ agentPath: identity.agentPath }, 'extensions.secret', 'secret');
+  return 'marked-turn';
 }

@@ -1,27 +1,16 @@
 /**
- * OpenAPI entries for extension decisions and starting work in a new chat
- * (spec `flow-multiproject` §7.3, §7.7, §7.8),
- * projected from the same schemas the routes parse and answer with.
+ * The OpenAPI entry for starting work in a new chat (spec `flow-multiproject` §7.7),
+ * projected from the same schemas the route parses and answers with.
  *
  * @module services/extensions/extension-decisions-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
-  DecisionActionRequestSchema,
-  DecisionActionResponseSchema,
-  DecisionOfferRequestSchema,
-  DecisionOfferResponseSchema,
   StartWorkRequestSchema,
   StartWorkResponseSchema,
 } from '@dorkos/shared/extension-decision-schemas';
-import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
 import { problemResponse as error } from '../../core/openapi/problem-openapi.js';
-
-const remoteConfirmation = {
-  description: 'A remote yes or accepted offer needs fresh confirmation for this request',
-  content: { 'application/json': { schema: StepUpRequiredBodySchema } },
-};
 
 const json = <T extends z.ZodType>(schema: T) => ({ 'application/json': { schema } });
 
@@ -32,107 +21,16 @@ const PERSON_BAR =
   'itself an agent passes, and in any posture an approved extension’s own page code can call ' +
   'it; that is the trust a person grants when they turn an extension on.';
 
-const decisionIdParam = z.object({ id: z.string().describe('Core’s id for the decision.') });
 const extensionIdParam = z.object({ id: z.string().describe('The extension id.') });
 
 /**
- * Register the decision and start-work routes on the OpenAPI registry.
+ * Register the start-work route on the OpenAPI registry.
  *
  * @param registry - The server's OpenAPI registry.
  */
 export function registerExtensionDecisionsOpenApi(registry: OpenAPIRegistry): void {
-  // Listing them is `extensions.list_inbox_decisions`, described by the mount (DOR-4978).
-
-  registry.registerPath({
-    method: 'post',
-    path: '/api/extension-decisions/{id}/action',
-    tags: ['Extensions'],
-    summary: 'Answer a decision (the bell and the inbox)',
-    description:
-      'A person answers in DorkOS’s own UI. Core calls the extension’s action handler (5 seconds ' +
-      'at most) and then resolves the decision, attributed to the person, or keeps it open when ' +
-      'the extension asks to. The row is re-checked after the handler, so a decision settled ' +
-      'meanwhile answers `already_resolved` and nothing is recorded. `navigate` is an in-app path ' +
-      `already checked. ${PERSON_BAR}`,
-    request: { params: decisionIdParam, body: { content: json(DecisionActionRequestSchema) } },
-    responses: {
-      428: remoteConfirmation,
-      200: { description: 'What the answer came to', content: json(DecisionActionResponseSchema) },
-      400: error(
-        '`invalid_request`: the answer does not fit the decision, or a note is over 2000 characters'
-      ),
-      403: error('`person_only`: not a person; `not_from_network`: a yes sent over your network'),
-      404: error('`not_found`: no such decision'),
-      409: error(
-        '`not_running` (the extension is off), `already_resolved` (settled already), or ' +
-          '`conflict` (the extension is still working on it)'
-      ),
-      412: error('`precondition_failed`: the question changed since the person saw it'),
-      502: error('`temporarily_unavailable`: the extension refused it; the decision stays open'),
-      503: error('`temporarily_unavailable`: the inbox is not ready yet'),
-      504: error(
-        '`temporarily_unavailable`: the extension did not answer in time; the decision stays open'
-      ),
-    },
-  });
-
-  registry.registerPath({
-    method: 'post',
-    path: '/api/extension-decisions/{id}/offer',
-    tags: ['Extensions'],
-    summary: 'Answer a one-time "next time, on its own?" offer',
-    description:
-      '"Yes" first applies the offer’s settings change to the extension’s per-project settings, as ' +
-      'the person, then tells the extension. A dismiss tells it nothing. Either way the offer is ' +
-      `used up. ${PERSON_BAR}`,
-    request: { params: decisionIdParam, body: { content: json(DecisionOfferRequestSchema) } },
-    responses: {
-      428: remoteConfirmation,
-      200: {
-        description: 'What the extension said back',
-        content: json(DecisionOfferResponseSchema),
-      },
-      400: error('`invalid_request`: not `{ accept: true | false }`'),
-      403: error('`person_only`: not a person; `not_from_network`: a yes sent over your network'),
-      404: error('`not_found`: no such decision'),
-      409: error(
-        '`already_resolved` (the offer was used, dismissed or is over 15 minutes old), ' +
-          '`not_running`, or `conflict` (the project is gone or out of scope)'
-      ),
-      500: error('`internal_error`: the settings store could not be written'),
-      503: error('`temporarily_unavailable`: the inbox is not ready yet'),
-    },
-  });
-
-  registry.registerPath({
-    method: 'post',
-    path: '/api/extensions/{id}/decisions/{decisionId}/action',
-    tags: ['Extensions'],
-    summary: 'Answer one of an extension’s decisions from its own page',
-    description:
-      'What `api.answerDecision()` calls. Scoped to `{id}`: another extension’s decision is 404. ' +
-      'An answer here is attributed to the extension ("answered in Flow"), never to a person, ' +
-      `and never returns an offer. ${PERSON_BAR}`,
-    request: {
-      params: extensionIdParam.extend({ decisionId: z.string() }),
-      body: { content: json(DecisionActionRequestSchema) },
-    },
-    responses: {
-      428: remoteConfirmation,
-      200: { description: 'What the answer came to', content: json(DecisionActionResponseSchema) },
-      400: error('`invalid_request`: the answer does not fit the decision'),
-      403: error('`person_only`: not a person; `not_from_network`: a yes sent over your network'),
-      404: error('`not_found`: no such decision for this extension'),
-      409: error('`not_running` or `already_resolved`'),
-      412: error('`precondition_failed`: the question changed since it was shown'),
-      502: error('`temporarily_unavailable`: the extension refused it'),
-      503: error('`temporarily_unavailable`: the inbox is not ready yet'),
-      504: error('`temporarily_unavailable`: the extension did not answer in time'),
-    },
-  });
-
-  // Changing its settings for one project is `extensions.set_project_settings`, described by the
-  // mount (DOR-4978).
+  // Listing and answering decisions, and a mini app's settings for one project, are capabilities,
+  // described by the mount (DOR-4978).
 
   registry.registerPath({
     method: 'post',
