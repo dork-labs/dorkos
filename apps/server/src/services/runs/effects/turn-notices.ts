@@ -4,8 +4,8 @@
  *
  * The run record decides, at `turn_end`, in the transaction that records the
  * ending ({@link TurnNotices.claim}): a run whose turn finished owes the
- * notice unless a schedule, a beat or another chat's message started it (spec
- * `spin-off-chats` §6, `heartbeats` §7.4). A turn with no run tells nobody
+ * notice unless a schedule, a schedule that keeps being refused, a beat or
+ * another chat's message started it (spec `spin-off-chats` §6, `heartbeats` §7.4). A turn with no run tells nobody
  * (step C13). The notice is then written in one of two transactions, never
  * both, and never from a timer or a listener after a commit:
  *
@@ -77,6 +77,8 @@ export class TurnNotices {
     if (observed.ending !== 'completed') return;
     // A task's run is told by its own `run.completed` (T12).
     if (run.origin?.kind === 'schedule') return;
+    // The agent was told about its schedule so the person need not be (DOR-4545).
+    if (run.origin?.kind === 'refused-schedule') return;
     if (this.quiet(run.sessionId, run)) return;
     this.owed.add(run.id);
   }

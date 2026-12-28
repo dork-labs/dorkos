@@ -160,7 +160,7 @@ describe('TaskSchedulerService — how a run goes and how it ends', () => {
           expect.arrayContaining([
             expect.objectContaining({
               title: 'Health check had a command refused',
-              body: 'It may have needed approval. Open the schedule to check its mode.',
+              body: 'Open the schedule. Change its task so it skips that command, or review its mode.',
             }),
           ])
         )

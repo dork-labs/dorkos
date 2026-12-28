@@ -15,4 +15,5 @@ beforeAll(async () => {
     // A file whose mock of a low module (`node:fs`, say) cannot load the builder runs no turn;
     // a turn it did send would be refused for want of wiring, so nothing passes by this.
   }
-});
+  // A cold load of the wiring on a busy runner can outlast Vitest's default 10 s for a hook.
+}, 30_000);

@@ -85,6 +85,7 @@ export function relayServesLaunchOrigin(kind: TurnOrigin['kind']): boolean {
     case 'room':
     case 'schedule':
     case 'heartbeat':
+    case 'refused-schedule':
     case 'relay-binding':
     case 'agent-dm':
     case 'outside-sender':
@@ -120,6 +121,7 @@ const KNOWN_LAUNCH_ORIGINS: Readonly<Record<TurnOrigin['kind'], true>> = {
   'account-resume': true,
   resume: true,
   'watcher-wake': true,
+  'refused-schedule': true,
   'direct-send': true,
   heartbeat: true,
   'test-harness': true,

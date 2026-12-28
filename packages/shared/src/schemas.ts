@@ -662,17 +662,17 @@ export const SessionStartedBySchema = z
       reason: z.string().nullable(),
       /**
        * The permission level it was started at (spec
-       * `inherited-start-permission`): the mode granted, on this chat's own
+       * `inherited-start-permission`): the mode it ran at, on this chat's own
        * runtime, and whether it matched the starting chat's level at that
-       * moment. Never higher: a chat starts chats at its own level or lower.
+       * moment. It follows its agent's level, so it can differ either way.
        * Null for a chat started before the level was recorded. The record of
        * the start — the chat's mode now is its own `permissionMode`.
        */
       permission: z
         .object({
-          /** The mode id granted at the start. */
+          /** The mode id it started at. */
           mode: z.string(),
-          /** Whether it was the starting chat's own mode (false: lower). */
+          /** Whether it was the starting chat's own level. */
           sameAsStarter: z.boolean(),
         })
         .nullable(),

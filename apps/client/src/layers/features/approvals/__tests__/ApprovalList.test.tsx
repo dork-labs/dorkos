@@ -17,6 +17,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
+import { Popover, PopoverContent, PopoverTrigger } from '@/layers/shared/ui';
 import { discardSettlingApprovals, holdDecidedApproval } from '../model/settling-approvals';
 import { ApprovalList } from '../ui/ApprovalList';
 
@@ -38,8 +39,12 @@ function buildApproval(index: number, overrides: Partial<PendingApproval> = {}):
   };
 }
 
-/** Render the list over a mock transport. */
-function renderList(approvals: PendingApproval[], transport = createMockTransport()) {
+/** Render the list over a mock transport, on the page or in an open panel. */
+function renderList(
+  approvals: PendingApproval[],
+  transport = createMockTransport(),
+  inPanel = false
+) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   function Wrapper({ children }: { children: ReactNode }) {
     return (
@@ -48,7 +53,18 @@ function renderList(approvals: PendingApproval[], transport = createMockTranspor
       </QueryClientProvider>
     );
   }
-  return render(<ApprovalList approvals={approvals} />, { wrapper: Wrapper });
+  const list = <ApprovalList approvals={approvals} />;
+  return render(
+    inPanel ? (
+      <Popover defaultOpen>
+        <PopoverTrigger>Inbox</PopoverTrigger>
+        <PopoverContent>{list}</PopoverContent>
+      </Popover>
+    ) : (
+      list
+    ),
+    { wrapper: Wrapper }
+  );
 }
 
 /** How many cards are actually drawn. */
@@ -176,6 +192,16 @@ describe('ApprovalList’s focus after an answer', () => {
     await waitFor(() =>
       expect(screen.getByRole('group', { name: 'Uninstall package 0' })).toHaveFocus()
     );
+  });
+
+  it('goes to the panel after the last card, because the list leaves with it', async () => {
+    const user = userEvent.setup();
+    renderList([buildApproval(0, ATTENDED)], createMockTransport(), true);
+    const button = screen.getByRole('button', { name: 'Allow' });
+    await waitFor(() => expect(button.closest('.invisible')).toBeNull());
+    button.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('dialog')).toHaveFocus());
   });
 
   it.each(SECOND)('one press of Enter is one answer on $kind', async (next) => {

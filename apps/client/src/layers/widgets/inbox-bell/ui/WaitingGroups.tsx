@@ -148,22 +148,27 @@ export function WaitingGroups({
     }
     if (groupAsks.length > 0 || (hasSettlingAsks && (last || !grouped))) {
       nodes.push(
-        <AskList
-          // Keyed by kind and group, never by an item: answering the top card
-          // reorders the list, and a remount would drop focus and drafts.
-          key={`asks:${root ?? 'loose'}`}
-          asks={groupAsks}
-          agentNames={agentNames}
-          onOpenSession={onOpenSession}
-          holds={holds}
-          emptyState={
-            grouped ? null : <p className="text-muted-foreground text-xs">Nothing needs you</p>
-          }
-        />
+        // Keyed by kind and group, never by an item: answering the top card
+        // reorders the list, and a remount would drop focus and drafts.
+        <div key={`asks:${root ?? 'loose'}`} className="mt-2">
+          <AskList
+            asks={groupAsks}
+            agentNames={agentNames}
+            onOpenSession={onOpenSession}
+            holds={holds}
+            emptyState={
+              grouped ? null : <p className="text-muted-foreground text-xs">Nothing needs you</p>
+            }
+          />
+        </div>
       );
     }
     if (groupApprovals.length > 0) {
-      nodes.push(<ApprovalList key={`approvals:${root ?? 'loose'}`} approvals={groupApprovals} />);
+      nodes.push(
+        <div key={`approvals:${root ?? 'loose'}`} className="mt-2">
+          <ApprovalList approvals={groupApprovals} />
+        </div>
+      );
     }
     // Decisions are keyed one by one (a row keeps its open field when the
     // headings come and go), and spaced as one list.

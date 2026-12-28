@@ -16,6 +16,7 @@ const AGENT_STARTERS: ReadonlySet<TurnStarter> = new Set([
   'agent',
   'agent-message',
   'room-messages',
+  'refused-schedule',
   'outside-message',
   'webhook',
 ]);

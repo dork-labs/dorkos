@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 interface UseInteractiveShortcutsOptions {
   /** The currently active interactive tool, or null */
@@ -17,11 +17,58 @@ interface UseInteractiveShortcutsOptions {
   onSubmit?: () => void;
   /** Total options count for bounds checking */
   optionCount?: number;
-  /** Current focused option index */
+  /** The option cursor's index, or -1 while it is hidden. */
   focusedIndex?: number;
 }
 
-/** Bind keyboard shortcuts for interactive tool approval and question flows. */
+/**
+ * How long the keyboard has to be quiet before a prompt takes page-wide keys. The prompt takes the
+ * message box's place, so it waits for a pause in typing first.
+ */
+const QUIET_MS = 1000;
+
+/** The attribute on the wrapper of the one prompt these keys answer: its tool call id. */
+const PROMPT_ATTRIBUTE = 'data-prompt-keys-for';
+
+/** A dialog, popover or sheet that is open. */
+const OPEN_PANEL = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
+
+/** The keys a question answers to; any other character is somebody typing. */
+const QUESTION_KEYS = new Set([...'123456789 []']);
+
+/** Whether a panel that doesn't hold the prompt is open, such as the Inbox. */
+function hasPanelOver(toolCallId: string): boolean {
+  const prompt = document.querySelector(`[${PROMPT_ATTRIBUTE}="${CSS.escape(toolCallId)}"]`);
+  return [...document.querySelectorAll(OPEN_PANEL)].some((panel) => !panel.contains(prompt));
+}
+
+/**
+ * Where a key was pressed. `page`: nothing has focus, or the prompt's own frame does. `inside`: a
+ * control or field in the prompt. `elsewhere`: anything else, which keeps its keys. With nothing
+ * focused, an open panel has the keys: it loses focus when what had it goes away.
+ */
+function placeOf(target: EventTarget | null, toolCallId: string): 'page' | 'inside' | 'elsewhere' {
+  if (
+    !(target instanceof Element) ||
+    target === document.body ||
+    target === document.documentElement
+  ) {
+    return hasPanelOver(toolCallId) ? 'elsewhere' : 'page';
+  }
+  const prompt = target.closest(`[${PROMPT_ATTRIBUTE}]`);
+  if (prompt?.getAttribute(PROMPT_ATTRIBUTE) !== toolCallId) return 'elsewhere';
+  return target.matches('[data-slot="ask-card"]') ? 'page' : 'inside';
+}
+
+/**
+ * Bind keyboard shortcuts for interactive tool approval and question flows.
+ *
+ * Page-wide keys work only once none has been pressed for {@link QUIET_MS}, counted from when the
+ * prompt appears. Answering, typing, a key pressed on any control, and coming back to the window
+ * start that wait again.
+ *
+ * @returns `keysReady`: whether page-wide keys work now, so the prompt shows its key hints only then.
+ */
 export function useInteractiveShortcuts({
   activeInteraction,
   onApprove,
@@ -33,25 +80,71 @@ export function useInteractiveShortcuts({
   onSubmit,
   optionCount = 0,
   focusedIndex = 0,
-}: UseInteractiveShortcutsOptions) {
-  const respondingRef = useRef(false);
+}: UseInteractiveShortcutsOptions): { keysReady: boolean } {
+  const toolCallId = activeInteraction?.toolCallId;
+  const [readyFor, setReadyFor] = useState<string | null>(null);
+  const [focusElsewhere, setFocusElsewhere] = useState(false);
+  const readyRef = useRef(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // Reset responding flag when active interaction changes
+  const waitForQuiet = useCallback(() => {
+    clearTimeout(timerRef.current);
+    readyRef.current = false;
+    timerRef.current = setTimeout(() => {
+      readyRef.current = true;
+      setReadyFor(toolCallId ?? null);
+      // Read again here: a control that is removed can drop focus without a word.
+      setFocusElsewhere(placeOf(document.activeElement, toolCallId ?? '') === 'elsewhere');
+    }, QUIET_MS);
+  }, [toolCallId]);
+
   useEffect(() => {
-    respondingRef.current = false;
-  }, [activeInteraction?.toolCallId]);
+    if (toolCallId === undefined) return;
+    waitForQuiet();
+    return () => {
+      clearTimeout(timerRef.current);
+      // The same prompt can come back, and it waits again then.
+      setReadyFor(null);
+    };
+  }, [toolCallId, waitForQuiet]);
+
+  useEffect(() => {
+    if (toolCallId === undefined) return;
+    function onFocusMove(e: FocusEvent) {
+      const next = e.type === 'focusin' ? e.target : e.relatedTarget;
+      setFocusElsewhere(placeOf(next, toolCallId!) === 'elsewhere');
+    }
+    document.addEventListener('focusin', onFocusMove);
+    document.addEventListener('focusout', onFocusMove);
+    return () => {
+      document.removeEventListener('focusin', onFocusMove);
+      document.removeEventListener('focusout', onFocusMove);
+    };
+  }, [toolCallId]);
 
   useEffect(() => {
     if (!activeInteraction) return;
 
-    function handler(e: KeyboardEvent) {
-      // If target is an enabled textarea or input, only handle Enter/Esc
-      const target = e.target as HTMLElement;
-      const isTextInput =
-        (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT') &&
-        !(target as HTMLInputElement).disabled;
+    /** Take no page-wide key until the keyboard has been quiet again. */
+    function pause() {
+      setReadyFor(null);
+      waitForQuiet();
+    }
 
-      if (respondingRef.current) return;
+    /** Runs first, and sees even the keys a control keeps to itself. */
+    function onEveryKey(e: KeyboardEvent) {
+      if (readyRef.current && placeOf(e.target, activeInteraction!.toolCallId) === 'page') return;
+      pause();
+    }
+
+    function handler(e: KeyboardEvent) {
+      const place = placeOf(e.target, activeInteraction!.toolCallId);
+      const target = e.target instanceof Element ? e.target : null;
+      const isTextInput = target?.matches('textarea:not(:disabled), input:not(:disabled)') ?? false;
+
+      if (place === 'elsewhere' || (place === 'page' && !readyRef.current)) return;
+      // An Enter that picks a word in a Japanese or Chinese keyboard is not an answer.
+      if (e.isComposing) return;
 
       // Every shortcut below is an unmodified key — bare Enter, Escape, digits,
       // arrows. A modified chord belongs to a window-level shortcut, so let it
@@ -60,36 +153,43 @@ export function useInteractiveShortcuts({
       // propagation (DOR-540).
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
+      // Radix prevents Enter's default on an option; every other prevented key was used.
+      const isOption = target?.matches('[role="radio"], [role="checkbox"]') ?? false;
+      if (e.defaultPrevented && !isOption) return;
+      // A held key is one press, and only moving may repeat.
+      if (e.repeat && !e.key.startsWith('Arrow')) return;
+
+      // Somebody typing, not answering: wait for a pause again.
+      const isTyping =
+        e.key === 'Backspace' ||
+        (e.key.length === 1 &&
+          !(activeInteraction!.type === 'question' && QUESTION_KEYS.has(e.key)));
+      if (place === 'page' && isTyping) {
+        pause();
+        return;
+      }
+
       if (activeInteraction!.type === 'approval') {
-        // The approval card's own text field owns Enter while it has focus.
-        // Without this, the Enter that submits a deny reason would fire the
-        // card's bare-Enter shortcut and APPROVE the very call being refused.
-        //
-        // Scoped to a field that OPTS IN (`data-approval-field`) rather than to
-        // any focused input on the page: this listener is document-wide, so a
-        // blanket rule would silently disarm the card's shortcuts for anything
-        // else that happens to hold focus. Escape deliberately still falls
-        // through: on an approval card, Escape always means deny.
-        if (e.key === 'Enter' && isTextInput && target.closest('[data-approval-field]') !== null) {
-          return;
-        }
-        if (e.key === 'Enter' && e.shiftKey) {
+        if (e.key === 'Escape') {
           e.preventDefault();
-          respondingRef.current = true;
-          onAlwaysAllow?.();
-        } else if (e.key === 'Enter') {
-          e.preventDefault();
-          respondingRef.current = true;
-          onApprove?.();
-        } else if (e.key === 'Escape') {
-          e.preventDefault();
-          respondingRef.current = true;
+          pause();
           onDeny?.();
+        } else if (e.key === 'Enter' && place === 'page') {
+          e.preventDefault();
+          pause();
+          if (e.shiftKey) onAlwaysAllow?.();
+          else onApprove?.();
         }
         return;
       }
 
       if (activeInteraction!.type === 'question') {
+        // A button in the prompt, such as Back, is pressed by its own two keys. An option is
+        // picked by Space, unless the arrow keys have put the cursor somewhere.
+        if (isOption ? e.key === ' ' && focusedIndex < 0 : target?.closest('button, a[href]')) {
+          if (isOption || e.key === 'Enter' || e.key === ' ') return;
+        }
+
         // In text input, allow arrows for option navigation + Enter for submit
         if (isTextInput) {
           if (e.key === 'Enter' && !e.shiftKey) {
@@ -132,7 +232,7 @@ export function useInteractiveShortcuts({
             break;
           case ' ':
             e.preventDefault();
-            onToggleOption?.(focusedIndex);
+            onToggleOption?.(Math.max(0, focusedIndex));
             break;
           case 'ArrowLeft':
           case '[':
@@ -152,8 +252,15 @@ export function useInteractiveShortcuts({
       }
     }
 
+    document.addEventListener('keydown', onEveryKey, true);
     document.addEventListener('keydown', handler);
-    return () => document.removeEventListener('keydown', handler);
+    // Keys pressed in another window or an embedded page are never seen here, so coming back waits.
+    window.addEventListener('focus', pause);
+    return () => {
+      document.removeEventListener('keydown', onEveryKey, true);
+      document.removeEventListener('keydown', handler);
+      window.removeEventListener('focus', pause);
+    };
   }, [
     activeInteraction,
     onApprove,
@@ -165,5 +272,8 @@ export function useInteractiveShortcuts({
     onSubmit,
     optionCount,
     focusedIndex,
+    waitForQuiet,
   ]);
+
+  return { keysReady: toolCallId !== undefined && readyFor === toolCallId && !focusElsewhere };
 }

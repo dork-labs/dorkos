@@ -237,7 +237,11 @@ function sheetNotes(change: ProgramChange): string[] {
     );
   }
   if (change.reach !== undefined) {
-    notes.push(change.reach === 'all' ? 'It can read every chat.' : 'It reads only its own chats.');
+    notes.push(
+      change.reach === 'all'
+        ? 'It can read every chat and the files DorkOS can open.'
+        : 'It reads only its own chats.'
+    );
   }
   return notes;
 }
@@ -246,7 +250,9 @@ function sheetNotes(change: ProgramChange): string[] {
 function gainText(gain: ProgramGain, change: ProgramChange): string {
   if (gain === 'level')
     return `work at the ${programLevelName(effective(change.level ?? null))} level`;
-  return gain === 'wordsTrusted' ? 'count its messages as yours' : 'read every chat';
+  return gain === 'wordsTrusted'
+    ? 'count its messages as yours'
+    : 'read every chat and the files DorkOS can open';
 }
 
 /**
@@ -417,7 +423,10 @@ export const updateProgramCapability = defineCapability({
       return {
         target: shownName(stored.name),
         reason: updateReason(stored, change),
-        notes: sheetNotes(change),
+        // The reason already says it when reading more is the one thing gained.
+        notes: sheetNotes(
+          programGains(stored, change).join() === 'reach' ? { ...change, reach: undefined } : change
+        ),
         bound: input,
         heldState: fingerprintOf(stored),
       };

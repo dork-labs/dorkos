@@ -156,6 +156,8 @@ const config: KnipConfig = {
         'scripts/agent-computer/{qualify,qualify-app-runtime}.ts!',
         // A `node --import` preload: scripts/cli-bundle-smoke.mjs and its unit test pass its path.
         'scripts/lib/gethashes-trace.mjs!',
+        // Vitest global setup: apps/server's and packages/db's vitest.config.ts name it by path.
+        'scripts/lib/native-sqlite-setup.mjs!',
       ],
       ignoreDependencies: [
         // scripts/release-qa/seed loads the OLD build's own copy at run time (seed/bundle.mjs),

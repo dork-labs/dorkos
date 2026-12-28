@@ -574,12 +574,12 @@ describe('notification registry', () => {
     it('says the row’s reason, points at the schedule, and says it will not repeat', () => {
       const body = notificationEntry('run.completed').body;
       expect(body?.({ ...blocked, refusedTools: ['Bash', 'gmail: search'] })).toBe(
-        'It may have needed approval. Open the schedule to check its mode.'
+        'Open the schedule. Change its task so it skips that command, or review its mode.'
       );
       expect(
         body?.({ ...blocked, outcome: 'partial', refusedTools: ['Bash'], oncePerStreak: true })
       ).toBe(
-        'It may have needed approval. Open the schedule to check its mode. ' +
+        'Open the schedule. Change its task so it skips that command, or review its mode. ' +
           'No more notices until it runs cleanly and fails again.'
       );
       // "Didn't finish": only the reason line changes.

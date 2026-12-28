@@ -148,7 +148,11 @@ function SheetBody({ program, onClose }: { program: ProgramView; onClose: () => 
             aria-label="What it may read"
           >
             <Choice value="own" title="Its own chats" description="Only chats it started." />
-            <Choice value="all" title="All chats" description="Every chat on this computer." />
+            <Choice
+              value="all"
+              title="All chats"
+              description="Every chat on this computer, and the files DorkOS can open."
+            />
           </RadioGroup>
         </fieldset>
         <SwitchSettingRow
