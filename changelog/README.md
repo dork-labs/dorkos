@@ -271,8 +271,10 @@ embed, and runs `capture:archive` for exactly those before the release commit.
 `/system-release` compiles every fragment in `unreleased/` into the new version section:
 
 1. Collect all fragments, sorted by filename (chronological).
-2. For each category in standard order (Added, Changed, Deprecated, Removed, Fixed,
-   Security), merge every bullet from every fragment under a single heading. Fixes to
+2. For each category in order (`Note for people upgrading` first, then Added, Changed,
+   Deprecated, Removed, Fixed, Security), merge every bullet from every fragment under a
+   single heading. So a note people must act on goes under `### Note for people upgrading`,
+   and it opens the release notes with no hand edit. Fixes to
    bugs introduced since the last tag are dropped here (or folded into the feature's own
    entry) — no user ever saw those bugs, so the feature simply ships working (rule and
    rationale: the `writing-changelogs` skill). `covers:` frontmatter is build metadata
