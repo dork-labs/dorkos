@@ -92,12 +92,33 @@ export interface ApprovalCardLookups {
 }
 
 /**
- * Who a card is built for, by what its reason may carry: `false`, the kinds of place alone;
+ * Who a card is built for, by what its reason and a message's words may carry: `false`, the kinds of place alone;
  * `'live-event'`, the names too, on the one payload every window of the person's gets; `true`,
  * the person's own read, which also gets what the card may offer, since that read alone knows the
  * device it answers.
  */
 type MarkReader = boolean | 'live-event';
+
+/**
+ * The actions whose card detail is a message's own words (`services/rooms/service/message-card.ts`).
+ * Only the person reads them: an agent need not be in the room, and a chat's stream has other readers.
+ */
+const PEOPLE_ONLY_DETAIL: ReadonlySet<string> = new Set([
+  'rooms.post',
+  'rooms.post_message',
+  'rooms.reply_in_thread',
+]);
+
+/** A row's detail as this reader may have it: a message's words for the person, else a flag. */
+function detailFor(
+  row: ApprovalRow,
+  markReader: MarkReader
+): Pick<PendingApproval, 'detail' | 'detailWithheld'> {
+  if (row.detail === null) return {};
+  return markReader === false && PEOPLE_ONLY_DETAIL.has(row.capabilityId)
+    ? { detailWithheld: true }
+    : { detail: row.detail };
+}
 
 /** What a card reads live, beside its stored row. */
 export interface ApprovalCardContext {
@@ -180,7 +201,7 @@ export function toPendingApproval(
     ...(cannotAllowCard(row)
       ? { cannotAllow: true as const, packageLabel: incompletePackageLabel(row.packageRequest) }
       : {}),
-    ...(row.detail === null ? {} : { detail: row.detail }),
+    ...detailFor(row, markReader),
     // An agent's raise card keeps a name an agent can set out of its box (DOR-4355 M4).
     ...(isAgentRaiseCard(row.capabilityId) && agentRaiseNote(row.id)
       ? { detailNote: agentRaiseNote(row.id) }

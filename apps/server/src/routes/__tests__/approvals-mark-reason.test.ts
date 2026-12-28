@@ -133,3 +133,50 @@ describe('what a card may offer', () => {
     }
   });
 });
+
+describe.each(['rooms.post', 'rooms.post_message', 'rooms.reply_in_thread'])(
+  'the words of a held message (%s)',
+  (capabilityId) => {
+    const WORDS = 'The offer letter goes out on Friday.';
+    let id: string;
+    beforeEach(() => {
+      broadcast.mockClear();
+      id = approvals.request({
+        capabilityId,
+        inputHash: capabilityId,
+        summary: 'Post to a room',
+        detail: WORDS,
+      }).approvalId;
+    });
+    const read = async (agent: boolean) => {
+      const get = request(app).get('/api/approvals/pending');
+      const res = await (agent ? get.set(AGENT_IDENTITY_HEADER, 'any-token') : get);
+      return res.body.approvals.find((card: { approvalId: string }) => card.approvalId === id);
+    };
+
+    it('reach the person, on their read and the live event', async () => {
+      expect(await read(false)).toMatchObject({ detail: WORDS });
+      expect(broadcast.mock.calls[0]!.slice(1)).toEqual([
+        expect.objectContaining({ approvalId: id, detail: WORDS }),
+        operatorAudience,
+      ]);
+    });
+
+    it('never reach an agent or a chat’s stream, which are told they were left out', async () => {
+      for (const card of [await read(true), approvals.getPending(id)]) {
+        expect(card).toMatchObject({ approvalId: id, detailWithheld: true });
+        expect(JSON.stringify(card)).not.toContain('offer letter');
+      }
+    });
+  }
+);
+
+it('any other action’s detail still reaches every reader', async () => {
+  const id = approvals.request({
+    capabilityId: 'operator.config_patch',
+    inputHash: 'c',
+    summary: 'Change settings',
+    detail: 'ui.theme: dark',
+  }).approvalId;
+  expect(approvals.getPending(id)).toMatchObject({ detail: 'ui.theme: dark' });
+});

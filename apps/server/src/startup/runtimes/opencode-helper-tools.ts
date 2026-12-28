@@ -1,4 +1,5 @@
-import { recordRuntimeToolCall, toolActorOf } from '../../services/record/audit/record-tool-use.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
+import { recordRuntimeToolCall } from '../../services/runtimes/shared/tools/record-tool-use.js';
 import type { OpenCodeRuntimeOptions } from '../../services/runtimes/opencode/runtime-options.js';
 
 /** Record native helper results through the parent chat's usual audit trail. */
@@ -6,10 +7,10 @@ export const openCodeHelperTools: NonNullable<OpenCodeRuntimeOptions['helperTool
   sessionId,
   turn
 ) => {
-  let actor: ReturnType<typeof toolActorOf>;
+  let actor: ReturnType<ReturnType<typeof spaceTurns>['toolCalls']['actorOf']>;
   return ({ helperId, toolCallId, name, input, failed }) => {
     try {
-      actor ??= toolActorOf('opencode', turn);
+      actor ??= spaceTurns().toolCalls.actorOf('opencode', turn);
       if (!actor) return;
       recordRuntimeToolCall(
         {

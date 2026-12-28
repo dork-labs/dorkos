@@ -27,7 +27,7 @@
  * @module services/runtimes/claude-code/sessions/dispatch/asks-between-turns
  */
 import type { StreamEvent } from '@dorkos/shared/types';
-import { isInteractiveEvent } from '../../../shared/empty-stream-guard.js';
+import { isInteractiveEvent } from '@dorkos/shared/empty-stream-guard';
 import type { AgentSession } from '../../agent-types.js';
 
 /** The session fields this module reads and writes. */

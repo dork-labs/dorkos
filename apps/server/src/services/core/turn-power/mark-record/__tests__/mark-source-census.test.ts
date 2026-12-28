@@ -39,10 +39,10 @@ const READ_KINDS = [
 const FORWARDERS: Record<string, string> = {
   'services/core/capabilities/mark-caller-turn.ts': 'source',
   'services/core/turn-power/turn-levels.ts': 'source',
-  'services/record/audit/outside-text-stream.ts': 'source',
   'services/runtimes/claude-code/tool-gate/outside-text-hook.ts': 'source',
   'services/runtimes/codex/tool-turn/outside-text-reads.ts': 'source',
   'services/runs/records/chat.ts': 'source',
+  'services/runtimes/shared/tools/outside-text-stream.ts': 'source',
   'startup/records/record-ports.ts': 'source',
   'startup/runtimes/space-turn-wiring.ts': 'source',
 };

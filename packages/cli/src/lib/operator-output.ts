@@ -11,6 +11,7 @@
  * @module lib/operator-output
  */
 import { ApiError } from './api-client.js';
+import { jsonText, printErrorLine } from './plain-text.js';
 
 /**
  * Write a value to stdout as pretty-printed JSON followed by a newline. Used by
@@ -19,7 +20,7 @@ import { ApiError } from './api-client.js';
  * @param value - The payload to serialize.
  */
 export function printJson(value: unknown): void {
-  process.stdout.write(`${JSON.stringify(value, null, 2)}\n`);
+  process.stdout.write(`${jsonText(value, 2)}\n`);
 }
 
 /**
@@ -31,10 +32,10 @@ export function printJson(value: unknown): void {
  */
 export function printError(err: unknown): void {
   if (err instanceof ApiError) {
-    console.error(`Error: ${err.message}`);
+    printErrorLine(`Error: ${err.message}`);
     return;
   }
-  console.error(`Error: ${err instanceof Error ? err.message : String(err)}`);
+  printErrorLine(`Error: ${err instanceof Error ? err.message : String(err)}`);
 }
 
 /**

@@ -1,6 +1,7 @@
 /**
  * What an approval card shows for a message that waits for a person's yes, the
- * same for a post, a reply and the agents' own `post_to_room`.
+ * same for a post, a reply and the agents' own `post_to_room`. Only the person reads the words
+ * (`PEOPLE_ONLY_DETAIL` in `approvals/approval-card.ts`): name a new action that uses this there.
  *
  * @module services/rooms/service/message-card
  */

@@ -14,7 +14,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { outsideTextHookMatcher } from '../../../../runtimes/claude-code/tool-gate/outside-text-hook.js';
-import { outsideTextMarker } from '../../../../record/audit/outside-text-stream.js';
+import { outsideTextMarker } from '../../../../runtimes/shared/tools/outside-text-stream.js';
 import { setClearedReadOwed } from '../../../../runtimes/shared/tools/cleared-file-reads.js';
 import {
   chatReadSources,

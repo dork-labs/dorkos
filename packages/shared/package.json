@@ -741,6 +741,10 @@
       "types": "./src/turn-start-carries.ts",
       "default": "./dist/turn-start-carries.js"
     },
+    "./empty-stream-guard": {
+      "types": "./src/empty-stream-guard.ts",
+      "default": "./dist/empty-stream-guard.js"
+    },
     "./space-turn-port": {
       "types": "./src/space-turn-port.ts",
       "default": "./dist/space-turn-port.js"

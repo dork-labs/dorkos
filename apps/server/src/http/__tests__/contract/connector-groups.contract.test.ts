@@ -46,6 +46,7 @@ import {
   stepUpAt,
   confirmSetupAnswer,
 } from './harness.js';
+import { raiseEveryKeyToFull } from '../program-keys.js';
 import { problemBody } from '@dorkos/http-kit';
 
 /** The offline service's project key and signing secret (`test-composio/data.ts`). */
@@ -901,6 +902,7 @@ async function ownerCredentials(
     { ...cookie, ...origin },
     OWNER_PASSWORD
   );
+  raiseEveryKeyToFull(server!.dorkHome);
   return { cookie, apiKey: { authorization: `Bearer ${created.json.key as string}` } };
 }
 
@@ -1612,9 +1614,7 @@ describe('contract: the connector groups with login on', () => {
       OWNER_PASSWORD
     );
   }, BOOT_HOOK_TIMEOUT_MS);
-  afterAll(async () => {
-    await server?.close();
-  }, 30_000);
+  afterAll(() => server?.close(), 30_000);
 
   const AUTH_REQUIRED = z.object({ code: z.literal('AUTH_REQUIRED') }).loose();
   it('refuses a caller with no credential at the session gate', async () => {
