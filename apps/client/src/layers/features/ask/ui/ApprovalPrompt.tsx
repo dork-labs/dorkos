@@ -599,9 +599,6 @@ export function ApprovalPrompt({
           <div className="mb-2">
             <Input
               autoFocus
-              // Opts this field out of the card's document-wide Enter shortcut,
-              // which would otherwise APPROVE the call being refused.
-              data-approval-field=""
               value={reason}
               maxLength={DENY_REASON_MAX_LENGTH}
               disabled={responding}

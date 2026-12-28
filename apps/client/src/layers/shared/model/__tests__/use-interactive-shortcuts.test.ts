@@ -87,37 +87,79 @@ describe('useInteractiveShortcuts', () => {
       expect(onDeny).toHaveBeenCalledTimes(1);
     });
 
-    it('leaves Enter alone while someone is typing into the card’s own field', () => {
-      // The safety case. The deny-reason field lives inside the approval card,
-      // and the card's bare-Enter shortcut is APPROVE — so without this guard
-      // the Enter that submits "no, do it the other way" would allow the very
-      // call being refused. The field's own handler owns Enter instead.
-      const field = document.createElement('input');
-      field.setAttribute('data-approval-field', '');
-      document.body.appendChild(field);
+    it.each([
+      ['a button', '<button data-focus>Go</button>'],
+      ['words inside a button', '<button><span data-focus>Go</span></button>'],
+      ['a link', '<a href="#x" data-focus>Go</a>'],
+      ['a control with the button role', '<div role="button" tabindex="0" data-focus>Go</div>'],
+      ['a request card', '<div data-slot="approval-card" tabindex="-1" data-focus>Card</div>'],
+      ['the request list', '<div data-slot="approval-list" tabindex="-1" data-focus></div>'],
+      [
+        'another chat’s request',
+        '<div data-slot="ask-list"><div tabindex="-1" data-focus></div></div>',
+      ],
+      ['an open dialog', '<div role="dialog"><h2 tabindex="-1" data-focus>Inbox</h2></div>'],
+      ['a text box', '<input data-focus />'],
+      ['a long text box', '<textarea data-focus></textarea>'],
+      ['a picker', '<select data-focus></select>'],
+      ['an editor', '<div contenteditable="true" data-focus></div>'],
+      ['a fold', '<details><summary data-focus>More</summary></details>'],
+    ])('keeps Enter on %s that has focus', (_what, html) => {
+      document.body.innerHTML = html;
+      const onAlwaysAllow = vi.fn();
       renderHook(() =>
-        useInteractiveShortcuts({ activeInteraction: approvalInteraction, onApprove, onDeny })
+        useInteractiveShortcuts({
+          activeInteraction: approvalInteraction,
+          onApprove,
+          onAlwaysAllow,
+          onDeny,
+        })
       );
-
-      fireKeyOnElement(field, 'Enter');
+      const focused = document.querySelector<HTMLElement>('[data-focus]')!;
+      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      focused.dispatchEvent(enter);
+      fireKeyOnElement(focused, 'Enter', { shiftKey: true });
       expect(onApprove).not.toHaveBeenCalled();
+      expect(onAlwaysAllow).not.toHaveBeenCalled();
+      // The control still gets its own press.
+      expect(enter.defaultPrevented).toBe(false);
 
-      // Escape still means deny, from inside the field as much as outside it.
-      fireKeyOnElement(field, 'Escape');
+      fireKeyOnElement(focused, 'Escape');
       expect(onDeny).toHaveBeenCalledTimes(1);
     });
 
-    it('keeps Enter for the card when focus is on an input the card does not own', () => {
-      // The listener is document-wide, so the stand-down has to be narrow: a
-      // blanket "any focused input" rule would disarm Approve for anything else
-      // on the page that happens to hold focus while a card is up.
-      const stray = document.createElement('input');
-      document.body.appendChild(stray);
+    it.each([
+      ['the chat’s own prompt', '<div data-slot="ask-card" tabindex="-1" data-focus></div>'],
+      ['a box that is switched off', '<textarea disabled data-focus></textarea>'],
+    ])('still answers on Enter from %s', (_what, html) => {
+      document.body.innerHTML = html;
       renderHook(() =>
         useInteractiveShortcuts({ activeInteraction: approvalInteraction, onApprove, onDeny })
       );
+      fireKeyOnElement(document.querySelector<HTMLElement>('[data-focus]')!, 'Enter');
+      expect(onApprove).toHaveBeenCalledTimes(1);
+    });
 
-      fireKeyOnElement(stray, 'Enter');
+    it('leaves Enter to a menu that used it', () => {
+      document.body.innerHTML = '<div role="menuitem" tabindex="-1" data-focus>Rename</div>';
+      const item = document.querySelector<HTMLElement>('[data-focus]')!;
+      item.addEventListener('keydown', (e) => e.preventDefault());
+      renderHook(() =>
+        useInteractiveShortcuts({ activeInteraction: approvalInteraction, onApprove, onDeny })
+      );
+      item.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      );
+      expect(onApprove).not.toHaveBeenCalled();
+    });
+
+    it('counts one press of Enter once', () => {
+      renderHook(() =>
+        useInteractiveShortcuts({ activeInteraction: approvalInteraction, onApprove, onDeny })
+      );
+      fireKey('Enter', { repeat: true });
+      expect(onApprove).not.toHaveBeenCalled();
+      fireKey('Enter');
       expect(onApprove).toHaveBeenCalledTimes(1);
     });
 

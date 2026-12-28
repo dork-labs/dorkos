@@ -21,6 +21,18 @@ interface UseInteractiveShortcutsOptions {
   focusedIndex?: number;
 }
 
+/**
+ * What keeps Enter for itself while it has focus: controls, text fields, open dialogs, and the cards
+ * and lists of other requests. The chat's own prompt is an `ask-card` outside any `ask-list`, so
+ * Enter answers it.
+ */
+const OWNS_ENTER = [
+  'button, a[href], summary, [role="button"]',
+  'input:not(:disabled), textarea:not(:disabled), select, [contenteditable="true"]',
+  '[role="dialog"], [role="alertdialog"]',
+  '[data-slot="approval-card"], [data-slot="approval-list"], [data-slot="ask-list"]',
+].join(', ');
+
 /** Bind keyboard shortcuts for interactive tool approval and question flows. */
 export function useInteractiveShortcuts({
   activeInteraction,
@@ -61,18 +73,11 @@ export function useInteractiveShortcuts({
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
       if (activeInteraction!.type === 'approval') {
-        // The approval card's own text field owns Enter while it has focus.
-        // Without this, the Enter that submits a deny reason would fire the
-        // card's bare-Enter shortcut and APPROVE the very call being refused.
-        //
-        // Scoped to a field that OPTS IN (`data-approval-field`) rather than to
-        // any focused input on the page: this listener is document-wide, so a
-        // blanket rule would silently disarm the card's shortcuts for anything
-        // else that happens to hold focus. Escape deliberately still falls
-        // through: on an approval card, Escape always means deny.
-        if (e.key === 'Enter' && isTextInput && target.closest('[data-approval-field]') !== null) {
-          return;
-        }
+        // Enter goes to whatever has focus: a menu or a list that used it has already prevented the
+        // default by the time it gets here. One press counts once. Escape always means no.
+        const owned =
+          e.defaultPrevented || (e.target instanceof Element && e.target.closest(OWNS_ENTER));
+        if (e.key === 'Enter' && (e.repeat || owned)) return;
         if (e.key === 'Enter' && e.shiftKey) {
           e.preventDefault();
           respondingRef.current = true;
