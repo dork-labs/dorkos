@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup } from '@testing-library/react';
+import { act, render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { useAppStore, useThemeStore } from '@/layers/shared/model';
-import { FONT_CONFIGS } from '@/layers/shared/lib';
-import { AppearanceTab } from '../ui/tabs/AppearanceTab';
+import { FONT_CONFIGS, setBlockBuddiesEnabled } from '@/layers/shared/lib';
+import { AppearanceResetAction, AppearanceTab } from '../ui/tabs/AppearanceTab';
 
 beforeAll(() => {
   // Radix Select needs DOM APIs jsdom lacks to open its listbox under userEvent
@@ -72,5 +72,25 @@ describe('AppearanceTab', () => {
     // anything to clip against — `min-w-0` overrides the flex-item default
     // that would otherwise let the column grow to fit the text instead.
     expect(description.parentElement).toHaveClass('min-w-0');
+  });
+
+  it('offers how much avatars move only while Block Buddies draws them', async () => {
+    render(
+      <>
+        <AppearanceResetAction />
+        <AppearanceTab />
+      </>
+    );
+    expect(screen.queryByRole('combobox', { name: 'Animate avatars' })).toBeNull();
+
+    act(() => setBlockBuddiesEnabled(true));
+    const choice = screen.getByRole('combobox', { name: 'Animate avatars' });
+    await userEvent.click(choice);
+    await userEvent.click(screen.getByRole('option', { name: 'While working' }));
+    expect(choice).toHaveTextContent('While working');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Reset to defaults' }));
+    expect(choice).toHaveTextContent('On');
+    act(() => setBlockBuddiesEnabled(false));
   });
 });

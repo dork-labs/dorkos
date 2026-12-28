@@ -49,7 +49,7 @@ import { ProfilePage } from './ProfilePage';
 import { ProfileRows } from './ProfileRows';
 import { ProfileStack } from './ProfileStack';
 import { profilePage, profilePageTitle } from './pages/registry';
-import { toSession } from '@/layers/shared/lib';
+import { toSession, useBlockBuddies } from '@/layers/shared/lib';
 
 export interface ProfileViewProps {
   /** The identity being shown — any roster row. */
@@ -96,6 +96,7 @@ export function ProfileView({
   const relationship = deriveRelationship(member, roster);
   const owner = findTeamOwner(member, roster);
   const face = teamMemberFace(member);
+  const buddies = useBlockBuddies();
   const page = currentPage(stack);
   const navigate = useSafeNavigate();
 
@@ -269,7 +270,7 @@ export function ProfileView({
       data-home={home}
       // The panel wears this identity's colour, so the wash behind the face and
       // the rule above the property list can both be drawn in it.
-      style={{ '--identity-color': face.color } as CSSProperties}
+      style={{ '--identity-color': buddies.color(face, face.color) } as CSSProperties}
       // The group is NAMED: a bare `group` matches any `.group` ancestor, and
       // this one is read from inside the header for the kebab's corner.
       className="group/profile flex min-h-0 flex-1 flex-col"
