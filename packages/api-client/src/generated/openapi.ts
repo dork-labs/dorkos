@@ -66,7 +66,7 @@ export interface paths {
         post: operations["sessions.createContinue"];
         /**
          * Cancel a pending handoff to another account
-         * @description An `auto` plan goes back to asking the person. Too late once the automatic move has started (409).
+         * @description An `auto` plan goes back to asking the person. Too late once the automatic move has started. Only a person: an agent is refused.
          */
         delete: operations["sessions.cancel_continue"];
         options?: never;
@@ -2394,78 +2394,6 @@ export interface paths {
          *     Send at most once every 250 ms, and only while somebody is following you. It carries which document you are on, the page your browser is showing and how far down you have scrolled — never anything that is IN the page. The answer says whether anybody was following: `false` means stop sending, which is how a tab that missed the "nobody is following you any more" message goes quiet on its own.
          */
         post: operations["rooms.createFollowView"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sessions/{sessionId}/canvas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Everything on this session’s canvas
-         * @description The documents open in this session's right panel, pinned first then most recently active — the same table on every device you open the session on. **The stream is how an app stays current, not this route**: a cold `GET /api/sessions/{sessionId}/events` carries the whole canvas in its snapshot and every later change arrives as a `canvas` event. This exists for a cold read without a stream.
-         */
-        get: operations["sessions.listCanvas"];
-        put?: never;
-        /**
-         * Put something on this session’s canvas
-         * @description Content with a natural identity (a file path, a URL) DEDUPES: opening something already on the canvas refreshes that document rather than adding a second tab beside it, so two windows of one session land on one document. `json` and `widget` have no such identity, so every open of one is a fresh document. Past twelve unpinned documents the least recently active is dropped, and every window is told.
-         */
-        post: operations["sessions.createCanvas"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sessions/{sessionId}/canvas/{documentId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read one document on this session’s canvas
-         * @description One row, content included. A document id from another session answers exactly as one that never existed, so an id is never a way to read across sessions.
-         */
-        get: operations["sessions.getCanvas"];
-        put?: never;
-        post?: never;
-        /**
-         * Take a document off this session’s canvas
-         * @description When no original file save is unresolved, the row is deleted and every window is told to drop it. An unresolved save refuses closure so the original document identity remains available for settlement. Restoring an optimistically closed tab does not restore a lost local draft or pending request.
-         */
-        delete: operations["sessions.deleteCanvas"];
-        options?: never;
-        head?: never;
-        /**
-         * Change one document on this session’s canvas
-         * @description Three independent changes, any of which may be omitted: replace what the document shows, pin or unpin it, and move it to the front of the list.
-         */
-        patch: operations["sessions.updateCanvas"];
-        trace?: never;
-    };
-    "/api/sessions/{sessionId}/canvas/{documentId}/editing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Say you are editing a canvas document, or that you have stopped
-         * @description While you hold this, the agent's change to the same document is HELD rather than applied, and the agent is told it was held instead of being told it succeeded. Refresh it about every fifteen seconds while an editor is focused; it lapses on its own about forty-five seconds after the last refresh, so a browser that crashed mid-edit cannot leave a document nobody can touch.
-         */
-        post: operations["sessions.createCanvasEditing"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7842,6 +7770,78 @@ export interface paths {
         get: operations["sessions.list_recent"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/canvas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read everything on a chat’s canvas
+         * @description The documents open in the chat’s right panel, pinned first, then most recently active: the same table on every device you open the chat on. **The stream is how an app stays current, not this read**: a newly opened stream of the chat’s events carries the whole canvas in its snapshot, and every later change arrives as a `canvas` event. People only.
+         */
+        get: operations["sessions.list_canvas"];
+        put?: never;
+        /**
+         * Put something on a chat’s canvas
+         * @description Opening something already on the canvas (the same file path or URL) refreshes that document rather than adding a second tab beside it, so two windows of one chat land on one document. `json` and `widget` have no such identity, so every open of one is a fresh document. Past twelve unpinned documents the least recently active is dropped, and every window is told. People only.
+         */
+        post: operations["sessions.open_canvas_document"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/canvas/{documentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one document on a chat’s canvas
+         * @description One document, content included. A document id from another chat answers exactly as one that never existed, so an id is never a way to read across chats. People only.
+         */
+        get: operations["sessions.read_canvas_document"];
+        put?: never;
+        post?: never;
+        /**
+         * Take a document off a chat’s canvas
+         * @description The document is deleted and every window is told to drop it, unless a save of its file is unresolved. An unresolved save refuses the close, so the document stays for the save to settle. Putting back a tab that closed early does not bring back a lost draft or a pending request. People only.
+         */
+        delete: operations["sessions.close_canvas_document"];
+        options?: never;
+        head?: never;
+        /**
+         * Change one document on a chat’s canvas
+         * @description Three independent changes, any of which may be left out: replace what the document shows, pin or unpin it, and move it to the front of the list. People only.
+         */
+        patch: operations["sessions.update_canvas_document"];
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/canvas/{documentId}/editing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say you are editing a canvas document, or that you have stopped
+         * @description While you hold this, the agent’s change to the same document is held rather than applied, and the agent is told it was held. Refresh it about every fifteen seconds while an editor is focused; it lapses on its own about forty-five seconds after the last refresh, so a browser that crashed mid-edit cannot leave a document nobody can touch. People only.
+         */
+        post: operations["sessions.set_canvas_editing"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18893,9 +18893,6 @@ export interface components {
             url?: string;
             scrollY?: number;
         };
-        CanvasDocumentListResponse: {
-            documents: components["schemas"]["CanvasDocument"][];
-        };
         CanvasViewingRequest: {
             documentId: string | null;
         };
@@ -20254,6 +20251,9 @@ export interface components {
             entries: components["schemas"]["RoomEntry"][];
             /** @description The thread roots entries in this page reply to that the page itself does not hold, oldest first. Empty whenever every reply's root came back in the page. Never part of the page: each one sits below its oldest entry, so a `before=` cursor is read from `entries` alone. Each carries `threadReplyCount`, because a thread reaching back past the page is also the one case where what a reader loaded is not the whole of it. */
             threadRoots: components["schemas"]["RoomEntry"][];
+        };
+        CanvasDocumentListResponse: {
+            documents: components["schemas"]["CanvasDocument"][];
         };
         CanvasThreadResponse: {
             /** @description The entry heading the document’s discussion. */
@@ -24804,13 +24804,14 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description The chat that ran out of usage. */
                 sessionId: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The new plan. */
+            /** @description Cancel a pending handoff to another account result */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -24819,7 +24820,40 @@ export interface operations {
                     "application/json": components["schemas"]["LimitPlanResponse"];
                 };
             };
-            /** @description Only a person can move or hold a session; an agent identity is refused. */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the chat id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: the caller is an agent.
+             *
+             *     Says:
+             *
+             *     - `person_only` (`CONTINUE_PERSON_ONLY`): “Only a person can move or hold a chat.”
+             */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -24828,7 +24862,25 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The session has no limit, no handoff is pending, or the move already started. */
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `conflict`: the chat has not run out of usage. `conflict`: no handoff is pending. `conflict`: the work already continued in another chat. `conflict`: the automatic move already started.
+             *
+             *     Says:
+             *
+             *     - `conflict` (`NO_LIMIT`): “This chat has not run out of usage, so there is nothing to continue.”
+             *     - `conflict` (`NOT_HANDING_OFF`): “There is no handoff to cancel.”
+             *     - `conflict` (`ALREADY_MOVED`): “This work already continued in another chat.”
+             *     - `conflict` (`MOVING`): “This work is already moving to another account.”
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -24837,7 +24889,40 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The session is held by the account advisor (a Flow run), and it could not be reached, so nothing changed. */
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `temporarily_unavailable`: the account advisor holds the chat and could not be reached.
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`FLOW_UNREACHABLE`): “Flow could not be reached, so this was not changed.”
+             */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -41517,431 +41602,6 @@ export interface operations {
             };
             /** @description No such room, or the caller may not see it (an agent sees only its own rooms) */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.listCanvas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The session’s canvas, pinned first then most recently active */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CanvasDocumentListResponse"];
-                };
-            };
-            /** @description That is not a session id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description That agent identity could not be verified — its token may be revoked or expired */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A session’s canvas is the person’s own */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description This server has no canvas */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.createCanvas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["OpenCanvasDocumentRequest"];
-            };
-        };
-        responses: {
-            /** @description The document, as every window now has it */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CanvasDocument"];
-                };
-            };
-            /** @description That is not a session id, or the body is not a valid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description That agent identity could not be verified — its token may be revoked or expired */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A session’s canvas is the person’s own */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description That id names no session this server knows */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Somebody is editing the document this would have refreshed */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description This server has no canvas */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.getCanvas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sessionId: string;
-                documentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The document */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CanvasDocument"];
-                };
-            };
-            /** @description That is not a session id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description That agent identity could not be verified — its token may be revoked or expired */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A session’s canvas is the person’s own */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such document on this canvas */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description This server has no canvas */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.deleteCanvas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sessionId: string;
-                documentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Closed */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description That is not a session id */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description That agent identity could not be verified — its token may be revoked or expired */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A session’s canvas is the person’s own */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such document on this canvas */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Original save needs settlement; document remains open (`conflict`, with `recoveryCode: "DOC_SAVE_RECOVERY_REQUIRED"`) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description This server has no canvas */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.updateCanvas": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sessionId: string;
-                documentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["UpdateCanvasDocumentRequest"];
-            };
-        };
-        responses: {
-            /** @description The document, as every window now has it */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CanvasDocument"];
-                };
-            };
-            /** @description That is not a session id, or the body is not a valid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description That agent identity could not be verified — its token may be revoked or expired */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A session’s canvas is the person’s own */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such document on this canvas */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description This server has no canvas */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.createCanvasEditing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sessionId: string;
-                documentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["CanvasEditingRequest"];
-            };
-        };
-        responses: {
-            /** @description Who holds the lock now, and when it lapses */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CanvasEditingResponse"];
-                };
-            };
-            /** @description That is not a session id, or the body is not a valid request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description That agent identity could not be verified — its token may be revoked or expired */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description A session’s canvas is the person’s own */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description No such document on this canvas */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description This server has no canvas */
-            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -81304,6 +80964,843 @@ export interface operations {
                 };
             };
             /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.list_canvas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read everything on a chat’s canvas result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasDocumentListResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the chat id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: the caller is an agent.
+             *
+             *     Says:
+             *
+             *     - `person_only` (`CHAT_CANVAS_PERSON_ONLY`): “A chat’s canvas is the person’s own.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `temporarily_unavailable`: this server has no canvas.
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`CHAT_CANVAS_UNAVAILABLE`): “The canvas isn’t available on this server.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.open_canvas_document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    content: components["schemas"]["UiCanvasContent"] & unknown;
+                    channel?: {
+                        routes: {
+                            id: string;
+                            on: string;
+                            to: "log" | "agent:owner" | "room:self" | string;
+                            turn: {
+                                /** @enum {string} */
+                                mode: "none";
+                            } | {
+                                /** @enum {string} */
+                                mode: "immediate";
+                                maxBatch: number;
+                            } | {
+                                /** @enum {string} */
+                                mode: "coalesce";
+                                windowMs: number;
+                                maxBatch: number;
+                            };
+                            coalescibleTypes?: string[];
+                        }[];
+                    };
+                    /** @description Pin it, so it sorts first and is never dropped to make room. */
+                    pinned?: boolean;
+                    /** @description The running app this was opened for, when a window opened it for one. */
+                    openedBy?: {
+                        extensionId: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Put something on a chat’s canvas result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasDocument"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the body is not a valid request, or the chat id is not valid. `invalid_request`: the app named as opening it is not running here. `invalid_request`: a widget an app opens may only link out.
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`CHAT_CANVAS_ID_INVALID`): “That chat id isn’t valid.”
+             *     - `invalid_request` (`CHAT_CANVAS_APP_NOT_RUNNING`): “No app with that id is running here.”
+             *     - `invalid_request` (`CHAT_CANVAS_APP_WIDGET`): “An app’s widget can only link to a web page. It can’t ask an agent, run a DorkOS command or send an event.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: the caller is an agent.
+             *
+             *     Says:
+             *
+             *     - `person_only` (`CHAT_CANVAS_PERSON_ONLY`): “A chat’s canvas is the person’s own.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `session_not_found`: this server knows no chat by that id.
+             *
+             *     Says:
+             *
+             *     - `session_not_found` (`CHAT_CANVAS_CHAT_NOT_FOUND`): “That chat wasn’t found.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: somebody is editing the document this would change. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `temporarily_unavailable`: this server has no canvas.
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`CHAT_CANVAS_UNAVAILABLE`): “The canvas isn’t available on this server.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.read_canvas_document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+                /** @description The document on that chat’s canvas, by its id. */
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read one document on a chat’s canvas result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasDocument"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the chat id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: the caller is an agent.
+             *
+             *     Says:
+             *
+             *     - `person_only` (`CHAT_CANVAS_PERSON_ONLY`): “A chat’s canvas is the person’s own.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not_found`: no such document on this chat’s canvas, or one from another chat.
+             *
+             *     Says:
+             *
+             *     - `not_found` (`CHAT_CANVAS_DOCUMENT_NOT_FOUND`): “No such document on this canvas”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `temporarily_unavailable`: this server has no canvas.
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`CHAT_CANVAS_UNAVAILABLE`): “The canvas isn’t available on this server.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.close_canvas_document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+                /** @description The document on that chat’s canvas, by its id. */
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Take a document off a chat’s canvas result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the chat id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: the caller is an agent.
+             *
+             *     Says:
+             *
+             *     - `person_only` (`CHAT_CANVAS_PERSON_ONLY`): “A chat’s canvas is the person’s own.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such document on this chat’s canvas. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`, with `recoveryCode: "DOC_SAVE_RECOVERY_REQUIRED"`: a save of its file must settle first; the document stays open. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `temporarily_unavailable`: this server has no canvas.
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`CHAT_CANVAS_UNAVAILABLE`): “The canvas isn’t available on this server.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.update_canvas_document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+                /** @description The document on that chat’s canvas, by its id. */
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    content?: components["schemas"]["UiCanvasContent"] & unknown;
+                    /** @description Pin it, or unpin it. */
+                    pinned?: boolean;
+                    /** @description Move it to the front of the list. It changes the ORDER and nobody’s open tab — a shared canvas does not steal anyone’s view. */
+                    activate?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Change one document on a chat’s canvas result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasDocument"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the body is not a valid request, or the chat id is not valid.
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`CHAT_CANVAS_ID_INVALID`): “That chat id isn’t valid.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: the caller is an agent.
+             *
+             *     Says:
+             *
+             *     - `person_only` (`CHAT_CANVAS_PERSON_ONLY`): “A chat’s canvas is the person’s own.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such document on this chat’s canvas. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: somebody is editing the document this would change. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `temporarily_unavailable`: this server has no canvas.
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`CHAT_CANVAS_UNAVAILABLE`): “The canvas isn’t available on this server.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.set_canvas_editing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+                /** @description The document on that chat’s canvas, by its id. */
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    editing: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Say you are editing a canvas document, or that you have stopped result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CanvasEditingResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the body is not a valid request, or the chat id is not valid.
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`CHAT_CANVAS_ID_INVALID`): “That chat id isn’t valid.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: the caller is an agent.
+             *
+             *     Says:
+             *
+             *     - `person_only` (`CHAT_CANVAS_PERSON_ONLY`): “A chat’s canvas is the person’s own.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: no such document on this chat’s canvas. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `temporarily_unavailable`: this server has no canvas.
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`CHAT_CANVAS_UNAVAILABLE`): “The canvas isn’t available on this server.”
+             */
             503: {
                 headers: {
                     [name: string]: unknown;

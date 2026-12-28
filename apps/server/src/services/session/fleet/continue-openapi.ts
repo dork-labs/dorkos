@@ -1,6 +1,6 @@
 /**
  * OpenAPI entries for the out-of-usage routes (spec `claude-account-fleet` D9):
- * `continue` (POST and DELETE) and `wait`, projected from the same schemas the
+ * `POST …/continue` and `POST …/wait`, projected from the same schemas the
  * routes parse and answer with.
  *
  * @module services/session/fleet/continue-openapi
@@ -23,9 +23,9 @@ const flowUnreachable = error(
 );
 
 /**
- * Register the three out-of-usage routes on the OpenAPI registry. `continue-options` is
- * the mount's (`sessions.get_continue_options`), and so is `limit-history`
- * (`sessions.get_limit_history`).
+ * Register the two out-of-usage routes on the OpenAPI registry. `continue-options` is
+ * the mount's (`sessions.get_continue_options`), and so are cancelling a handoff
+ * (`sessions.cancel_continue`) and `limit-history` (`sessions.get_limit_history`).
  *
  * @param registry - The server's OpenAPI registry.
  */
@@ -77,25 +77,6 @@ export function registerSessionContinueOpenApi(registry: OpenAPIRegistry): void 
       400: error('`autoResume` was asked for a session that can only wait.'),
       403: peopleOnly,
       409: error('The session has no limit, or its work already moved or is moving.'),
-      503: flowUnreachable,
-    },
-  });
-  registry.registerPath({
-    method: 'delete',
-    path: '/api/sessions/{sessionId}/continue',
-    operationId: 'sessions.cancel_continue',
-    tags: ['Sessions'],
-    summary: 'Cancel a pending handoff to another account',
-    description:
-      'An `auto` plan goes back to asking the person. Too late once the automatic move has started (409).',
-    request: { params },
-    responses: {
-      200: {
-        description: 'The new plan.',
-        content: { 'application/json': { schema: LimitPlanResponseSchema } },
-      },
-      403: peopleOnly,
-      409: error('The session has no limit, no handoff is pending, or the move already started.'),
       503: flowUnreachable,
     },
   });

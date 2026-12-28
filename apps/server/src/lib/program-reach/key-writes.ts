@@ -202,6 +202,12 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   'todos.update': 'person',
   // A person's own choice: which folder a chat link opens. Its path asks for the person too.
   'sessions.save_location': 'person',
+  // A chat's own canvas and its handoff are the person's: their routes refuse every key's write.
+  'sessions.cancel_continue': 'person',
+  'sessions.open_canvas_document': 'person',
+  'sessions.update_canvas_document': 'person',
+  'sessions.close_canvas_document': 'person',
+  'sessions.set_canvas_editing': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
   ...Object.fromEntries(FULL_ONLY.map((id) => [id, 'full' as const])),
   // Only a program may call these, and only for its own claims.

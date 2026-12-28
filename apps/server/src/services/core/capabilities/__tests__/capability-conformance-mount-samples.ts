@@ -34,6 +34,9 @@ export const conformanceRelayBus = {
   getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
 };
 
+/** A chat no store holds. */
+const NO_CHAT = '00000000-0000-4000-8000-000000000000';
+
 /**
  * Each door's sample input. Below the mount, with no agent computer, account or room caller,
  * each answers or refuses on its own, structured, as the suite asks of a wired capability.
@@ -222,6 +225,21 @@ export function conformanceMountMoveSamples(
     'connectors.get_program_review': { reviewRequestId: 'conformance-review' },
     // A tool server's app: the id is not a chat's, so it refuses, structured.
     'sessions.read_app_resource': { id: 'conformance-not-a-chat-id' },
+    // A chat's canvas and its handoff: below the mount no caller is resolved, so each refuses.
+    'sessions.list_canvas': { sessionId: NO_CHAT },
+    'sessions.read_canvas_document': { sessionId: NO_CHAT, documentId: 'conformance-document' },
+    'sessions.open_canvas_document': {
+      sessionId: NO_CHAT,
+      content: { type: 'url', url: 'https://example.test/report' },
+    },
+    'sessions.update_canvas_document': { sessionId: NO_CHAT, documentId: 'conformance-document' },
+    'sessions.close_canvas_document': { sessionId: NO_CHAT, documentId: 'conformance-document' },
+    'sessions.set_canvas_editing': {
+      sessionId: NO_CHAT,
+      documentId: 'conformance-document',
+      editing: false,
+    },
+    'sessions.cancel_continue': { sessionId: NO_CHAT },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },
     // Sending to an agent and its run: no call here has a caller, so each refuses

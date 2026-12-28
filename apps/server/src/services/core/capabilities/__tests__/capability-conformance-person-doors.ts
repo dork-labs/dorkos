@@ -130,8 +130,8 @@ export const conformancePersonDoorDeps: Pick<
     subscriptions: { upsert: () => ({}) as never, remove: () => 0, list: () => [] },
     channel: { publicKey: () => null },
   },
-  // `GET /api/sessions/{id}/continue-options`: person-only; no chat ran out.
-  continueOptionsDeps: { read: async () => 'no-limit' },
+  // `/api/sessions/{id}/continue-options` and `/continue`: a person's; no chat ran out.
+  continueOptionsDeps: { read: async () => 'no-limit', cancel: async () => 'NO_LIMIT' },
   // `/api/errors` drops every report, and `/api/workbench` finds nothing listening and no page.
   clientErrorDeps: { capture: async () => undefined },
   // `/api/feedback/mine`: this install sent no reports.

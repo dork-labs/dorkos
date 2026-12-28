@@ -369,7 +369,7 @@ describe('the guard in front of every session route', () => {
   it.each([['/settings'], ['/runtime-type'], ['/chat-messages'], ['/limit-history']])(
     'get /:id%s refuses a private chat as a hand route does',
     async (tail) => {
-      const hand = await request(server).get(`/api/sessions/${PRIVATE}/canvas`).set(AGENT);
+      const hand = await request(server).get(`/api/sessions/${PRIVATE}/messages`).set(AGENT);
       const moved = await request(server).get(`/api/sessions/${PRIVATE}${tail}`).set(AGENT);
 
       expect(moved.status).toBe(hand.status);
@@ -380,7 +380,7 @@ describe('the guard in front of every session route', () => {
   it.each([['/settings'], ['/runtime-type'], ['/chat-messages'], ['/limit-history']])(
     "get /:id%s refuses an id that is not a chat in the hand route's words",
     async (tail) => {
-      const hand = await request(server).get('/api/sessions/not-a-chat/canvas');
+      const hand = await request(server).get('/api/sessions/not-a-chat/messages');
       const moved = await request(server).get(`/api/sessions/not-a-chat${tail}`);
 
       expect(moved.status).toBe(400);

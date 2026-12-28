@@ -194,6 +194,12 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['runtime-control.cancel', 'chat starts'],
   // What the app's own window reports or looks up, and no window opens on an agent computer.
   ['sessions.report_stream_health', 'window reports'],
+  ['sessions.open_canvas_document', 'chat canvas'],
+  ['sessions.update_canvas_document', 'chat canvas'],
+  ['sessions.close_canvas_document', 'chat canvas'],
+  ['sessions.set_canvas_editing', 'chat canvas'],
+  // Whether a chat that ran out of usage moves account: the person's choice, made on the home.
+  ['sessions.cancel_continue', 'chat moves'],
   // The folders a person starts chats in, kept by the home.
   ['sessions.save_location', 'chat folders'],
   ['errors.report', 'crash reports'],

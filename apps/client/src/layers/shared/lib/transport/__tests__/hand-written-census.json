@@ -10,8 +10,8 @@
   "widget-definition": {
     "room-methods.ts#openRoomCanvasDocument": "rooms.createCanvas: the API document cannot describe a widget's definition",
     "room-methods.ts#updateRoomCanvasDocument": "rooms.updateCanvas: the API document cannot describe a widget's definition",
-    "session-canvas-methods.ts#openSessionCanvasDocument": "sessions.createCanvas: the API document cannot describe a widget's definition",
-    "session-canvas-methods.ts#updateSessionCanvasDocument": "sessions.updateCanvas: the API document cannot describe a widget's definition"
+    "session-canvas-methods.ts#openSessionCanvasDocument": "sessions.open_canvas_document: the API document cannot describe a widget's definition",
+    "session-canvas-methods.ts#updateSessionCanvasDocument": "sessions.update_canvas_document: the API document cannot describe a widget's definition"
   },
   "waits-for-community-space": {
     "community-methods.ts#setCommunityWakeAgentsFrom": "communityConnections.updateWakeAgentsFrom: the API document leaves out its body, and it waits for the Community Space to open: architecture work leaves the space server's code and the community wire alone until then",

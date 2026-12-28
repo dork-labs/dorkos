@@ -358,4 +358,5 @@ workspaces: get, list, lookup, read_ports, scan
 agent: send
 runs: halt
 runtimes: find_ollama, list_doe_credits_models, list_ollama_models
+sessions: cancel_continue, close_canvas_document, list_canvas, open_canvas_document, read_canvas_document, set_canvas_editing, update_canvas_document
 sign-in-landings: get, retry

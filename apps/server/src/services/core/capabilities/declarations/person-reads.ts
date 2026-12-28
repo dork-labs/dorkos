@@ -7,7 +7,7 @@
  */
 import type { DorkosToolRead } from '../dorkos-tool-reads.js';
 
-/** The person's own capabilities and the team reads (DOR-4978), each with what it returns. */
+/** The person's own, team and chat canvas capabilities (DOR-4978), each with what it returns. */
 export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The person's profile writes and read cursors: an agent is refused each; each answers a name
   // the person typed, nothing, or a read position.
@@ -25,6 +25,15 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // An agent's send policy: ids and choices its owner made (DOR-5314).
   'agent.get_send_policy': 'local',
   'agent.set_send_policy': 'local',
+  // Cancelling a chat's pending move to another account.
+  'sessions.cancel_continue': 'local',
+  // A chat's own canvas, which only its person reads and changes here.
+  'sessions.list_canvas': 'local',
+  'sessions.read_canvas_document': 'local',
+  'sessions.open_canvas_document': 'local',
+  'sessions.update_canvas_document': 'local',
+  'sessions.close_canvas_document': 'local',
+  'sessions.set_canvas_editing': 'local',
   // A person's views of what agents are told (DOR-4978): DorkOS's own blocks, as `instructions.read`.
   'instructions.view_template': 'local',
   'instructions.view_agent': 'local',

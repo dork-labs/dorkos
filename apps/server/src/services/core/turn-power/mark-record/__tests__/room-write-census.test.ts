@@ -114,6 +114,9 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'operator.sidebar_add_to_group': { out: 'the person’s own sidebar; nobody else sees it' },
   'operator.sidebar_remove_from_group': { out: 'the person’s own sidebar; nobody else sees it' },
   'todos.add_as_person': { out: 'a person’s route; no agent can call it' },
+  'sessions.open_canvas_document': {
+    out: 'a person’s route, on their own chat’s canvas; an agent is refused',
+  },
   'ui.configure_doc_channel': {
     out: 'says which turn a page’s events start (`room:self` is the agent’s own seat); posts nothing, and a person allows the route',
   },
