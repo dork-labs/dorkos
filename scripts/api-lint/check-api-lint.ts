@@ -53,8 +53,8 @@
  *                the base's or is new. A rule the base's baseline did not have
  *                at all is being introduced, and is not judged. The baseline is lowered by
  *                `--update`, never raised by hand;
- *   - lost-stable: with `--base <ref>`, a `stable` operation is no longer
- *                stable and no new changelog fragment says so (`lost-stable.ts`).
+ *   - lost-stable, renamed-id: with `--base <ref>`, a `stable` operation lost its label or
+ *                its `operationId`, and no changelog note says so (`lost-stable.ts`).
  *
  * ADVISORY RULES. A rule whose `blocking` is false in `RULES` (rules.ts) is
  * measured and written to the baseline, but its findings print as advisory
@@ -104,7 +104,7 @@ import { HAND_ROUTE_ALLOWLIST } from '../../apps/server/src/http/hand-routes/all
 import { ApiLintError, operations, parseCensus, parseSpec } from './document.ts';
 import { keptOutKeys, keptOutProblems } from './kept-out.ts';
 import { withoutExemptLists } from './list-paging-exemptions.ts';
-import { lostStable } from './lost-stable.ts';
+import { brokenPromises } from './lost-stable.ts';
 import {
   duplicateOperationIds,
   errorMissingItems,
@@ -515,9 +515,9 @@ function main(argv: string[]): number {
   const before = base ? baselineAt(root, base) : null;
   if (before) findings.push(...raisedAgainst(baseline, before));
   const queue = argv.includes('--queue');
-  const lost = base && !spec ? lostStable(root, base) : [];
-  for (const line of lost) console.error(`  ${line}`);
-  const code = (findings.length ? report(findings, m.items, queue) : 0) || (lost.length ? 1 : 0);
+  const broken = base && !spec ? brokenPromises(root, base) : [];
+  for (const line of broken) console.error(`  ${line}`);
+  const code = (findings.length ? report(findings, m.items, queue) : 0) || (broken.length ? 1 : 0);
   const verdict = findings.length ? 'passes, advisory notes only.' : 'clean, nothing added.';
   if (code === 0) console.log(`api-lint: ${verdict} ${totals(m.counts)}`);
   return code;
