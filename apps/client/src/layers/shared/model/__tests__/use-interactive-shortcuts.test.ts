@@ -205,7 +205,6 @@ describe('useInteractiveShortcuts', () => {
         'another chat’s prompt',
         '<div data-prompt-keys-for="tc-9"><div data-slot="ask-card" data-focus></div></div>',
       ],
-      ['an open dialog', '<div role="dialog"><h2 tabindex="-1" data-focus>Inbox</h2></div>'],
     ])('takes no key from %s', (_what, html) => {
       const focused = page(html);
       for (const type of ['approval', 'question'] as const) {

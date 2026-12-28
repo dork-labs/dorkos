@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/layers/shared/ui';
 import type { ToolCallState } from '@/layers/shared/model/chat-message-types';
 import { useToolShortcuts } from '@/layers/features/chat';
 import { SessionAsks } from '../ui/SessionAsks';
@@ -136,6 +137,26 @@ describe('keys on the card', () => {
     await user.keyboard('{Enter}');
     const sent = tool === 'Write' ? transport.denyTool : transport.approveTool;
     expect(sent).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers nothing from a dialog open over the card, and Escape only closes the dialog', async () => {
+    const user = await draw(approval('tc-1'));
+    render(
+      <Dialog defaultOpen>
+        <DialogContent>
+          <DialogTitle>Inbox</DialogTitle>
+          <DialogDescription>Nothing waits.</DialogDescription>
+        </DialogContent>
+      </Dialog>
+    );
+    act(() => screen.getByRole('dialog').focus());
+    await quiet();
+    await user.keyboard('{Shift>}{Enter}{/Shift}{Enter}');
+    expect(screen.getByRole('dialog')).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(transport.approveTool).not.toHaveBeenCalled();
+    expect(transport.denyTool).not.toHaveBeenCalled();
   });
 
   it('answers nothing from the page while the "Always allow" step is open', async () => {
