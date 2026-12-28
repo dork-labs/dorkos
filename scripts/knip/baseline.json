@@ -1014,7 +1014,6 @@
     "[\"exports\",\"apps/server/src/routes/relay-passkey-page.ts\",[\"RELAY_PASSKEY_SCRIPT_PATH\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/routes/runtimes-account-eligibility.ts\",[\"eligibilityFor\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/routes/session-answer-network.ts\",[\"NETWORK_FREE_TEXT_REFUSAL\",\"\",\"\",\"\"]]": 1,
-    "[\"exports\",\"apps/server/src/routes/session-locations.ts\",[\"MAX_SESSION_LOCATIONS\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/routes/session-touch-handler.ts\",[\"sessionOpenedHandler\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/routes/shapes.ts\",[\"APPLY_SHAPE_ACTION\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/routes/task-route-answers.ts\",[\"taskPermissionModes\",\"\",\"\",\"\"]]": 1,

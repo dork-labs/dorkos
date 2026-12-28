@@ -37,6 +37,8 @@ import { harnessStatusDomain } from '../../services/core/runtime-doors/harness-s
 import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
 import { shapeListDomain } from '../../services/shapes/shape-list-capability.js';
 import { createSignInLandingDomain } from '../../services/core/sign-in-landing/sign-in-landing-capabilities.js';
+import { sessionLocationDomain } from '../../services/core/runtime-doors/session-locations/session-location-capability.js';
+import { extensionDecisionListDomain } from '../../services/extensions/http-capabilities/extension-decision-list-capability.js';
 import { claimFeedDomain } from '../../services/relay/claim-feed/claim-feed-capabilities.js';
 
 const REVOKED: AgentIdentity = {
@@ -72,8 +74,11 @@ const server = listeningServer(
         portCheckDeps: { probe: ran, personalComputer: () => true, frameScripts: ran as never },
       }),
       capabilityGroup(chatWindowDomain),
+      capabilityGroup(sessionLocationDomain, {
+        sessionLocationDeps: { store: { findByCwd: ran, countFor: ran, save: ran } },
+      }),
       capabilityGroup(terminalCloseDomain, { terminalCloseDeps: { destroy: ran } }),
-      // Three reads the hand routes answered whoever asked (DOR-4978): they still do.
+      // Reads the hand routes answered whoever asked (DOR-4978): they still do.
       capabilityGroup(pendingApprovalsDomain, {
         pendingApprovalDeps: {
           approvals: { pendingFolders: () => [], listPending: () => [] },
@@ -90,6 +95,7 @@ const server = listeningServer(
           personActor: () => ({ actorType: 'user', actorLabel: 'You' }),
         },
       }),
+      capabilityGroup(extensionDecisionListDomain, { extensionDecisionListDeps: {} }),
       // The claim feed (A1 train t6): Ignore ran for a revoked agent on the hand route.
       capabilityGroup(claimFeedDomain, {
         claimFeedDeps: { store: { list: ran, getById: ran, ignore: ran, block: ran } },
@@ -145,6 +151,7 @@ describe('a revoked agent on the moved doors', () => {
     ],
     ['delete', '/api/terminal/t-1', {}],
     ['post', '/api/relay/unclaimed-chats/c-1/ignore', {}],
+    ['post', '/api/session-locations', { cwd: '/nowhere' }],
     ['post', '/api/shapes/made-up/fork', { name: 'my-copy' }],
   ] as const)('%s %s is refused before its handler runs', async (method, path, body) => {
     const res = await request(server)[method](path).send(body);
@@ -162,6 +169,8 @@ describe('a revoked agent on the moved doors', () => {
     ['/api/harness/status?projectPath=/nowhere', 404],
     ['/api/approvals/pending', 200],
     ['/api/extensions/trusted-sources', 200],
+    // No Inbox here, so the read reaches its handler and says so.
+    ['/api/extension-decisions', 503],
   ] as const)('reads %s as the hand route let it', async (path, status) => {
     const res = await request(server).get(path);
     expect(res.status).toBe(status);

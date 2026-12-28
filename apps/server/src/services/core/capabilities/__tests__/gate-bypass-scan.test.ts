@@ -167,7 +167,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/mesh/seed-open-mesh.ts':
         'a boot step no request reaches: once per install it opens the mesh between our own agents and stamps `permissions.trustedStoresAppliedAt`, a bookkeeping leaf that grants nothing (spec `trusted-by-default-flip` §5.3)',
       'services/extensions/extension-manager.ts':
-        'four writes into `extensions`, all three of whose leaves are operator-only, so each is listed with the gate that stands in front of it: enable/disable are reached only from the three callers on the `extensionManager.enable(` and `.disable(` entries below, every one of them gated; approveToRun only from `routes/extensions-approval.ts`, which runs the strictest bar in this file, and a yes to another copy or other files also drops the old copy\'s rooms and forward agents (DOR-4573); forgetRunApproval only from that same route and from a marketplace uninstall, and it only ever REMOVES an approval and the rooms granted with it (logConfigWrite: "the extensions manager" / "approving an extension to run" / "withdrawing an extension run approval")',
+        'four writes into `extensions`, all three of whose leaves are operator-only, so each is listed with the gate that stands in front of it: enable/disable are reached only from the three callers on the `extensionManager.enable(` and `.disable(` entries below, every one of them gated; approveToRun only from `extensions.approve_run` and `extensions.approve_set` (`services/extensions/http-capabilities/extension-approve-capabilities.ts`), behind the person bar, and a yes to another copy or other files also drops the old copy\'s rooms and forward agents (DOR-4573); forgetRunApproval only from the person-only extension capabilities beside them and from a marketplace uninstall, and it only ever REMOVES an approval and the rooms granted with it (logConfigWrite: "the extensions manager" / "approving an extension to run" / "withdrawing an extension run approval")',
       'services/extensions/pin/extension-approval-upkeep.ts':
         'three scan-time writes into `extensions` (operator-only) that no request reaches: binding an id-only approval the 0.126.1 migration listed to the direct install (DOR-2383), ratcheting a full-access approval down to the set a subprocess copy declares (DOR-2686), and pinning a pre-DOR-3068 path-only approval to the digest of the files it runs, once. None widens what an approval covers. And "Stop trusting" (`untrustSourceApprovals`), reached only from `ExtensionManager.untrustSource`, whose only caller is the person-bar `DELETE /api/extensions/trusted-sources` route: it only narrows, pinning each running copy to its own files. Moved out of extension-manager.ts (Hard Rule 9) (logConfigWrite: "recording which copy an earlier extension approval was for" / "recording what an extension approved for full access now declares" / "pinning earlier extension approvals to the files they run" / "no longer trusting a code source")',
       'services/extensions/pin/slots-backfill.ts':
@@ -794,8 +794,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: "approves an extension's code to run in the server",
     call: 'approveToRun(',
     allowed: {
-      'routes/extensions-approval.ts':
-        '`PUT /api/extensions/:id/run-approval`: held in DOR-3648 (remote approval step-up), which merges first or in the same release',
+      'services/extensions/http-capabilities/extension-approve-capabilities.ts':
+        '`PUT /api/extensions/{id}/run-approval`: a person\'s yes, held for "Confirm it\'s you" (DOR-3648)',
       'services/extensions/groups/extension-approval-set.ts':
         '`POST /api/extensions/approve-set`: held in DOR-3648, which merges first or in the same release',
       'services/extensions/extension-manager.ts': 'the definition itself',

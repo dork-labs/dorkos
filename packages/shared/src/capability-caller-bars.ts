@@ -468,6 +468,13 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Check the model, endpoint, and token limits.',
   'Choose an account from Runtimes.',
   'Send the folder to hide as `path`.',
+  // A person's yes to a mini app's code (`extensions.approve_run`, `extensions.approve_set`).
+  'Send the path and version of the extension you were shown.',
+  'Send the plugin and the extensions you were shown.',
+  // A mini app's settings for one project (`extensions.set_project_settings`).
+  'Send { project, value }.',
+  // Saving a folder to start chats in (`sessions.save_location`).
+  'Choose a valid chat folder.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

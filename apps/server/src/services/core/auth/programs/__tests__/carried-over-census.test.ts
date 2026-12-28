@@ -85,6 +85,8 @@ import {
   thisComputerPassed,
 } from '../../../capabilities/context/owner-authority.js';
 import { composeCapabilityRegistryForDocs } from '../../../self-description/dorkos-registry.js';
+import { extensionApproveCapabilities } from '../../../../extensions/http-capabilities/extension-approve-capabilities.js';
+import { setProjectSettingsCapability } from '../../../../extensions/http-capabilities/extension-project-settings-capability.js';
 import { extensionPersonDomain } from '../../../../extensions/http-capabilities/extension-person-capabilities.js';
 import { extensionSwitchCapabilities } from '../../../../extensions/http-capabilities/extension-switch-capabilities.js';
 import { directoryDomain } from '../../../directory/directory-capabilities.js';
@@ -111,6 +113,11 @@ const BARRED_DOMAINS = [
   { name: 'runtimes', capabilities: [...accountRuleCapabilities] },
   programDomain,
   extensionPersonDomain,
+  // A person's yes to a mini app's code, and its project settings: the person bar refuses a key.
+  {
+    name: 'extensions',
+    capabilities: [...extensionApproveCapabilities, setProjectSettingsCapability],
+  },
   // A person's switches for one mini app (DOR-4978): the person bar refuses a key.
   { name: 'extensions', capabilities: [...extensionSwitchCapabilities] },
   directoryDomain,

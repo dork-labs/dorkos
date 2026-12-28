@@ -58,12 +58,14 @@ import { programDomain } from '../auth/programs/program-capabilities.js';
 import { CONNECTION_OWNER_DOOR_DOMAINS } from '../../connectors/owner-access/owner-door-domains.js';
 import { extensionPersonDomain } from '../../extensions/http-capabilities/extension-person-capabilities.js';
 import { extensionListDomain } from '../../extensions/http-capabilities/extension-list-capabilities.js';
+import { extensionDecisionListDomain } from '../../extensions/http-capabilities/extension-decision-list-capability.js';
 import { notificationReadDomain } from '../../notifications/reads/notification-read-capabilities.js';
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
 import { continueOptionsDomain } from '../../core/runtime-doors/continue-options-capability.js';
 import { clientErrorDomain } from '../../telemetry/reporters/client-error-capability.js';
 import { feedbackHistoryDomain } from '../../telemetry/reporters/feedback-history-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
+import { sessionLocationDomain } from '../runtime-doors/session-locations/session-location-capability.js';
 import { terminalCloseDomain } from '../runtime-doors/terminal-close-capability.js';
 import { profileDoorDomain } from '../../identity/doors/profile-capabilities.js';
 import { readStateDoorDomain } from '../../identity/doors/read-state-capability.js';
@@ -155,6 +157,7 @@ import { workspaceKitTools } from '../../workspace/workspace-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
 import { homeSkillDomain } from '../runtime-doors/home-skill-capability.js';
 import { settingsDoors } from '../runtime-doors/settings/settings-doors.js';
+import { DOCS_PLACEHOLDER_DEPS } from './docs-placeholder-deps.js';
 import { pendingApprovalsDomain } from '../approvals/doors/approval-pending-capability.js';
 import { ownerFactorsDomain } from '../auth/factors/owner-factors-capability.js';
 import { shapeListDomain } from '../../shapes/shape-list-capability.js';
@@ -375,6 +378,8 @@ export function composeDorkOsCapabilityRegistry(
   // The person's extension doors, on `/api/extensions` behind the person bar, and the
   // mini app lists beside them, which any caller reads (DOR-4978).
   if (deps.extensionPersonDeps) domains.push(extensionPersonDomain, extensionListDomain);
+  // The mini app decisions in the person's Inbox, on every server (DOR-4978).
+  if (deps.extensionDecisionListDeps) domains.push(extensionDecisionListDomain);
   // The Inbox's history and read state, on `/api/notifications` wherever the server keeps
   // one, and the push devices beside it (DOR-4978).
   if (deps.notificationReadDeps) domains.push(notificationReadDomain);
@@ -513,6 +518,7 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.feedbackHistoryDeps) domains.push(feedbackHistoryDomain);
   if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
   if (deps.terminalCloseDeps) domains.push(terminalCloseDomain);
+  if (deps.sessionLocationDeps) domains.push(sessionLocationDomain);
   if (deps.defaultAgentDeps) domains.push(defaultAgentDomain);
   if (deps.templateDeps) domains.push(templatesDomain);
   // The sign-in checks, the instructions views, the approvals waiting, a project's agent files, a
@@ -593,6 +599,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     ...CONNECTION_OWNER_DOOR_DOMAINS,
     extensionPersonDomain,
     extensionListDomain,
+    extensionDecisionListDomain,
     notificationReadDomain,
     pushDoorDomain,
     profileDoorDomain,
@@ -669,57 +676,11 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     feedbackHistoryDomain,
     workbenchPortCheckDomain,
     terminalCloseDomain,
+    sessionLocationDomain,
   ];
   const deps: CapabilityDeps = {
     logger: noopLogger,
-    operatorDeps: {} as CapabilityDeps['operatorDeps'],
-    marketplaceDeps: {} as CapabilityDeps['marketplaceDeps'],
-    defaultAgentDeps: {} as CapabilityDeps['defaultAgentDeps'],
-    connectorDeps: {} as CapabilityDeps['connectorDeps'],
-    connectorExecutionDeps: {} as CapabilityDeps['connectorExecutionDeps'],
-    mcpDeps: {} as CapabilityDeps['mcpDeps'],
-    globalMcpPersonDeps: {} as CapabilityDeps['globalMcpPersonDeps'],
-    programDeps: {} as CapabilityDeps['programDeps'],
-    telemetryDestinationDeps: {} as CapabilityDeps['telemetryDestinationDeps'],
-    publishingDeps: {} as CapabilityDeps['publishingDeps'],
-    connectionOwnerDeps: {} as CapabilityDeps['connectionOwnerDeps'],
-    connectionAccessDeps: {} as CapabilityDeps['connectionAccessDeps'],
-    providerKeyDeps: {} as CapabilityDeps['providerKeyDeps'],
-    extensionPersonDeps: {} as CapabilityDeps['extensionPersonDeps'],
-    notificationReadDeps: {} as CapabilityDeps['notificationReadDeps'],
-    pushDoorDeps: {} as CapabilityDeps['pushDoorDeps'],
-    continueOptionsDeps: {} as CapabilityDeps['continueOptionsDeps'],
-    clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
-    feedbackHistoryDeps: {} as CapabilityDeps['feedbackHistoryDeps'],
-    portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
-    terminalCloseDeps: {} as CapabilityDeps['terminalCloseDeps'],
-    profileDoorDeps: {} as CapabilityDeps['profileDoorDeps'],
-    readStateDoorDeps: {} as CapabilityDeps['readStateDoorDeps'],
-    canvasDocReadDeps: {} as CapabilityDeps['canvasDocReadDeps'],
-    sessionRelayDeps: {} as CapabilityDeps['sessionRelayDeps'],
-    relaySetupReadDeps: {} as CapabilityDeps['relaySetupReadDeps'],
-    claimFeedDeps: {} as CapabilityDeps['claimFeedDeps'],
-    roomDeps: {} as CapabilityDeps['roomDeps'],
-    roomListDeps: {} as CapabilityDeps['roomListDeps'],
-    kit: { runner: { runs: () => true } } as unknown as CapabilityDeps['kit'],
-    chatMessageDeps: {} as CapabilityDeps['chatMessageDeps'],
-    todoPromiseDeps: {} as CapabilityDeps['todoPromiseDeps'],
-    todoDeps: {} as CapabilityDeps['todoDeps'],
-    todoPromiseHttpDeps: {} as CapabilityDeps['todoPromiseHttpDeps'],
-    todoViewDeps: {} as CapabilityDeps['todoViewDeps'],
-    todoPromiseWriteDeps: {} as CapabilityDeps['todoPromiseWriteDeps'],
-    todoWriteDeps: {} as CapabilityDeps['todoWriteDeps'],
-    workQueueDeps: {} as CapabilityDeps['workQueueDeps'],
-    workQueuePersonDeps: {} as CapabilityDeps['workQueuePersonDeps'],
-    meshDeps: {} as CapabilityDeps['meshDeps'],
-    workClaimDeps: {} as CapabilityDeps['workClaimDeps'],
-    programClaimDeps: {} as CapabilityDeps['programClaimDeps'],
-    workGraphDeps: {} as CapabilityDeps['workGraphDeps'],
-    auditDeps: {} as CapabilityDeps['auditDeps'],
-    agentPauseDeps: {} as CapabilityDeps['agentPauseDeps'],
-    approvalWithdrawDeps: {} as CapabilityDeps['approvalWithdrawDeps'],
-    linkDeps: {} as CapabilityDeps['linkDeps'],
-    templateDeps: {} as CapabilityDeps['templateDeps'],
+    ...DOCS_PLACEHOLDER_DEPS,
     ...doors.placeholders,
     homeSkillTool: async () => undefined,
   };
