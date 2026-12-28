@@ -53,6 +53,10 @@ import {
   createBackgroundCalls,
   setBackgroundCalls,
 } from '../../agent-tool-reach/background-call-reads.js';
+import { setChatTurnRecordDb } from '../../../services/core/turn-power/chat-row/chat-turn-record.js';
+import { installRunMarkKeeper } from '../../../services/runs/turn-levels/run-marks.js';
+import { refuseChatRows } from '../../computers/__tests__/chat-rows-refused.fixture.js';
+import { keepRunMarksOnChat } from '../../computers/remote-chat-marks.js';
 import { createWireToolsServer } from '../wire-tools-server.js';
 import { registerClaudeCodeFacts } from '../../register-claude-code-facts.js';
 import { useRealComputerReads } from '../../../services/runs/__tests__/computer-reads.fixture.js';
@@ -132,6 +136,10 @@ async function serve(call: WireToolsCall): Promise<unknown> {
   return server().serve(call, new AbortController().signal, computer);
 }
 
+/** The chat's row as a home that restarted reads it: `null` with none. */
+const lastTurnMarked = (): unknown =>
+  db.$client.prepare('select max(last_turn_held) from session_metadata').pluck().get();
+
 beforeEach(async () => {
   db = createTestDb();
   store = new TaskStore(db);
@@ -171,6 +179,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  installRunMarkKeeper(null);
+  setChatTurnRecordDb(undefined);
   resetCapabilityTierGate();
   resetPermissionGate();
   setBackgroundCalls(undefined);
@@ -182,6 +192,21 @@ afterEach(async () => {
 });
 
 describe('a schedule made over the wire (G17, bucket 1)', () => {
+  it('makes none while the mark its call reports cannot be kept, and a parked one once it can', async () => {
+    setChatTurnRecordDb(db);
+    installRunMarkKeeper(keepRunMarksOnChat);
+    const allow = refuseChatRows(db);
+    expect(await serve(createCall({ outsider: true })).catch(() => 'threw')).not.toMatchObject({
+      ok: true,
+    });
+    expect(store.getTasks()).toEqual([]);
+    expect(lastTurnMarked()).toBeNull();
+    allow();
+    expect(await serve(createCall({ outsider: true }))).toMatchObject({ ok: true });
+    expect(store.getTasks()[0]?.status).toBe('pending_approval');
+    expect(lastTurnMarked()).toBe(1);
+  });
+
   it('G17: tasks_create under an outsider-marked run keeps origin_marks and parks the schedule, as locally', async () => {
     const answer = await serve(createCall({ outsider: true }));
     expect(answer, JSON.stringify(answer)).toMatchObject({ ok: true });

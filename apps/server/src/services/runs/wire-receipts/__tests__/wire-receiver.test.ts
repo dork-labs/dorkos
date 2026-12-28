@@ -19,9 +19,14 @@ import {
 import { mintComputerRecordFrom } from '../../records/from.js';
 import { remoteRunOwner } from '../remote-owner.js';
 import { createRunBackgroundWork } from '../../run-background-work.js';
-import { createRunFactsSink } from '../../run-facts-sink.js';
 import { RunStore, type TurnRun } from '../../run-store.js';
+import {
+  installRunMarkKeeper,
+  MarkNotKeptError,
+  runCarriesOutsiderMark,
+} from '../../turn-levels/run-marks.js';
 import { createTurnUsageStore } from '../../turn-usage/turn-usage-store.js';
+import { remoteFactsOver } from '../../remote-runs/__tests__/remote-fact-fakes.js';
 import {
   createWireReceiver,
   outcomeJsonOf,
@@ -99,7 +104,7 @@ beforeEach(() => {
     db,
     store,
     writers: createRecordWriters({ work: createRunBackgroundWork(db, store), store }),
-    report: (f) => createRunFactsSink(store).report(f),
+    facts: remoteFactsOver(store),
     usage: createTurnUsageStore(db, store),
     now: () => NOW,
   });
@@ -150,6 +155,31 @@ describe('a report sent twice is written once', () => {
   });
 });
 
+describe('a mark whose chat cannot keep it', () => {
+  afterEach(() => installRunMarkKeeper(null));
+
+  it('is not answered as taken, on a live run or an ended one, and is written when sent again', () => {
+    for (const status of ['running', 'ended'] as const) {
+      const run = runOf(chat(), status);
+      const actor = { kind: 'agent', agentId: AGENT };
+      const raised = { mark: 'outsider' };
+      const report = put({ kind: 'mark_raised', actor, at: NOW, runId: run.id, raised });
+      const before = receipts().length;
+      installRunMarkKeeper(() => {
+        throw new MarkNotKeptError();
+      });
+      expect(() => receiver.receive(report, { hostId: HOST })).toThrow(MarkNotKeptError);
+      expect(receipts()).toHaveLength(before);
+      expect(runCarriesOutsiderMark(store, run.id)).toBe(false);
+      installRunMarkKeeper(null);
+      setRecordPorts({ outsider: () => {}, lateMark: () => {} });
+      receiver.receive(report, { hostId: HOST });
+      expect(receipts()).toHaveLength(before + 1);
+      expect(runCarriesOutsiderMark(store, run.id)).toBe(true);
+    }
+  });
+});
+
 describe('a report that does not hold is dropped, answered the same, and counted', () => {
   it.each<[string, () => WireReport]>([
     [
@@ -192,17 +222,20 @@ describe('a report that does not hold is dropped, answered the same, and counted
       },
     ],
     [
-      'a start, before turns run on another computer',
+      'a start from a boot that does not own the run',
       () => {
         const run = runOf(chat(), 'starting');
-        return fact({
-          kind: 'started',
-          runId: run.id,
-          sessionId: run.sessionId,
-          runtime: 'codex',
-          runtimeTurnRef: 1,
-          openedBy: 'caller',
-        });
+        return fact(
+          {
+            kind: 'started',
+            runId: run.id,
+            sessionId: run.sessionId,
+            runtime: 'codex',
+            runtimeTurnRef: 1,
+            openedBy: 'caller',
+          },
+          { bootId: OTHER_BOOT }
+        );
       },
     ],
     [
@@ -276,12 +309,9 @@ describe('a report that does not hold is dropped, answered the same, and counted
     expect(receipts()[0]!.createdAt).toBe(NOW + 4 * 60 * 1_000);
   });
 
-  it.each([
-    ['older than its receipt is kept (S1)', NOW - 8 * DAY],
-    ['from the future, so it would outlive its receipt', NOW + DAY],
-  ])('a report %s is dropped with no receipt', (_case, made) => {
+  it('a report older than its receipt is kept (S1) is dropped with no receipt', () => {
     const run = runOf(chat(), 'running');
-    receiver.receive(put(toolUse(run), { id: ulid(made) }), { hostId: HOST });
+    receiver.receive(put(toolUse(run), { id: ulid(NOW - 8 * DAY) }), { hostId: HOST });
     expect(toolCall).not.toHaveBeenCalled();
     expect(receipts()).toHaveLength(0);
     expect(receiver.dropsOf(HOST)).toBe(1);

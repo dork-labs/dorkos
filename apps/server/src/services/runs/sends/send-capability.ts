@@ -140,11 +140,9 @@ function repeatOf(
   if (first.requestHash !== requestHash) throw sendRefusal('SEND_KEY_REUSED');
   const port = deps.port();
   const run = port?.get(first.runId);
-  const waiting = port?.list(first.sessionId).filter((r) => r.status === 'queued') ?? [];
-  const place = waiting.findIndex((r) => r.id === first.runId);
   return answerOf(
     first,
-    { status: run?.status ?? 'queued', queuePosition: place >= 0 ? place + 1 : 1 },
+    { status: run?.status ?? 'queued', queuePosition: run ? (port?.queuePositionOf(run) ?? 1) : 1 },
     caller,
     true
   );

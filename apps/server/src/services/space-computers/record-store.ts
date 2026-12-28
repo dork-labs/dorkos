@@ -417,6 +417,16 @@ export class SpaceComputerStore {
   }
 
   /**
+   * Record that the computer's reports came ahead of the home's clock, so the
+   * home kept them waiting until the clocks agree (W17): one event per run.
+   *
+   * @param id - The record's ULID.
+   */
+  clockAhead(id: string): void {
+    this.appendEvent(id, { code: 'clock-ahead', at: this.now().toISOString() });
+  }
+
+  /**
    * Record that this Mac's home key is gone while the computer is linked to
    * it: it must be linked again (spec `space-computer-contract` §4.6, W6).
    *

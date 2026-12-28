@@ -107,6 +107,7 @@ import type { PermissionStop } from '@dorkos/shared/agent-runtime';
 import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
 import type { GatedAction } from './tier-enforcement.js';
 import { logger } from '../../../lib/logger.js';
+import type { KeyWrites } from '../../../lib/program-reach/key-writes.js';
 
 /** A resolved permission, as the gate receives it. */
 export interface CallPermission extends ResolvedPermission {
@@ -723,17 +724,23 @@ export function blockedPermissionMessage(permission: CallPermission): string {
  * on, with or without an area. An `observe` action never asks on its own, but a
  * live preflight can require approval, even on a read. The request tool
  * (`forwardsApproval`) always can: it raises the card of whatever action it asks
- * for, and a retry presents that card's token.
+ * for, and a retry presents that card's token. A program's key can be asked about
+ * by its level too, area or none (`heldPermission`).
  *
  * @param action - The action's id, tier, area and live approval hooks.
+ * @param keyWrites - The rule of the program's key that is calling, when one is.
  */
-export function canRaiseApproval(action: {
-  id: string;
-  tier: GatedAction['tier'];
-  area?: PermissionAreaId | null;
-  forwardsApproval?: boolean;
-  preflight?: (...args: never[]) => unknown;
-}): boolean {
+export function canRaiseApproval(
+  action: {
+    id: string;
+    tier: GatedAction['tier'];
+    area?: PermissionAreaId | null;
+    forwardsApproval?: boolean;
+    preflight?: (...args: never[]) => unknown;
+  },
+  keyWrites?: Pick<KeyWrites, 'mayAsk'>
+): boolean {
+  if (keyWrites?.mayAsk(action.id, action.tier)) return true;
   // The request tool raises another action's card, so it carries the token that answers it.
   if (action.forwardsApproval === true || action.preflight) return true;
   if (action.tier === 'destructive' || mayAskInMarkedTurn(action.id)) return true;

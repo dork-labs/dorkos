@@ -20,6 +20,10 @@ import { spaceComputersDomain } from '../../services/space-computers/space-compu
 import { PlacementSync } from '../../services/space-computers/placement-sync.js';
 import { agentSync } from '../../services/core/hub-relay/agent-sync/agent-sync.js';
 import { hostRefOf } from '@dorkos/shared/space-computers';
+import { eq, turnRuns } from '@dorkos/db';
+import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
+import { chatRunsOf, installRunComputerNames } from '../../services/runs/run-view.js';
+import { remoteRunOwner } from '../../services/runs/wire-receipts/remote-owner.js';
 import {
   OWN_COMPUTER_NAME,
   computerNameOfRef,
@@ -139,6 +143,32 @@ describe('the name an approval card gives a computer (DOR-5711)', () => {
     expect(computerNameOfRef(hostRefOf(id))).toBeUndefined();
     expect(computerNameOfRef(hostRefOf('01KJXYKJYW4N8QGQ5W4GB6YZ99'))).toBeUndefined();
     expect(computerNameOfRef('not a reference')).toBeUndefined();
+  });
+
+  it('names a run’s computer from startup, before any computer has reported', async () => {
+    installRunComputerNames(() => undefined);
+    const db = createTestDb();
+    await startSpaceComputers({ db, dorkHome: home, role: 'computer' });
+    const { id } = spaceComputerStore()!.createLinked({
+      channelComputerId: 'computer-3',
+      name: 'Attic box',
+      kind: 'added',
+      cloudComputerId: null,
+      linkedBy: null,
+      made: 'linked',
+    });
+    const store = installRunRecord(db, { epoch: 'epoch-made-up', ownerHolds: () => true });
+    const run = store.create({
+      chatKey: 'chat-named',
+      status: 'queued',
+      openedBy: 'caller',
+      origin: null,
+    });
+    const ownerEpoch = remoteRunOwner(hostRefOf(id), '01KJXYKJYW4N8QGQ5W4GB6YB01');
+    db.update(turnRuns).set({ status: 'running', ownerEpoch }).where(eq(turnRuns.id, run.id)).run();
+    const shown = chatRunsOf(store, getRunRecord()!.effects, 'chat-named');
+    uninstallRunRecord();
+    expect(JSON.stringify(shown)).toContain('"computerName":"Attic box"');
   });
 
   it('is nothing on an agent computer, which keeps no records', async () => {

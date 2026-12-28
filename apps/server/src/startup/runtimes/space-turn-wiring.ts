@@ -34,7 +34,10 @@ import {
   noteRoomTurnWords,
   recordMarkRefused,
 } from '../../services/core/turn-power/outside-words.js';
-import { carryAccountMoveMarks } from '../../services/core/turn-power/seat-marks.js';
+import {
+  carryAccountMoveMarks,
+  movedChatStartsHeld,
+} from '../../services/core/turn-power/seat-marks.js';
 import { meterTeammateTurns } from '../../services/core/turn-power/teammate-turn-cost.js';
 import {
   lastTurnLevelOf,
@@ -84,6 +87,7 @@ const onThisServer: SpaceTurns = {
   ownersCleanSend: { note: noteOwnersCleanSend, forget: forgetOwnersCleanSend },
   ceilingForCarryOn,
   ceilingForAutomaticMove,
+  movedChatStartsHeld,
   carryAccountMoveMarks,
   compactionBlocked,
   executionDefaults: (agentHome) => readAgentExecutionDefaults(agentHome),

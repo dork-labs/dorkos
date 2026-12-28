@@ -178,6 +178,8 @@ export interface RecordPorts {
   readEnded?: (chatId: string, callId: string) => void;
   /** Marks a cleared chat's turn with its launcher's sources, from the space's own record. */
   clearedRead?: (chatId: string, agentPath?: string) => void;
+  /** A mark from another computer came after its run was over: one audit row (W17). */
+  lateMark?: (run: TurnRun, hostId: string) => void;
   /** `noteRoomTurnWords(chatId, true)`: a room turn answered words from outside. */
   roomWords?: (chatId: string) => void;
   /**

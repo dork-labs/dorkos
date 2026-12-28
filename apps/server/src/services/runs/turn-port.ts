@@ -64,6 +64,7 @@ import {
   type ComputerTurnPort,
   type HandOverResult,
 } from '../session/turn-port/index.js';
+import { chatRunsOf } from './run-view.js';
 import type { StartTurns } from './effects/start-turns.js';
 import type { EffectStore } from './effects/effect-store.js';
 import { letGoOfWakeWords, WAKE_SOURCE } from './effects/wakes.js';
@@ -1124,11 +1125,11 @@ export class SpaceTurnPort {
   }
 
   /**
-   * A waiting run's place among its chat's runs without a queue row, 1-based
-   * (§4.6): the order of the chat's open `start_turn` effects.
+   * A waiting run's 1-based place in its chat's line, as the chat shows it
+   * (§4.6); 1 for a run that no longer waits.
    */
-  private queuePositionOf(run: TurnRun): number {
-    const place = this.deps.effects.openStartRunsOf(run.sessionId).indexOf(run.id);
-    return place === -1 ? 1 : place + 1;
+  queuePositionOf(run: Pick<TurnRun, 'id' | 'sessionId'>): number {
+    const shown = chatRunsOf(this.deps.runs, this.deps.effects, run.sessionId);
+    return shown.find((r) => r.id === run.id)?.queuePosition ?? 1;
   }
 }

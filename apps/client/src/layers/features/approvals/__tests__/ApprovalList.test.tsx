@@ -10,7 +10,8 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { ReactNode } from 'react';
-import { act, render, screen, cleanup } from '@testing-library/react';
+import { act, fireEvent, render, screen, cleanup, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
@@ -20,7 +21,7 @@ import { discardSettlingApprovals, holdDecidedApproval } from '../model/settling
 import { ApprovalList } from '../ui/ApprovalList';
 
 /** Build the nth pending approval. */
-function buildApproval(index: number): PendingApproval {
+function buildApproval(index: number, overrides: Partial<PendingApproval> = {}): PendingApproval {
   return {
     approvalId: `01JZ000000000000000000000${index}`,
     capabilityId: 'marketplace.uninstall',
@@ -33,16 +34,17 @@ function buildApproval(index: number): PendingApproval {
     alwaysOffered: false,
     requestedAt: new Date().toISOString(),
     expiresAt: new Date(Date.now() + 90 * 60_000).toISOString(),
+    ...overrides,
   };
 }
 
 /** Render the list over a mock transport. */
-function renderList(approvals: PendingApproval[]) {
+function renderList(approvals: PendingApproval[], transport = createMockTransport()) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   function Wrapper({ children }: { children: ReactNode }) {
     return (
       <QueryClientProvider client={queryClient}>
-        <TransportProvider transport={createMockTransport()}>{children}</TransportProvider>
+        <TransportProvider transport={transport}>{children}</TransportProvider>
       </QueryClientProvider>
     );
   }
@@ -110,5 +112,80 @@ describe('ApprovalList’s cap', () => {
     expect(
       screen.getByText('1 more request is waiting. Answer one to see it.')
     ).toBeInTheDocument();
+  });
+});
+
+describe('ApprovalList’s focus after an answer', () => {
+  const ATTENDED = { answerNeedsStepUp: false };
+  const HOOK: Partial<PendingApproval> = {
+    ...ATTENDED,
+    capabilityId: 'harness.project_hooks',
+    capabilityTitle: 'Run hooks',
+    packageLabel: 'lunar-hooks',
+    detail: `Package: "lunar-hooks"\nWorking directory: "/workspaces/cedar"\n\nHook 1\nEvent: "Stop"\nMatcher: null\nCommand: "node ./end.mjs"\n\nFile: "hooks/end.mjs"\nFingerprint: "${'a'.repeat(64)}"`,
+  };
+  const SECOND = [
+    { kind: 'a card', second: ATTENDED, name: 'Uninstall package 1', allow: 'Allow' },
+    {
+      kind: 'a hook card',
+      second: HOOK,
+      name: 'lunar-hooks wants to run code on this computer',
+      allow: 'Allow this hook',
+    },
+  ];
+
+  /** Two waiting cards, with the keyboard on one of the first card's answers. */
+  async function onFirstAnswer(second: Partial<PendingApproval>, answer: string) {
+    const user = userEvent.setup();
+    const transport = createMockTransport();
+    renderList([buildApproval(0, ATTENDED), buildApproval(1, second)], transport);
+    const first = screen.getByRole('group', { name: 'Uninstall package 0' });
+    const button = within(first).getByRole('button', { name: answer });
+    // The answers can't be used until the card has settled.
+    await waitFor(() => expect(button.closest('.invisible')).toBeNull());
+    button.focus();
+    return { user, transport };
+  }
+
+  it.each(SECOND)('goes to $kind, one Tab stop or more before its Allow', async (next) => {
+    const { user, transport } = await onFirstAnswer(next.second, 'Allow');
+    await user.keyboard('{Enter}');
+    const card = screen.getByRole('group', { name: next.name });
+    await waitFor(() => expect(card).toHaveFocus());
+    const allow = within(card).getByRole('button', { name: next.allow });
+    for (let tabs = 0; tabs < 5 && document.activeElement !== allow; tabs += 1) await user.tab();
+    expect(allow).toHaveFocus();
+    expect(transport.grantApproval).toHaveBeenCalledOnce();
+  });
+
+  it.each(SECOND)('Enter on $kind itself does nothing', async (next) => {
+    const { user, transport } = await onFirstAnswer(next.second, 'Don’t allow');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('group', { name: next.name })).toHaveFocus());
+    await user.keyboard('{Enter}');
+    expect(transport.denyApproval).toHaveBeenCalledOnce();
+    expect(transport.grantApproval).not.toHaveBeenCalled();
+  });
+
+  it('goes back to a card the person skipped', async () => {
+    await onFirstAnswer(ATTENDED, 'Allow');
+    const user = userEvent.setup();
+    const last = screen.getByRole('group', { name: 'Uninstall package 1' });
+    within(last).getByRole('button', { name: 'Allow' }).focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(screen.getByRole('group', { name: 'Uninstall package 0' })).toHaveFocus()
+    );
+  });
+
+  it.each(SECOND)('one press of Enter is one answer on $kind', async (next) => {
+    await onFirstAnswer(next.second, 'Allow');
+    const card = screen.getByRole('group', { name: next.name });
+    for (const button of within(card).getAllByRole('button', { name: /^(Allow|D)/ })) {
+      // The test keyboard doesn't mark a held key, so the events are sent by hand; `false` means
+      // skipped.
+      expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+    }
   });
 });
