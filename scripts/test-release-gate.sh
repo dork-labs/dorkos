@@ -940,6 +940,30 @@ check 'a provenance line with words before it refuses' "$nogo" "$out"
 qa_go MEMBER "$(go_text 0.150.0 "$P")" "  $(prov "$QA")  "
 sec
 check 'spaces around the provenance line are fine' SHIP "$out"
+PM_AGENT=dork:agent:01M57KGE3B5S52KHV32HQJK6R8
+qa_go MEMBER "$(go_text 0.150.0 "$P")" "$(prov "$QA")
+$(prov "$QA" flow:provenance)"
+sec
+check 'two provenance lines, both QA: ships' SHIP "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$P")" "$(prov "$QA")
+$(prov "$PM_AGENT")"
+sec
+check 'provenance lines from QA and then the PM refuse' "$nogo" "$out"
+qa_go MEMBER "$(prov "$PM_AGENT")
+$(go_text 0.150.0 "$P")"
+sec
+check 'provenance lines from the PM and then QA refuse' "$nogo" "$out"
+qa_go MEMBER "$(printf 'Noted:\n```\n%s\n%s\n```' "$(go_text 0.150.0 "$P")" "$(prov "$QA")")" "$(prov "$PM_AGENT")"
+sec
+check 'mixed provenance in one comment refuses' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$P")
+> $(prov "$QA")"
+sec
+check 'a provenance line in a block quote refuses' "$nogo" "$out"
+qa_go MEMBER "$(go_text 0.150.0 "$P")" "$(prov "$QA")
+<!-- agent:provenance {\"v\":2} -->"
+sec
+check 'a provenance line that names no agent refuses' "$nogo" "$out"
 comments_on_by 3 MEMBER "$(go_text 0.150.0 "$P")" MEMBER "$(prov "$QA")"
 sec
 check 'the provenance line in another comment does not count' "$nogo" "$out"

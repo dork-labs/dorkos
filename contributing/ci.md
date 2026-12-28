@@ -225,7 +225,7 @@ A daily release runs on GitHub from the first check to the post-publish verdict.
 **The gate and QA's GO.** `scripts/release-gate.sh` needs Security's sign on the merges, and QA's GO for the exact version, P and branch tip. QA's GO is either of two things:
 
 - **A green `release-qa.yml` run.** `daily-release` dispatches it on `main`. The run title is `release-qa v<X.Y.Z> <P> <tip>`, and the gate checks every field of the run, not the title alone (path, `main`, `workflow_dispatch`, this repository, completed, success). It is bound to the release branch tip it tested: a pick that lands later moves the tip, the old run no longer counts, and the `qa` step dispatches the new tip.
-- **QA's signed comment** on the `release-ok` issue, as before.
+- **QA's comment** on the `release-ok` issue, with the GO line and QA's agent provenance line. Every provenance line in the comment must be QA's, so QA posts the GO as its own comment.
 
 A run still going waits. **A failed `release-qa` run means REFUSE.** It is never dispatched again on its own: a person fixes the cause or acts on the issue. The gate does not read a PM GO, and a green `release-qa` run counts as QA's GO, so a release can ship without one. The `QA GO needed` issue only names the kinds of change that need a PM GO.
 
