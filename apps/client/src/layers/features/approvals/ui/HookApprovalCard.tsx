@@ -87,7 +87,7 @@ export function HookApprovalCard({
         role="group"
         tabIndex={-1}
         aria-labelledby={titleId}
-        className="focus-ring-inset border-border bg-background @container/hook-card flex max-h-[var(--hook-card-max-height,min(42rem,80dvh))] min-w-0 flex-col overflow-hidden rounded-xl border"
+        className="focus-ring-inset border-border bg-background @container/hook-card flex max-h-[var(--hook-card-max-height,min(42rem,80dvh))] min-w-0 scroll-mt-3 flex-col overflow-hidden rounded-xl border"
       >
         <header className="shrink-0 space-y-1.5 p-4 pb-3">
           <h3
