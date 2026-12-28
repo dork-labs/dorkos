@@ -284,7 +284,7 @@ export async function checkedStart(
     }
   }
 
-  // The level it runs at: the calling chat's own or lower, never higher (spec
+  // The level it is granted: the calling chat's own or lower, never higher (spec
   // `inherited-start-permission`). The ceiling is read here, at the moment of
   // the call, from server-bound state; nothing in `args` can raise it.
   // With no chat (the external `/mcp` server) it is the agent's own stop.

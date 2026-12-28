@@ -30,7 +30,11 @@ import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import { chatRefMarkdownLink } from '@dorkos/shared/session-link';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import { chatTitleOf, maySeeChat } from '../chat-messages/chat-message-wiring.js';
-import { chatlessStartBirth, type ChatStartBirth } from '../../session/origin/chat-start-birth.js';
+import {
+  birthSavedAt,
+  chatlessStartBirth,
+  type ChatStartBirth,
+} from '../../session/origin/chat-start-birth.js';
 import { normaliseClaimKey } from './work-claim-service.js';
 import { getWorkClaims } from './work-claim-current.js';
 import { inferWorkKey } from './work-claim-infer.js';
@@ -83,10 +87,15 @@ export type ClaimForStartHold =
 /**
  * Only the winning new spin-off gets to write settings. A held or failed claim
  * releases its own reservation; an unparented start mints with its first write.
+ *
+ * @param input - The call's arguments, the verified caller and the new chat's id.
+ * @param reservation - The start's reservation, or null with no recorded starter.
+ * @param savedMode - The mode the start was granted, which the settings write must save.
  */
 export async function claimSpinOff(
   input: ClaimForStartInput,
-  reservation: { readonly chatBirth?: ChatStartBirth; cancel(): void } | null
+  reservation: { readonly chatBirth?: ChatStartBirth; cancel(): void } | null,
+  savedMode?: string
 ): Promise<{ birth: ChatStartBirth } | ClaimForStartHold> {
   const birth = reservation ? reservation.chatBirth : chatlessStartBirth(input.sessionId);
   if (!birth || birth.sessionId !== input.sessionId)
@@ -95,7 +104,7 @@ export async function claimSpinOff(
     reservation?.cancel();
     throw err;
   });
-  if (!held) return { birth };
+  if (!held) return { birth: savedMode === undefined ? birth : birthSavedAt(birth, savedMode) };
   reservation?.cancel();
   return held;
 }

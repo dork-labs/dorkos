@@ -63,6 +63,8 @@ export const ORIGIN_SEEDS: ReadonlyArray<readonly [TurnOrigin, OriginPermissionS
   // A watcher's wake never opens a chat and never raises its level
   // (spec `one-wake-and-watchers` §6.1).
   [{ kind: 'watcher-wake' }, 'none'],
+  // DorkOS telling an agent its schedule keeps being refused, in a new chat (DOR-4545).
+  [{ kind: 'refused-schedule' }, 'configured-stop-on-insert'],
   // A direct send runs at the ceiling the space side computed for its caller
   // (spec `send-to-an-agent` §7.3); the origin seeds nothing.
   [{ kind: 'direct-send', caller: 'person', wordsTrusted: true, marked: false }, 'none'],

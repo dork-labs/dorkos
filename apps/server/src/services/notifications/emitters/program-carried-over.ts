@@ -64,7 +64,7 @@ export const PROGRAM_CARRIED_OVER_ENTRIES: {
     body: (p) =>
       p.clearedAt
         ? undefined
-        : 'These programs run at the lowest level and reach all chats. Change them in Settings.',
+        : 'They can read every chat and the files DorkOS can open, until you change that.',
     actions: (p) => (p.clearedAt ? [] : REVIEW),
     dedupeKey: (p) => `program-carried-over:${p.since}`,
     // Zero, as `shell.check_down` has: the two rows of an episode share this key on purpose.

@@ -513,7 +513,7 @@ export class TaskStore {
       return existing;
     }
 
-    updateRunRow(this.db, id, existing, update);
+    updateRunRow(this.db, id, existing, update, () => this.runNotices.ending?.(this.getRun(id)!));
 
     const updated = this.getRun(id);
     // Told only once the write committed: a caller's transaction that rolled

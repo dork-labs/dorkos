@@ -52,6 +52,7 @@ const ORIGINS: ReadonlyArray<readonly [TurnOrigin, WireOrigin]> = [
   [{ kind: 'resume' }, 'chat'],
   [{ kind: 'heartbeat' }, 'beat'],
   [{ kind: 'watcher-wake' }, 'chat'],
+  [{ kind: 'refused-schedule' }, 'chat'],
   [{ kind: 'direct-send', caller: 'program', wordsTrusted: false, marked: false }, 'chat'],
   [{ kind: 'test-harness' }, 'chat'],
 ];

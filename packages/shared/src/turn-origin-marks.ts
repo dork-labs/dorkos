@@ -49,6 +49,7 @@ export function originCarriesOutsideWords(origin: TurnOrigin): boolean {
     case 'account-resume':
     case 'resume':
     case 'heartbeat':
+    case 'refused-schedule':
     case 'test-harness':
       return false;
     default: {
