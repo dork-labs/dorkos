@@ -31,6 +31,7 @@ import { createHash } from 'node:crypto';
 import { assertProtectionStarts } from './fixtures/protection-starts.js';
 import { collectTurnEvents, sse, sseCall } from './fixtures/scripted-responses.js';
 import { expectApprovedHomeSkillDispatch } from './fixtures/approved-home-skill-native.js';
+import { filesHolding, filesUnder } from './fixtures/files-on-disk.js';
 import { completeHostFixture, FIXTURE_BACKUP_NAME } from './fixtures/complete-protected-home.js';
 import { codexProtectedConfig } from '../../policy/protected-profile.js';
 import { reconcileMountTargets } from '../../policy/reconcile-mount-targets.js';
@@ -1405,23 +1406,10 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
     expect(JSON.parse(fs.readFileSync(report, 'utf8'))).toEqual({ got: true });
     expect(seen.mcpAuthorizations).toContain(`Bearer ${headerCanary}`);
 
-    const files: string[] = [];
-    const walk = (dir: string): void => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) walk(full);
-        else if (entry.isFile()) files.push(full);
-      }
-    };
-    walk(codexHome);
-    walk(path.join(root, 'home'));
+    const files = [codexHome, path.join(root, 'home')].flatMap(filesUnder);
     // The thread's own record (its rollout) is among what was read.
     expect(files.some((file) => file.includes(`${path.sep}sessions${path.sep}`))).toBe(true);
-    const holding = files.filter((file) => {
-      const text = fs.readFileSync(file).toString('latin1');
-      return text.includes(envCanary) || text.includes(headerCanary);
-    });
-    expect(holding).toEqual([]);
+    expect(filesHolding(files, [envCanary, headerCanary])).toEqual([]);
     // Nor on the command line or in the process environment.
     expect(JSON.stringify(spawned)).not.toMatch(/CANARY-dor3837/);
   });
