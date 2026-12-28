@@ -6,4 +6,8 @@ covers:
 
 ### Changed
 
-- Forking a chat, reloading its plugins and Switch now go through the same door as DorkOS's other actions. A fork request that names the folder twice is now refused instead of guessing. An API key needs **Full autonomy** to fork a chat or reload its plugins.
+- Forking a chat, reloading its plugins and Switch now go through the same door as DorkOS's other actions. A fork request that names the folder twice is now refused instead of guessing.
+
+### Note for people upgrading
+
+- An API key needs **Full autonomy** to fork a chat or reload its plugins.
