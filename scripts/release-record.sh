@@ -24,7 +24,8 @@
 # warning, and its actor is not printed. A re-run by someone other than
 # github.actor is shown as "re-run by". A schedule or backstop cut has no
 # dispatcher and no inputs; a dispatch by github-actions[bot] (release-wake.yml,
-# whose advance can resume a cut that stopped part way) is a backstop. With
+# whose advance can resume a cut that stopped part way) is a backstop when it
+# carries no inputs; with any, the bot and its inputs are named. With
 # no cut record (a release cut by hand) the body says so; a lookup that fails
 # says so too, with a warning, and the record is still opened. It is a record,
 # not an approval.
