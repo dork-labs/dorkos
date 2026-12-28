@@ -159,7 +159,12 @@ describe('personCallsUnrecorded', () => {
         'a key beside the person',
         {
           callerPass,
-          keyWrites: { refusal: () => undefined, asks: () => false, runsUnasked: () => false },
+          keyWrites: {
+            refusal: () => undefined,
+            asks: () => false,
+            mayAsk: () => false,
+            runsUnasked: () => false,
+          },
         },
       ],
     ])('records %s', async (_who, context) => {
