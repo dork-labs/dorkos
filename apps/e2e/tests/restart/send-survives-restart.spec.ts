@@ -51,17 +51,25 @@ test.describe('a real kill of the server', () => {
       expect(seeded.ok(), await seeded.text()).toBe(true);
       const agent = (await seeded.json()) as { agentDir: string; agentId: string };
       agentDir = agent.agentDir;
-      // In this boot only: after the restart every turn echoes what it was sent.
-      await request.post(`${origin}/api/test/scenario`, { data: { name: 'long-turn' } });
-
       const bodyOf = (words: string, idempotencyKey: string) => ({
         to: agent.agentId,
         words,
         conversationKey: 'nightly',
         idempotencyKey,
       });
+      // A first send opens the chat, so the turn that keeps working can be set for it
+      // alone. In this boot only: after the restart every turn echoes what it was sent.
+      const opening = await send(request, origin, {
+        ...bodyOf('Open the harbour log', 'opening'),
+        waitSeconds: 20,
+      });
+      expect(opening.reply).toBeDefined();
+      const chat = opening.chat.replace('dork:chat:', '');
+      await request.post(`${origin}/api/test/scenario`, {
+        data: { name: 'long-turn', sessionId: chat },
+      });
       const working = await send(request, origin, bodyOf(WORKING_WORDS, 'working'));
-      const chat = working.chat.replace('dork:chat:', '');
+      expect(working.chat).toBe(opening.chat);
       const statuses = async () =>
         (await runsOf(request, origin, chat)).map((run) => [run.status, !!run.queueMessageId]);
       await expect.poll(statuses, { timeout: STEP_MS }).toEqual([['running', expect.anything()]]);
