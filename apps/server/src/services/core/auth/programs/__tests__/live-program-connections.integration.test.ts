@@ -46,7 +46,6 @@ import { terminalDomain } from '../../../runtime-doors/terminal/terminal-capabil
 import { terminalDoors } from '../../../../../startup/steps/capability-wiring/route-door-deps.js';
 import { upgradeGuards } from '../../../../../startup/upgrade-guards.js';
 import '../../../../../startup/__tests__/wire-person-gate.js';
-import type { DirectSendDeps } from '../../../../runs/sends/send-deps.js';
 import type { TerminalManager } from '../../../../terminal/index.js';
 import { configManager, initConfigManager } from '../../../config-manager.js';
 import { MainRequestAdmission } from '../../../lifecycle/main-request-admission.js';
@@ -55,7 +54,7 @@ import { confirmAuthFixture } from '../../__tests__/confirm-write.js';
 import { getAuth, initAuth, verifyRequestAuth } from '../../index.js';
 import { sweepLiveConnections } from '../../sessions/live-connections.js';
 import { registerWithCredential, settleProgramConnections } from '../live-program-connections.js';
-import { programNamesOf, writeProgram } from '../program-store.js';
+import { writeProgram } from '../program-store.js';
 
 const target = swappableServer();
 const EMAIL = 'owner' + '@' + 'dork.test';
@@ -96,11 +95,11 @@ const BY_PATH = { url: '/api/terminal', opened: 201 };
 const BY_ID = { url: '/api/capabilities/terminal.create/invoke', opened: 200 };
 
 /** Ask for a terminal, as whoever these headers name. */
-const openTerminal = (headers: Record<string, string>, { url } = BY_PATH, cwd = home) =>
+const openTerminal = (headers: Record<string, string>, { url } = BY_PATH) =>
   request(target.server)
     .post(url)
     .set({ host: LOCAL, ...headers })
-    .send({ cwd });
+    .send({ cwd: home });
 
 /** Everything a program can hold open, opened with its key. */
 async function openAll(auth: { authorization: string }) {
@@ -167,11 +166,7 @@ beforeAll(async () => {
   );
   approvals = new ApprovalService(db);
   initCapabilityTierGate({ approvals });
-  const programName = (id: string) => programNamesOf(db, [id]).get(id) ?? 'Program';
-  const terminalDeps = {
-    terminalDoorDeps: terminalDoors(terminals),
-    directSendDeps: { programName } as DirectSendDeps,
-  };
+  const terminalDeps = { terminalDoorDeps: terminalDoors(terminals) };
   app.route('/', capabilityGroup(terminalDomain, terminalDeps).routes);
   app.route(
     '/api/capabilities',
@@ -218,6 +213,8 @@ describe.each([
 
   it.each([
     ['Read only', 'all'],
+    ['Ask first', 'all'],
+    ['Act', 'all'],
     [null, 'all'],
     ['Full autonomy', 'own'],
   ] as const)('refuses a key at %s that reaches %s chats, with no card', async (level, reach) => {
@@ -227,69 +224,22 @@ describe.each([
     expect([made, cards().length]).toEqual([shells, asked]);
   });
 
-  it.each(['Ask first', 'Act'] as const)('asks each time for a key at %s', async (level) => {
-    const { auth } = await program(level);
-    const shells = made;
-    const held = await openTerminal(auth, door);
-    expect([held.status, held.body.status]).toEqual([202, 'approval_required']);
-    expect(made).toBe(shells);
-    const card = cards().find(({ approvalId }) => approvalId === held.body.approvalId);
-    expect(card?.summary).toContain('"Sync" wants to open a terminal on this computer');
-    expect(card?.summary).toContain('It can then run any command here.');
-
-    expect(approvals.grant(held.body.approvalId)).toBeUndefined();
-    const yes = { 'x-dorkos-approval': held.body.approvalToken };
-    // The yes is for the key that asked.
-    const other = await program(level);
-    expect((await openTerminal({ ...other.auth, ...yes }, door)).status).not.toBe(door.opened);
-    expect(made).toBe(shells);
-    expect((await openTerminal({ ...auth, ...yes }, door)).status).toBe(door.opened);
-    expect(made).toBe(shells + 1);
-
-    // It is spent: the same yes, or none, opens no second one.
-    expect((await openTerminal({ ...auth, ...yes }, door)).status).not.toBe(door.opened);
-    expect((await openTerminal(auth, door)).status).toBe(202);
-    expect(made).toBe(shells + 1);
-  });
-
-  it.each(['Ask first', 'Act', 'Full autonomy'] as const)(
-    'refuses a key at %s that also sends an agent token nobody knows, with no card',
-    async (level) => {
-      const { auth } = await program(level);
-      const [shells, asked] = [made, cards().length];
-      const res = await openTerminal({ ...auth, 'x-dorkos-agent': 'dork_agent_made-up' }, door);
-      expect([res.status, res.body.code]).toEqual([403, 'caller_unidentified']);
-      expect([made, cards().length]).toEqual([shells, asked]);
-    }
-  );
-
   it.each([
     ['removed', (id: string) => betterAuth('delete', { keyId: id })],
     [
       'lowered',
       (id: string) => {
-        writeProgram(db, id, { level: PROGRAM_LEVELS['Ask first'] }, ownerId);
+        writeProgram(db, id, { level: PROGRAM_LEVELS.Act }, ownerId);
         settleProgramConnections(db);
       },
     ],
-  ])('closes one opened after a yes, once its key is %s', async (_how, change) => {
-    const { id, auth } = await program('Act');
-    const { body } = await openTerminal(auth, door);
-    expect(approvals.grant(body.approvalId)).toBeUndefined();
-    const yes = { 'x-dorkos-approval': body.approvalToken };
-    const opened = await openTerminal({ ...auth, ...yes }, door);
+  ])('closes the one it opened, once its key is %s', async (_how, change) => {
+    const { id, auth } = await program();
+    const opened = await openTerminal(auth, door);
     expect(opened.status).toBe(door.opened);
     expect(destroyed).not.toContain(opened.body.id);
     await change(id);
     expect(destroyed).toContain(opened.body.id);
-  });
-
-  it('shows a long folder whole on its card', async () => {
-    const { auth } = await program('Act');
-    const folder = path.join(home, 'made-up-folder-'.repeat(8));
-    const { body } = await openTerminal(auth, door, folder);
-    const card = cards().find(({ approvalId }) => approvalId === body.approvalId);
-    expect(card?.detail).toBe(folder);
   });
 
   it('asks nobody for Full autonomy, the person or the saved key at this computer', async () => {

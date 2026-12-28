@@ -9,8 +9,8 @@
  * | Act           | a person is asked for a destructive one, or new agent instructions |
  * | Full autonomy | runs, by the same permission gate as any caller                    |
  *
- * Opening a terminal is held tighter, since a shell can run any command: a person is
- * asked each time at every level but Full autonomy ({@link opensShell}).
+ * A capability in {@link FULL_ONLY} runs at Full autonomy alone: a key at any other level is
+ * refused, and nobody is asked.
  *
  * It holds on the outside `/mcp` server, on `POST /api/capabilities/{id}/invoke`
  * and on a capability's own REST path, whose other bars still run. Over HTTP
@@ -37,12 +37,13 @@ import { LOWEST_LEVEL, isSavedKey, programTurnOf } from './program-reach.js';
  * A capability's answer for a program's key.
  *
  * - `level`: the table above.
+ * - `full`: only a key at Full autonomy; any other is refused, with no card.
  * - `person`: never a key, whatever its level.
  * - `own`: the capability holds the key to a rule of its own.
  * - `reads`: its tier says `act`, but it changes nothing.
  * - `records`: it only notes what the caller saw go wrong, so every key may.
  */
-type KeyWriteAnswer = 'level' | 'person' | 'own' | 'reads' | 'records';
+type KeyWriteAnswer = 'level' | 'full' | 'person' | 'own' | 'reads' | 'records';
 
 /** The capabilities a key runs by its level. */
 const BY_LEVEL = [
@@ -125,7 +126,6 @@ const BY_LEVEL = [
   'relay.add_connection',
   'relay.add_mailbox',
   'relay.block_unclaimed_chat',
-  'relay.claim_chat',
   'relay.create_binding',
   'relay.delete_binding',
   'relay.disable_adapter',
@@ -159,7 +159,6 @@ const BY_LEVEL = [
   'templates.create',
   'templates.delete',
   'terminal.close',
-  'terminal.create',
   'tunnel.close_tunnel',
   'ui.approve_doc_route',
   'ui.click',
@@ -180,6 +179,9 @@ const BY_LEVEL = [
   'work-graph.record-pr',
   'work-queue.configure',
 ] as const;
+
+/** The capabilities only a key at Full autonomy runs. An id is here or in {@link BY_LEVEL}, never both. */
+const FULL_ONLY = ['relay.claim_chat', 'terminal.create'] as const;
 
 /**
  * The answer for each capability that changes something, by id, or by
@@ -217,6 +219,7 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   'sessions.close_canvas_document': 'person',
   'sessions.set_canvas_editing': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
+  ...Object.fromEntries(FULL_ONLY.map((id) => [id, 'full' as const])),
   // Only a program may call these, and only for its own claims.
   'work-claims.create_program_claim': 'own',
   'work-claims.delete_program_claim': 'own',
@@ -250,8 +253,8 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
 interface KeyRefusal {
   /** A sentence for the caller. */
   readonly error: string;
-  /** `key_read_only`, or `person_only` for what no key may do. */
-  readonly code: 'key_read_only' | 'person_only';
+  /** `key_read_only`, `key_needs_full`, or `person_only` for what no key may do. */
+  readonly code: 'key_read_only' | 'key_needs_full' | 'person_only';
 }
 
 /** One capability call, as the rule reads it. */
@@ -284,17 +287,25 @@ const READ_ONLY: KeyRefusal = {
   code: 'key_read_only',
 };
 
+const NEEDS_FULL: KeyRefusal = {
+  error:
+    'A key needs Full autonomy to do this. Its owner can set that in DorkOS: ' +
+    'Settings → Login & security → Programs.',
+  code: 'key_needs_full',
+};
+
 const PERSON_ONLY: KeyRefusal = {
   error: 'A key can’t do this, whatever its level. Do it in the DorkOS app.',
   code: 'person_only',
 };
 
 /**
- * The Read only refusal's entry in the HTTP doors' table (`routes/capability-refusals.ts`),
+ * The level refusals' entries in the HTTP doors' table (`routes/capability-refusals.ts`),
  * keyed by tool code.
  */
 export const KEY_WRITE_TOOL_REFUSALS = {
   KEY_READ_ONLY: { code: 'forbidden', detail: READ_ONLY.error },
+  KEY_NEEDS_FULL: { code: 'forbidden', detail: NEEDS_FULL.error },
 } as const;
 
 /** What a key reads for what no key may do: the HTTP doors say it as it is. */
@@ -342,14 +353,14 @@ function byLevel(level: () => TurnPermissionLevel): KeyWrites {
       if (onlyReads(id, tier)) return undefined;
       const answer = keyWriteAnswer(id);
       if (answer === undefined || answer === 'person') return PERSON_ONLY;
+      if (answer === 'full') return isFullAutonomy(level()) ? undefined : NEEDS_FULL;
       return answer === 'level' && level().reach === 'read' ? READ_ONLY : undefined;
     },
     asks({ id, tier, input }) {
       // The one read with a row, a request for access, asks a person itself.
       if (tier === 'observe' || keyWriteAnswer(id) !== 'level') return false;
-      const now = level();
-      if (opensShell(id)) return !isFullAutonomy(now);
-      if (now.asks !== 'when-risky') return now.asks === 'always';
+      const { asks } = level();
+      if (asks !== 'when-risky') return asks === 'always';
       return tier === 'destructive' || rewritesInstructions(id, input);
     },
     runsUnasked: () => isFullAutonomy(level()),
@@ -359,11 +370,6 @@ function byLevel(level: () => TurnPermissionLevel): KeyWrites {
 /** Whether a level is Full autonomy: any other, one added later included, is not. */
 function isFullAutonomy({ asks, reach }: TurnPermissionLevel): boolean {
   return asks === 'never' && reach === 'everything';
-}
-
-/** Whether a call opens a shell, which can then run any command on this computer. */
-function opensShell(id: string): boolean {
-  return id === 'terminal.create';
 }
 
 /** Whether a call changes the words an agent runs on. */

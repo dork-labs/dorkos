@@ -11,7 +11,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { noopLogger } from '@dorkos/shared/logger';
 import { PROGRAM_LEVELS, type ProgramLevelName } from '@dorkos/shared/program-schemas';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { keyWriteAnswer } from '../../lib/program-reach/key-writes.js';
+import { KEY_WRITES, keyWriteAnswer } from '../../lib/program-reach/key-writes.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
 import { composeRegistry, type CapabilityDomain } from '../../services/core/capabilities/index.js';
@@ -160,6 +160,35 @@ describe('a key on a capability’s own web path', () => {
     for (const id of answered('own', 'reads', 'records')) {
       expect((await call(id)).text, id).not.toContain('This key is Read only');
     }
+  });
+
+  describe('with one action that needs Full autonomy', () => {
+    const rows = KEY_WRITES as Record<string, (typeof KEY_WRITES)[string]>;
+    beforeEach(() => void (rows['agent.resume'] = 'full'));
+    afterEach(() => void (rows['agent.resume'] = 'level'));
+
+    it.each(['no level', 'Read only', 'Ask first', 'Act'] as const)(
+      'refuses each such action at %s, with no card',
+      async (level) => {
+        keyAt(level);
+        expect(answered('full')).toContain('agent.resume');
+        for (const id of answered('full')) {
+          const { status, text } = await call(id);
+          expect([status, text], id).toEqual([403, expect.stringContaining('needs Full autonomy')]);
+        }
+        expect(ran).toEqual([]);
+      }
+    );
+
+    it('runs it at Full autonomy, and with the saved key at this computer alone', async () => {
+      keyAt('Full autonomy');
+      await call('agent.resume');
+      keyAt('no level', true);
+      await call('agent.resume');
+      expect(ran).toEqual(['agent.resume', 'agent.resume']);
+      expect((await call('agent.resume', { elsewhere: true })).status).toBe(403);
+      expect(ran).toHaveLength(2);
+    });
   });
 
   it('waits for a person at Ask first', async () => {

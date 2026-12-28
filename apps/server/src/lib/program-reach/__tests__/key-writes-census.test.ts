@@ -6,6 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { extensionDomainName } from '@dorkos/shared/capabilities';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { composeCapabilityRegistryForDocs } from '../../../services/core/self-description/dorkos-registry.js';
 import { installProgramReach } from '../program-reach.js';
 import { KEY_WRITES, keyWriteAnswer, keyWritesOf } from '../key-writes.js';
@@ -77,13 +78,25 @@ describe('a key', () => {
     expect(codeFor({ credential: 'api-key' }, 'operator.update_agent')).toBe('key_read_only');
   });
 
-  it('is asked about before it opens a terminal at any level but Full autonomy', () => {
-    const asks = (id: string) =>
-      keyWritesOf({ user: keyUser('full') })?.asks({ id, tier: 'act', input: { cwd: '/x' } });
-    expect(asks('terminal.create')).toBe(false);
-    // A level added later that never asks, but does not reach everything.
-    everyKeyReachesAll({ asks: 'never', reach: 'edit' });
-    expect([asks('terminal.create'), asks('terminal.close')]).toEqual([true, false]);
+  it('needs Full autonomy for a `full` row, and nobody is asked', () => {
+    const rows = KEY_WRITES as Record<string, (typeof KEY_WRITES)[string]>;
+    rows['testfull.change_it'] = 'full';
+    const at = (level: Parameters<typeof everyKeyReachesAll>[0]) => {
+      everyKeyReachesAll(level);
+      const rule = keyWritesOf({ user: keyUser('any') })!;
+      const call = { id: 'testfull.change_it', tier: 'destructive', input: {} } as const;
+      return [rule.refusal(call.id, call.tier)?.code, rule.asks(call)];
+    };
+    try {
+      const { 'Full autonomy': full, ...lower } = PROGRAM_LEVELS;
+      // The last is a level added later that never asks, but does not reach everything.
+      for (const level of [null, ...Object.values(lower), { asks: 'never', reach: 'edit' }]) {
+        expect(at(level as typeof full), JSON.stringify(level)).toEqual(['key_needs_full', false]);
+      }
+      expect(at(full)).toEqual([undefined, false]);
+    } finally {
+      delete rows['testfull.change_it'];
+    }
   });
 
   it('meets its level on a mini app’s tool', () => {
