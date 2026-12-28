@@ -293,6 +293,9 @@ export const ACCOUNT_OWNER_SENTENCES = [
   // Running a message that waits for a chat's background work now (`POST /api/sessions/:id/process/switch`).
   'Only you can switch now, from the DorkOS app.',
   'Only the owner of this DorkOS can switch a chat now.',
+  // Clearing the mark on an agent's HEARTBEAT.md (`heartbeat.clear_file_mark`).
+  'Only a person can clear a file’s mark, in the DorkOS app.',
+  'Only the owner of this DorkOS can clear a file’s mark.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */

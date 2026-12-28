@@ -167,7 +167,7 @@ export async function editTurn(
         });
         await runWithAuditActor(
           {
-            actor: { kind: 'agent', accountId: JUNO, displayName: 'Juno' },
+            actor: { kind: 'agent', accountId: JUNO, name: 'Juno' },
             surface: 'mcp',
             sessionId: chat,
           },
@@ -269,7 +269,8 @@ export async function beat(readsOutsideText = false) {
     .select()
     .from(auditEvents)
     .all()
-    .findLast((r) => r.action.startsWith('heartbeat.'));
+    .reverse()
+    .find((r) => r.action.startsWith('heartbeat.'));
   return { hasStep: prompt.includes(STEP), send, sessionId, teammate, row };
 }
 

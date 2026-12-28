@@ -77,7 +77,7 @@ const marked = (version: AgentFileVersion, home: string): boolean => markNow(ver
 
 /** The oldest mark a version still carries: whose words came first, and when. */
 const firstMark = (version: AgentFileVersion, home: string): FileMark | undefined =>
-  version.marks.findLast((mark) => markNow([mark], home));
+  [...version.marks].reverse().find((mark) => markNow([mark], home));
 
 /** Where a version's words came from. */
 const sourcesOf = (version: AgentFileVersion) =>

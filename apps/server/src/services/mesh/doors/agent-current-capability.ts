@@ -155,7 +155,7 @@ export const agentCurrentCapability = defineCapability({
       return withoutPrivateToTheAgent(manifest) as z.infer<typeof AgentAtFolderSchema>;
     }
     // An agent handed its HEARTBEAT.md takes what the file carries, as reading it would.
-    if (context.identity) heartbeatHandedOver?.(context, manifest.id);
+    if (context.identity) heartbeatHandedOver?.(context, String(manifest.id));
     const agent: Record<string, unknown> = {
       ...manifest,
       soulContent: await readConventionFile(home, CONVENTION_FILES.soul),

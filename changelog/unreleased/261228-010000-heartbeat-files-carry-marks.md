@@ -1,6 +1,7 @@
 ---
 covers:
   - "feat(heartbeats): record changes to agents' own files, and carry a HEARTBEAT.md's mark"
+  - 'fix(heartbeats): make the agent file code pass the typecheck'
 ---
 
 ### Added

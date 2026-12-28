@@ -33,7 +33,7 @@ afterEach(async () => {
 const asChat = <T>(sessionId: string, act: () => T): T =>
   runWithAuditActor(
     {
-      actor: { kind: 'agent', accountId: JUNO, displayName: 'Juno' },
+      actor: { kind: 'agent', accountId: JUNO, name: 'Juno' },
       surface: 'mcp',
       sessionId,
     },
@@ -115,7 +115,7 @@ it.each([
     }
     if (by === 'a chat') await asChat(chat, scan);
     else if (by === 'a person') {
-      const person = { kind: 'person', accountId: 'owner', displayName: 'Ada' } as const;
+      const person = { kind: 'person', accountId: 'owner', name: 'Ada' } as const;
       await runWithAuditActor({ actor: person, surface: 'app' }, scan);
     } else await scan();
     expect(mesh.getProjectPath(id)).toBe(copy);

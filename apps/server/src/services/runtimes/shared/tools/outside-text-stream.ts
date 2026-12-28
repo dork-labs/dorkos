@@ -175,7 +175,7 @@ export function outsideTextMarker(
   /** Claude Code's hook asks this before the tool runs, so not again here. */
   const readMarkedFile = (name: string, input: string | undefined): void => {
     if (runtime === 'claude-code') return;
-    const place = { ...placeOf(), ...(unplaced ? { mayTrust: false } : {}) };
+    const place = { ...placeOf(), ...(unplaced ? { mayTrust: false as const } : {}) };
     noteMarkedFileRead(runtime, sessionId, name, input === '' ? undefined : input, place);
   };
   const reads = (name: string, input: string | undefined): boolean => {
