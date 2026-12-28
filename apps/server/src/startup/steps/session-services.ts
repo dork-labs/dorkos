@@ -69,6 +69,7 @@ import {
 } from '../../services/runtimes/shared/background/background-endings.js';
 import { setSpinOffTurnPort } from '../../services/conversations/chat-messages/startup/spin-off-startup.js';
 import { getRunRecord, handOverTurn, turnPort, wakeChat } from '../../services/runs/index.js';
+import { chatStaysOnNow } from '../computers/remote-hand-over.js';
 import { localTodoStarts } from '../computers/todo-starts.js';
 import { continuedRoomRunIsCurrent } from '../../services/runs/effects/move-waiting-run.js';
 import { ChatMessageStore } from '../../services/conversations/chat-messages/chat-message-store.js';
@@ -497,22 +498,20 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
   // watches, and the Activity feed, which records each move.
   {
     const stopPlanning = startLimitPlanning();
-    const uninstallContinue = installContinueService({
-      activity: activityService,
-      // Read when an automatic handoff fires, long after boot: the app and its
-      // Mesh and room ports exist by then (the app is created further down).
-      launchDeps: () => ({
-        meshCore: refs.meshCore,
-        roomSessionPlace: refs.roomSessionPlacePort,
-        // The automatic move starts its new chat through the turn port (T6e).
-        turns: { handOver: handOverTurn, port: turnPort },
-      }),
+    // Read when an automatic handoff or resume fires, long after boot: the app and its
+    // Mesh and room ports exist by then (the app is created further down).
+    const launchDeps = () => ({
+      meshCore: refs.meshCore,
+      roomSessionPlace: refs.roomSessionPlacePort,
+      // The automatic move starts its new chat through the turn port (T6e).
+      turns: { handOver: handOverTurn, port: turnPort, staysOn: chatStaysOnNow },
     });
+    const uninstallContinue = installContinueService({ activity: activityService, launchDeps });
     // Waits for an account's reset, confirms it with a reading and resumes the
     // session by itself. After the planner, which settles pre-restart `auto`
     // plans before this re-arms the stored waits.
     const uninstallResume = installResumeService({
-      launchDeps: () => ({ meshCore: refs.meshCore, roomSessionPlace: refs.roomSessionPlacePort }),
+      launchDeps,
       // A resume is saved as a run through the turn port, and waits for a slot (T6e).
       port: turnPort,
       // Task 2.2's idle probe, for an account the store cannot confirm on its

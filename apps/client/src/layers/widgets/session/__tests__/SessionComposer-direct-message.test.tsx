@@ -7,12 +7,18 @@ import React, { createRef } from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 
+/** The chat's own paused words, and the computer it stays on, when a test sets them. */
+const chat = vi.hoisted(() => ({
+  limit: { canSubmit: true, placeholder: null as string | null },
+  staysOn: null as { computerName: string } | null,
+}));
+
 // The handoff card reads the browser's state, which these tests don't serve.
 vi.mock('@/layers/features/browser-handoff', () => ({ BrowserHandoffCard: () => null }));
 vi.mock('@/layers/features/continue-on-account', () => ({
   AccountLimitBanner: () => null,
   AccountLimitMarker: () => null,
-  useLimitComposer: () => ({ canSubmit: true, placeholder: null }),
+  useLimitComposer: () => chat.limit,
   useSessionHasLimit: () => false,
 }));
 vi.mock('@/layers/features/composer', async (importActual) => {
@@ -56,7 +62,7 @@ vi.mock('@/layers/entities/agent', () => ({
 vi.mock('@/layers/entities/session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/layers/entities/session')>()),
   useDirectoryState: () => [null, vi.fn()],
-  useSessionRow: () => ({ data: null, refetch: vi.fn() }),
+  useSessionRow: () => ({ data: chat.staysOn, refetch: vi.fn() }),
   useStartNewSession: () => vi.fn(),
   useSessionChatState: () => ({ messages: [] }),
   useSessionRuntime: () => 'claude-code',
@@ -118,11 +124,15 @@ function lastInputProps() {
   return vi.mocked(Composer.Input).mock.calls.at(-1)![0] as {
     placeholderOverlay?: unknown;
     placeholder?: string;
+    canSubmit?: boolean;
+    canSubmitReason?: string;
   };
 }
 
 afterEach(() => {
   cleanup();
+  chat.limit = { canSubmit: true, placeholder: null };
+  chat.staysOn = null;
   vi.clearAllMocks();
 });
 
@@ -140,5 +150,24 @@ describe('SessionComposer as a DM', () => {
 
     expect(screen.getByTestId('chat-status')).toHaveAttribute('data-line-hidden', 'false');
     expect(lastInputProps().placeholderOverlay).not.toBeNull();
+  });
+});
+
+describe('SessionComposer while an account is out', () => {
+  const PAUSED = 'Paused until you continue or the account resets';
+
+  it('says it is paused until the reset', () => {
+    chat.limit = { canSubmit: false, placeholder: PAUSED };
+    render(<SessionComposerBench {...baseProps} />);
+    expect(lastInputProps().placeholder).toBe(PAUSED);
+  });
+
+  it('says where the chat stays instead, once its agent has moved', () => {
+    chat.limit = { canSubmit: false, placeholder: PAUSED };
+    chat.staysOn = { computerName: 'Garage box' };
+    render(<SessionComposerBench {...baseProps} />);
+    expect(lastInputProps().placeholder).not.toBe(PAUSED);
+    expect(lastInputProps().canSubmit).toBe(false);
+    expect(lastInputProps().canSubmitReason).toBe('This chat stays on Garage box.');
   });
 });

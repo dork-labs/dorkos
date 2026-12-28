@@ -806,7 +806,7 @@ export function SessionComposer({
         // text.
         contextKey: sessionContextKey(sessionId, selectedCwd) ?? undefined,
         placeholder:
-          limitComposer.placeholder ??
+          (pausedComposer.staysOn ? null : limitComposer.placeholder) ??
           getPlaceholder(
             chatQueue.editingIndex,
             turnOpen,

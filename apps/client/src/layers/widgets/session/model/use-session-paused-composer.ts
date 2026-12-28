@@ -57,6 +57,8 @@ export function useSessionPausedComposer({
       ...(draft.pending || (paused && draft.restored) ? { canSubmit: false } : {}),
       ...staysOn,
     },
+    /** Whether the chat stays on a computer its agent left: no reset opens its box. */
+    staysOn: staysOn !== null,
     /** Present while the composer shows a restored draft: its line offers Discard. */
     restoredDraft: draft.restoredDraft
       ? { onDiscard: () => void draft.discard(), row: draft.restoredRow }

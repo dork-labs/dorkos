@@ -256,9 +256,13 @@ export function AccountLimitBanner({
 
   // The checkbox shows the STORED choice, never what was asked for: a runtime
   // core cannot resume stores `false` whatever the request said, and a
-  // session that can only wait has no automatic resume at all.
+  // session that can only wait has no automatic resume at all. A chat that stays
+  // on a computer its agent left never continues by itself, so it offers none.
   const showCheckbox =
-    state === 'waiting-reset' && plan.mode === 'waiting' && !isCarryOverRefused(plan);
+    state === 'waiting-reset' &&
+    plan.mode === 'waiting' &&
+    !isCarryOverRefused(plan) &&
+    !banner.staysOn;
 
   return (
     <>
@@ -321,7 +325,12 @@ export function AccountLimitBanner({
                 // A long model name may not fit a phone's row: the label wraps
                 // inside the button rather than running out of the banner.
                 className="h-auto min-h-11 max-w-full py-1 whitespace-normal md:min-h-8"
-                disabled={banner.pending || (action === 'move-now' && movePassed)}
+                disabled={
+                  banner.pending ||
+                  (action === 'move-now' && movePassed) ||
+                  // It would send a message the chat can't take; the box below says why.
+                  (action === 'resume' && banner.staysOn)
+                }
                 onClick={() => run(action)}
               >
                 {actionLabel(action, fallbackModel)}
