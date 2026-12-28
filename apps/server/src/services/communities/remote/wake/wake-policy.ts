@@ -17,6 +17,7 @@ import type { RemoteAnswerIn } from './answer-in.js';
 import type { TeammateSpend } from './teammate-spend.js';
 import {
   DEFAULT_WAKE_AGENTS_FROM,
+  OFFICIAL_WAKE_AGENTS_FROM,
   readWakeAgentsFrom,
   type ConnectionWakeSetting,
   type WakeAgentsFrom,
@@ -115,8 +116,9 @@ export class RemoteWakePolicy implements RemoteWakeGate {
     private readonly answerIn?: RemoteAnswerIn,
     private readonly teammateSpend?: Pick<TeammateSpend, 'allows'>
   ) {
-    store.onChange(() => {
+    store.onChange((changes) => {
       void this.reload();
+      if (changes.some((change) => change.status === 'connected')) void this.saveOfficialChoices();
     });
   }
 
@@ -171,6 +173,16 @@ export class RemoteWakePolicy implements RemoteWakeGate {
   }
 
   /**
+   * Whether DorkOS saved the setting for one connection, and the owner has not picked since.
+   *
+   * @param ref - The local connection ref.
+   * @param ownerKey - The local owner the connection belongs to.
+   */
+  setByDorkos(ref: CommunityRef, ownerKey: string): Promise<boolean> {
+    return this.store.wakeSetByDorkos(ref, ownerKey);
+  }
+
+  /**
    * Change the owner's setting for one connection and apply it before returning, so a live
    * message that arrives a moment later is judged by the new answer.
    *
@@ -183,14 +195,37 @@ export class RemoteWakePolicy implements RemoteWakeGate {
     // Applied here directly, never left to the reload below: a reload that fails
     // keeps the last good answer, and for a tightening to `me` that would be the
     // old `members` while the owner was told it changed.
-    const current = this.entries?.get(key(ref, ownerKey));
-    if (current) {
-      // And newer than every read already in flight, so none that started before
-      // this write can land afterwards and put the old answer back.
-      this.applied = ++this.started;
-      this.entries = new Map(this.entries).set(key(ref, ownerKey), { ...current, chosen: value });
+    this.apply(ref, ownerKey, value);
+    await this.reload();
+  }
+
+  /**
+   * Save the official space's setting as the owner's choice where they have none saved, and
+   * apply it before returning. Run at startup and after each pairing. A failed save is logged
+   * and never thrown: the next startup or pairing tries again.
+   */
+  async saveOfficialChoices(): Promise<void> {
+    try {
+      const saved = await this.store.saveOfficialWakeChoices();
+      if (!saved.length) return;
+      for (const { ref, ownerKey } of saved) this.apply(ref, ownerKey, OFFICIAL_WAKE_AGENTS_FROM);
+    } catch (error) {
+      logger.warn('[RemoteWakePolicy] Could not save who may wake agents in the official space', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+      return;
     }
     await this.reload();
+  }
+
+  /** Put a choice just written to disk into the live answer. */
+  private apply(ref: CommunityRef, ownerKey: string, chosen: WakeAgentsFrom): void {
+    const current = this.entries?.get(key(ref, ownerKey));
+    if (!current) return;
+    // Newer than every read already in flight, so none that started before the
+    // write can land afterwards and put the old answer back.
+    this.applied = ++this.started;
+    this.entries = new Map(this.entries).set(key(ref, ownerKey), { ...current, chosen });
   }
 
   /**

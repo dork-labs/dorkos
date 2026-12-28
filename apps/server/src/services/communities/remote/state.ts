@@ -167,6 +167,8 @@ export function getRemoteWakePolicy(): RemoteWakePolicy {
     getTeammateSpend()
   );
   void wakePolicy.reload();
+  // Connections made before this start; each later pairing saves its own.
+  void wakePolicy.saveOfficialChoices();
   void answerIn.reload();
   return wakePolicy;
 }

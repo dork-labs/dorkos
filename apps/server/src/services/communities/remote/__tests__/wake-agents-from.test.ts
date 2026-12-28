@@ -45,12 +45,11 @@ const ACCESS = {
 let directory: string;
 let store: RemoteConnectionStore;
 
-beforeEach(async () => {
-  directory = await mkdtemp(join(tmpdir(), 'wake-agents-from-'));
-  store = new RemoteConnectionStore(directory, memoryCredentials());
-  await store.addPending(
+/** Pair one connection to the same space, as pairing does. */
+async function pair(into: RemoteConnectionStore, ref: CommunityRef): Promise<void> {
+  await into.addPending(
     {
-      ref: REF,
+      ref,
       ownerKey: OWNER,
       remoteCommunityId: 'community-1',
       label: 'Makers',
@@ -60,7 +59,13 @@ beforeEach(async () => {
     },
     'verifier'
   );
-  await store.complete(REF, OWNER, OWNER_MEMBER, 'token', ACCESS);
+  await into.complete(ref, OWNER, OWNER_MEMBER, 'token', ACCESS);
+}
+
+beforeEach(async () => {
+  directory = await mkdtemp(join(tmpdir(), 'wake-agents-from-'));
+  store = new RemoteConnectionStore(directory, memoryCredentials());
+  await pair(store, REF);
 });
 
 afterEach(async () => {
@@ -207,5 +212,97 @@ describe('the gate when a change races a reload', () => {
     await older;
 
     expect(policy.wakes(REF, OWNER, 'remote-stranger')).toBe(false);
+  });
+});
+
+describe('the official space’s setting, saved as the owner’s choice', () => {
+  const STRANGER = 'remote-stranger';
+  /** Whether the configured link names this space. */
+  let named: boolean;
+  let official: RemoteConnectionStore;
+  let policy: RemoteWakePolicy;
+
+  /** What is saved for a connection, whatever the default is. */
+  const saved = async (ref: CommunityRef) =>
+    (await official.wakeSettings()).find((setting) => setting.ref === ref)?.chosen;
+
+  beforeEach(() => {
+    named = true;
+    // A second store on the folder the first one paired in, as after a restart.
+    official = new RemoteConnectionStore(directory, memoryCredentials(), () => named);
+    policy = new RemoteWakePolicy(official, [], () => (named ? 'me' : 'members'));
+  });
+
+  it('is saved for a connection made before this start, and holds after the link is cleared', async () => {
+    // An older read still on its way must not undo it, and the read after it may fail.
+    await policy.reload();
+    const real = official.wakeSettings.bind(official);
+    let finishOlder!: () => void;
+    const reads = vi
+      .spyOn(official, 'wakeSettings')
+      .mockImplementationOnce(async () => {
+        const settings = await real();
+        await new Promise<void>((resolve) => (finishOlder = resolve));
+        return settings;
+      })
+      .mockRejectedValueOnce(new Error('disk busy'));
+    const older = policy.reload();
+    await vi.waitFor(() => expect(finishOlder).toBeDefined());
+
+    await policy.saveOfficialChoices();
+    finishOlder();
+    await older;
+    reads.mockRestore();
+    named = false;
+
+    expect(policy.wakes(REF, OWNER, STRANGER)).toBe(false);
+    expect(policy.wakes(REF, OWNER, OWNER_MEMBER)).toBe(true);
+    expect(await readWakeAgentsFrom(official, REF, OWNER)).toBe('me');
+  });
+
+  it('is marked as saved by DorkOS until the owner picks, even the same value', async () => {
+    expect(await policy.setByDorkos(REF, OWNER)).toBe(false);
+    await policy.saveOfficialChoices();
+    expect(await policy.setByDorkos(REF, OWNER)).toBe(true);
+    await policy.set(REF, OWNER, 'me');
+    expect(await policy.setByDorkos(REF, OWNER)).toBe(false);
+    await policy.saveOfficialChoices();
+    expect(await policy.setByDorkos(REF, OWNER)).toBe(false);
+  });
+
+  it('leaves a saved choice as it is', async () => {
+    await official.setWakeAgentsFrom(REF, OWNER, 'members');
+    await policy.saveOfficialChoices();
+    expect(await saved(REF)).toBe('members');
+    await policy.reload();
+    expect(policy.wakes(REF, OWNER, STRANGER)).toBe(true);
+  });
+
+  it.each(['before', 'after'] as const)(
+    'keeps a pick the owner makes at the same moment, just %s the save',
+    async (order) => {
+      await policy.reload();
+      const pick = () => policy.set(REF, OWNER, 'members');
+      const save = () => policy.saveOfficialChoices();
+      await Promise.all(order === 'before' ? [pick(), save()] : [save(), pick()]);
+
+      expect(await saved(REF)).toBe('members');
+      expect(await policy.setByDorkos(REF, OWNER)).toBe(false);
+      expect(policy.wakes(REF, OWNER, STRANGER)).toBe(true);
+    }
+  );
+
+  it('is saved again after a disconnect and a new pairing', async () => {
+    await official.setWakeAgentsFrom(REF, OWNER, 'members');
+    await official.disconnect(REF, OWNER);
+    const again = 'remote_again' as CommunityRef;
+    await pair(official, again);
+    await vi.waitFor(async () => expect(await saved(again)).toBe('me'));
+  });
+
+  it('never fails startup or a pairing when it can’t be saved', async () => {
+    vi.spyOn(official, 'saveOfficialWakeChoices').mockRejectedValue(new Error('disk full'));
+    await expect(policy.saveOfficialChoices()).resolves.toBeUndefined();
+    await expect(pair(official, 'remote_again' as CommunityRef)).resolves.toBeUndefined();
   });
 });

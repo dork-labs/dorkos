@@ -15,7 +15,7 @@ import { z } from 'zod';
 import { CommunityConnectionAdministerSchema } from '@dorkos/shared/community-administer';
 import {
   COMMUNITY_ANSWER_IN_MAX,
-  CommunityWakeAgentsFromSchema,
+  CommunityWakeAgentsFromStateSchema,
 } from '@dorkos/shared/community-connections';
 import {
   COMMUNITY_SPACE_MEMBERS_MAX,
@@ -63,9 +63,10 @@ function registerOwnerSettingRoutes(registry: OpenAPIRegistry): void {
     description:
       OWNER_ONLY +
       '`members`: anyone in the space who mentions one of your agents wakes it. `me`: only ' +
-      'your own account does.',
+      'your own account does. `setByDorkos` is there while DorkOS saved the value and you ' +
+      'have not picked one since.',
     responses: {
-      200: jsonAnswer('Who can wake your agents there', CommunityWakeAgentsFromSchema),
+      200: jsonAnswer('Who can wake your agents there', CommunityWakeAgentsFromStateSchema),
       ...ownerRefusals,
       404: problemResponse(NOT_FOUND),
       502: problemResponse(UPSTREAM),

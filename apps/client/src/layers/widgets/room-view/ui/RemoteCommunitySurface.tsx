@@ -36,6 +36,7 @@ import {
 } from '../model/use-remote-community-conduct';
 import { RemoteCommunityMessage } from './RemoteCommunityMessage';
 import { RemoteCommunityRoster } from './RemoteCommunityRoster';
+import { RemoteCommunityChannelNotices } from './teammates/RemoteCommunityChannelNotices';
 import {
   RemoteCommunityConductNotice,
   RemoteCommunityNameDialog,
@@ -475,18 +476,13 @@ export function RemoteCommunitySurface({
           </p>
         ) : (
           <>
-            {stream.status !== 'live' && (
-              <p role="status" className="text-muted-foreground px-4 py-2 text-sm">
-                {stream.status === 'connecting'
-                  ? 'Connecting to the space…'
-                  : 'Space unavailable. Showing saved messages.'}
-              </p>
-            )}
-            {roomQuery.isError && (
-              <p role="alert" className="px-4 py-2 text-sm">
-                Couldn’t load this channel.
-              </p>
-            )}
+            <RemoteCommunityChannelNotices
+              community={community}
+              status={stream.status}
+              loadFailed={roomQuery.isError}
+              canEnroll={access.capabilities.enrollAgent}
+              onOpenMembers={() => setShowMembers(true)}
+            />
             {showMembers && (
               <RemoteCommunityRoster
                 roster={roster.data}

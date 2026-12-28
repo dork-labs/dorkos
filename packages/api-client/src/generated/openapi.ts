@@ -753,7 +753,7 @@ export interface paths {
          * Read who in a space can wake your agents
          * @description **Preview.** This operation may change in any release.
          *
-         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. `members`: anyone in the space who mentions one of your agents wakes it. `me`: only your own account does.
+         *     Only the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. `members`: anyone in the space who mentions one of your agents wakes it. `me`: only your own account does. `setByDorkos` is there while DorkOS saved the value and you have not picked one since.
          */
         get: operations["communityConnections.getWakeAgentsFrom"];
         /**
@@ -27498,6 +27498,8 @@ export interface operations {
                     "application/json": {
                         /** @enum {string} */
                         wakeAgentsFrom: "me" | "members";
+                        /** @enum {boolean} */
+                        setByDorkos?: true;
                     };
                 };
             };

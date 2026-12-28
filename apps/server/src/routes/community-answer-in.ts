@@ -22,6 +22,7 @@ import {
   COMMUNITY_ANSWER_IN_MAX,
   CommunityAnswerInSchema,
   CommunityWakeAgentsFromSchema,
+  CommunityWakeAgentsFromStateSchema,
 } from '@dorkos/shared/community-connections';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
@@ -36,7 +37,7 @@ import { runFrontDoorWrite } from './front-door-step-up.js';
 export type AnswerInPolicy = Pick<RemoteWakePolicy, 'getAnswerIn' | 'setAnswerIn'>;
 
 /** The part of the wake policy the wake-agents-from routes read and write. */
-export type WakeAgentsFromPolicy = Pick<RemoteWakePolicy, 'get' | 'set'>;
+export type WakeAgentsFromPolicy = Pick<RemoteWakePolicy, 'get' | 'set' | 'setByDorkos'>;
 
 /** The connection routes' owner check: the owner's id, or the refusal to answer with. */
 type OwnerCheck = (c: Context<ApiEnv>) => string | Response;
@@ -75,8 +76,9 @@ export function addWakeAgentsFromRoutes(
     if (named instanceof Response) return named;
     try {
       return c.json(
-        CommunityWakeAgentsFromSchema.parse({
+        CommunityWakeAgentsFromStateSchema.parse({
           wakeAgentsFrom: await policy().get(named.ref, named.owner),
+          ...((await policy().setByDorkos(named.ref, named.owner)) && { setByDorkos: true }),
         })
       );
     } catch (error) {
