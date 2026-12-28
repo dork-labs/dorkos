@@ -432,7 +432,7 @@ export class TeamRoomApi {
   async waitingOnPersonCount(): Promise<number> {
     const read = async <T>(path: string, what: string): Promise<T> => {
       const res = await this.request.get(path);
-      if (!res.ok()) throw new Error(`Could not read ${what}: ${await res.text()}`);
+      if (!res.ok()) throw new Error(`Reading ${what} failed: ${await res.text()}`);
       return (await res.json()) as T;
     };
     const approvals = await this.pendingApprovalIds();

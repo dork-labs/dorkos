@@ -209,7 +209,7 @@ export interface CapabilityDoorPorts {
    */
   connectorProgram?: ConnectorProgramPolicy;
   /** Each declared precheck (`http.precheck`): its problem, or `undefined` to go on. */
-  prechecks?: Partial<Record<HttpPrecheck, () => Problem | undefined>>;
+  prechecks?: Partial<Record<HttpPrecheck, (method: string) => Problem | undefined>>;
   /**
    * By capability id, the owner's card an agent's ask on a person's capability
    * goes on instead of `person_only`, where its hand route did that
@@ -252,7 +252,7 @@ export async function dispatchCapability(
 
   const http = capability.surfaces.http;
   // An experiment that is off, then a declared precheck, answers first, as hand middleware did.
-  const unavailable = doorPrecheck(http, dispatch.ports);
+  const unavailable = doorPrecheck(http, dispatch.ports, c.req.method);
   if (unavailable) return sendProblem(c, unavailable);
 
   const facts = honoRequestFacts(c);

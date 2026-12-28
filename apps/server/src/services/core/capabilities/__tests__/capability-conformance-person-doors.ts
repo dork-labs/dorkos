@@ -28,6 +28,8 @@ export const conformancePersonDoorDeps: Pick<
   | 'pushDoorDeps'
   | 'clientErrorDeps'
   | 'feedbackHistoryDeps'
+  | 'feedbackSendDeps'
+  | 'searchDoorDeps'
   | 'portCheckDeps'
   | 'connectionAccessDeps'
   | 'providerKeyDeps'
@@ -138,6 +140,19 @@ export const conformancePersonDoorDeps: Pick<
   clientErrorDeps: { capture: async () => undefined },
   // `/api/feedback/mine`: this install sent no reports.
   feedbackHistoryDeps: { list: async () => [] },
+  // Sending one and searching both need the request, so each refuses before these run.
+  feedbackSendDeps: {
+    identityOf: async () => undefined,
+    serverLog: async () => undefined,
+    chatExcerpt: async () => undefined,
+    roomExcerpt: async () => undefined,
+    send: async () => ({ ok: false }),
+  },
+  searchDoorDeps: {
+    answer: () => ({ ok: true, response: { results: [], warnings: [] } }),
+    roomScope: () => new Map(),
+    readableSessions: () => new Set(),
+  },
   portCheckDeps: {
     probe: async () => false,
     personalComputer: () => true,
@@ -230,6 +245,7 @@ export const conformancePersonDoorDeps: Pick<
   sessionRelayDeps: {
     isHub: () => false,
     enabled: () => false,
+    ownerExists: () => false,
     readPin: () => null,
     updatePin: async () => null,
     clearPin: () => undefined,

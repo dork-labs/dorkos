@@ -43,6 +43,8 @@ export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
   'cloud.dismiss_credits_notice': 'local',
   'cloud.cancel_move': 'local',
   'cloud.unlink_account': 'local',
+  // The web addresses an official space's sign-in page may live at (DOR-4978).
+  'cloud.get_community_sign_in_hosts': 'local',
   // DorkBot's first-run welcome (DOR-4978): the #team entry this server posted.
   'onboarding.post_welcome': 'local',
   // The owner's spend limit and an app's price (DOR-4978): the spending summary DorkOS keeps.

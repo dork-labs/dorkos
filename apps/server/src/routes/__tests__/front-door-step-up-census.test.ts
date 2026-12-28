@@ -35,7 +35,6 @@ const M3_GROUPS = [
   'relay-adapter-setting-routes',
 ];
 const GROUPS = [
-  'lan-access',
   'cloud',
   'cloud-communities',
   'devices',
@@ -242,8 +241,6 @@ function callsFrom(
 
 // These conditions are the explicit N branches of mixed P/N routes.
 const NARROWING: Record<string, string[]> = {
-  'lan-access POST /': ['!parsed.data.enabled', '!enabled'],
-  'session-relay PATCH /level': ["level !== 'full' || deps.readPin()?.level === 'full'"],
   'session-relay POST /resume': ['paused'],
   'devices DELETE /sessions/:id': ['own'],
   'cloud PUT /credits/default': ['!useCredits'],
@@ -554,6 +551,7 @@ describe('front-door write census', () => {
     const bars = new Set([
       'refuseFrontDoorChange',
       'requirePersonAtThisComputer',
+      'refuseWebChatCaller',
       'refuseUnlessAccountOwner',
       'errorRefusalUnlessOwner',
       'envelopeRefusalUnlessOwner',

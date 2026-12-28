@@ -35,9 +35,8 @@ const CALLEES = new Set(['memberGate', 'gateMember', 'memberGateFor', 'memberGat
 const EXPECTED = [
   // The hand-route helper asks the gate once.
   'http/member-gate.ts › memberGateForRoute › memberGate × 1',
-  // G7's hand routes, once per route: the two Direct chats routes and the search.
+  // G7's hand routes, once per route: the two Direct chats routes.
   'routes/direct-chats.ts › createDirectChatRoutes › memberGateForRoute × 2',
-  'routes/search.ts › createSearchRoutes › memberGateForRoute × 1',
   // A person's call that stands for an older action (DOR-4978) meets that action's gate too, as
   // its hand route did. An agent's meets it through `authorizeCapability`.
   'services/core/capabilities/caller-split/declaration.ts › decideCallerSplit › memberGateFor × 1',

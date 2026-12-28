@@ -44,7 +44,6 @@ import type { WireSessionServicesResult } from './session-services.js';
 import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
 import type { ServerRefs } from '../server-refs.js';
 import { spendTapRefusal } from '../../services/connectors/spending/spend-gate.js';
-import { searchAnswerer } from '../../services/search/index.js';
 import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
 import {
   describeApprovalCapability,
@@ -172,13 +171,6 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
       logConfigWrite('the profile route', 'profile', before, configManager.get('profile'));
     },
   };
-
-  // Message search — "where did we talk about X", over the derived index the
-  // reconciler above keeps caught up (message-search spec §6, §7). Always
-  // mounted and read-only. An install whose index is empty answers `[]`, which is
-  // the honest answer and needs no flag; who may see what is resolved per request
-  // through the rooms domain, never from this line.
-  deps.search = { answer: searchAnswerer(db) };
 
   // Template catalog — always available, merges built-in + user templates.
   // Served from the Hono `/api` app, like the saved chat folders beside it.

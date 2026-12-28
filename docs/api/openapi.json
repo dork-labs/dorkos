@@ -17495,102 +17495,6 @@
           "entry"
         ]
       },
-      "SearchResponse": {
-        "type": "object",
-        "properties": {
-          "results": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SearchHit"
-            }
-          },
-          "warnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SearchSourceWarning"
-            }
-          }
-        },
-        "required": [
-          "results",
-          "warnings"
-        ]
-      },
-      "SearchHit": {
-        "type": "object",
-        "properties": {
-          "source": {
-            "type": "string",
-            "minLength": 1
-          },
-          "container": {
-            "type": "string",
-            "minLength": 1
-          },
-          "sessionId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "containerPath": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "ordinal": {
-            "type": "integer"
-          },
-          "messageId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "role": {
-            "$ref": "#/components/schemas/SearchHitRole"
-          },
-          "createdAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "excerpt": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "source",
-          "container",
-          "containerPath",
-          "ordinal",
-          "role",
-          "createdAt",
-          "excerpt"
-        ]
-      },
-      "SearchHitRole": {
-        "type": "string",
-        "enum": [
-          "user",
-          "assistant"
-        ]
-      },
-      "SearchSourceWarning": {
-        "type": "object",
-        "properties": {
-          "source": {
-            "type": "string",
-            "minLength": 1
-          },
-          "message": {
-            "type": "string",
-            "minLength": 1
-          }
-        },
-        "required": [
-          "source",
-          "message"
-        ]
-      },
       "CapabilityApprovalRequired": {
         "type": "object",
         "properties": {
@@ -29629,6 +29533,102 @@
           }
         },
         "description": "The client’s live chrome, merged field-wise over the source Shape’s layout. Only honored alongside `captureCurrent` on the active Shape."
+      },
+      "SearchResponse": {
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchSourceWarning"
+            }
+          }
+        },
+        "required": [
+          "results",
+          "warnings"
+        ]
+      },
+      "SearchHit": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "container": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sessionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "containerPath": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ordinal": {
+            "type": "integer"
+          },
+          "messageId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "$ref": "#/components/schemas/SearchHitRole"
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "excerpt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "container",
+          "containerPath",
+          "ordinal",
+          "role",
+          "createdAt",
+          "excerpt"
+        ]
+      },
+      "SearchHitRole": {
+        "type": "string",
+        "enum": [
+          "user",
+          "assistant"
+        ]
+      },
+      "SearchSourceWarning": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "source",
+          "message"
+        ]
       }
     }
   },
@@ -37341,85 +37341,6 @@
           }
         },
         "operationId": "extensions.updateSecrets",
-        "x-stability": "preview"
-      }
-    },
-    "/api/cloud/communities/sign-in-hosts": {
-      "get": {
-        "operationId": "cloud.get_community_sign_in_hosts",
-        "tags": [
-          "Cloud"
-        ],
-        "summary": "List the space servers where the account signs a person in",
-        "description": "**Preview.** This operation may change in any release.\n\nBare origins. While the spaces experiment is off, this is the only route of its group that answers, and only about the official space’s server. Every answer is sent `Cache-Control: no-store`.",
-        "responses": {
-          "200": {
-            "description": "The origins, or `available: false` when this computer is not linked, the service does not offer this sign-in, or (spaces off) the official space’s server is not among them",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "available": {
-                          "type": "boolean",
-                          "enum": [
-                            false
-                          ]
-                        }
-                      },
-                      "required": [
-                        "available"
-                      ]
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "available": {
-                          "type": "boolean",
-                          "enum": [
-                            true
-                          ]
-                        },
-                        "origins": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      },
-                      "required": [
-                        "available",
-                        "origins"
-                      ]
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
         "x-stability": "preview"
       }
     },
@@ -69706,77 +69627,6 @@
         },
         "operationId": "rooms.getEvents",
         "x-stability": "preview"
-      }
-    },
-    "/api/search": {
-      "get": {
-        "tags": [
-          "Search"
-        ],
-        "summary": "Find messages by what was said in them",
-        "description": "One ranked read over the derived message index — rooms, Claude Code transcripts, Codex rollouts and OpenCode conversations alike, in a single relevance order, because \"where did we talk about X\" does not know which one X was said in. A hit is a COORDINATE plus a marked excerpt (source, container, ordinal, role, timestamp), never the message itself: the index holds a copy of the text and none of the access rules, so resolving a hit back to a message stays the owning store's job. Matching is by word STEM, not substring: `dogs` finds \"dog\", \"dogs\" and \"DOGGED\", and `ogs` finds nothing. The index is as fresh as the last five-minute sweep. **Who sees what**: the operator gets every room and every session; anybody else gets only the rooms they are on the roster of, each above the point they joined it, and NO sessions at all — a caller presenting an agent identity, resolved or not, never reaches a transcript. A search scoped to something the caller may not see returns exactly what a search for words nobody ever said returns, so neither a room id nor a query string is a capability. **The calling contract**: at least one WORD of 2 characters, and wait 200 ms after the last keystroke. Ranking cost grows with how many rows MATCH rather than with `limit`, so a one-letter search is the most expensive one there is and the least useful. `limit` is clamped to 50 rather than refused. Degradation follows ADR-0310: a source that could not be fully indexed contributes zero hits and one `warnings[]` entry naming it — never a failed request. `warnings` is always present, `[]` included, and names no container, since a container id is a room or a session id.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "q",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "exclusiveMinimum": 0
-            },
-            "required": false,
-            "name": "limit",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": false,
-            "name": "source",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Hits, best first, across every source this caller may read",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SearchResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "The request could not be read (`invalid_request`), or it named a source that does not exist (`invalid_request`). The `error` sentence says which field was wrong: `q` holds no WORD of at least the minimum length — counted over the words a search is split into, so `a,` and a string of spaces are refused exactly as `a` is — or `limit` was not a whole number above zero.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an agent token this machine could not verify (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "search.list",
-        "x-stability": "stable"
       }
     },
     "/api/activity": {
@@ -151443,6 +151293,165 @@
         "x-stability": "preview"
       }
     },
+    "/api/cloud/communities/sign-in-hosts": {
+      "get": {
+        "operationId": "cloud.get_community_sign_in_hosts",
+        "tags": [
+          "Cloud"
+        ],
+        "summary": "List the space servers where the account signs a person in",
+        "description": "**Preview.** This operation may change in any release.\n\nBare origins. `{ \"available\": false }` when this computer is not linked, the service does not offer this sign-in, or (spaces off) the official space’s server is not among them. While spaces are off it answers only about the official space’s server.",
+        "responses": {
+          "200": {
+            "description": "List the space servers where the account signs a person in result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            false
+                          ]
+                        }
+                      },
+                      "required": [
+                        "available"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "available": {
+                          "type": "boolean",
+                          "enum": [
+                            true
+                          ]
+                        },
+                        "origins": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "available",
+                        "origins"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/api/cloud/link-flows/current": {
       "delete": {
         "operationId": "cloud.cancel_link_flow",
@@ -161346,6 +161355,187 @@
           }
         },
         "x-stability": "preview"
+      }
+    },
+    "/api/search": {
+      "get": {
+        "operationId": "search.list",
+        "x-stability": "stable",
+        "tags": [
+          "Search"
+        ],
+        "summary": "Find messages by what was said in them",
+        "description": "One ranked read over the derived message index: rooms, Claude Code transcripts, Codex rollouts and OpenCode chats alike, in a single relevance order. A hit is a coordinate plus a marked excerpt (source, container, ordinal, role, timestamp), never the message itself. Matching is by word stem, not substring: `dogs` finds \"dog\", \"dogs\" and \"DOGGED\", and `ogs` finds nothing. The index is as fresh as the last five-minute sweep. **Who sees what**: the operator gets every room and every chat. An agent gets only the rooms it is in, each above the point it joined, and only agent work chats, never a person’s own chat. A search scoped to something the caller may not see returns exactly what a search for words nobody ever said returns. **The calling contract**: at least one word of 2 characters, and wait 200 ms after the last keystroke. `limit` is clamped to 50 rather than refused. A source that could not be fully indexed adds one `warnings[]` entry naming it, never a failed request.",
+        "parameters": [
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {},
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Required. What to look for: at least one word of 2 characters."
+            },
+            "required": false,
+            "description": "Required. What to look for: at least one word of 2 characters.",
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                {},
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How many hits to return, at most 50."
+            },
+            "required": false,
+            "description": "How many hits to return, at most 50.",
+            "name": "limit",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {},
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Narrow to one source. Without it, every source the caller may read is searched."
+            },
+            "required": false,
+            "description": "Narrow to one source. Without it, every source the caller may read is searched.",
+            "name": "source",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Find messages by what was said in them result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the query could not be read, or it named a source that does not exist. The sentence says which field was wrong.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/capabilities/{id}/invoke": {

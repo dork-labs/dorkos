@@ -36,8 +36,7 @@ import { configManager } from '../../services/core/config-manager.js';
 import { decideSessionGate } from '../../services/core/auth/session-gate.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
-import { createLanAccessReadDomain } from '../../services/core/lan-access/lan-access-capabilities.js';
-import { createLanAccessRoutes } from '../lan-access.js';
+import { createLanAccessDomain } from '../../services/core/lan-access/lan-access-capabilities.js';
 
 const target = swappableServer();
 const mockConfigGet = vi.mocked(configManager.get) as unknown as ReturnType<typeof vi.fn>;
@@ -46,25 +45,17 @@ const mockConfigGet = vi.mocked(configManager.get) as unknown as ReturnType<type
 function deps(status: Partial<LanAccessStatus> = {}) {
   const answer = createLanAccessStatus(status);
   return {
-    lanAccess: {
-      status: vi.fn(() => answer),
-      reconcile: vi.fn(async () => answer),
-    },
+    status: vi.fn(() => answer),
+    reconcile: vi.fn(async () => answer),
     writeSetting: vi.fn(),
-    canExpose: vi.fn(() => true),
+    needsLogin: vi.fn((): string | null => null),
   };
 }
 
 let current: ReturnType<typeof deps>;
 
 function app() {
-  return target.mount(
-    honoGroupListener([
-      // The read is `lan-access.status` on the capability mount (DOR-4978).
-      capabilityGroup(createLanAccessReadDomain(() => current.lanAccess.status())),
-      { path: '/api/lan-access', routes: createLanAccessRoutes(current) },
-    ])
-  );
+  return target.mount(honoGroupListener([capabilityGroup(createLanAccessDomain(current))]));
 }
 
 beforeEach(() => {
@@ -88,11 +79,11 @@ describe('POST /api/lan-access { enabled: true }', () => {
     const res = await request(app()).post('/api/lan-access').send({ enabled: true });
     expect(res.status).toBe(200);
     expect(current.writeSetting).toHaveBeenCalledWith(true);
-    expect(current.lanAccess.reconcile).toHaveBeenCalled();
+    expect(current.reconcile).toHaveBeenCalled();
   });
 
   it('asks for a login first, with the code that opens owner setup', async () => {
-    current.canExpose.mockReturnValue(false);
+    current.needsLogin.mockReturnValue('Exposing DorkOS requires a login.');
     const res = await request(app()).post('/api/lan-access').send({ enabled: true });
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('auth_required_for_exposure');
@@ -183,7 +174,7 @@ describe('POST /api/lan-access { enabled: true }', () => {
 
 describe('POST /api/lan-access { enabled: false }', () => {
   it('turns it off for anyone, even from another device, with no login', async () => {
-    current.canExpose.mockReturnValue(false);
+    current.needsLogin.mockReturnValue('Exposing DorkOS requires a login.');
     const res = await request(app())
       .post('/api/lan-access')
       .set('Host', 'box.ngrok.app')

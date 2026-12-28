@@ -368,7 +368,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'errors.report': 'local',
   'workbench.check_port': 'local',
   // This install's own feedback reports (DOR-4978): the person's own words and a status each.
-  // Local only while `POST /api/feedback` refuses agent callers; if it ever takes words from a
+  // Local only while `feedback.create` refuses agent callers; if it ever takes words from a
   // room guest or a bridged sender, this becomes `outside`.
   'feedback.list_mine': 'local',
   // Opening and closing a terminal (DOR-4978): an id DorkOS made, and nothing.
@@ -477,6 +477,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'session-relay.pause': 'local',
   'session-relay.end_presence': 'local',
   'session-relay.unlink': 'local',
+  'session-relay.set_level': 'local',
   'approvals.withdraw': 'local',
   'local_browser.state': 'local',
   'local_browser.ask_person': 'local',

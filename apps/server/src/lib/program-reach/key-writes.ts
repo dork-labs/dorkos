@@ -31,6 +31,7 @@
 import { isExtensionCapabilityId, type CapabilityTier } from '@dorkos/shared/capabilities';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { namedInstructionFields } from '../../services/core/operator/agent-file-inputs.js';
+import { NO_KEY_REFUSAL } from './no-key-doors.js';
 import { LOWEST_LEVEL, isSavedKey, programTurnOf } from './program-reach.js';
 
 /**
@@ -180,6 +181,7 @@ const BY_LEVEL = [
 
 /** The capabilities only a key at Full autonomy runs. An id is here or in {@link BY_LEVEL}, never both. */
 const FULL_ONLY = [
+  'lan-access.set',
   'marketplace.apply_updates',
   'marketplace.create_dev_link',
   'marketplace.install_package',
@@ -208,6 +210,8 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // Syncing a project's agent files and moving a skill are a person's.
   'harness.create_sync': 'person',
   'harness.move_skill': 'person',
+  // A person writes a report and presses Send.
+  'feedback.create': 'person',
   // To-dos and promises are kept by an agent or a person, and a key is neither.
   'todo_promises.add': 'person',
   'todo_promises.update': 'person',
@@ -319,7 +323,7 @@ const NEEDS_FULL: KeyRefusal = {
 };
 
 const PERSON_ONLY: KeyRefusal = {
-  error: 'A key can’t do this, whatever its level. Do it in the DorkOS app.',
+  error: NO_KEY_REFUSAL,
   code: 'person_only',
 };
 
@@ -331,9 +335,6 @@ export const KEY_WRITE_TOOL_REFUSALS = {
   KEY_READ_ONLY: { code: 'forbidden', detail: READ_ONLY.error },
   KEY_NEEDS_FULL: { code: 'forbidden', detail: NEEDS_FULL.error },
 } as const;
-
-/** What a key reads for what no key may do: the HTTP doors say it as it is. */
-export const KEY_PERSON_ONLY_SENTENCE = PERSON_ONLY.error;
 
 /**
  * The stated answer for a capability, or `undefined` for one without.

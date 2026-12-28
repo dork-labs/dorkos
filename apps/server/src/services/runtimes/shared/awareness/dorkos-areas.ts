@@ -82,6 +82,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'work-graph.',
       'sessions.',
       'wakes.',
+      // Finding what was said, in the rooms and work chats the caller may read (DOR-4978).
+      'search.',
     ],
     areas: ['agents', 'messages', 'own_chat'],
   },
@@ -404,8 +406,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'owner-factors.',
       'capabilities.list',
       'operator.feedback_draft',
-      // This install's own feedback reports (DOR-4978) ride beside the draft with no words of their own.
-      'feedback.list_mine',
+      // This install's own feedback reports (DOR-4978) ride beside the draft with no words of their
+      // own; an agent is refused sending one.
+      'feedback.',
       // The app's crash reports (DOR-4978) ride here with no words of their own.
       'errors.report',
       // Opening and closing a terminal (DOR-4978) ride here with no words of their own: an agent

@@ -13,7 +13,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
-import { feedbackHistoryDomain } from '../../services/telemetry/reporters/feedback-history-capability.js';
+import { feedbackDomain } from '../../services/telemetry/reporters/feedback-history-capability.js';
 
 const fixtureTarget = swappableServer();
 
@@ -34,8 +34,9 @@ describe('GET /api/feedback/mine (feedback-pipeline Part 4)', () => {
   /** The capability mount, serving `feedback.list_mine` over the mocked site read. */
   const buildMineApp = () =>
     honoGroupListener(
-      capabilityGroup(feedbackHistoryDomain, {
+      capabilityGroup(feedbackDomain, {
         feedbackHistoryDeps: { list: mockListMyFeedback },
+        feedbackSendDeps: {} as never, // sending is `feedback.test.ts`'s
       })
     );
 

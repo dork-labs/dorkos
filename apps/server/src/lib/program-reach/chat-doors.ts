@@ -3,11 +3,10 @@
  * for a key with `own` reach and for a peer (spec `send-to-an-agent` §8.7,
  * DOR-5325).
  *
- * There are two answers and no third: **seat**, only chats whose seat holds
- * the caller's key, every other chat answering exactly as one that does not
- * exist; or **person**, the person's only, answered as for any caller that is
- * not the person (`403 person_only`, or as a chat that does not exist where the
- * door takes a chat id). A key with `all` reach keeps today's answer on every
+ * There are two answers and no third: **seat**, only chats whose seat holds the caller's key,
+ * every other chat answering exactly as one that does not exist; or **person**, the person's only,
+ * answered as for any caller that is not the person (`403 person_only`, or as a chat that does not
+ * exist where the door takes a chat id). A key with `all` reach keeps today's answer on every
  * door. The census (`__tests__/chat-doors-census.test.ts`) lists every route
  * and capability that looks like a chat door and fails on one this table
  * does not answer, so a new door is closed until someone states its answer.
@@ -61,8 +60,7 @@ export function opensNamedChat(message: unknown): boolean {
 }
 
 /**
- * The person-only doors, asked before the seat doors so a static path under
- * `/api/sessions` never reads as a chat id.
+ * The person-only doors, asked first so a static `/api/sessions` path never reads as a chat id.
  *
  * @internal Exported for testing.
  */
@@ -314,6 +312,8 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'extensions.list_secrets': 'person',
   // A mini app's open decisions are the person's Inbox, with the chat each came from.
   'extensions.list_decisions': 'person',
+  // A report the person sends, which may carry a chat.
+  'feedback.create': 'person',
   'extensions.list_inbox_decisions': 'person',
   // What a mini app saved, and the folders a person starts chats in, as on their paths.
   'extensions.get_data': 'person',
@@ -338,10 +338,9 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
 const ON_DISK = 'files and folders on this computer';
 
 /**
- * Whole domains a seat-bound caller meets as the person's only, each with why:
- * every capability in them reads or acts on chats, rooms, what was said in
- * them or this computer's files, and none is seat-checked. A row of
- * {@link CHAT_CAPABILITIES} or {@link PROGRAM_CAPABILITIES} wins.
+ * Whole domains a seat-bound caller meets as the person's only, each with why: they read or act on
+ * chats, rooms, what was said in them or this computer's files, and none is seat-checked. A row
+ * of {@link CHAT_CAPABILITIES} or {@link PROGRAM_CAPABILITIES} wins.
  *
  * @internal Exported for testing.
  */
@@ -365,6 +364,7 @@ export const PERSON_DOMAINS: Readonly<Record<string, string>> = {
   debug: 'traces of every chat',
   documents: 'documents shared in chats and rooms',
   runs: 'runs of every chat',
+  search: 'excerpts from every chat and room',
   approvals: 'asks raised in chats',
   files: ON_DISK,
   diff: ON_DISK,

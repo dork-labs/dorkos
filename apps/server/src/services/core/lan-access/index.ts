@@ -6,7 +6,7 @@
  */
 import { env, hostFromEnvironment } from '../../../env.js';
 import { AUTH_COOKIES_SECURE } from '../auth/index.js';
-import { canExpose } from '../auth/exposure-guard.js';
+import { canExpose, EXPOSURE_REQUIRES_LOGIN_MESSAGE } from '../auth/exposure-guard.js';
 import { configManager } from '../config-manager.js';
 import { logConfigWrite } from '../operator/config-write.js';
 import { LanAccess } from './lan-access.js';
@@ -40,6 +40,11 @@ export function writeLanAccessSetting(enabled: boolean): void {
 export function lanAccessEnvironmentLock(): string | null {
   if (hostFromEnvironment !== null) return `DORKOS_HOST=${hostFromEnvironment}`;
   return env.DORKOS_ALLOW_INSECURE_BIND ? 'DORKOS_ALLOW_INSECURE_BIND' : null;
+}
+
+/** What to say while no owner account exists for other devices to sign in as, else `null`. */
+export function lanAccessNeedsLogin(): string | null {
+  return canExpose() ? null : EXPOSURE_REQUIRES_LOGIN_MESSAGE;
 }
 
 /** The server's network access controller. `index.ts` attaches it once listening. */

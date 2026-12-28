@@ -99,7 +99,9 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 126 -> 121: installing, updating, linking and removing a package, and applying a Shape, each answering a person and an agent differently (DOR-4978).
 // 121 -> 119: making and removing a workspace, each holding only the call that carries a person's yes (DOR-4978).
 // 119 -> 117: a chat's settings and its open moved onto the mount (DOR-4978).
-const PENDING_CEILING = 117;
+// 117 -> 112: network access, message search, sending a report, the web chat level and the space
+// sign-in addresses (DOR-4978).
+const PENDING_CEILING = 112;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

@@ -20,6 +20,7 @@ import {
 import { getCloudLinkManager } from '../../services/core/auth/cloud-link.js';
 import { spacesEnabled } from '../../services/communities/spaces-config.js';
 import cloudRouter from '../cloud.js';
+import { officialSpaceRefusal } from '../../middleware/spaces-enabled.js';
 
 /** What a test may set about the account capabilities. */
 export interface CloudDoorOptions {
@@ -27,6 +28,8 @@ export interface CloudDoorOptions {
   prechecks?: CapabilityDoorPorts['prechecks'];
   /** Where moves' uploads run; the process-wide registry by default. */
   uploads?: CommunityMoveUploads;
+  /** Spaces are off, and this is the official space's server: the one the hint may name. */
+  officialOnlyOrigin?: () => string | null;
 }
 
 /**
@@ -36,7 +39,10 @@ export interface CloudDoorOptions {
  *   mounts without its gate leaves that gate's precheck out the same way.
  */
 export function cloudAccountDoors(options: CloudDoorOptions = {}): MountedGroup {
-  const { prechecks, uploads = communityMoveUploads } = options;
+  const { uploads = communityMoveUploads, officialOnlyOrigin: origin } = options;
+  const prechecks: CloudDoorOptions['prechecks'] = origin
+    ? { 'official-space': (method) => officialSpaceRefusal(method, () => ({ origin })) }
+    : options.prechecks;
   const domains = createCloudDomains({
     ...CLOUD_FOLDER_READS,
     linkSummary: () => getCloudLinkManager().getSummary(),
@@ -46,6 +52,7 @@ export function cloudAccountDoors(options: CloudDoorOptions = {}): MountedGroup 
     unlink: () => getCloudLinkManager().unlink(),
     spacesEnabled,
     uploads,
+    officialOnlyOrigin: origin ?? (() => null),
   });
   const domain = { name: 'cloud', capabilities: domains.flatMap((d) => d.capabilities) };
   return capabilityGroup(domain, {}, prechecks ? { prechecks } : undefined);
@@ -90,7 +97,7 @@ export const HELD_ACCOUNT_WRITES = new Map<string, readonly [string, string] | u
 
 /**
  * The account capabilities, then the hosted-space group at its mount with neither its
- * gate nor the `hosted-spaces` precheck: a test of the routes themselves.
+ * gate nor the two space prechecks: a test of the routes themselves.
  *
  * @param routes - The hosted-space group.
  * @param uploads - Where moves' uploads run, shared with the hand group.
@@ -100,7 +107,7 @@ export function ungatedSpaceGroups(
   uploads?: CommunityMoveUploads
 ): MountedGroup[] {
   return cloudGroups(routes, '/api/cloud/communities', {
-    prechecks: { 'hosted-spaces': () => undefined },
+    prechecks: { 'hosted-spaces': () => undefined, 'official-space': () => undefined },
     ...(uploads ? { uploads } : {}),
   });
 }

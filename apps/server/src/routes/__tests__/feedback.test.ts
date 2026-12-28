@@ -1,5 +1,5 @@
 /**
- * Tests for the feedback route (DOR-317, ADR 260713-143958 Phase 5; identity +
+ * Tests for sending a report (`feedback.create` on the mount, DOR-4978) and the room preview (DOR-317, ADR 260713-143958 Phase 5; identity +
  * diagnostics plumbing per feedback-pipeline spec Parts 1-2, ADR 260803-205037).
  *
  * The route is thin over {@link sendFeedback}, so this proves wiring + response
@@ -50,6 +50,9 @@ import { getRoomTranscriptExcerpt } from '../../services/rooms/messages/room-tra
 import { resolveCallerViewer } from '../room-caller.js';
 import { viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 import feedbackRouter, { feedbackBodyRule } from '../feedback.js';
+import { feedbackDomain } from '../../services/telemetry/reporters/feedback-history-capability.js';
+import { feedbackDoorDeps } from '../../startup/steps/capability-wiring/doors/feedback-wiring.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
 const fixtureTarget = swappableServer();
@@ -70,7 +73,10 @@ const READER = viewerOf({} as never, 'author-me');
  */
 function buildApp(sessionUser?: import('../../services/core/auth/session-gate.js').RequestUser) {
   return honoGroupListener(
-    { path: '/api/feedback', routes: feedbackRouter },
+    [
+      capabilityGroup(feedbackDomain, feedbackDoorDeps),
+      { path: '/api/feedback', routes: feedbackRouter },
+    ],
     {
       bodyRules: [feedbackBodyRule],
       before: async (c, next) => {
@@ -481,7 +487,7 @@ describe('feedback route', () => {
       );
       expect(res.status).toBe(200);
       expect(res.body).toEqual({ text: 'Sam: hi', throughSeq: 7 });
-      expect(mockGetRoomTranscript).toHaveBeenCalledWith('room-1', READER, undefined);
+      expect(mockGetRoomTranscript).toHaveBeenCalledWith('room-1', READER);
     });
 
     it('previews nothing for a room the reporter cannot see', async () => {

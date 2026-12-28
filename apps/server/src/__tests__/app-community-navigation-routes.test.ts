@@ -136,7 +136,7 @@ import { composeRegistry } from '../services/core/capabilities/index.js';
 import { CLOUD_FOLDER_READS } from '../services/core/cloud/cloud-read-capabilities.js';
 import { createCloudDomains } from '../services/core/cloud/doors/cloud-domains.js';
 import { communityMoveUploads } from '../services/core/cloud/community-move-upload.js';
-import { spacesEnabled } from '../services/communities/spaces-config.js';
+import { SPACE_SWITCHES } from '../services/communities/space-switches.js';
 
 const target = swappableServer();
 
@@ -148,7 +148,7 @@ function bootApp() {
   const cloud = createCloudDomains({
     ...CLOUD_FOLDER_READS,
     linkSummary: () => ({ linked: false, accountLabel: null, lastHeartbeatAt: null }),
-    spacesEnabled,
+    ...SPACE_SWITCHES,
     uploads: communityMoveUploads,
     startLink: unused,
     cancelLink: unused,
@@ -260,6 +260,13 @@ describe('the official space while the spaces experiment is off', () => {
       spaces.link = '';
     }
   }
+
+  it('names the official server for the sign-in hint only while spaces are off', async () => {
+    await offWithOfficial(async () => {
+      expect(SPACE_SWITCHES.officialOnlyOrigin()).toBe('https://official.example');
+    });
+    expect(SPACE_SWITCHES.officialOnlyOrigin()).toBeNull();
+  });
 
   it('lists only the official row', async () => {
     await offWithOfficial(async (app) => {

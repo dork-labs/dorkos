@@ -120,6 +120,8 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.fork': 'outside',
   // An app a tool server wrote: that server's own page.
   'sessions.read_app_resource': 'outside',
+  // Excerpts of what was said in rooms and chats, by anyone in them (DOR-4978).
+  'search.list': 'outside',
   // ── Files in a folder the caller names ─────────────────────────────────────
   // Any file's text inside it, a cloned repo's included; a doc's title too.
   'diff.baseline': 'outside',

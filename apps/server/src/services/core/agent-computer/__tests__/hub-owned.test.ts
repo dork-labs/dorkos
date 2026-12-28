@@ -166,6 +166,13 @@ describe('the hub-owned table', () => {
     }
   });
 
+  it('leaves no read of the DorkOS account open', () => {
+    const open = everyAction()
+      .filter(({ id, tier }) => id.startsWith('cloud.') && tier === 'observe')
+      .filter((action) => agentComputerActionRefusal(action) === null);
+    expect(open).toEqual([]);
+  });
+
   it('is never approvable, so an agent does not ask again', () => {
     expect(
       agentComputerActionRefusal({ id: 'tasks_delete', title: 'Delete', tier: 'destructive' })
@@ -273,6 +280,9 @@ describe('the gates that run actions', () => {
     ['cloud.unlink_account', {}, 'DorkOS account'],
     ['harness.create_sync', { projectPath: '/made-up' }, 'agent files'],
     ['harness.move_skill', { projectPath: '/made-up', name: 'made-up' }, 'agent files'],
+    ['lan-access.set', { enabled: false }, 'network access'],
+    ['session-relay.set_level', { level: 'chat' }, 'chat from the web'],
+    ['feedback.create', { kind: 'bug', message: 'made up' }, 'reports to the DorkOS team'],
     // An agent on an agent computer leaves what its home owns alone.
     ...HOME_OWNED,
     // A person's own presses on a chat, which the registry runs only for a proven person.

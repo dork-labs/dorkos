@@ -29,6 +29,8 @@ export const DOCS_PLACEHOLDER_DEPS = {
   continueOptionsDeps: {} as CapabilityDeps['continueOptionsDeps'],
   clientErrorDeps: {} as CapabilityDeps['clientErrorDeps'],
   feedbackHistoryDeps: {} as CapabilityDeps['feedbackHistoryDeps'],
+  feedbackSendDeps: {} as CapabilityDeps['feedbackSendDeps'],
+  searchDoorDeps: {} as CapabilityDeps['searchDoorDeps'],
   portCheckDeps: {} as CapabilityDeps['portCheckDeps'],
   terminalDoorDeps: {} as CapabilityDeps['terminalDoorDeps'],
   sessionLocationDeps: {} as CapabilityDeps['sessionLocationDeps'],

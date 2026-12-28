@@ -343,6 +343,11 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       ),
     ])
   ),
+  // The sign-in addresses are read with an official space too, spaces off or not (DOR-4978).
+  'GET /api/cloud/communities/sign-in-hosts skips ALL /api/cloud/communities/*': covers(
+    2,
+    'Its `official-space` precheck answers `spaces_disabled` first, as the gate did, and `noStore`.'
+  ),
   // The group's middleware also checks where a change came from, never a read
   // (`auth/factors/owner-factors-capability.ts`).
   'GET /api/owner-factors skips ALL /api/owner-factors/*': covers(
@@ -446,10 +451,15 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'POST /api/canvas/docs/:id/file-saves/:eventId/recover',
     ].map((door) => [`${door} skips ALL /api/canvas/docs/*`, covers(1, CANVAS_DOCS_CATCH_ALL)])
   ),
-  // A person's own feedback reports (DOR-4978): the feedback group's catch-all answers only a
+  // Sending a report, and a person's own (DOR-4978): the feedback group's catch-all answers only a
   // path no route serves, and its body rule is the chain's own, which runs before the mount.
-  'GET /api/feedback/mine skips ALL /api/feedback/*': covers(
-    1,
-    'The feedback catch-all answers only a path no route serves; its body rule runs in the chain, before the mount.'
+  ...Object.fromEntries(
+    ['GET /api/feedback/mine', 'POST /api/feedback'].map((door) => [
+      `${door} skips ALL /api/feedback/*`,
+      covers(
+        1,
+        'The feedback catch-all answers only a path no route serves; its body rule runs in the chain, before the mount.'
+      ),
+    ])
   ),
 });

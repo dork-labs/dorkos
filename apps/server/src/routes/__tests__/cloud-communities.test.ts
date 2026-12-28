@@ -286,24 +286,17 @@ const server = listeningServer((req, res) =>
   honoGroupListener(ungatedSpaceGroups(createCloudCommunitiesRoutes(uploads), uploads))(req, res)
 );
 
-/**
- * The same router behind the spaces gate, with spaces off (this file's config has no `spaces`
- * section) and `officialOrigin` as the official space's server (spec `official-community-space`
- * D5); `null` is no official space.
- */
+/** The same router behind the gate, with spaces off and `officialOrigin` as the official server. */
 const gated = vi.hoisted(() => ({ officialOrigin: null as string | null }));
 const gatedServer = listeningServer((req, res) => {
   const routes = new Hono<ApiEnv>();
-  routes.use(
-    '*',
-    gateCloudCommunities(() => ({
-      reachable: () => false,
-      isOfficialLink: () => false,
-      origin: () => gated.officialOrigin,
-    }))
-  );
+  routes.use('*', gateCloudCommunities());
   routes.route('/', createCloudCommunitiesRoutes(uploads));
-  return honoGroupListener(cloudGroups(routes, '/api/cloud/communities', { uploads }))(req, res);
+  const doors = cloudGroups(routes, '/api/cloud/communities', {
+    uploads,
+    officialOnlyOrigin: () => gated.officialOrigin,
+  });
+  return honoGroupListener(doors)(req, res);
 });
 
 /** The loopback origin the fake listens on. */
@@ -1178,6 +1171,7 @@ describe('GET /api/cloud/communities/sign-in-hosts with spaces off', () => {
     };
     const res = await request(gatedServer).get('/api/cloud/communities/sign-in-hosts').expect(200);
     expect(res.body).toEqual({ available: true, origins: ['https://community.example.invalid'] });
+    await request(gatedServer).head('/api/cloud/communities/sign-in-hosts').expect(404);
   });
 
   it('offers nothing when the account does not sign in on the official space’s server', async () => {

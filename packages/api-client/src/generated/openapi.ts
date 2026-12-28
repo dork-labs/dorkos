@@ -962,28 +962,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/cloud/communities/sign-in-hosts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the space servers where the account signs a person in
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Bare origins. While the spaces experiment is off, this is the only route of its group that answers, and only about the official space’s server. Every answer is sent `Cache-Control: no-store`.
-         */
-        get: operations["cloud.get_community_sign_in_hosts"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/events": {
         parameters: {
             query?: never;
@@ -2086,26 +2064,6 @@ export interface paths {
          *     Snapshot on a cold connect, gap-free replay from `Last-Event-ID`, then live. The same path also answers a WebSocket upgrade, which is what the DorkOS app uses (ADR 260805-041016) — identical contract, each message a JSON text frame, resuming from `?resume=`, with refusals as close code `4000 + status`. Event ids are `<roomId>-<epoch>-<generation>-<seq>`, the same shape the session stream uses; a cursor from another room, another server process, another seq space, or in the older generation-less format falls back to a cold connect. The `snapshot` frame carries `RoomSnapshot`; every later frame is a `RoomEvent` — a durable `entry`, an ephemeral `signal` that is never replayed, a `reaction`, a `canvas` change, or a `revision`. A `reaction` frame is durable state and still carries no `id:` line, because the cursor is the highest ENTRY a reader holds and a second number in one header is a cursor clients get wrong: instead each frame carries an entry's WHOLE current reaction set, so one missed frame self-heals on the next. A resume emits one of these for EVERY entry in the trailing window after the replay, empty sets included — that is what corrects a reaction somebody took back while this reader was disconnected, which nothing else on the wire could say. Every entry on every path — the snapshot, the replay, a live `entry` frame — arrives with its own `reactions` attached. A `canvas` frame carries one canvas document's whole current state (or its id and `closed: true`), also without an `id:` line; a resume re-sends every live document, and a client replaces its table from that set. A `revision` frame is sent only for a room mirrored from a Community: it carries an entry the reader may already hold, as the log holds it after the Community server deleted, removed or erased it, and never the text it replaced. It has no `id:` line either; a reader replaces the entry it holds with the same `id` and ignores one it does not hold. A resume of a mirrored room re-sends the trailing window (the last 100 entries) as `revision` frames; an entry older than that is corrected only when it is read again. Authorized document channels also emit `canvas_channel_snapshot` and `canvas_event` frames while the room is idle. These carry no frame id or entry seq; `docSeq` belongs only to that physical document, and document replay is independent of the room resume cursor.
          */
         get: operations["rooms.getEvents"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Find messages by what was said in them
-         * @description One ranked read over the derived message index — rooms, Claude Code transcripts, Codex rollouts and OpenCode conversations alike, in a single relevance order, because "where did we talk about X" does not know which one X was said in. A hit is a COORDINATE plus a marked excerpt (source, container, ordinal, role, timestamp), never the message itself: the index holds a copy of the text and none of the access rules, so resolving a hit back to a message stays the owning store's job. Matching is by word STEM, not substring: `dogs` finds "dog", "dogs" and "DOGGED", and `ogs` finds nothing. The index is as fresh as the last five-minute sweep. **Who sees what**: the operator gets every room and every session; anybody else gets only the rooms they are on the roster of, each above the point they joined it, and NO sessions at all — a caller presenting an agent identity, resolved or not, never reaches a transcript. A search scoped to something the caller may not see returns exactly what a search for words nobody ever said returns, so neither a room id nor a query string is a capability. **The calling contract**: at least one WORD of 2 characters, and wait 200 ms after the last keystroke. Ranking cost grows with how many rows MATCH rather than with `limit`, so a one-letter search is the most expensive one there is and the least useful. `limit` is clamped to 50 rather than refused. Degradation follows ADR-0310: a source that could not be fully indexed contributes zero hits and one `warnings[]` entry naming it — never a failed request. `warnings` is always present, `[]` included, and names no container, since a container id is a room or a session id.
-         */
-        get: operations["search.list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8322,6 +8280,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cloud/communities/sign-in-hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the space servers where the account signs a person in
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Bare origins. `{ "available": false }` when this computer is not linked, the service does not offer this sign-in, or (spaces off) the official space’s server is not among them. While spaces are off it answers only about the official space’s server.
+         */
+        get: operations["cloud.get_community_sign_in_hosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cloud/link-flows/current": {
         parameters: {
             query?: never;
@@ -9310,6 +9290,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find messages by what was said in them
+         * @description One ranked read over the derived message index: rooms, Claude Code transcripts, Codex rollouts and OpenCode chats alike, in a single relevance order. A hit is a coordinate plus a marked excerpt (source, container, ordinal, role, timestamp), never the message itself. Matching is by word stem, not substring: `dogs` finds "dog", "dogs" and "DOGGED", and `ogs` finds nothing. The index is as fresh as the last five-minute sweep. **Who sees what**: the operator gets every room and every chat. An agent gets only the rooms it is in, each above the point it joined, and only agent work chats, never a person’s own chat. A search scoped to something the caller may not see returns exactly what a search for words nobody ever said returns. **The calling contract**: at least one word of 2 characters, and wait 200 ms after the last keystroke. `limit` is clamped to 50 rather than refused. A source that could not be fully indexed adds one `warnings[]` entry naming it, never a failed request.
+         */
+        get: operations["search.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/capabilities/{id}/invoke": {
         parameters: {
             query?: never;
@@ -9864,26 +9864,6 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
-        trace?: never;
-    };
-    "/api/session-relay/level": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Choose what the web may do here
-         * @description Chat or Full control. Raising to Full control asks for confirmation; lowering does not. Stored in the relay pin; every relayed turn is held to Chat today.
-         */
-        patch: operations["sessionRelay.updateLevel"];
         trace?: never;
     };
     "/api/session-relay/resume": {
@@ -11119,26 +11099,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/feedback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Send a report to the DorkOS team
-         * @description Sends what the person wrote: general feedback, a bug or an idea. Only a person sends one; pressing Send is their consent. Who sent it comes from who is signed in, never from the body, and not at all when `anonymous` is set. DorkOS itself adds the chat or room excerpt and the server log a bug asked for. The body may be up to 2 MB, for an attached screenshot. A report that could not be delivered is still a `200`, with `ok: false`.
-         */
-        post: operations["feedback.create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/feedback/room-transcript": {
         parameters: {
             query?: never;
@@ -12161,6 +12121,26 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/session-relay/level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Choose what the web may do here
+         * @description What someone chatting from the web may do on this computer: `chat`, or `full` control. Full control needs an owner account and waits for the owner to confirm it’s them (`428`); it applies only to the link it was asked about. The owner’s only.
+         */
+        patch: operations["session-relay.set_level"];
         trace?: never;
     };
     "/api/session-relay/pause": {
@@ -13693,10 +13673,10 @@ export interface paths {
         get: operations["lan-access.status"];
         put?: never;
         /**
-         * Confirm a lasting access or account change
-         * @description The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
+         * Turn network access on or off
+         * @description Whether devices on the same network may open DorkOS. Turning it on is the owner’s, at this computer: it needs a login, and waits for them to confirm it’s them (`428`). Turning it off only narrows who can reach this computer, so the owner confirms nothing; an API key needs Full autonomy to turn it off.
          */
-        post: operations["lanAccess.create"];
+        post: operations["lan-access.set"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14161,6 +14141,26 @@ export interface paths {
         get: operations["feedback.list_mine"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a report to the DorkOS team
+         * @description Sends what the person wrote: general feedback, a bug or an idea. Only a person sends one; pressing Send is their consent. Who sent it comes from who is signed in, never from the body, and not at all when `anonymous` is set. DorkOS itself adds the chat or room excerpt and the server log a bug asked for. The body may be up to 2 MB, for an attached screenshot. A report that could not be delivered is still a `200`, with `ok: false`.
+         */
+        post: operations["feedback.create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19078,27 +19078,6 @@ export interface components {
             type: "revision";
             entry: components["schemas"]["RoomEntry"] & unknown;
         };
-        SearchResponse: {
-            results: components["schemas"]["SearchHit"][];
-            warnings: components["schemas"]["SearchSourceWarning"][];
-        };
-        SearchHit: {
-            source: string;
-            container: string;
-            sessionId?: string;
-            containerPath: string | null;
-            ordinal: number;
-            messageId?: string;
-            role: components["schemas"]["SearchHitRole"];
-            createdAt: string | null;
-            excerpt: string;
-        };
-        /** @enum {string} */
-        SearchHitRole: "user" | "assistant";
-        SearchSourceWarning: {
-            source: string;
-            message: string;
-        };
         CapabilityApprovalRequired: {
             /** @enum {string} */
             status: "approval_required";
@@ -22366,6 +22345,27 @@ export interface components {
             openPanels?: ("settings" | "tasks" | "relay" | "picker")[];
             /** @description Dashboard sections to order first. No client observes this today. */
             focusDashboardSections?: string[];
+        };
+        SearchResponse: {
+            results: components["schemas"]["SearchHit"][];
+            warnings: components["schemas"]["SearchSourceWarning"][];
+        };
+        SearchHit: {
+            source: string;
+            container: string;
+            sessionId?: string;
+            containerPath: string | null;
+            ordinal: number;
+            messageId?: string;
+            role: components["schemas"]["SearchHitRole"];
+            createdAt: string | null;
+            excerpt: string;
+        };
+        /** @enum {string} */
+        SearchHitRole: "user" | "assistant";
+        SearchSourceWarning: {
+            source: string;
+            message: string;
         };
         ProjectResolveResponse: {
             project: components["schemas"]["ProjectRef"] | null;
@@ -28434,51 +28434,6 @@ export interface operations {
             };
             /** @description `internal_error`: the change could not be saved */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "cloud.get_community_sign_in_hosts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The origins, or `available: false` when this computer is not linked, the service does not offer this sign-in, or (spaces off) the official space’s server is not among them */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        available: false;
-                    } | {
-                        /** @enum {boolean} */
-                        available: true;
-                        origins: string[];
-                    };
-                };
-            };
-            /** @description `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on */
-            502: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -39103,48 +39058,6 @@ export interface operations {
             };
             /** @description No such room, or the caller may not see it (an agent sees only its own rooms) */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "search.list": {
-        parameters: {
-            query: {
-                q: string;
-                limit?: number;
-                source?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Hits, best first, across every source this caller may read */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SearchResponse"];
-                };
-            };
-            /** @description The request could not be read (`invalid_request`), or it named a source that does not exist (`invalid_request`). The `error` sentence says which field was wrong: `q` holds no WORD of at least the minimum length — counted over the words a search is split into, so `a,` and a string of spaces are refused exactly as `a` is — or `limit` was not a whole number above zero. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The caller presented an agent token this machine could not verify (`agent_identity_unverified`) */
-            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -86543,6 +86456,123 @@ export interface operations {
             };
         };
     };
+    "cloud.get_community_sign_in_hosts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List the space servers where the account signs a person in result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        available: false;
+                    } | {
+                        /** @enum {boolean} */
+                        available: true;
+                        origins: string[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the DorkOS account could not be reached, or answered with an error. Nothing from its answer is passed on. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "cloud.cancel_link_flow": {
         parameters: {
             query?: never;
@@ -93348,6 +93378,123 @@ export interface operations {
             };
         };
     };
+    "search.list": {
+        parameters: {
+            query?: {
+                /** @description Required. What to look for: at least one word of 2 characters. */
+                q?: string | unknown | null;
+                /** @description How many hits to return, at most 50. */
+                limit?: number | unknown | null;
+                /** @description Narrow to one source. Without it, every source the caller may read is searched. */
+                source?: string | unknown | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Find messages by what was said in them result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the query could not be read, or it named a source that does not exist. The sentence says which field was wrong. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "capabilities.invoke": {
         parameters: {
             query?: never;
@@ -95986,101 +96133,6 @@ export interface operations {
             };
             /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessionRelay.updateLevel": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    level: "chat" | "full";
-                };
-            };
-        };
-        responses: {
-            /** @description Where the link stands now */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        linked: boolean;
-                        hubOrigin: string | null;
-                        computerName: string | null;
-                        /** @enum {string} */
-                        level: "chat" | "full";
-                        paused: boolean;
-                        connected: boolean;
-                        /** @enum {string} */
-                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
-                        pinnedAt: string | null;
-                        suggestedName: string;
-                    };
-                };
-            };
-            /** @description Not a level */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `operator_only`, or `forbidden` when the owner's password was missing or wrong (`detail` says which) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description On a hub, or while the `sessionRelay.enabled` experiment is off */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `conflict`: this computer is not linked */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-            /** @description `rate_limited`: too many wrong passwords lately, from anywhere */
-            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -103019,112 +103071,6 @@ export interface operations {
             500: components["responses"]["InternalErrorProblem"];
         };
     };
-    "feedback.create": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    kind: "feedback" | "bug" | "idea";
-                    message: string;
-                    contact?: string;
-                    route?: string;
-                    sessionId?: string;
-                    roomId?: string;
-                    roomThroughSeq?: number;
-                    diagnostics?: {
-                        clientReport: {
-                            version: string;
-                            platform: string;
-                            runtimes: string[];
-                            flags: {
-                                [key: string]: boolean | string;
-                            };
-                            viewport?: {
-                                width: number;
-                                height: number;
-                                devicePixelRatio: number;
-                            };
-                            browser?: string;
-                            /** @enum {string} */
-                            shell?: "desktop-app" | "browser";
-                            /** @enum {string} */
-                            theme?: "light" | "dark";
-                            locale?: string;
-                            timezone?: string;
-                        };
-                        breadcrumbs?: {
-                            /** Format: date-time */
-                            at: string;
-                            /** @enum {string} */
-                            kind: "console_error" | "console_warn" | "query_error" | "sse_disconnect";
-                            message: string;
-                        }[];
-                        serverLogExcerpt?: string;
-                        shellLogExcerpt?: string;
-                    };
-                    transcriptExcerpt?: string;
-                    screenshot?: {
-                        dataUrl: string;
-                    };
-                    element?: {
-                        selector: string;
-                        slot?: string;
-                        testId?: string;
-                        label?: string;
-                    };
-                    includeServerLogs?: boolean;
-                    includeTranscript?: boolean;
-                    anonymous?: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description Whether the report reached the DorkOS team */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        ok: boolean;
-                    };
-                };
-            };
-            /** @description `invalid_request`: the report fails its checks */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only`: an agent token came with the request */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: the body is over 2 MB */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "feedback.getRoomTranscript": {
         parameters: {
             query: {
@@ -109512,6 +109458,146 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "session-relay.set_level": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    level: "chat" | "full";
+                };
+            };
+        };
+        responses: {
+            /** @description Choose what the web may do here result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        linked: boolean;
+                        hubOrigin: string | null;
+                        computerName: string | null;
+                        /** @enum {string} */
+                        level: "chat" | "full";
+                        paused: boolean;
+                        connected: boolean;
+                        /** @enum {string} */
+                        homeProblem?: "unreachable" | "unrecognised" | "unproved" | "outdated" | "duplicate";
+                        pinnedAt: string | null;
+                        suggestedName: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: no owner account yet, this computer isn’t linked, or the link changed since Full control was asked for. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
             /** @description `internal_error`: something went wrong running it */
@@ -121159,7 +121245,7 @@ export interface operations {
             };
         };
     };
-    "lanAccess.create": {
+    "lan-access.set": {
         parameters: {
             query?: never;
             header?: never;
@@ -121174,17 +121260,71 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The action completed */
+            /** @description Turn network access on or off result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LanAccessStatus"];
                 };
             };
-            /** @description This caller cannot change access here */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Turning it on: `person_only` (an agent, a key, or no sign-in with login on) or `operator_only` (not the owner at this computer). Turning it on or off: `forbidden` (a key below Full autonomy, or an agent whose access is turned off). */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `lan_access_unsupported`, `set_by_environment` (an environment setting decides where DorkOS listens), or `auth_required_for_exposure` (no owner account yet). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -121201,6 +121341,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -124461,6 +124628,202 @@ export interface operations {
                 };
             };
             /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "feedback.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @description Required. What sort of report it is. */
+                    kind?: ("feedback" | "bug" | "idea") | unknown | null;
+                    /** @description Required. What the person wrote. */
+                    message?: string | unknown | null;
+                    /** @description How to reach them, if they said. */
+                    contact?: string | unknown | null;
+                    /** @description Where in the app they were. */
+                    route?: string | unknown | null;
+                    /** @description The chat an excerpt would come from. */
+                    sessionId?: string | unknown | null;
+                    /** @description The room an excerpt would come from. */
+                    roomId?: string | unknown | null;
+                    /** @description The newest room message the preview showed. Nothing later is sent. */
+                    roomThroughSeq?: number | unknown | null;
+                    /** @description The app’s own details for a bug. */
+                    diagnostics?: {
+                        clientReport: {
+                            version: string;
+                            platform: string;
+                            runtimes: string[];
+                            flags: {
+                                [key: string]: boolean | string;
+                            };
+                            viewport?: {
+                                width: number;
+                                height: number;
+                                devicePixelRatio: number;
+                            };
+                            browser?: string;
+                            /** @enum {string} */
+                            shell?: "desktop-app" | "browser";
+                            /** @enum {string} */
+                            theme?: "light" | "dark";
+                            locale?: string;
+                            timezone?: string;
+                        };
+                        breadcrumbs?: {
+                            /** Format: date-time */
+                            at: string;
+                            /** @enum {string} */
+                            kind: "console_error" | "console_warn" | "query_error" | "sse_disconnect";
+                            message: string;
+                        }[];
+                        serverLogExcerpt?: string;
+                        shellLogExcerpt?: string;
+                    } | unknown | null;
+                    /** @description Ignored: DorkOS gathers the excerpt itself. */
+                    transcriptExcerpt?: string | unknown | null;
+                    /** @description An attached picture. */
+                    screenshot?: {
+                        dataUrl: string;
+                    } | unknown | null;
+                    /** @description The one element the person pointed at. */
+                    element?: {
+                        selector: string;
+                        slot?: string;
+                        testId?: string;
+                        label?: string;
+                    } | unknown | null;
+                    /** @description Add a cleaned excerpt of the server log, for a bug. */
+                    includeServerLogs?: boolean | unknown | null;
+                    /** @description Add a cleaned excerpt of the chat or room. */
+                    includeTranscript?: boolean | unknown | null;
+                    /** @description Leave out who sent it. */
+                    anonymous?: boolean | unknown | null;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Send a report to the DorkOS team result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the report fails its checks. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: an agent token or an API key came with the request.
+             *
+             *     Says:
+             *
+             *     - `person_only` (`PERSON_SENDS_FEEDBACK`): “Only a person can send feedback. Ask them to send it.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: DorkOS hit an error.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”
+             */
             500: {
                 headers: {
                     [name: string]: unknown;

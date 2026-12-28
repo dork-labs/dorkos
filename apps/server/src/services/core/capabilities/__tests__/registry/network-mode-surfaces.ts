@@ -121,6 +121,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
   ],
   ['errors.report', 'handler-rules', 'post', '/api/errors', undefined],
   ['extensions.follow_folder', 'handler-rules', 'post', '/api/extensions/cwd-changed', undefined],
+  ['feedback.create', 'handler-rules', 'post', '/api/feedback', undefined],
   [
     'heartbeat.choose_triage_credits',
     'person-held',

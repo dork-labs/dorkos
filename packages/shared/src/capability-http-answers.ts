@@ -38,8 +38,9 @@ export type HttpRateLimitSentence = (typeof HTTP_RATE_LIMIT_SENTENCES)[number];
  *
  * - `session-canvas`: a chat's own canvas.
  * - `session-continue`: a chat continued on another account.
+ * - `search`: a search over every room and chat the caller may read.
  */
-export const HTTP_ROOM_CALLER_DOORS = ['session-canvas', 'session-continue'] as const;
+export const HTTP_ROOM_CALLER_DOORS = ['session-canvas', 'session-continue', 'search'] as const;
 
 /** One of {@link HTTP_ROOM_CALLER_DOORS}. */
 export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
@@ -65,6 +66,7 @@ export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
  * - `signInAsked`: whether the session gate asked this request for a credential. It says nothing
  *   about who answered, and an open gate asks nobody.
  * - `signInLifetime`: end something this call opened when the sign-in that opened it ends.
+ * - `feedbackReader`: who the reporter is in the rooms, or nobody, for a report's room excerpt.
  * - `credentialLifetime`: the same, for a sign-in or an API key, whichever opened it.
  * - `connectionEncrypted`: whether the request came over an encrypted connection, so nobody on the
  *   same network can copy what it carries. It says nothing about who sent it.
@@ -90,6 +92,7 @@ export const HTTP_CALLER_FACTS = [
   'answeringFrom',
   'signInAsked',
   'signInLifetime',
+  'feedbackReader',
   'credentialLifetime',
   'connectionEncrypted',
   'turnLaunch',

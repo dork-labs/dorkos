@@ -236,6 +236,7 @@ config: update
   nobody watching, below Full ccccc ccccc ccccc ccccc ccccc
   nobody watching, Full       ccccc ccccc ccccc ccccc ccccc
   no agent named              ccccc ccccc ccccc ccccc ccccc
+lan-access: set
 relay: add_connection, claim_chat, save_connection, test_connection, turn_on_connection
 
 == Answers
@@ -276,7 +277,7 @@ relay: confirm_connection_settings, remove_connection, remove_dead_letters, unco
 remote-access: select_mode, start_setup, withdraw
 runs: account_waits
 runtimes: account_eligibility, account_usage, add_never_use_folder, add_never_use_organization, check_account_usage, claude_signins, confirm_signin, dismiss_found_folder, doe_model_setup, found_accounts, keep_credits_out_of_project, key_status, opencode_key_setup, remove_never_use_folder, remove_never_use_organization, set_account_agents_may_pick, set_account_no_auto_move, set_account_only_projects, set_doe_inference, set_project_accounts, start_login
-session-relay: devices, end_presence, passkeys, pause, presence, unlink
+session-relay: devices, end_presence, passkeys, pause, presence, set_level, unlink
 sessions: continue_on_runtime, get_continue_options, interrupt, links, queue, runtime_move_targets, stop_task, switch_now
 space-computers: rename
 system: continue_without_shell_check, let_load_gate_job_through, load_gate_waiting, mark_load_gate_job_urgent, move_load_gate_job_to_front
@@ -316,7 +317,7 @@ audit: account_timeline, get, query, running_chats, transcript_read, verify
 canvas: get_doc_event, list_doc_file_saves, list_doc_routes, list_doc_work, read_doc_channel, read_session_document, read_session_state
 capabilities: get, list
 chat: read, send, stop
-cloud: check_community_name, check_move_room, get_account_link, get_credits, get_move, link_summary, list_hosted_communities, list_org_members, list_org_seats, list_orgs, nudge, offers, plan, usage
+cloud: check_community_name, check_move_room, get_account_link, get_community_sign_in_hosts, get_credits, get_move, link_summary, list_hosted_communities, list_org_members, list_org_seats, list_orgs, nudge, offers, plan, usage
 commands: list
 config: get, set_default_agent
 connector: list_toolkits, recommend
@@ -327,7 +328,7 @@ directory: browse, default
 documents: find_doc, list_docs
 errors: report
 extensions: follow_folder, get_data, get_prefs, get_project_settings, init_server, list, list_approval_sets, list_decisions, list_inbox_decisions, list_pending_approvals, list_secrets, list_settings, list_stale_approvals, list_step_up_risks, list_trusted_sources, rescan
-feedback: list_mine
+feedback: create, list_mine
 files: copy, list, list_tree, read_text
 git: status
 harness: home_skill, status
@@ -356,6 +357,7 @@ rooms: apply_canvas_command, change_settings, create_file_from_attachment, delet
 runs: chat_runs, get, turn_usage
 runtime-control: cancel, capabilities, prepare, release, status
 runtimes: openrouter_sign_in_status, read_account_usage_breakdown
+search: list
 session-relay: status
 session: compact
 sessions: create_agent_chat, create_location_chat, fork, get, get_chat_activity, get_limit_history, get_runtime_type, get_settings, hand_in_browser_result, hand_in_page_captures, list, list_daily_counts, list_pending_interactions, list_recent, mark_opened, read_app_resource, reload_plugins, report_stream_health, save_location, update

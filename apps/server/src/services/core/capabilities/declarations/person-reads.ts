@@ -55,6 +55,8 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A person's views of what agents are told (DOR-4978): DorkOS's own blocks, as `instructions.read`.
   'instructions.view_template': 'local',
   'instructions.view_agent': 'local',
+  // Sending a report (DOR-4978): it answers only whether the report arrived.
+  'feedback.create': 'local',
   // The person's own marketplace writes (DOR-4978), which no agent reaches: what the person
   // sent back, file names, and which copy is installed now.
   'marketplace.remove_source': 'local',
