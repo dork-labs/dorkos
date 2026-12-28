@@ -16744,6 +16744,8 @@ export interface components {
             requestedAt: string;
             expiresAt: string;
             detail?: string;
+            /** @enum {boolean} */
+            detailWithheld?: true;
             detailNote?: string;
             marketplaceSummary?: components["schemas"]["MarketplaceApprovalSummary"];
             subject?: components["schemas"]["ApprovalSubject"];
