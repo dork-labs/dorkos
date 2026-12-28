@@ -2,6 +2,7 @@
 covers:
   - "feat(api): a held room message's full text is for people"
   - 'feat(api): a mounted action may need a key at Full autonomy'
+  - "feat(api): a held room message's words are on the person's card alone"
   - 'feat(api): the card for a held room message shows every word'
   - 'feat(api): the card for a held room message names the room and shows its words'
   - 'feat(api): rooms, their members and their messages move onto the capability mount'
