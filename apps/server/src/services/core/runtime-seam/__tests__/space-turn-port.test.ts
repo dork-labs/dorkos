@@ -102,6 +102,7 @@ describe('with nothing filled in', () => {
     expect(space.ceilingForAutomaticMove('chat-a')).toBe('runtime-default');
     const asked = { asks: 'never', reach: 'edit' } as const;
     expect(space.ceilingForAutomaticMove('chat-a', asked)).toEqual([asked, 'runtime-default']);
+    expect(space.movedChatStartsHeld('chat-a')).toBe(true);
     expect(() => space.carryAccountMoveMarks('chat-a', 'chat-b')).toThrow();
     expect(await space.compactionBlocked('/agents/ann')).toBe(true);
     await expect(space.executionDefaults('/agents/ann')).rejects.toThrow();

@@ -1,13 +1,9 @@
 /**
  * What a person can do when a session's account runs out, and how the account
- * advisor changes it (spec `claude-account-fleet` D9, §X "One writer for a
- * flow run").
+ * advisor changes it (spec `claude-account-fleet` D9, §X).
  *
- * Real `session_limits` and `session_metadata` tables and the real runtime
- * registry; a fake runtime, a fake usage store, and the launch service
- * replaced by a spy (its own tests cover starting a session). What is pinned
- * here is the decision: which plan, which state, which session starts, and who
- * gets asked.
+ * Real tables and runtime registry; a fake runtime and usage store, and a spy for the launch
+ * service. Pinned here: which plan, which state, which session starts, and who gets asked.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -62,7 +58,7 @@ import {
   TEAMMATE_LIMIT,
   ranUnder,
 } from '../../../core/turn-power/__tests__/teammate-turn.fixture.js';
-import { setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
+import { noteTurnHold, setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
 import {
   cancelAutoContinue,
   ContinueError,
@@ -115,38 +111,29 @@ interface AccountFixture {
 
 let accounts: AccountFixture[] = [];
 
+const UNKNOWN = { subscriptionType: null, plan: null, credits: null, spend: null, updatedAt: null };
+const PLAIN = { storedColor: null, routable: true, implicit: false };
+const look = (f: AccountFixture) => ({ label: f.id.toUpperCase(), color: '#123456' });
+const WEEK = { key: 'seven_day', label: 'Weekly', resetsAt: null, status: null };
+const SEEN = {
+  expired: false,
+  observedAt: '2026-09-27T00:00:00.000Z',
+  source: 'sdk_event',
+} as const;
+
 function usageOf(f: AccountFixture): AccountUsage {
   const windows: AccountUsage['windows'] =
-    f.windows ??
-    (f.weekly === undefined
-      ? []
-      : [
-          {
-            key: 'seven_day',
-            label: 'Weekly',
-            usedPct: f.weekly,
-            resetsAt: null,
-            status: null,
-            expired: false,
-            observedAt: '2026-09-27T00:00:00.000Z',
-            source: 'sdk_event',
-          },
-        ]);
+    f.windows ?? (f.weekly === undefined ? [] : [{ ...WEEK, ...SEEN, usedPct: f.weekly }]);
   const state = f.state ?? (windows.length > 0 ? 'ok' : 'unknown');
   return {
     runtime: f.runtime ?? 'claude-code',
     accountId: f.id,
     path: `/accounts/${f.id}`,
-    label: f.id.toUpperCase(),
-    color: '#123456',
-    subscriptionType: null,
-    plan: null,
-    credits: null,
-    spend: null,
+    ...look(f),
+    ...UNKNOWN,
     windows,
     state,
     limit: state === 'limited' ? { window: 'seven_day', resetsAt: f.resetsAt ?? null } : null,
-    updatedAt: null,
   };
 }
 
@@ -156,11 +143,8 @@ function runtimeAccount(f: AccountFixture): RuntimeAccount {
     id: f.id,
     path: `/accounts/${f.id}`,
     canonicalPath: `/accounts/${f.id}`,
-    label: f.id.toUpperCase(),
-    color: '#123456',
-    storedColor: null,
-    routable: true,
-    implicit: false,
+    ...look(f),
+    ...PLAIN,
     isDefault: f.isDefault ?? false,
     ledgerId: f.id,
   };
@@ -216,11 +200,9 @@ async function limitedSession(
   } = {}
 ): Promise<void> {
   const origin = opts.origin === undefined ? 'interactive' : opts.origin;
-  if (origin !== null) {
-    await runtimeRegistry.persistSessionRuntime(id, opts.runtime ?? 'claude-code', {
-      kind: origin,
-    } as never);
-  }
+  const bound = { kind: origin } as never;
+  if (origin !== null)
+    await runtimeRegistry.persistSessionRuntime(id, opts.runtime ?? 'claude-code', bound);
   const window = opts.window ?? 'seven_day';
   store.upsert({
     sessionId: id,
@@ -871,15 +853,6 @@ describe('core’s automatic handoff', () => {
     expect(dispatchSessionMessage).toHaveBeenCalledTimes(1);
   });
 
-  it('holds an automatic move to the runtime default when the turn that ran out was (DOR-3037)', async () => {
-    adviseAuto();
-    await ranUnder('src-1', 'runtime-default');
-    await limitedSession('src-1');
-    await vi.advanceTimersByTimeAsync(60_000);
-    await vi.waitFor(() => expect(dispatchSessionMessage).toHaveBeenCalledTimes(1));
-    expect(firstCeiling()).toBe('runtime-default');
-  });
-
   it('keeps an automatic move inside a teammate’s limit when their room turn started the chain', async () => {
     // Purpose (Security): fails if the advisor's move runs a teammate's chain at the owner's level.
     adviseAuto();
@@ -893,7 +866,7 @@ describe('core’s automatic handoff', () => {
     expect(call).not.toHaveProperty('continuationHold');
   });
 
-  it('carries a stranger-reached chat’s marks to the chat that replaces it, held plainly (DOR-3204)', async () => {
+  it('carries a stranger-reached chat’s marks to the chat that replaces it, held plainly (DOR-3037, DOR-3204)', async () => {
     adviseAuto();
     await ranUnder('src-1', 'runtime-default');
     await limitedSession('src-1');
@@ -906,12 +879,41 @@ describe('core’s automatic handoff', () => {
     expect(lastTurnLevelOf(call.sessionId!)?.outsider).toBe(true);
   });
 
+  /** A person's move of a chat that was free when they asked. */
+  const moveHeldMidway = () => {
+    noteTurnHold('src-1', false);
+    runtime.getMessageHistory.mockImplementationOnce(async () => {
+      noteTurnHold('src-1', true);
+      return [];
+    });
+    return continueSession('src-1', { account: 'spare' }, deps);
+  };
+
+  it.each([
+    ['the advisor’s', () => vi.advanceTimersByTimeAsync(60_000), 'runtime-default'],
+    ['a person’s', () => continueSession('src-1', { account: 'spare' }, deps), undefined],
+    ['a person’s (held while its history is read)', moveHeldMidway, undefined],
+  ])('%s move of a held chat after a restart keeps the hold', async (_who, move, ceiling) => {
+    adviseAuto();
+    await limitedSession('src-1');
+    noteTurnHold('src-1', true);
+    setContinuationHoldDb(db); // A new process: the hold is only on the old chat's row.
+    await move();
+    await vi.waitFor(() => expect(dispatchSessionMessage).toHaveBeenCalledTimes(1));
+    const { sessionId, permissionCeiling } = vi.mocked(dispatchSessionMessage).mock.calls[0]![0];
+    expect(permissionCeiling).toBe(ceiling);
+    await ranUnder(sessionId, permissionCeiling);
+    expect(lastTurnLevelOf(sessionId)?.outsider).toBe(true);
+    expect(metadata(sessionId)?.lastTurnHeld).toBe(true);
+  });
+
   it('keeps a person’s own continue attended and outside the cap', async () => {
     await limitedSession('src-1');
     await continueSession('src-1', { account: 'spare' }, deps);
     const call = vi.mocked(dispatchSessionMessage).mock.calls[0]![0];
     expect(call.unattended).toBeUndefined();
     expect(call.countsTowardLaunchCap).toBeUndefined();
+    expect(metadata(call.sessionId!)?.lastTurnHeld).not.toBe(true);
   });
 
   it('drops to ask and tells the person again when the target is no longer eligible', async () => {
