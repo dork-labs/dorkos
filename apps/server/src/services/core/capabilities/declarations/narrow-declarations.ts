@@ -13,6 +13,7 @@ import {
   PACKAGE_SOURCE_WRITES,
   PLACE_SENTENCES,
   runsPersonBar,
+  type HttpRequestFact,
 } from '@dorkos/shared/capabilities';
 import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-definition.js';
@@ -24,6 +25,12 @@ import { assertRequires } from './requires.js';
 import { assertExperiment } from './experiment-gate.js';
 import { assertRoomCaller } from './room-caller.js';
 import { UNRECORDED_CAPABILITY_IDS } from '../context/unrecorded-call.js';
+
+/** The one request fact each of these capabilities may read with no caller bar in front of it. */
+const BARLESS_FACT: Readonly<Record<string, HttpRequestFact | undefined>> = {
+  'config.update': 'configWrite',
+  'config.get': 'configCaller',
+};
 
 /**
  * The only capabilities that may declare `cancelWindow`, the 60-second hold
@@ -411,9 +418,10 @@ function assertCallerBar(
     fail('names a connector-program door but not the connector-program bar');
   }
   // A request fact is read only behind a bar, which refuses below the mount (DOR-4978 gap E).
-  // `configWrite` is the settings write's own per-setting bar, so it stands alone there only.
-  const barless = capability.id === 'config.update' ? ['configWrite'] : [];
-  if (http?.requestFacts?.some((fact) => !barless.includes(fact)) && bar === undefined) {
+  // `configWrite` is the settings write's own per-setting bar, and `configCaller` only tells the
+  // settings read's caller about its own connection, so each stands alone there only.
+  const barless = BARLESS_FACT[capability.id];
+  if (http?.requestFacts?.some((fact) => fact !== barless) && bar === undefined) {
     fail('reads a request fact, so it declares a caller bar');
   }
   if (bar === undefined) return;

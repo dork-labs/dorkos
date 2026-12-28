@@ -39,7 +39,6 @@
     "GET /api/community-connections/:ref/wake-agents-from",
     "GET /api/community-connections/navigation",
     "GET /api/community-connections/navigation/:ref/destination",
-    "GET /api/config",
     "GET /api/extensions/:id/forward-agents",
     "GET /api/extensions/:id/forward/:forwardId/replies",
     "GET /api/extensions/:id/forward/stamps",

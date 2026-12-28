@@ -605,6 +605,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'config.set_default_agent': 'local',
   // The settings write answers with DorkOS's own settings, secrets withheld (DOR-4978).
   'config.update': 'local',
+  // The settings the app shows (DOR-4978): DorkOS's own, secrets withheld.
+  'config.get': 'local',
   'config.list_backups': 'local',
   'config.remove_backup': 'local',
   ping: 'local',

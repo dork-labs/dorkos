@@ -9,6 +9,7 @@
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
 import { localSpaceId } from '../../../../lib/identity/space-id.js';
+import type { SettingsCaller } from '../../config/settings-read/settings-caller.js';
 import type { HttpCallerFacts } from './caller-facts.js';
 import type { ConfigWriteAuthority } from '../../operator/config-write.js';
 
@@ -245,4 +246,10 @@ export interface CapabilityRequestFacts {
    * for a capability that declares none, and on MCP and in-process calls.
    */
   readonly callerFacts?: HttpCallerFacts;
+  /**
+   * What the settings read tells this caller about its own connection (`settingsCallerOf`,
+   * `routes/config-caller.ts`), only for a capability that declares the `configCaller` request
+   * fact. Nothing is worked out until a handler asks. A description, never authority.
+   */
+  readonly configCaller?: () => Promise<SettingsCaller>;
 }

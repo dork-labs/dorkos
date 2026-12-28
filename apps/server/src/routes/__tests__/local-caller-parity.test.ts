@@ -92,6 +92,7 @@ import { runtimeReadsDomain } from '../../services/core/runtime-doors/runtime-re
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import configRouter from '../config.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { configGroups } from './config-doors.js';
 
 /** The TCP peer the app reports for the current request. */
 let currentPeer = '127.0.0.1';
@@ -102,7 +103,7 @@ let currentPeer = '127.0.0.1';
 // `trust proxy`, so a forwarded host still cannot stand in for the raw `Host`.
 wireRuntimeSettingsDoors();
 const routes = honoGroupListener([
-  { path: '/api/config', routes: configRouter },
+  ...(await configGroups(configRouter)),
   capabilityGroup(runtimeReadsDomain),
 ]);
 const server = listeningServer((req, res) => {

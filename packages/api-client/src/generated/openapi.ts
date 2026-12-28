@@ -9175,7 +9175,7 @@ export interface paths {
          * Read this computer’s settings
          * @description **Preview.** This operation may change in any release.
          *
-         *     The settings the app shows, with this server’s version and what is running. A few fields describe the caller rather than the server (`isLocalCaller`, `onTrustedConnection`, `callerRoute`), so the answer is never cached. The MCP token is never in it: only `POST /api/config/mcp/reveal-token` shows it. Any caller the login gate lets in may read it.
+         *     The settings the app shows, with this server’s version and what is running. A few fields describe the caller rather than the server (`isLocalCaller`, `onTrustedConnection`, `callerRoute`, `approvalAnswerContext`), so the answer is never cached. The MCP token is never in it: only `POST /api/config/mcp/reveal-token` shows it. Any caller the login gate lets in may read it.
          */
         get: operations["config.get"];
         put?: never;
@@ -21621,72 +21621,6 @@ export interface components {
             /** @description A write is in progress next to it, so it cannot be acted on now. */
             busy: boolean;
         };
-        AgentInstructionsView: {
-            /** @enum {string} */
-            mode: "template" | "preview";
-            /** @enum {string} */
-            runtime: "claude-code" | "codex" | "opencode" | "doe";
-            /** @enum {string} */
-            place: "direct" | "room" | "task";
-            /** @enum {string} */
-            level: "ask" | "act" | "autonomy";
-            agentId: string | null;
-            runtimeNotes: string[];
-            levelNote: string;
-            blocks: {
-                id: string;
-                title: string;
-                /** @enum {string} */
-                layer: "session" | "turn";
-                source: string;
-                /** @enum {string} */
-                condition: "always" | "agent" | "setting" | "rooms" | "tasks" | "connection" | "state";
-                conditionNote: string;
-                locked: boolean;
-                editIn: string | null;
-                /** @enum {string} */
-                delivery: "every-turn" | "once";
-                text: string | null;
-                variables: string[];
-                tokens: number;
-                overrideCount?: number;
-            }[];
-            notIncluded: {
-                id: string;
-                title: string;
-                /** @enum {string} */
-                layer: "session" | "turn";
-                source: string;
-                /** @enum {string} */
-                condition: "always" | "agent" | "setting" | "rooms" | "tasks" | "connection" | "state";
-                conditionNote: string;
-                locked: boolean;
-                editIn: string | null;
-                /** @enum {string} */
-                delivery: "every-turn" | "once";
-                text: string | null;
-                variables: string[];
-                tokens: number;
-                overrideCount?: number;
-            }[];
-            variables: {
-                id: string;
-                label: string;
-                fillable: boolean;
-            }[];
-            tokens: number;
-        };
-        /** @description The client’s live chrome, merged field-wise over the source Shape’s layout. Only honored alongside `captureCurrent` on the active Shape. */
-        ShapeLiveLayoutCapture: {
-            /** @description Whether the sidebar is open right now. */
-            sidebarOpen?: boolean;
-            /** @description The selected sidebar tab. Report it only where the person picked a tab from a sidebar tab strip the host renders; omit it otherwise, and the source Shape's value is kept. */
-            sidebarTab?: string;
-            /** @description Panels open right now. */
-            openPanels?: ("settings" | "tasks" | "relay" | "picker")[];
-            /** @description Dashboard sections to order first. No client observes this today. */
-            focusDashboardSections?: string[];
-        };
         ServerConfig: {
             /** @description Current server version */
             version: string;
@@ -22385,6 +22319,72 @@ export interface components {
             lockedByEnv: boolean;
             /** @description The variable doing the deciding, present only while `lockedByEnv` is true — so the disabled switch can name what to unset instead of leaving a dead end */
             envOverride?: string;
+        };
+        AgentInstructionsView: {
+            /** @enum {string} */
+            mode: "template" | "preview";
+            /** @enum {string} */
+            runtime: "claude-code" | "codex" | "opencode" | "doe";
+            /** @enum {string} */
+            place: "direct" | "room" | "task";
+            /** @enum {string} */
+            level: "ask" | "act" | "autonomy";
+            agentId: string | null;
+            runtimeNotes: string[];
+            levelNote: string;
+            blocks: {
+                id: string;
+                title: string;
+                /** @enum {string} */
+                layer: "session" | "turn";
+                source: string;
+                /** @enum {string} */
+                condition: "always" | "agent" | "setting" | "rooms" | "tasks" | "connection" | "state";
+                conditionNote: string;
+                locked: boolean;
+                editIn: string | null;
+                /** @enum {string} */
+                delivery: "every-turn" | "once";
+                text: string | null;
+                variables: string[];
+                tokens: number;
+                overrideCount?: number;
+            }[];
+            notIncluded: {
+                id: string;
+                title: string;
+                /** @enum {string} */
+                layer: "session" | "turn";
+                source: string;
+                /** @enum {string} */
+                condition: "always" | "agent" | "setting" | "rooms" | "tasks" | "connection" | "state";
+                conditionNote: string;
+                locked: boolean;
+                editIn: string | null;
+                /** @enum {string} */
+                delivery: "every-turn" | "once";
+                text: string | null;
+                variables: string[];
+                tokens: number;
+                overrideCount?: number;
+            }[];
+            variables: {
+                id: string;
+                label: string;
+                fillable: boolean;
+            }[];
+            tokens: number;
+        };
+        /** @description The client’s live chrome, merged field-wise over the source Shape’s layout. Only honored alongside `captureCurrent` on the active Shape. */
+        ShapeLiveLayoutCapture: {
+            /** @description Whether the sidebar is open right now. */
+            sidebarOpen?: boolean;
+            /** @description The selected sidebar tab. Report it only where the person picked a tab from a sidebar tab strip the host renders; omit it otherwise, and the source Shape's value is kept. */
+            sidebarTab?: string;
+            /** @description Panels open right now. */
+            openPanels?: ("settings" | "tasks" | "relay" | "picker")[];
+            /** @description Dashboard sections to order first. No client observes this today. */
+            focusDashboardSections?: string[];
         };
         ProjectResolveResponse: {
             project: components["schemas"]["ProjectRef"] | null;
@@ -90334,24 +90334,103 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The settings */
+            /** @description Read this computer’s settings result */
             200: {
                 headers: {
-                    /** @description Always `no-store`: part of the answer is about this caller. */
-                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["ServerConfig"];
                 };
             };
-            /** @description Login is on and the request carries no sign-in or key: the login gate’s body */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AuthRequired"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
