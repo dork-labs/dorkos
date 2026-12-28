@@ -214,6 +214,7 @@ import {
   projectRoomsRead,
 } from './service/room-read-marks.js';
 import { projectDetail } from './service/room-detail-projection.js';
+import { messageCard } from './service/message-card.js';
 import {
   POST_CONFIRM_INPUT,
   POST_REPLY_TO_INPUT,
@@ -316,8 +317,7 @@ export const roomsDomain: CapabilityDomain = {
       tier: 'act',
       area: null,
       areaNote: 'conversation verbs never get a switch',
-      approvalDisplayFields: ['roomId', 'text', 'attachments'],
-      approvalSubject: { field: 'roomId', kind: 'room' },
+      ...messageCard('attachments'),
       input: z.object({
         roomId: POST_ROOM_INPUT,
         text: z.string().min(1).max(8000).describe('What to say. @x wakes x; cc @x only copies.'),
