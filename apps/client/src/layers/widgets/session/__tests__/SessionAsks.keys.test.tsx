@@ -6,7 +6,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/layers/shared/ui';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/layers/shared/ui';
 import type { ToolCallState } from '@/layers/shared/model/chat-message-types';
 import { useToolShortcuts } from '@/layers/features/chat';
 import { SessionAsks } from '../ui/SessionAsks';
@@ -157,6 +165,33 @@ describe('keys on the card', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(transport.approveTool).not.toHaveBeenCalled();
     expect(transport.denyTool).not.toHaveBeenCalled();
+  });
+
+  it('answers nothing while a panel is open, even once what had focus in it is gone', async () => {
+    const user = await draw(approval('tc-1'));
+    const panel = (row: boolean) => (
+      <Popover defaultOpen>
+        <PopoverTrigger>Inbox</PopoverTrigger>
+        <PopoverContent>{row && <button>Last row</button>}</PopoverContent>
+      </Popover>
+    );
+    const { rerender } = render(panel(true));
+    focus(/^Last row$/);
+    rerender(panel(false));
+    act(() => (document.activeElement as HTMLElement).blur());
+    expect(document.body).toHaveFocus();
+    await quiet();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    await user.keyboard('{Shift>}{Enter}{/Shift}{Enter}');
+    expect(transport.approveTool).not.toHaveBeenCalled();
+    // Closing it gives the keys back after the usual pause.
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(transport.denyTool).not.toHaveBeenCalled();
+    act(() => (document.activeElement as HTMLElement).blur());
+    await quiet();
+    await user.keyboard('{Enter}');
+    expect(transport.approveTool).toHaveBeenCalledTimes(1);
   });
 
   it('answers nothing from the page while the "Always allow" step is open', async () => {

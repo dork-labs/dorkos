@@ -112,6 +112,7 @@ vi.mock('../../lib/dork-home.js', () => ({
 
 import configRouter from '../config.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { configGroups } from './config-doors.js';
 import { configManager } from '../../services/core/config-manager.js';
 import { env } from '../../env.js';
 import { hasAnyApiKey } from '../../services/core/auth/index.js';
@@ -120,8 +121,10 @@ import { getMcpLocalToken, rotateMcpLocalToken } from '../../services/core/auth/
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
 
+const groups = await configGroups(configRouter);
+
 function createTestApp() {
-  return honoGroupListener({ path: '/api/config', routes: configRouter });
+  return honoGroupListener(groups);
 }
 
 describe('Config MCP endpoints', () => {
@@ -236,6 +239,7 @@ describe('Config MCP endpoints', () => {
       vi.mocked(rotateMcpLocalToken).mockReturnValue('dork_mcp_local_newvalue');
       const res = await request(fixtureServer).post('/api/config/mcp/rotate-token').expect(200);
       expect(res.body.localToken).toBe('dork_mcp_local_newvalue');
+      expect(res.headers['cache-control']).toBe('no-store');
       expect(rotateMcpLocalToken).toHaveBeenCalledWith('/tmp/dork-test');
     });
 
@@ -267,6 +271,7 @@ describe('Config MCP endpoints', () => {
       vi.mocked(getMcpLocalToken).mockReturnValue('dork_mcp_local_abc123');
       const res = await request(fixtureServer).post('/api/config/mcp/reveal-token').expect(200);
       expect(res.body.localToken).toBe('dork_mcp_local_abc123');
+      expect(res.headers['cache-control']).toBe('no-store');
     });
 
     it('409s when MCP_API_KEY is set (the env override is the bearer)', async () => {

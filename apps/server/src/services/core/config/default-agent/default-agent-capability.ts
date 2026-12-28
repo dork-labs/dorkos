@@ -25,13 +25,19 @@ import {
   patchSettingsCapability,
   type SettingsPatchDeps,
 } from '../settings-patch/settings-patch-capability.js';
+import {
+  readSettingsCapability,
+  type SettingsRead,
+} from '../settings-read/settings-read-capability.js';
 
-/** What the config doors write with: the default agent's writer, and the settings write's. */
+/** What the config doors run on: the default agent's writer, the settings write's, and the read. */
 interface DefaultAgentDeps {
   /** Store `name` (trimmed, non-empty) as the default agent, with its audit line. */
   readonly write: (name: string) => void;
   /** The settings write on `PATCH /api/config` (`config.update`); absent, it refuses. */
   readonly settingsPatch?: SettingsPatchDeps;
+  /** The settings read on `GET /api/config` (`config.get`); absent, it refuses. */
+  readonly settingsRead?: SettingsRead;
 }
 
 declare module '../../capabilities/capability-definition.js' {
@@ -91,8 +97,8 @@ const setDefaultAgentCapability = defineCapability({
 /**
  * The default agent, on `/api/config/agents/defaultAgent` wherever boot hands its writer in,
  * Settings → Backups' list and Remove on `/api/config/backups` (`../backups/backup-capabilities.ts`),
- * and the settings write on `PATCH /api/config` (`../settings-patch/settings-patch-capability.ts`), which
- * boot composes with it.
+ * and the settings write and read on `/api/config` (`../settings-patch/settings-patch-capability.ts`,
+ * `../settings-read/settings-read-capability.ts`), which boot composes with it.
  */
 export const defaultAgentDomain: CapabilityDomain = {
   name: 'config',
@@ -102,5 +108,6 @@ export const defaultAgentDomain: CapabilityDomain = {
     listBackupsCapability,
     removeBackupCapability,
     patchSettingsCapability,
+    readSettingsCapability,
   ],
 };

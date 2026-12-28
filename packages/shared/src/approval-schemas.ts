@@ -740,6 +740,11 @@ export const PendingApprovalSchema = z
      */
     detail: z.string().max(APPROVAL_DETAIL_STORED_MAX_LENGTH).optional(),
     /**
+     * Set in place of {@link detail} when this reader may not have it: the words
+     * of a room message, which only the person's own read and live event carry.
+     */
+    detailWithheld: z.literal(true).optional(),
+    /**
      * One plain line under {@link detail}, outside its box: on an agent's raise
      * card (DOR-4355 M4), the connection's name, which an agent can set, quoted
      * and cut short. The box holds only what changes.

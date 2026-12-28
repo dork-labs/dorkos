@@ -128,11 +128,12 @@ export function useSettledCard(approval: PendingApproval, namesReady: boolean): 
 }
 
 /**
- * The names for a card drawn in a chat. A chat's stream has readers who may not see names, so its
- * card says only what kind of place was read; the person's own list has the names.
+ * The names, and a room message's words, for a card drawn in a chat. A chat's stream has readers
+ * who may not see either, so its card says only what kind of place was read, and that the words were
+ * left out; the person's own list has both.
  *
  * @param approval - The approval, as the chat has it.
- * @returns The approval with its names when the list has them, and whether to stop waiting: they
+ * @returns The approval with both when the list has them, and whether to stop waiting: they
  *   are in, the list can't be read, or a second has passed.
  */
 export function useChatCardNames(approval: PendingApproval): {
@@ -142,13 +143,21 @@ export function useChatCardNames(approval: PendingApproval): {
   const { approvals, isError } = usePendingApprovals();
   const listed = approvals.find((a) => a.approvalId === approval.approvalId);
   const markReason = listed?.markReason;
+  const detail = approval.detailWithheld ? listed?.detail : undefined;
+  const missing =
+    (approval.markReason?.kind === 'reads' && !markReason) ||
+    (approval.detailWithheld === true && detail === undefined);
   const [waited, setWaited] = useState(false);
   useEffect(() => {
     const timer = setTimeout(() => setWaited(true), LONGEST_WAIT_MS);
     return () => clearTimeout(timer);
   }, []);
   return {
-    approval: markReason ? { ...approval, markReason } : approval,
-    ready: markReason !== undefined || isError || waited,
+    approval: {
+      ...approval,
+      ...(markReason ? { markReason } : {}),
+      ...(detail === undefined ? {} : { detail, detailWithheld: undefined }),
+    },
+    ready: !missing || isError || waited,
   };
 }

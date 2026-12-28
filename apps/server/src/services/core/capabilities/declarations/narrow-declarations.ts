@@ -13,6 +13,7 @@ import {
   PACKAGE_SOURCE_WRITES,
   PLACE_SENTENCES,
   runsPersonBar,
+  type HttpRequestFact,
 } from '@dorkos/shared/capabilities';
 import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-definition.js';
@@ -23,6 +24,13 @@ import { assertGateActionId } from './gate-action.js';
 import { assertRequires } from './requires.js';
 import { assertExperiment } from './experiment-gate.js';
 import { assertRoomCaller } from './room-caller.js';
+import { UNRECORDED_CAPABILITY_IDS } from '../context/unrecorded-call.js';
+
+/** The one request fact each of these capabilities may read with no caller bar in front of it. */
+const BARLESS_FACT: Readonly<Record<string, HttpRequestFact | undefined>> = {
+  'config.update': 'configWrite',
+  'config.get': 'configCaller',
+};
 
 /**
  * The only capabilities that may declare `cancelWindow`, the 60-second hold
@@ -148,6 +156,18 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['rooms.promote_hold', 'handler-rules'],
   // Opening a canvas document's discussion (DOR-4978): behind the same room caller, no rule.
   ['rooms.discuss_canvas_document', 'handler-rules'],
+  // Opening and changing a room, its members and handles, and talking in one (DOR-4978): the same
+  // caller, asked after the input. A post's turns keep the caller's own bound, and an agent is
+  // renamed only over an encrypted connection.
+  ['rooms.open', 'handler-rules'],
+  ['rooms.change_settings', 'handler-rules'],
+  ['rooms.seat_member', 'handler-rules'],
+  ['rooms.set_member_response', 'handler-rules'],
+  ['rooms.move_seat', 'handler-rules'],
+  ['rooms.rename_author', 'handler-rules'],
+  ['rooms.post_message', 'handler-rules'],
+  ['rooms.reply_in_thread', 'handler-rules'],
+  ['rooms.toggle_reaction', 'handler-rules'],
   // Removing a group of Relay's dead letters (DOR-4978): its signed row keeps the account-owner
   // bar, and no rule.
   ['relay.remove_dead_letters', 'handler-rules'],
@@ -228,7 +248,7 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
  *   capability any agent may call, or `handler-rules` with an MCP surface or the account-owner hold;
  *   or an `http.stepUp` hold it may not declare ({@link assertStepUpHold}), a hold that tries
  *   first with no `when` ({@link assertTryFirst}), or the room routes' caller where it may not
- *   ({@link assertRoomCaller}).
+ *   ({@link assertRoomCaller}), or a person's calls left unrecorded ({@link assertUnrecorded}).
  */
 export function assertNarrowDeclarations(
   capability: Pick<
@@ -243,9 +263,13 @@ export function assertNarrowDeclarations(
     | 'gateActionId'
     | 'requires'
     | 'roomAuthorAccess'
+    | 'personCallsUnrecorded'
+    | 'tier'
+    | 'auditAction'
   >
 ): void {
   const { id } = capability;
+  assertUnrecorded(capability);
   assertCallerBar(capability);
   assertRoomCaller(capability);
   assertTryFirst(capability);
@@ -289,6 +313,41 @@ export function assertNarrowDeclarations(
     throw new Error(
       `Capability registry: "${id}" has the account-owner hold, so it takes no handler-rules mode.`
     );
+  }
+}
+
+/**
+ * Refuse `personCallsUnrecorded` off its closed list, or on anything whose calls a person reading
+ * the log would look for: a tier other than `act`, a hold the person confirms, or a tool that kept
+ * its audit name.
+ *
+ * @param capability - The capability being composed.
+ * @throws Naming what the declaration may not have.
+ */
+function assertUnrecorded(
+  capability: Pick<
+    CapabilityDefinition,
+    | 'id'
+    | 'personCallsUnrecorded'
+    | 'tier'
+    | 'auditAction'
+    | 'confirmFirst'
+    | 'stepUpHold'
+    | 'cancelWindow'
+  >
+): void {
+  if (!capability.personCallsUnrecorded) return;
+  const { id, confirmFirst, stepUpHold, cancelWindow } = capability;
+  if (!UNRECORDED_CAPABILITY_IDS.has(id)) {
+    throw new Error(`Capability registry: "${id}" may not leave a person's calls unrecorded.`);
+  }
+  if (capability.tier !== 'act' || confirmFirst || stepUpHold || cancelWindow) {
+    throw new Error(
+      `Capability registry: "${id}" leaves a person's calls unrecorded, so it is an act that holds none.`
+    );
+  }
+  if (capability.auditAction !== undefined) {
+    throw new Error(`Capability registry: "${id}" kept its audit name, so its calls are recorded.`);
   }
 }
 
@@ -359,9 +418,10 @@ function assertCallerBar(
     fail('names a connector-program door but not the connector-program bar');
   }
   // A request fact is read only behind a bar, which refuses below the mount (DOR-4978 gap E).
-  // `configWrite` is the settings write's own per-setting bar, so it stands alone there only.
-  const barless = capability.id === 'config.update' ? ['configWrite'] : [];
-  if (http?.requestFacts?.some((fact) => !barless.includes(fact)) && bar === undefined) {
+  // `configWrite` is the settings write's own per-setting bar, and `configCaller` only tells the
+  // settings read's caller about its own connection, so each stands alone there only.
+  const barless = BARLESS_FACT[capability.id];
+  if (http?.requestFacts?.some((fact) => fact !== barless) && bar === undefined) {
     fail('reads a request fact, so it declares a caller bar');
   }
   if (bar === undefined) return;

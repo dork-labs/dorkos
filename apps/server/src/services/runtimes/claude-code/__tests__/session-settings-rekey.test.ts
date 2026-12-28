@@ -136,6 +136,7 @@ describe('claude-code session-settings re-key on canonical-id rebind (DOR-493)',
     // The fresh graph's account rules find projects, as boot hands them in.
     const { setAccountProjects } = await import('@dorkos/shared/account-projects');
     setAccountProjects((await import('../../../projects/project-registry.js')).projectRegistry);
+    (await import('../../../../startup/runtimes/space-turn-wiring.js')).wireSpaceTurns();
     const mod = await import('../claude-code-runtime.js');
     runtime = new mod.ClaudeCodeRuntime('/mock/path');
     registry.register(runtime);

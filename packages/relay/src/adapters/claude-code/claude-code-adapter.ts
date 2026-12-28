@@ -76,7 +76,6 @@ import { handleTasksMessage, refuseForeignTaskDispatch } from './task-handler.js
 import { ClaudeCodeRuntimeAdapter } from './claude-code-runtime-adapter.js';
 import { subscribeApprovalHandler } from './approval-handler.js';
 import { subscribeTaskCancelHandler } from './task-cancel-handler.js';
-import { subscribeAgentCancelHandler } from './agent-cancel-handler.js';
 import { AbortRegistry } from '../../lib/abort-registry.js';
 // One answer to "how long has this message got left?", shared with the publish
 // gate and both handlers so the four seams cannot disagree. The policy — an
@@ -353,12 +352,8 @@ export class ClaudeCodeAdapter implements RelayAdapter {
   private approvalUnsub: (() => void) | null = null;
   /** Unsubscribe function for the run stop-request subscription (DOR-808). */
   private taskCancelUnsub: (() => void) | null = null;
-  /** Unsubscribe function for the turn stop-request subscription (DOR-791). */
-  private agentCancelUnsub: (() => void) | null = null;
   /** The task runs this adapter is executing, so a stop can reach them. */
   private readonly runningTasks = new AbortRegistry();
-  /** The agent turns this adapter is executing, so a cancel can reach them. */
-  private readonly runningTurns = new AbortRegistry();
   /**
    * Who is still listening for an agent's later turns, by conversation scope,
    * so the next message to that conversation ends the earlier follow, and a
@@ -452,11 +447,6 @@ export class ClaudeCodeAdapter implements RelayAdapter {
       this.runningTasks,
       this.deps.logger ?? console
     );
-    this.agentCancelUnsub = subscribeAgentCancelHandler(
-      relay,
-      this.runningTurns,
-      this.deps.logger ?? console
-    );
     this.status = {
       state: 'connected',
       messageCount: { inbound: 0, outbound: 0 },
@@ -474,13 +464,10 @@ export class ClaudeCodeAdapter implements RelayAdapter {
     this.approvalUnsub = null;
     this.taskCancelUnsub?.();
     this.taskCancelUnsub = null;
-    this.agentCancelUnsub?.();
-    this.agentCancelUnsub = null;
     // The runs themselves are finalized by their own handlers; only the
     // registry is torn down here, so a stop request arriving after a restart
     // is answered with the truth instead of aborting a stranger's run.
     this.runningTasks.clear();
-    this.runningTurns.clear();
     // A stopped adapter follows nothing more. Each follow ends by telling its
     // caller, once, that no later report is coming.
     for (const stopFollowing of [...this.lateFollowers.values()]) stopFollowing();
@@ -713,43 +700,23 @@ export class ClaudeCodeAdapter implements RelayAdapter {
       return { success: true, skipped: true, durationMs: Date.now() - startTime };
     }
 
-    // The handle on this turn, created HERE rather than inside the handler.
-    // Two things stand between a message arriving and its turn starting — the
-    // concurrency line, and the per-session queue — and a turn stopped while it
-    // is in either of them has to be stoppable, and must never start once it
-    // is. Registering at the head of the queue instead meant a cancel for a
-    // queued turn was refused as "not executing here", and the turn then ran
-    // and billed anyway (DOR-791). Tasks dispatch keeps its own registry, keyed
-    // by run id, and ignores this one.
-    const turnController = new AbortController();
-    const turnKey = isTaskDispatchSubject(subject) ? undefined : envelope.replyTo;
-    if (turnKey) this.runningTurns.register(turnKey, turnController);
-
-    try {
-      return await this.deliverWithTurnHandle(
-        subject,
-        envelope,
-        context,
-        startTime,
-        turnController
-      );
-    } finally {
-      if (turnKey) this.runningTurns.release(turnKey, turnController);
-    }
+    // The handle on this turn: the handler aborts it for an expired message, a
+    // folder that is not the agent's desk, and the message's TTL budget. Task
+    // dispatch keeps its own registry, keyed by run id, for stops.
+    return this.deliverWithTurnHandle(subject, envelope, context, startTime, new AbortController());
   }
 
   /**
    * Take a concurrency slot and run the delivery, with the turn's handle in hand.
    *
-   * Split out from {@link deliver} only so the registration above brackets
-   * every exit from this method — including the slot refusals, which return
-   * early.
+   * Split out from {@link deliver}, which answers the subjects that are not
+   * work for this adapter before any turn handle exists.
    *
    * @param subject - The target subject
    * @param envelope - The relay envelope to deliver
    * @param context - Optional adapter context
    * @param startTime - When delivery began, for `durationMs`
-   * @param turnController - The handle a stop request aborts
+   * @param turnController - The turn's own handle, aborted to stop it
    */
   private async deliverWithTurnHandle(
     subject: string,

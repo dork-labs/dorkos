@@ -205,7 +205,7 @@ export function generateFleetCard(
   const agentCount = manifests.length;
   const description =
     agentCount === 0
-      ? 'DorkOS agent fleet — no agents registered yet. Register agents via the Mesh API.'
+      ? 'No agents here accept messages from you. The owner of this DorkOS chooses who can send.'
       : `DorkOS agent fleet with ${agentCount} registered agent${agentCount === 1 ? '' : 's'}. ` +
         "Every message must target one agent: POST to the url on that agent's card " +
         '(/a2a/agents/{agentId}) or set metadata.agentId on the message — each skill id below ' +

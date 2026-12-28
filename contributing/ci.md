@@ -124,7 +124,7 @@ Queue settings: squash, `ALLGREEN`, build up to 5 at a time, merge at least 3 (a
 
 ## What runs where
 
-- **`test` on a PR** runs the suites the change can reach: those whose turbo task hash it moved (`scripts/pr-test-plan.sh`), or every suite when it touches how tests are chosen or run (`turbo.json`, any `package.json`, the lockfile, `.github/`, `scripts/`, `ci/`). Not `--affected`, which ignores declared `inputs`, so a test that reads a file outside its package must name it in `turbo.json`. Two shards, or six when the change reaches `apps/server` or `packages/shared`.
+- **`test` on a PR** runs the suites the change can reach: those whose turbo task hash it moved (`scripts/pr-test-plan.sh`), or every suite when it touches how tests are chosen or run (`turbo.json`, any `package.json`, the lockfile, `.github/`, `scripts/`, `ci/`). Not `--affected`, which ignores declared `inputs`, so a test that reads a file outside its package must name it in `turbo.json`. Two shards, or ten when the change reaches `apps/server` or `packages/shared`.
 - **`test` in the queue** runs the same plan, computed from the entry's own change (`HEAD^1..HEAD`) on the combined tree, on ten, six or two shards. `assert-tests-executed.sh` and `assert-shard-union.sh` prove the planned set really ran (turbo replays a full cache hit in under a second while printing "successful"; never weaken those steps without reading their headers).
 - **`browser-test`** on a PR and in the queue runs the Playwright specs tagged `@smoke`, scoped to the change (`scripts/browser-smoke-scope.sh`). Every failure blocks.
 - **On `main` after each merge (rolling):** the full ten-shard `test` sweep, the binary suites, `community-pg`, and the full browser suite with `first-run`. One run is in flight and only the newest `main` waits. A red run blocks no merge: `ci-after-merge-alert.yml` names the merges in its range, `ci-rolling-bisect.yml` finds and reverts the first bad one, and the daily release ships only a green commit. A new rolling workflow joins `ROLLING_WORKFLOWS` in `scripts/auto-revert.sh` and ci-rolling-bisect's `workflows:` in the same PR (`scripts/test-auto-revert.sh` enforces it).
@@ -183,7 +183,7 @@ Release Publish (`release-publish.yml`) proves the branch, then runs main's `scr
 
 | Check                                       | On a release PR                                                                                                                   |
 | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `test`                                      | Full sweep on six shards, every suite, `community-pg`, retry budget, quarantine lane, union proof. No shard plan.                 |
+| `test`                                      | Full sweep on ten shards, every suite, `community-pg`, retry budget, quarantine lane, union proof. No shard plan.                 |
 | `browser-test`                              | Full `browser-shard` matrix and `first-run`; the smoke leg is skipped.                                                            |
 | `openapi-fresh`                             | Regenerates unconditionally.                                                                                                      |
 | `fragment-present`                          | Validity as always. Coverage is replaced by main's `release-branch-contents` rule (each pick passed coverage on its own main PR). |
@@ -225,7 +225,7 @@ A daily release runs on GitHub from the first check to the post-publish verdict.
 **The gate and QA's GO.** `scripts/release-gate.sh` needs Security's sign on the merges, and QA's GO for the exact version, P and branch tip. QA's GO is either of two things:
 
 - **A green `release-qa.yml` run.** `daily-release` dispatches it on `main`. The run title is `release-qa v<X.Y.Z> <P> <tip>`, and the gate checks every field of the run, not the title alone (path, `main`, `workflow_dispatch`, this repository, completed, success). It is bound to the release branch tip it tested: a pick that lands later moves the tip, the old run no longer counts, and the `qa` step dispatches the new tip.
-- **QA's signed comment** on the `release-ok` issue, as before.
+- **QA's comment** on the `release-ok` issue, with the GO line and QA's agent provenance line. Every provenance line in the comment must be QA's, so QA posts the GO as its own comment.
 
 A run still going waits. **A failed `release-qa` run means REFUSE.** It is never dispatched again on its own: a person fixes the cause or acts on the issue. The gate does not read a PM GO, and a green `release-qa` run counts as QA's GO, so a release can ship without one. The `QA GO needed` issue only names the kinds of change that need a PM GO.
 

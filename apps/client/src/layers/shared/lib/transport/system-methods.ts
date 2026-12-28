@@ -261,7 +261,8 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     async getConfig(): Promise<ServerConfig> {
-      return api.call('config.get', {});
+      // An observe read with no permission area: it never answers `202`.
+      return (await api.call('config.get', {})) as ServerConfig;
     },
 
     async updateConfig(patch: Record<string, unknown>): Promise<void> {

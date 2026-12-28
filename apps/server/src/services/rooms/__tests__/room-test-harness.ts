@@ -60,6 +60,10 @@ import { wireHarnessMemberDirectory } from './harness-member-directory.js';
 import type { RoomViewer } from '../../core/member-checks/member-gate.js';
 import { viewerOf } from './room-viewers.js';
 import { RoomTurnAnswers } from '../turn-answers/turn-answers.js';
+import { registerEarlyFileChecks } from '../../../startup/runtimes/early-file-checks.js';
+
+// As boot does, in a test's fresh module graph too: a post is refused until the checks are in.
+registerEarlyFileChecks();
 
 export * from './room-test-runners.js';
 export * from './room-viewers.js';

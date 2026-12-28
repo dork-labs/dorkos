@@ -214,7 +214,13 @@ import {
   projectRoomsRead,
 } from './service/room-read-marks.js';
 import { projectDetail } from './service/room-detail-projection.js';
-import { POST_REPLY_TO_INPUT, POST_VERBATIM_INPUT } from './service/room-post-reply-to.js';
+import { messageCard } from './service/message-card.js';
+import {
+  POST_CONFIRM_INPUT,
+  POST_REPLY_TO_INPUT,
+  POST_ROOM_INPUT,
+  POST_VERBATIM_INPUT,
+} from './service/room-post-reply-to.js';
 import { holdIfStale, noteHistoryRead, noteSeen } from './messages/room-freshness.js';
 import {
   answering,
@@ -312,13 +318,9 @@ export const roomsDomain: CapabilityDomain = {
       tier: 'act',
       area: null,
       areaNote: 'conversation verbs never get a switch',
+      ...messageCard('attachments'),
       input: z.object({
-        roomId: z
-          .string()
-          .describe(
-            'The room to post in, by its id — not its #name. Inside a room turn your room ' +
-              'context names it. You must be a member of it.'
-          ),
+        roomId: POST_ROOM_INPUT,
         text: z.string().min(1).max(8000).describe('What to say. @x wakes x; cc @x only copies.'),
         replyTo: POST_REPLY_TO_INPUT,
         attachments: z
@@ -332,13 +334,7 @@ export const roomsDomain: CapabilityDomain = {
               'recordings you made are the usual case. Everyone in the room sees them, and the ' +
               'other agents get their own copy.'
           ),
-        confirm: z
-          .boolean()
-          .optional()
-          .describe(
-            'Post even though messages arrived since you last read the room. Set it only after ' +
-              'a post came back unposted with those messages and yours still fits.'
-          ),
+        confirm: POST_CONFIRM_INPUT,
         verbatim: POST_VERBATIM_INPUT,
       }),
       output: z.unknown(),

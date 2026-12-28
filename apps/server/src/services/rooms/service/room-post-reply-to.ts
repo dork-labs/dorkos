@@ -37,3 +37,20 @@ export const POST_VERBATIM_INPUT = z
     'From a chat that is not your own chat in that room: ask that chat to post your words ' +
       'exactly as written, or not at all.'
   );
+
+/** `post_to_room`'s `roomId`: which room. */
+export const POST_ROOM_INPUT = z
+  .string()
+  .describe(
+    'The room to post in, by its id — not its #name. Inside a room turn your room ' +
+      'context names it. You must be a member of it.'
+  );
+
+/** `post_to_room`'s `confirm`: post although the room moved on. */
+export const POST_CONFIRM_INPUT = z
+  .boolean()
+  .optional()
+  .describe(
+    'Post even though messages arrived since you last read the room. Set it only after ' +
+      'a post came back unposted with those messages and yours still fits.'
+  );

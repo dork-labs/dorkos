@@ -42,7 +42,7 @@ export const sessionStartedBy = sqliteTable(
      */
     carried: integer('carried', { mode: 'boolean' }).notNull().default(false),
     /**
-     * The permission mode a `kind = 'chat'` start was granted, on its own
+     * The permission mode a `kind = 'chat'` start began at, on its own
      * runtime (spec `inherited-start-permission`). NULL for an extension's start
      * and for rows written before the level was recorded. The record of the
      * start, not the chat's mode now: the chat's own mode can change later, and
@@ -56,7 +56,7 @@ export const sessionStartedBy = sqliteTable(
      */
     starterPermissionMode: text('starter_permission_mode'),
     /**
-     * Whether the grant sat at the starting chat's level exactly, as the two
+     * Whether that mode sat at the starting chat's level exactly, as the two
      * runtimes' declared levels compare — not as their ids do: `acceptEdits`
      * and `auto` are one level, and Claude's and Codex's `default` are not.
      * Decided when the start is checked, because that is the one moment both

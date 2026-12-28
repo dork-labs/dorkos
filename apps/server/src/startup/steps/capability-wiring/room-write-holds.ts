@@ -70,6 +70,11 @@ export function registerRoomWriteHolds(ports: Partial<RoomWriteHoldPorts> = {}):
       ? undefined
       : holdNamedRoom(input)
   );
+  // A post or a reply on the app's own paths. These calls carry no verified chat, so the room
+  // alone decides: `post_to_room`'s own-room and hand-off cases don't apply, and a `sessionId`
+  // in the body is the caller's claim, never read here.
+  registerMarkedHoldByInput('rooms.post_message', AREA, holdNamedRoom);
+  registerMarkedHoldByInput('rooms.reply_in_thread', AREA, holdNamedRoom);
 
   // Someone outside the team brought into a room reads its words from then on, so opening a room
   // with them, or adding them, asks first. A name nobody can resolve holds too.
@@ -77,16 +82,30 @@ export function registerRoomWriteHolds(ports: Partial<RoomWriteHoldPorts> = {}):
     const { resolved, unknown } = resolveHandles(rooms(), [member]);
     return unknown.length === 0 && resolved.every((a) => isTeamAuthor(a, isOwnerMadeAgent));
   };
-  const holdMembers = (members: unknown) =>
-    Array.isArray(members) &&
-    members.every((member) => typeof member === 'string' && isTeam(member))
-      ? undefined
-      : AREA;
+  const allAre = (names: unknown, isTeamName: (name: string) => boolean) =>
+    Array.isArray(names) && names.every((name) => typeof name === 'string' && isTeamName(name));
+  const holdMembers = (members: unknown) => (allAre(members, isTeam) ? undefined : AREA);
   registerMarkedHoldByInput('rooms.create', AREA, (input) =>
     holdMembers(field(input, 'members') ?? [])
   );
   registerMarkedHoldByInput('rooms.add_members', AREA, (input) =>
     holdMembers(field(input, 'members'))
+  );
+  // The app's path names members by author id and agents by folder, so neither goes through the
+  // handle lookup. An id or a folder with no author behind it holds.
+  const isTeamId = (id: string) => {
+    const author = rooms().authorRegistry.getById(id);
+    return author !== null && isTeamAuthor(author, isOwnerMadeAgent);
+  };
+  const isTeamFolder = (agentPath: string) => {
+    const authors = rooms().authorRegistry.agentRowsAt(agentPath);
+    return authors.length > 0 && authors.every((a) => isTeamAuthor(a, isOwnerMadeAgent));
+  };
+  registerMarkedHoldByInput('rooms.open', AREA, (input) =>
+    allAre(field(input, 'members') ?? [], isTeamId) &&
+    allAre(field(input, 'agentPaths') ?? [], isTeamFolder)
+      ? undefined
+      : AREA
   );
 
   // A document's event or state lands where its channel lives, whatever room the call names:

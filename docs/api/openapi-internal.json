@@ -13442,6 +13442,9 @@
               }
             }
           },
+          "204": {
+            "description": "Read the data a mini app’s server half keeps result"
+          },
           "400": {
             "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
             "content": {
@@ -13680,6 +13683,9 @@
                 }
               }
             }
+          },
+          "204": {
+            "description": "Read the data a mini app’s screens keep result"
           },
           "400": {
             "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
@@ -17350,7 +17356,7 @@
                         "$ref": "#/components/schemas/PermissionMode"
                       },
                       {
-                        "description": "The permission mode the session starts in. The session runs at your own permission level unless you ask for a lower one; a higher one is refused. Absent: your own level, except Full autonomy (e.g. `bypassPermissions`), which must be named here to be granted."
+                        "description": "The permission mode saved on the new session: your own level or a lower one; a higher one is refused. The session follows the level set for you as an agent, as your other chats do, and the `permission` in the result is the level it runs at. Absent: your own level, except Full autonomy (e.g. `bypassPermissions`), which must be named here to be granted."
                       }
                     ]
                   },
@@ -45515,6 +45521,26 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "Save a folder to start chats in result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The saved folder’s id."
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
           "201": {
             "description": "Save a folder to start chats in result",
             "content": {

@@ -31,8 +31,8 @@ import { isAtThisComputer } from '../../services/core/auth/gate-policy.js';
 import { doorMatches } from './chat-doors.js';
 import { invokeKeyWritesOf } from './key-writes.js';
 
-/** Why a key at any level may send over A2A. */
-const A2A_TURN = 'A2A turns run at the fixed limit for outside senders, whatever the key’s level.';
+/** Why a key at any level may call A2A. */
+const A2A_TURN = 'The turn it starts, and what it may stop, is held to the key’s level.';
 
 /**
  * The hand-written changes a key at any level may ask for, each with what

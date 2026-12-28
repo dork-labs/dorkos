@@ -16,7 +16,6 @@ import { registerFileBytesOpenApi } from './host/file-bytes-openapi.js';
 import { registerTerminalOpenApi } from './host/terminal-openapi.js';
 import { registerDocEventsOpenApi } from './host/doc-events-openapi.js';
 import { registerConnectorHoldsOpenApi } from '../../connectors/execution/holds-openapi.js';
-import { registerHostSettingsOpenApi } from './host/host-settings-openapi.js';
 import { registerSignInStepsOpenApi } from './host/sign-in-steps-openapi.js';
 import { registerConnectorExclusionsOpenApi } from '../../connectors/access/exclusions-openapi.js';
 import {
@@ -40,6 +39,7 @@ import { registerCloudOpenApi } from './host/cloud-openapi.js';
 import { registerAdminSystemOpenApi } from './host/admin-system-openapi.js';
 import { registerProblemOpenApi } from './problem-openapi.js';
 import { registerEventsOpenApi, registerRunStreamOpenApi } from './events-openapi.js';
+import { registerA2aOpenApi } from './a2a-openapi.js';
 import { registerServedStreamsOpenApi } from './served-streams-openapi.js';
 import { RelayedSessionStreamFrameSchema } from './stream-frames-openapi.js';
 import { registerAgentsOpenApi } from './agents-openapi.js';
@@ -91,6 +91,7 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerAdminSystemOpenApi(registry);
   registerEventsOpenApi(registry);
   registerRunStreamOpenApi(registry);
+  registerA2aOpenApi(registry);
   // B12 of DOR-4978: hand routes described as they answer today.
   registerAgentsOpenApi(registry);
   registerMeshAgentsOpenApi(registry);
@@ -121,6 +122,5 @@ function registerStreamOpenApi(registry: OpenAPIRegistry): void {
  */
 export function registerLateDomainOpenApi(registry: OpenAPIRegistry): void {
   registerStreamOpenApi(registry);
-  registerHostSettingsOpenApi(registry);
   registerSignInStepsOpenApi(registry);
 }

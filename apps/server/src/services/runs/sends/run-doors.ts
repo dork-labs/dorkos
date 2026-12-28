@@ -235,7 +235,7 @@ export const runDoorCapabilities: readonly CapabilityDefinition[] = [
     input: RunIdInputSchema,
     output: RunReadSchema,
     surfaces: {
-      http: { method: 'get', path: '/api/runs/{runId}', stability: 'preview' },
+      http: { method: 'get', path: '/api/runs/{runId}', stability: 'stable' },
       cli: { verb: 'run', subcommand: 'show' },
       // Never in the tokenless read set: a reply is somebody's conversation (§12.3).
       mcp: { toolName: 'runs_get', servers: ['external'] },
@@ -260,7 +260,7 @@ export const runDoorCapabilities: readonly CapabilityDefinition[] = [
     input: RunIdInputSchema,
     output: RunHaltAnswerSchema,
     surfaces: {
-      http: { method: 'post', path: '/api/runs/{runId}/halt', stability: 'preview' },
+      http: { method: 'post', path: '/api/runs/{runId}/halt', stability: 'stable' },
       cli: { verb: 'run', subcommand: 'stop' },
       mcp: { toolName: 'runs_halt', servers: ['external'] },
     },
@@ -273,8 +273,8 @@ let streamDeps: DirectSendDeps | undefined;
 /**
  * Hand the direct-send deps to the run stream (`run-stream.ts`, §9.2). Boot
  * calls it where it builds them (`startup/steps/agent-persona-deps.ts`); only
- * the stream's route reads them back, so the stream stays off the computer
- * side's import closure.
+ * the stream's route and the A2A routes' port read them back, so the stream
+ * stays off the computer side's import closure.
  *
  * @param deps - The deps, or `undefined` to clear them.
  */

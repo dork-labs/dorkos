@@ -63,7 +63,7 @@ export async function runTryingFirst(
         cause: err,
       });
     }
-    throw await heldRefusal(hold, parsed, deps, holdCallOf(context));
+    throw await heldRefusal(hold, parsed, deps, holdCallOf(context, hold));
   }
 }
 
@@ -80,7 +80,8 @@ export function isHeldForConfirmation(err: unknown): boolean {
 /**
  * Refuse a `tryFirst` declaration with no `when`: absent, every call is held before the handler,
  * so nothing would ever try first. Refuse a hold that reads the request (`readsRequest`) on a
- * capability with no HTTP surface, which no request could ever reach.
+ * capability with no HTTP surface, which no request could ever reach, and one that reads the owner
+ * (`readsOwner`) without the account-decision bar, which alone resolves one.
  *
  * @param capability - The capability being composed.
  * @throws Naming what the declaration lacks.
@@ -94,6 +95,11 @@ export function assertTryFirst(capability: ComposedHold): void {
   if (hold?.readsRequest && capability.surfaces.http === undefined) {
     throw new Error(
       `Capability registry: "${capability.id}" reads the request, so it has an HTTP surface.`
+    );
+  }
+  if (hold?.readsOwner && capability.surfaces.http?.callerBar !== 'account-decision') {
+    throw new Error(
+      `Capability registry: "${capability.id}" reads the owner in its hold, so it has the account-decision bar.`
     );
   }
 }

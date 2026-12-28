@@ -119,8 +119,12 @@ export interface RoomAuthorInstall {
  * Build the install once for a test file.
  *
  * @param groups - The groups to serve first.
+ * @param opts - `isOwnerMadeAgent`: which agents the owner made, by id; none by default.
  */
-export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAuthorInstall {
+export function roomAuthorInstall(
+  groups: () => readonly MountedGroup[],
+  opts: { isOwnerMadeAgent?: (agentId: string) => boolean } = {}
+): RoomAuthorInstall {
   const target = swappableServer();
   let home: string;
   let db: Db;
@@ -165,7 +169,7 @@ export function roomAuthorInstall(groups: () => readonly MountedGroup[]): RoomAu
     db = createDb(path.join(home, 'dork.db'));
     runMigrations(db);
     const auth = initAuth(db, home);
-    rooms = createRoomSubsystem({ db });
+    rooms = createRoomSubsystem({ db, ...opts });
     setRoomService(rooms.service);
     setReadCursorService(rooms.readCursors);
     const now = new Date(0).toISOString();

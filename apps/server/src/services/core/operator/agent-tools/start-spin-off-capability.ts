@@ -70,8 +70,9 @@ export const START_SPIN_OFF_DESCRIPTION =
   'return its id at once (the session then works on its own). Optionally on a named account (the account usage ' +
   'tool lists them), which the account policy must allow. Without Flow, only an account a ' +
   'person let agents pick in Settings, never the main sign-in or DorkOS credits. Leave ' +
-  'account out and the usual account is used. The session runs at your own permission level unless you ask for a lower one; a ' +
-  'higher one is refused, and never above what a person set for you. From your own chat ' +
+  'account out and the usual account is used. You may name your own permission level or a lower one; a ' +
+  'higher one is refused, and never above what a person set for you. The session follows the ' +
+  'level set for you as an agent, and `permission` in the result is the level it runs at. From your own chat ' +
   'at Full autonomy, with nothing outside in view, it starts at Full; otherwise Full ' +
   'autonomy is granted only when named in permissionMode. ' +
   'At most 8 sessions started this way run at once; one more is started anyway and its ' +
