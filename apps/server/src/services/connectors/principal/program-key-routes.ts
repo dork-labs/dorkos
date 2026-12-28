@@ -1,14 +1,14 @@
 /**
  * The connector routes that only a personal API key may call: a script's own
  * door to the connected apps it was granted. Each one refuses a request that
- * does not prove a key (`CONNECTOR_PROGRAM_CREDENTIAL_REQUIRED` or
- * `connector_program_credential_required`, `401`), even from this computer
+ * does not prove a key (`401`), even from this computer
  * with no password asked, because the key is what names the program.
  *
- * The routers register these routes from this list (`routes/connector-execution.ts`,
- * `routes/connector-management.ts`), and the OpenAPI document marks the same
- * operations as API-key only (`services/core/openapi/security-schemes.ts`), so
- * the two cannot drift.
+ * The two that run an action are registered from this list by hand
+ * (`routes/connector-execution.ts`); the reads are capabilities behind the
+ * `connector-program` bar (`../program-doors/program-door-capabilities.ts`),
+ * whose test holds their paths to this list. The OpenAPI document marks the
+ * same operations as API-key only (`services/core/openapi/security-schemes.ts`).
  *
  * @module services/connectors/principal/program-key-routes
  */

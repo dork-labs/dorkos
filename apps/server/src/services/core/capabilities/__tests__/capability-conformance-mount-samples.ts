@@ -198,6 +198,15 @@ export function conformanceMountMoveSamples(
       connectionId: 'conformance-connection',
       subscriptionId: 'conformance-subscription',
     },
+    // A program's own reads: behind the connector-program bar, refused before any service.
+    'connectors.list_accessible_connections': { agentId: 'conformance-agent' },
+    'connectors.list_accessible_operations': {
+      agentId: 'conformance-agent',
+      connectionId: 'conformance-connection',
+    },
+    'connectors.list_accessible_subscriptions': { agentId: 'conformance-agent' },
+    'connectors.list_agent_usage': { agentId: 'conformance-agent' },
+    'connectors.get_program_review': { reviewRequestId: 'conformance-review' },
     // A tool server's app: the id is not a chat's, so it refuses, structured.
     'sessions.read_app_resource': { id: 'conformance-not-a-chat-id' },
     // The settings write: below the mount (no request) it refuses, structured.

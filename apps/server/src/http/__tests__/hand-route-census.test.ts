@@ -87,7 +87,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 215 -> 209: a mini app's saved data, a person's yes to its code, the open mini app decisions in the
 // Inbox and saving a chat folder moved onto the capability mount (DOR-4978).
 // 186 -> 179: a mini app's settings for one project moved onto the capability mount (DOR-4978).
-const PENDING_CEILING = 179;
+// 179 -> 173: a program's reads of the connected apps by its API key, and the app catalog, moved onto the mount (DOR-4978).
+const PENDING_CEILING = 173;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

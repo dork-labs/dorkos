@@ -184,9 +184,9 @@ describe('who declares a bar, and who mints its proof', () => {
         if (statSync(file).isDirectory()) walk(file);
         else if (
           /\.ts$/.test(name) &&
-          // The decision-authority and place passes are each defined in their own file, so only a
-          // call counts there.
-          /accountDecisionPassed\(|personBarPassed\(|thisComputerPassed\(|accountOwnerPassed\(|packageSourcePassed\(|(?<!function )(?:decisionAuthorityPassed|placePassed)\(/.test(
+          // The decision-authority, place and connector-program passes are each defined in their
+          // own file, so only a call counts there.
+          /accountDecisionPassed\(|personBarPassed\(|thisComputerPassed\(|accountOwnerPassed\(|packageSourcePassed\(|(?<!function )(?:decisionAuthorityPassed|placePassed|connectorProgramPassed)\(/.test(
             readFileSync(file, 'utf8')
           )
         ) {
@@ -196,6 +196,7 @@ describe('who declares a bar, and who mints its proof', () => {
     };
     walk(src);
     expect(minters.sort()).toEqual([
+      'routes/capability-connector-program-bar.ts',
       'routes/capability-dispatch.ts',
       'routes/capability-person-bars.ts',
       'services/core/capabilities/context/owner-authority.ts',

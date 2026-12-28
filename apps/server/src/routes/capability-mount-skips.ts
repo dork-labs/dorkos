@@ -231,6 +231,13 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'POST /api/connectors/reconciliation/previews',
       'POST /api/connectors/access-changes/:changeId/reversal',
       'GET /api/connectors/apps/:toolkit/actions',
+      // The app catalog, and a program’s own reads (`program-door-capabilities.ts`).
+      'GET /api/connectors/catalog',
+      'GET /api/connectors/accessible',
+      'GET /api/connectors/accessible/:connectionId/operations',
+      'GET /api/connectors/accessible/subscriptions',
+      'GET /api/connectors/usage/agent',
+      'GET /api/connectors/program/reviews/:reviewRequestId',
     ].map((door) => [`${door} skips ALL /api/connectors/*`, covers(2, CONNECTOR_GATE_FOLDED_IN)])
   ),
   // A connection's notification doors (DOR-5520): each declares the connector-store precheck, and

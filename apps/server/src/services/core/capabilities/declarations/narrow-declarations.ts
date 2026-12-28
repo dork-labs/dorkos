@@ -6,6 +6,7 @@
  * @module services/core/capabilities/declarations/narrow-declarations
  */
 import {
+  CONNECTOR_PROGRAM_DOORS,
   DECISION_SUBJECTS,
   FRONT_DOOR_SUBJECTS,
   LOCAL_BROWSER_PERSON_ONLY,
@@ -233,6 +234,7 @@ export function assertNarrowDeclarations(
   capability: Pick<
     CapabilityDefinition,
     | 'id'
+    | 'tier'
     | 'cancelWindow'
     | 'network'
     | 'confirmFirst'
@@ -294,7 +296,8 @@ export function assertNarrowDeclarations(
  * Refuse a caller bar (`http.callerBar`, DOR-4978) anywhere an agent could
  * reach it or the bar would mean less. The `chat-turn` bar is the one an agent
  * passes, so it has its own rules ({@link assertChatTurnBar}), and so does the
- * `program` bar, the one only a program passes ({@link assertProgramBar}), and the `place` bar,
+ * `program` bar, the one only a program passes ({@link assertProgramBar}), the
+ * `connector-program` bar beside it ({@link assertConnectorProgramBar}), and the `place` bar,
  * which anyone at this computer passes ({@link assertPlaceBar}). Every other bar
  * needs `audience: 'person'` (so every list an agent reads shows it closed to
  * agents), and takes no MCP surface and no network mode but `handler-rules`
@@ -314,7 +317,7 @@ export function assertNarrowDeclarations(
  * @throws Naming what the declaration may not have.
  */
 function assertCallerBar(
-  capability: Pick<CapabilityDefinition, 'id' | 'network' | 'confirmFirst' | 'surfaces'>
+  capability: Pick<CapabilityDefinition, 'id' | 'tier' | 'network' | 'confirmFirst' | 'surfaces'>
 ): void {
   const { id, surfaces } = capability;
   const http = surfaces.http;
@@ -352,6 +355,9 @@ function assertCallerBar(
   if (http?.placeSentence !== undefined && bar !== 'place') {
     fail('names a place sentence but not the place bar');
   }
+  if (http?.connectorProgramDoor !== undefined && bar !== 'connector-program') {
+    fail('names a connector-program door but not the connector-program bar');
+  }
   // A request fact is read only behind a bar, which refuses below the mount (DOR-4978 gap E).
   // `configWrite` is the settings write's own per-setting bar, so it stands alone there only.
   const barless = capability.id === 'config.update' ? ['configWrite'] : [];
@@ -362,6 +368,7 @@ function assertCallerBar(
   if (bar === 'chat-turn' || bar === 'agent-shell') return assertChatTurnBar(capability, bar, fail);
   if (bar === 'program') return assertProgramBar(capability, fail);
   if (bar === 'place') return assertPlaceBar(capability, fail);
+  if (bar === 'connector-program') return assertConnectorProgramBar(capability, fail);
   if (http!.audience !== 'person') fail('has a caller bar, so only a person may call it');
   if (bar === 'account-decision' && http!.ownerOnly === undefined) {
     fail('has the account-decision bar, so it names its own sentence');
@@ -487,4 +494,32 @@ function assertPlaceBar(
   if (capability.confirmFirst !== undefined || http.stepUp !== undefined) {
     fail('has the place bar, so it has no confirm-it’s-you hold');
   }
+}
+
+/**
+ * The `connector-program` bar admits only a program by its own verified key, at the connector doors
+ * made for one, so like the `program` bar it takes nothing that would let anyone else in or put a
+ * second bar beside it: no person-only audience or hint, no MCP surface, no network mode and no
+ * hold of either kind. It names its door from the closed list, and only reads declare it: a write a
+ * program may make is a decision of its own.
+ *
+ * @param capability - The capability being composed, declaring the bar.
+ * @param fail - Throws naming what the declaration may not have.
+ */
+function assertConnectorProgramBar(
+  capability: Pick<CapabilityDefinition, 'tier' | 'network' | 'confirmFirst' | 'surfaces'>,
+  fail: (why: string) => never
+): void {
+  const http = capability.surfaces.http!;
+  const has = 'has the connector-program bar, so it';
+  if (!CONNECTOR_PROGRAM_DOORS.some((door) => door === http.connectorProgramDoor)) {
+    fail(`${has} names its door from the closed list`);
+  }
+  if (http.method !== 'get' || capability.tier !== 'observe') fail(`${has} is a read`);
+  if (http.audience !== undefined) fail(`${has} has no audience`);
+  if (http.agentsUse !== undefined) fail(`${has} names no hint`);
+  if (capability.surfaces.mcp !== undefined) fail(`${has} has no MCP surface`);
+  if (capability.network !== undefined) fail(`${has} has no network mode`);
+  if (capability.confirmFirst !== undefined || http.stepUp !== undefined)
+    fail(`${has} has no hold`);
 }

@@ -30,6 +30,7 @@ import { defineCapability } from '../../services/core/capabilities/capability-de
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import type { CapabilityDoorPorts } from '../capability-dispatch.js';
 
 const OWNER_ID = 'user-owner';
 const OWNER: RequestUser = { userId: OWNER_ID, credential: 'cookie', sessionId: 'session-1' };
@@ -119,6 +120,8 @@ export interface HandRoute {
   /** Where its router is mounted. */
   readonly at: string;
   readonly routes: () => Hono<ApiEnv>;
+  /** The capability's own method, where the hand route running its check has another. */
+  readonly mounted?: 'GET';
 }
 
 /** What one door answered: a bar's refusal, or that the caller got past the bar. */
@@ -130,6 +133,8 @@ const BAR_CODES = new Set([
   'operator_only',
   'owner_only',
   'unauthenticated',
+  'forbidden',
+  'origin_not_allowed',
   PERSON_SESSION_REQUIRED_CODE,
 ]);
 
@@ -202,8 +207,12 @@ export function barredCapability(
  * Set up auth and answer one caller through a capability's two doors and its hand route.
  *
  * @param capabilities - The made-up capabilities, already behind their bars.
+ * @param ports - The policies the doors hand a bar that needs one.
  */
-export function barParityHarness(capabilities: ReturnType<typeof barredCapability>[]) {
+export function barParityHarness(
+  capabilities: ReturnType<typeof barredCapability>[],
+  ports?: CapabilityDoorPorts
+) {
   const domain = { name: capabilities[0]!.id.split('.')[0]!, capabilities };
   const registry = composeRegistry([domain], { logger: noopLogger });
   let home: string;
@@ -284,12 +293,12 @@ export function barParityHarness(capabilities: ReturnType<typeof barredCapabilit
       try {
         const byHand = new Hono<ApiEnv>();
         byHand.route(hand.at, hand.routes());
-        const mount = createCapabilityHttpRoutes({ registry: () => registry, capabilities });
+        const mount = createCapabilityHttpRoutes({ registry: () => registry, capabilities, ports });
         const invoke = new Hono<ApiEnv>();
-        invoke.route('/api/capabilities', createCapabilitiesInvokeRoutes(registry));
+        invoke.route('/api/capabilities', createCapabilitiesInvokeRoutes(registry, ports));
         return {
           hand: await send(byHand, hand.method, `${hand.at}${hand.url}`, who),
-          rest: await send(mount, hand.method, `/api/${id}`, who),
+          rest: await send(mount, hand.mounted ?? hand.method, `/api/${id}`, who),
           invoke: await send(invoke, 'POST', `/api/capabilities/${id}/invoke`, who),
         };
       } finally {

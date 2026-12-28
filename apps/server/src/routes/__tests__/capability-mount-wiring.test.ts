@@ -63,8 +63,11 @@ const standIn: never = new Proxy(() => undefined, {
   apply: () => standIn,
 }) as never;
 
+/** Every bar's policy, and no precheck. */
+const BARS: CapabilityDoorPorts = { ...COMPUTER_READS_PORTS, connectorProgram: standIn };
+
 const PORTS: CapabilityDoorPorts = {
-  ...COMPUTER_READS_PORTS,
+  ...BARS,
   prechecks: { 'connector-store': () => undefined },
 };
 
@@ -82,9 +85,7 @@ function fullApp(ports: CapabilityDoorPorts = PORTS) {
 
 describe('what the server checks when it builds the app', () => {
   it('refuses to start when a declared precheck is not wired', () => {
-    expect(() => fullApp(COMPUTER_READS_PORTS)).toThrow(
-      /connectors\.\S+ \(connector-store\).* declare a precheck/
-    );
+    expect(() => fullApp(BARS)).toThrow(/connectors\.\S+ \(connector-store\).* declare a precheck/);
     expect(() => fullApp()).not.toThrow();
   });
 

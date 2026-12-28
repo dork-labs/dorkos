@@ -94,7 +94,10 @@ export const conformancePersonDoorDeps: Pick<
   extensionDecisionListDeps: {},
   // `/api/connectors`: behind the account-decision bar, so a call with no mount proof is
   // refused before any of these run (DOR-4978).
-  connectionOwnerDeps: {} as NonNullable<CapabilityDeps['connectionOwnerDeps']>,
+  // The app catalog has no bar: with no request it refuses itself, once this says no cloud call failed.
+  connectionOwnerDeps: {
+    cloudRefusalCode: () => undefined,
+  } as unknown as NonNullable<CapabilityDeps['connectionOwnerDeps']>,
   // The owner's access doors: behind the same bar, refused before any of these run.
   connectionAccessDeps: {} as NonNullable<CapabilityDeps['connectionAccessDeps']>,
   // `/api/connectors/providers`: nothing set up.
