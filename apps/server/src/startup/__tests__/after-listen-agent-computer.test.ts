@@ -60,7 +60,8 @@ vi.mock('../../services/session/attachments/index.js', () => ({
 vi.mock('../../lib/jittered-schedule.js', () => ({ scheduleJittered: () => ({ stop: vi.fn() }) }));
 vi.mock('@dorkos/db', async (original) => ({
   ...(await original<typeof import('@dorkos/db')>()),
-  takeDailySnapshot: vi.fn(),
+  takeDailySnapshot: vi.fn(async () => undefined),
+  clearKeptSnapshotDetails: vi.fn(async () => undefined),
 }));
 
 const { startAfterListen } = await import('../steps/after-listen.js');
@@ -72,7 +73,7 @@ const { setChatReportBack } =
 const { setRoomOutboxOwner } =
   await import('../../services/runs/effects/handlers/room-outboxes.js');
 const { RelayDialer } = await import('../../services/core/session-relay/relay-dialer.js');
-const { takeDailySnapshot } = await import('@dorkos/db');
+const { clearKeptSnapshotDetails, takeDailySnapshot } = await import('@dorkos/db');
 
 const resolved = () => ({ catch: () => undefined, then: () => ({ catch: () => undefined }) });
 /** Everything `startAfterListen` reads, as inert stubs. */
@@ -224,13 +225,24 @@ describe('the relay at startAfterListen', () => {
 describe('the daily snapshot at startAfterListen', () => {
   it('is taken once, right away, on a server that holds data', async () => {
     const input = built() as { db: unknown };
+    let finish = () => {};
+    const snapshot = new Promise<undefined>((resolve) => {
+      finish = () => resolve(undefined);
+    });
+    vi.mocked(takeDailySnapshot).mockReturnValueOnce(snapshot);
     await startAfterListen(refs as never, input as never);
     expect(takeDailySnapshot).toHaveBeenCalledTimes(1);
     expect(takeDailySnapshot).toHaveBeenCalledWith(input.db, '/tmp/backups', expect.anything());
+    // The copies already kept are tidied after it, never beside it.
+    expect(clearKeptSnapshotDetails).not.toHaveBeenCalled();
+    finish();
+    await snapshot;
+    expect(clearKeptSnapshotDetails).toHaveBeenCalledWith('/tmp/backups', expect.anything());
   });
 
   it('is not taken on a first boot', async () => {
     await startAfterListen(refs as never, { ...(built() as object), firstBoot: true } as never);
     expect(takeDailySnapshot).not.toHaveBeenCalled();
+    expect(clearKeptSnapshotDetails).not.toHaveBeenCalled();
   });
 });

@@ -28,6 +28,13 @@
  */
 import { lstatSync } from 'node:fs';
 import path from 'node:path';
+import {
+  parseSetupJson,
+  setupJsonText,
+  setupScriptText,
+  setupValueText,
+  unreadableText,
+} from '@dorkos/shared/setup-card-text';
 import { canonicalJson, collectCommands } from '../folder-settings/folder-config-pin.js';
 import {
   agentFileHooks,
@@ -104,7 +111,7 @@ function displayPath(root: string, abs: string): string {
 /** A blob's text parsed and canonical, or its text's hash when it does not parse. */
 function canonicalText(text: string): string {
   try {
-    return canonicalJson(JSON.parse(text) as unknown);
+    return canonicalJson(parseSetupJson(text));
   } catch {
     return canonicalJson({ malformed: sha256(text) });
   }
@@ -190,7 +197,7 @@ export async function readRepoConfig(
       const text = await blobText(tree.get(settingsRel));
       if (text === null) return null;
       try {
-        return pickPowerSettings(JSON.parse(text) as unknown);
+        return pickPowerSettings(parseSetupJson(text));
       } catch {
         return { malformed: sha256(text) };
       }
@@ -249,8 +256,10 @@ export async function readRepoConfig(
       hookDiffs.push(
         fileDiff(
           settingsRel,
-          picks[0] ? JSON.stringify(picks[0], null, 2) : null,
-          settings.kind === 'malformed' ? settings.text : JSON.stringify(workingPicked, null, 2)
+          picks[0] ? setupValueText(picks[0]) : null,
+          settings.kind === 'malformed'
+            ? unreadableText(settings.text)
+            : setupValueText(workingPicked)
         )
       );
     }
@@ -270,11 +279,7 @@ export async function readRepoConfig(
       hookFiles.push(rel);
       hookContent.push([rel, working]);
       hookDiffs.push(
-        fileDiff(
-          rel,
-          basePicked[0] ? JSON.stringify(basePicked[0], null, 2) : null,
-          JSON.stringify(picked, null, 2)
-        )
+        fileDiff(rel, basePicked[0] ? setupValueText(basePicked[0]) : null, setupValueText(picked))
       );
     }
     if (agentFiles === undefined) {
@@ -306,8 +311,10 @@ export async function readRepoConfig(
       hookDiffs.push(
         fileDiff(
           rel,
-          before ? await first.read(before.oid) : null,
-          script.symlink ? `-> ${script.bytes.toString('utf8')}` : script.bytes.toString('utf8')
+          before ? setupScriptText(await first.read(before.oid)) : null,
+          setupScriptText(
+            script.symlink ? `-> ${script.bytes.toString('utf8')}` : script.bytes.toString('utf8')
+          )
         )
       );
     }
@@ -335,7 +342,10 @@ export async function readRepoConfig(
       if (baseTexts.some((text) => text !== null && canonicalText(text) === working)) continue;
       mcpFiles.push(rel);
       mcpContent.push([rel, working]);
-      mcpDiffs.push(fileDiff(rel, baseTexts[0] ?? null, read.text));
+      const base = baseTexts[0] ?? null;
+      mcpDiffs.push(
+        fileDiff(rel, base === null ? null : setupJsonText(base), setupJsonText(read.text))
+      );
     }
 
     return {
@@ -431,7 +441,7 @@ async function defaultBranchServers(
     const text = await blobText(tree.get(rel));
     if (text === null) continue;
     try {
-      const declared = (JSON.parse(text) as { mcpServers?: unknown }).mcpServers;
+      const declared = (parseSetupJson(text) as { mcpServers?: unknown }).mcpServers;
       if (declared && typeof declared === 'object' && !Array.isArray(declared)) {
         Object.assign(servers, declared);
       }
