@@ -1,6 +1,5 @@
 /** Keep domain-owned API registration out of the large legacy path registry. */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
-import { registerFileSaveRecoveryOpenApi } from '../../canvas/doc-channel/writes/file-save-recovery/openapi.js';
 import { registerDocRouteControlsOpenApi } from '../../canvas/doc-channel/route-controls/openapi.js';
 import { registerConnectorEventOpenApi } from '../../connectors/events/openapi.js';
 import { registerSessionContinueOpenApi } from '../../session/fleet/continue-openapi.js';
@@ -13,8 +12,6 @@ import { registerLocalBrowserOpenApi } from '../../session/local-browser/openapi
 import { registerBrowserViewerOpenApi } from './browser-viewers-openapi.js';
 import { registerSessionHandRoutesOpenApi } from './host/session-hand-routes-openapi.js';
 import { registerFileBytesOpenApi } from './host/file-bytes-openapi.js';
-import { registerTerminalOpenApi } from './host/terminal-openapi.js';
-import { registerDocEventsOpenApi } from './host/doc-events-openapi.js';
 import { registerConnectorHoldsOpenApi } from '../../connectors/execution/holds-openapi.js';
 import { registerSignInStepsOpenApi } from './host/sign-in-steps-openapi.js';
 import { registerConnectorExclusionsOpenApi } from '../../connectors/access/exclusions-openapi.js';
@@ -60,8 +57,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerProjectsOpenApi(registry);
   // The account-rule routes are capabilities on the mount, which document themselves (DOR-4978).
   registerOnboardingOpenApi(registry);
-  // The file save itself (`PUT /api/files/content`) is the `files.save` capability (DOR-4978).
-  registerFileSaveRecoveryOpenApi(registry);
   registerDocRouteControlsOpenApi(registry);
   registerConnectorHoldsOpenApi(registry);
   registerConnectorExclusionsOpenApi(registry);
@@ -69,8 +64,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerBrowserViewerOpenApi(registry);
   registerSessionHandRoutesOpenApi(registry);
   registerFileBytesOpenApi(registry);
-  registerTerminalOpenApi(registry);
-  registerDocEventsOpenApi(registry);
   registerBrowserScanOpenApi(registry);
   registerDiscoveryScanOpenApi(registry);
   registerHubComputersOpenApi(registry);

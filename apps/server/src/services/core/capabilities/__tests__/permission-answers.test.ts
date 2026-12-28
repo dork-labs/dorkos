@@ -221,7 +221,9 @@ const NO_ROW: Record<string, string[]> = {
     'ui.scroll',
     'ui.type',
   ],
+  'opening a terminal here, where an agent already has a shell': ['terminal.create'],
   'the document it opened, under that document’s own grants': [
+    'canvas.send_doc_event',
     'ui.approve_doc_route',
     'ui.configure_doc_channel',
     'ui.patch_canvas_state',
@@ -254,6 +256,7 @@ const NO_ROW: Record<string, string[]> = {
   'it asks, or waits for a person to confirm': ['marketplace.link', 'relay.turn_on_connection'],
   'its own rules decide, setting by setting': ['config.update'],
   'the action itself answers only the person': [
+    'canvas.recover_doc_file_save',
     'notifications.mark_all_read',
     'notifications.mark_read',
     'profile.link_identity',
@@ -319,6 +322,7 @@ const NO_ROW: Record<string, string[]> = {
     'files.copy',
     'relay.add_connection',
     'relay.block_unclaimed_chat',
+    'relay.claim_chat',
     'relay.ignore_unclaimed_chat',
     'relay.leave_unclaimed_chat',
     'relay.reload_connections',

@@ -1,14 +1,14 @@
 /**
  * `http.callerFacts: ['credentialLifetime']`: what a call opened ends with the credential that
- * opened it, a sign-in or an API key, exactly when the hand route's `registerWithSignIn` ends it.
+ * opened it, a sign-in or an API key, exactly when a stream it opened ends.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Hono, type MiddlewareHandler } from 'hono';
 import type { ApiEnv } from '../../http/api-chain.js';
-import { registerWithSignIn } from '../../http/raw-node-stream.js';
 import {
   closeForEveryProgram,
   closeForProgram,
+  registerWithCredential,
 } from '../../services/core/auth/programs/live-program-connections.js';
 import {
   closeForSession,
@@ -49,11 +49,11 @@ const as =
 const COOKIE: User = { userId: 'owner', credential: 'cookie', sessionId: 's-1', route: 'local' };
 const KEY: User = { userId: 'owner', credential: 'api-key', credentialId: 'k-1', reachedAll: true };
 
-/** Open the same thing on a hand route, and count what each end closes there. */
+/** Register the same caller as a stream does (`http/raw-node-stream.ts`), and count what each end closes. */
 async function byHand(user: User | undefined, end: () => number): Promise<number> {
   const hand = new Hono<ApiEnv>();
   hand.get('/', as(user), (c) => {
-    registerWithSignIn(c, () => {}, 'terminal');
+    registerWithCredential(c.var.user, () => {}, 'terminal');
     return c.text('ok');
   });
   await hand.request('/');
@@ -75,7 +75,7 @@ describe('http.callerFacts, a credential’s lifetime', () => {
     ],
     ['nobody', undefined, () => closeForSession('s-1') + closeForProgram('k-1', 'ended'), 0],
   ] as const)(
-    '%s closes what the hand route would close, on both doors',
+    '%s closes what a stream it opened would close, on both doors',
     async (_who, user, end, want) => {
       expect(await byHand(user, end)).toBe(want);
       const { call, invoke } = serve([open], { before: as(user) });

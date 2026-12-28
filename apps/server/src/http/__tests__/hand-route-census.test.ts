@@ -92,7 +92,9 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 164 -> 149: 15 routes a capability can't express stay hand routes, allowlisted (DOR-4978).
 // 149 -> 148: the settings read moved onto the capability mount (DOR-4978).
 // 148 -> 141: a chat's canvas and cancelling its handoff moved onto the mount (DOR-4978).
-const PENDING_CEILING = 141;
+// 141 -> 135: opening a terminal, a delivery's status, claiming a waiting chat, a document's page
+// events and save recovery, and choosing a connection's updates (DOR-4978).
+const PENDING_CEILING = 135;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

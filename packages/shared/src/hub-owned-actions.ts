@@ -83,6 +83,7 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['relay.ignore_unclaimed_chat', 'connections'],
   ['relay.block_unclaimed_chat', 'connections'],
   ['relay.leave_unclaimed_chat', 'connections'],
+  ['relay.claim_chat', 'connections'],
   // The Agent browser's human controls (DOR-4978): their own bar refuses every caller on an
   // agent computer first, and these refuse the same writes below it.
   ['local-browser.create_profile', 'browser'],

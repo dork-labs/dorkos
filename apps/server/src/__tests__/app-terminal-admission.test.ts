@@ -293,9 +293,8 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/ext');
     // 69 -> 71: the last Express mounts move to Hono (DOR-2818): the Heartbeat
     // page and the credits answer join the Hono app as two mounts of their own,
-    // and the terminal's `/api/terminal` stays one. The credits answer and the
-    // Heartbeat page are capabilities the mount serves now (DOR-4978).
-    expect(mounts).toContain('/api/terminal');
+    // and the terminal's `/api/terminal` stays one. All three are capabilities the
+    // mount serves now (DOR-4978).
     // 71 -> 72: `/api/lan-access`, the network access switch (DOR-2930).
     expect(mounts).toContain('/api/lan-access');
     // 72 -> 73: the scoped local browser routes (DOR-2929).
@@ -362,7 +361,9 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/runs');
     // 68 -> 67: sharing agent files moved there too, so `/api/harness` is asked for by hand.
     // 67 -> 66: the own tunnel moved there too, so `/api/tunnel` is asked for by hand.
-    expect(mounts).toHaveLength(66);
+    // 66 -> 64: opening a terminal and claiming a waiting chat moved there too (DOR-4978), so
+    // `/api/terminal` and `/api/relay/unclaimed-chats` are asked for by hand.
+    expect(mounts).toHaveLength(64);
     const byHand = [
       '/',
       '/x/fixture',
@@ -405,6 +406,8 @@ describe('main HTTP admission through the real app', () => {
       '/api/team/admission-fixture/rooms',
       '/api/documents/index',
       '/api/remote-access/enrolment',
+      '/api/terminal',
+      '/api/relay/unclaimed-chats',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

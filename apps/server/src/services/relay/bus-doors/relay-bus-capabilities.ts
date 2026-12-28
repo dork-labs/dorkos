@@ -7,6 +7,7 @@
  * | `relay.list_messages`         | `GET /api/relay/messages`                    |
  * | `relay.get_message`           | `GET /api/relay/messages/{messageId}`        |
  * | `relay.get_message_trace`     | `GET /api/relay/messages/{messageId}/trace`  |
+ * | `relay.get_delivery_status`   | `GET /api/relay/messages/{messageId}/status` |
  * | `relay.list_exchanges`        | `GET /api/relay/conversations`               |
  * | `relay.list_mailboxes`        | `GET /api/relay/endpoints`                   |
  * | `relay.add_mailbox`           | `POST /api/relay/endpoints`                  |
@@ -30,9 +31,9 @@
  * (`routes/relay-prechecks.ts`).
  *
  * Removing a group of dead letters is `relay.remove_dead_letters`, behind the
- * account-owner bar (`relay-dead-letter-removal.ts`). One mailbox by its whole address, and
- * testing a chat route, are in `relay-address-doors.ts`. Sending a message and a delivery
- * receipt stay by hand (`routes/relay.ts`).
+ * account-owner bar (`relay-dead-letter-removal.ts`). A delivery receipt answers
+ * whose it is (`relay-delivery-status.ts`). One mailbox by its whole address, and testing a
+ * chat route, are in `relay-address-doors.ts`. Sending a message stays by hand (`routes/relay.ts`).
  *
  * @module services/relay/bus-doors/relay-bus-capabilities
  */
@@ -53,6 +54,8 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import { logger } from '../../../lib/logger.js';
+import { claimChatDomain } from '../claim-feed/claim-chat.js';
+import { getDeliveryStatusCapability } from './relay-delivery-status.js';
 import { RELAY_ADDRESS_DOORS } from './relay-address-doors.js';
 import { listExchanges } from './relay-exchanges.js';
 import { removeDeadLettersCapability } from './relay-dead-letter-removal.js';
@@ -334,6 +337,7 @@ const relayBusDomain: CapabilityDomain = {
     listMessagesCapability,
     getMessageCapability,
     getMessageTraceCapability,
+    getDeliveryStatusCapability,
     listExchangesCapability,
     listMailboxesCapability,
     addMailboxCapability,
@@ -347,10 +351,12 @@ const relayBusDomain: CapabilityDomain = {
 };
 
 /**
- * Both domains, composed on every server: while Relay or its chat-connection manager is
- * not running, each path's precheck answers the `/api` 404 first (`routes/relay-prechecks.ts`).
+ * The message and connection doors and the claim (`claim-feed/claim-chat.ts`), composed on every
+ * server: while Relay or its chat-connection manager is not running, each path's precheck answers
+ * the `/api` 404 first (`routes/relay-prechecks.ts`).
  */
 export const RELAY_BUS_DOMAINS: readonly CapabilityDomain[] = [
   relayBusDomain,
   relayConnectionDoorsDomain,
+  claimChatDomain,
 ];

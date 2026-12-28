@@ -17,11 +17,14 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
 import { RelayCore, noopLogger } from '@dorkos/relay';
 import type { ApiEnv } from '../../../../../http/api-chain.js';
+import { capabilityGroup } from '../../../../../http/__tests__/capability-group.js';
 import { honoRequestFacts } from '../../../../../http/request-facts.js';
+import { installProgramReach } from '../../../../../lib/program-reach/program-reach.js';
 import { createDirectChatRoutes } from '../../../../../routes/direct-chats.js';
-import { createReceiptStatusHandler } from '../../../../../routes/relay-delivery-receipts.js';
 import { PROBLEM_BY_CODE } from '../../../../../routes/room-error-response.js';
 import { createSearchRoutes } from '../../../../../routes/search.js';
+import { RELAY_BUS_DOMAINS } from '../../../../relay/bus-doors/relay-bus-capabilities.js';
+import { relayBusDepsFrom } from '../../../../relay/bus-doors/relay-bus-deps.js';
 import { RoomRepoConfigUnsafeError, type RoomErrorCode } from '../../../../rooms/index.js';
 import type { SearchScope } from '../../../../search/index.js';
 import { markIngress } from '../../../remote/ingress-mark.js';
@@ -46,6 +49,12 @@ let scope: SearchScope['sessions'] | undefined;
 
 beforeAll(() => {
   world = openParityWorld();
+  // The key reaches all chats: one held to its own never gets past `/api` to these routes.
+  installProgramReach({
+    setting: () => ({ reach: 'all', level: null, wordsTrusted: false }),
+    seated: () => new Set(),
+    savedKeyId: () => undefined,
+  });
   relayDir = mkdtempSync(join(tmpdir(), 'member-doors-relay-'));
   db = createTestDb();
   core = new RelayCore({ db, dataDir: join(relayDir, 'relay'), logger: noopLogger });
@@ -59,13 +68,14 @@ beforeAll(() => {
 });
 
 afterAll(async () => {
+  installProgramReach(null);
   await core.close();
   db.$client.close();
   rmSync(relayDir, { recursive: true, force: true });
   closeParityWorld(world);
 });
 
-/** The three routes, behind a stand-in for the chain's identity steps and body parser. */
+/** The routes, behind a stand-in for the chain's identity steps and body parser. */
 function doors(cell: ParityCell, method: string) {
   const app = new Hono<ApiEnv>();
   app.use(async (c, next) => {
@@ -86,7 +96,11 @@ function doors(cell: ParityCell, method: string) {
     throw UNSAFE;
   };
   app.route('/api/search', createSearchRoutes({ answer }));
-  app.get('/api/relay/messages/:messageId/status', createReceiptStatusHandler(core));
+  // The receipt status is `relay.get_delivery_status` on the mount (DOR-4978).
+  app.route(
+    '/',
+    capabilityGroup(RELAY_BUS_DOMAINS[0]!, relayBusDepsFrom({ relayCore: core })).routes
+  );
   return app;
 }
 

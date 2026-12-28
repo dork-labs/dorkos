@@ -39,6 +39,7 @@ const RELAY_WRITES: [string, Record<string, unknown>][] = [
   ['relay.reload_connections', {}],
   ['relay.remove_connection', { id: 'c-1' }],
   ['relay.remove_dead_letters', { source: 'made.up', reason: 'made up' }],
+  ['relay.claim_chat', { id: 'chat-1', claim: { agentId: 'agent-1' } }],
   ['relay.remove_mailbox', { subject: 'made.up' }],
   ['relay.test_binding', { id: 'b-1' }],
 ];

@@ -1,7 +1,7 @@
 /**
  * The deps of the A1 train's route-backed doors (DOR-4978), built for
  * {@link module:startup/steps/capabilities} from the route deps the hand routes
- * held, each only where its hand routes were mounted: closing a terminal,
+ * held, each only where its hand routes were mounted: the terminals,
  * saving a chat folder, a project's agent files, the instructions views, the
  * approvals waiting, the installed Shapes, the claim feed (Relay on
  * and the claim feed's store up), Relay's message and connection doors, the person's profile writes, the push
@@ -41,6 +41,8 @@ import {
   cancelAutoContinue,
   continueOptions,
 } from '../../../services/session/fleet/continue-service.js';
+import type { TerminalDoorDeps } from '../../../services/core/runtime-doors/terminal/terminal-capabilities.js';
+import { TerminalLimitError, type TerminalManager } from '../../../services/terminal/index.js';
 import type {
   CancelContinueRefusal,
   ContinueOptionsDeps,
@@ -198,6 +200,31 @@ export function chatRouteChangedRecorder(
 }
 
 /**
+ * The terminals the terminal doors open and close: the manager's own, with its limit said as
+ * `'full'`, so the door never imports terminal code.
+ *
+ * @param terminals - The terminal manager.
+ * @internal Exported for testing.
+ */
+export function terminalDoors(
+  terminals: Pick<TerminalManager, 'create' | 'destroy'>
+): TerminalDoorDeps {
+  return {
+    create: async (request, hooks) => {
+      try {
+        return { id: await terminals.create(request, hooks) };
+      } catch (err) {
+        if (err instanceof TerminalLimitError) return 'full';
+        throw err;
+      }
+    },
+    destroy: (id) => {
+      terminals.destroy(id);
+    },
+  };
+}
+
+/**
  * The route-backed doors' deps, from the route deps the hand routes held.
  *
  * @param deps - The route deps startup built.
@@ -219,7 +246,7 @@ export function routeDoorDeps(
   >
 ): Pick<
   CapabilityDeps,
-  | 'terminalCloseDeps'
+  | 'terminalDoorDeps'
   | 'sessionLocationDeps'
   | 'harnessStatusDeps'
   | 'harnessWriteDeps'
@@ -228,6 +255,7 @@ export function routeDoorDeps(
   | 'mcpConfigDeps'
   | 'shapeListDeps'
   | 'claimFeedDeps'
+  | 'claimChatDeps'
   | 'relayBusDeps'
   | 'relayConnectionDoorDeps'
   | 'relayConnectionWrites'
@@ -239,16 +267,15 @@ export function routeDoorDeps(
   | 'pushDoorDeps'
   | 'continueOptionsDeps'
   | 'canvasDocReadDeps'
+  | 'canvasDocWriteDeps'
 > {
   return {
     // Where a chat that ran out could continue, on every server (DOR-4978).
     continueOptionsDeps,
     // An agent folder's MCP servers, on every server as its hand route was (DOR-4978).
     mcpConfigDeps: mcpConfigReader,
-    // Closing a terminal, wherever one runs.
-    ...(deps.terminal && {
-      terminalCloseDeps: { destroy: deps.terminal.destroy.bind(deps.terminal) },
-    }),
+    // Opening and closing a terminal, wherever one runs.
+    ...(deps.terminal && { terminalDoorDeps: terminalDoors(deps.terminal) }),
     // Saving a folder to start chats in, where the saved folders' routes are mounted.
     ...(deps.sessionLocations && { sessionLocationDeps: { store: deps.sessionLocations } }),
     // A project's agent files: the status, Sync now, and moving a skill (DOR-4978).
@@ -297,5 +324,7 @@ export function routeDoorDeps(
     // A canvas document's reads, on `/api/canvas/docs/{id}` (DOR-5595): the document
     // channel the hand routes read, read at call time.
     canvasDocReadDeps: { channel: () => deps.docChannel },
+    // An event a document's page sends, and finishing one of its file saves (DOR-4978).
+    canvasDocWriteDeps: { channel: () => deps.docChannel },
   };
 }

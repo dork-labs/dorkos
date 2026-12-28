@@ -31,6 +31,11 @@ contractSuite(
       expect: { status: 404, body: NOT_FOUND },
     },
     {
+      name: 'a delivery status answers the /api 404 before it checks the message id',
+      path: '/api/relay/messages/not-an-id/status',
+      expect: { status: 404, body: NOT_FOUND },
+    },
+    {
       name: 'a connection door answers the /api 404',
       method: 'POST',
       path: '/api/relay/adapters/reloads',

@@ -125,6 +125,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'connectors.list_app_actions',
   'connectors.list_event_definitions',
   'connectors.list_event_subscriptions',
+  'connectors.add_event_subscription',
   'connectors.get_event_source',
   'connectors.remove_event_subscription',
   'connectors.list_catalog',
@@ -182,6 +183,9 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'canvas.list_doc_routes',
   'canvas.list_doc_work',
   'canvas.list_doc_file_saves',
+  // Its writes (DOR-4978).
+  'canvas.send_doc_event',
+  'canvas.recover_doc_file_save',
   'session-relay.status',
   'session-relay.presence',
   'session-relay.devices',
@@ -207,6 +211,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.list_messages',
   'relay.get_message',
   'relay.get_message_trace',
+  'relay.get_delivery_status',
   'relay.list_exchanges',
   'relay.list_mailboxes',
   'relay.add_mailbox',
@@ -230,6 +235,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.save_connection',
   'relay.confirm_connection_settings',
   'relay.unconfirm_connection_settings',
+  'relay.claim_chat',
   // Rooms, to-dos, the work queue, agents, work claims, audit and the work graph.
   ...MOUNTED_TEAM_CAPABILITY_IDS,
   'agent.pause',
@@ -482,6 +488,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'feedback.list_mine',
   'workbench.check_port',
   'workbench.check_frame_scripts',
+  'terminal.create',
   'terminal.close',
   'sessions.save_location',
 ];

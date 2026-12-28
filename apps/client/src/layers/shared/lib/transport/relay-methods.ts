@@ -84,7 +84,9 @@ export function createRelayMethods(baseUrl: string, getClientId: () => string) {
     },
 
     async getRelayDeliveryReceipt(messageId: string): Promise<RelayDeliveryReceipt> {
-      return await api.call('relay.getMessagesStatus', { path: { messageId } });
+      return (await api.call('relay.get_delivery_status', {
+        path: { messageId },
+      })) as RelayDeliveryReceipt;
     },
 
     async listRelayEndpoints(): Promise<unknown[]> {

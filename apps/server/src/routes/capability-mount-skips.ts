@@ -26,7 +26,7 @@ const CONNECTOR_GATE_FOLDED_IN =
 const NOTIFICATION_OWNER =
   'The capability runs the account-decision bar, the same check with the same answers.';
 
-/** Why a canvas document's reads may skip the document group's catch-all. */
+/** Why a canvas document's doors may skip the document group's catch-all. */
 const CANVAS_DOCS_CATCH_ALL =
   'The catch-all answers only a path no route serves; the body limit is a chain rule, run first.';
 
@@ -262,6 +262,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
     [
       'GET /api/connectors/connections/:connectionId/events/definitions',
       'GET /api/connectors/connections/:connectionId/events/subscriptions',
+      'POST /api/connectors/connections/:connectionId/events/subscriptions',
       'GET /api/connectors/connections/:connectionId/events/source',
       'DELETE /api/connectors/connections/:connectionId/events/subscriptions/:subscriptionId',
     ].flatMap((door) => [
@@ -387,8 +388,8 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
     1,
     'The capability asks the same first-Send bar before anything else (`callerFacts: personChat`).'
   ),
-  // A canvas document's reads (DOR-5595): the document group's catch-all answers only a path no
-  // route serves, and its body limit is the chain's own rule, which runs before the mount.
+  // A canvas document's reads and page writes (DOR-5595): the document group's catch-all answers
+  // only a path no route serves, and its body limit is the chain's own rule, run before the mount.
   ...Object.fromEntries(
     [
       'GET /api/canvas/docs/:id/channel',
@@ -396,6 +397,8 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'GET /api/canvas/docs/:id/routes',
       'GET /api/canvas/docs/:id/work',
       'GET /api/canvas/docs/:id/file-saves',
+      'POST /api/canvas/docs/:id/events',
+      'POST /api/canvas/docs/:id/file-saves/:eventId/recover',
     ].map((door) => [`${door} skips ALL /api/canvas/docs/*`, covers(1, CANVAS_DOCS_CATCH_ALL)])
   ),
   // A person's own feedback reports (DOR-4978): the feedback group's catch-all answers only a

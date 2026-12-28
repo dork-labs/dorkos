@@ -179,7 +179,7 @@ const BY_LEVEL = [
 ] as const;
 
 /** The capabilities only a key at Full autonomy runs. An id is here or in {@link BY_LEVEL}, never both. */
-const FULL_ONLY: readonly string[] = [];
+const FULL_ONLY = ['relay.claim_chat', 'terminal.create'] as const;
 
 /**
  * The answer for each capability that changes something, by id, or by
@@ -216,6 +216,10 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A send runs at the key's own level; below Act, a halt stops only the key's own runs.
   'agent.send': 'own',
   'runs.halt': 'own',
+  // A document takes a page's events from the person or an agent in its room, and its owner
+  // alone finishes a file save.
+  'canvas.recover_doc_file_save': 'person',
+  'canvas.send_doc_event': 'person',
   // The bell and its alerts are the owner's: each handler refuses every key itself.
   'notifications.mark_all_read': 'own',
   'notifications.mark_read': 'own',
