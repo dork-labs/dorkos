@@ -63,28 +63,24 @@ export function ApprovalList({ approvals }: ApprovalListProps) {
    *
    * The answer replaces the buttons with a checkmark, so the element the reader
    * was standing on stops existing — and focus falls to the body, which is
-   * nowhere. It goes to the next card's Allow instead, or to the list itself
-   * when that was the last thing left to answer.
+   * nowhere. It goes to the next card instead, or to the list itself when that
+   * was the last thing left to answer. Focus lands on the card, so a screen
+   * reader starts at its heading and Tab goes on to its buttons.
    *
-   * Deferred by a tick for the same reason the context menu defers its restore:
-   * at click time the swap has not rendered, so the next card's button is only
-   * findable afterwards.
+   * The next card is picked now, because an answered card moves to the end of
+   * the list. Focus waits a tick, because the swap has not rendered yet.
    */
   const handleDecided = useCallback((approvalId: string) => {
-    setTimeout(() => {
-      const list = listRef.current;
-      if (!list) return;
-      const cards = Array.from(list.querySelectorAll<HTMLElement>('[data-approval-id]'));
-      const answered = cards.findIndex((card) => card.dataset.approvalId === approvalId);
-      for (const card of cards.slice(answered + 1)) {
-        const next = card.querySelector<HTMLElement>('[data-slot="approval-allow"]');
-        if (next) {
-          next.focus();
-          return;
-        }
-      }
-      list.focus();
-    }, 0);
+    const list = listRef.current;
+    if (!list) return;
+    const cards = Array.from(list.querySelectorAll<HTMLElement>('[data-approval-id]'));
+    const answered = cards.findIndex((card) => card.dataset.approvalId === approvalId);
+    // The cards after it first, then the ones the person skipped.
+    const next = [...cards.slice(answered + 1), ...cards.slice(0, Math.max(answered, 0))]
+      // Every card still waiting can be said no to, whatever else it offers.
+      .find((card) => card.querySelector('[data-slot="approval-deny"]'))
+      ?.querySelector<HTMLElement>('[data-slot="approval-card"]');
+    setTimeout(() => (next?.isConnected ? next : list).focus(), 0);
   }, []);
 
   return (
