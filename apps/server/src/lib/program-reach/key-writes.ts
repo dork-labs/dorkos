@@ -9,9 +9,6 @@
  * | Act           | a person is asked for a destructive one, or new agent instructions |
  * | Full autonomy | runs, by the same permission gate as any caller                    |
  *
- * Opening a terminal is held tighter, since a shell can run any command: a person is
- * asked each time at every level but Full autonomy ({@link opensShell}).
- *
  * A capability in {@link FULL_ONLY} runs at Full autonomy alone: a key at any other level is
  * refused, and nobody is asked.
  *
@@ -129,7 +126,6 @@ const BY_LEVEL = [
   'relay.add_connection',
   'relay.add_mailbox',
   'relay.block_unclaimed_chat',
-  'relay.claim_chat',
   'relay.create_binding',
   'relay.delete_binding',
   'relay.disable_adapter',
@@ -161,7 +157,6 @@ const BY_LEVEL = [
   'templates.create',
   'templates.delete',
   'terminal.close',
-  'terminal.create',
   'tunnel.close_tunnel',
   'ui.approve_doc_route',
   'ui.click',
@@ -184,7 +179,7 @@ const BY_LEVEL = [
 ] as const;
 
 /** The capabilities only a key at Full autonomy runs. An id is here or in {@link BY_LEVEL}, never both. */
-const FULL_ONLY: readonly string[] = [];
+const FULL_ONLY = ['relay.claim_chat', 'terminal.create'] as const;
 
 /**
  * The answer for each capability that changes something, by id, or by
@@ -352,9 +347,8 @@ function byLevel(level: () => TurnPermissionLevel): KeyWrites {
     asks({ id, tier, input }) {
       // The one read with a row, a request for access, asks a person itself.
       if (tier === 'observe' || keyWriteAnswer(id) !== 'level') return false;
-      const now = level();
-      if (opensShell(id)) return !isFullAutonomy(now);
-      if (now.asks !== 'when-risky') return now.asks === 'always';
+      const { asks } = level();
+      if (asks !== 'when-risky') return asks === 'always';
       return tier === 'destructive' || rewritesInstructions(id, input);
     },
     runsUnasked: () => isFullAutonomy(level()),
@@ -364,11 +358,6 @@ function byLevel(level: () => TurnPermissionLevel): KeyWrites {
 /** Whether a level is Full autonomy: any other, one added later included, is not. */
 function isFullAutonomy({ asks, reach }: TurnPermissionLevel): boolean {
   return asks === 'never' && reach === 'everything';
-}
-
-/** Whether a call opens a shell, which can then run any command on this computer. */
-function opensShell(id: string): boolean {
-  return id === 'terminal.create';
 }
 
 /** Whether a call changes the words an agent runs on. */

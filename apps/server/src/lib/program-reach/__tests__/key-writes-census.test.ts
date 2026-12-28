@@ -73,15 +73,6 @@ describe('a key', () => {
     expect(codeFor({ credential: 'api-key' }, 'operator.update_agent')).toBe('key_read_only');
   });
 
-  it('is asked about before it opens a terminal at any level but Full autonomy', () => {
-    const asks = (id: string) =>
-      keyWritesOf({ user: keyUser('full') })?.asks({ id, tier: 'act', input: { cwd: '/x' } });
-    expect(asks('terminal.create')).toBe(false);
-    // A level added later that never asks, but does not reach everything.
-    everyKeyReachesAll({ asks: 'never', reach: 'edit' });
-    expect([asks('terminal.create'), asks('terminal.close')]).toEqual([true, false]);
-  });
-
   it('needs Full autonomy for a `full` row, and nobody is asked', () => {
     const rows = KEY_WRITES as Record<string, (typeof KEY_WRITES)[string]>;
     rows['testfull.change_it'] = 'full';

@@ -130,45 +130,37 @@ describe('claiming a waiting chat, by its path and by id', () => {
       everyKeyReachesAll(PROGRAM_LEVELS[level]);
       const { id } = store.recordSighting({ adapterId: 'tg', chatId: '9', chatKind: 'dm' }).chat;
       const claim = { agentId: 'agent-a', ...looser };
-      const send = (headers: Record<string, string> = {}) =>
-        request(app)
-          .post(url(id))
-          .set({ Authorization: 'Bearer made-up-key', ...headers })
-          .send(door === 'its id' ? { id, claim } : claim);
-      return { id, send, res: await send() };
+      return request(app)
+        .post(url(id))
+        .set({ Authorization: 'Bearer made-up-key' })
+        .send(door === 'its id' ? { id, claim } : claim);
     }
 
-    it.each(['Ask first', 'Act', 'Full autonomy'] as const)(
-      'refuses a looser claim at %s, with no card and no route',
+    it('refuses a looser claim at Full autonomy, with no card and no route', async () => {
+      const res = await claimAt('Full autonomy', { permissionMode: 'bypassPermissions' });
+      expect(res.status).toBe(403);
+      expect(res.body).toMatchObject({
+        code: 'operator_only',
+        detail: 'Only the owner can change what a chat connection may do, in the app.',
+      });
+      expect(approvals.listPending()).toEqual([]);
+      expect(bindingStore.getAll()).toEqual([]);
+    });
+
+    it.each(['Read only', 'Ask first', 'Act'] as const)(
+      'refuses any claim at %s, with no card and no route',
       async (level) => {
-        const { res } = await claimAt(level, { permissionMode: 'bypassPermissions' });
-        expect(res.status).toBe(403);
-        expect(res.body).toMatchObject({
-          code: 'operator_only',
-          detail: 'Only the owner can change what a chat connection may do, in the app.',
-        });
+        for (const claim of [{ bridge: false }, { permissionMode: 'bypassPermissions' }]) {
+          const res = await claimAt(level, claim);
+          expect([res.status, res.text]).toEqual([403, expect.stringContaining('Full autonomy')]);
+        }
         expect(approvals.listPending()).toEqual([]);
         expect(bindingStore.getAll()).toEqual([]);
       }
     );
 
-    it('answers a claim at the default mode by its level', async () => {
-      expect((await claimAt('Read only')).res.status).toBe(403);
-      expect(approvals.listPending()).toEqual([]);
-
-      const { id, send, res } = await claimAt('Ask first', { bridge: false });
-      expect([res.status, res.body.status]).toEqual([202, 'approval_required']);
-      expect(bindingStore.getAll()).toEqual([]);
-      const [card] = approvals.listPending();
-      for (const shown of [id, 'agent-a']) expect(card?.summary).toContain(shown);
-      expect(approvals.grant(res.body.approvalId)).toBeUndefined();
-      const yes = { 'X-DorkOS-Approval': res.body.approvalToken };
-      expect((await send(yes)).status).toBe(claimed);
-      expect(bindingStore.getAll()).toHaveLength(1);
-    });
-
     it('runs one at the default mode at Full autonomy', async () => {
-      expect((await claimAt('Full autonomy')).res.status).toBe(claimed);
+      expect((await claimAt('Full autonomy')).status).toBe(claimed);
       expect(bindingStore.getAll()).toHaveLength(1);
     });
   });

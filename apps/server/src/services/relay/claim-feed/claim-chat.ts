@@ -265,7 +265,7 @@ const claimChatCapability = defineCapability({
     'check as any new chat route. `bridge: true` also answers the chat in a channel. A `201` ' +
     'means the claim stands; a channel that could not be made is reported as `bridgeError`. ' +
     'A `permissionMode` looser than a new chat route’s default waits for the owner to confirm ' +
-    'it’s them (`428`), and is refused to an API key.',
+    'it’s them (`428`), and is refused to an API key. An API key needs Full autonomy to claim one.',
   tier: 'act',
   area: null,
   areaNote: 'answering chats a connection heard from with no chat route, as the app does',
