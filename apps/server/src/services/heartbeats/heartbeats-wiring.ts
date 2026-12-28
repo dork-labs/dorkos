@@ -17,7 +17,7 @@
 import { setBeatChatLookup, setBeatSessionSource } from '../tasks/agent-mode/agent-mode-beats.js';
 import { randomUUID } from 'node:crypto';
 import { agentPause } from '../mesh/pause/index.js';
-import { and, desc, eq, gt, inArray } from 'drizzle-orm';
+import { and, desc, eq, gt } from 'drizzle-orm';
 import type { MeshCore } from '@dorkos/mesh';
 import { agentConnectionAttachments, pulseRuns, pulseSchedules, type Db } from '@dorkos/db';
 import { resolveWorkingHours, zonedDay } from '@dorkos/shared/working-hours';
@@ -100,16 +100,17 @@ export interface HeartbeatsHandle {
 }
 
 /**
- * An agent's failed or parked runs since a moment, read off the task tables.
+ * An agent's failed runs since a moment, read off the task tables. A refused run is
+ * left out: its agent is told once, by a rule of its own (DOR-4545).
  *
  * @param db - The server's database.
+ * @internal Exported for testing.
  */
-function ownRunReader(db: Db) {
+export function ownRunReader(db: Db) {
   return (agentId: string, sinceIso: string | null): OwnRun[] =>
     db
       .select({
         id: pulseRuns.id,
-        status: pulseRuns.status,
         name: pulseSchedules.name,
         finishedAt: pulseRuns.finishedAt,
         createdAt: pulseRuns.createdAt,
@@ -119,7 +120,7 @@ function ownRunReader(db: Db) {
       .where(
         and(
           eq(pulseSchedules.agentId, agentId),
-          inArray(pulseRuns.status, ['failed', 'needs_attention']),
+          eq(pulseRuns.status, 'failed'),
           ...(sinceIso ? [gt(pulseRuns.createdAt, sinceIso)] : [])
         )
       )
@@ -129,7 +130,6 @@ function ownRunReader(db: Db) {
       .map((row) => ({
         id: row.id,
         taskName: row.name,
-        status: row.status as 'failed' | 'needs_attention',
         at: row.finishedAt ?? row.createdAt,
       }));
 }

@@ -74,6 +74,7 @@ import { RUN_ENDS } from './run-turn-stream.js';
 import type { RunRecordOptions } from './record-setup/run-record-options.js';
 
 export type { RunRecordOptions } from './record-setup/run-record-options.js';
+import { REFUSED_SCHEDULE_SOURCE, refusedScheduleWords } from './effects/refused-schedule.js';
 import { StartPayloadSchema, type StartPayload } from './effects/start-payload.js';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 
@@ -343,6 +344,11 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
   // A watcher's run reads its words from its fire; a refused one ends its watch (one-wake §5.3).
   port.registerSource(WAKE_FIRE_SOURCE, wakeFireWords(wakes));
   watchWakeRuns(port, wakes);
+  // A refused schedule's run reads its words from the schedule; one with no turn tells the person.
+  port.registerSource(
+    REFUSED_SCHEDULE_SOURCE,
+    refusedScheduleWords(effects, handlerDeps?.refusedSchedules, now)
+  );
   const worker = new EffectWorker({
     effects,
     ...dispatch,
@@ -363,6 +369,9 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
           ? { scheduleCeilingOf: handlerDeps.scheduleCeilingOf }
           : {}),
         ...(handlerDeps?.beatOfChat ? { beatOfChat: handlerDeps.beatOfChat } : {}),
+        ...(handlerDeps?.refusedSchedules
+          ? { refusedSchedules: handlerDeps.refusedSchedules }
+          : {}),
       }),
       ...restartHandlers({
         runs: store,

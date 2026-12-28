@@ -92,18 +92,20 @@ describe('formatCompletionMessage', () => {
         true
       )
     ).toBe(
-      "Mailroom had a command refused\nOpen the schedule to fix it.\nYou won't get another notice about it until it runs cleanly and fails again."
+      "Mailroom had a command refused\nOpen the schedule. Change its task so it skips that command, or review its mode.\nYou won't get another notice about it until it runs cleanly and fails again."
     );
     expect(
       formatCompletionMessage(
         task,
         run({ status: 'needs_attention', refusedTools: ['mcp__sample__search'] })
       )
-    ).toBe('Mailroom was refused sample: search\nOpen the schedule to fix it.');
+    ).toBe(
+      'Mailroom was refused sample: search\nOpen the schedule. Change its task so it skips sample: search, or review its mode.'
+    );
   });
 
   it.each([true])('reserves the complete guidance within 280 characters (streak: %s)', (streak) => {
-    const tail = `Open the schedule to fix it.${streak ? "\nYou won't get another notice about it until it runs cleanly and fails again." : ''}`;
+    const tail = `, or review its mode.${streak ? "\nYou won't get another notice about it until it runs cleanly and fails again." : ''}`;
     for (const refusedTools of [['Bash'], [`mcp__sample__${'long'.repeat(200)}`]]) {
       const body = formatCompletionMessage(
         { ...task, displayName: 'Nightly sample report '.repeat(100) },

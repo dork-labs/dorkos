@@ -27,6 +27,8 @@ import {
   type RunCommand,
 } from '../gatherers/index.js';
 import { triageByRules } from '../triage-rules.js';
+import { ownRunReader } from '../heartbeats-wiring.js';
+import { TaskStore } from '../../tasks/task-store.js';
 import { AuditLog } from '../../record/audit/audit-log.js';
 import { eq } from 'drizzle-orm';
 import { env } from '../../../env.js';
@@ -188,13 +190,23 @@ describe('todos', () => {
 });
 
 describe('schedules', () => {
-  it('turns failed and parked runs into keyed changes', async () => {
-    const changes = await createSchedulesGatherer(() => [
-      { id: 'run1', taskName: 'Invoices', status: 'failed', at: '2026-10-12T09:30:00Z' },
-      { id: 'run2', taskName: 'Digest', status: 'needs_attention', at: '2026-10-12T09:40:00Z' },
-    ])(ctx());
-    expect(changes.map((c) => c.key)).toEqual(['run:run1', 'run:run2']);
-    expect(changes[1]!.summary).toMatch(/needs a person/);
+  it('turns failed runs into keyed changes, and leaves a refused one to its own rule (DOR-4545)', async () => {
+    const store = new TaskStore(db);
+    const task = store.createTask({
+      name: 'invoices',
+      description: 'test',
+      prompt: 'test',
+      agentId: 'agent-juno',
+      filePath: '/demo/tasks/invoices/SKILL.md',
+    });
+    const [failed, refused] = [
+      store.createRun(task.id, 'scheduled'),
+      store.createRun(task.id, 'scheduled'),
+    ];
+    store.updateRun(failed.id, { status: 'failed' });
+    store.updateRun(refused.id, { status: 'needs_attention', refusedTools: ['Bash'] });
+    const changes = await createSchedulesGatherer(ownRunReader(db))(ctx({ since: null }));
+    expect(changes.map((c) => c.key)).toEqual([`run:${failed.id}`]);
   });
 });
 
