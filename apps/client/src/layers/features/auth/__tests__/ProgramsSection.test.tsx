@@ -146,7 +146,9 @@ describe('the sheet', () => {
     await user.click(within(sheet).getByLabelText('Act'));
     await user.click(within(sheet).getByLabelText('All chats'));
     expect(within(sheet).getByText('Works at the Act level')).toBeInTheDocument();
-    expect(within(sheet).getByText('Reads every chat')).toBeInTheDocument();
+    expect(
+      within(sheet).getByText('Reads every chat, and the files DorkOS can open')
+    ).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Save' }));
     expect(updateProgram).toHaveBeenCalledWith('key-1', {
       level: PROGRAM_LEVELS.Act,
