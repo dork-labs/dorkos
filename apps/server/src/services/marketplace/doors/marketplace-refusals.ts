@@ -316,6 +316,24 @@ export function marketplaceFailure(err: unknown): CapabilityToolError {
 }
 
 /**
+ * Put one field on a refusal's payload that the caller is sent and the log is not. The mount
+ * writes a refusal's payload to the debug log; these hold folder paths and what a package runs,
+ * which no marketplace log line has carried. Not enumerable, so the logger's JSON skips it and the
+ * schema that reads the refusal back still finds it.
+ *
+ * @param payload - The refusal's code and sentence.
+ * @param name - The field.
+ * @param value - What it holds.
+ */
+export function keptFromLog(
+  payload: Record<string, unknown>,
+  name: string,
+  value: unknown
+): Record<string, unknown> {
+  return Object.defineProperty(payload, name, { value, enumerable: false });
+}
+
+/**
  * What a dev link refusal throws on the mount: the code, status, sentence and
  * fields `DevLinkError.toProblem()` answered with on the hand route.
  *
@@ -325,7 +343,9 @@ export function devLinkFailure(err: DevLinkError): CapabilityToolError {
   const problem = err.toProblem();
   const code = `MARKETPLACE_DEV_LINK_${problem.code.toUpperCase()}`;
   if (!isMarketplaceRefusalCode(code)) return marketplaceRefusal('MARKETPLACE_INTERNAL_ERROR');
-  return new CapabilityToolError({ code, error: problem.detail, details: err.details });
+  return new CapabilityToolError(
+    keptFromLog({ code, error: problem.detail }, 'details', err.details)
+  );
 }
 
 /**

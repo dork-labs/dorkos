@@ -40,6 +40,7 @@ import {
   type FolderConfigDigests,
   type FolderConfigPart,
 } from '@dorkos/shared/computer-asks';
+import { parseSetupJson } from '@dorkos/shared/setup-card-text';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { agentFileHooks, hookScriptFiles } from './folder-config-scripts.js';
 import { sha256 } from '../repo-settings/repo-files.js';
@@ -129,7 +130,7 @@ function readJsonFile(file: string): FileRead {
   // still one DorkOS won't read on every launch.
   if (Buffer.byteLength(text) > MAX_FILE_BYTES) return { kind: 'unverifiable' };
   try {
-    return { kind: 'parsed', value: JSON.parse(text) as unknown };
+    return { kind: 'parsed', value: parseSetupJson(text) };
   } catch {
     return { kind: 'malformed', text };
   }

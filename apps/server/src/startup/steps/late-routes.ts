@@ -356,7 +356,6 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     legacyRecordSweep,
     currentMeshCore: () => refs.meshCore,
     currentSweptProjects: () => refs.sweptProjects,
-    currentCapabilityRegistry: () => refs.capabilityRegistry,
     mountedRouters,
     honoDeps: deps,
   }));

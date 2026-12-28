@@ -79,7 +79,7 @@ An allowlisted route keeps its hand route and a hand `registerPath` in `services
 
 ## Operation ids
 
-Every operation in the document has an `operationId`. It is the name a generated client calls the operation by, so **changing one is an API change**, even when the path stays put. The docs site still files its pages by path and method (`name: { algorithm: 'v1' }` in `apps/site/scripts/generate-api-docs.ts`), so an id change moves no page URL.
+Every operation in the document has an `operationId`. It is the name a generated client calls the operation by, so **changing one is an API change**, even when the path stays put. On a `stable` operation the lint gate's `renamed-id` fails the change unless a changelog fragment it adds or edits names both ids ("`x.get` is now `x.read`", under `### Note for people upgrading`). The docs site still files its pages by path and method (`name: { algorithm: 'v1' }` in `apps/site/scripts/generate-api-docs.ts`), so an id change moves no page URL.
 
 - **A capability-projected path** uses its capability id (`audit.get`). The REST path and `POST /api/capabilities/:id/invoke` are two documented doors onto one capability definition, so they share its name. Capability ids keep their own style: snake_case words, and sometimes a group other than the path's (`audit.running_chats` on `GET /api/sessions/running`).
 - **A hand-set id wins.** Pass `operationId` to `registerPath` and the generator keeps it.
@@ -405,15 +405,16 @@ Every rule blocks except `hand-registered-path`, which is **advisory** (`blockin
 
 ### When it goes red
 
-| The step says                                              | What to do                                                                                                                                              |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<rule> in <group>: N (baseline M)`                        | Your change added a finding. The step lists what it found in that group; fix the new one.                                                               |
-| `..., and the baseline holds none there`                   | First finding of that rule in a group. Fix it; the baseline is never added to.                                                                          |
-| `down to N` or `none left`                                 | You fixed something. Run `pnpm check:api-lint -- --update` and commit the lowered baseline.                                                             |
-| `baseline raised` or `added to the baseline`               | The baseline was edited upward by hand. Revert that edit and fix the finding instead.                                                                   |
-| `undocumented-route: <route> is served but not documented` | Document the route, or, if it is never a callable API, give its allowlist entry `keptOut` (above).                                                      |
-| `lost-stable: <operation> was stable and is now <label>`   | Add `stability: 'stable'` to the capability's `http` surface and regenerate the docs, or, if you mean it, say so in a new changelog fragment.           |
-| `cannot run` (exit 2)                                      | An input is missing or not valid JSON, the baseline lists an `undocumented-route` entry, or `--base` is not a commit. A gate that cannot measure fails. |
+| The step says                                                         | What to do                                                                                                                                                                |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<rule> in <group>: N (baseline M)`                                   | Your change added a finding. The step lists what it found in that group; fix the new one.                                                                                 |
+| `..., and the baseline holds none there`                              | First finding of that rule in a group. Fix it; the baseline is never added to.                                                                                            |
+| `down to N` or `none left`                                            | You fixed something. Run `pnpm check:api-lint -- --update` and commit the lowered baseline.                                                                               |
+| `baseline raised` or `added to the baseline`                          | The baseline was edited upward by hand. Revert that edit and fix the finding instead.                                                                                     |
+| `undocumented-route: <route> is served but not documented`            | Document the route, or, if it is never a callable API, give its allowlist entry `keptOut` (above).                                                                        |
+| `lost-stable: <operation> was stable and is now <label>`              | Add `stability: 'stable'` to the capability's `http` surface and regenerate the docs, or, if you mean it, say so in a new changelog fragment.                             |
+| `renamed-id: <operation> had the operationId <old> and now has <new>` | Keep the old id, or name both ids in one changelog fragment, under `### Note for people upgrading`. A `preview` operation and one whose path also changed are not judged. |
+| `cannot run` (exit 2)                                                 | An input is missing or not valid JSON, the baseline lists an `undocumented-route` entry, or `--base` is not a commit. A gate that cannot measure fails.                   |
 
 ### Adding a route that passes
 
@@ -433,7 +434,7 @@ A new route is a capability with an `http` surface, served by the generic mount 
 
 ## Marketplace (`/api/marketplace/*`)
 
-The marketplace routes are mounted at `/api/marketplace` and backed by injected service dependencies (source manager, cache, fetcher, installer, uninstall/update flows). Route file: `apps/server/src/routes/marketplace.ts`, with one module per route group under `apps/server/src/routes/marketplace/`.
+The marketplace routes are mounted at `/api/marketplace` and backed by injected service dependencies (source manager, cache, fetcher, installer, uninstall/update flows). They are capabilities the mount serves (`apps/server/src/services/marketplace/doors/`), except previewing a package, which is by hand in `apps/server/src/routes/marketplace/package-actions.ts`.
 
 | Method   | Path                                            | Description                                                                                         |
 | -------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |

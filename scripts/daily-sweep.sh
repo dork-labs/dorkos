@@ -22,15 +22,18 @@
 # security-gate.mjs), is marked P0. This list does not replace pr-gates, the
 # merge gate; it is Security's after-merge read.
 #
-# collect: reads every PR merged into main since <since-iso> and writes, per PR,
-#          <out-dir>/<n>/{meta.json,labels.txt,files.txt,patches.txt}. Reads only
-#          (GH overrides the gh binary; REPO defaults to $GITHUB_REPOSITORY, then
-#          dork-labs/dorkos).
+# collect: reads every PR that landed on main since <since-iso> and writes, per PR,
+#          <out-dir>/<n>/{meta.json,labels.txt,files.txt,patches.txt}. A stacked PR
+#          keeps the branch below it as its base even when it lands on main, so
+#          the search takes every base; a PR based on another branch is kept only
+#          when its merge commit is on main. Reads only (GH overrides the gh
+#          binary; REPO defaults to $GITHUB_REPOSITORY, then dork-labs/dorkos).
 # render:  pure (reads only <out-dir> and the repo's own rule files). Prints the
 #          markdown list: a design section, a QA section, a Security section,
 #          and a count of the rest. A PR whose inputs cannot be read is listed
 #          under all three, so nothing silently leaves the review. With the issue's
-#          previous body, a PR already ticked there stays ticked.
+#          previous body, a PR already ticked there stays ticked, in the section
+#          it was ticked in: one reviewer's tick never ticks another's item.
 #
 # Public text only: PR numbers, titles, authors and the rule's own reason
 # (paths). Never a finding: Security files those privately. No
@@ -53,26 +56,49 @@ err() {
   exit 2
 }
 
+# on_main <base> <merge-commit>: prints yes or no; non-zero when it cannot tell.
+on_main() {
+  local status
+  [ "$1" = main ] && echo yes && return 0
+  [[ "$2" =~ ^[0-9a-f]{40}$ ]] || return 1
+  status=$("$GH" api "repos/$REPO/compare/main...$2" --jq .status) || return 1
+  case "$status" in
+    behind | identical) echo yes ;;
+    ahead | diverged) echo no ;;
+    *) return 1 ;;
+  esac
+}
+
 collect() {
-  local since=$1 out=$2 n pjq
+  local since=$1 out=$2 n pjq base merge landed
   [[ "$since" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]+Z$ ]] || usage
   mkdir -p "$out" || err "no out dir"
   pjq=$(bash "$here/qa-real-data.sh" patches-jq) || err "could not load qa-real-data.sh's patch filter"
   "$GH" api --paginate -X GET search/issues \
-    -f q="repo:$REPO is:pr is:merged base:main merged:>=$since" -f per_page=100 \
-    --jq '.items[].number' >"$out/prs.txt" || err "could not search merged PRs"
+    -f q="repo:$REPO is:pr is:merged merged:>=$since" -f per_page=100 \
+    --jq '.items[].number' >"$out/merged.txt" || err "could not search merged PRs"
+  : >"$out/prs.txt"
   while IFS= read -r n; do
     [[ "$n" =~ ^[1-9][0-9]*$ ]] || continue
     mkdir -p "$out/$n"
-    "$GH" api "repos/$REPO/pulls/$n" \
-      --jq '{number, title, author: .user.login, merged_at}' >"$out/$n/meta.json" &&
-      "$GH" api --paginate "repos/$REPO/issues/$n/labels?per_page=100" --jq '.[].name' >"$out/$n/labels.txt" &&
+    if ! "$GH" api "repos/$REPO/pulls/$n" \
+      --jq '{number, title, author: .user.login, merged_at, base: .base.ref, merge: .merge_commit_sha}' >"$out/$n/meta.json" ||
+      ! base=$(jq -r '.base // ""' "$out/$n/meta.json") ||
+      ! merge=$(jq -r '.merge // ""' "$out/$n/meta.json") ||
+      ! landed=$(on_main "$base" "$merge"); then
+      echo "$n" >>"$out/prs.txt"
+      : >"$out/$n/unreadable"
+      continue
+    fi
+    [ "$landed" = yes ] || continue
+    echo "$n" >>"$out/prs.txt"
+    "$GH" api --paginate "repos/$REPO/issues/$n/labels?per_page=100" --jq '.[].name' >"$out/$n/labels.txt" &&
       "$GH" api --paginate "repos/$REPO/pulls/$n/files?per_page=100" \
         --jq '.[] | {filename, previous_filename, status, additions, deletions, patch} | tojson' >"$out/$n/files.jsonl" &&
       jq -r '.filename' "$out/$n/files.jsonl" >"$out/$n/files.txt" &&
       jq -r -s "$pjq" "$out/$n/files.jsonl" >"$out/$n/patches.txt" ||
       : >"$out/$n/unreadable"
-  done <"$out/prs.txt"
+  done <"$out/merged.txt"
 }
 
 # One line from a rule's reason: its first flagged path and how many more.
@@ -119,10 +145,21 @@ security_needs() {
   ' "$1" "file://$gate_dir/security-gate.mjs"
 }
 
+# ticks <body-file>: "<section> <n>" for each ticked item, by the section heading
+# above it (Design, QA or Security).
+ticks() {
+  awk '/^### /{s = $2} /^- \[[xX]\] #[0-9]+ /{sub(/^#/, "", $3); if (s != "") print s, $3}' "$1"
+}
+
+# box <section> <n> <ticks>: the item's checkbox, ticked when that section ticked it.
+box() {
+  grep -qxF "$1 $2" <<<"$3" && printf '%s' '- [x]' || printf '%s' '- [ ]'
+}
+
 render() {
-  local out=$1 since=$2 prev=${3:-} d n title author line reason design="" qa="" security="" rest=0 total=0 ticked=""
+  local out=$1 since=$2 prev=${3:-} d n title author item reason design="" qa="" security="" rest=0 total=0 ticked=""
   if [ -n "$prev" ] && [ -f "$prev" ]; then
-    ticked=$(grep -oE '^- \[[xX]\] #[0-9]+ ' "$prev" | grep -oE '[0-9]+' | sort -u)
+    ticked=$(ticks "$prev")
   fi
   [ -d "$out" ] && [ -f "$out/prs.txt" ] || err "no collected sweep in $out"
   while IFS= read -r n; do
@@ -131,31 +168,30 @@ render() {
     total=$((total + 1))
     title=$(jq -r '.title // "?"' "$d/meta.json" 2>/dev/null) || title="?"
     author=$(jq -r '.author // "?"' "$d/meta.json" 2>/dev/null) || author="?"
-    line="- [ ] #$n $title (by $author)"
-    grep -qxF "$n" <<<"$ticked" && line="- [x] #$n $title (by $author)"
+    item="#$n $title (by $author)"
     if [ -e "$d/unreadable" ]; then
-      design+="$line: could not read this PR, check it by hand"$'\n'
-      qa+="$line: could not read this PR, check it by hand"$'\n'
-      security+="$line: could not read this PR, check it by hand"$'\n'
+      design+="$(box Design "$n" "$ticked") $item: could not read this PR, check it by hand"$'\n'
+      qa+="$(box QA "$n" "$ticked") $item: could not read this PR, check it by hand"$'\n'
+      security+="$(box Security "$n" "$ticked") $item: could not read this PR, check it by hand"$'\n'
       continue
     fi
     local hit=0
     if reason=$(bash "$here/design-ok.sh" needs "$d/labels.txt" "$d/files.txt" "$title" 2>/dev/null); then
-      design+="$line: $(summarize "$reason")"$'\n'
+      design+="$(box Design "$n" "$ticked") $item: $(summarize "$reason")"$'\n'
       hit=1
     fi
     if reason=$(bash "$here/qa-real-data.sh" needs "$d/labels.txt" "$d/files.txt" "$d/patches.txt" 2>/dev/null); then
-      qa+="$line: $(summarize "$reason")"$'\n'
+      qa+="$(box QA "$n" "$ticked") $item: $(summarize "$reason")"$'\n'
       hit=1
     fi
     if ! reason=$(security_needs "$d" 2>/dev/null); then
-      security+="$line: could not classify its paths, check it by hand"$'\n'
+      security+="$(box Security "$n" "$ticked") $item: could not classify its paths, check it by hand"$'\n'
       hit=1
     elif [ -n "$reason" ]; then
       if [ "$(head -n 1 <<<"$reason")" = P0 ]; then
-        security+="$line: $(summarize "$reason") (P0, deep-review list)"$'\n'
+        security+="$(box Security "$n" "$ticked") $item: $(summarize "$reason") (P0, deep-review list)"$'\n'
       else
-        security+="$line: $(summarize "$reason")"$'\n'
+        security+="$(box Security "$n" "$ticked") $item: $(summarize "$reason")"$'\n'
       fi
       hit=1
     fi

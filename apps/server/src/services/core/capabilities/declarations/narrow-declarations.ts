@@ -24,6 +24,7 @@ import { assertGateActionId } from './gate-action.js';
 import { assertRequires } from './requires.js';
 import { assertExperiment } from './experiment-gate.js';
 import { assertRoomCaller } from './room-caller.js';
+import { assertCallerSplit } from '../caller-split/declaration.js';
 import { UNRECORDED_CAPABILITY_IDS } from '../context/unrecorded-call.js';
 
 /** The one request fact each of these capabilities may read with no caller bar in front of it. */
@@ -103,6 +104,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['connectors.remove_event_subscription', 'handler-rules'],
   // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
   ['sessions.report_stream_health', 'handler-rules'],
+  // A chat's settings: its handler keeps `no-raise`, so a mode only goes down from the network.
+  ['sessions.update', 'handler-rules'],
   // A chat's own canvas and cancelling its handoff (DOR-4978): signed rows that keep no rule.
   ['sessions.open_canvas_document', 'handler-rules'],
   ['sessions.update_canvas_document', 'handler-rules'],
@@ -268,8 +271,9 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
  *   without being listed for it, a caller bar it may not ({@link assertCallerBar}), a confirm-first bar other than its listed one, `person-held` or `confirmFirst` on a
  *   capability any agent may call, or `handler-rules` with an MCP surface or the account-owner hold;
  *   or an `http.stepUp` hold it may not declare ({@link assertStepUpHold}), a hold that tries
- *   first with no `when` ({@link assertTryFirst}), or the room routes' caller where it may not
- *   ({@link assertRoomCaller}), or a person's calls left unrecorded ({@link assertUnrecorded}).
+ *   first with no `when` ({@link assertTryFirst}), the room routes' caller where it may not
+ *   ({@link assertRoomCaller}), a split between people and agents it may not declare
+ *   ({@link assertCallerSplit}), or a person's calls left unrecorded ({@link assertUnrecorded}).
  */
 export function assertNarrowDeclarations(
   capability: Pick<
@@ -284,6 +288,8 @@ export function assertNarrowDeclarations(
     | 'gateActionId'
     | 'requires'
     | 'roomAuthorAccess'
+    | 'callerSplit'
+    | 'preflight'
     | 'personCallsUnrecorded'
     | 'tier'
     | 'auditAction'
@@ -299,6 +305,7 @@ export function assertNarrowDeclarations(
   assertRequires(capability);
   assertExperiment(capability);
   assertRaisedHintsOnly(capability);
+  assertCallerSplit(capability);
   if (capability.cancelWindow && !CANCEL_WINDOW_CAPABILITY_IDS.has(id)) {
     throw new Error(`Capability registry: "${id}" may not declare a cancel window.`);
   }

@@ -142,7 +142,10 @@ describe('a link that points at another agent after the card', () => {
       { identity: LEAD, mcpServer: 'in-session' },
       { approvals: world.approvals, session } as never
     );
-    await vi.waitFor(() => expect(world.approvals.listPending()).toHaveLength(1));
+    // The card takes 0.6 to 1.6 s to appear on a busy machine; the default wait is 1 s.
+    await vi.waitFor(() => expect(world.approvals.listPending()).toHaveLength(1), {
+      timeout: 4_000,
+    });
     swapLink();
     world.approvals.grant(world.approvals.listPending()[0]!.approvalId);
     const result = await held;

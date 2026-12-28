@@ -127,8 +127,6 @@ export const HELD_WRITES = new Set([
   'post /api/connectors/agent-requests/{requestId}/decision',
   'post /api/connectors/agent-requests/{requestId}/authentication-flows',
   'post /api/connectors/mini-app-access/decision',
-  'post /api/workspaces',
-  'delete /api/workspaces/{id}',
   'post /api/tasks/{id}/approve-file',
   'post /api/tasks/{id}/connector-reads',
   'post /api/tasks/{id}/undo-agent-mode',

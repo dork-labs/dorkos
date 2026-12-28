@@ -97,16 +97,14 @@ beforeEach(async () => {
   };
   const routes = createMarketplaceRoutes({
     dorkHome: home,
-    capabilityRegistry: () => registry,
-    onPluginsChanged: () => undefined,
     devLinks,
   } as unknown as MarketplaceRouteDeps);
   target.mount(
     honoGroupListener(
       [
-        // The list, the preview and the unlink are served by the capability mount (DOR-4978).
+        // All of them are served by the capability mount (DOR-4978).
         capabilityGroup(marketplaceReadsDomain, mountDeps),
-        capabilityGroup(marketplaceDoorsDomain, mountDeps),
+        capabilityGroup([marketplaceDoorsDomain, marketplaceDomain], mountDeps),
         { path: '/api/marketplace', routes },
       ],
       {

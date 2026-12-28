@@ -28,6 +28,7 @@ const deps = {
   shapeListDeps: {
     dorkHome: home,
     activeShape: () => null,
+    applyDeps: {} as never,
     forkDeps: { dorkHome: home, logger: noopLogger, getActiveShape },
   },
 };

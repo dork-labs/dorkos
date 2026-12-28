@@ -1316,10 +1316,12 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       const mounted = /(limit-history|chat-messages)$/.test(url) || url === `${S}/${person}`;
       expect(answer.json, url).toEqual(mounted ? MOUNT_SESSION_NOT_FOUND : SESSION_NOT_FOUND);
     }
-    for (const url of [`${S}/${person}/answers`, `${S}/${person}/opened`]) {
-      const answer = await call(server, 'POST', url, { toolCallId: 't' }, AGENT);
-      expect(answer.status, url).toBe(404);
-      expect(answer.json, url).toEqual(SESSION_NOT_FOUND);
+    for (const route of ['answers', 'opened']) {
+      const body = { toolCallId: 't' };
+      const answer = await call(server, 'POST', `${S}/${person}/${route}`, body, AGENT);
+      expect(answer.status, route).toBe(404);
+      const told = route === 'opened' ? MOUNT_SESSION_NOT_FOUND : SESSION_NOT_FOUND;
+      expect(answer.json, route).toEqual(told);
     }
     // A message to a person's chat is refused like a read; starting a new one is not.
     const intoPerson = await call(

@@ -27,9 +27,8 @@ import {
   PERSON_SESSION_REQUIRED_MESSAGE,
   personSessionWasMissing,
 } from '../lib/person-without-session.js';
-import { clearsTheAgentBar } from '../lib/caller-authority.js';
 import type { ApiEnv } from './api-chain.js';
-import { problem, readJsonBody } from '@dorkos/http-kit';
+import { problem } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from './request-facts.js';
 
 /**
@@ -108,22 +107,6 @@ export function askForPersonBeforeTaskWrite(): MiddlewareHandler<ApiEnv> {
     const facts = honoRequestFacts(c);
     if (!readsOnly(c.req.method) && fromTheApp(facts) && isPersonWithoutSession(facts)) {
       return stepUpAnswer(c, facts);
-    }
-    await next();
-  };
-}
-
-/**
- * Only the person changes how much a chat may do (DOR-3330): a `PATCH` that
- * sets a chat's permission mode needs them, and nothing else.
- */
-export function personOnlyModeChange(): MiddlewareHandler<ApiEnv> {
-  return async (c, next) => {
-    const body = readJsonBody(c) as { permissionMode?: unknown } | undefined;
-    const facts = honoRequestFacts(c);
-    if (body?.permissionMode !== undefined && !clearsTheAgentBar(facts)) {
-      if (fromTheApp(facts) && isPersonWithoutSession(facts)) return stepUpAnswer(c, facts);
-      return problem(c, 'person_only', { detail: 'Only you can change what this chat may do.' });
     }
     await next();
   };

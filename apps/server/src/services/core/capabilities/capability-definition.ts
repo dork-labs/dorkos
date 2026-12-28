@@ -46,6 +46,7 @@ import type { ApprovalSubjectDeclaration } from '../approvals/approval-subject.j
 import type { GrantedApproval } from './tier-enforcement.js';
 import type { CapabilityConfirmFirst } from './declarations/confirm-first.js';
 import type { CapabilityStepUpHold } from './declarations/step-up-hold.js';
+import type { CapabilityCallerSplit } from './caller-split/declaration.js';
 import type {
   PermissionForAction,
   ToolCallEscalation,
@@ -495,6 +496,11 @@ export interface CapabilityDefinition<
   confirmFirst?: CapabilityConfirmFirst<z.infer<In>>;
   /** With `http.stepUp`, what the hand routes' hold helper holds ({@link CapabilityStepUpHold}). */
   stepUpHold?: CapabilityStepUpHold<z.infer<In>>;
+  /**
+   * This capability holds a person and puts an agent on a card ({@link CapabilityCallerSplit}).
+   * Only the ids `CALLER_SPLIT_CAPABILITIES` lists may declare one.
+   */
+  callerSplit?: CapabilityCallerSplit<z.infer<In>>;
   /**
    * Whether this capability's handler reads or writes as the caller's room
    * author (`context.roomAuthor`), fixed here and never chosen at call time or

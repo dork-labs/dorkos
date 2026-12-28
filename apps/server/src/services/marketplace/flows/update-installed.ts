@@ -22,7 +22,7 @@
  * check resolved, so an installation's `installPath` and `agentPath` are the
  * same however the caller spelled the directory, and `GET /installed` rows join
  * to these checks. The gate and the notification carry the CALLER's spelling
- * for the requested project (see `confineProjectPath` in `routes/marketplace/context.ts`):
+ * for the requested project (see `doors/marketplace-confined-project.ts`):
  * an approval token binds to the arguments the caller sent, and listeners match
  * the project the way the person picked it. {@link callerSpelling} maps one to
  * the other; an agent's project is spelled as the registry has it.
@@ -91,8 +91,8 @@ export interface ReinstallGateInput {
 /**
  * The distinct `marketplace.install` inputs a set of reinstalls is authorized
  * with at the capability tier gate: one per package and scope, in the caller's
- * spelling of the scope. The HTTP apply asks the tier gate about each of these
- * before any network work, as the per-package route always did.
+ * spelling of the scope. The HTTP apply has each of these decided before it
+ * changes anything.
  *
  * @param records - The installations the apply covers.
  * @param requested - The project the request named, in both spellings.

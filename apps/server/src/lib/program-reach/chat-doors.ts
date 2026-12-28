@@ -246,6 +246,8 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'sessions.get_settings': SEAT_BY_ID,
   'sessions.read_app_resource': SEAT_BY_ID,
   'sessions.report_stream_health': SEAT_BY_ID,
+  'sessions.mark_opened': SEAT_BY_ID,
+  'sessions.update': SEAT_BY_ID,
   'sessions.fork': SEAT_BY_ID,
   'sessions.reload_plugins': SEAT_BY_ID,
   'sessions.switch_now': SEAT_BY_ID,

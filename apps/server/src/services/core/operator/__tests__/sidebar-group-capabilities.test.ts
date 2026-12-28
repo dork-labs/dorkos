@@ -19,6 +19,7 @@ import type { OperatorToolResult } from '../operator-tool-handlers.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 import type { SidebarItemRefInput } from '../sidebar-item-refs.js';
 import type { CapabilityHandlerContext } from '../../capabilities/registry.js';
+import '../../../../__tests__/setup/reaches-a-turn.js';
 
 /** Every guarded write the handlers made, in order, as production built it. */
 const { writes } = vi.hoisted(() => ({ writes: [] as GuardedConfigWrite[] }));

@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { ClaudeCodeRuntime } from '../services/runtimes/claude-code/claude-code-runtime.js';
 import { itColdStart } from './cold-start.js';
+import './setup/reaches-a-turn.js';
 
 let root: string;
 let home: string;

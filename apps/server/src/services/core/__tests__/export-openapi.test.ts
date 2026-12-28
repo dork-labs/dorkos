@@ -174,11 +174,15 @@ describe('export-openapi', () => {
       '200',
       '202',
       '400',
+      '401',
       '403',
       '404',
+      '409',
       '412',
       '428',
+      '500',
       '502',
+      '503',
     ]);
     const body = (
       updates?.post?.requestBody as {

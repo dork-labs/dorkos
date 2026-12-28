@@ -17,7 +17,6 @@ import { createTestDb } from '@dorkos/test-utils/db';
 
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
 import { gateViewOf } from '../declarations/gate-action.js';
-import { APPLY_SHAPE_ACTION } from '../../../../routes/shapes.js';
 import { ApprovalService } from '../../approvals/index.js';
 import { eventFanOut } from '../../event-fan-out.js';
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
@@ -60,10 +59,12 @@ const RUNS = ['marketplace.uninstall', 'mcp.import', 'tasks_delete', 'mesh_unreg
 /** Every destructive action DorkOS declares, as the gate receives it. */
 function destructiveActions(): (GatedAction & PermissionGatedAction)[] {
   // As the gate decides each: a moved tool by its old name (C9a).
-  const capabilities = composeCapabilityRegistryForDocs()
-    .capabilities.filter((cap) => cap.tier === 'destructive')
-    .map((cap) => gateViewOf(cap));
-  return [...capabilities, APPLY_SHAPE_ACTION];
+  return (
+    composeCapabilityRegistryForDocs()
+      // One that stands for an older action is decided as that action, which is listed here.
+      .capabilities.filter((cap) => cap.tier === 'destructive' && !cap.callerSplit?.gateAs)
+      .map((cap) => gateViewOf(cap))
+  );
 }
 
 describe('destructive actions under Trusted, with nothing set', () => {

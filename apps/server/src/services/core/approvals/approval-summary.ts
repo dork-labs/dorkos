@@ -37,6 +37,7 @@ import {
   redactSecretsInText,
 } from '@dorkos/shared/approval-text';
 import { isSecretInputKey } from '@dorkos/shared/capabilities';
+import { maskUrlValues } from '@dorkos/shared/setup-card-text';
 
 // The value rules a card shares with the computer side's checks (spec
 // `computer-side-starts-alone` §5.7) live in `@dorkos/shared/approval-text`.
@@ -96,6 +97,15 @@ function renderFieldName(field: string): string {
   return safe.length > 0 ? safe : 'field';
 }
 
+/** Fields that hold a server's address: shown by host, path and query names. */
+const ADDRESS_FIELDS: ReadonlySet<string> = new Set(['connection.url']);
+
+/** A declared field's value as the card reads it. */
+function displayValue(input: unknown, field: string): unknown {
+  const value = readApprovalInputPath(input, field);
+  return ADDRESS_FIELDS.has(field) && typeof value === 'string' ? maskUrlValues(value) : value;
+}
+
 /**
  * Read a dotted path out of a parsed input value.
  *
@@ -141,7 +151,7 @@ export function summaryFields(
   if (displayFields) {
     return displayFields.map((field) => ({
       field: renderFieldName(field),
-      value: renderSummaryValue(readApprovalInputPath(input, field)),
+      value: renderSummaryValue(displayValue(input, field)),
     }));
   }
   if (!input || typeof input !== 'object' || Array.isArray(input)) return [];

@@ -36,7 +36,7 @@ import { PERSONAL_MARKETPLACE_NAME } from '../../marketplace-mcp/personal-market
 import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
 import type { ReadMarkSource } from '../turn-power/live-outsider-turns.js';
-import { COMPUTER_READS } from './declarations/computer-reads.js';
+import { COMPUTER_READS, WORKSPACE_READS } from './declarations/computer-reads.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
 import { MESH_READS } from './declarations/mesh-reads.js';
 import { OUTSIDE_READS } from './declarations/outside-reads.js';
@@ -310,15 +310,15 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'operator.sidebar_remove_from_group': 'local',
   // What a package's npm libraries were found to have (DOR-2395) is a stranger's words.
   'marketplace.install': orAuditFinding(),
-  // A person's skip answers with nothing (DOR-3069).
-  'marketplace.skip_security_update': 'local',
-  // A person's undo answers with the version now installed (DOR-4852); no agent reaches it.
-  'marketplace.revert_update': 'local',
-  // ...and its checks carry a security fix's summary, the marketplace's words (DOR-3069).
+  'marketplace.install_package': orAuditFinding(),
+  // An update's checks also carry a security fix's summary, the marketplace's words (DOR-3069).
   'marketplace.update': orAuditFinding(anySecuritySummary('checks')),
+  'marketplace.apply_updates': orAuditFinding(anySecuritySummary('checks')),
   'marketplace.uninstall': 'local',
+  'marketplace.uninstall_package': 'local',
   'marketplace.create_package': 'local',
   'marketplace.link': 'local',
+  'marketplace.create_dev_link': 'local',
   'marketplace.cache_status': 'local',
   'marketplace.list_dev_links': 'local',
   // The cache, and raising a held-back card again (DOR-4978): counts, paths and `asked`.
@@ -347,6 +347,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   ...MESH_READS,
   ...PERSON_TOOL_READS,
   ...TEMPLATE_READS,
+  ...WORKSPACE_READS,
   // Which mini app ids a folder change loaded and put away (DOR-4978).
   'extensions.follow_folder': 'local',
   // Whether a mini app's server half started, never why not (DOR-4978).
@@ -575,6 +576,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.get_limit_history': 'local',
   // A task's stop answers a receipt only.
   'sessions.stop_task': 'local',
+  'sessions.mark_opened': 'local',
+  // The chat's own settings and title, as it answers them back.
+  'sessions.update': 'local',
   // What became of the chat's own background work: four words, nothing another chat sent.
   'chat.stop_background_work': 'local',
   // A person's own reads (DOR-4978): the accounts a chat could continue on, by their labels,
@@ -592,14 +596,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'diff.advance_baseline': 'local',
   'diff.pending': 'local',
   'diff.revert': 'local',
-  'workspaces.list': 'local',
-  // One workspace, by its id or a path inside it (DOR-4978): what DorkOS recorded making it.
-  'workspaces.get': 'local',
-  'workspaces.lookup': 'local',
-  'workspaces.scan': 'local',
-  'workspaces.pin': 'local',
-  // A workspace's dev ports (DOR-4978): numbers DorkOS gave it.
-  'workspaces.read_ports': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
   // The settings write answers with DorkOS's own settings, secrets withheld (DOR-4978).

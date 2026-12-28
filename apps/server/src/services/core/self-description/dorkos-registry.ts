@@ -155,6 +155,8 @@ import {
   workspaceChatsFilter,
 } from '../../record/audit/chat-read/chat-read-check.js';
 import { workspaceKitTools } from '../../workspace/workspace-capabilities.js';
+import { workspaceWrites } from '../../workspace/workspace-writes.js';
+import { workspaceWriteCapabilities } from '../runtime-doors/workspaces/workspace-write-capabilities.js';
 import { templatesDomain } from '../agent-templates/template-catalog.js';
 import { homeSkillDomain } from '../runtime-doors/home-skill-capability.js';
 import { settingsDoors } from '../runtime-doors/settings/settings-doors.js';
@@ -210,10 +212,8 @@ export const uiDomain = kitHomeDomain('ui', browserSeatKitTools);
 
 /**
  * The workspace reads and the pin: home-only kit tools; the home filters the list's chats.
- *
- * @internal Exported for tests, which compose it alone; production composes it here.
  */
-export const workspacesDomain = kitHomeDomain('workspaces', workspaceKitTools, (id) =>
+const workspaceReads = kitHomeDomain('workspaces', workspaceKitTools, (id) =>
   id === 'workspaces.list'
     ? { filter: workspaceChatsFilter }
     : id === 'workspaces.get'
@@ -233,6 +233,16 @@ export const workspacesDomain = kitHomeDomain('workspaces', workspaceKitTools, (
           }
         : {}
 );
+
+/**
+ * Every workspace capability: the reads and the pin, and making and removing one.
+ *
+ * @internal Exported for tests, which compose it alone; production composes it here.
+ */
+export const workspacesDomain = {
+  ...workspaceReads,
+  capabilities: [...workspaceReads.capabilities, ...workspaceWriteCapabilities(workspaceWrites)],
+};
 
 /**
  * The chat family with a person's "Stop all background work" beside
@@ -552,9 +562,7 @@ export function composeDorkOsCapabilityRegistry(
  * **Every** is literal, and it is load-bearing well beyond OpenAPI. Production
  * has one caller — `core/openapi-registry.ts`, which projects this registry into
  * the document — and the rest are guards that assert against it:
- * `routes/__tests__/shapes.test.ts` proves no capability has claimed the
- * `shapes.apply` id `routes/shapes.ts` reserves, `core/__tests__/dorkos-tool-gate.test.ts`
- * builds its tool-tier lookup from it, and the in-session tool-exposure and
+ * `core/__tests__/dorkos-tool-gate.test.ts` builds its tool-tier lookup from it, and the in-session tool-exposure and
  * context-tool-names suites build their probe sessions from it. A domain missing
  * from this list is a domain none of them can see. `connectorExecutionDomain` was
  * missing from exactly here between #1635 — which added it to the boot composer

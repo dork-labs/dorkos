@@ -13,7 +13,6 @@ import type { ApplyShapeDeps } from '../../services/shapes/apply-shape.js';
 import { createFsShapeManifestResolver } from '../../services/shapes/shape-services.js';
 import { shapeListDepsFrom, shapeListDomain } from '../../services/shapes/shape-list-capability.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
-import { createShapesRoutes } from '../shapes.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 const SHAPE = 'northwind-ops';
@@ -95,11 +94,9 @@ describe('Shape apply confirmation', () => {
     getEnabledExtensions: () => [],
   };
   const owner = frontDoorStepUpHarness(() => [
-    // The fork is `shapes.fork` on the capability mount (DOR-4978).
     capabilityGroup(shapeListDomain, {
       shapeListDeps: shapeListDepsFrom({ dorkHome, applyDeps, forkDeps }),
     }),
-    { path: '/api/shapes', routes: createShapesRoutes({ dorkHome, applyDeps, forkDeps }) },
   ]);
   beforeAll(() => installShapeOnDisk(dorkHome, SHAPE));
   afterAll(() => rmSync(dorkHome, { recursive: true, force: true }));

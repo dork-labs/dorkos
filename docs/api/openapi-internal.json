@@ -15187,43 +15187,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/sessions/{sessionId}/opened": {
-      "post": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Mark a session opened by you",
-        "description": "Called by the app each time its chat page shows a session, so the session carries `lastTouchedByYouAt` on every device (spec `your-activity-first` D3). Recorded only for a person at the app: no `X-DorkOS-Agent` header, an `X-Client-Id` header, and with login on, a browser session rather than an API key. Any other caller gets the same `204` and nothing is recorded, so an agent or a script can never make a session read as yours. Takes no body.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Accepted; recorded when the caller is a person at the app"
-          },
-          "400": {
-            "description": "The id is not a session id (`invalid_request`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.createOpened",
-        "x-stability": "internal"
-      }
-    },
     "/api/sessions/{sessionId}/command-intents/{intent}": {
       "post": {
         "tags": [
@@ -40567,6 +40530,134 @@
           }
         },
         "x-stability": "internal"
+      }
+    },
+    "/api/sessions/{sessionId}/opened": {
+      "post": {
+        "operationId": "sessions.mark_opened",
+        "x-stability": "internal",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Mark a chat opened by you",
+        "description": "Called by the app each time its chat page shows a chat, so the chat carries `lastTouchedByYouAt` on every device (spec `your-activity-first` D3). Recorded only for a person at the app: no `X-DorkOS-Agent` header, an `X-Client-Id` header, and with login on, a browser sign-in rather than an API key. An API key needs Full autonomy to call it. Any other caller gets the same `204` and nothing is recorded. Takes no body.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat, by its session id."
+            },
+            "required": true,
+            "description": "The chat, by its session id.",
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Mark a chat opened by you result"
+          },
+          "400": {
+            "description": "`invalid_request`: the id is not a chat id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: an agent caller may not read this chat.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the chat id matches more than one chat.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the open wasn’t recorded. The server log says why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`runtime_not_available`: the chat’s program isn’t running here; `temporarily_unavailable`: chats can’t be read right now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/sessions/{sessionId}/mcp-app/resource": {

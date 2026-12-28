@@ -1,5 +1,5 @@
 {
-  "$comment": "Each pending hand route's network reach, pinned before it moves onto the capability mount (DOR-4978, ADR 261125-114705 decision 3), signed by Security (t2d). reach: list (the central network list refuses it before routing), refused (the mount refuses it not_from_network), observe (a read), handler-rules (the mount lets the network through and the handler keeps its rules). rules: the network rules a handler-rules handler keeps ('none', or each of no-raise, no-yes, no-standing-yes, turn-limit, no-reason-on-held-deny, own-sign-out-only, owner-lowers, no-plain-agent-rename); every rule needs a proof on the REST path and on /invoke once the route moves, and a no-yes row also a deny-runs proof that a no from the network still runs (network-reach-proofs.ts). bar: the caller bar it keeps (only these routes may take handler-rules behind one). movesWith: the ticket a route waits for. Rows are written once and never changed; one leaves only when its route is deleted. The one change Security signed: POST /api/connectors/connections/:connectionId/pause, list to handler-rules with owner-lowers (DOR-4977, t2d 12-04). Checked by apps/server/src/http/__tests__/network-reach-census.test.ts.",
+  "$comment": "Each pending hand route's network reach, pinned before it moves onto the capability mount (DOR-4978, ADR 261125-114705 decision 3), signed by Security (t2d). reach: list (the central network list refuses it before routing), refused (the mount refuses it not_from_network), observe (a read), handler-rules (the mount lets the network through and the handler keeps its rules). rules: the network rules a handler-rules handler keeps ('none', or each of no-raise, no-yes, no-standing-yes, turn-limit, no-reason-on-held-deny, own-sign-out-only, owner-lowers, no-plain-agent-rename); every rule needs a proof on the REST path and on /invoke once the route moves, and a no-yes row also a deny-runs proof that a no from the network still runs (network-reach-proofs.ts). bar: the caller bar it keeps (only these routes may take handler-rules behind one). movesWith: the ticket a route waits for. Rows are written once and never changed; one leaves only when its route is deleted. The two changes Security signed: POST /api/connectors/connections/:connectionId/pause, list to handler-rules with owner-lowers (DOR-4977, t2d 12-04), and POST /api/sessions/:id/opened, handler-rules with no rule to observe (DOR-4978). Checked by apps/server/src/http/__tests__/network-reach-census.test.ts.",
   "routes": {
     "POST /api/approvals/:id/ask-again": {
       "reach": "handler-rules",
@@ -648,8 +648,7 @@
       "reason": "Chat level: working inside a chat at the chat’s own level."
     },
     "POST /api/sessions/:id/opened": {
-      "reach": "handler-rules",
-      "rules": ["none"],
+      "reach": "observe",
       "reason": "Chat level: working inside a chat at the chat’s own level."
     },
     "POST /api/sessions/:id/stream-health": {

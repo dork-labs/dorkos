@@ -127,7 +127,7 @@ import { createRemoteCommunitiesRoutes } from '../routes/remote-communities.js';
 import { createSearchRoutes, type SearchRouterDeps } from '../routes/search.js';
 import { createSessionLocationsRoutes } from '../routes/session-locations.js';
 import { createSessionRoutes, type SessionRouteDeps } from '../routes/sessions.js';
-import { createShapesRoutes, type ShapesRouterDeps } from '../routes/shapes.js';
+import type { ShapeDoorDeps } from '../services/shapes/shape-list-capability.js';
 import { createTasksRoutes, type TasksRouterDeps } from '../routes/tasks.js';
 import type { TerminalManager } from '../services/terminal/index.js';
 import { gateCommunityConnections, gateRemoteCommunities } from '../middleware/spaces-enabled.js';
@@ -144,7 +144,6 @@ import { createRunEventsRoutes } from '../routes/run-events.js';
 import uploadRoutes from '../routes/uploads.js';
 import pageOwnerViewRoutes from '../routes/page-owner-view.js';
 import workbenchServeRoutes from '../routes/workbench-serve.js';
-import workspaceRoutes from '../routes/workspaces.js';
 import { serverRolePolicy } from '../startup/compose/role-policy.js';
 
 /**
@@ -174,7 +173,7 @@ export interface ComposedGroupDeps {
    * Installed Shapes, and applying and forking them (`/api/shapes`). Only
    * handed over when the marketplace started (`startup/marketplace.ts`).
    */
-  shapes?: ShapesRouterDeps;
+  shapes?: ShapeDoorDeps;
   /**
    * Package sources, installs, updates, held-back packages and dev links
    * (`/api/marketplace`). Only handed over when the marketplace started
@@ -390,7 +389,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // The global stream over SSE (its WebSocket twin is an upgrade, `routes/events-socket.ts`).
   app.route('/api/events', eventsRoutes);
   app.route('/api/runs', createRunEventsRoutes(registry)); // One run's stream (spec `send-to-an-agent` §9.2).
-  app.route('/api/workspaces', workspaceRoutes);
   app.route('/api/projects', projectRoutes);
   // `/api/read-cursors` is `read-cursors.get` and `read-cursors.advance` on the mount (DOR-4978).
   // A person renaming an agent writes one Activity row (DOR-3156).
@@ -454,7 +452,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   if (deps.sessionLocations) {
     app.route('/api/session-locations', createSessionLocationsRoutes(deps.sessionLocations));
   }
-  if (deps.shapes) app.route('/api/shapes', createShapesRoutes(deps.shapes));
   if (deps.marketplace) {
     app.route('/api/marketplace', createMarketplaceRoutes(deps.marketplace));
   }

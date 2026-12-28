@@ -24,6 +24,11 @@
  * all about the irreversible thing that ran. An unidentified caller completing
  * something irreversible is the single most important line in this feed.
  *
+ * The one exception is a person at a capability that answers people and agents
+ * differently (`caller-split/side.ts`). The server proved who asked, so their
+ * own uninstall is no unidentified call: it is the audit log's, like any change
+ * a person makes.
+ *
  * ## An unidentified change goes to the audit log, not the feed
  *
  * The registry now reports every non-read call, identified or not (spec
@@ -294,9 +299,11 @@ export function createCapabilityAttributionObserver(
     }
     const identity = context.identity;
     // An anonymous ordinary change is the audit log's alone; an anonymous
-    // irreversible action is also the feed's (see the module TSDoc). The
-    // registry reports no anonymous read but the one below.
-    if (!identity && capability.tier !== 'destructive') {
+    // irreversible action is also the feed's (see the module TSDoc), unless the
+    // server proved it was a person (`callerSplit`): the audit log names them.
+    // The registry reports no anonymous read but the one below.
+    const byPerson = context.callerSplit?.side === 'person';
+    if (!identity && (capability.tier !== 'destructive' || byPerson)) {
       // The person's own read past an area Blocked for agents is the one read
       // reported (DOR-4978): recorded as the request's person, from its proof.
       if (context.personRead) return recordPersonRead(capability, context, ok, readGroup);

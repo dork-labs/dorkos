@@ -303,7 +303,7 @@ export function routeDoorDeps(
         resolveProjects: projectsOfFolders,
       },
     }),
-    // The installed Shapes, where the marketplace mounted the Shape routes.
+    // The installed Shapes, where the marketplace started.
     ...(deps.shapes && { shapeListDeps: shapeListDepsFrom(deps.shapes) }),
     ...claimFeedDepsFrom(deps.relay !== undefined, deps.unclaimedChats),
     // Relay's message and connection doors, where its hand routes were mounted (DOR-4978).

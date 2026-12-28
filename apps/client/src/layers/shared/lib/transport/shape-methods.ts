@@ -31,8 +31,9 @@ export function createShapeMethods(baseUrl: string) {
       return (await readAllPages(read, (page) => page.shapes, '/shapes')).rows;
     },
 
-    applyShape(name: string): Promise<ApplyShapeResult> {
-      return api.call('shapes.create_application', { path: { name } });
+    // On the capability mount too, so its answer takes the same cast.
+    async applyShape(name: string): Promise<ApplyShapeResult> {
+      return (await api.call('shapes.apply', { path: { name } })) as ApplyShapeResult;
     },
 
     // On the capability mount too, so its answer takes the same cast.

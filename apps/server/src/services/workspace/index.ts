@@ -168,6 +168,8 @@ export interface WorkspaceCaller {
   confirmationToken?: string;
   /** Whether this caller can carry a token back; `false` remembers it here. */
   carriesToken: boolean;
+  /** Ask even about a workspace that needs no card: nobody was proven to be calling. */
+  everyTime?: boolean;
   /** The chat set to Full autonomy that asked, when one did (see {@link WorkspaceGate}). */
   fullChat?: { sessionId: string; agentPath?: string } | undefined;
   /**
@@ -196,6 +198,7 @@ export function workspaceGateFor(caller: WorkspaceCaller): WorkspaceGate {
     provider: approvals(),
     name: caller.name,
     ...(caller.requestedBy && { requestedBy: caller.requestedBy }),
+    ...(caller.everyTime && { everyTime: true }),
   };
   const gate = caller.carriesToken
     ? cardWorkspaceGate({

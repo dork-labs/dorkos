@@ -24,7 +24,8 @@ apps/server/src/services/workspace/
   worktree-scan.ts                         # read-only adoption scan of the root (DOR-1056)
   index.ts                                 # createWorkspaceSubsystem() + get/setWorkspaceManager()
   workspace-capabilities.ts                # the reads, the pin and the ports, on the capability mount
-apps/server/src/routes/workspaces.ts       # make and remove (hand routes until DOR-5540)
+  workspace-writes.ts                      # making and removing, behind the capability mount
+apps/server/src/services/core/runtime-doors/workspaces/  # those two capabilities
 apps/client/src/layers/entities/workspace  # useWorktreeScan, useWorkspaceForSession
 apps/client/.../features/status/GitStatusItem.tsx     # the session-view indicator
 apps/client/.../widgets/workspaces         # the /workspaces page (read-only)
@@ -60,7 +61,9 @@ checkout another agent is working in (DOR-1056).
   the server with no permission prompt. Then the gate decides:
   - **A person** is shown a workspace that brings anything (409
     `needs_review` on `POST /api/workspaces`) and sends back
-    `approvedReviewHash`.
+    `approvedReviewHash`, which waits for "Confirm it's you" (`428`). The
+    source is read again after that: if it brings anything else by then,
+    nothing is made and the answer is `409` again.
   - **An agent** gets a `workspaces.create` approval card for every clone and
     for a worktree whose source runs hooks. It retries with
     `confirmationToken`.

@@ -308,7 +308,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
     [
       'ALL /api/sessions/:id/*',
       'DELETE /api/sessions/:sessionId/canvas/:documentId',
-      'PATCH /api/sessions/:id',
+      'PATCH /api/sessions/:sessionId',
       'PATCH /api/sessions/:sessionId/canvas/:documentId',
       // Answering, stopping a chat or a task, and reading its queue are a person's (DOR-4982, DOR-4978).
       'POST /api/sessions/:id/answers',
@@ -326,7 +326,7 @@ const REFUSED: readonly (readonly [reason: string, routes: readonly string[]])[]
       'POST /api/sessions/:id/devtools/recording',
       'POST /api/sessions/:sessionId/fork',
       'POST /api/sessions/:sessionId/mcp-app/resource',
-      'POST /api/sessions/:id/opened',
+      'POST /api/sessions/:sessionId/opened',
       'POST /api/sessions/:sessionId/process/switch',
       'POST /api/sessions/:id/queue/:messageId/steer',
       'POST /api/sessions/:sessionId/reload-plugins',

@@ -21,10 +21,6 @@ const M3_GROUPS = [
   'connector-writes-back',
   'mini-app-access-page',
   'marketplace/package-actions',
-  'marketplace/updates',
-  'marketplace/dev-links',
-  'shapes',
-  'workspaces',
   'task-file-approve',
   'task-connector-reads',
   'task-mode-undo',
@@ -78,7 +74,6 @@ const EXCEPTIONS: Record<string, string> = {
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
   'marketplace/package-actions POST /packages/:name/previews':
     'Shows what an install would do; installs nothing.',
-  'marketplace/package-actions POST /packages/:name/uninstall': 'Removes a package.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
   'runtimes POST /codex/provision':
@@ -151,6 +146,8 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'front-door-step-up.ts': 'The shared helper itself rechecks the bar.',
   'capability-dispatch.ts':
     'Reads the person bar only to open the person-only door (audience person, or the declared person bar) on a capability, and runs a confirm-first capability’s declared bar (account owner, or front door) before anything is held; it grants nothing, and the tier and permission gate still run inside registry.invoke (N). Confirm-first capabilities are checked below.',
+  'capability-caller-split.ts':
+    'Decides which side of a person-or-agent door a call is on, with the rule the hand routes used; it serves no route and grants nothing. A person’s side waits on the capability’s own hold, checked with the other held capabilities.',
   'capability-confirm-first.ts':
     'Holds a confirm-first capability call through its declared bar, runAccountWrite or runFrontDoorWrite; every such capability is checked below.',
   // Shared bars and helpers: their callers are classified here one by one.
@@ -164,7 +161,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'session-person-birth.ts':
     'Reads and validates an existing draft source; no mounted write route.',
   'session-workspace-caller.ts': 'Shared workspace check for a chat turn; no write route.',
-  'marketplace/context.ts': 'Shared marketplace bars; its routes are classified here.',
   // Writes that only narrow, answer once, or touch the person's own records (N).
   'canvas-doc-work-review.ts': 'Replays or clears one batch of a page’s events (N).',
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
@@ -251,8 +247,6 @@ const NARROWING: Record<string, string[]> = {
   'session-relay POST /resume': ['paused'],
   'devices DELETE /sessions/:id': ['own'],
   'cloud PUT /credits/default': ['!useCredits'],
-  // Not narrowing: an agent's link, which the tool gate already carded and decided.
-  'marketplace/dev-links POST /dev-links': ['!person'],
   // DOR-4794: turning writes back off only narrows, so it answers at once.
   'connector-writes-back PUT /connections/:connectionId/writes-back': ['!on'],
 };
@@ -506,8 +500,6 @@ describe('front-door write census', () => {
       'mini-app-access-page': '/api/connectors',
       'connector-providers': '/api/connectors/providers',
       'marketplace/package-actions': '/api/marketplace',
-      'marketplace/updates': '/api/marketplace',
-      'marketplace/dev-links': '/api/marketplace',
       'runtimes-account-eligibility': '/api/runtimes',
       'community-connections': '/api/community-connections',
       'community-answer-in': '/api/community-connections',

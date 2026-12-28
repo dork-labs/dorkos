@@ -363,7 +363,9 @@ describe('main HTTP admission through the real app', () => {
     // 67 -> 66: the own tunnel moved there too, so `/api/tunnel` is asked for by hand.
     // 66 -> 64: opening a terminal and claiming a waiting chat moved there too (DOR-4978), so
     // `/api/terminal` and `/api/relay/unclaimed-chats` are asked for by hand.
-    expect(mounts).toHaveLength(64);
+    // 64 -> 63: applying a Shape moved there too, so `/api/shapes` is asked for by hand.
+    // 63 -> 62: making and removing a workspace moved there too, so `/api/workspaces` is asked for by hand.
+    expect(mounts).toHaveLength(62);
     const byHand = [
       '/',
       '/x/fixture',
@@ -408,6 +410,8 @@ describe('main HTTP admission through the real app', () => {
       '/api/remote-access/enrolment',
       '/api/terminal',
       '/api/relay/unclaimed-chats',
+      '/api/shapes',
+      '/api/workspaces',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

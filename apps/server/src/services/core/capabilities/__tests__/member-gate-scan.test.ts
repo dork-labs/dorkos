@@ -38,12 +38,17 @@ const EXPECTED = [
   // G7's hand routes, once per route: the two Direct chats routes and the search.
   'routes/direct-chats.ts › createDirectChatRoutes › memberGateForRoute × 2',
   'routes/search.ts › createSearchRoutes › memberGateForRoute × 1',
+  // A person's call that stands for an older action (DOR-4978) meets that action's gate too, as
+  // its hand route did. An agent's meets it through `authorizeCapability`.
+  'services/core/capabilities/caller-split/declaration.ts › decideCallerSplit › memberGateFor × 1',
   // The registry's one call of the gate, which both of its paths share.
   'services/core/capabilities/registry.ts › gateMember › memberGate × 1',
   'services/core/capabilities/registry.ts › invoke › gateMember × 1',
   'services/core/capabilities/registry.ts › memberGateFor › gateMember × 1',
   // A route that performs a capability itself, through the registry's gate.
   'services/core/capabilities/tier-enforcement.ts › authorizeCapability › memberGateFor × 1',
+  // One call that performs the same capability several times meets it for each.
+  'services/core/capabilities/tier-enforcement.ts › authorizeCapabilityBatch › memberGateFor × 1',
   // Releasing a prepared chat rechecks membership for the original spin-off action.
   'startup/agent-tool-reach/session-start.ts › recheckRegisteredSpinOff › memberGateFor × 1',
 ];

@@ -71,7 +71,7 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   // The person bar itself, run by the hand routes and the mount (DOR-4978).
   'lib/http/person-bar.ts': ['requireOperatorCookieUnderLogin', 'trustedCaller'],
   'services/extensions/inbox/extension-inbox-context.ts': ['assessPerson'],
-  'routes/marketplace/package-actions.ts': ['trustedCaller'],
+  'routes/capability-caller-split.ts': ['trustedCaller'],
   'routes/connector-management.ts': ['resolveConnectorOperator'],
   'routes/connector-resources.ts': ['resolveConnectorOperator'],
   // Who may ask for a review of an account change: the owner's part is the account-decision bar.
@@ -79,14 +79,17 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'routes/extensions-rooms-bar.ts': ['personSessionRequired'],
   'routes/room-caller.ts': ['PERSON_SESSION_REQUIRED'],
   'routes/session-send-message.ts': ['httpLaunchOf', 'askForPersonBeforeChat'],
-  'routes/session-settings-patch.ts': ['personOnlyModeChange'],
+  // Only the person changes how much a chat may do: `sessions.update` (DOR-4978).
+  'services/core/runtime-doors/chat-writes/chat-settings-capability.ts': [
+    'clearsAgentBar',
+    "personSession?.missing('app')",
+  ],
   // The chat route's person question moved here with the launch rule (DOR-3644).
   'routes/session-launcher.ts': ['isPersonTurn'],
   'http/hono-api.ts': ['askForPersonBeforeTaskWrite'],
   // A relay message's sender is the person's only on the chat route's own reading (DOR-5151).
   'routes/relay.ts': ['relayMessageSender'],
   'routes/relay-message-sender.ts': ['sessionLauncherOf', 'launcherTurnCeiling'],
-  'routes/marketplace/context.ts': ['trustedCaller'],
   // `PATCH /api/mesh/agents/:id` moved out of routes/mesh.ts with its bar (DOR-4355).
   'routes/mesh-agent-patch-http.ts': ['clearsTheAgentBar'],
   // A server for every agent runs in every session (DOR-3213, Security's M1).

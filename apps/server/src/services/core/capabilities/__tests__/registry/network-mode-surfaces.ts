@@ -356,6 +356,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/sessions/{sessionId}/process/switch',
     'person',
   ],
+  ['sessions.update', 'handler-rules', 'patch', '/api/sessions/{sessionId}', undefined],
   [
     'sessions.update_canvas_document',
     'handler-rules',

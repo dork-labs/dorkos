@@ -10,7 +10,11 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { eq, sessionMetadata, type Db } from '@dorkos/db';
 import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
 
+import { noopLogger } from '@dorkos/shared/logger';
 import { composedListener, withRuntimeMenus } from '../../http/__tests__/composed-listener.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { chatWindowDomain } from '../../services/core/runtime-doors/chat-window-capabilities.js';
+import { runtimeMenuDomains } from '../../services/core/runtime-doors/runtime-menu-capabilities.js';
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { DoeRuntime } from '../../services/runtimes/doe/doe-runtime.js';
@@ -58,7 +62,12 @@ beforeEach(async () => {
   initConfigManager(dorkHome);
   await initBoundary(directory);
   // `GET /api/models` is the runtime menu on the capability mount, read as boot wires it.
-  target.mount(composedListener(new MainRequestAdmission(), withRuntimeMenus()));
+  // `PATCH /api/sessions/:id` is served there too (DOR-4978).
+  const deps = withRuntimeMenus();
+  deps.capabilities = composeRegistry([...runtimeMenuDomains, chatWindowDomain], {
+    logger: noopLogger,
+  });
+  target.mount(composedListener(new MainRequestAdmission(), deps));
   db = createTestDb();
   runtimeRegistry.setDb(db);
   resolveModel.mockClear();

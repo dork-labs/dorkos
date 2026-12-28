@@ -26,7 +26,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   ],
   'Chat: sending, steering and answering inside a chat, at the chat’s own level': [
     'POST /api/direct-chats',
-    'POST /api/sessions/:id/opened',
+    'POST /api/sessions/:sessionId/opened',
     'POST /api/sessions/:sessionId/stream-health',
     'POST /api/sessions/:sessionId/wait',
     'POST /api/sessions/:sessionId/fork',
@@ -269,7 +269,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     ],
   'Lower only on the network: the route refuses a raise and allows a lower; Undo is refused (DOR-3037)':
     [
-      'PATCH /api/sessions/:id',
+      'PATCH /api/sessions/:sessionId',
       'POST /api/tasks',
       'PATCH /api/tasks/:id',
       'POST /api/tasks/:id/trigger',

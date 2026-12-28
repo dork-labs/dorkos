@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { auditEvents, type Db } from '@dorkos/db';
+import '../../../../__tests__/setup/reaches-a-turn.js';
 
 describe('config changes in the audit log', () => {
   let tmpDir: string;

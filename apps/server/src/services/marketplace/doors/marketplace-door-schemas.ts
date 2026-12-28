@@ -192,7 +192,7 @@ const MarketplacePackageManifestSchema = z.object({
 });
 
 /** What an install did. Mirrors `InstallResult`. */
-const InstallResultSchema = z.object({
+export const InstallResultSchema = z.object({
   ok: z.boolean(),
   packageName: z.string(),
   version: z.string(),
@@ -283,11 +283,44 @@ const InstallationUpdateCheckSchema = UpdateCheckResultSchema.extend({
     .describe(
       'On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them.'
     ),
+  appsLeftOut: z
+    .object({
+      version: z.string(),
+      sharedVersion: z.string().nullable(),
+      description: z.string(),
+    })
+    .optional()
+    .describe(
+      "Set when the new version leaves its apps out of this project because they are installed for all agents: this project's version, the version installed for all agents (null when none), and one sentence to show."
+    ),
 });
 
 /** One check per installation in view. Mirrors `InstallationUpdatesResult`. */
 export const InstallationUpdatesResultSchema = z.object({
   checks: z.array(InstallationUpdateCheckSchema),
+});
+
+/** What an answer that waits for a person's approval card says. */
+export const waitingCard = {
+  status: z.literal('requires_confirmation'),
+  confirmationToken: z.string().describe('Send it back with the same call once a person approved.'),
+  approvalId: z
+    .string()
+    .describe('The waiting card, which the agent may withdraw once it no longer needs it.'),
+  message: z.string(),
+};
+
+/** An update that waits for a person to approve its card; nothing was reinstalled. */
+export const UpdateCardSchema = z.object({ ...waitingCard, updates: z.array(z.unknown()) });
+
+/** What removing a package did. Mirrors `UninstallResult`. */
+export const UninstallResultSchema = z.object({
+  ok: z.boolean(),
+  packageName: z.string(),
+  removedFiles: z.number().int().nonnegative(),
+  preservedData: z.array(z.string()),
+  unproven: z.array(z.string()).optional(),
+  warnings: z.array(z.string()).optional(),
 });
 
 /** A global package held back from every session, and why. Mirrors `HeldBackPackage`. */

@@ -59,6 +59,30 @@ export function conformanceMountMoveSamples(
       leaseId: 'conformance-lease',
       generation: 1,
     },
+    // Installing, updating, linking and removing a package, and applying a Shape: with no pass
+    // from the mount each is an agent's call, decided as the older action it stands for.
+    'marketplace.install_package': { name: 'nonexistent-conformance-pkg', options: {} },
+    'marketplace.apply_updates': {
+      apply: true,
+      targets: [
+        {
+          installPath: '/nonexistent-conformance-folder',
+          latestVersion: '1.0.0',
+          disclosed: null,
+          contentHash: 'sha256:conformance',
+        },
+      ],
+    },
+    'marketplace.create_dev_link': { path: '/nonexistent-conformance-folder', scope: 'global' },
+    'marketplace.uninstall_package': { name: 'nonexistent-conformance-pkg', options: {} },
+    'shapes.apply': { name: 'nonexistent-conformance-shape' },
+    // Making and removing a workspace, an agent's call too: neither the source nor the id is here.
+    'workspaces.create_workspace': {
+      projectKey: 'conformance',
+      key: 'w1',
+      source: '/nonexistent-conformance-folder',
+    },
+    'workspaces.delete': { id: 'nonexistent-conformance-workspace' },
     // One package's detail, and forking a Shape: neither is here, so each refuses.
     'marketplace.read_package': { name: 'nonexistent-conformance-pkg' },
     'shapes.fork': { name: 'nonexistent-conformance-shape' },
@@ -266,6 +290,9 @@ export function conformanceMountMoveSamples(
     'sessions.cancel_continue': { sessionId: NO_CHAT },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },
+    // What a chat's window sends: not a chat id, so each refuses before any chat is touched.
+    'sessions.update': { id: 'conformance-not-a-chat-id', settings: {} },
+    'sessions.mark_opened': { id: 'conformance-not-a-chat-id' },
     // Sending to an agent and its run: no call here has a caller, so each refuses
     // `SEND_CALLER_UNIDENTIFIED`.
     'agent.send': { to: '01J0000000000000000000000A', words: 'A probe.' },

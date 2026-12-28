@@ -358,6 +358,8 @@ export interface PersonAtThisComputerCopy {
  *   link and a yes to a held-back package (`routes/marketplace/`).
  * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
  * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`).
+ * - `which setup commands run here`: a person's yes to a workspace's setup or removal commands
+ *   (`workspaces.create_workspace`, `workspaces.delete`, DOR-4978), as their hand routes held it.
  * - `connected apps`: sending an app's updates to an agent or mini app
  *   (`connectors.add_event_subscription`, DOR-4978), and the connection routes that stay by hand.
  * - `the keys DorkOS uses to reach apps`: saving one (`routes/connector-providers.ts`).
@@ -380,6 +382,8 @@ export const STEP_UP_SUBJECTS = [
   'which code runs here',
   'where packages come from',
   'chatting from the web',
+  'which Shape runs here',
+  'which setup commands run here',
   'connected apps',
   'the keys DorkOS uses to reach apps',
   'the DorkOS account',

@@ -191,6 +191,13 @@ describe('a saved Block or Ask', () => {
  * no entry: with no row, it runs in every case. Add to this list only with a reason of that kind.
  */
 const NO_ROW: Record<string, string[]> = {
+  'an agent’s call is decided as the older action, which has its own row': [
+    'marketplace.apply_updates',
+    'marketplace.create_dev_link',
+    'marketplace.install_package',
+    'marketplace.uninstall_package',
+  ],
+  'it always asks, whatever is saved': ['shapes.apply'],
   'talking in a room it belongs to': [
     'rooms.discuss_canvas_document',
     'rooms.post',
@@ -254,7 +261,11 @@ const NO_ROW: Record<string, string[]> = {
     'connectors.execute_write',
   ],
   'it asks, or waits for a person to confirm': ['marketplace.link', 'relay.turn_on_connection'],
-  'its own rules decide, setting by setting': ['config.update'],
+  'its own rules decide, setting by setting': ['config.update', 'sessions.update'],
+  'the commands a workspace runs have their own card': [
+    'workspaces.create_workspace',
+    'workspaces.delete',
+  ],
   'the action itself answers only the person': [
     'canvas.recover_doc_file_save',
     'notifications.mark_all_read',

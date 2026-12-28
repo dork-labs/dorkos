@@ -1,13 +1,11 @@
 /**
- * Marketplace management routes -- package preview, install, uninstall and
- * update, the all-packages update door, and making dev links, under
- * `/api/marketplace/*`. The rest are capabilities the mount serves
+ * The marketplace route that stays by hand: a package's install preview, under
+ * `/api/marketplace/*`. It only looks. The rest are capabilities the mount serves
  * (`services/marketplace/doors/`, DOR-4978).
  *
- * The routes are built by a factory that injects their dependencies
- * (installer, uninstall flow, update flow, dorkHome), so a test can serve them
- * behind the `/api` chain without touching the real filesystem. They are served from the Hono `/api` app
- * (`http/hono-api.ts`), and only when the marketplace started
+ * The routes are built by a factory that injects their dependencies, so a test can serve them
+ * behind the `/api` chain without touching the real filesystem. They are served from the Hono
+ * `/api` app (`http/hono-api.ts`), and only when the marketplace started
  * (`startup/marketplace.ts`).
  *
  * @module routes/marketplace
@@ -15,76 +13,12 @@
 import { Hono } from 'hono';
 import type { ApiEnv } from '../http/api-chain.js';
 import type { InstallerLike } from '../services/marketplace/installer/marketplace-installer.js';
-import type { GlobalConsentRecorder } from '../services/marketplace/consent/global-plugin-consent.js';
-import type { ConfirmationProvider } from '../services/marketplace-mcp/confirmation-provider.js';
-import type { UninstallFlow } from '../services/marketplace/flows/uninstall/uninstall.js';
-import type { UpdateFlow } from '../services/marketplace/flows/update.js';
-import type { NotifyPluginsChanged } from '../services/marketplace/types.js';
-import type { AgentScopeRef } from '../services/marketplace/installed-scanner.js';
-import type { CapabilityRegistry } from '../services/core/capabilities/index.js';
-import type { DevLinkService } from '../services/marketplace/dev-links/index.js';
-import { createRouteContext } from './marketplace/context.js';
-import { mountDevLinkRoutes } from './marketplace/dev-links.js';
 import { mountPackageActionRoutes } from './marketplace/package-actions.js';
-import { mountUpdateRoutes } from './marketplace/updates.js';
 
 /** Dependencies injected into {@link createMarketplaceRoutes}. */
 export interface MarketplaceRouteDeps {
-  /** Installer orchestrator for preview and install dispatch. */
+  /** Installer orchestrator, for previews. */
   installer: InstallerLike;
-  /** Uninstall flow — removes installed packages. */
-  uninstallFlow: UninstallFlow;
-  /** Update flow — advisory-by-default update checker and applier. */
-  updateFlow: UpdateFlow;
-  /** Resolved DorkOS data directory (see `.claude/rules/dork-home.md`). */
-  dorkHome: string;
-  /**
-   * The composed capability registry, read lazily because it is built AFTER this
-   * routes (`index.ts`) — the same late-bound read the approval service uses.
-   *
-   * These routes perform marketplace mutations directly rather than through
-   * `registry.invoke`, because they own a response contract the cockpit and the
-   * CLI already depend on. They therefore have to reach the tier gate explicitly,
-   * through `authorizeCapability`. Returning `undefined` here means the registry
-   * is not composed yet, which FAILS CLOSED for a destructive route rather than
-   * waving it through — see {@link createMarketplaceRoutes}.
-   */
-  capabilityRegistry: () => CapabilityRegistry | undefined;
-  /**
-   * Fired after a successful install, uninstall or applied update. Carries the
-   * change context (which package, which action, and the project root for a
-   * project-scoped change) so the handler can both refresh the runtime plugin
-   * cache and project the plugin's assets to the project's other harnesses
-   * (Harness Sync auto-projection, GAP-4). `projectPath` is `undefined` for a
-   * global install/uninstall. Required, and the same notifier the marketplace
-   * MCP tools receive, so neither surface can skip it (DOR-2057).
-   */
-  onPluginsChanged: NotifyPluginsChanged;
-  /**
-   * The server's one marketplace confirmation provider, shared with the MCP
-   * tools: an agent's update over HTTP raises the same approval card, bound
-   * the same way, as `marketplace_update` does (DOR-2306).
-   */
-  confirmationProvider: ConfirmationProvider;
-  /**
-   * Records a person's approval of what a global package runs, where they gave
-   * it (their own install or update), so it loads into sessions without a
-   * second card (`global-plugin-consent.ts`, DOR-2306).
-   */
-  consent: GlobalConsentRecorder;
-  /**
-   * List the registered agents whose project directories the cross-scope
-   * installed scan should walk (typically `meshCore.listWithPaths()`). When
-   * absent — mesh disabled or not yet initialized — the installed listing
-   * falls back to global scopes only.
-   */
-  listAgentScopes?: () => AgentScopeRef[];
-  /**
-   * Previews and creates dev links (DOR-2696), the same service the
-   * `marketplace_link` capability uses. Absent, the `/dev-links` routes answer
-   * 503.
-   */
-  devLinks?: DevLinkService;
 }
 
 export type { AggregatedPackage } from '@dorkos/shared/marketplace-schemas';
@@ -93,35 +27,15 @@ export type { AggregatedPackage } from '@dorkos/shared/marketplace-schemas';
 export type MarketplaceRoutes = Hono<ApiEnv>;
 
 /**
- * Create the marketplace management routes.
+ * Create the marketplace routes that stay by hand, under the caller-chosen mount point (typically
+ * `/api/marketplace`):
  *
- * Registers the marketplace's writes under the caller-chosen mount point
- * (typically `/api/marketplace`). The reads
- * (`GET /sources`, `/cache`, `/packages`, `/installed`, `/installed/:name`,
- * `/updates`, `/held-back`, `/dev-links`) are capabilities the mount serves
- * (`services/marketplace/doors/marketplace-read-capabilities.ts`, DOR-4978), and
- * so are clearing and pruning the cache, adding, removing and checking a
- * source, a held-back package's card and its decision, checking a package's
- * files and keeping its leftover ones, unlinking a dev link, previewing one,
- * checking one package for an update, and one package's detail
- * (`marketplace-door-capabilities.ts`).
+ * - `POST /packages/:name/previews`: build a permission preview without installing
  *
- * - `POST /packages/:name/previews` — build a permission preview without installing
- * - `POST /packages/:name/install` — install a package
- * - `POST /packages/:name/uninstall` — uninstall a package
- * - `POST /updates` — reinstall exactly the installations a person was shown, held to what they saw
- * - `POST /dev-links` — run a package from a folder (gated by `marketplace.link`)
- *
- * @param deps - Injected dependencies (installer, uninstall flow, update flow,
- *   dorkHome).
+ * @param deps - Injected dependencies (the installer).
  */
 export function createMarketplaceRoutes(deps: MarketplaceRouteDeps): MarketplaceRoutes {
   const app: MarketplaceRoutes = new Hono<ApiEnv>();
-  const ctx = createRouteContext(deps);
-  // Registered in this order. No two groups share a path, so the order changes
-  // no answer.
-  mountPackageActionRoutes(app, deps, ctx);
-  mountUpdateRoutes(app, deps, ctx);
-  mountDevLinkRoutes(app, deps, ctx);
+  mountPackageActionRoutes(app, deps);
   return app;
 }
