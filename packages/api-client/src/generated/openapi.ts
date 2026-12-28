@@ -5939,7 +5939,7 @@ export interface paths {
          * Bring an agent’s work into the room
          * @description **Preview.** This operation may change in any release.
          *
-         *     Merges an agent’s branch into the room’s `main`, in the room’s own checkout, and posts one line in the room saying what landed. Merges into one room run **one at a time**: a second caller waits its turn, and is refused `429 merge_in_flight` only if the wait runs out or the queue was already full, with a `Retry-After` in seconds. Nothing here can rewrite history: there is no force, no reset and no push. Naming a `worktree` merges somebody else’s working copy and is owner-only (`403 operator_only`); an agent omits it and merges its own.
+         *     Merges an agent’s branch into the room’s `main`, in the room’s own checkout, and posts one line in the room saying what landed. Merges into one room run **one at a time**: a second caller waits its turn, and is refused `429 merge_in_flight` only if the wait runs out or the queue was already full, with a `Retry-After` in seconds. Nothing here can rewrite history: there is no force, no reset and no push. Naming a `worktree` merges somebody else’s working copy and is owner-only (`403 operator_only`); an agent omits it and merges its own. An agent’s call follows the same permission as its `merge_to_room_main` tool.
          */
         post: operations["rooms.merge_work"];
         delete?: never;
@@ -68018,7 +68018,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Only the owner may merge somebody else’s working copy (`operator_only`). */
+            /** @description Only the owner may merge somebody else’s working copy (`operator_only`), or merging is blocked for this agent. */
             403: {
                 headers: {
                     [name: string]: unknown;

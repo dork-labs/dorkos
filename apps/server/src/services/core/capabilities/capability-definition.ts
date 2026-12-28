@@ -46,7 +46,11 @@ import type { ApprovalSubjectDeclaration } from '../approvals/approval-subject.j
 import type { GrantedApproval } from './tier-enforcement.js';
 import type { CapabilityConfirmFirst } from './declarations/confirm-first.js';
 import type { CapabilityStepUpHold } from './declarations/step-up-hold.js';
-import type { ToolCallEscalation, ToolCallEscalatorCall } from './tool-call-escalation.js';
+import type {
+  PermissionForAction,
+  ToolCallEscalation,
+  ToolCallEscalatorCall,
+} from './tool-call-escalation.js';
 import type { LegacyGateActionId } from './declarations/gate-action.js';
 import type { CapabilityService } from './declarations/requires.js';
 import type { CallerIdentity } from './context/caller.js';
@@ -387,10 +391,12 @@ export interface CapabilityDefinition<
    * left as the capability's own action may be let through, to a handler that
    * refuses it whole. A trusted caller (a person) is never asked about, and an
    * escalator that throws decides the call as Blocked, with no card.
+   * `permissionFor` resolves another action's permission for this same call.
    */
   escalate?: (
     deps: CapabilityDeps,
-    call: ToolCallEscalatorCall<z.infer<In>>
+    call: ToolCallEscalatorCall<z.infer<In>>,
+    permissionFor: PermissionForAction
   ) => Promise<ToolCallEscalation | null>;
   /**
    * The audit log's action name for this capability's calls, kept for a tool

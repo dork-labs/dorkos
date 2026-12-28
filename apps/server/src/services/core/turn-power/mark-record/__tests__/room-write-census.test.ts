@@ -84,7 +84,7 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.promote_hold': { out: 'a person’s route; reorders a wait, carries no words' },
   'rooms.discuss_canvas_document': { out: 'the room gets a line DorkOS writes' },
   'rooms.merge_work': {
-    out: 'the app’s merge path, which has never asked; an agent’s own merge is `rooms.merge`, held above',
+    out: 'the app’s merge path; an agent’s call is decided as `rooms.merge`, held above',
   },
   'rooms.update_canvas_diff': { out: 'a person’s route; writes their reviewed file, no room line' },
   // A person's writes to a room's files: an agent is refused each before anything is written.
