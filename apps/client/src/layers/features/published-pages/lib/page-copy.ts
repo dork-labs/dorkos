@@ -113,8 +113,9 @@ export function unavailableText(error: unknown): string | null {
   return UNAVAILABLE[reason] ?? UNAVAILABLE.no_account;
 }
 
-/** What the screen says when the person's own Published pages setting is Blocked. */
-const BLOCKED = 'Published pages is Blocked. Change it in Settings → Permissions, then try again.';
+/** What the screen says when all of Published pages, or just this action in it, is Blocked. */
+const BLOCKED =
+  'This is Blocked under Published pages. Change it in Settings → Permissions, then try again.';
 
 /**
  * Whether a permission a person can change refused this. The server's words for
