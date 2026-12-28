@@ -17,6 +17,9 @@ test.describe('DorkOS model setup @smoke', () => {
     settingsPage,
     roomsApi,
   }, testInfo) => {
+    // This test loads the whole app three times and fills in a form twice. On a busy
+    // runner that can use up the suite's 30 s before the last load is done.
+    test.setTimeout(90_000);
     await basePage.goto();
     await basePage.waitForAppReady();
     await settingsPage.open();

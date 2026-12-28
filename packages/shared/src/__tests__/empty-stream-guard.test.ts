@@ -10,7 +10,7 @@
  * paths — `claude-code-runtime.test.ts` and `sessions/__tests__/persistent-dispatch.test.ts`.
  */
 import { describe, expect, it } from 'vitest';
-import { BLOCKING_INTERACTION_EVENT_TYPES } from '@dorkos/shared/session-stream';
+import { BLOCKING_INTERACTION_EVENT_TYPES } from '../session-stream.js';
 import { isContentEvent, isInteractiveEvent } from '../empty-stream-guard.js';
 
 describe('isContentEvent', () => {

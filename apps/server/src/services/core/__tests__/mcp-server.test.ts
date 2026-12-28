@@ -183,9 +183,11 @@ describe('createExternalMcpServer', () => {
     // for `update_agent_config`, one setup file under an agent's `.claude/`
     // (DOR-4266). 59 -> 60 for `accounts_usage_breakdown`, who used an
     // account's window (DOR-3590). 60 -> 61 for `set_max_agent_chats`, how many
-    // agent chats run at once, by access level (DOR-3441 follow-up).
+    // agent chats run at once, by access level (DOR-3441 follow-up). 61 -> 63 for
+    // `runs_get` and `runs_halt` (spec `send-to-an-agent` D11); `agent_send` joins
+    // only with the send's deps, which these do not carry.
     createExternalMcpServer(createMinimalDeps());
-    expect(registeredTools).toHaveLength(61);
+    expect(registeredTools).toHaveLength(63);
   });
 
   it('registers all expected tool names', () => {
