@@ -25,6 +25,8 @@
  */
 import { Hono, type Context } from 'hono';
 import { readCallerAuthority } from '../lib/caller-authority.js';
+import { keyWritesOf } from '../lib/program-reach/key-writes.js';
+import { boundKeyOf } from '../services/core/capabilities/context/bound-caller.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
@@ -173,6 +175,8 @@ export function createShapesRoutes(deps: ShapesRouterDeps): Hono<ApiEnv> {
     // reasoning, and the same predicate, as every other route that skips the gate
     // for the person in the cockpit (see `capabilities/trusted-caller.ts`).
     if (trustedCaller(readCallerAuthority(facts))) return { outcome: 'allowed' };
+    // A yes to a program's key is for that key alone.
+    const boundCaller = boundKeyOf(keyWritesOf({ identity, user: facts.user }));
     return enforceCapabilityTier({
       action: APPLY_SHAPE_ACTION,
       input: { name },
@@ -180,6 +184,7 @@ export function createShapesRoutes(deps: ShapesRouterDeps): Hono<ApiEnv> {
       permission: null,
       ...(identity ? { identity } : {}),
       ...(approvalToken ? { approvalToken } : {}),
+      ...(boundCaller ? { boundCaller } : {}),
       retryChannel: 'http-header',
     });
   };

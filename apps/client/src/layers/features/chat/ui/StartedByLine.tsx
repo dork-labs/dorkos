@@ -5,9 +5,8 @@
  * - {@link StartedByLine} — "Started by the Flow extension: 12 new ideas were
  *   waiting to be sorted", or "Started from <that chat>: <reason>" with the chat as a link.
  *   A session adornment, never a message, and never sent to the model. A chat
- *   started from another chat adds the level it was started at, which is never
- *   higher than its starter's (spec `inherited-start-permission`): "Started at
- *   Full autonomy, same as the chat that started it."
+ *   started from another chat adds the level it started at, and whether that is
+ *   its starter's: "Started at Full autonomy, same as the chat that started it."
  * - {@link StartedPrompt} — the prompt it was started with, which is the chat's
  *   first message, folded to one line ("What it was asked ▸") so it is there to
  *   read but is never the headline. An extension's prompt is often a command
@@ -74,7 +73,8 @@ export function StartedByLine({
         >
           {/* A record of the start, not the chat's mode now: that can change. */}
           Started at {startedLevelLabel(permission.mode, modes)},{' '}
-          {permission.sameAsStarter ? 'same as' : 'lower than'} the chat that started it.
+          {permission.sameAsStarter ? 'same as' : 'a different level from'} the chat that started
+          it.
         </p>
       )}
     </>

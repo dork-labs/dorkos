@@ -35,6 +35,7 @@ import {
   recordMarkRefused,
   sendingChatHolds,
 } from '../../services/core/turn-power/chat-outside-words.js';
+import { newChatMode } from '../../services/core/turn-power/new-chat-mode.js';
 import { marksForTurn } from '../../services/core/turn-power/turn-marks.js';
 import {
   forgetSpinOffLaunch,
@@ -64,6 +65,7 @@ export const startServices: StartServices = {
   isKept: (...args) => isKept(...args),
   carriedHoldOf: (...args) => carriedHoldOf(...args),
   lastTurnLevelOf: (...args) => lastTurnLevelOf(...args),
+  newChatMode: (...args) => newChatMode(...args),
   markedBoundOf: (...args) => markedBoundOf(...args),
   // Only `startCarriesWords` reads it: what a spin-off carries, so a Record only read counts.
   chatReadOutsideWords: (...args) => chatCarriesOutsideWords(...args),

@@ -8,6 +8,9 @@ const staggerContainer = {
   animate: { transition: { staggerChildren: 0.04 } },
 } as const;
 
+/** The panel the list is in, when it is in one: the desktop popover, or the phone sheet. */
+const PANEL_SELECTOR = '[data-slot="popover-content"], [data-slot="drawer-content"]';
+
 /** Never show more cards at once than a person can actually work through. */
 const MAX_CARDS = 6;
 
@@ -63,8 +66,9 @@ export function ApprovalList({ approvals }: ApprovalListProps) {
    *
    * The answer replaces the buttons with a checkmark, so the element the reader
    * was standing on stops existing — and focus falls to the body, which is
-   * nowhere. It goes to the next card instead, or to the list itself when that
-   * was the last thing left to answer. Focus lands on the card, so a screen
+   * nowhere. It goes to the next card instead. After the last one it goes to the
+   * panel around the list, because the list is about to go too, or to the list
+   * itself where there is no panel. Focus lands on the card, so a screen
    * reader starts at its heading and Tab goes on to its buttons.
    *
    * The next card is picked now, because an answered card moves to the end of
@@ -80,7 +84,11 @@ export function ApprovalList({ approvals }: ApprovalListProps) {
       // Every card still waiting can be said no to, whatever else it offers.
       .find((card) => card.querySelector('[data-slot="approval-deny"]'))
       ?.querySelector<HTMLElement>('[data-slot="approval-card"]');
-    setTimeout(() => (next?.isConnected ? next : list).focus(), 0);
+    const rest = list.closest<HTMLElement>(PANEL_SELECTOR) ?? list;
+    setTimeout(() => {
+      if (next?.isConnected) next.focus();
+      else rest.focus({ preventScroll: true });
+    }, 0);
   }, []);
 
   return (

@@ -334,7 +334,7 @@ export function InboxBell() {
             {/* Mobile sheet header. Returns null on desktop, where the headings
                 below take over — the two are exact complements at the same
                 breakpoint (768px) that decides sheet versus popover. */}
-            <ResponsivePopoverTitle>Inbox</ResponsivePopoverTitle>
+            <ResponsivePopoverTitle headerClassName="px-0">Inbox</ResponsivePopoverTitle>
             <div className="flex min-w-0 flex-col gap-3 [--hook-card-max-height:calc(90dvh-10rem)] md:[--hook-card-max-height:calc(70dvh-8rem)]">
               {showsPinned && (
                 <div>

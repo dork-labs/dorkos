@@ -9,6 +9,8 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/__tests__/**/*.test.ts'],
     globals: false,
+    // One clear stop when better-sqlite3 was built for another Node.
+    globalSetup: ['../../scripts/lib/native-sqlite-setup.mjs'],
     passWithNoTests: true,
     // Honors the pre-push gate's VITEST_RETRY budget; 0 when unset. CI sets its
     // own budget on the command line instead (DOR-1701).

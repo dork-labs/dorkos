@@ -105,7 +105,9 @@ export function programLevelName(level: ProgramLevel | null): ProgramLevelName {
 /** What a program may read: its own conversations, or all chats (spec §8.7). */
 export const ProgramReachSchema = z
   .enum(['own', 'all'])
-  .describe('What it may read: `own` its own conversations, `all` every chat.');
+  .describe(
+    'What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.'
+  );
 
 /** One {@link ProgramReachSchema}. */
 export type ProgramReach = z.infer<typeof ProgramReachSchema>;

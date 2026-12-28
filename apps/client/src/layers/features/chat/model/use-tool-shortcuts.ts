@@ -15,6 +15,8 @@ interface UseToolShortcutsReturn {
    * person has used a shortcut on this interaction.
    */
   focusedOptionIndex: number;
+  /** Whether the page-wide keys answer the card now; its key hints show only then. */
+  keysReady: boolean;
 }
 
 /**
@@ -120,7 +122,7 @@ export function useToolShortcuts(
     if (handle && 'submit' in handle) handle.submit();
   }, []);
 
-  useInteractiveShortcuts({
+  const { keysReady } = useInteractiveShortcuts({
     activeInteraction: activeInteractionForShortcuts,
     onApprove,
     onAlwaysAllow,
@@ -130,8 +132,12 @@ export function useToolShortcuts(
     onNavigateQuestion,
     onSubmit,
     optionCount: activeOptionCount,
-    focusedIndex: focusedOptionIndex,
+    focusedIndex: keyboardEngaged ? focusedOptionIndex : -1,
   });
 
-  return { handleToolRef, focusedOptionIndex: keyboardEngaged ? focusedOptionIndex : -1 };
+  return {
+    handleToolRef,
+    focusedOptionIndex: keyboardEngaged ? focusedOptionIndex : -1,
+    keysReady,
+  };
 }

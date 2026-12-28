@@ -19,6 +19,8 @@ export interface RunCompletedPayload {
   outcome?: 'partial' | 'nothing_done';
   /** The tools a `needs_attention` run was refused, as a person reads them. */
   refusedTools?: string[];
+  /** The run was held because its file changed: approving the file is the fix. */
+  fileChanged?: true;
   /**
    * Set on the one notice a failing streak gets (DOR-3123): the schedule
    * stays quiet until a run completes and a later one fails again.
@@ -90,6 +92,26 @@ function asSentence(text: string): string {
   return /[.…!?]$/.test(text) ? text : `${text}.`;
 }
 
+/** A tool name (`WebFetch`, `gmail: search`) plain enough to repeat; any other is "that tool". */
+const PLAIN_TOOL = /^[A-Za-z0-9_.-]{1,64}(: [A-Za-z0-9_.-]{1,64})?$/;
+
+/**
+ * The one thing that fixes a refused run, naming the tool (DOR-4545). DorkOS
+ * keeps the name of a refused tool, never the command, so a command stays one.
+ * The task comes first, and the mode is for review: never a raise (SF-18).
+ *
+ * @param p - What was refused, and whether the run was held for a changed file.
+ */
+export function refusalFix(p: Pick<RunCompletedPayload, 'refusedTools' | 'fileChanged'>): string {
+  if (p.fileChanged) return 'Its file changed. Open the schedule and approve the file.';
+  const tools = p.refusedTools ?? [];
+  const [first] = tools;
+  let tool = 'that tool';
+  if (tools.includes('Bash')) tool = 'that command';
+  else if (first && PLAIN_TOOL.test(first)) tool = first;
+  return `Open the schedule. Change its task so it skips ${tool}, or review its mode.`;
+}
+
 /**
  * The recorded reason, without guessing from an editable schedule mode.
  *
@@ -97,9 +119,9 @@ function asSentence(text: string): string {
  */
 export function runFailureReason(p: RunCompletedPayload): string {
   if (p.status === 'needs_attention') {
-    // The persisted run retains tool names, not the runtime's reasonType.
-    // Do not infer a cause from the task's current (possibly changed) mode.
-    return 'It may have needed approval. Open the schedule to check its mode.';
+    // The persisted run retains tool names, not the runtime's reasonType, so
+    // this names the fix and never a cause.
+    return refusalFix(p);
   }
   const message = p.detail?.trim();
   if (message?.startsWith(SIGN_IN_PREFIX))

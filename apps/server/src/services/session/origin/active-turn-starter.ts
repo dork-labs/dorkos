@@ -12,6 +12,7 @@ const LABELS: Record<TurnStarter, string> = {
   'outside-message': 'a message from outside DorkOS',
   agent: 'the agent itself',
   'room-messages': 'messages in the room',
+  'refused-schedule': 'DorkOS, about a refused schedule',
   unknown: 'something DorkOS couldn’t identify',
 };
 const active = new Map<string, Set<{ starter: TurnStarter | undefined }>>();

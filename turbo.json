@@ -128,11 +128,22 @@
       ],
       "env": ["VITEST_SHARD_MODE"]
     },
+    "@dorkos/db#test": {
+      "dependsOn": ["^build", "@dorkos/heavy-slot#slot"],
+      "cache": true,
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/lib/native-sqlite*.mjs",
+        "$TURBO_ROOT$/scripts/sharding/**"
+      ],
+      "env": ["VITEST_SHARD_MODE"]
+    },
     "@dorkos/server#test": {
       "dependsOn": ["^build", "@dorkos/heavy-slot#slot"],
       "cache": true,
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/scripts/lib/native-sqlite*.mjs",
         "$TURBO_ROOT$/contributing/capabilities/runtimes.md",
         "$TURBO_ROOT$/scripts/lib/code-only.mjs",
         "$TURBO_ROOT$/scripts/lib/community-migration-id.mjs",

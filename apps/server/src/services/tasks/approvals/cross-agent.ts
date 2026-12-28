@@ -381,3 +381,28 @@ export function withCreatorMarks<T extends object>(
     ...(ceiling !== undefined ? { permissionCeiling: ceiling } : {}),
   };
 }
+
+/**
+ * What the turn about a refused schedule carries (DOR-4545): the marks its refused run recorded,
+ * joined with the schedule's as they are now, so neither a later write nor a pruned run drops one;
+ * and the marks still waiting on the schedule for a person's approval.
+ *
+ * @param store - The task store.
+ * @param task - The schedule.
+ * @param run - The refused run's row, or `undefined` once it is pruned.
+ */
+export function refusalTurnMarks(
+  store: WriterSource,
+  task: Pick<Task, 'id' | 'originMarks'>,
+  run: { creatorMarks: string | null } | undefined
+): Pick<MessageOpts, 'carriedMarks' | 'permissionCeiling'> {
+  const marks = [
+    store.approvals.crossAgentWriterOf(task.id)?.marks ?? NO_MARKS,
+    task.originMarks ?? NO_MARKS,
+  ].reduce(mergeMarks, parseStoredMarks(run?.creatorMarks));
+  const ceiling = ceilingCarrying(marks);
+  return {
+    ...(marksHold(marks) ? { carriedMarks: { outsider: true as const } } : {}),
+    ...(ceiling !== undefined ? { permissionCeiling: ceiling } : {}),
+  };
+}

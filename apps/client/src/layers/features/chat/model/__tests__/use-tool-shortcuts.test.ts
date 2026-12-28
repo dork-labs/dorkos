@@ -5,11 +5,21 @@
  * It always starts on the first option, and a solid ring drawn there before
  * anyone touched the keyboard read as an answer already picked (DOR-2615).
  */
-import { describe, it, expect, vi } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { useToolShortcuts } from '../use-tool-shortcuts';
 
+/** A new prompt ignores keys until the keyboard has been quiet, so each press comes after a pause. */
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
 function press(key: string) {
+  act(() => void vi.advanceTimersByTime(5000));
   act(() => {
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
   });

@@ -80,9 +80,9 @@ queue-only runtime.
 
 ### Why Global Shortcuts Work
 
-The chat textarea is `disabled={isLoading}` during streaming. Interactive tools only appear while the SSE connection is open (i.e., during streaming). Because the textarea is disabled, it cannot receive focus or keystrokes, so `document.addEventListener('keydown', ...)` handlers fire without conflicting with text input.
+While a chat waits for an answer, the prompt takes the message box's place, so nothing there takes typing and a `document` listener can answer it. Two rules apply: focus on any other control or box keeps its keys, and a new prompt waits for a quiet second (see "Key Behaviors").
 
-**Exception:** When the user selects the "Other" option in `QuestionPrompt`, a textarea appears for free-text input. While this textarea is focused, most shortcuts are suppressed -- only `Enter` (submit) still works from inside a text input.
+**Exception:** When the user selects the "Other" option in `QuestionPrompt`, a textarea appears for free-text input. While it has focus, only `Enter` (submit) and `ArrowUp`/`ArrowDown` are shortcuts.
 
 ## Hook: `useInteractiveShortcuts`
 
@@ -110,10 +110,13 @@ interface UseInteractiveShortcutsOptions {
 ### Key Behaviors
 
 1. **Guard:** If `activeInteraction` is `null`, no listener is attached.
-2. **Modifier and text-input filters:** A key held with `Cmd`, `Ctrl` or `Alt` is ignored, so window-level chords such as `Cmd+1` never also toggle an option (DOR-540). If the target is an enabled `<textarea>` or `<input>`, a question handles only `Enter` (submit) and `ArrowUp`/`ArrowDown`; everything else types normally. On an approval card, `Enter` inside a field marked `data-approval-field` (the deny reason) is left to that field, so it cannot approve the call being refused.
-3. **Double-fire prevention:** A `respondingRef` prevents the approve/deny callbacks from firing twice on rapid key presses. The ref resets when `activeInteraction.toolCallId` changes (new tool becomes active).
-4. **Approval mode:** `Enter` calls `onApprove`, `Shift+Enter` calls `onAlwaysAllow`, `Escape` calls `onDeny`. No other keys are handled.
-5. **Question mode:** Digit keys `1`-`9` toggle options (bounds-checked against `optionCount`), arrow keys navigate, `Space` toggles the focused option, `[`/`]` and `ArrowLeft`/`ArrowRight` navigate between question tabs, `Enter` submits.
+2. **Focus decides first:** The page-wide keys work when nothing has focus, or when the prompt's own frame does. Focus on a control or field inside the prompt keeps `Enter` for that control: a button presses, a question's option or text field sends the answers. `Escape` there still refuses an approval. Focus anywhere else (a message box, a dialog, Stop, another request) keeps every key. With nothing focused, any open dialog, popover or sheet that doesn't hold the prompt keeps the keys too. `SessionAsks` marks the one prompt the keys answer with `data-prompt-keys-for`.
+3. **Quiet first:** A new prompt takes the message box's place, so it takes no page-wide key until none has been pressed for one second (`QUIET_MS`). Each key press starts the second again, and so do a new prompt and coming back to the window. Once the keys work, a key the prompt uses doesn't stop them, so a question can be answered at speed. An approval key, a letter the prompt doesn't use, or a key pressed on any control does. Controls inside the prompt don't wait.
+4. **Hints follow the keys:** The hook returns `keysReady`: false during the wait, and while something outside the prompt has focus. `SessionAsks` then hides the `Kbd` hints but keeps their space, so nothing moves. An approval card also hides its Enter and Shift+Enter hints while one of its own controls has focus; `Esc` stays, because it still works there.
+5. **One press, one answer:** A held key never answers; only arrow keys repeat. After an approval key, the quiet second starts again, so a double press answers once, and the keys come back if the answer didn't go through.
+6. **Modifiers:** A key held with `Cmd`, `Ctrl` or `Alt` is ignored, so window-level chords such as `Cmd+1` never also toggle an option (DOR-540).
+7. **Approval mode:** `Enter` calls `onApprove`, `Shift+Enter` calls `onAlwaysAllow`, `Escape` calls `onDeny`. No other keys are handled.
+8. **Question mode:** Digit keys `1`-`9` toggle options (bounds-checked against `optionCount`), arrow keys navigate, `Space` toggles the focused option, `[`/`]` and `ArrowLeft`/`ArrowRight` navigate between question tabs, `Enter` submits. In the prompt's own text field, only `Enter` and `ArrowUp`/`ArrowDown` are handled.
 
 ## Keyboard Shortcut Reference
 

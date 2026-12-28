@@ -5,7 +5,8 @@
  *
  * Nothing here gives a turn any power. A post this lets through is dispatched exactly like a
  * mention from the same author: a space author is always from off this machine, so the turn runs
- * at the stranger ceiling and a new conversation is seeded with no operator level.
+ * at the agent's own level, or the mode a person set on the conversation when that is stricter,
+ * with the outsider mark (unless `DORKOS_MARK_STRANGER_TURNS` is off).
  *
  * @module services/communities/remote/wake/answer-in
  */

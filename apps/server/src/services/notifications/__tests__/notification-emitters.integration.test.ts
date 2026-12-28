@@ -146,7 +146,7 @@ describe('a finished run', () => {
       subject: { type: 'task', id: task.id },
     });
     expect(service.list({ limit: 25, unread: false }).notifications[0].body).toBe(
-      'It may have needed approval. Open the schedule to check its mode.'
+      'Open the schedule. Change its task so it skips that command, or review its mode.'
     );
   });
 

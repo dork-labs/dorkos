@@ -7,6 +7,8 @@ export interface InteractionProps {
   active: ToolCallState | null;
   pendingApprovals: ToolCallState[];
   focusedOptionIndex: number;
+  /** Whether the page-wide keys answer the active card now. */
+  keysReady?: boolean;
   onToolRef: (handle: InteractiveToolHandle | null) => void;
   onToolDecided: (toolCallId: string, answers?: Record<string, string>) => void;
 }
