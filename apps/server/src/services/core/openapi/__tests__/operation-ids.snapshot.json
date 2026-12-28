@@ -454,6 +454,7 @@
   "POST /api/agents": "agents.create",
   "POST /api/agents/current/migrate-persona": "agent.migrate_persona",
   "POST /api/agents/lookups": "agents.createLookups",
+  "POST /api/agents/{agentId}/heartbeat/clear-mark": "heartbeat.clear_file_mark",
   "POST /api/agents/{agentId}/mcp-servers": "mcp.add",
   "POST /api/agents/{agentId}/mcp-servers/{name}/checks": "mcp.test",
   "POST /api/agents/{agentId}/mcp-servers/{name}/import": "mcp.import",

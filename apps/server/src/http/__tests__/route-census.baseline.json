@@ -524,6 +524,7 @@
     "POST /api/admin/resets",
     "POST /api/admin/restart",
     "POST /api/agents",
+    "POST /api/agents/:agentId/heartbeat/clear-mark",
     "POST /api/agents/:agentId/mcp-servers",
     "POST /api/agents/:agentId/mcp-servers/:name/checks",
     "POST /api/agents/:agentId/mcp-servers/:name/import",

@@ -46,6 +46,7 @@ import type { OpenRaise } from './beat-prompt.js';
 import type { BeatTurnLauncher } from './beat-launch.js';
 import { cadenceFacts, planBeat, type BeatPlan } from './beat-plan.js';
 import { settleBeatTurn } from './beat-turns.js';
+import type { FileVersionPort } from './marked-file/file-version.js';
 import { readHeartbeatFile, type HeartbeatFileRead } from './heartbeat-file.js';
 import type { HeartbeatStore } from './heartbeat-store.js';
 import type { GathererRegistry } from './gatherers/index.js';
@@ -138,6 +139,8 @@ export interface FinishedBeat {
 export interface BeatRunnerDeps {
   /** The heartbeat tables. */
   store: HeartbeatStore;
+  /** Which version of `HEARTBEAT.md` a beat runs from; absent, none is looked up. */
+  fileVersions?: Pick<FileVersionPort, 'versionOf'>;
   /** The agents this server knows. */
   agents: { list(): BeatAgent[]; get(id: string): BeatAgent | undefined };
   /** Whether a runtime id is one this server runs. */

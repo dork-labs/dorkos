@@ -28,6 +28,7 @@ import type { SpaceTurnPort, TurnRun, WordSource } from '../runs/index.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
 import { resolveSessionCwd } from '../workspace/resolve-session-cwd.js';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
+import type { FileVersionPort, HeartbeatFileVersion } from './marked-file/file-version.js';
 
 /** What starting a beat turn answered: its turn began, or it never will. */
 export type BeatLaunchResult =
@@ -68,6 +69,8 @@ export interface BeatLaunchRequest {
   permissionCeiling?: TurnPermissionCeiling;
   /** A network hold the beat carries on from what it reads, as a mark (DOR-3561). */
   carriedMarks?: { outsider: true };
+  /** The version of `HEARTBEAT.md` the prompt carries, whose marks go with it. */
+  file?: HeartbeatFileVersion;
   /** Heartbeats stopped: a turn still waiting to start is taken back. */
   signal?: AbortSignal;
   /** Called once when the turn ends; `refusal` when it never reached the agent. */
@@ -254,16 +257,34 @@ function launchOnPort(
  */
 export function createBeatTurnLauncher(
   port: () => SpaceTurnPort | undefined,
-  noteStartSources?: (sessionId: string, sources: readonly ReadMarkSource[]) => void
+  noteStartSources?: (sessionId: string, sources: readonly ReadMarkSource[]) => void,
+  fileVersions?: Pick<FileVersionPort, 'carry'>
 ): BeatTurnLauncher {
   // Registered now when it can be, so a run a restart left waiting is cancelled at once.
   const now = port();
   if (now) registerBeatPromptSource(now);
   return {
-    launch: (request) => {
+    launch: async (request) => {
       // Why the turn starts marked, for the mark record; every launch, so none is left stale.
       noteStartSources?.(request.sessionId, request.startSources ?? []);
-      return launchOnPort(port(), request);
+      // What the file carries, read by the launch itself as a chat message's is; kept until the
+      // turn is over, however long it waits to start.
+      const over = request.file && fileVersions?.carry(request, request.file);
+      if (!over) return launchOnPort(port(), request);
+      try {
+        const launched = await launchOnPort(port(), {
+          ...request,
+          onSettled: (...how) => {
+            over();
+            request.onSettled(...how);
+          },
+        });
+        if (launched.status !== 'started') over();
+        return launched;
+      } catch (err) {
+        over();
+        throw err;
+      }
     },
     // Both read the run record (spec `turns-survive-restarts` §3.4.1).
     isBusy(sessionId) {

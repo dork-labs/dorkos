@@ -28,6 +28,7 @@ import { reportReaderNames, reportSentence } from '../../lib/report-words';
 import { useProfileAgent } from '../../model/use-profile-agent';
 import { HeartbeatBeats } from '../heartbeat/HeartbeatBeats';
 import { HeartbeatChecks } from '../heartbeat/HeartbeatChecks';
+import { HeartbeatFileMark } from '../heartbeat/HeartbeatFileMark';
 import { HeartbeatHeld } from '../heartbeat/HeartbeatHeld';
 import { HeartbeatMeasures } from '../heartbeat/HeartbeatMeasures';
 import { HeartbeatFileEditor } from './ConventionPage';
@@ -79,11 +80,12 @@ function FileProblem({ error }: { error: string }) {
 }
 
 /** `HEARTBEAT.md`: the editor, or one button to start one when there is none. */
-function FileSection(props: ProfilePageContentProps & { status: HeartbeatStatus }) {
-  const { member, roster, onPush, status } = props;
+function FileSection(props: ProfilePageContentProps & { status: HeartbeatStatus; now: number }) {
+  const { member, roster, onPush, status, now } = props;
   const queryClient = useQueryClient();
   const { agent, isPending } = useProfileAgent(member);
   const [writing, setWriting] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   const agentId = member.agent?.manifestId ?? '';
 
   if (isPending) return <Skeleton className="h-40 w-full" />;
@@ -109,10 +111,19 @@ function FileSection(props: ProfilePageContentProps & { status: HeartbeatStatus 
         roster={roster}
         onPush={onPush}
         {...(isNew ? { onCancel: () => setWriting(false) } : {})}
-        onSaved={() =>
-          void queryClient.invalidateQueries({ queryKey: heartbeatKeys.agent(agentId) })
-        }
+        onSaved={() => {
+          setJustSaved(true);
+          void queryClient.invalidateQueries({ queryKey: heartbeatKeys.agent(agentId) });
+        }}
       />
+      {status.fileMark && (
+        <HeartbeatFileMark
+          agentId={agentId}
+          mark={status.fileMark}
+          justSaved={justSaved}
+          now={now}
+        />
+      )}
     </section>
   );
 }
@@ -148,7 +159,7 @@ export function HeartbeatPage(props: ProfilePageContentProps) {
       <WakeSection status={status} now={now} readerName={readerName} />
       {status.enabled && <HeartbeatChecks checks={status.checks} />}
       {/* With the space switch off from the start there is nothing to tune. */}
-      {yours && fileShown && <FileSection {...props} status={status} />}
+      {yours && fileShown && <FileSection {...props} status={status} now={now} />}
       <HeartbeatHeld held={status.held} nameOf={nameOf} now={now} />
       <HeartbeatMeasures measures={status.measures} />
       <section className="space-y-2" data-slot="heartbeat-beats">

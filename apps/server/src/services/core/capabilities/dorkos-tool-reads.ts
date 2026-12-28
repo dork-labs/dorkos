@@ -467,7 +467,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A person's move of an old persona into SOUL.md (DOR-4978).
   'agent.migrate_persona': 'local',
   // The agent a folder belongs to: the team's own agent files; another agent gets no instructions.
-  'agent.current': 'local',
+  // Hands an agent its own HEARTBEAT.md, so it marks with what that file carries.
+  'agent.current': 'self',
   // Chat from the web (DOR-4978): a status, browser labels and passkey labels. Only the status
   // reaches an agent, without the hub's address or the linked name.
   'session-relay.status': 'local',
@@ -543,6 +544,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'heartbeat.status': 'local',
   'heartbeat.wakers_off': 'local',
   'heartbeat.choose_triage_credits': 'local',
+  // A person's: answers whether the mark was cleared.
+  'heartbeat.clear_file_mark': 'local',
   // A chat's run records: statuses, ids, endings and fixed DorkOS lines. A
   // turn's words stay in its queue row and its runtime's transcript (§4.1).
   'runs.chat_runs': 'local',

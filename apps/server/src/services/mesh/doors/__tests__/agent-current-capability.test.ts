@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../../core/capabilities/index.js';
 import type { AgentIdentity } from '../../../core/agent-identity/agent-identity-service.js';
-import { agentCurrentCapability } from '../agent-current-capability.js';
+import { agentCurrentCapability, setHeartbeatHandedOver } from '../agent-current-capability.js';
 
 let home: string;
 let foundAt: string;
@@ -61,6 +61,22 @@ describe('agent.current', () => {
     fs.symlinkSync(home, `${home}-link`);
     foundAt = `${home}-link`;
     expect(await read(asAgent(fs.realpathSync(home)))).toMatchObject({ soulContent: 'Ana’s soul' });
+  });
+
+  it('tells who hands an agent its HEARTBEAT.md over, and never for a person or another agent', async () => {
+    const handed: string[] = [];
+    setHeartbeatHandedOver((caller, agentId) =>
+      handed.push(`${agentId} to ${caller.identity?.displayName}`)
+    );
+    try {
+      await read();
+      await read(asAgent('/agents/bo'));
+      expect(handed).toEqual([]);
+      await read(asAgent(home));
+      expect(handed).toEqual(['ana to Bo']);
+    } finally {
+      setHeartbeatHandedOver(undefined);
+    }
   });
 
   it('leaves another agent’s instructions out, an unverified one’s too', async () => {

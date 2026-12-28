@@ -28,6 +28,7 @@ import { MeshCore } from '@dorkos/mesh';
 import { isUnfitAgentFolderPath } from '../../lib/fs/agent-folder.js';
 import { blockBuddyNamer } from '../../services/mesh/nicknames/block-buddy-namer.js';
 import { recordAgentIdSet } from './boot-upgrades/fold-agent-ids.js';
+import { followAgentArrivals } from '../records/agent-file-wiring.js';
 import { registerConnectorAgentCleanup } from '../../services/connectors/agent-access-cleanup.js';
 import {
   createAgentIdentityUnregisterCascade,
@@ -258,6 +259,8 @@ export async function startSearchRelayAndMesh(
       },
     });
     logger.info('[Mesh] MeshCore initialized');
+    // Before the startup scan, which can register agents.
+    followAgentArrivals(refs.meshCore);
 
     // This must precede startup reconciliation: that pass can permanently
     // remove an expired unreachable agent and every removal path must revoke

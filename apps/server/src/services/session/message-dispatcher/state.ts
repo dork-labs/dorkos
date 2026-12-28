@@ -117,6 +117,25 @@ export function setQueuedChatHoldResolver(resolver: QueuedChatHoldResolver | und
   queuedChatHold = resolver;
 }
 
+/** What the `HEARTBEAT.md` a beat runs from carries, by the beat's message id. */
+export interface BeatFileCarry {
+  hold(messageId: string): CarriedHoldRead;
+  words(messageId: string): boolean;
+  /** The teammate's chain it carries, if any. */
+  ceiling(messageId: string): TurnPermissionCeiling | undefined;
+}
+
+let beatFileCarry: BeatFileCarry | undefined;
+
+/**
+ * Wire (or clear) how what a beat's file carries is read: at launch, as a chat-sent row's is.
+ *
+ * @param next - Reads it; `undefined` clears it.
+ */
+export function setBeatFileCarry(next: BeatFileCarry | undefined): void {
+  beatFileCarry = next;
+}
+
 /**
  * Whether a launching message carries a sender's network hold on, as a mark: read like
  * {@link launchCeiling}, from the chat's own record of the send at launch.
@@ -136,7 +155,7 @@ export function launchCarriesHold(clientId: string, messageId: string): boolean 
  * @param messageId - The row's id.
  */
 function launchCarriedHold(clientId: string, messageId: string): CarriedHoldRead {
-  if (!isChatClientId(clientId)) return false;
+  if (!isChatClientId(clientId)) return beatFileCarry?.hold(messageId) ?? false;
   const key = limitsKeyOf(messageId);
   return key === null ? true : (queuedChatHold?.(key) ?? false);
 }
@@ -209,7 +228,7 @@ export function setQueuedChatWordsResolver(resolver: QueuedChatWordsResolver | u
  * @param messageId - The row's id.
  */
 export function launchCarriesWords(clientId: string, messageId: string): boolean {
-  if (!isChatClientId(clientId)) return false;
+  if (!isChatClientId(clientId)) return beatFileCarry?.words(messageId) ?? false;
   const key = limitsKeyOf(messageId);
   return key === null || queuedChatWords?.(key) === true;
 }
@@ -218,7 +237,8 @@ export function launchCarriesWords(clientId: string, messageId: string): boolean
  * The ceiling a launching message runs under: the caller's own, plus a bound
  * read from who queued the row.
  *
- * - A row another chat sent adds a teammate's chain its sender carried, if any.
+ * - A row another chat sent adds a teammate's chain its sender carried, if any, and a beat the
+ *   one its file carries.
  * - A row marked held to the default (a network sign-in's words, DOR-3037) adds
  *   the runtime's default, for the same reason: after a restart, or after
  *   somebody on the network rewords a row a person queued here, no plan carries it.
@@ -240,7 +260,11 @@ export function launchCeiling(
   const key = isChatClientId(clientId) ? limitsKeyOf(messageId) : undefined;
   // A key nobody could find holds the message to the default (fail closed).
   const fromChat: TurnPermissionCeiling | undefined =
-    key === null ? 'runtime-default' : key === undefined ? undefined : queuedChatCeiling?.(key);
+    key === null
+      ? 'runtime-default'
+      : key === undefined
+        ? beatFileCarry?.ceiling(messageId)
+        : queuedChatCeiling?.(key);
   if (fromChat !== undefined) bounds.push(...list(fromChat));
   const ownBounds = own === undefined ? [] : list(own);
   if (heldToDefault && ![...ownBounds, ...bounds].includes('runtime-default')) {

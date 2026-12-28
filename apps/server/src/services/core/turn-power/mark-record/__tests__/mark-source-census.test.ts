@@ -43,6 +43,7 @@ const FORWARDERS: Record<string, string> = {
   'services/runtimes/codex/tool-turn/outside-text-reads.ts': 'source',
   'services/runs/records/chat.ts': 'source',
   'services/runtimes/shared/tools/outside-text-stream.ts': 'source',
+  'startup/records/agent-file-wiring.ts': 'source',
   'startup/records/record-ports.ts': 'source',
   'startup/runtimes/space-turn-wiring.ts': 'source',
 };

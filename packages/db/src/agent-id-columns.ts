@@ -67,6 +67,7 @@ export const AGENT_ID_REKEY: readonly AgentIdTable[] = [
   },
   { table: 'agent_connection_attachments', columns: [id('agent_id')] },
   { table: 'agent_connector_attachments', columns: [id('agent_id')] },
+  { table: 'agent_file_versions', columns: [id('agent_id')] },
   { table: 'agent_pauses', columns: [id('agent_id'), id('paused_by', "paused_by_kind = 'agent'")] },
   { table: 'agent_send_policies', columns: [id('agent_id')] },
   {

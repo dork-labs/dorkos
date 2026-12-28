@@ -49,6 +49,7 @@ import {
   type ReportsToMesh,
 } from '../../heartbeats/reports-to-writes.js';
 import { recordHeartbeatConfigChange } from '../../heartbeats/heartbeat-file.js';
+import { noteAgentFileSaved } from './agent-files/agent-file-saved.js';
 import { clearAgentByPerson, declareAgent } from '../turn-power/declared-readers.js';
 
 /**
@@ -466,6 +467,7 @@ export async function updateAgentManifest(opts: {
 
   if (soulFile !== undefined) {
     await writeConventionFile(agentPath, CONVENTION_FILES.soul, soulFile);
+    noteAgentFileSaved(existing.id, 'SOUL.md');
   }
   if (conventionUpdates.nopeContent !== undefined) {
     await writeConventionFile(agentPath, CONVENTION_FILES.nope, conventionUpdates.nopeContent);
@@ -484,6 +486,7 @@ export async function updateAgentManifest(opts: {
     const before = await readConventionFile(agentPath, CONVENTION_FILES.heartbeat);
     const after = frameHeartbeatFile(conventionUpdates.heartbeatContent);
     await writeConventionFile(agentPath, CONVENTION_FILES.heartbeat, after);
+    noteAgentFileSaved(existing.id, 'HEARTBEAT.md');
     recordHeartbeatConfigChange(
       { id: existing.id, name: existing.displayName ?? existing.name },
       before,

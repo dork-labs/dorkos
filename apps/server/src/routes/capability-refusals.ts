@@ -15,6 +15,7 @@
  * @module routes/capability-refusals
  */
 import type { Context } from 'hono';
+import { HEARTBEAT_TOOL_REFUSALS } from '../services/heartbeats/marked-file/heartbeat-refusals.js';
 import { problemBody, sendProblem, type ProblemStatus } from '@dorkos/http-kit';
 import { PROBLEM_CODES, type Problem, type ProblemCode } from '@dorkos/shared/problem';
 import { KEY_REACH_REFUSAL, PERSON_ONLY_AGENT_HINTS } from '@dorkos/shared/capabilities';
@@ -359,12 +360,8 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   // The permission reads and writes kept the hand routes' codes and sentences (DOR-4978), an
   // Undo's `conflicts` too (`PERMISSIONS_UNKNOWN_AGENT` among them).
   ...PERMISSION_TOOL_REFUSALS,
-  HEARTBEAT_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
+  ...HEARTBEAT_TOOL_REFUSALS,
   INSTRUCTIONS_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
-  HEARTBEATS_UNAVAILABLE: {
-    code: 'temporarily_unavailable',
-    detail: 'Heartbeats are not running on this server yet.',
-  },
   AGENT_FOLDER_NOT_FOUND: { code: 'not_found', detail: 'No agent is registered in that folder.' },
   // The marketplace reads kept the hand routes' codes and sentences (`marketplace-refusals.ts`).
   ...MARKETPLACE_TOOL_REFUSALS,

@@ -156,7 +156,7 @@ export interface BeatEnd {
 export type FinishContext = Pick<
   BeatContext,
   'agent' | 'wake' | 'beatId' | 'startedAt' | 'counts' | 'triage'
-> & { changeKeys?: string; gatheredThrough?: string };
+> & { changeKeys?: string; gatheredThrough?: string; plan?: Pick<BeatPlan, 'file'> };
 
 /** What a report beat adds to its context (`report-beat.ts`). */
 export interface ReportTurn {
@@ -411,6 +411,7 @@ export async function runTurn(
     ...(carried !== undefined ? { permissionCeiling: carried } : {}),
     ...(marksHold(read) ? { carriedMarks: { outsider: true as const } } : {}),
     ...(earlier === 'clean' ? {} : { startSources: startSourcesFor(earlier) }),
+    ...(ctx.plan.file ? { file: ctx.plan.file } : {}),
     onSettled: (outcome, refusal) => settle(outcome, refusal),
   });
   if (launched.status !== 'started') return refused(deps, ctx, track, launched.message);
@@ -592,6 +593,8 @@ export function finish(deps: BeatCycleDeps, ctx: FinishContext, end: BeatEnd): v
         ...(end.sessionId ? { sessionId: end.sessionId } : {}),
         ...(wake.causedBy ? { causedBy: wake.causedBy } : {}),
         ...(end.reason ? { reason: end.reason } : {}),
+        // Only a beat that ran a turn ran from its file.
+        ...(end.sessionId && ctx.plan?.file ? { file: ctx.plan.file } : {}),
       });
   deps.store.finishBeat(ctx.beatId, {
     endedAt: new Date(deps.clock.now()).toISOString(),

@@ -9,6 +9,9 @@
  *
  * @module mesh/__tests__/agent-identity-observer
  */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
@@ -189,5 +192,32 @@ describe('MeshCore.onAgentsChanged', () => {
 
     expect(first).toEqual([expect.objectContaining({ kind: 'registered' })]);
     expect(second).toEqual(first);
+  });
+
+  it('says when a scan came across the agent, and not when its folder was named', async () => {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'mesh-found-')));
+    try {
+      const mesh = new MeshCore({ db, defaultScanRoot: root });
+      const seen: AgentIdentityChange[] = [];
+      mesh.onAgentsChanged((change) => seen.push(change));
+      const [named, found, moved] = ['named', 'found', 'moved'].map((at) => path.join(root, at));
+      fs.mkdirSync(named!);
+      await mesh.registerByPath(named!, { name: 'named', runtime: 'claude-code' }, 'test');
+      fs.cpSync(named!, found!, { recursive: true });
+      const manifest = path.join(found!, '.dork', 'agent.json');
+      const other = { ...JSON.parse(fs.readFileSync(manifest, 'utf8')), name: 'found' };
+      fs.writeFileSync(manifest, JSON.stringify({ ...other, id: '01KBEATAGENTN0000000000000' }));
+      for await (const _ of mesh.discover([root])) void _;
+      fs.renameSync(found!, moved!);
+      for await (const _ of mesh.discover([root])) void _;
+
+      expect(seen.map((change) => [change.projectPath, change.foundByScan])).toEqual([
+        [named, undefined],
+        [found, true],
+        [moved, true],
+      ]);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });

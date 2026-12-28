@@ -141,6 +141,7 @@ import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
 import { runStartSources } from '../computers/remote-hand-over.js';
 import { serverRolePolicy } from '../compose/role-policy.js';
+import { wireAgentFiles } from '../records/agent-file-wiring.js';
 import { wireRecordPorts } from '../records/record-ports.js';
 import { wireTurnUsage } from './capability-wiring/turn-usage-wiring.js';
 import { RoomTurnAnswers } from '../../services/rooms/turn-answers/turn-answers.js';
@@ -537,6 +538,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
   );
   // The record writers' ports, then a sink for each kind a producer reports, before turns (R4).
   wireRecordPorts(db, () => refs.meshCore);
+  // Changes to each agent's own instruction files, noticed as turns run, before any turn does.
+  wireAgentFiles(db, () => refs.meshCore);
 
   // Pausing an agent everywhere (spec `audit-trail` PR5). Read before any
   // runtime registers, so the hold at the runtime seam sees a pause that
