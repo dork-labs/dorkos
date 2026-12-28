@@ -235,9 +235,17 @@ describe('changing a program (Security t1j round 2)', () => {
       reason: 'Let Nightly report work at the Act level.',
       notes: ['Level: Act.'],
     });
+    // One gain: the reason says it, so no note repeats it.
+    expect(sheetFor({ reach: 'all' })).toMatchObject({
+      reason: 'Let Nightly report read every chat and the files DorkOS can open.',
+      notes: [],
+    });
     expect(sheetFor({ reach: 'all', wordsTrusted: true })).toMatchObject({
       reason: 'Give Nightly report more power.',
-      notes: ['Its messages count as yours.', 'It can read every chat.'],
+      notes: [
+        'Its messages count as yours.',
+        'It can read every chat and the files DorkOS can open.',
+      ],
     });
   });
 
