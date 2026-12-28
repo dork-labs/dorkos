@@ -30,16 +30,31 @@ const QUIET_MS = 1000;
 /** The attribute on the wrapper of the one prompt these keys answer: its tool call id. */
 const PROMPT_ATTRIBUTE = 'data-prompt-keys-for';
 
+/** A dialog, popover or sheet that is open. */
+const OPEN_PANEL = '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]';
+
 /** The keys a question answers to; any other character is somebody typing. */
 const QUESTION_KEYS = new Set([...'123456789 []']);
 
+/** Whether a panel that doesn't hold the prompt is open, such as the Inbox. */
+function hasPanelOver(toolCallId: string): boolean {
+  const prompt = document.querySelector(`[${PROMPT_ATTRIBUTE}="${CSS.escape(toolCallId)}"]`);
+  return [...document.querySelectorAll(OPEN_PANEL)].some((panel) => !panel.contains(prompt));
+}
+
 /**
  * Where a key was pressed. `page`: nothing has focus, or the prompt's own frame does. `inside`: a
- * control or field in the prompt. `elsewhere`: anything else, which keeps its keys.
+ * control or field in the prompt. `elsewhere`: anything else, which keeps its keys. With nothing
+ * focused, an open panel has the keys: it loses focus when what had it goes away.
  */
 function placeOf(target: EventTarget | null, toolCallId: string): 'page' | 'inside' | 'elsewhere' {
-  if (!(target instanceof Element) || target === document.body) return 'page';
-  if (target === document.documentElement) return 'page';
+  if (
+    !(target instanceof Element) ||
+    target === document.body ||
+    target === document.documentElement
+  ) {
+    return hasPanelOver(toolCallId) ? 'elsewhere' : 'page';
+  }
   const prompt = target.closest(`[${PROMPT_ATTRIBUTE}]`);
   if (prompt?.getAttribute(PROMPT_ATTRIBUTE) !== toolCallId) return 'elsewhere';
   return target.matches('[data-slot="ask-card"]') ? 'page' : 'inside';
