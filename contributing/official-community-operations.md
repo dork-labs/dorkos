@@ -2,7 +2,7 @@
 
 ## Overview
 
-The DorkOS Community Space is one official space, run on the shared Community server, that every new DorkOS account joins automatically (D1-D3 in `specs/official-community-space/02-specification.md`). This guide is the operational runbook for its opening: first two weeks with current users (D14), then open to everyone. It covers the alerts to wire from the server's own `/metrics` and `/health/ready`, what to check every day during the first two weeks, the opening checks that must pass before it opens to everyone, the change freeze while it opens, and what to do when something goes wrong. It assumes the admission, moderation and streaming work in `apps/space/` is already deployed; the day-to-day mechanics of running that server (backups, exports, erasure, takedowns) are `apps/space/OPERATIONS.md` — this guide only adds what is specific to the official space and its opening.
+The DorkOS Community Space is one official space, run on the shared Community server. Once it is open to everyone, every new DorkOS account joins it automatically (D1-D3 in `specs/official-community-space/02-specification.md`). This guide is the operational runbook for its opening, which happens in two steps: current members first, by invite, then everyone (D14). It covers what each step needs, the alerts to wire from the server's own `/metrics` and `/health/ready`, what to check every day during the first two weeks, the opening checks that must pass before it opens to everyone, the change freeze while it opens, and what to do when something goes wrong. It assumes the admission, moderation and streaming work in `apps/space/` is already deployed; the day-to-day mechanics of running that server (backups, exports, erasure, takedowns) are `apps/space/OPERATIONS.md` — this guide only adds what is specific to the official space and its opening.
 
 No part of this guide claims the Community Space is live to the public: it describes the plan for turning it on. The feature itself stays off (`spaces.official.url` empty) until the owner sets the link (see "What only the owner can decide" below).
 
@@ -21,14 +21,43 @@ No part of this guide claims the Community Space is live to the public: it descr
 
 ## When to Use What
 
-| Scenario                                                | Approach                                                       |
-| ------------------------------------------------------- | -------------------------------------------------------------- |
-| Setting up alerting before current users join           | Wire the four alerts below from `/metrics` and `/health/ready` |
-| Running the daily check                                 | Follow "Daily checks during the first two weeks"               |
-| Deciding whether the space can open to everyone         | Check every row of "The opening checks"                        |
-| A deploy is planned while the space is opening          | Follow "The change freeze while it opens"                      |
-| Something is actively wrong (outage, abuse, data issue) | Follow "Incident steps"                                        |
-| A day-to-day moderation or data-recovery question       | `apps/space/OPERATIONS.md`, not this guide                     |
+| Scenario                                                | Approach                                                  |
+| ------------------------------------------------------- | --------------------------------------------------------- |
+| Setting up alerting before current users join           | Wire the alerts below from `/metrics` and `/health/ready` |
+| Running the daily check                                 | Follow "Daily checks during the first two weeks"          |
+| Deciding whether current members can join               | Check every row of "Step 1: current members, by invite"   |
+| Deciding whether the space can open to everyone         | Check every row of "The opening checks"                   |
+| A deploy is planned while the space is opening          | Follow "The change freeze while it opens"                 |
+| Something is actively wrong (outage, abuse, data issue) | Follow "Incident steps"                                   |
+| A day-to-day moderation or data-recovery question       | `apps/space/OPERATIONS.md`, not this guide                |
+
+## The two steps
+
+The space opens in two steps, which follow D14: current members first, then everyone. On 2026-12-27 the owner decided to go ahead and open it once nothing holds it, so each step opens as soon as its own checks pass. A step 2 check never holds step 1. The owner gives the final go for each step.
+
+| Step               | Who can join                     | Admission policy | Needs                                                      |
+| ------------------ | -------------------------------- | ---------------- | ---------------------------------------------------------- |
+| 1. Current members | A small group the owner invites  | `invite_only`    | The list below                                             |
+| 2. Everyone        | Any person with a DorkOS account | `open`           | Two weeks of step 1, and every row of "The opening checks" |
+
+### Step 1: current members, by invite
+
+New accounts do not join by themselves in this step. All of these must be true before the first invite goes out:
+
+- [ ] **The rules and code of conduct are approved by the owner** (D7) and loaded in the space, so a member accepts the approved text before their first post.
+- [ ] **The space's terms, privacy and report links work** and lead to published pages.
+- [ ] **The alerts below are on**, and a test alert has reached a person.
+- [ ] **One named person watches the reports queue** every day.
+- [ ] **The live server runs the current release**, updated by "Upgrade and roll back" in `apps/space/OPERATIONS.md`. Do this before members join, because the change freeze starts that day.
+- [ ] **The planned API route moves are merged**, so members' apps do not meet routes that are still moving.
+- [ ] **Each invite says how to report a person**, with the contact address the owner picked. The report button covers messages only.
+- [x] **Security has reviewed the plan for this step** and said yes.
+- [ ] **Each invited member can reach the space from the app.** The invite says how to turn on Spaces.
+- [ ] **The checklist for the server that runs the space is green.** It is kept with that server, not in this repo.
+
+Then two people walk the real path: one owner, and one invited member on their own computer. They sign in, accept the rules, post, reply, open a file, report a message and use the space from the app, all through the public address. Invite the rest once the walk passes.
+
+The host agent (`contributing/official-community-host.md`) is not part of step 1.
 
 ## Alerts to wire from `/metrics` and `/health/ready`
 
@@ -61,14 +90,15 @@ Keep a short daily log (date, who checked, anything notable) somewhere durable �
 
 ## The opening checks
 
-All of these must be true before the official space opens to everyone (D14):
+All of these must be true before the official space opens to everyone (step 2, D14):
 
 - [ ] **The production-size load run meets D12**: 20,000 open streams, 50 posts a second for one minute, 95% of messages delivered within one second, no refused posts, no stream that fails to open, drops, or misses a message — run on production-size hardware with a separate load machine, per "The production check" in `apps/space/OPERATIONS.md`. **Not yet met as of this writing.** Laptop runs (load machine, server and database on one M4 Pro) now meet D12 at 1,000 streams and, in one of two runs, at 5,000 (p95 0.80 s; the other 1.6 s). Posts no longer queue on their channel: since DOR-2837 a post holds its channel's next number only inside its own commit, and at 10,000 streams almost no database sample waits on a lock. 10,000 streams still could not be measured conclusively, because the laptop's load generator saturates there. The 20,000-stream target has not been demonstrated on any hardware yet; the production-size run is still required.
 - [ ] **Moderation is staffed**: owners/admins are actively watching the reports queue every day the space is open, not only during the daily check above.
+- [ ] **A member can report another member**, not only a message, on the web page and in the app (DOR-3624, DOR-3636).
 - [ ] **Rules and code of conduct are approved by the owner** (D7) — the current text is a draft until they sign off.
 - [ ] **The official space link is configured** (`spaces.official.url` / `DORKOS_OFFICIAL_SPACE_URL`) pointing at the real space, not a placeholder.
 - [ ] **No data-loss incident** during the first two weeks (D14).
-- [ ] **No stranger-power regression** found during the first two weeks: a stranger's message never raised an agent above the stranger ceiling (D10); this is normally proven by the existing automated stranger-safety suite, but the first two weeks are real-world confirmation.
+- [ ] **No stranger-power regression** found during the first two weeks: a message from someone else never raised an agent above the level its owner set, and big actions in that turn came to the owner as a card or were refused (D10, as replaced on 2026-12-07). The automated stranger-safety suite normally proves this; the first two weeks confirm it with real people.
 - [ ] **Every reported bug answered within one business day**, for the whole two weeks (tracked in the daily log above).
 
 A red item on this list keeps the space from opening to everyone. None of these may be waived.
@@ -99,7 +129,7 @@ For anything that fires one of the alerts above, or that a daily check surfaces:
 
 These choices are the operator's alone — nobody else sets them, and none of them name a specific supplier:
 
-- Creating the official space on the host and setting its admission policy to `open`.
+- Creating the official space on the host (`invite_only` in step 1), and setting its admission policy to `open` for step 2.
 - How the Community host machine is sized for the production load target.
 - Which monitoring service receives the alerts above.
 - Whether there is a public status page, and which service runs it.
