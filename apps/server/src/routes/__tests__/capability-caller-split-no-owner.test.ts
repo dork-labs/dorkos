@@ -16,6 +16,7 @@ import { callerSplitOf } from '../../services/core/capabilities/caller-split/sid
 import { callerSplitFor } from '../capability-caller-split.js';
 
 const HELD = { callerSplit: { person: 'held' } } as const;
+const SHOWN = { callerSplit: { person: 'held-when-shown' } } as const;
 const UNHELD = { callerSplit: { person: 'runs-on-path' } } as const;
 /** What a request at this computer proves, with these headers. */
 const facts = (headers: Record<string, string> = {}, agentIdentity?: object) =>
@@ -27,8 +28,11 @@ const facts = (headers: Record<string, string> = {}, agentIdentity?: object) =>
     method: 'POST',
     agentIdentity,
   }) as unknown as RequestFacts;
-const sideOf = (declared: typeof HELD | typeof UNHELD, from: RequestFacts, rest: boolean) =>
-  callerSplitOf(callerSplitFor(declared, from, rest));
+const sideOf = (
+  declared: typeof HELD | typeof SHOWN | typeof UNHELD,
+  from: RequestFacts,
+  rest: boolean
+) => callerSplitOf(callerSplitFor(declared, from, rest));
 
 describe('with no owner', () => {
   const home = mkdtempSync(join(tmpdir(), 'caller-split-'));
@@ -38,8 +42,10 @@ describe('with no owner', () => {
   afterAll(() => rmSync(home, { recursive: true, force: true }));
 
   it('runs a person’s held write on its path only', () => {
-    expect(sideOf(HELD, facts(), true)).toEqual({ side: 'person', noOwner: true });
-    expect(sideOf(HELD, facts(), false)).toEqual({ side: 'agent', asksEveryTime: true });
+    for (const declared of [HELD, SHOWN]) {
+      expect(sideOf(declared, facts(), true)).toEqual({ side: 'person', noOwner: true });
+      expect(sideOf(declared, facts(), false)).toEqual({ side: 'agent', asksEveryTime: true });
+    }
   });
 
   it('runs a person’s unheld write on its path only', () => {
@@ -52,7 +58,7 @@ describe('with no owner', () => {
     ['a token that resolved to no agent', facts({ 'x-dorkos-agent': 'x' })],
     ['an approval token', facts({ 'x-dorkos-approval': 'x' })],
   ])('puts %s on the agent’s side of every door', (_who, from) => {
-    for (const declared of [HELD, UNHELD]) {
+    for (const declared of [HELD, SHOWN, UNHELD]) {
       for (const rest of [true, false]) {
         expect(sideOf(declared, from, rest).side).toBe('agent');
       }

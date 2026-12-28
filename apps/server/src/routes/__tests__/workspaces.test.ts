@@ -1,5 +1,5 @@
 /**
- * Route tests for /api/workspaces — thin handlers over the WorkspaceManager.
+ * Route tests for /api/workspaces, as the capability mount serves it.
  * Locks the contract the browser test surfaced: a dirty refusal is a 200 with
  * `blocked: 'dirty'` in the body (so the client can escalate), NOT a 409 the
  * generic fetch layer would swallow into a opaque error.
@@ -14,7 +14,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { RequestListener } from 'node:http';
-import workspaceRoutes from '../workspaces.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { workspacesDomain } from '../../services/core/self-description/dorkos-registry.js';
@@ -35,12 +34,7 @@ const fixtureTarget = swappableServer();
 
 function mountWith(manager: Partial<WorkspaceManager>): RequestListener {
   setWorkspaceManager(manager as WorkspaceManager);
-  // Every read and the pin are capabilities the mount serves ahead of the
-  // hand routes, as the real app registers them; making and removing stay hand routes.
-  return honoGroupListener([
-    capabilityGroup(workspacesDomain),
-    { path: '/api/workspaces', routes: workspaceRoutes },
-  ]);
+  return honoGroupListener(capabilityGroup(workspacesDomain));
 }
 
 const sampleWorkspace: Workspace = {

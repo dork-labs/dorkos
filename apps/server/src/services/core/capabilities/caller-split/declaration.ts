@@ -14,6 +14,9 @@
  *    path runs it, as its hand route did, and by id the person gets the agent's card. A call that
  *    would change nothing may answer unheld, on the ids {@link MAY_ANSWER_UNHELD} lists: its handler
  *    then only reports.
+ *    **`held-when-shown`**: a person's plain call answers what they would allow, and runs nothing
+ *    they were not shown. The call that carries their yes is `held`, on both doors: the hold's
+ *    `when` says which call that is.
  *    **`runs-on-path`**: a person's call on the capability's own path runs; by id the person gets
  *    the agent's card.
  * 4. **An agent's call is decided as the action it always was** (`gateAs`): the same id, the same
@@ -47,7 +50,7 @@ import {
 } from '../tier-enforcement.js';
 
 /** What a person's call does on a split capability. */
-type CallerSplitPersonSide = 'held' | 'runs-on-path';
+type CallerSplitPersonSide = 'held' | 'held-when-shown' | 'runs-on-path';
 
 /** One action an agent's call is decided as. */
 interface GatedAs {
@@ -87,6 +90,8 @@ const CALLER_SPLIT_CAPABILITIES: ReadonlyMap<string, CallerSplitPersonSide> = ne
   ['marketplace.create_dev_link', 'held'],
   ['shapes.apply', 'held'],
   ['marketplace.uninstall_package', 'runs-on-path'],
+  ['workspaces.create_workspace', 'held-when-shown'],
+  ['workspaces.delete', 'held-when-shown'],
 ]);
 
 /**
@@ -145,7 +150,7 @@ export async function decideCallerSplit(
   }
   const split = callerSplitOf(supplied);
   const person = split.side === 'person';
-  const holds = person && declared.person === 'held';
+  const holds = person && declared.person !== 'runs-on-path';
   if (supplied.confirmed !== undefined && !holds) {
     throw new CapabilityToolError({ code: PERSON_ONLY_CODE, error: PERSON_ONLY_MESSAGE });
   }
@@ -183,9 +188,10 @@ export async function decideCallerSplit(
 /**
  * Refuse a split the registry could not keep: one off {@link CALLER_SPLIT_CAPABILITIES}, a person
  * side other than its listed one, a `held` split with no whole front-door hold (a `when` lets a
- * person's call through unasked, so only {@link MAY_ANSWER_UNHELD} may have one), a `runs-on-path`
- * one with a hold, or any other way to tell people from agents beside it (an MCP surface, a caller
- * bar, an audience, a confirm-first hold, a network mode, a cancel window, a preflight).
+ * person's call through unasked, so only {@link MAY_ANSWER_UNHELD} may have one), a
+ * `held-when-shown` one whose hold has no `when`, a `runs-on-path` one with a hold, or any other
+ * way to tell people from agents beside it (an MCP surface, a caller bar, an audience, a
+ * confirm-first hold, a network mode, a cancel window, a preflight).
  *
  * @param capability - The capability being composed.
  * @throws Naming what the declaration may not have.
@@ -233,6 +239,12 @@ export function assertCallerSplit(
   }
   if (http.stepUp?.kind !== 'setting' || !stepUpHold) {
     fail('holds a person, so it declares a front-door hold');
+  }
+  if (listed === 'held-when-shown') {
+    if (!stepUpHold?.when || stepUpHold.tryFirst || stepUpHold.readsRequest) {
+      fail('holds the call that carries a yes, so its hold has a when that reads the input');
+    }
+    return;
   }
   if (stepUpHold?.tryFirst || (stepUpHold?.when && !MAY_ANSWER_UNHELD.has(id))) {
     fail('holds every call a person makes, so its hold has no when');

@@ -376,7 +376,7 @@ work-claims: check, claim, release
 work-graph: agent_chats, agent_work, chat_tree, chat_work, record-pr, work_item_chats
 work-queue: list
 workbench: check_frame_scripts, check_port
-workspaces: get, list, lookup, read_ports, scan
+workspaces: create_workspace, delete, get, list, lookup, read_ports, scan
 
 == Answers
   team, below Full            xxxxx xxxxx xxxxx xxxxx xxxxx

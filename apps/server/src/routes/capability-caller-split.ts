@@ -34,6 +34,8 @@ import {
  * | An agent or a program's key | its card | its card |
  * | Anyone else (nobody proven) | the agent's card | by id, a card every time |
  *
+ * `held-when-shown` reads as Held: which of a person's calls waits is the hold's own `when`.
+ *
  * @param capability - The capability being invoked.
  * @param facts - The request that runs the call: the confirming one, when a held call commits.
  * @param rest - Whether it came through the capability's own REST path.

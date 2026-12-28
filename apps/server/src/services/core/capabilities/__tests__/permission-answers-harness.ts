@@ -216,8 +216,8 @@ function standIn(capability: CapabilityDefinition): CapabilityDefinition {
       ? {
           stepUpHold: {
             ...capability.stepUpHold,
-            // A split capability holds every call a person makes, so it may have no `when`.
-            when: capability.callerSplit ? undefined : () => true,
+            // A `held` split holds every call a person makes, so it may have no `when`.
+            when: capability.callerSplit?.person === 'held' ? undefined : () => true,
             statement: () => ({
               target: 'made-up',
               input: {},

@@ -306,6 +306,8 @@
   "work-graph.work_item_chats GET /api/work-items/chats (observe)",
   "workbench.check_frame_scripts POST /api/workbench/bridge (act)",
   "workbench.check_port POST /api/workbench/port-checks (act)",
+  "workspaces.create_workspace POST /api/workspaces (act)",
+  "workspaces.delete DELETE /api/workspaces/{id} (act)",
   "workspaces.get GET /api/workspaces/{id} (observe)",
   "workspaces.list GET /api/workspaces (observe)",
   "workspaces.lookup GET /api/workspaces/lookup (observe)",

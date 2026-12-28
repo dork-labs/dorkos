@@ -710,6 +710,8 @@
   "work-queue.view_queue tier=observe area=- audience=person mcp=-",
   "workbench.check_frame_scripts tier=act area=- audience=- mcp=-",
   "workbench.check_port tier=act area=- audience=- mcp=-",
+  "workspaces.create_workspace tier=act area=- audience=- mcp=-",
+  "workspaces.delete tier=act area=- audience=- mcp=-",
   "workspaces.get tier=observe area=- audience=- mcp=-",
   "workspaces.list tier=observe area=- audience=- mcp=-",
   "workspaces.lookup tier=observe area=- audience=- mcp=-",

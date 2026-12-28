@@ -189,6 +189,8 @@ const FULL_ONLY = [
   'sessions.reload_plugins',
   'shapes.apply',
   'terminal.create',
+  'workspaces.create_workspace',
+  'workspaces.delete',
 ] as const;
 
 /**

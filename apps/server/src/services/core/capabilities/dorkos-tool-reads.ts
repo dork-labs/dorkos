@@ -36,7 +36,7 @@ import { PERSONAL_MARKETPLACE_NAME } from '../../marketplace-mcp/personal-market
 import { NPM_AUDIT_FINDINGS_PREFIX } from '@dorkos/shared/marketplace-schemas';
 import { markCallerTurnOutsider, type CallerTurn } from './mark-caller-turn.js';
 import type { ReadMarkSource } from '../turn-power/live-outsider-turns.js';
-import { COMPUTER_READS } from './declarations/computer-reads.js';
+import { COMPUTER_READS, WORKSPACE_READS } from './declarations/computer-reads.js';
 import { CONNECTOR_OWNER_DOOR_READS } from './declarations/connector-door-reads.js';
 import { MESH_READS } from './declarations/mesh-reads.js';
 import { OUTSIDE_READS } from './declarations/outside-reads.js';
@@ -347,6 +347,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   ...MESH_READS,
   ...PERSON_TOOL_READS,
   ...TEMPLATE_READS,
+  ...WORKSPACE_READS,
   // Which mini app ids a folder change loaded and put away (DOR-4978).
   'extensions.follow_folder': 'local',
   // Whether a mini app's server half started, never why not (DOR-4978).
@@ -592,14 +593,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'diff.advance_baseline': 'local',
   'diff.pending': 'local',
   'diff.revert': 'local',
-  'workspaces.list': 'local',
-  // One workspace, by its id or a path inside it (DOR-4978): what DorkOS recorded making it.
-  'workspaces.get': 'local',
-  'workspaces.lookup': 'local',
-  'workspaces.scan': 'local',
-  'workspaces.pin': 'local',
-  // A workspace's dev ports (DOR-4978): numbers DorkOS gave it.
-  'workspaces.read_ports': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
   // The settings write answers with DorkOS's own settings, secrets withheld (DOR-4978).

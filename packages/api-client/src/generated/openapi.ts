@@ -8764,10 +8764,10 @@ export interface paths {
         get: operations["workspaces.list"];
         put?: never;
         /**
-         * Confirm a lasting access or account change
-         * @description The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
+         * Make a workspace
+         * @description Make a workspace (a checkout of a project kept apart for one piece of work), or answer the one that project and key already have. A person is shown what a new one brings (`409 needs_review`), then sends the same call with `approvedReviewHash` and confirms it’s them (`428`). An agent that copies a repository, or whose source runs setup commands, waits for a person to approve the card (`202 requires_confirmation`): send the same call again with its `confirmationToken`.
          */
-        post: operations["workspaces.create"];
+        post: operations["workspaces.create_workspace"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8789,8 +8789,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Confirm a lasting access or account change
-         * @description The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.
+         * Remove a workspace
+         * @description Remove a workspace. One with unsaved work stays (`removed: false`, `blocked: dirty`) unless `force` is `true`. A person whose workspace has removal commands nobody reviewed is shown them (`409 needs_review`): they send the same call with `approvedRemoveHooks` and confirm it’s them (`428`), or `skipRemoveHooks=true` to leave them out. For anyone else they are left out, and listed in `skippedHooks`.
          */
         delete: operations["workspaces.delete"];
         options?: never;
@@ -89408,7 +89408,7 @@ export interface operations {
             };
         };
     };
-    "workspaces.create": {
+    "workspaces.create_workspace": {
         parameters: {
             query?: never;
             header?: never;
@@ -89417,20 +89417,133 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": Record<string, never>;
+                "application/json": {
+                    projectKey: string;
+                    key: string;
+                    source: string;
+                    provider?: components["schemas"]["WorkspaceProviderType"];
+                    owner?: components["schemas"]["WorkspaceOwner"];
+                    /** @description A person’s yes: the `reviewHash` the `409 needs_review` answer carried. */
+                    approvedReviewHash?: string;
+                    /** @description The token an agent’s earlier `202` carried, once a person approved. */
+                    confirmationToken?: string;
+                };
             };
         };
         responses: {
-            /** @description The action completed */
-            200: {
+            /** @description Make a workspace result */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Workspace"] | {
+                        /** @enum {string} */
+                        status: "requires_confirmation";
+                        confirmationToken: string;
+                        message: string;
+                        workspace: {
+                            source: string;
+                            provider: components["schemas"]["WorkspaceProviderType"];
+                            /** @description The folder it lands in. */
+                            path: string;
+                            /** @description Send this back as `approvedReviewHash` to allow all of it. */
+                            reviewHash: string;
+                            contentHash: string | null;
+                            findings: {
+                                path: string;
+                                message: string;
+                            }[];
+                            settings: {
+                                path: string;
+                                bytes: number;
+                                content?: string;
+                                /** @enum {string} */
+                                omitted?: "too-long" | "not-text" | "link";
+                            }[];
+                            /** @description What its skills run, and may do without asking. */
+                            disclosed: {
+                                [key: string]: unknown;
+                            } | null;
+                            links: {
+                                path: string;
+                                target: string;
+                            }[];
+                            hooks: {
+                                after_create: string[];
+                                before_remove: string[];
+                            };
+                        };
+                        reason?: string;
+                    };
                 };
             };
-            /** @description This caller cannot change access here */
+            /** @description Make a workspace result */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workspace"] | {
+                        /** @enum {string} */
+                        status: "requires_confirmation";
+                        confirmationToken: string;
+                        message: string;
+                        workspace: {
+                            source: string;
+                            provider: components["schemas"]["WorkspaceProviderType"];
+                            /** @description The folder it lands in. */
+                            path: string;
+                            /** @description Send this back as `approvedReviewHash` to allow all of it. */
+                            reviewHash: string;
+                            contentHash: string | null;
+                            findings: {
+                                path: string;
+                                message: string;
+                            }[];
+                            settings: {
+                                path: string;
+                                bytes: number;
+                                content?: string;
+                                /** @enum {string} */
+                                omitted?: "too-long" | "not-text" | "link";
+                            }[];
+                            /** @description What its skills run, and may do without asking. */
+                            disclosed: {
+                                [key: string]: unknown;
+                            } | null;
+                            links: {
+                                path: string;
+                                target: string;
+                            }[];
+                            hooks: {
+                                after_create: string[];
+                                before_remove: string[];
+                            };
+                        };
+                        reason?: string;
+                    };
+                };
+            };
+            /** @description `invalid_request`: a body that fails its checks, or a source that can’t be used. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `declined` (a person said no), or the permission check’s refusal. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -89439,15 +89552,58 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
                 headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `needs_review`: look at what `workspace` lists, then ask again with its `reviewHash`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the workspace was not made. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -89567,29 +89723,75 @@ export interface operations {
     };
     "workspaces.delete": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Remove it even with work that was never saved to a remote. */
+                force?: boolean | ("true" | "false");
+                /** @description A person’s yes: the `reviewHash` the `409 needs_review` answer carried. */
+                approvedRemoveHooks?: string;
+                /** @description Remove it without its removal commands. */
+                skipRemoveHooks?: boolean | ("true" | "false");
+            };
             header?: never;
             path: {
+                /** @description The workspace’s id. */
                 id: string;
             };
             cookie?: never;
         };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description The action completed */
+            /** @description Remove a workspace result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        removed: boolean;
+                        /** @enum {string} */
+                        blocked?: "dirty" | "hooks";
+                        dirty?: {
+                            dirty: boolean;
+                            uncommitted: string[];
+                            untracked: string[];
+                            unpushed: number;
+                        };
+                        hooks?: {
+                            commands: string[];
+                            reviewHash: string;
+                        };
+                        skippedHooks?: string[];
+                    };
                 };
             };
-            /** @description This caller cannot change access here */
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: a query that fails its checks. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary`, or the permission check’s refusal. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -89598,15 +89800,58 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
+            /** @description `not_found`: no workspace has that id. */
+            404: {
                 headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `needs_review`: look at `commands`, then ask again with `approvedRemoveHooks` set to `reviewHash`, or with `skipRemoveHooks=true`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the workspace was not removed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };

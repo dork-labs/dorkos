@@ -221,6 +221,8 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['errors.report', 'crash reports'],
   ['workbench.check_port', 'port checks'],
   ['workspaces.read_ports', 'workspace ports'],
+  ['workspaces.create_workspace', 'workspaces'],
+  ['workspaces.delete', 'workspaces'],
   // The hosted spaces of the DorkOS account, which is the home's.
   ['cloud.start_community', 'DorkOS account'],
   ['cloud.take_community_claim_link', 'DorkOS account'],

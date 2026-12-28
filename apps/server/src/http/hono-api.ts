@@ -144,7 +144,6 @@ import { createRunEventsRoutes } from '../routes/run-events.js';
 import uploadRoutes from '../routes/uploads.js';
 import pageOwnerViewRoutes from '../routes/page-owner-view.js';
 import workbenchServeRoutes from '../routes/workbench-serve.js';
-import workspaceRoutes from '../routes/workspaces.js';
 import { serverRolePolicy } from '../startup/compose/role-policy.js';
 
 /**
@@ -390,7 +389,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // The global stream over SSE (its WebSocket twin is an upgrade, `routes/events-socket.ts`).
   app.route('/api/events', eventsRoutes);
   app.route('/api/runs', createRunEventsRoutes(registry)); // One run's stream (spec `send-to-an-agent` §9.2).
-  app.route('/api/workspaces', workspaceRoutes);
   app.route('/api/projects', projectRoutes);
   // `/api/read-cursors` is `read-cursors.get` and `read-cursors.advance` on the mount (DOR-4978).
   // A person renaming an agent writes one Activity row (DOR-3156).

@@ -76,6 +76,13 @@ export function conformanceMountMoveSamples(
     'marketplace.create_dev_link': { path: '/nonexistent-conformance-folder', scope: 'global' },
     'marketplace.uninstall_package': { name: 'nonexistent-conformance-pkg', options: {} },
     'shapes.apply': { name: 'nonexistent-conformance-shape' },
+    // Making and removing a workspace, an agent's call too: neither the source nor the id is here.
+    'workspaces.create_workspace': {
+      projectKey: 'conformance',
+      key: 'w1',
+      source: '/nonexistent-conformance-folder',
+    },
+    'workspaces.delete': { id: 'nonexistent-conformance-workspace' },
     // One package's detail, and forking a Shape: neither is here, so each refuses.
     'marketplace.read_package': { name: 'nonexistent-conformance-pkg' },
     'shapes.fork': { name: 'nonexistent-conformance-shape' },
