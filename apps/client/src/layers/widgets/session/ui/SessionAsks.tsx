@@ -14,7 +14,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Square } from 'lucide-react';
 import type { ToolCallState } from '@/layers/shared/model/chat-message-types';
 import { ApprovalPrompt, AskStack, QuestionPrompt, useAnswerAsk } from '@/layers/features/ask';
-import { getToolLabel } from '@/layers/shared/lib';
+import { cn, getToolLabel } from '@/layers/shared/lib';
 import { Button } from '@/layers/shared/ui';
 import type { InteractiveToolHandle } from '@/layers/features/chat';
 
@@ -34,6 +34,11 @@ interface SessionAsksProps {
   activeInteraction: ToolCallState;
   pendingApprovals: ToolCallState[];
   focusedOptionIndex: number;
+  /**
+   * Whether the page-wide keys answer the card now (`useInteractiveShortcuts`). Until then its key
+   * hints are hidden and keep their space, so nothing moves when they show.
+   */
+  keysReady?: boolean;
   onToolRef: (handle: InteractiveToolHandle | null) => void;
   onToolDecided: (toolCallId: string, answers?: Record<string, string>) => void;
   /**
@@ -72,6 +77,7 @@ export function SessionAsks({
   activeInteraction,
   pendingApprovals,
   focusedOptionIndex,
+  keysReady = true,
   onToolRef,
   onToolDecided,
   queueDepth = 0,
@@ -141,6 +147,8 @@ export function SessionAsks({
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={activeInteraction.toolCallId}
+          data-prompt-keys-for={activeInteraction.toolCallId}
+          className={cn(!keysReady && '[&_[data-slot=kbd]]:invisible')}
           initial={reducedMotion ? false : { opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={reducedMotion ? INSTANT_TRANSITION : NEXT_CARD_TRANSITION}
@@ -198,11 +206,6 @@ export function SessionAsks({
               variant="ghost"
               size="sm"
               onClick={onStop}
-              // The card's shortcuts listen on the whole page: Enter there
-              // approves and Escape refuses. Neither may answer from here.
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation();
-              }}
               loading={stopPending}
               loadingLabel="Stopping…"
               // Named outright: the busy label rides in the button hidden, and

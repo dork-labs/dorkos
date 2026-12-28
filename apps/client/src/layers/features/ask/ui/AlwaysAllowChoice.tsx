@@ -57,7 +57,9 @@ export function AlwaysAllowChoice({
     if (e.key === 'Tab') return;
     // The card's shortcuts listen above this; none of them may answer from here.
     e.stopPropagation();
-    if (e.key === 'Escape') {
+    // The held Enter that opened this step doesn't confirm it.
+    if (e.key === 'Enter' && e.repeat) e.preventDefault();
+    else if (e.key === 'Escape') {
       e.preventDefault();
       onBack();
     } else if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') {
