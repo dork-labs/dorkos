@@ -5,9 +5,11 @@
  * to a real chat is `routes/__tests__/sessions-launch-identity.test.ts`,
  * `session-devtools.test.ts` and `sessions-multi-runtime.test.ts`.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { auditEvents } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
+import { installProgramReach } from '../../../../lib/program-reach/program-reach.js';
 import { createCapabilitiesInvokeRoutes } from '../../../../routes/capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../../../../routes/capability-http.js';
 import {
@@ -160,6 +162,55 @@ beforeEach(() => {
   fork.mockResolvedValue(FORKED);
   reloadPlugins.mockResolvedValue({ commandCount: 1, pluginCount: 2, errorCount: 0 });
   switchNow.mockResolvedValue({ switched: true });
+});
+
+/** Every level a key can have. */
+const LEVELS = Object.keys(PROGRAM_LEVELS) as (keyof typeof PROGRAM_LEVELS)[];
+const HAND_INS = [CAPTURES, ACTED].map((action) => [action.id, action] as const);
+
+/** Every key reaches all chats, at this level. */
+const keysAt = (level: (typeof LEVELS)[number]) =>
+  installProgramReach({
+    setting: () => ({ reach: 'all', level: PROGRAM_LEVELS[level], wordsTrusted: false }),
+    seated: () => new Set(),
+    savedKeyId: () => undefined,
+  });
+
+describe.each(DOORS)('a key through %s', (door) => {
+  afterEach(() => installProgramReach(null));
+
+  it.each([FORK, RELOAD].map((action) => [action.id, action] as const))(
+    '%s runs for a key at Full autonomy, and at no other level',
+    async (_id, action) => {
+      for (const level of LEVELS) {
+        keysAt(level);
+        const { status } = await call('program key', door, action);
+        const ran = door === 'its path' ? action.ok : 200;
+        expect(status, level).toBe(level === 'Full autonomy' ? ran : 403);
+      }
+      expect(action.ran()).toHaveBeenCalledOnce();
+    }
+  );
+
+  it.each(HAND_INS)(
+    '%s comes from the app’s window, and no key at any level',
+    async (_id, action) => {
+      for (const level of LEVELS) {
+        keysAt(level);
+        const res = await call('program key', door, action);
+        expect([res.status, res.body.code], level).toEqual([403, 'person_only']);
+        expect(res.body.detail, level).toBe(
+          'A key can’t do this, whatever its level. Do it in the DorkOS app.'
+        );
+      }
+      expect(action.ran()).not.toHaveBeenCalled();
+      for (const kind of ['person, login on', 'person, login off'] as const) {
+        const res = await call(kind, door, action).set('X-Client-Id', 'window-1');
+        expect(res.status, kind).toBe(door === 'its path' ? 204 : 200);
+      }
+      expect(action.ran()).toHaveBeenCalledTimes(2);
+    }
+  );
 });
 
 describe.each(DOORS)('through %s', (door) => {

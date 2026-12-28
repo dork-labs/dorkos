@@ -12,11 +12,12 @@
  * two doors because a result is awaited by a tool call and is posted the moment it
  * exists, while captures are batched. Both answer an empty `204`.
  *
- * ## Who may call them: exactly the hand routes' callers
+ * ## Who may call them: the app's window
  *
- * The hand routes asked nothing of the caller beyond the session read guard, so
- * each folds it in, as the other chat doors do. A sign-in on your network handed
- * them in, so it does too (`handler-rules`). No MCP surface.
+ * Page hand-ins come from the app's window, so no program's key may call them
+ * (`KEY_WRITES`). Beyond that each asks what the hand route asked, the session read
+ * guard, as the other chat doors do. A sign-in on your network handed them in, so
+ * it does too (`handler-rules`). No MCP surface.
  *
  * **Any well-formed chat id is taken, known or not.** A runtime only knows the
  * chats it has run since the server started, and a reopened chat's page reports

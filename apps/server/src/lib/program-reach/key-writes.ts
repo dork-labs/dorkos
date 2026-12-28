@@ -149,8 +149,6 @@ const BY_LEVEL = [
   'runtimes.probe_account_usage',
   'runtimes.set_max_agent_chats',
   'session.compact',
-  'sessions.fork',
-  'sessions.reload_plugins',
   'shapes.fork',
   'sign-in-landings.retry',
   'tasks.create_task',
@@ -181,7 +179,12 @@ const BY_LEVEL = [
 ] as const;
 
 /** The capabilities only a key at Full autonomy runs. An id is here or in {@link BY_LEVEL}, never both. */
-const FULL_ONLY = ['relay.claim_chat', 'terminal.create'] as const;
+const FULL_ONLY = [
+  'relay.claim_chat',
+  'sessions.fork',
+  'sessions.reload_plugins',
+  'terminal.create',
+] as const;
 
 /**
  * The answer for each capability that changes something, by id, or by
@@ -238,8 +241,9 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A report of what the caller saw go wrong; it changes nothing else.
   'errors.report': 'records',
   'sessions.report_stream_health': 'records',
-  'sessions.hand_in_page_captures': 'records',
-  'sessions.hand_in_browser_result': 'records',
+  // Page hand-ins come from the app's window.
+  'sessions.hand_in_page_captures': 'person',
+  'sessions.hand_in_browser_result': 'person',
   'marketplace.create_dev_link_preview': 'reads',
   'relay.test_binding': 'reads',
   'sessions.read_app_resource': 'reads',
