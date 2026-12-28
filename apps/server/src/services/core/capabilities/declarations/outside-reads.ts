@@ -114,6 +114,8 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.get': 'outside',
   'sessions.list_recent': 'outside',
   'sessions.list': 'outside',
+  // The new chat: its title, which the forked chat's own words may set (DOR-4978).
+  'sessions.fork': 'outside',
   // An app a tool server wrote: that server's own page.
   'sessions.read_app_resource': 'outside',
   // ── Files in a folder the caller names ─────────────────────────────────────

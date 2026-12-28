@@ -179,7 +179,12 @@ const BY_LEVEL = [
 ] as const;
 
 /** The capabilities only a key at Full autonomy runs. An id is here or in {@link BY_LEVEL}, never both. */
-const FULL_ONLY = ['relay.claim_chat', 'terminal.create'] as const;
+const FULL_ONLY = [
+  'relay.claim_chat',
+  'sessions.fork',
+  'sessions.reload_plugins',
+  'terminal.create',
+] as const;
 
 /**
  * The answer for each capability that changes something, by id, or by
@@ -200,9 +205,17 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   'todos.add': 'person',
   'todos.run_again': 'person',
   'todos.update': 'person',
-  // A person's own choice: which folder a chat link opens. Its path asks for the person too.
+  // A person's own choice: which folder a chat link opens, and starting a chat there or with an
+  // agent. Their paths ask for the person too.
   'sessions.save_location': 'person',
-  // A chat's own canvas and its handoff are the person's: their routes refuse every key's write.
+  'sessions.create_location_chat': 'person',
+  'sessions.create_agent_chat': 'person',
+  // The owner's say-so to end an agent's work: the capability's own bar refuses every key too.
+  'sessions.switch_now': 'person',
+  // A chat's own canvas, and where it goes on when its account ran out, are the person's: their
+  // routes refuse every key's write.
+  'sessions.continue': 'person',
+  'sessions.wait_for_reset': 'person',
   'sessions.cancel_continue': 'person',
   'sessions.open_canvas_document': 'person',
   'sessions.update_canvas_document': 'person',
@@ -228,6 +241,9 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A report of what the caller saw go wrong; it changes nothing else.
   'errors.report': 'records',
   'sessions.report_stream_health': 'records',
+  // Page hand-ins come from the app's window.
+  'sessions.hand_in_page_captures': 'person',
+  'sessions.hand_in_browser_result': 'person',
   'marketplace.create_dev_link_preview': 'reads',
   'relay.test_binding': 'reads',
   'sessions.read_app_resource': 'reads',

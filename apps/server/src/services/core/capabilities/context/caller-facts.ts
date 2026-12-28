@@ -200,6 +200,11 @@ export interface HttpCallerFacts {
     /** The bar's own problem, or `null` when the owner is asking at the front door. */
     readonly refusal: () => Problem | null;
   };
+  /** The account owner bar's answer, for a chat put on DorkOS credits. Ask it only for that. */
+  readonly creditsChoice?: {
+    /** The bar's code, for the capability to word, or `null` when the caller may. */
+    readonly refusal: () => 'person_only' | 'owner_only' | null;
+  };
   /** Record a message this caller sent, once it was accepted. */
   readonly messageSender?: MessageSenderFact;
 }

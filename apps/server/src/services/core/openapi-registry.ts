@@ -77,7 +77,6 @@ import {
   RelayFlowEventSchema,
   RelayFlowDirectionSchema,
 } from '@dorkos/shared/relay-schemas';
-import {} from '@dorkos/shared/harness-schemas';
 import { AgentManifestSchema, UpdateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
 import {
   RoomAttachmentUploadResponseSchema,

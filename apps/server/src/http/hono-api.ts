@@ -452,11 +452,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // `/api/test/mcp-oauth/*` auth and MCP endpoints.
   if (env.DORKOS_TEST_RUNTIME) app.route('/', createMockMcpOAuthRoutes());
   if (deps.sessionLocations) {
-    const meshCore = deps.sessions?.meshCore;
-    app.route(
-      '/api/session-locations',
-      createSessionLocationsRoutes(deps.sessionLocations, { ...(meshCore && { meshCore }) })
-    );
+    app.route('/api/session-locations', createSessionLocationsRoutes(deps.sessionLocations));
   }
   if (deps.shapes) app.route('/api/shapes', createShapesRoutes(deps.shapes));
   if (deps.marketplace) {

@@ -196,6 +196,11 @@ export function conformanceMountMoveSamples(
     },
     // Saving a chat folder: HTTP only, so below the mount it refuses, structured.
     'sessions.save_location': { cwd: '/made-up/conformance-project' },
+    // Starting a chat, on the same terms.
+    'sessions.create_location_chat': { id: '00000000-0000-4000-8000-000000000009', request: {} },
+    'sessions.create_agent_chat': {
+      request: { kind: 'registered-agent', agentId: '01JAKNXY392V20MYAZJ6Q5GD6T' },
+    },
     'extensions.enable_extension': { id: 'conformance-ext' },
     'extensions.disable_extension': { id: 'conformance-ext' },
     'extensions.revoke_run_approval': { id: 'conformance-ext' },
@@ -236,6 +241,12 @@ export function conformanceMountMoveSamples(
     'connectors.get_program_review': { reviewRequestId: 'conformance-review' },
     // A tool server's app: the id is not a chat's, so it refuses, structured.
     'sessions.read_app_resource': { id: 'conformance-not-a-chat-id' },
+    // The chat's process and DevTools doors: the same.
+    'sessions.fork': { id: 'conformance-not-a-chat-id' },
+    'sessions.reload_plugins': { id: 'conformance-not-a-chat-id' },
+    'sessions.switch_now': { id: 'conformance-not-a-chat-id' },
+    'sessions.hand_in_page_captures': { id: 'conformance-not-a-chat-id' },
+    'sessions.hand_in_browser_result': { id: 'conformance-not-a-chat-id' },
     // A chat's canvas and its handoff: below the mount no caller is resolved, so each refuses.
     'sessions.list_canvas': { sessionId: NO_CHAT },
     'sessions.read_canvas_document': { sessionId: NO_CHAT, documentId: 'conformance-document' },
@@ -250,6 +261,8 @@ export function conformanceMountMoveSamples(
       documentId: 'conformance-document',
       editing: false,
     },
+    'sessions.continue': { sessionId: NO_CHAT, request: { model: 'conformance-model' } },
+    'sessions.wait_for_reset': { sessionId: NO_CHAT, request: {} },
     'sessions.cancel_continue': { sessionId: NO_CHAT },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },

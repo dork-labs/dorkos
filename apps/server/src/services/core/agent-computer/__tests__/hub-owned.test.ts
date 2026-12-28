@@ -105,6 +105,10 @@ const HOME_OWNED: HomeOwnedRow[] = [
     { id: 'made-up-chat', serverName: 'made-up', uri: 'ui://made-up' },
     'MCP servers',
   ],
+  ['sessions.fork', { id: 'made-up-chat', request: {} }, 'chats'],
+  ['sessions.reload_plugins', { id: 'made-up-chat' }, 'chats'],
+  ['sessions.hand_in_page_captures', { id: 'made-up-chat' }, 'window reports'],
+  ['sessions.hand_in_browser_result', { id: 'made-up-chat' }, 'window reports'],
   ['rooms.merge_work', { roomId: 'made-up-room', summary: 'Made up work' }, 'rooms'],
 ];
 
@@ -271,6 +275,10 @@ describe('the gates that run actions', () => {
     ['harness.move_skill', { projectPath: '/made-up', name: 'made-up' }, 'agent files'],
     // An agent on an agent computer leaves what its home owns alone.
     ...HOME_OWNED,
+    // A person's own presses on a chat, which the registry runs only for a proven person.
+    ['sessions.switch_now', { id: 'made-up-chat' }, 'chats'],
+    ['sessions.continue', { sessionId: 'made-up-chat', request: {} }, 'chat moves'],
+    ['sessions.wait_for_reset', { sessionId: 'made-up-chat', request: {} }, 'chat moves'],
     // The dev link preview and the one-package update check; their REST paths are refused in
     // `agent-writes-census.test.ts`.
     [

@@ -5,6 +5,7 @@
  *
  * @module routes/__tests__/mounted-capability-ids
  */
+import { MOUNTED_CHAT_CAPABILITY_IDS } from './mounted-ids/chats.js';
 import { MOUNTED_TEAM_CAPABILITY_IDS } from './mounted-team-capability-ids.js';
 
 /** Every capability the mount serves, in the order it mounts them. */
@@ -380,26 +381,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'tunnel.close_tunnel',
   'tunnel.open_tunnel',
   'tunnel.get_status',
-  'sessions.interrupt',
-  'sessions.stop_task',
-  'sessions.queue',
-  'sessions.list_daily_counts',
-  'sessions.list_pending_interactions',
-  'sessions.report_stream_health',
-  'sessions.get_chat_activity',
-  'sessions.get_limit_history',
-  'sessions.list',
-  'sessions.get',
-  'sessions.list_recent',
-  'sessions.read_app_resource',
-  'sessions.list_canvas',
-  'sessions.read_canvas_document',
-  'sessions.open_canvas_document',
-  'sessions.update_canvas_document',
-  'sessions.close_canvas_document',
-  'sessions.set_canvas_editing',
-  'sessions.get_continue_options',
-  'sessions.cancel_continue',
+  ...MOUNTED_CHAT_CAPABILITY_IDS,
   'cloud.link_summary',
   'cloud.plan',
   'cloud.usage',
@@ -491,4 +473,6 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'terminal.create',
   'terminal.close',
   'sessions.save_location',
+  'sessions.create_location_chat',
+  'sessions.create_agent_chat',
 ];

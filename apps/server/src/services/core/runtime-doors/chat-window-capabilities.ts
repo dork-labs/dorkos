@@ -8,10 +8,11 @@
  * | `sessions.list_pending_interactions`| `GET /api/sessions/pending-interactions`          |
  * | `sessions.report_stream_health`     | `POST /api/sessions/{sessionId}/stream-health`    |
  *
- * The domain also carries a chat's own reads and its plugin reload
- * (`chat-detail-capabilities.ts`), the chat itself and the recent list
- * (`chat-read-capabilities.ts`), and the chat's canvas
- * (`chat-canvas/chat-canvas-capabilities.ts`), which the same window asks for.
+ * The domain also carries a chat's own reads (`chat-detail-capabilities.ts`), the
+ * chat itself and the recent list (`chat-read-capabilities.ts`), the chat's canvas
+ * (`chat-canvas/chat-canvas-capabilities.ts`), and forking a chat, reloading its
+ * plugins, Switch now, what its preview page reported, and going on or waiting when
+ * its account ran out (`chat-doors/`), which the same window asks for.
  *
  * ## Who may call them: exactly the hand routes' callers
  *
@@ -66,6 +67,9 @@ import { RUNTIME_READ_SENTENCES as SAYS } from './runtime-read-refusals.js';
 import { chatCanvasCapabilities } from './chat-canvas/chat-canvas-capabilities.js';
 import { chatDetailCapabilities } from './chat-detail-capabilities.js';
 import { chatAppResourceCapabilities } from './chat-doors/chat-app-resource-capability.js';
+import { chatContinueCapabilities } from './chat-doors/chat-continue-capabilities.js';
+import { chatDevtoolsCapabilities } from './chat-doors/chat-devtools-capabilities.js';
+import { chatProcessCapabilities } from './chat-doors/chat-process-capabilities.js';
 import { chatReadCapabilities, principalOf } from './chat-read-capabilities.js';
 
 /** What the window doors ask this computer: the hand routes' bodies. */
@@ -222,6 +226,9 @@ export const chatWindowDomain: CapabilityDomain = {
     ...chatDetailCapabilities,
     ...chatReadCapabilities,
     ...chatAppResourceCapabilities,
+    ...chatProcessCapabilities,
+    ...chatContinueCapabilities,
+    ...chatDevtoolsCapabilities,
     ...chatCanvasCapabilities,
   ],
 };
