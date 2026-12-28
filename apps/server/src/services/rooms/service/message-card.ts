@@ -23,12 +23,13 @@ function wholeMessage(input: unknown): string | undefined {
 }
 
 /**
- * The card fields of a room message: the room by its name, how many files, and every word.
+ * The card fields of a room message: the room by its name, how many files, and every word. The
+ * words are in the detail alone: agents and the audit log read the sentence the fields make.
  *
  * @param files - The input field that carries the message's files.
  */
 export const messageCard = (files: 'attachments' | 'attachmentIds') => ({
-  approvalDisplayFields: ['roomId', 'text', files],
+  approvalDisplayFields: ['roomId', files],
   approvalSubject: { field: 'roomId', kind: 'room' as const },
   approvalViewDetail: wholeMessage,
 });
