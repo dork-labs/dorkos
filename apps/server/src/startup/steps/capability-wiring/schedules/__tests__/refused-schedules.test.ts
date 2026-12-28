@@ -55,7 +55,6 @@ import {
   liveRunOriginSources,
   withRunOrigin,
 } from '../../../../../services/tasks/agent-mode/agent-mode-run-origin.js';
-import { mayAttestFile } from '../../../../../services/tasks/agent-tools/task-tool-file-cap.js';
 import { markScheduleOrigin } from '../../../../../services/tasks/approvals/marked-schedules.js';
 import { TaskStore } from '../../../../../services/tasks/task-store.js';
 import { refusedScheduleReads, wireRefusedScheduleTeller } from '../refused-schedules.js';
@@ -459,12 +458,13 @@ describe('the new chat counts as the run that was refused', () => {
     );
     return {
       raise: raise?.kind === 'refuse' ? raise.body.code : raise?.kind,
-      acceptsFile: await mayAttestFile({} as never, task, caller),
+      // What the rule on accepting a changed file reads first.
+      countsAsRun: caller.scheduledRun === true,
     };
   }
 
   it('from its first turn, after a restart, and once history dropped the run', async () => {
-    const held = { raise: 'scheduled_raise', acceptsFile: false };
+    const held = { raise: 'scheduled_raise', countsAsRun: true };
     const task = await refusedTwice();
     await drain();
     const chat = runs()[0]!.sessionId;
@@ -475,7 +475,10 @@ describe('the new chat counts as the run that was refused', () => {
     expect(store.listRuns({ taskId: task.id })).toEqual([]);
     expect(await powerOf(chat, task.id)).toEqual(held);
     // The same call from a chat of the agent's own is not held, so the row is what holds it.
-    expect((await powerOf('its-own-chat', task.id)).raise).toBe('decided');
+    expect(await powerOf('its-own-chat', task.id)).toEqual({
+      raise: 'decided',
+      countsAsRun: false,
+    });
   });
 
   it('saves the wake and that record together, or neither', async () => {
