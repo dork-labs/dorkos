@@ -68,6 +68,26 @@ const MINI_APP_WRITES: HomeOwnedRow[] = [
   ['extensions.answer_decision', { id: 'd-1', action: 'approve', revision: 1 }, 'extensions'],
   ['extensions.answer_offer', { id: 'd-1', accept: false }, 'extensions'],
   [
+    'extensions.forward',
+    { id: 'made-up', comment: { text: 'Hi', itemId: 'item-1' } },
+    'extensions',
+  ],
+  ['extensions.allow_forward', { id: 'made-up', pendingId: 'made-up', nothing: {} }, 'extensions'],
+  ['extensions.drop_forward', { id: 'made-up', pendingId: 'made-up' }, 'extensions'],
+  ['extensions.set_forward_agents', { id: 'made-up', list: { agentIds: [] } }, 'extensions'],
+  [
+    'extensions.reply_in_room',
+    { id: 'made-up', roomId: 'r', entryId: 'e', reply: { text: 'Hi' } },
+    'extensions',
+  ],
+  ['extensions.mark_room_read', { id: 'made-up', roomId: 'r', entryId: 'e' }, 'extensions'],
+  ['extensions.set_room_access', { id: 'made-up', roomIds: [] }, 'extensions'],
+  [
+    'extensions.start_work',
+    { id: 'made-up', project: '/made-up', prompt: 'Hi', title: 'Hi', reason: 'Hi' },
+    'extensions',
+  ],
+  [
     'extensions.answer_own_decision',
     { id: 'made-up', decisionId: 'd-1', action: 'approve', revision: 1 },
     'extensions',

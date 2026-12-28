@@ -3,12 +3,13 @@
  * app's own doors. Each door is the check its hand routes ran, on the real inbound request and the
  * mini app its path names, in the same order and words, before the body is read.
  *
- * An id no mini app could have is refused first, as those routes refused it.
+ * At the first two doors an id no mini app could have is refused first, as those routes refused
+ * it. The doors a page calls for the person keep their own order (`mini-app-caller-doors.ts`).
  *
  * @module routes/mini-app-bar
  */
 import { problemBody } from '@dorkos/http-kit';
-import type { HttpSurface, MiniAppDoor } from '@dorkos/shared/capabilities';
+import type { HttpSurface, MiniAppCallerDoor, MiniAppDoor } from '@dorkos/shared/capabilities';
 import type { Problem } from '@dorkos/shared/problem';
 
 import { corsAllowsOrigin } from '../http/cors-policy.js';
@@ -19,9 +20,13 @@ import { SAFE_EXT_ID } from '../services/extensions/http-capabilities/extension-
 import type { CallerBarCheck } from './capability-person-bars.js';
 import { isNotAWindow } from './extension-caller-token.js';
 import { assessExtensionWrite, EXTENSION_ID_HEADER } from './extension-write-binding.js';
+import { miniAppCallerCheck, type FindMiniApp } from './mini-app-caller-doors.js';
+
+/** The doors that ask only about the request and the id. */
+type WriteDoor = Exclude<MiniAppDoor, MiniAppCallerDoor>;
 
 /** What each door says about an id no mini app could have. */
-const BAD_ID: Readonly<Record<MiniAppDoor, string>> = {
+const BAD_ID: Readonly<Record<WriteDoor, string>> = {
   'own-write': 'Use an extension id in lowercase, like my-extension.',
   window: 'Use a valid extension ID.',
 };
@@ -47,21 +52,65 @@ function assessWindow(facts: RequestFacts, id: string): Problem | undefined {
 }
 
 /** Each door's check. */
-const DOORS: Readonly<
-  Record<MiniAppDoor, (facts: RequestFacts, id: string) => Problem | undefined>
-> = {
-  'own-write': (facts, id) => assessExtensionWrite(facts, id),
-  window: assessWindow,
-};
+const DOORS: Readonly<Record<WriteDoor, (facts: RequestFacts, id: string) => Problem | undefined>> =
+  {
+    'own-write': (facts, id) => assessExtensionWrite(facts, id),
+    window: assessWindow,
+  };
+
+/** Whether a door is one of the first two. */
+function isWriteDoor(door: MiniAppDoor): door is WriteDoor {
+  return Object.hasOwn(DOORS, door);
+}
+
+/** One field of a call's raw input, when it is text. */
+function textOf(input: unknown, field: string): string {
+  const value =
+    typeof input === 'object' && input !== null
+      ? (input as Record<string, unknown>)[field]
+      : undefined;
+  return typeof value === 'string' ? value : '';
+}
+
+/** A door a page calls for the person: its check, and the caller it found on the pass. */
+function callerDoorCheck(
+  door: MiniAppCallerDoor,
+  http: HttpSurface,
+  input: unknown,
+  find: FindMiniApp
+): CallerBarCheck {
+  const id = textOf(input, 'id');
+  const body =
+    http.bodyField !== undefined && typeof input === 'object' && input !== null
+      ? (input as Record<string, unknown>)[http.bodyField]
+      : undefined;
+  const call = { id, roomId: textOf(input, 'roomId'), entryId: textOf(input, 'entryId'), body };
+  const check = miniAppCallerCheck(door, call, find);
+  return (facts) => {
+    const outcome = check(facts);
+    if (!outcome.ok) return outcome;
+    return {
+      ok: true,
+      tag: `mini-app-bar:${door}`,
+      passes: { miniAppPass: miniAppPassed(door, id, outcome.caller) },
+    };
+  };
+}
 
 /**
  * The bar for one call: its door's check, for the mini app the call names.
  *
  * @param http - The capability's HTTP surface; compose requires the door.
  * @param input - The call's raw input, whose `id` the path filled.
+ * @param find - Finds an installed mini app. Absent, none is installed.
  */
-export function miniAppCheck(http: HttpSurface, input: unknown): CallerBarCheck {
+export function miniAppCheck(
+  http: HttpSurface,
+  input: unknown,
+  find: FindMiniApp = () => undefined
+): CallerBarCheck {
   const door = http.miniAppDoor!;
+  if (!isWriteDoor(door)) return callerDoorCheck(door, http, input, find);
   const id = typeof input === 'object' && input !== null ? (input as { id?: unknown }).id : null;
   return (facts) => {
     if (typeof id !== 'string' || !SAFE_EXT_ID.test(id)) {

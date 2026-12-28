@@ -18,13 +18,26 @@ const OWN_PATH_ONLY = [
   'connectors.shell_execute_read',
   'connectors.shell_execute_write',
   'connectors.shell_list_granted_operations',
+  'extensions.allow_forward',
   'extensions.create_media_ticket',
+  'extensions.drop_forward',
+  'extensions.forward',
+  'extensions.get_forward_agents',
+  'extensions.get_room_thread',
+  'extensions.get_room_unread',
+  'extensions.list_forward_replies',
+  'extensions.list_forward_stamps',
+  'extensions.list_rooms',
+  'extensions.mark_room_read',
   'extensions.remove_secret',
+  'extensions.reply_in_room',
   'extensions.reset_setting',
   'extensions.save_data',
   'extensions.save_prefs',
+  'extensions.set_forward_agents',
   'extensions.set_secret',
   'extensions.set_setting',
+  'extensions.start_work',
 ];
 
 it('covers exactly the pinned ids', () => {
@@ -33,7 +46,7 @@ it('covers exactly the pinned ids', () => {
 
 it('gives a mini app’s own calls a path and no other way in', () => {
   const own = covered.filter(({ surfaces }) => surfaces.http?.callerBar === 'mini-app');
-  expect(own).toHaveLength(7);
+  expect(own).toHaveLength(19);
   for (const { id, surfaces } of own) {
     expect(surfaces.http?.path, id).toBeDefined();
     expect(surfaces.mcp, id).toBeUndefined();

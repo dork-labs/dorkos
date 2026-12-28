@@ -30,8 +30,9 @@ import type { CapabilityHandlerContext } from '../registry.js';
 /**
  * What a hold may see of the call besides its input (DOR-4978, mount gap `stepup-request`): the
  * request facts the HTTP mount worked out (never the body or a header value), the agent identity
- * the registry verified, the approval the gate granted just before the hold, and, on a capability
- * that splits people from agents, the call's side. On MCP and
+ * the registry verified, the approval the gate granted just before the hold, who the mount found
+ * calling through a mini app or in a room (`miniApp`, `roomCaller`), and, on a capability that
+ * splits people from agents, the call's side. On MCP and
  * in-process calls `request` is absent, so a hold that reads it (`readsRequest`) holds the call
  * without asking `when`. Never read `request.accountOwner` in a hold: reading it marks a refusal
  * for want of the person's session (`routes/capability-dispatch.ts`). The one exception is a hold
@@ -42,12 +43,18 @@ import type { CapabilityHandlerContext } from '../registry.js';
 export type HoldCall = Readonly<
   Pick<
     CapabilityHandlerContext,
-    'request' | 'identity' | 'approval' | 'callerSplit' | 'ownerAuthority'
+    | 'request'
+    | 'identity'
+    | 'approval'
+    | 'miniApp'
+    | 'roomCaller'
+    | 'callerSplit'
+    | 'ownerAuthority'
   >
 >;
 
 /**
- * The {@link HoldCall} for one call: only the things a hold may see of its context.
+ * The {@link HoldCall} for one call: only what a hold may see of its context.
  *
  * @param context - The call's handler context.
  * @param hold - The hold: it sees the owner only when it declares `readsOwner`.
@@ -60,6 +67,8 @@ export function holdCallOf(
     ...(context.request ? { request: context.request } : {}),
     ...(context.identity ? { identity: context.identity } : {}),
     ...(context.approval ? { approval: context.approval } : {}),
+    ...(context.miniApp ? { miniApp: context.miniApp } : {}),
+    ...(context.roomCaller ? { roomCaller: context.roomCaller } : {}),
     ...(context.callerSplit ? { callerSplit: context.callerSplit } : {}),
     ...(hold.readsOwner && context.ownerAuthority
       ? { ownerAuthority: context.ownerAuthority }

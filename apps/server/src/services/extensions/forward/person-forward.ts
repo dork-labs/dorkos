@@ -9,7 +9,7 @@
  * the runtime default. A person replying to an item in a mini app is not the
  * app speaking, and routing their reply that way capped the agent's turn and
  * filled their screen with approval cards. Here DorkOS takes the words from
- * the person's own POST (`routes/extensions-forward.ts` reads the body itself;
+ * the person's own POST (`extensions.forward` reads the body itself;
  * no extension code sits between it and the message) and posts them into the
  * person's Direct chat with the agent exactly as typing there does.
  *

@@ -106,7 +106,10 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
     "audience: 'person'",
     'clearsAgentBar',
   ],
-  'routes/capability-dispatch.ts': ['frontDoorRefusal(facts)', 'personBarCheck(http, input)'],
+  'routes/capability-dispatch.ts': [
+    'frontDoorRefusal(facts)',
+    'personBarCheck(http, input, ports?.miniApp)',
+  ],
   // The mount's `person` and `this-computer` bars, each the person bar first (DOR-4978).
   'routes/capability-person-bars.ts': ['assessPerson', 'assessThisComputer'],
   'lib/http/this-computer-bar.ts': ['assessPerson(facts, copy)'],

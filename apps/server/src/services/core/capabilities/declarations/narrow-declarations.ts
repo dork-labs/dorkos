@@ -152,6 +152,11 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['extensions.answer_decision', 'handler-rules'],
   ['extensions.answer_offer', 'handler-rules'],
   ['extensions.answer_own_decision', 'handler-rules'],
+  // What a mini app sends or starts for the person: its turn is held from the network.
+  ['extensions.forward', 'handler-rules'],
+  ['extensions.reply_in_room', 'handler-rules'],
+  ['extensions.mark_room_read', 'handler-rules'],
+  ['extensions.start_work', 'handler-rules'],
   // The person's profile writes and read cursors (DOR-4978): `handler-rules` rows whose
   // handlers keep no rule, each acting on the caller's room author.
   ['profile.update', 'handler-rules'],

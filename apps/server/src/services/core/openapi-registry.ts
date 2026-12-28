@@ -42,7 +42,6 @@ import {
   registerSecuritySchemes,
 } from './openapi/security-schemes.js';
 import { SERVER_VERSION } from '../../lib/version.js';
-import { registerExtensionDecisionsOpenApi } from '../extensions/inbox/extension-decisions-openapi.js';
 import { registerExtensionMediaOpenApi } from '../extensions/http/media-openapi.js';
 import { registerConfigBackupsOpenApi } from './config/backups/backups-openapi.js';
 import {
@@ -2132,8 +2131,6 @@ const capabilityRoutes = registerCapabilitiesInOpenApi(
   registry
 );
 
-// Extension decisions and per-project settings (spec `flow-multiproject` §7).
-registerExtensionDecisionsOpenApi(registry);
 registerExtensionMediaOpenApi(registry);
 registerConfigBackupsOpenApi(registry);
 registerLateDomainOpenApi(registry);

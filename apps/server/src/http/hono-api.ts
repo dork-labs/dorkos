@@ -461,13 +461,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     app.route('/api/approvals', createApprovalsRoutes(service, options));
   }
   if (deps.extensions) {
-    app.route(
-      '/api/extensions',
-      createExtensionsRoutes({
-        manager: deps.extensions.manager,
-        mesh: () => deps.mesh?.meshCore,
-      })
-    );
+    app.route('/api/extensions', createExtensionsRoutes({ manager: deps.extensions.manager }));
     const { manager } = deps.extensions;
     const records = {
       manifest: (id: string) => manager.get(id)?.manifest,

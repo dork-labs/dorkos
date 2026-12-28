@@ -171,7 +171,14 @@ describe('compose', () => {
       },
       {},
       {},
-      /own-write door/,
+      /only what its door may hold/,
+    ],
+    [
+      'a confirm at a door that holds nothing',
+      { miniAppDoor: 'forward-send', stepUp: { kind: 'hold' } },
+      {},
+      {},
+      /only what its door may hold/,
     ],
   ] as [string, Partial<HttpSurface>, object, object, RegExp][])(
     'refuses %s',

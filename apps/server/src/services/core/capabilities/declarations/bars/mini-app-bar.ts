@@ -6,14 +6,22 @@
  *
  * @module services/core/capabilities/declarations/bars/mini-app-bar
  */
-import { MINI_APP_DOORS } from '@dorkos/shared/capabilities';
+import { MINI_APP_DOORS, type MiniAppDoor } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from '../../capability-definition.js';
+
+/** The hold each door may declare; every other door holds nothing. */
+const HOLD_AT: Readonly<Partial<Record<MiniAppDoor, 'setting' | 'hold'>>> = {
+  'own-write': 'setting',
+  'forward-allow': 'hold',
+  'forward-agents': 'hold',
+};
 
 /**
  * Refuse a `mini-app` bar without a door from the closed list and a path that names the mini app,
  * or with an audience, a hint, an MCP surface, a CLI verb, a confirm-first hold, a network mode
  * other than `handler-rules`, or a "Confirm it's you" hold that is not a `setting` one (which runs
- * the owner's front-door bar itself) on the `own-write` door. The bar's own path is its only door
+ * the owner's front-door bar itself) on the `own-write` door, or a `hold` one on a door that only
+ * the person passes and that checks the confirming person too. The bar's own path is its only door
  * (`routes/own-path-only.ts`).
  *
  * @param capability - The capability being composed, declaring the bar.
@@ -38,10 +46,7 @@ export function assertMiniAppBar(
     fail(`${has} takes no network mode but handler-rules`);
   }
   if (confirmFirst !== undefined) fail(`${has} has no confirm-first hold`);
-  if (
-    http.stepUp !== undefined &&
-    (http.stepUp.kind !== 'setting' || http.miniAppDoor !== 'own-write')
-  ) {
-    fail(`${has} holds only a setting, on the own-write door`);
+  if (http.stepUp !== undefined && http.stepUp.kind !== HOLD_AT[http.miniAppDoor!]) {
+    fail(`${has} holds only what its door may hold`);
   }
 }

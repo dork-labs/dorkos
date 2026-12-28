@@ -108,6 +108,10 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.delete_file': { out: 'a person’s route; an agent is refused' },
   'rooms.create_file_from_attachment': { out: 'a person’s route; an agent is refused' },
   'rooms.repair_files': { out: 'the owner’s route; an agent is refused' },
+  // The person's own room calls through a mini app (DOR-4978): an agent is refused each.
+  'extensions.reply_in_room': { out: 'a person’s route; an agent is refused' },
+  'extensions.mark_room_read': { out: 'a person’s route; carries no words' },
+  'extensions.set_room_access': { out: 'a person’s route; picks rooms, posts nothing' },
   'relay.create_binding': { out: 'asks in every marked turn already (`binding_create`)' },
   'relay.update_binding': { out: 'may only narrow a chat route; a widening is refused' },
   'relay.widen_binding': { out: 'only the person widens a chat route' },
@@ -152,6 +156,8 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.read_canvas_diff': { out: 'reads' },
   'todos.view_list': { out: 'reads' },
   'debug.room_bindings': { out: 'reads' },
+  'extensions.get_room_thread': { out: 'reads' },
+  'extensions.get_room_unread': { out: 'reads' },
   'page.list': { out: 'reads: the room only filters the owner’s pages' },
 };
 

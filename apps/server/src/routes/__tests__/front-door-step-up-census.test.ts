@@ -160,8 +160,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // Writes that only narrow, answer once, or touch the person's own records (N).
   'canvas-doc-work-review.ts': 'Replays or clears one batch of a page’s events (N).',
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
-  'extensions-start-work.ts':
-    'Starts one chat, capped from the network; grants nothing lasting (N).',
   'hook-review-routes.ts': 'Asks about a hook again; grants nothing (N).',
   'read-cursors.ts': 'Moves a read marker (N).',
   'remote-communities.ts':
@@ -171,8 +169,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // Held in DOR-3648 (remote approval step-up), which merges first or in the same release.
   'approvals.ts': 'Card answers are held in DOR-3648.',
   'session-answers.ts': 'Always allow on a chat’s tool request is held in DOR-3648.',
-  'extensions-forward.ts': 'Widening who an extension forwards to is held in DOR-3648.',
-  'extensions-rooms.ts': 'Widening an extension’s rooms is held in DOR-3648.',
   // DOR-4355 M3's route files are in M3_GROUPS, judged per route. These are their helpers.
   'connector-step-up.ts': 'Shared connector hold helpers; their routes are in M3_GROUPS.',
   'task-arm-raise.ts': 'The task raise rules and holds (HOLD_HELPERS); their routes are checked.',

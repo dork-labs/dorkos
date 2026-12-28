@@ -11,6 +11,8 @@
  * @module services/core/capabilities/context/mini-app-pass
  */
 import type { HttpSurface, MiniAppDoor } from '@dorkos/shared/capabilities';
+import type { AuthorRecord } from '../../../rooms/author-registry.js';
+import type { RoomViewer } from '../../member-checks/member-gate.js';
 import { CapabilityToolError } from '../mcp-envelope.js';
 
 declare module '../registry.js' {
@@ -18,6 +20,27 @@ declare module '../registry.js' {
     /** Proof the `mini-app` bar passed for this request, minted only by {@link miniAppPassed}. */
     miniAppPass?: MiniAppPass;
   }
+  interface CapabilityHandlerContext {
+    /**
+     * Set by the registry, never by a caller: who the bar found calling, at a door that works it
+     * out (`MINI_APP_CALLER_DOORS`). Read off a genuine pass only.
+     */
+    readonly miniApp?: MiniAppCaller;
+  }
+}
+
+/** Who is calling through a mini app, as its door worked it out on the real request. */
+export interface MiniAppCaller {
+  /** The mini app's name, from its manifest. */
+  readonly appName: string;
+  /** The window the call came from (`X-Client-Id`), or empty. */
+  readonly clientId: string;
+  /** The person, as a room author. Absent at a door that needs none. */
+  readonly author?: AuthorRecord;
+  /** The person's room viewer, made when asked. Absent at a door that needs none. */
+  readonly viewer?: () => RoomViewer;
+  /** Whether a turn this call starts is held to the runtime's default. */
+  readonly turnHeld?: boolean;
 }
 
 /** Proof the `mini-app` bar passed. Only this module constructs one. */
@@ -26,8 +49,11 @@ class MiniAppPassMarker {
     /** The door whose check ran. */
     readonly door: MiniAppDoor,
     /** The mini app the check ran for. */
-    readonly appId: string
+    readonly appId: string,
+    /** Who the check found calling, at a door that works it out. */
+    readonly caller: MiniAppCaller | undefined
   ) {
+    if (caller) Object.freeze(caller);
     Object.freeze(this);
   }
 }
@@ -40,9 +66,14 @@ export type MiniAppPass = MiniAppPassMarker;
  *
  * @param door - The door whose check ran.
  * @param appId - The mini app it ran for.
+ * @param caller - Who it found calling, at a door that works it out.
  */
-export function miniAppPassed(door: MiniAppDoor, appId: string): MiniAppPass {
-  return new MiniAppPassMarker(door, appId);
+export function miniAppPassed(
+  door: MiniAppDoor,
+  appId: string,
+  caller?: MiniAppCaller
+): MiniAppPass {
+  return new MiniAppPassMarker(door, appId, caller);
 }
 
 /**
@@ -51,17 +82,18 @@ export function miniAppPassed(door: MiniAppDoor, appId: string): MiniAppPass {
  * @param http - The capability's HTTP surface, declaring the bar.
  * @param supplied - What the door handed `registry.invoke`.
  * @param input - The call's raw input; its `id` is the mini app it acts on.
+ * @returns Who the door found calling, for the handler.
  * @throws CapabilityToolError `NOT_ON_THIS_SURFACE` for a call the mount's bar did not pass.
  */
 export function assertMiniAppPassed(
   http: Pick<HttpSurface, 'miniAppDoor'>,
   supplied: { readonly miniAppPass?: unknown },
   input: unknown
-): void {
+): { readonly miniApp?: MiniAppCaller } {
   const pass = supplied.miniAppPass;
   const id = typeof input === 'object' && input !== null ? (input as { id?: unknown }).id : null;
   if (pass instanceof MiniAppPassMarker && pass.door === http.miniAppDoor && pass.appId === id) {
-    return;
+    return pass.caller ? { miniApp: pass.caller } : {};
   }
   throw new CapabilityToolError({
     code: 'NOT_ON_THIS_SURFACE',

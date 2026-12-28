@@ -242,6 +242,13 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   'extensions.remove_secret': 'person',
   'extensions.set_setting': 'person',
   'extensions.reset_setting': 'person',
+  // What it sends as the person, from their own window: a forward, a reply, a read mark.
+  'extensions.forward': 'person',
+  'extensions.allow_forward': 'person',
+  'extensions.drop_forward': 'person',
+  'extensions.set_forward_agents': 'person',
+  'extensions.reply_in_room': 'person',
+  'extensions.mark_room_read': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
   ...Object.fromEntries(FULL_ONLY.map((id) => [id, 'full' as const])),
   // Only a program may call these, and only for its own claims.

@@ -99,6 +99,7 @@ import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { configDoorDeps } from '../../routes/config.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
+import { extensionCallDoorDeps } from '../../routes/extension-call-doors.js';
 import { relaySetupReadDepsFrom } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
 import {
   projectComputerPlacement,
@@ -314,6 +315,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       providerKeyDeps: connectorRoutes.providers,
       // DOR-4978: the stores live where the extension routes keep them.
       ...extensionPersonDoorDeps(refs.extensionManager, activityService, deps.extensions),
+      ...extensionCallDoorDeps(() => refs.meshCore), // a mini app's forwards and rooms
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
       ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
       // Terminal close, agent-file status, Shapes and the claim feed (DOR-4978).

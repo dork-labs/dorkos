@@ -55,6 +55,7 @@ import { agents, auditEvents, roomEntries, type Db } from '@dorkos/db';
 import { and, eq } from 'drizzle-orm';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createExtensionsRoutes } from '../extensions.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import { scriptedRunner } from '../../services/rooms/__tests__/room-test-harness.js';
 import {
   createRoomSubsystem,
@@ -186,12 +187,12 @@ beforeEach(async () => {
   target.mount(
     honoGroupListener(
       [
+        // The live stream stays a hand route; the rest is on the capability mount.
         {
           path: '/api/extensions',
-          routes: createExtensionsRoutes({
-            manager: manager as never,
-          }),
+          routes: createExtensionsRoutes({ manager: manager as never }),
         },
+        { path: '/', routes: extensionDoorRoutes(manager as never) },
         { path: '/api/step-up', routes: approvalConfirmationRoutes(TRUSTED_ORIGIN) },
       ],
       {

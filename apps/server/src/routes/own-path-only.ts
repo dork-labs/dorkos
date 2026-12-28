@@ -24,6 +24,8 @@ const OWN_PATH_ONLY_BARS: ReadonlySet<HttpCallerBar> = new Set(['agent-shell', '
 const OWN_PATH_ONLY_IDS: ReadonlySet<string> = new Set([
   // The checked Linear query: only the agent-shell read door reaches it (DOR-5645).
   LINEAR_QUERY_CAPABILITY_ID,
+  // Starting a chat for a mini app: a person's click in the app, at one door only (DOR-4978).
+  'extensions.start_work',
 ]);
 
 /**

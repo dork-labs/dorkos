@@ -250,6 +250,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     accountDecision: connectorOwnerBoundary,
     connectorProgram: { ...connectorOwnerBoundary, programPrincipals: connectorProgramPrincipals },
     prechecks: { 'connector-store': () => connectorStoreUnavailable(connectorRegistry) },
+    // Read at request time: the extension manager starts after these routes.
+    miniApp: (id) => refs.extensionManager?.get(id),
   };
   mountedRouters.push('connectors');
 

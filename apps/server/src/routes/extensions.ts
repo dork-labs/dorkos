@@ -1,6 +1,6 @@
 /**
- * Extension routes that stay by hand: serving a bundle, and the group's rooms, start-work and
- * forward routes, each in its own file.
+ * Extension routes that stay by hand: serving a bundle, and a room thread's live replies
+ * ({@link module:routes/extensions-rooms}).
  *
  * Everything else on `/api/extensions` is a capability the mount serves
  * (`services/extensions/http-capabilities/`, DOR-4978): the person's switches behind the person
@@ -17,10 +17,7 @@ import { eventFanOut } from '../services/core/event-fan-out.js';
 import { noteStepUpRisksBeforeServing } from '../services/extensions/step-up/step-up-extension-risk.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem } from '@dorkos/http-kit';
-import { registerExtensionStartWorkRoute } from './extensions-start-work.js';
-import { registerExtensionRoomRoutes } from './extensions-rooms.js';
-import { liveForwardDeps, registerExtensionForwardRoutes } from './extensions-forward.js';
-import type { PersonForwardDeps } from '../services/extensions/forward/person-forward.js';
+import { registerExtensionRoomStream } from './extensions-rooms.js';
 import { SAFE_EXT_ID } from '../services/extensions/http-capabilities/extension-door-words.js';
 
 /**
@@ -42,8 +39,6 @@ export function broadcastExtensionReloaded(extensionIds: string[]): void {
 export interface ExtensionsRouterDeps {
   /** The extension manager, for lifecycle operations. */
   manager: ExtensionManager;
-  /** Mesh, when it is running: the agent a mini app forwards to (DOR-3325). */
-  mesh?: PersonForwardDeps['mesh'];
 }
 
 /** The answer for an id outside {@link SAFE_EXT_ID}. */
@@ -104,11 +99,10 @@ export function createExtensionsRoutes(deps: ExtensionsRouterDeps): Hono<ApiEnv>
     }
   });
 
-  // One mini app's data, secrets, settings, screen data and decision answers are on the capability
-  // mount too (`services/extensions/http-capabilities/`, DOR-4978).
+  // One mini app's data, secrets, settings, screen data, decision answers, forwards, rooms and
+  // new chats are on the capability mount too (`services/extensions/http-capabilities/`,
+  // DOR-4978).
 
-  registerExtensionStartWorkRoute(router, extensionManager, SAFE_EXT_ID);
-  registerExtensionRoomRoutes(router, extensionManager, SAFE_EXT_ID);
-  registerExtensionForwardRoutes(router, extensionManager, SAFE_EXT_ID, liveForwardDeps(deps.mesh));
+  registerExtensionRoomStream(router, extensionManager);
   return router;
 }
