@@ -47,7 +47,6 @@ import {
   publishDispatchProgress,
   publishResponseWithCorrelation,
 } from './publish.js';
-import { isCallerCancel } from './agent-cancel-handler.js';
 import { interruptTurn } from './interrupt.js';
 import { describeError } from '../../lib/describe-error.js';
 // One answer to "has this message run out of time?", shared with the publish
@@ -81,16 +80,11 @@ export interface AgentHandlerDeps {
   /** Refuse a turn whose sender-named folder is not the agent's desk — see {@link TurnDeskCheck}. */
   checkTurnDesk?: TurnDeskCheck;
   /**
-   * This turn's stop handle, owned by the caller (DOR-791).
+   * This turn's stop handle, owned by the caller.
    *
-   * Created and registered in `deliver()` BEFORE the concurrency line and the
-   * per-session queue, because a turn is cancelable from the moment its message
-   * arrives — not from the moment it reaches the head of its queue. Already
-   * aborted on entry means the turn was stopped while it waited, and it must
-   * not start: `sendMessage` is what starts, and bills, it.
-   *
-   * Required, not optional: a handler that ran without one would be a turn
-   * nothing can stop, which is the exact bug this exists to close.
+   * Created in `deliver()`. Already aborted on entry means the turn was
+   * stopped before it began, and it must not start: `sendMessage` is what
+   * starts, and bills, it.
    */
   turnController: AbortController;
   /**
@@ -172,12 +166,11 @@ export interface AgentTurnIdentity {
  *
  * The scope is the agent alone unless the payload threads a conversation:
  * `conversationId` lets one caller hold a distinct conversation with the same
- * agent (an A2A `contextId` lands here). TRUST MODEL: it is caller-supplied, so
- * it is a partition key and not a per-principal boundary — a caller who learns
- * another's conversationId can deliberately join that session. Callers must
- * treat it as a shared secret (unguessable values, e.g. UUIDs); per-principal
- * isolation is future work. See contributing/api-reference.md § A2A Gateway →
- * Deployment security. Platform sources that omit it keep the legacy agent-wide
+ * agent. TRUST MODEL: it is caller-supplied, so it is a partition key and not
+ * a per-principal boundary — a caller who learns another's conversationId can
+ * deliberately join that session. Callers must treat it as a shared secret
+ * (unguessable values, e.g. UUIDs); per-principal isolation is future work.
+ * Platform sources that omit it keep the legacy agent-wide
  * session, behavior-preserving.
  *
  * @param subject - The subject the message arrived on.
@@ -227,10 +220,8 @@ const NO_EVENTS: readonly StreamEvent[] = [];
 /**
  * How a stopped turn is described to everything downstream of it.
  *
- * A turn ends early for two different reasons and they are not interchangeable:
- * the message ran out of time, or whoever started it stopped waiting. Both used
- * to read as "TTL budget expired", which sent anyone reading a trace row or a
- * chat error looking for a budget problem that never happened.
+ * A turn ends early because its folder is not its agent's desk, or because the
+ * message ran out of time.
  *
  * The out-of-time wording is deliberately plain, and it splits again by whether
  * the turn ever began. This string is read by PEOPLE — it lands in a chat where
@@ -247,11 +238,6 @@ const NO_EVENTS: readonly StreamEvent[] = [];
 function abortText(signal: AbortSignal, started: boolean): string | undefined {
   if (!signal.aborted) return undefined;
   if (signal.reason instanceof DeskRefusal) return signal.reason.message;
-  if (isCallerCancel(signal.reason)) {
-    return signal.reason.reason === 'caller_timeout'
-      ? 'Stopped: the caller stopped waiting for this turn'
-      : 'Stopped: the caller cancelled this turn';
-  }
   return started
     ? 'The message ran out of time before the agent finished'
     : 'The message expired before the agent could start';
@@ -496,9 +482,8 @@ export async function handleAgentMessage(
     }
   }
 
-  // Stopped before it could start — expired above, or stopped while it waited in
-  // the concurrency line or in its session's queue behind another turn. Nothing
-  // about it may start: no session, no `sendMessage`, no bill. The terminal error
+  // Stopped before it could start — expired or refused above. Nothing about it
+  // may start: no session, no `sendMessage`, no bill. The terminal error
   // and done still go out below, so whoever is reading the reply stream settles
   // instead of hanging (DOR-791).
   const stoppedBeforeStart = controller.signal.aborted;
@@ -560,8 +545,8 @@ export async function handleAgentMessage(
   const timeout = expired ? undefined : setTimeout(() => controller.abort(), ttlRemaining);
   // Stopping has to reach the RUNTIME, not just the loop below: `sendMessage`
   // takes no signal, so breaking out of the stream leaves the model running and
-  // billing until it finishes on its own. That was true of the TTL deadline too
-  // — this listener ends both kinds of stop at the agent (DOR-791).
+  // billing until it finishes on its own. This listener ends the TTL deadline's
+  // stop at the agent (DOR-791).
   //
   // Interrupting by SESSION KEY is only safe because the adapter runs one turn
   // per session at a time (`runtimeAdapter.enqueue`, keyed by the same id): the
@@ -707,8 +692,8 @@ export async function handleAgentMessage(
     if (timeout) clearTimeout(timeout);
     if (!streamedDone && envelope.replyTo && relay) {
       // On a crashed (thrown iterator) or TTL-aborted turn, emit an explicit
-      // error signal BEFORE the synthesized done. Reply consumers (the A2A
-      // executor's reply-events parser, relay_send_and_wait) otherwise read a
+      // error signal BEFORE the synthesized done. Reply consumers
+      // (relay_send_and_wait) otherwise read a
       // bare done as a successful completion and surface the partial streamed
       // text as a finished answer. The `{ type: 'error', data: { message } }`
       // event matches ErrorEventSchema, so those consumers fail the turn.

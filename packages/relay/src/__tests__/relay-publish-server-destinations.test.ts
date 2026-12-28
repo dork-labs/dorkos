@@ -11,8 +11,6 @@ import {
   SERVER_DESTINATION_PREFIXES,
   SERVER_DESTINATION_REFUSAL,
   reachesServerDestination,
-  A2A_GATEWAY_PRINCIPAL,
-  AGENT_CANCEL_SUBJECT_PREFIX,
   TASK_CANCEL_SUBJECT_PREFIX,
   TASK_SCHEDULER_PRINCIPAL,
 } from '@dorkos/shared/relay-schemas';
@@ -58,7 +56,6 @@ describe('the server-destination rule', () => {
     'relay.system.approval.agent-1',
     'relay.system.console',
     'relay.control.task-cancel.run-1',
-    'relay.control.agent-cancel.task-1',
     // A published subject may be a pattern, and a publish reaches every
     // mailbox the pattern matches.
     'relay.*.console',
@@ -82,7 +79,6 @@ describe('the server-destination rule', () => {
     'relay.agent.system',
     'relay.system',
     'relay.control',
-    'relay.a2a.reply.task.nonce',
   ])('does not reach a server destination: %s', (subject) => {
     expect(reachesServerDestination(subject)).toBe(false);
   });
@@ -98,7 +94,6 @@ describe('the server-destination rule', () => {
 
   it.each([
     [TASK_SCHEDULER_PRINCIPAL, true],
-    [A2A_GATEWAY_PRINCIPAL, true],
     ['relay.system.chat.notice', true],
     [approvalBridgePrincipal('slack', 'slack-main'), true],
     [approvalBridgePrincipal('telegram', 'tg-main'), true],
@@ -114,7 +109,6 @@ describe('the server-destination rule', () => {
     ['relay.bridge.reply.tg1.chat-42', false],
     ['relay.doc.canvas-hash', false],
     ['plugin.my-adapter', false],
-    ['a2a-gateway', false],
   ])('%s may reach a server destination: %s', (from, expected) => {
     expect(mayReachServerDestination(from)).toBe(expected);
   });
@@ -222,13 +216,6 @@ describe('publish pipeline — only server senders reach server-owned addresses'
         { from: TASK_SCHEDULER_PRINCIPAL }
       );
       expect(result.deliveredTo).toBe(1);
-      expect(received).toHaveLength(1);
-    });
-
-    it('the A2A gateway stops a turn', async () => {
-      const subject = `${AGENT_CANCEL_SUBJECT_PREFIX}task-1`;
-      const received = collect(subject);
-      await relay.publish(subject, { type: 'agent_cancel' }, { from: A2A_GATEWAY_PRINCIPAL });
       expect(received).toHaveLength(1);
     });
 

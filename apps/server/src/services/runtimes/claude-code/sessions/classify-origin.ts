@@ -43,6 +43,9 @@ function composeChannelLabel(platformLabel: string, sender?: string, chat?: stri
 
 /** Classify a `<relay_context>` block's `From:` value into an origin + label, first-match-wins. */
 function classifyRelayFrom(from: string): { origin?: SessionOrigin; originLabel?: string } {
+  // A2A no longer reaches an agent over Relay (it sends directly, spec
+  // `send-to-an-agent` §11.2), but transcripts written before that change still
+  // carry this sender, so the row stays.
   if (from === A2A_GATEWAY_SENDER) {
     return { origin: 'external', originLabel: 'A2A client' };
   }
