@@ -32,24 +32,26 @@ export function textPart(text: string): Part {
 }
 
 /**
- * Read a part's text, or `undefined` when it carries anything else.
+ * The words a message carries: its text parts, joined by new lines.
  *
- * File and data parts have no text to give, and Relay's `StandardPayload`
- * only carries a string — so they are dropped rather than stringified.
+ * A direct send carries words only, so file and data parts are dropped
+ * rather than stringified.
  *
- * @param part - The part to read.
+ * @param message - The caller's message.
  */
-export function partText(part: Part): string | undefined {
-  return part.content?.$case === 'text' ? part.content.value : undefined;
+export function messageWords(message: Message): string {
+  return message.parts
+    .map((part) => (part.content?.$case === 'text' ? part.content.value : undefined))
+    .filter((text): text is string => text !== undefined)
+    .join('\n');
 }
 
 /**
  * Normalize a protobuf string field to an optional one.
  *
- * Protobuf has no null: an unset `contextId` or `taskId` arrives as `''`.
- * Relay's `StandardPayload` treats those ids as genuinely optional, and an
- * empty-string correlationId is not the same thing as no correlationId — so
- * the empty case has to become `undefined` on the way across.
+ * Protobuf has no null: an unset `contextId` or `taskId` arrives as `''`, and
+ * an empty key is not the same thing as no key, so the empty case becomes
+ * `undefined`.
  *
  * @param value - The protobuf string field.
  */

@@ -251,7 +251,7 @@ The Mac app ignores the `NODE_EXTRA_CA_CERTS` environment variable on purpose, b
 
 ### A2A Gateway
 
-The A2A gateway lets agents built by other people, on other systems, send work to the agents here: anything that speaks Google's Agent-to-Agent protocol. Agent messaging (Relay) has to be on for it to do anything.
+The A2A gateway lets agents built by other people, on other systems, send work to the agents here: anything that speaks Google's Agent-to-Agent protocol. It does not need agent messaging (Relay). Outside peers are not let in by default: turn on **Who can message this agent directly → Outside peers** for an agent, or give each peer its own program key.
 
 It is off until you turn it on, and there are two ways to do that. In DorkOS, open **Settings → Advanced → Experiments** and flip "Let outside agents reach yours". On a server you run headless, set the environment variable instead. That wins over the setting either way, and the switch says so rather than pretending it decides.
 
@@ -261,7 +261,7 @@ It is still early alpha. Only turn it on when you know what is on the other side
   type={{
     DORKOS_A2A_ENABLED: {
       description:
-        'Enable the A2A external gateway for cross-vendor agent communication. Requires `DORKOS_RELAY_ENABLED=true`. Auth reuses the MCP credentials: the local token, a per-user API key, or the `MCP_API_KEY` override. When set, it overrules the `a2a.enabled` setting in both directions.',
+        'Enable the A2A external gateway for cross-vendor agent communication. Auth reuses the MCP credentials: the local token, a per-user API key, or the `MCP_API_KEY` override. When set, it overrules the `a2a.enabled` setting in both directions.',
       type: 'boolean',
       default: 'false',
     },

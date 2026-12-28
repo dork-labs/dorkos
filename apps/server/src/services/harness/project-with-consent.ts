@@ -113,7 +113,7 @@ import {
   type HookDecisions,
   type HookProjectionRequest,
 } from './hook-consent.js';
-import { recordFullAction } from '../core/turn-power/full-autonomy.js';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import { pinLegacyHookFiles } from './computer-asks.js';
 import {
   isProvenDorkosInstall,
@@ -667,20 +667,11 @@ function reportAllowedAtFull(requests: readonly HookProjectionRequest[]): void {
     const entry = hookApprovalEntry(request);
     if (reportedAtFull.has(entry)) continue;
     reportedAtFull.add(entry);
-    const count = request.hooks.length;
-    const commands = `${count} command${count === 1 ? '' : 's'}`;
-    recordFullAction({
+    spaceTurns().recordPackageHooks({
       actionId: HOOK_PROJECTION_ACTION.id,
-      agentName: 'DorkOS',
-      did: `let the package "${request.packageName}" run ${commands} automatically`,
-      limit: 'a person is asked first',
-      // The preset, not a chat, let this through, so the chat sentence does not fit.
-      summary:
-        `The installed package "${request.packageName}" can now run ${commands} automatically ` +
-        `in ${request.projectPath}, without asking: DorkOS is set to Full`,
-      // The count, not the commands: a command line can carry a token, and
-      // this row is readable by every agent.
-      facts: { packageName: request.packageName, projectPath: request.projectPath, count },
+      packageName: request.packageName,
+      projectPath: request.projectPath,
+      count: request.hooks.length,
     });
   }
 }
@@ -696,27 +687,13 @@ function reportWithheldAtFull(withheld: readonly WithheldHooks[]): void {
     const entry = `withheld:${hookApprovalEntry(request)}`;
     if (reportedAtFull.has(entry)) continue;
     reportedAtFull.add(entry);
-    const count = request.hooks.length;
-    const commands = `${count} command${count === 1 ? '' : 's'}`;
-    recordFullAction({
+    spaceTurns().recordPackageHooks({
       actionId: HOOK_PROJECTION_ACTION.id,
-      agentName: 'DorkOS',
-      did: `held back ${commands} from the package "${request.packageName}"`,
-      limit: 'a person is asked first',
-      summary: unpinnable
-        ? `Held back ${commands} from "${request.packageName}" in ${request.projectPath}: DorkOS ` +
-          'did not install it, and they name no file DorkOS can check. To run them, install ' +
-          "the package through DorkOS, or, if it's a package you're developing, link its " +
-          'folder as a dev link'
-        : `Held back ${commands} from "${request.packageName}" in ${request.projectPath}: it is ` +
-          'in the project but DorkOS did not install it. Allow it under Needs you',
-      facts: {
-        packageName: request.packageName,
-        projectPath: request.projectPath,
-        count,
-        withheld: true,
-        ...(unpinnable ? { unpinnable: true } : {}),
-      },
+      packageName: request.packageName,
+      projectPath: request.projectPath,
+      count: request.hooks.length,
+      withheld: true,
+      ...(unpinnable ? { unpinnable: true } : {}),
     });
   }
 }

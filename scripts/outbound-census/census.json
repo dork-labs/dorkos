@@ -267,6 +267,13 @@
     "offSwitch": "Keep the default font, which ships with the app"
   },
   {
+    "file": "apps/server/src/lib/embed-check.ts",
+    "destination": "An https page an agent puts on a canvas",
+    "class": "feature",
+    "reason": "Asks the page's site once, with no cookies, whether it may be shown inside the app, so a page that refuses is refused before it draws a blank tab.",
+    "offSwitch": "Do not put outside pages on the canvas"
+  },
+  {
     "file": "apps/server/src/routes/api-docs.ts",
     "destination": "Scalar's CDN",
     "class": "feature",
@@ -301,13 +308,6 @@
     "class": "feature",
     "reason": "Carries the web traffic of the managed browser an agent uses.",
     "offSwitch": "Do not give agents the browser"
-  },
-  {
-    "file": "apps/server/src/services/canvas/embed-check.ts",
-    "destination": "An https page an agent puts on a canvas",
-    "class": "feature",
-    "reason": "Asks the page's site once, with no cookies, whether it may be shown inside the app, so a page that refuses is refused before it draws a blank tab.",
-    "offSwitch": "Do not put outside pages on the canvas"
   },
   {
     "file": "apps/server/src/services/communities/buzz/buzz-socket.ts",

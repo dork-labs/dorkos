@@ -42,10 +42,14 @@ import {
 import type { AgentIdentity } from '../../../agent-identity/index.js';
 import type { CoreToolReach } from '../core-tool-reach.js';
 import { START_SPIN_OFF_TOOL_NAMES } from '../../../tool-names/tool-names.js';
+import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
 import {
   START_SPIN_OFF_DESCRIPTION,
   chatStartSpinOffToolsDomain,
 } from '../start-spin-off-capability.js';
+
+// As boot does: the protected-folder check before the gate refuses every folder until then.
+registerClaudeCodeFacts();
 
 const AGENT: AgentIdentity = {
   agentPath: '/made-up/agents/wren',
@@ -81,7 +85,6 @@ function deps(wired = true): AgentToolDeps {
     transcriptReader: { listSessions: async () => [] },
     defaultCwd: '/tmp/d4',
     dorkHome: '/tmp/d4-home',
-    // Only the start: the protected-folder check before the gate is boot's, pinned with the handler.
     ...(wired ? { coreReach: { startSpinOff } } : {}),
   } as unknown as AgentToolDeps;
 }

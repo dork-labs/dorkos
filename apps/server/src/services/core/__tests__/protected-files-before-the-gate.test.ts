@@ -48,11 +48,9 @@ import {
   type RoomHarness,
 } from '../../rooms/__tests__/room-test-harness.js';
 import { createProtectedFileHook } from '../../runtimes/claude-code/tool-gate/protected-file-hook.js';
-import { registerSessionStartPreGate } from '../../session/launch/session-start-pre-gate.js';
+import { uiTurnFacts } from '../../session/browser-seat/ui-turn-facts.js';
 import { chatStartSpinOffToolsDomain } from '../operator/agent-tools/start-spin-off-capability.js';
 import { invokeCapabilityAsMcpResult } from '../capabilities/mcp-projection.js';
-// Registers the `session_start` early check, as the server's boot does.
-registerSessionStartPreGate();
 import { registerClaudeCodeFacts } from '../../../startup/register-claude-code-facts.js';
 
 // What the server's startup registers (DOR-4928): unregistered, the protected-path policy
@@ -115,6 +113,7 @@ beforeEach(() => {
 afterEach(() => {
   resetCapabilityTierGate();
   resetPermissionGate();
+  uiTurnFacts.clear();
   vi.unstubAllEnvs();
   fs.rmSync(root, { recursive: true, force: true });
 });
@@ -365,6 +364,11 @@ describe("Claude Code's PreToolUse hook answers first, so no card and no saved A
     ['session_start into the data folder', 'session_start', () => ({ cwd: dork, prompt: 'x' })],
     ['session_start into the home folder', 'session_start', () => ({ cwd: home, prompt: 'x' })],
     [
+      'session_start into the home folder, naming it as the caller’s own',
+      'session_start',
+      () => ({ cwd: home, agentPath: home, prompt: 'x' }),
+    ],
+    [
       'open_file of a hard link',
       'control_ui',
       () => ({ action: 'open_file', sourcePath: 'hk-link.txt' }),
@@ -378,6 +382,20 @@ describe("Claude Code's PreToolUse hook answers first, so no card and no saved A
     fs.linkSync(path.join(dork, 'host.key'), path.join(agent, 'hk-link.txt'));
     expect(await ask(tool, input())).toMatchObject({
       hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny' },
+    });
+  });
+
+  it('reads a relative path in the room turn’s folder, not the chat’s', async () => {
+    const roomFolder = path.join(root, 'room');
+    fs.mkdirSync(roomFolder);
+    fs.linkSync(path.join(dork, 'host.key'), path.join(roomFolder, 'hk-link.txt'));
+    const input = { action: 'open_file', sourcePath: 'hk-link.txt' };
+    expect(await ask('control_ui', input)).toEqual({});
+    uiTurnFacts.bindTurn(SESSION, {
+      roomTurn: { roomId: 'r', authorId: 'ana', turnId: 't', cwd: roomFolder },
+    });
+    expect(await ask('control_ui', input)).toMatchObject({
+      hookSpecificOutput: { permissionDecision: 'deny' },
     });
   });
 

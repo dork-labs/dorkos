@@ -36,8 +36,8 @@ import type { CanvasChannelDeclaration } from '@dorkos/shared/canvas-channel-sch
  */
 import type { DbTransaction } from '@dorkos/db';
 import type { CanvasDocument } from '@dorkos/shared/room-schemas';
+import { CANVAS_VERBS, canvasContentFor } from '@dorkos/shared/canvas-commands';
 import { canvasViewForContent } from '@dorkos/shared/canvas-view';
-import { canvasContentForFile } from '@dorkos/shared/viewer-registry';
 import type { UiCanvasContent, UiCommand } from '@dorkos/shared/schemas';
 import { logger } from '../../lib/logger.js';
 // The typed refusals, imported from the rooms domain's LEAF error module rather
@@ -59,16 +59,6 @@ import { noteCanvasRevision } from './canvas-read-marks.js';
 
 /** How often a focused editor refreshes its claim on a document. */
 export const CANVAS_EDIT_HEARTBEAT_MS = 15_000;
-
-/** The six `control_ui` verbs that change a canvas. Everything else is refused. */
-export const CANVAS_VERBS = new Set<UiCommand['action']>([
-  'open_canvas',
-  'update_canvas',
-  'close_canvas',
-  'open_file',
-  'open_diff',
-  'browser_navigate',
-]);
 
 /** What an agent is told when it opens the canvas with nothing in it. */
 export const OPEN_CANVAS_NEEDS_CONTENT_MESSAGE =
@@ -383,7 +373,7 @@ export class CanvasService {
    * @returns The content, or `null` for a verb that names a document instead.
    */
   contentForCommand(command: UiCommand): UiCanvasContent | null {
-    return contentFor(command, this.viewerOverrides());
+    return canvasContentFor(command, this.viewerOverrides());
   }
 
   // -------------------------------------------------------------------------
@@ -892,7 +882,7 @@ export class CanvasService {
     // The four OPENING verbs resolve by dedupe key: two agents opening one file
     // land on one row, which is what makes the table a table.
     if (command.action !== 'update_canvas' && command.action !== 'close_canvas') {
-      const content = contentFor(command, this.viewerOverrides());
+      const content = canvasContentFor(command, this.viewerOverrides());
       if (content === null) return { reason: OPEN_CANVAS_NEEDS_CONTENT_MESSAGE };
       const sourceKey = canvasSourceKey(content);
       const existing = this.documents.findBySourceKey(scope, sourceKey);
@@ -1168,47 +1158,6 @@ export function frontOfViewIds(
 interface CanvasClosePlan {
   kind: 'close';
   existing: CanvasDocumentRow;
-}
-
-/**
- * The content a canvas verb carries, or `null` for one that names a document
- * instead.
- *
- * `open_file`, `open_diff` and `browser_navigate` are content in disguise: each
- * is one shape of `UiCanvasContent` with the fields spelled differently, and
- * turning them into it here is what lets one writer serve all six verbs.
- *
- * **`open_file` resolves its VIEWER here**, through the same shared function the
- * client's dispatcher calls. It used to resolve on the client alone, so once the
- * server started writing an agent's `open_file` the two disagreed: the agent's
- * `chart.png` became a bare `file` document that loads a PNG into a text editor,
- * and a person opening the same file wrote `{type:'image'}` — a different
- * `sourceKey`, so one file grew two tabs.
- *
- * @param command - The validated command.
- * @param viewerOverrides - Extension → viewer overrides from
- *   `workbench.defaultViewers`, so a person who told DorkOS to open CSVs
- *   differently gets that answer from the agent's opens too.
- * @returns The content to write, or `null`.
- */
-export function contentFor(
-  command: UiCommand,
-  viewerOverrides?: Record<string, string>
-): UiCanvasContent | null {
-  switch (command.action) {
-    case 'open_canvas':
-      return command.content ?? null;
-    case 'update_canvas':
-      return command.content;
-    case 'open_file':
-      return canvasContentForFile(command.sourcePath, viewerOverrides);
-    case 'open_diff':
-      return { type: 'diff', sourcePath: command.sourcePath };
-    case 'browser_navigate':
-      return { type: 'browser', url: command.url };
-    default:
-      return null;
-  }
 }
 
 /**

@@ -131,7 +131,7 @@ function serverEnv(
   port: number,
   dorkHome: string,
   version: string,
-  extra: Record<string, string>
+  extra: Record<string, string | undefined>
 ): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(process.env)) {
@@ -367,7 +367,7 @@ export interface BootEdges {
   /** This run's build: entry source path to built file. */
   build(): Promise<Map<string, string>>;
   /** Start one server with these Node arguments on a free port and a throwaway data folder. */
-  start(args: string[], extra: Record<string, string>): Promise<StartedServer>;
+  start(args: string[], extra: Record<string, string | undefined>): Promise<StartedServer>;
 }
 
 /** The real {@link BootEdges}. */
@@ -395,14 +395,15 @@ const REAL_EDGES: BootEdges = {
  * deadline ({@link BOOT_BUDGET_MS}), so the boot always gives up inside
  * {@link BOOT_HOOK_TIMEOUT_MS}.
  *
- * @param extra - More environment for the server, over the defaults.
+ * @param extra - More environment for the server, over the defaults; `undefined`
+ *   leaves a default out, so the server sees that variable unset.
  * @param entrypoint - A contract-specific test bootstrap, otherwise the real server entry.
  *   One listed in `server-build.ts` runs from this run's build; any other runs with tsx.
  * @param options - See {@link BootOptions}.
  * @returns The running server.
  */
 export async function bootComposedServer(
-  extra: Record<string, string> = {},
+  extra: Record<string, string | undefined> = {},
   entrypoint = 'src/index.ts',
   options: BootOptions = {}
 ): Promise<ComposedServer> {
@@ -422,7 +423,7 @@ export async function bootComposedServer(
  */
 export async function bootWithEdges(
   edges: BootEdges,
-  extra: Record<string, string>,
+  extra: Record<string, string | undefined>,
   entrypoint: string,
   options: BootOptions
 ): Promise<ComposedServer> {
@@ -450,7 +451,7 @@ export async function bootWithEdges(
  */
 async function bootOnce(
   edges: BootEdges,
-  extra: Record<string, string>,
+  extra: Record<string, string | undefined>,
   entrypoint: string,
   forceTsx: boolean,
   deadline: number
@@ -475,7 +476,10 @@ async function bootOnce(
  * @param args - The Node arguments, from {@link nodeArgs}.
  * @param extra - More environment for the server, over the defaults.
  */
-async function startServer(args: string[], extra: Record<string, string>): Promise<StartedServer> {
+async function startServer(
+  args: string[],
+  extra: Record<string, string | undefined>
+): Promise<StartedServer> {
   const port = await freePort();
   const dorkHome = await mkdtemp(path.join(tmpdir(), 'dorkos-contract-'));
   await mkdir(path.join(dorkHome, 'home'));

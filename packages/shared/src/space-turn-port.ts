@@ -27,6 +27,9 @@ import type {
 import type { AgentExecutionDefaults } from './agent-execution-defaults.js';
 import type { AuditActor, AuditOperation, AuditTarget } from './audit-schemas.js';
 import type { ReadMarkSource } from './computer-records.js';
+import type { EarlyFileCaller } from './early-file-checks.js';
+import type { UiCanvasContent, UiCommand } from './schemas.js';
+import type { FailedSeatRecord } from './turn-start-carries.js';
 import { ceilingBounds } from './permission-semantics.js';
 
 /** Reads a chat's stored permission mode, synchronously; a failure reads as none. */
@@ -129,6 +132,97 @@ export interface ToolCallReporter {
   recordApprovedRead(event: RuntimeTurnEvent): boolean;
 }
 
+/** What a `control_ui` write put on a chat's own canvas, or the sentence saying why it put nothing. */
+export type CanvasSeatWrite =
+  | { applied: true; documentId: string; rev: number; viewers: number }
+  | { applied: false; reason: string };
+
+/** The canvas, as the agent's browser seat on this computer writes and reads it. */
+export interface CanvasSeat {
+  /**
+   * Put one canvas command on a chat's own canvas, and note who wrote it.
+   * `null` when the server has no canvas yet: the command then only reaches the window.
+   */
+  write(write: {
+    sessionId: string;
+    /** Where the chat stands, recorded so the document's file can be read back. */
+    cwd: string | undefined;
+    command: UiCommand;
+    /** The verified caller, as the capability boundary handed it over. */
+    principal?: object;
+  }): CanvasSeatWrite | null;
+  /** Note that a chat wrote a document on a room's canvas. */
+  noteRoomWrite(write: {
+    roomId: string;
+    documentId: string;
+    rev: number;
+    writer: string;
+    sessionId: string;
+    action: UiCommand['action'];
+  }): void;
+  /** What a document on the chat's own canvas shows, and the folder its file is in, if known. */
+  documentOf(
+    sessionId: string,
+    documentId: string
+  ): { content: UiCanvasContent; folder: string | null } | undefined;
+}
+
+/**
+ * The bytes a write was asked to leave, worked out from the file's bytes before it (`null` when
+ * there was no file), or `null` when they cannot be worked out.
+ */
+export type ExpectedAfter = (before: Buffer | null) => Buffer | null;
+
+/** A write a file-tool hook saw start, aimed inside an extensions folder. */
+export interface ExtensionWriteStart {
+  /** The file's real path, symlinks resolved as far as the file exists. */
+  file: string;
+  /** The real path of the turn's agent home, or undefined when the turn runs as no agent. */
+  agentHome: string | undefined;
+  /** Whether the turn held a mark or ran under a ceiling when it wrote. */
+  held: boolean;
+}
+
+/** Who wrote a mini app's files, noted as each write runs. A write nobody noted vouches for nothing. */
+export interface ExtensionWriteNotes {
+  /** Note a write about to run. */
+  starting(callId: string, write: ExtensionWriteStart, expect: ExpectedAfter): Promise<void>;
+  /** Note that it succeeded. */
+  done(callId: string): Promise<void>;
+  /** Forget one that failed. */
+  failed(callId: string): void;
+}
+
+/** What the rooms keep about a room chat whose turn failed, for its one recovery (DOR-4626). */
+export interface FailedSeats {
+  /** Keep a failed turn for one recovery. */
+  record(
+    sessionId: string,
+    agentPath: string | undefined,
+    failure: Omit<FailedSeatRecord, 'carry'>
+  ): void;
+  /** Spend the record of a chat whose process keeps dying, under every id it answers to. */
+  refuse(sessionIds: readonly string[]): void;
+  /** A turn completed on the chat, so it is refused no longer. */
+  clear(sessionIds: readonly string[]): void;
+}
+
+/** A package whose hooks the Full preset let run, or held back, outside any chat (DOR-3422). */
+export interface PackageHooksAtFull {
+  /** A short, stable id for what was done. */
+  actionId: string;
+  /** The package. */
+  packageName: string;
+  /** The project its hooks run in. */
+  projectPath: string;
+  /** How many commands it declares; never the commands, which can carry a token. */
+  count: number;
+  /** Set when DorkOS held them back, because it did not install the package. */
+  withheld?: true;
+  /** Set when, held back, they also name no file DorkOS can check. */
+  unpinnable?: true;
+}
+
 /** What the space side does with, and knows about, the turns a computer runs. */
 export interface SpaceTurns {
   /** Wrap a runtime so every turn records the level it runs at, and applies its marks. */
@@ -204,6 +298,25 @@ export interface SpaceTurns {
   ) => void;
   /** Where a runtime's tool calls, and what DorkOS did to its turns, are recorded. */
   toolCalls: ToolCallReporter;
+  /**
+   * The space's own refusals before the permission gate, for a tool a runtime asks a person
+   * about itself: the sentence to refuse with, or `null`.
+   */
+  preGateRefusal(id: string, input: unknown, caller: EarlyFileCaller): string | null;
+  /** The canvas a chat's browser seat writes. */
+  canvas: CanvasSeat;
+  /** Every dev link on record: its working folder and its slot. Throws when it cannot be asked. */
+  devLinks(dorkHome: string): Promise<readonly { target: string; slot: string }[]>;
+  /** Who wrote a mini app's files. */
+  extensionWrites: ExtensionWriteNotes;
+  /** The rooms' records of failed chats. */
+  failedSeats: FailedSeats;
+  /** When an earlier run told the person the shell check is down, while that is still open. */
+  shellCheckDownSince(): string | undefined;
+  /** Tell the person an agent's folder allow list is too long to show on a card. */
+  tellFolderRulesTooLong(notice: { agentId: string; agentName: string; hash: string }): void;
+  /** Write the Activity line for a package whose hooks the Full preset ran or held back. */
+  recordPackageHooks(hooks: PackageHooksAtFull): void;
 }
 
 /** Thrown in place of a turn the seam cannot bound. */
@@ -275,6 +388,32 @@ const UNWIRED: SpaceTurns = Object.freeze({
     recordTurnEvent: () => false,
     recordApprovedRead: () => false,
   }),
+  preGateRefusal: () => 'DorkOS could not check this call, so it did not run.',
+  canvas: Object.freeze({
+    write: () => ({
+      applied: false as const,
+      reason: 'Your canvas could not be reached just now.',
+    }),
+    noteRoomWrite: refuse,
+    documentOf: refuse,
+  }),
+  devLinks: async () => refuse(),
+  // Nothing noted: no write is vouched for, so each edit waits for a person.
+  extensionWrites: Object.freeze({
+    starting: async () => undefined,
+    done: async () => undefined,
+    failed: () => undefined,
+  }),
+  // Nothing kept: a failed chat is never recovered.
+  failedSeats: Object.freeze({
+    record: () => undefined,
+    refuse: () => undefined,
+    clear: () => undefined,
+  }),
+  shellCheckDownSince: () => undefined,
+  tellFolderRulesTooLong: refuse,
+  // `dorkos harness sync` projects hooks with no server and no Activity log to write to.
+  recordPackageHooks: () => undefined,
 });
 
 let filled: SpaceTurns | null = null;

@@ -11,7 +11,8 @@
  * @module services/runtimes/claude-code/tool-gate/protected-file-hook
  */
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
-import { preGateMessage } from '../../../core/capabilities/pre-gate-refusals.js';
+import { earlyFileRefusal } from '@dorkos/shared/early-file-checks';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import { IN_SESSION_TOOL_PREFIX } from '../../../core/tool-names/tool-names.js';
 import { failClosed } from './mcp-tool-guards.js';
 
@@ -51,11 +52,15 @@ export function createProtectedFileHook(turn: ProtectedFileHookTurn): HookCallba
       : null;
     const id = name === null ? undefined : GUARDED[name];
     if (id === undefined) return {};
-    const message = preGateMessage(id, hookInput.tool_input, {
+    const caller = {
       sessionId: turn.sessionId(),
       cwd: turn.cwd,
       ...(turn.agentPath ? { agentPath: turn.agentPath } : {}),
-    });
+    };
+    // This computer's own files first, then what only the space can tell (a room's canvas).
+    const message =
+      earlyFileRefusal(id, hookInput.tool_input, caller) ??
+      spaceTurns().preGateRefusal(id, hookInput.tool_input, caller);
     if (message === null) return {};
     return {
       hookSpecificOutput: {

@@ -135,6 +135,19 @@ export function liveRunReadReady(): boolean {
 }
 
 /**
+ * What went wrong, for a log line. A failed query's own text lists the values it was given, a
+ * tool's input among them, so only the database's reason under it is said.
+ */
+function failureText(error: unknown): string {
+  let reason = error;
+  for (let depth = 0; depth < 5 && reason instanceof Error && reason.cause; depth += 1) {
+    reason = reason.cause;
+  }
+  if (!(reason instanceof Error)) return 'unknown error';
+  return 'params' in reason ? 'a query failed' : reason.message.slice(0, 200);
+}
+
+/**
  * Declare a producer of records about a chat's live run (spec
  * `space-computer-contract` §5.7, step W14), and get the function it reports
  * through. A producer knows only its chat, and another computer's home writes
@@ -155,7 +168,7 @@ export function liveRunReadReady(): boolean {
  *   its home keeps with no run (Security's R1 ruling: a helper's tool call after its turn
  *   ended); never throws. It answers whether the record was handed to the sink, so a caller
  *   can keep its own row when not. `about` names what the record is about beside its chat, so a
- *   missing run is logged once for each.
+ *   missing run is logged once for each and a record that is lost can be traced.
  */
 export function runRecordProducer(
   name: string,
@@ -170,6 +183,12 @@ export function runRecordProducer(
   about?: string
 ) => boolean {
   const report = recordProducer(name, kinds);
+  /** Which record a warning is about: its chat, what it names and when, never its words. */
+  const lost = (chatId: string, about: string | undefined) => ({
+    chatId: chatId.slice(0, 64),
+    ...(about !== undefined ? { about: about.slice(0, 128) } : {}),
+    at: new Date(now()).toISOString(),
+  });
   return (chatId, build, runless, about) => {
     let run: ChatRun | undefined;
     try {
@@ -180,7 +199,8 @@ export function runRecordProducer(
       const left = kept ? 'names no run' : 'is not sent';
       warn(`[record-producer] the chat’s run could not be read; the record ${left}`, {
         producer: name,
-        error: error instanceof Error ? error.message : String(error),
+        ...lost(chatId, about),
+        error: failureText(error),
       });
       if (!kept) return false;
     }
@@ -192,7 +212,8 @@ export function runRecordProducer(
       } catch (error) {
         warn('[record-producer] a record could not be recorded', {
           producer: name,
-          error: error instanceof Error ? error.message : String(error),
+          ...lost(chatId, about),
+          error: failureText(error),
         });
         return false;
       }
@@ -215,7 +236,9 @@ export function runRecordProducer(
     } catch (error) {
       warn('[record-producer] a record could not be recorded', {
         producer: name,
-        error: error instanceof Error ? error.message : String(error),
+        ...lost(chatId, about),
+        runId: named.runId,
+        error: failureText(error),
       });
       return false;
     }
@@ -269,7 +292,7 @@ export function auditProducer(
         producer: name,
         kind: 'tool_use',
         action: entry.action,
-        error: error instanceof Error ? error.message : String(error),
+        error: failureText(error),
       });
     }
   };
@@ -323,7 +346,7 @@ export function noticeProducer(
         producer: name,
         kind: 'notice',
         notificationKind: notice.notificationKind,
-        error: error instanceof Error ? error.message : String(error),
+        error: failureText(error),
       });
     }
   };
@@ -379,7 +402,7 @@ export function chatRenameReporter(warn: NoticeWarn): (from: string, to: string)
     } catch (error) {
       warn('[record-producer] a rename with no run could not be carried', {
         producer: CHAT_RENAMES,
-        error: error instanceof Error ? error.message : String(error),
+        error: failureText(error),
       });
     }
   };

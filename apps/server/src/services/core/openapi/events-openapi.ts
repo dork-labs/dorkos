@@ -94,7 +94,7 @@ export function registerRunStreamOpenApi(registry: OpenAPIRegistry): void {
     method: 'get',
     path: '/api/runs/{runId}/events',
     tags: ['Runs'],
-    'x-stability': 'preview',
+    'x-stability': 'stable',
     summary: 'One run’s status and reply, as it happens (SSE)',
     description: [
       'A narrow view of one run, for a caller that may read it: the caller that started it,',

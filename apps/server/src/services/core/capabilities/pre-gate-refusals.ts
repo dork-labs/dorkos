@@ -7,30 +7,25 @@
  * DorkOS's data folder or the home folder, and no DorkOS tool opens, reads or
  * copies a protected file, or one with more than one hard link. A card in front
  * of those would only ask a person to approve a leak, so the check runs ahead of
- * the card rather than behind it.
+ * the card rather than behind it. That half is the computer's own, since the
+ * files are on its disk: `@dorkos/shared/early-file-checks` holds its fixed list.
  *
- * Each domain registers the check for its own tool, where the code that knows
- * how its arguments name a file already lives, so this module imports no domain
- * and the two gates (`registry.invoke` and the hand-registered tool gate) ask
- * one function. The handlers still ask the same rules themselves: this is the
- * early answer, not the only one.
+ * The space's own checks are registered here, each by the domain whose code
+ * knows how its arguments name a thing, so this module imports no domain and the
+ * two gates (`registry.invoke` and the hand-registered tool gate) ask one
+ * function. The handlers still ask the same rules themselves: this is the early
+ * answer, not the only one.
  *
  * @module services/core/capabilities/pre-gate-refusals
  */
 import type { CapabilityTier } from '@dorkos/shared/capabilities';
+import { earlyFileRefusal, type EarlyFileCaller } from '@dorkos/shared/early-file-checks';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import type { TierDeniedPayload } from '@dorkos/shared/tools-port';
 import type { CapabilityInvocationContext } from './context/invocation-context.js';
 
 /** What a pre-gate check knows about the call, all of it from the surface, never the arguments. */
-export interface PreGateCaller {
-  /** The calling session, when the surface has one. */
-  sessionId?: string;
-  /** That session's folder, when the surface carries one. */
-  cwd?: string;
-  /** The calling agent's own home, when DorkOS verified one. */
-  agentPath?: string;
-}
+export type PreGateCaller = EarlyFileCaller;
 
 /**
  * One tool's early check. Returns the sentence to refuse with, or `null` to let
@@ -61,13 +56,15 @@ export function registerPreGateRefusal(id: string, check: PreGateCheck): void {
  * @param caller - Who is calling.
  */
 export function preGateMessage(id: string, input: unknown, caller: PreGateCaller): string | null {
-  const check = checks.get(id);
-  if (!check) return null;
+  let refused: string | null = null;
   try {
-    return check(input, caller);
+    refused = checks.get(id)?.(input, caller) ?? null;
   } catch {
-    return null;
+    // The handler asks the same rule again.
   }
+  // The space's check runs first: a room post's notes what the marked-turn hold reads, and it
+  // must be there even when the file check below refuses.
+  return refused ?? earlyFileRefusal(id, input, caller);
 }
 
 /**

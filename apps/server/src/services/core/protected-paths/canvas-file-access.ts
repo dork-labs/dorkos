@@ -16,25 +16,29 @@
  * Every refusal is handed back as a sentence rather than thrown: none is a
  * failure of the tool, they are all true things about a file.
  *
- * @module services/canvas/canvas-file-access
+ * @module services/core/protected-paths/canvas-file-access
  */
 import { constants as fsConstants, promises as fs } from 'node:fs';
 import path from 'node:path';
 import { isRoomCanvasMediaUrl, ownPageIdOf, ownPageViewUrl } from '@dorkos/shared/canvas-media-url';
 import type { UiCanvasContent, UiCommand } from '@dorkos/shared/schemas';
-import { FILE_LIMITS } from '../../config/constants.js';
-import { resolveWithinCwd } from '../../lib/file-route-guards.js';
-import { logger } from '../../lib/logger.js';
+import { canvasContentFor } from '@dorkos/shared/canvas-commands';
+import { canvasSourcePath } from '@dorkos/shared/canvas-source-key';
+import { FILE_LIMITS } from '../../../config/constants.js';
+import {
+  EMBED_REFUSED_MESSAGE,
+  pageRefusesEmbedding,
+  type FramingProbe,
+} from '../../../lib/embed-check.js';
+import { resolveWithinCwd } from '../../../lib/file-route-guards.js';
+import { logger } from '../../../lib/logger.js';
+import { ownPageAt, type ResolvedOwnPage } from '../../../lib/own-page-resolver.js';
 import {
   linkedFileRefusal,
   protectedPathRefusal,
   protectedSourceRefusal,
   type ProtectedFileRefusal,
-} from '../core/protected-paths/protected-file-guard.js';
-import { contentFor } from './canvas-service.js';
-import { canvasSourcePath } from './document-key.js';
-import { EMBED_REFUSED_MESSAGE, pageRefusesEmbedding, type FramingProbe } from './embed-check.js';
-import { ownPageAt, type ResolvedOwnPage } from './own-page-resolver.js';
+} from './protected-file-guard.js';
 
 /**
  * A media document's `src` when it names a local file, or `null` for a web
@@ -77,7 +81,7 @@ export function canvasSourceRefusal(
   command: UiCommand,
   cwd: string | undefined
 ): ProtectedFileRefusal | null {
-  const content = contentFor(command);
+  const content = canvasContentFor(command);
   return content === null ? null : canvasContentRefusal(content, cwd);
 }
 
@@ -170,7 +174,7 @@ async function canvasOutsideFolderRefusal(
   command: UiCommand,
   folders: CanvasFolders
 ): Promise<OutsideFolderRefusal | null> {
-  const content = contentFor(command);
+  const content = canvasContentFor(command);
   const { cwd } = folders;
   if (content === null || cwd === undefined) return null;
   const source =
@@ -277,7 +281,7 @@ export async function canvasPlacementRefusal(
   // Asked when a page is opened, never on each update of a document already
   // open: some sites count even a HEAD as using up a single-use link.
   if (command.action === 'update_canvas') return null;
-  const content = contentFor(command);
+  const content = canvasContentFor(command);
   if (content?.type !== 'browser' && content?.type !== 'url') return null;
   if (!(await pageRefusesEmbedding(content.url, probe))) return null;
   const own = await ownPageAt(content.url);

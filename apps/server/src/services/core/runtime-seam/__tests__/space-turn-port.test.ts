@@ -109,6 +109,16 @@ describe('with nothing filled in', () => {
     expect(await space.inheritsLevel('/agents/ann')).toBe(false);
     const source = { kind: 'web', tool: 'fetch' } as never;
     expect(() => space.markOutsideText('chat-a', undefined, source)).toThrow();
+    // A tool a runtime asks about itself is refused, and the canvas takes and tells nothing.
+    expect(space.preGateRefusal('rooms.post', {}, {})).toMatch(/did not run/u);
+    const command = { action: 'open_file', sourcePath: 'notes.md' } as never;
+    const write = { sessionId: 'chat-a', cwd: undefined, command };
+    expect(space.canvas.write(write)).toMatchObject({ applied: false });
+    expect(() => space.canvas.documentOf('chat-a', 'doc-1')).toThrow();
+    // "No dev links" would read as "none to protect", so it cannot be the answer.
+    await expect(space.devLinks('/data')).rejects.toThrow();
+    const notice = { agentId: 'a', agentName: 'Ann', hash: 'h' };
+    expect(() => space.tellFolderRulesTooLong(notice)).toThrow();
   });
 
   it('a boot does not go on, and says what is missing', () => {

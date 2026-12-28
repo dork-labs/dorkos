@@ -130,9 +130,11 @@ describe('the computer wall', { timeout: LINT_TIMEOUT_MS }, () => {
 
   it('holds a baselined file to each column: one more fails, one fewer must be locked in', async () => {
     // Purpose: fails if a column could be grown past, or a drop left unlocked.
-    // Any computer file still on the baseline: the tables column is empty since C23b, so a
+    // Any computer file still on the baseline: only front-door imports are left since C23b, so a
     // space table it gains is one past a baseline of 0.
-    const [path, entry] = Object.entries(BASELINE).find(([, counts]) => (counts.space ?? 0) > 0)!;
+    const [path, entry] = Object.entries(BASELINE).find(
+      ([, counts]) => (counts.frontDoor ?? 0) > 0
+    )!;
     const allowed = entry.tables ?? 0;
     const source = readFileSync(`${SERVER}${path}`, 'utf8');
     expect(await wall(path, source)).toEqual([]);

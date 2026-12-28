@@ -3,7 +3,8 @@
  * that reads it (P22's policy half), and the owner's two doors over the real
  * store. The doors' cases need the `agent_send_policies` migration.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { auditEvents, type Db } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import { createTestDb } from '@dorkos/test-utils/db';
 import {
@@ -12,6 +13,9 @@ import {
 } from '@dorkos/shared/send-policy-schemas';
 import { composeRegistry } from '../../../core/capabilities/index.js';
 import { personBarPassed } from '../../../core/capabilities/context/owner-authority.js';
+import { AuditLog } from '../../../record/audit/audit-log.js';
+import { AccountIds } from '../../../record/audit/account-ids.js';
+import { initAuditTrail, recordAudit, resetAuditTrail } from '../../../record/audit/audit-trail.js';
 import { sendPolicyAdmits, type DirectSender } from '../send-policy-store.js';
 import { getSendPolicyCapability, setSendPolicyCapability } from '../send-policy-capabilities.js';
 
@@ -43,14 +47,15 @@ describe('sendPolicyAdmits (P22, the policy half)', () => {
 });
 
 describe('agent.get_send_policy and agent.set_send_policy', () => {
-  const setUp = () =>
+  const setUp = (db: Db = createTestDb()) =>
     composeRegistry(
       [{ name: 'agent', capabilities: [getSendPolicyCapability, setSendPolicyCapability] }],
       {
         logger: noopLogger,
-        agentSendPolicyDeps: { db: createTestDb(), agentExists: (id) => id === OWL },
+        agentSendPolicyDeps: { db, agentExists: (id) => id === OWL, recordAudit },
       }
     );
+  afterEach(() => resetAuditTrail());
   const person = { personBar: personBarPassed('person'), userId: 'owner-1' };
   const policy: AgentSendPolicy = {
     programs: { mode: 'all' },
@@ -70,6 +75,24 @@ describe('agent.get_send_policy and agent.set_send_policy', () => {
       policy,
       isDefault: false,
     });
+  });
+
+  it('records the policy before and after on the audit trail', async () => {
+    const db = createTestDb();
+    initAuditTrail({
+      log: new AuditLog(db),
+      accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
+    });
+    await setUp(db).invoke('agent.set_send_policy', { agentId: OWL, policy }, person);
+    const row = db
+      .select()
+      .from(auditEvents)
+      .all()
+      .find((r) => r.action === 'agent.send_policy_changed');
+    expect(row?.targetId).toBe(OWL);
+    expect(JSON.parse(row?.change ?? '[]')).toEqual([
+      { field: 'sendPolicy', before: DEFAULT_AGENT_SEND_POLICY, after: policy },
+    ]);
   });
 
   it('refuses an agent nobody has, and writes nothing', async () => {

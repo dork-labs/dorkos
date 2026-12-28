@@ -36,6 +36,7 @@ import type { DestructiveHoldService } from '../../../connectors/execution/destr
 import { createCapabilityAuthorityBinding } from '../../../connectors/principal/capability-authority-binding.js';
 import { createServerPrincipal } from '../../../connectors/principal/server-principal.js';
 import type { RoomService } from '../../../rooms/index.js';
+import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
 import { registerRoomPreGateChecks } from '../../../rooms/attachments/protected-file-checks.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
@@ -371,6 +372,8 @@ export async function everyAnswer(): Promise<EveryAnswer> {
   // Rooms with a guest in them, so a write into one shows its hold.
   const rooms = () => ({ teamForReads: () => null }) as unknown as RoomService;
   registerRoomPreGateChecks();
+  // The protected-path policy refuses every folder until boot hands it the account folders.
+  registerClaudeCodeFacts();
   registerRoomWriteHolds({ rooms });
   registerNotifyUserHold(() => undefined);
   const home = mkdtempSync(path.join(os.tmpdir(), 'permission-answers-'));
