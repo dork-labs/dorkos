@@ -398,6 +398,8 @@ async function launchCarriedSession(
       'That runtime has no permission level as safe as this chat’s.'
     );
   }
+  // Before the row: the row's hold is read after the words it is for.
+  const { seedContext, prompt } = await seedFor(source, cwd, targetAccountId);
   // An extension chain keeps its starter, reason and folded prompt across the move
   // (flow-multiproject §7.7). The successor counts as running, never as extra work
   // against the extension's hourly limit. Save its starter with the fresh row.
@@ -413,6 +415,7 @@ async function launchCarriedSession(
         plan: source.planJson,
         claimedBy: source.claimedBy,
       },
+      held: spaceTurns().movedChatStartsHeld(source.sessionId),
       reserveStarter(discardPending) {
         launched.reservation = reserveCarriedStarter({
           sessionId: newId,
@@ -438,7 +441,6 @@ async function launchCarriedSession(
       throw new CarryOverError(409, 'MOVE_CHANGED', 'This chat changed. Try the move again.');
     throw err;
   }
-  const { seedContext, prompt } = await seedFor(source, cwd, targetAccountId);
   const agent = await verifiedAgent(source.sessionId, launch.meshCore);
   // Nobody is watching a move the advisor's plan made: it runs unattended, like
   // a timer-fired schedule, and counts against the cap on sessions nobody typed into.

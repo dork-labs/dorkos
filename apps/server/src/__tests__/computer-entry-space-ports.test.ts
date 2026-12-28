@@ -81,6 +81,11 @@ describe('the computer entry', () => {
     await expect(start({ ...double.ports, spaceTurns: undefined as never })).rejects.toThrow(
       /cannot start.*lastTurnLevel/u
     );
+    const { record: _unfilled, ...calls } = double.ports.spaceTurns.toolCalls;
+    const partly = { ...double.ports.spaceTurns, toolCalls: calls as never };
+    await expect(start({ ...double.ports, spaceTurns: partly })).rejects.toThrow(
+      /cannot start.*\(toolCalls\.record\)/u
+    );
     await (await start()).stop();
   });
 
@@ -117,13 +122,6 @@ describe('the computer entry', () => {
         () => import('../services/core/record-producer/record-producer.js'),
         nothing,
       ],
-      ['initAuditTrail', () => import('../services/record/audit/audit-trail.js'), {}],
-      [
-        'setTurnMarkedSink',
-        () => import('../services/core/turn-power/mark-record/mark-record.js'),
-        nothing,
-      ],
-      ['setToolCallReporter', () => import('../services/record/audit/tool-call-report.js'), saved],
       [
         'setLaunchChangeReporter',
         () => import('../services/session/launch/launch-audit.js'),
@@ -144,11 +142,6 @@ describe('the computer entry', () => {
         'setPluginRestartActivity',
         () => import('../services/runtimes/opencode/messaging/project-plugin-recheck.js'),
         nothing,
-      ],
-      [
-        'setMarkedFullActivity',
-        () => import('../services/core/turn-power/full-autonomy.js'),
-        { emit: saved },
       ],
       [
         'setTurnHeldSink',

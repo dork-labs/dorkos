@@ -118,6 +118,7 @@ export interface MountCoreRoutesInput {
   catalogLogos: WireConnectorServicesResult['catalogLogos'];
   connectorAuthenticationFlows: WireConnectorServicesResult['connectorAuthenticationFlows'];
   connectorLifecycle: WireConnectorServicesResult['connectorLifecycle'];
+  connectorProgramPrincipals: WireConnectorServicesResult['connectorProgramPrincipals'];
   db: OpenConfigAndDatabaseResult['db'];
   sessionConnectorAttachmentStore: WireCoreStoresResult['sessionConnectorAttachmentStore'];
   connectorHolds: WireDocDeliveryResult['connectorHolds'];
@@ -158,11 +159,11 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     managedEventConsent,
     connectorRegistry,
     connectorManagementReviews,
-    connectorReconciliation,
     connectorOperatorQueries,
     catalogLogos,
     connectorAuthenticationFlows,
     connectorLifecycle,
+    connectorProgramPrincipals,
     db,
     sessionConnectorAttachmentStore,
     connectorHolds,
@@ -231,7 +232,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       ...connectorOwnerBoundary,
     },
     resources: {
-      query: connectorOperatorQueries,
       logos: catalogLogos,
       authentication: connectorAuthenticationFlows,
       lifecycle: connectorLifecycle,
@@ -244,10 +244,11 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     miniAppAccess: { access: miniAppAccess, ...connectorOwnerBoundary },
   };
   deps.connectors = connectorRoutes;
-  // The account-decision bar and the connector store's 503 for the capabilities
-  // that declare them, on their REST paths and on `/invoke` (DOR-4978).
+  // The account-decision and connector-program bars and the connector store's 503 for the
+  // capabilities that declare them, on their REST paths and on `/invoke` (DOR-4978).
   deps.capabilityPorts = {
     accountDecision: connectorOwnerBoundary,
+    connectorProgram: { ...connectorOwnerBoundary, programPrincipals: connectorProgramPrincipals },
     prechecks: { 'connector-store': () => connectorStoreUnavailable(connectorRegistry) },
   };
   mountedRouters.push('connectors');

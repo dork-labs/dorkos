@@ -40,6 +40,7 @@ import {
   mountConnectorSignedIngress,
   type ConnectorSignedIngress,
 } from '../services/connectors/events/signed-ingress.js';
+import { keyLevelGate } from '../lib/program-reach/key-level-gate.js';
 import { createA2aRoutes, type A2aRouteDeps } from '../routes/a2a.js';
 import { createAdminRoutes, type AdminDeps } from '../routes/admin.js';
 import { createAgentsRoutes, type AgentsRouterDeps } from '../routes/agents.js';
@@ -378,6 +379,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     withMarketplacePrecheck(withRelayPrechecks(deps.capabilityPorts, deps), deps)
   );
   app.route('/', createCapabilityHttpRoutes({ registry, capabilities: capabilityRoutes, ports }));
+  // Holds a program's key on every hand route below, after the mount has answered (DOR-5325).
+  app.use(keyLevelGate);
   app.route('/api/health', createHealthRoutes(deps));
   app.route('/api/your-browser', createYourBrowserRoutes());
   // Sessions, their messages and the per-session stream. Its WebSocket twin on
@@ -517,7 +520,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // and the permissions group its PATCH, so the methods keep them apart. The agents group's
   // paths are all fixed words (`/current`, `/lookups`, `/create`), never an `:id`.
   if (deps.mcpOAuth) app.route('/api/agents/mcp-oauth', createMcpOAuthRoutes(deps.mcpOAuth));
-  // What the app's `/signed-in` page reads after any sign-in's callback.
+  // What the app's `/signed-in` page reads is on the mount; this is the group's place check.
   app.route('/api/sign-in-landings', createSignInLandingRoutes());
   if (deps.agents) app.route('/api/agents', createAgentsRoutes(deps.agents));
   // Two groups share this prefix with the runtime matrix (`capabilities.get`, a

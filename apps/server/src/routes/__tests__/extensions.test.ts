@@ -137,7 +137,10 @@ function createApp(
       }),
     },
     // Turning one off is on the capability mount (DOR-4978).
-    { path: '/', routes: extensionDoorRoutes(manager as never) },
+    {
+      path: '/',
+      routes: extensionDoorRoutes(manager as never, { dorkHome: DORK_HOME, getCwd }),
+    },
   ]);
 }
 

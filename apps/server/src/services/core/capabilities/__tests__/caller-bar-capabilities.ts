@@ -54,6 +54,12 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.list_mini_app_access': 'account-decision',
   'connectors.revoke_mini_app_access': 'account-decision',
   'connectors.set_chat_connection': 'account-decision',
+  // A program's own reads of the connected apps, by its API key.
+  'connectors.list_accessible_connections': 'connector-program',
+  'connectors.list_accessible_operations': 'connector-program',
+  'connectors.list_accessible_subscriptions': 'connector-program',
+  'connectors.list_agent_usage': 'connector-program',
+  'connectors.get_program_review': 'connector-program',
   // The owner's spend limit read, tightened on purpose (DOR-4978, Security t2d R13).
   'connectors.get_spending': 'account-decision',
   // The document channels' metrics, the owner's alone as the hand route had it (DOR-4978).
@@ -62,6 +68,9 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'extensions.remove': 'person',
   'extensions.forget_approval': 'person',
   'extensions.restart': 'person',
+  'extensions.approve_run': 'person',
+  'extensions.approve_set': 'person',
+  'extensions.set_project_settings': 'person',
   'extensions.enable_extension': 'person',
   'extensions.disable_extension': 'person',
   'extensions.revoke_run_approval': 'person',
@@ -156,6 +165,12 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'instructions.view_agent': 'decision-authority',
   'harness.create_sync': 'person',
   'harness.move_skill': 'person',
+  // Who may change where packages come from, and the marketplace's own person writes (DOR-4978).
+  'marketplace.add_source': 'package-source',
+  'marketplace.remove_source': 'package-source',
+  'marketplace.decide_held_back': 'decision-authority',
+  'marketplace.keep_files': 'decision-authority',
+  'marketplace.delete_dev_link': 'decision-authority',
   // The Agent browser's human controls, in their hand routes' own decision (DOR-4978).
   'local-browser.get_modes': 'local-browser',
   'local-browser.list_profiles': 'local-browser',
@@ -189,6 +204,17 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'runtimes.set_account_no_auto_move': 'person',
   'runtimes.set_account_agents_may_pick': 'person',
   'runtimes.keep_credits_out_of_project': 'person',
+  // What the runtime setup screens and the sign-in page do, each behind its hand route's own bar
+  // (DOR-4978): only where the caller is, or the owner's or a person's.
+  'runtimes.list_doe_credits_models': 'place',
+  'runtimes.find_ollama': 'place',
+  'runtimes.list_ollama_models': 'place',
+  'sign-in-landings.get': 'place',
+  'sign-in-landings.retry': 'place',
+  'runtimes.start_login': 'front-door',
+  'runtimes.set_doe_inference': 'front-door',
+  'runtimes.check_account_usage': 'decision-authority',
+  'runtimes.dismiss_found_folder': 'decision-authority',
   'relay.confirm_connection_settings': 'account-owner',
   'relay.unconfirm_connection_settings': 'account-owner',
 };

@@ -103,6 +103,18 @@ export interface BlockBuddies {
   on: boolean;
   /** Whether an agent with this nickname, and no photo, wears a buddy right now. */
   draws: (nickname: string | undefined) => boolean;
+  /** The nickname this face wears as a buddy, or `undefined` when it draws something else. */
+  worn: (face: BuddyFace) => string | undefined;
+  /** The buddy's own colour while this face wears one, else `fallback`. */
+  color: <T>(face: BuddyFace, fallback: T) => string | T;
+  /** What a buddy looks like in a few words, once the package is here. */
+  describe: (nickname: string) => string | null;
+}
+
+/** The two facts that decide whether a face is a buddy. A photo always wins. */
+interface BuddyFace {
+  nickname?: string;
+  imageUrl?: string;
 }
 
 /**
@@ -114,11 +126,21 @@ export interface BlockBuddies {
  */
 export function useBlockBuddies(): BlockBuddies {
   const state = useAvatarPackage();
+  const drawings = typeof state === 'object' ? state : null;
+  const draws = (nickname: string | undefined): boolean => {
+    if (!nickname || state === 'off') return false;
+    return state === 'loading' || state.ground(nickname) !== null;
+  };
+  const worn = ({ nickname, imageUrl }: BuddyFace): string | undefined =>
+    !imageUrl && draws(nickname) ? nickname : undefined;
   return {
     on: state !== 'off',
-    draws: (nickname) => {
-      if (!nickname || state === 'off') return false;
-      return state === 'loading' || state.ground(nickname) !== null;
+    draws,
+    worn,
+    color: (face, fallback) => {
+      const nickname = worn(face);
+      return (nickname && drawings?.ground(nickname)) || fallback;
     },
+    describe: (nickname) => drawings?.describe(nickname) ?? null,
   };
 }

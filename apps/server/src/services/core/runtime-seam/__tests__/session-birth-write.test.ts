@@ -68,8 +68,14 @@ describe('synchronous session birth transfer', () => {
           kind: 'limit-move-birth',
           sessionId,
           source: { ...source, since },
+          held: true,
           reserveStarter() {
-            expect(metadata()).toMatchObject({ runtime: null, modelLaunchState: 'pending-v1' });
+            expect(metadata()).toMatchObject({
+              runtime: null,
+              modelLaunchState: 'pending-v1',
+              lastTurnHeld: true,
+              lastTurnLimit: null,
+            });
             starts.insert({
               sessionId,
               kind: 'chat',

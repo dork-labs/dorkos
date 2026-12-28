@@ -21,6 +21,7 @@ import {
   type RelayAdapter,
 } from '@dorkos/relay';
 import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
+import { keyLevelGate } from '../../lib/program-reach/key-level-gate.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { installPrograms, keyUser } from '../../lib/program-reach/__tests__/program-fixture.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
@@ -123,7 +124,8 @@ beforeEach(async () => {
         before: async (c, next) => {
           if (as.user) c.set('user', as.user);
           if (as.identity) c.set('agentIdentity', as.identity);
-          await next();
+          // As the app mounts it, ahead of every route written by hand.
+          return keyLevelGate(c, next);
         },
       }
     )
@@ -165,7 +167,7 @@ function send(caller: keyof typeof CALLERS, replyTo?: string, subject = SCOUT) {
 }
 
 describe('an answer sent to a chat outside DorkOS', () => {
-  it.each(['a key with no level', 'a key at Full', 'a caller DorkOS cannot name'] as const)(
+  it.each(['a key at Full', 'a caller DorkOS cannot name'] as const)(
     'is refused to %s, and no turn starts',
     async (caller) => {
       const res = await send(caller, OUTSIDE_CHAT);
@@ -181,12 +183,23 @@ describe('an answer sent to a chat outside DorkOS', () => {
   });
 
   it.each([undefined, 'relay.inbox.script'])(
-    'does not hold up a key that asks for its answer at %s',
+    'does not hold up a key at Full that asks for its answer at %s',
     async (replyTo) => {
       // A key reaches an agent with `POST /api/messages`, so this goes to a mailbox.
-      const res = await send('a key with no level', replyTo, 'relay.inbox.helper');
+      const res = await send('a key at Full', replyTo, 'relay.inbox.helper');
       expect(res.status).toBe(200);
       expect(posted).toEqual([]);
     }
   );
 });
+
+it.each([SCOUT, 'relay.inbox.helper', 'relay.made-up.address'])(
+  'refuses a key below Full autonomy that sends to %s',
+  async (subject) => {
+    const publish = vi.spyOn(relayCore, 'publish');
+    const res = await send('a key with no level', undefined, subject);
+    expect([res.status, res.body.code]).toEqual([403, 'forbidden']);
+    expect(res.body.detail).toContain('Full autonomy');
+    expect(publish).not.toHaveBeenCalled();
+  }
+);

@@ -49,7 +49,9 @@ export function useSessionPausedComposer({
     waiting: waiting.filter((row) => row.id !== draft.restoredMessageId),
     blocked: draft.pending || (paused && draft.restored),
     /** Present while the composer shows a restored draft: its line offers Discard. */
-    restoredDraft: draft.restoredDraft ? { discard: () => void draft.discard() } : undefined,
+    restoredDraft: draft.restoredDraft
+      ? { onDiscard: () => void draft.discard(), row: draft.restoredRow }
+      : undefined,
     submit: () => {
       dismissPalettes();
       if (target?.canSend) void draft.submit();

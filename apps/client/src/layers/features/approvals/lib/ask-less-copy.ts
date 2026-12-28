@@ -26,7 +26,7 @@ export const ASK_LESS_TRIGGER = 'Ask less next time';
 export const ASK_LESS_FIRST_LINE = 'For next time. This won’t answer the request.';
 
 /** The panel on a device the change can't be made from. */
-export const ASK_LESS_AWAY = 'Do this on the computer running DorkOS.';
+export const ASK_LESS_AWAY = 'To ask less, use the computer running DorkOS.';
 
 /** The button while its change waits on the person's confirmation. */
 export const ASK_LESS_WAITING = 'Waiting…';
@@ -149,11 +149,11 @@ export function linkCopy(
       ? reason.reads[0]
       : undefined;
   if (!only) {
+    // A name keeps the case it was given; only the words that stand in for one start a sentence.
+    const who = agent === 'this agent' ? 'This agent' : agent;
     return {
       title: 'Trust all of these sources',
-      lines: [
-        `${agent.charAt(0).toUpperCase()}${agent.slice(1)} still asks if it reads one you don’t trust.`,
-      ],
+      lines: [`${who} still asks if it reads one you don’t trust.`],
       link: 'Trust them in Settings',
     };
   }

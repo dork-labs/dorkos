@@ -9,7 +9,8 @@ import type { DoeEvent, ModelDescriptor } from '@dorkos/doe';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { DoeTurnEvents } from '../turn.js';
 import { resetAuditTrail } from '../../../record/audit/audit-trail.js';
-import { recordRuntimeToolCall, toolActorOf } from '../../../record/audit/record-tool-use.js';
+import { recordRuntimeToolCall } from '../../../runtimes/shared/tools/record-tool-use.js';
+import { toolActorOf } from '../../../record/audit/tool-call-row.js';
 import { setAgentHomeRegistry } from '../../../core/agent-identity/agent-home.js';
 import {
   runTurn,

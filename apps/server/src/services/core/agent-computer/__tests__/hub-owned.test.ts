@@ -39,6 +39,8 @@ const RELAY_WRITES: [string, Record<string, unknown>][] = [
   ['relay.reload_connections', {}],
   ['relay.remove_connection', { id: 'c-1' }],
   ['relay.remove_dead_letters', { source: 'made.up', reason: 'made up' }],
+  ['relay.remove_mailbox', { subject: 'made.up' }],
+  ['relay.test_binding', { id: 'b-1' }],
 ];
 
 /** Every action that exists: the registry's capabilities (every DorkOS tool is one, C9b). */
@@ -102,6 +104,7 @@ const HOME_OWNED: HomeOwnedRow[] = [
     { id: 'made-up-chat', serverName: 'made-up', uri: 'ui://made-up' },
     'MCP servers',
   ],
+  ['rooms.merge_work', { roomId: 'made-up-room', summary: 'Made up work' }, 'rooms'],
 ];
 
 beforeEach(() => {

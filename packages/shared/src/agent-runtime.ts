@@ -1378,9 +1378,9 @@ export interface MessageOpts extends SessionSettings {
    * The `'runtime-default'` bound in {@link permissionCeiling} is a
    * continuation's hold (DOR-3203), not a stranger's words: a turn that picks
    * a chat up on its own while the chat's latest turn was held (an approval's
-   * answer, a resume, a wake after a restart). It clamps the turn's power and
-   * nothing more, so the turn neither records itself as held nor marks what it
-   * posts as an outsider's. Only real outsider words do either. Runtimes
+   * answer, a resume, a wake after a restart). It clamps the turn's power, so
+   * the turn does not record itself as held. It marks nothing by itself: a hold
+   * an earlier process left comes with {@link carriedMarks} beside it. Runtimes
    * ignore it; the turn-level record reads it.
    */
   continuationHold?: true;

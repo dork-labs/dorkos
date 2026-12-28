@@ -3,14 +3,16 @@
  * nobody there, and nothing else. The cases are Security's (Dec 16).
  */
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { auditEvents } from '@dorkos/db';
 import type { HookInput } from '@anthropic-ai/claude-agent-sdk';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { isSpecificPermissionRule } from '@dorkos/shared/permission-rules';
 import type { PermissionModeId } from '@dorkos/shared/schemas';
+import { setSpaceTurns, spaceTurns } from '@dorkos/shared/space-turn-port';
 import { heldTestTurn } from '../../../../../__tests__/setup/turn-rules-wiring.js';
 import { markAfterDorkosTool } from '../../../../core/capabilities/dorkos-tool-reads.js';
+import { computerSpaceTurns } from '../../../../core/runtime-seam/computer-space-turns.js';
 import { inSessionToolName } from '../../../../core/tool-names/tool-names.js';
 import { setUpScopedAuditTrail } from '../../../../record/audit/__tests__/tool-use-harness.js';
 import { assignTurnBounds } from '../../turn-bounds.js';
@@ -95,6 +97,34 @@ describe('a schedule’s approved connector read at Never ask', () => {
   it('refuses it when the audit database will not take the row', async () => {
     const db = setUpScopedAuditTrail();
     db.$client.exec('DROP TABLE audit_events');
+    expect(await run().call(READ)).toEqual({});
+  });
+
+  it('refuses it when its row was sent home and nobody said it was written', async () => {
+    setUpScopedAuditTrail();
+    const here = spaceTurns();
+    const sent: unknown[] = [];
+    const { recordApprovedRead: _own, ...toolCalls } = here.toolCalls;
+    const send = (event: unknown) => sent.push(event) > 0;
+    onTestFinished(() => setSpaceTurns(here));
+    const answers = { ...here, toolCalls: { ...toolCalls, record: send, recordTurnEvent: send } };
+    setSpaceTurns(computerSpaceTurns(answers, () => undefined));
+    expect(await run().call(READ)).toEqual({});
+    // Asked its own question: "sent" is never taken for "written".
+    expect(sent).toEqual([]);
+  });
+
+  it('refuses it when nothing records it', async () => {
+    setUpScopedAuditTrail();
+    const here = spaceTurns();
+    onTestFinished(() => setSpaceTurns(here));
+    setSpaceTurns(null);
+    const { toolCalls } = spaceTurns();
+    // Everything but the record as this server fills it, so only the record can refuse.
+    setSpaceTurns({
+      ...here,
+      toolCalls: { ...here.toolCalls, ...toolCalls, actorOf: here.toolCalls.actorOf },
+    });
     expect(await run().call(READ)).toEqual({});
   });
 

@@ -34,7 +34,10 @@ import {
   noteRoomTurnWords,
   recordMarkRefused,
 } from '../../services/core/turn-power/outside-words.js';
-import { carryAccountMoveMarks } from '../../services/core/turn-power/seat-marks.js';
+import {
+  carryAccountMoveMarks,
+  movedChatStartsHeld,
+} from '../../services/core/turn-power/seat-marks.js';
 import { meterTeammateTurns } from '../../services/core/turn-power/teammate-turn-cost.js';
 import {
   lastTurnLevelOf,
@@ -42,6 +45,7 @@ import {
   recordTurnLevels,
 } from '../../services/core/turn-power/turn-levels.js';
 import { noteNonBeatMessage } from '../../services/heartbeats/beat-turns.js';
+import { auditToolCalls } from '../../services/record/audit/tool-call-row.js';
 import { SESSION_COMPACT_CAPABILITY_ID } from '../../services/session/agent-compaction/compaction-capabilities.js';
 import { linkSessionId } from '../../services/session/resolution/session-key-registry.js';
 import { onProjectorRekey } from '../../services/session/session-state-projector.js';
@@ -83,12 +87,14 @@ const onThisServer: SpaceTurns = {
   ownersCleanSend: { note: noteOwnersCleanSend, forget: forgetOwnersCleanSend },
   ceilingForCarryOn,
   ceilingForAutomaticMove,
+  movedChatStartsHeld,
   carryAccountMoveMarks,
   compactionBlocked,
   executionDefaults: (agentHome) => readAgentExecutionDefaults(agentHome),
   inheritsLevel: (agentHome) => agentInheritsLevel(agentHome),
   markOutsideText: (sessionId, agentHome, source, options) =>
     markRunningTurnOutsider(sessionId, agentHome, source, options),
+  toolCalls: auditToolCalls,
 };
 
 /**

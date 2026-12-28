@@ -158,7 +158,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // `connectors.get_event_source`, `connectors.remove_event_subscription`, DOR-5520), behind
     // the account-decision bar, which refuse agents; let_agent_back_in, answer_agent_request,
     // start_agent_request_sign_in, allow_agent_writes and reverse_access_change also wait for the
-    // owner to confirm it's them.
+    // owner to confirm it's them. A program's own reads by its API key refuse agents too:
+    // `connectors.list_accessible_connections`, `connectors.list_accessible_operations`,
+    // `connectors.list_accessible_subscriptions`, `connectors.list_agent_usage` and
+    // `connectors.get_program_review`. `connectors.list_catalog` is the app catalog.
     covers: ['connector.', 'connectors.'],
     areas: ['permissions'],
     gate: 'per-app grant',
@@ -220,6 +223,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'relay.list_exchanges',
       'relay.list_mailboxes',
       'relay.add_mailbox',
+      // One mailbox by its address, and testing a chat route (DOR-4978).
+      'relay.read_mailbox',
+      'relay.remove_mailbox',
+      'relay.test_binding',
       'relay.list_dead_letters',
       'relay.group_dead_letters',
       // Clearing a group of dead letters: the owner's, behind the owner bar; an agent is refused.
@@ -350,7 +357,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'git.',
       // Where network access and remote access stand, and the Inbox an agent reads as empty
       // (DOR-4978). Marking it read and the push devices refuse every agent. Closing managed
-      // access and turning off the own tunnel only narrow, so any caller may (DOR-574).
+      // access and turning off the own tunnel follow a key's level; people and agents may (DOR-574).
       'lan-access.',
       'remote-access.',
       'tunnel.',
@@ -414,6 +421,16 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runtimes.key_status',
       'runtimes.opencode_key_setup',
       'runtimes.doe_model_setup',
+      // The setup screens' own work and the page a sign-in ends on (DOR-4978) ride here with no
+      // words of their own: a person's, or only a browser at this computer's.
+      'runtimes.list_doe_credits_models',
+      'runtimes.find_ollama',
+      'runtimes.list_ollama_models',
+      'runtimes.start_login',
+      'runtimes.set_doe_inference',
+      'runtimes.check_account_usage',
+      'runtimes.dismiss_found_folder',
+      'sign-in-landings.',
       // The person's Claude sign-in list (DOR-4978) rides here too: the account owner only.
       'runtimes.claude_signins',
       'runtimes.add_never_use_organization',

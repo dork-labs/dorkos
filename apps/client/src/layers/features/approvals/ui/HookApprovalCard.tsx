@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ApprovalStepUpNote } from './ApprovalStepUpNote';
 import { Button } from '@/layers/shared/ui';
@@ -29,6 +29,9 @@ export function HookApprovalCard({
   focusOnOpen = true,
 }: ApprovalCardProps & SettledCard) {
   const title = useRef<HTMLHeadingElement>(null);
+  const titleId = useId();
+  // Only as it opens: becoming the first card later must not take focus from the person.
+  const [focusTitle] = useState(focusOnOpen);
   const grant = useGrantApproval();
   const deny = useDenyApproval();
   const reducedMotion = useReducedMotion();
@@ -39,10 +42,10 @@ export function HookApprovalCard({
   const label = approval.packageLabel ?? 'This package';
   const deciding = grant.isPending || deny.isPending;
   useEffect(() => {
-    if (!focusOnOpen) return;
+    if (!focusTitle) return;
     const frame = requestAnimationFrame(() => title.current?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(frame);
-  }, [focusOnOpen]);
+  }, [focusTitle]);
   function answer(kind: ApprovalDecision) {
     const deferred = kind !== 'denied' && approval.answerNeedsStepUp !== false;
     const openedFrom =
@@ -81,11 +84,15 @@ export function HookApprovalCard({
     >
       <div
         data-slot="approval-card"
-        className="border-border bg-background @container/hook-card flex max-h-[var(--hook-card-max-height,min(42rem,80dvh))] min-w-0 flex-col overflow-hidden rounded-xl border"
+        role="group"
+        tabIndex={-1}
+        aria-labelledby={titleId}
+        className="focus-ring-inset border-border bg-background @container/hook-card flex max-h-[var(--hook-card-max-height,min(42rem,80dvh))] min-w-0 flex-col overflow-hidden rounded-xl border"
       >
         <header className="shrink-0 space-y-1.5 p-4 pb-3">
           <h3
             ref={title}
+            id={titleId}
             tabIndex={-1}
             className="focus-ring text-foreground text-sm leading-snug font-medium [overflow-wrap:anywhere]"
           >

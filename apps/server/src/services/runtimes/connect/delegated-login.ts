@@ -47,15 +47,6 @@ import {
 /** Injectable spawn seam (defaults to `node:child_process` spawn); tests pass a fake. */
 export type SpawnFn = typeof nodeSpawn;
 
-/**
- * Runtime types that support a delegated CLI login.
- *
- * Re-exported from `@dorkos/shared` rather than declared here: the client gates
- * its inline sign-in button on the same list (DOR-1651), and two copies would
- * drift into a surface that offers a sign-in this route then refuses.
- */
-export { LOGIN_RUNTIME_TYPES } from '@dorkos/shared/agent-runtime';
-
 /** Upper bound on an interactive login — long enough for a browser sign-in, short enough to never hang. */
 export const LOGIN_TIMEOUT_MS = 180_000;
 

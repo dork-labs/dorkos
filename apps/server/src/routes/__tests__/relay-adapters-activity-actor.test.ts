@@ -54,7 +54,6 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createAdapterRoutes } from '../relay-adapters.js';
 import { relayConnectionWritesGroup } from './relay-connection-writes-group.js';
 import {
   chatRouteChangedRecorder,
@@ -199,7 +198,6 @@ describe('who the Activity feed says changed a connection or a chat route', () =
         }),
         // Adding a connection is on the mount too, with its Activity row (DOR-4978).
         relayConnectionWritesGroup(adapterManager, activity),
-        { path: '/api/relay', routes: createAdapterRoutes({ adapterManager }) },
       ])
     );
   });

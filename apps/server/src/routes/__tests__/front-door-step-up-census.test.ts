@@ -22,8 +22,6 @@ const M3_GROUPS = [
   'marketplace/package-actions',
   'marketplace/updates',
   'marketplace/dev-links',
-  'marketplace/held-back',
-  'marketplace/sources',
   'shapes',
   'workspaces',
   'task-file-approve',
@@ -37,7 +35,6 @@ const M3_GROUPS = [
   'canvas-doc-route-controls',
   'extensions',
   'permissions',
-  'relay-adapters',
   'relay-binding-step-up',
   'relay-adapter-setting-routes',
   'unclaimed-chats',
@@ -83,8 +80,6 @@ const EXCEPTIONS: Record<string, string> = {
   'marketplace/package-actions POST /packages/:name/previews':
     'Shows what an install would do; installs nothing.',
   'marketplace/package-actions POST /packages/:name/uninstall': 'Removes a package.',
-  'marketplace/dev-links DELETE /dev-links/:name': 'Removes a linked folder.',
-  'marketplace/sources DELETE /sources': 'Removes a package source.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
   'runtimes POST /codex/provision':
@@ -94,11 +89,7 @@ const EXCEPTIONS: Record<string, string> = {
   'runtimes POST /opencode/ollama/pull': 'Downloads a local model at this computer only.',
   'runtimes POST /opencode/ollama/provision': 'Points OpenCode at a local model on this computer.',
   'runtimes POST /opencode/provider/credential/checks': 'Tries a key; saves nothing.',
-  'runtimes POST /claude-code/accounts/:id/usage-checks': 'Reads usage; saves nothing.',
-  'runtimes POST /claude-code/accounts/found/dismiss': 'Hides a found account from the list.',
   'runtimes POST /:type/credential/checks': 'Tries a key; saves nothing.',
-  'runtimes POST /:type/login':
-    'Starts a runtime’s own sign-in, which the person finishes in its window.',
   'community-connections POST /navigation/move': 'Moves a space in the sidebar.',
   'community-connections PUT /navigation/installation': 'Chooses where a space shows.',
   'community-connections PUT /navigation/destination': 'Chooses where a space opens.',
@@ -113,7 +104,6 @@ const EXCEPTIONS: Record<string, string> = {
   'extensions PUT /:id/settings/:key':
     'An extension’s own non-secret settings; its secrets are held separately.',
   'extensions DELETE /:id/settings/:key': 'Removes an extension’s setting.',
-  'relay-adapters POST /bindings/:id/tests': 'Sends a test message on a saved chat route.',
 };
 const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'admin.ts': 'Reset prepare creates only a one-use reset token; no lasting credential (N).',
@@ -190,12 +180,11 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // Held in DOR-3648 (remote approval step-up), which merges first or in the same release.
   'approvals.ts': 'Card answers are held in DOR-3648.',
   'session-answers.ts': 'Always allow on a chat’s tool request is held in DOR-3648.',
-  'extensions-approval.ts': 'Approving an extension to run is held in DOR-3648.',
-  'extensions-approval-set.ts': 'Approving several extensions to run is held in DOR-3648.',
   'extension-decisions.ts': 'An extension’s standing offer accept is held in DOR-3648.',
   'extensions-forward.ts': 'Widening who an extension forwards to is held in DOR-3648.',
   'extensions-rooms.ts': 'Widening an extension’s rooms is held in DOR-3648.',
-  'extensions-inbox.ts': 'Project settings writes from another device are held in DOR-3648.',
+  'extensions-inbox.ts':
+    'Answers a decision from the extension’s page, held in DOR-3648; the project settings write is a capability, held in extension-power-hold.ts.',
   // DOR-4355 M3's route files are in M3_GROUPS, judged per route. These are their helpers.
   'connector-step-up.ts': 'Shared connector hold helpers; their routes are in M3_GROUPS.',
   'task-arm-raise.ts': 'The task raise rules and holds (HOLD_HELPERS); their routes are checked.',
@@ -220,9 +209,6 @@ const HOLD_HELPERS = new Map([
   ['holdTaskArm', 'task-arm-raise'],
   ['holdTaskRaise', 'task-arm-raise'],
 ]);
-
-/** Writes that grant lasting access without calling any person bar, so named here. */
-const ALWAYS_DECIDED = new Set(['relay-adapters.ts']);
 
 function parse(name: string) {
   const text = fs.readFileSync(path.join(ROUTES, `${name}.ts`), 'utf8');
@@ -524,15 +510,12 @@ describe('front-door write census', () => {
       'marketplace/package-actions': '/api/marketplace',
       'marketplace/updates': '/api/marketplace',
       'marketplace/dev-links': '/api/marketplace',
-      'marketplace/held-back': '/api/marketplace',
-      'marketplace/sources': '/api/marketplace',
       'runtimes-account-eligibility': '/api/runtimes',
       'community-connections': '/api/community-connections',
       'community-answer-in': '/api/community-connections',
       'community-teammate-spend': '/api/community-connections',
       'canvas-doc-route-controls': '/api/canvas/docs',
       permissions: '/api',
-      'relay-adapters': '/api/relay',
       'relay-binding-step-up': '/api/relay',
       'relay-adapter-setting-routes': '/api/relay',
       'unclaimed-chats': '/api/relay/unclaimed-chats',
@@ -612,10 +595,7 @@ describe('front-door write census', () => {
           ts.ScriptTarget.Latest,
           true
         );
-        return (
-          ALWAYS_DECIDED.has(file) ||
-          [...callsFrom(source, new Map())].some((name) => bars.has(name))
-        );
+        return [...callsFrom(source, new Map())].some((name) => bars.has(name));
       });
     const undecided = callers.filter(
       (file) => !GROUPS.includes(file.replace(/\.ts$/, '')) && !(file in OTHER_FRONT_DOOR_CALLERS)

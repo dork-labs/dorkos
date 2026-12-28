@@ -140,11 +140,9 @@ function repeatOf(
   if (first.requestHash !== requestHash) throw sendRefusal('SEND_KEY_REUSED');
   const port = deps.port();
   const run = port?.get(first.runId);
-  const waiting = port?.list(first.sessionId).filter((r) => r.status === 'queued') ?? [];
-  const place = waiting.findIndex((r) => r.id === first.runId);
   return answerOf(
     first,
-    { status: run?.status ?? 'queued', queuePosition: place >= 0 ? place + 1 : 1 },
+    { status: run?.status ?? 'queued', queuePosition: run ? (port?.queuePositionOf(run) ?? 1) : 1 },
     caller,
     true
   );
@@ -309,7 +307,7 @@ export async function sendToAgent(
   const caller = sendCallerOf(
     identity,
     {
-      networkTurnHeld: context.request?.networkTurnHeld ?? false,
+      networkTurnHeld: context.request?.networkTurnHeld || context.callerNetworkHeld === true,
       ...(agentHold ? { agentHold } : {}),
     },
     send
@@ -330,6 +328,9 @@ export async function sendToAgent(
         );
   return withReply(send, answer, (input.waitSeconds ?? 0) * 1000, context);
 }
+
+/** What a send that waited says when its run had not ended in time (§9.4). */
+const STILL_RUNNING = 'Still running. Read it later with runs_get.';
 
 /** The run, once it ended inside `ms`, or `undefined` when it did not. */
 function endedWithin(
@@ -368,7 +369,7 @@ async function withReply(
 ): Promise<AgentSendAnswer> {
   if (waitMs <= 0) return answer;
   const run = await endedWithin(deps, answer.runId, waitMs);
-  if (!run) return answer;
+  if (!run) return { ...answer, note: STILL_RUNNING };
   // A run cancelled before its turn has a status to give and no reply.
   if ((run.status !== 'ended' && run.status !== 'settled') || run.endedAt === null) {
     return { ...answer, status: run.status };
@@ -384,8 +385,10 @@ const agentSendCapability = defineCapability({
   description:
     'Send words to an agent, named by its id or `dork:agent:` reference. The server picks the ' +
     'chat: the same `conversationKey` from the same caller keeps one chat going; none starts ' +
-    'a new one. Answers at once with the run; read its reply with `runs.get`. Send an ' +
-    '`idempotencyKey` so a retry starts nothing new.',
+    'a new one. Answers at once with the run; read its reply with `runs.get` (`runs_get`). ' +
+    'Always send an `idempotencyKey` you make, so a retry starts nothing new. Set ' +
+    '`waitSeconds` (30 is a good wait) to get the reply in the answer when the run ends ' +
+    'in time; the work itself has no time limit.',
   tier: 'act',
   area: 'messages',
   approvalBindsCaller: true,
@@ -401,6 +404,9 @@ const agentSendCapability = defineCapability({
       location: '/api/runs/{runId}',
       stability: 'preview',
     },
+    cli: { verb: 'ask' },
+    // The outside server only: an agent in a chat keeps `chat_send` (§4.7).
+    mcp: { toolName: 'agent_send', servers: ['external'] },
   },
   invoke: async (deps, input, context) => sendToAgent(deps, input, context),
 });

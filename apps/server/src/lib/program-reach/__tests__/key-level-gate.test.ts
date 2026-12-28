@@ -1,7 +1,7 @@
 /**
  * The gate for a program's key on a hand-written route (spec `send-to-an-agent`
- * §7.3, DOR-5325): who it judges, and that its two lists stay true. The routes
- * themselves are driven in `routes/__tests__/program-reach-*.test.ts`.
+ * §7.3, DOR-5325): who it judges, and that its two lists stay true. Where
+ * it sits is proved on the real app in `http/__tests__/key-level-gate-order.test.ts`.
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -9,9 +9,9 @@ import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import type { ApiEnv } from '../../../http/api-chain.js';
-import { composeCapabilityRegistryForDocs } from '../../../services/core/self-description/dorkos-registry.js';
+import { mountedCapabilities } from '../../../routes/capability-http.js';
 import { doorMatches } from '../chat-doors.js';
-import { HELD_ROUTES, keyLevelGate, OPEN_WRITES } from '../key-level-gate.js';
+import { HELD_READS, keyLevelGate, OPEN_WRITES } from '../key-level-gate.js';
 import { installProgramReach } from '../program-reach.js';
 import { installPrograms, keyUser } from './program-fixture.js';
 
@@ -58,7 +58,7 @@ const install = (savedKeyId?: string) =>
 beforeEach(() => void install());
 afterEach(() => installProgramReach(null));
 
-describe('a write on a held route', () => {
+describe('a change on a hand-written route', () => {
   it.each([
     ['a key with no level', { user: keyUser('none') }, 403],
     ['a key at Read only', { user: keyUser('read') }, 403],
@@ -78,7 +78,9 @@ describe('a write on a held route', () => {
 
   it('covers opening a terminal, for a key alone and not beside a live agent', async () => {
     const at = '/api/terminal';
-    expect(await call({ user: keyUser('act') }, { at })).toBe(403);
+    for (const low of ['none', 'read', 'ask', 'act']) {
+      expect(await call({ user: keyUser(low) }, { at }), low).toBe(403);
+    }
     expect(await call({ user: keyUser('full') }, { at })).toBe(200);
     expect(await call({ user: keyUser('none'), agentIdentity: LIVE }, { at })).toBe(200);
   });
@@ -97,38 +99,26 @@ describe('a write on a held route', () => {
   });
 });
 
-it('leaves reads, and every other route, alone', async () => {
+it('lets a key at any level read, but for a read that saves something', async () => {
   const low = { user: keyUser('none') };
-  for (const method of ['GET', 'HEAD']) expect(await call(low, { method })).toBe(200);
-  expect(await call(low, { at: '/api/made-up' })).toBe(200);
+  for (const method of ['GET', 'HEAD']) {
+    expect(await call(low, { method })).toBe(200);
+    expect(await call(low, { method, at: '/api/projects/lookup' })).toBe(403);
+    expect(await call({ user: keyUser('full') }, { method, at: '/api/projects/lookup' })).toBe(200);
+  }
 });
 
-describe('what the gate covers', () => {
+it('lists no route that is gone, and none the capability mount serves', () => {
   const baseline = path.resolve(__dirname, '../../../http/__tests__/route-census.baseline.json');
   const { routes } = JSON.parse(readFileSync(baseline, 'utf8')) as { routes: string[] };
-  const under = (door: string, route: string) => {
-    const [method, at] = route.split(' ') as [string, string];
-    // A route that takes any method is served whichever one the door names.
-    return doorMatches({ door: method === 'ALL' ? `ALL ${door.split(' ')[1]}` : door }, method, at);
-  };
-  const writes = routes.filter((route) => !/^(GET|HEAD) /.test(route));
-
-  it('names no route that is gone, and no open write outside a held route', () => {
-    const unserved = (door: string) => !writes.some((route) => under(door, route));
-    expect(HELD_ROUTES.filter(unserved)).toEqual([]);
-    expect(Object.keys(OPEN_WRITES).filter(unserved)).toEqual([]);
-    const held = writes.filter((route) => HELD_ROUTES.some((door) => under(door, route)));
-    expect(
-      Object.keys(OPEN_WRITES).filter((open) => !held.some((route) => under(open, route)))
-    ).toEqual([]);
-  });
-
-  it('holds no write the capability mount serves, so no route has two answers', () => {
-    const mounted = composeCapabilityRegistryForDocs()
-      .capabilities.flatMap(({ surfaces: { http } }) => (http ? [http] : []))
-      .filter((http) => http.method.toUpperCase() !== 'GET')
-      .map((http) => `${http.method.toUpperCase()} ${http.path.replace(/\{([^}]+)\}/g, ':$1')}`);
-    expect(mounted.length).toBeGreaterThan(50);
-    expect(mounted.filter((route) => HELD_ROUTES.some((door) => under(door, route)))).toEqual([]);
-  });
+  const mounted = mountedCapabilities().flatMap(({ surfaces: { http } }) =>
+    http ? [`${http.method.toUpperCase()} ${http.path.replace(/\{([^}]+)\}/g, ':$1')}`] : []
+  );
+  expect(mounted.length).toBeGreaterThan(300);
+  const matching = (door: string, list: readonly string[]) =>
+    list.filter((route) => doorMatches({ door }, ...(route.split(' ') as [string, string])));
+  for (const door of [...Object.keys(OPEN_WRITES), ...Object.keys(HELD_READS)]) {
+    expect(matching(door, routes), door).not.toEqual([]);
+    expect(matching(door, mounted), door).toEqual([]);
+  }
 });

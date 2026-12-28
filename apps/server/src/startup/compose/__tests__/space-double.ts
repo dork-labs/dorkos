@@ -97,12 +97,6 @@ export function createSpaceDouble(agent: DoubleAgent): SpaceDouble {
       describeAgent: async (agentPath) =>
         agentPath === agent.home ? ({ id: agent.id, name: agent.name } as never) : undefined,
     },
-    homes: {
-      isRegisteredHome: (dir) => dir === agent.home,
-      listRegisteredHomes: () => [agent.home],
-      managedWorkspaceOwner: () => null,
-      roomsDir: null,
-    },
     facts: {
       report: (fact) => {
         facts.push(fact);
@@ -156,11 +150,18 @@ export function createSpaceDouble(agent: DoubleAgent): SpaceDouble {
       ownersCleanSend: { note: nothing, forget: nothing },
       ceilingForCarryOn: () => ({ permissionCeiling: 'runtime-default' }),
       ceilingForAutomaticMove: (_chat, asked) => asked ?? 'runtime-default',
+      movedChatStartsHeld: () => true,
       carryAccountMoveMarks: () => nothing,
       compactionBlocked: async () => true,
       executionDefaults: async () => ({}),
       inheritsLevel: async () => false,
       markOutsideText: nothing,
+      toolCalls: {
+        actorOf: () => undefined,
+        targetOf: () => undefined,
+        record: () => true,
+        recordTurnEvent: () => true,
+      },
     },
     // No room, no saved draft, one agent: what a chat's birth and a rekey read.
     turnStartHooks: {

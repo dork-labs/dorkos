@@ -4,7 +4,9 @@
  * BEFORE the new one runs a turn. Marks are keyed by session id, so a fresh id
  * would otherwise start unmarked.
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { sessionMetadata } from '@dorkos/db';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
@@ -15,7 +17,8 @@ import {
   postLevelFor,
   recordTurnLevels,
 } from '../turn-levels.js';
-import { carrySessionMarks } from '../seat-marks.js';
+import { noteBridgedSender, setContinuationHoldDb } from '../continuation-hold.js';
+import { carrySessionMarks, movedChatStartsHeld } from '../seat-marks.js';
 
 const DEFAULT = { asks: 'always', reach: 'edit' } as const;
 const TEAMMATE = [{ roomId: 'space-room', authorId: 'priya' }] as const;
@@ -83,5 +86,29 @@ describe('carrySessionMarks', () => {
     carrySessionMarks('old-e', 'new-e');
 
     expect(marksOf('old-e', undefined).outsider).toBe(true);
+  });
+});
+
+describe('movedChatStartsHeld', () => {
+  afterEach(() => setContinuationHoldDb(undefined));
+
+  it('holds a linked chat a stranger spoke in, and no other chat its latest turn left free', () => {
+    // Purpose: a stranger's words on a bridge move with the chat; a free chat stays free.
+    const db = createTestDb();
+    setContinuationHoldDb(db);
+    const createdAt = '2026-12-27T12:00:00.000Z';
+    for (const [sessionId, launchOrigin] of [
+      ['linked', 'relay-binding'],
+      ['clean-linked', 'relay-binding'],
+      ['app', 'interactive'],
+    ] as const) {
+      db.insert(sessionMetadata).values({ sessionId, createdAt, launchOrigin }).run();
+    }
+    noteBridgedSender('linked', { marked: true, bridged: true });
+    expect(['linked', 'clean-linked', 'app'].map(movedChatStartsHeld)).toEqual([
+      true,
+      false,
+      false,
+    ]);
   });
 });

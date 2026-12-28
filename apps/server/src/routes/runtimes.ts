@@ -2,9 +2,9 @@
  * Runtime connect + provisioning routes, mounted at `/api/runtimes`.
  *
  * The forward-looking home for per-runtime connect actions (ADR-0318): opt-in
- * OpenCode provisioning (ADR-0317), the native paste-key + delegated-login
- * endpoints (T1 task 2.3), the OpenRouter Gateway paste-key/OAuth-PKCE/catalog
- * endpoints (task 2.6), and zero-auth Ollama detection (task 2.7). Every action
+ * OpenCode provisioning (ADR-0317), the native paste-key endpoints (T1 task 2.3),
+ * the OpenRouter Gateway paste-key/OAuth-PKCE/catalog endpoints (task 2.6), and
+ * the Ollama pull and install (task 2.7). Every action
  * here is host-mutating or secret-bearing, so all endpoints are loopback-only and
  * no endpoint ever echoes or logs a secret.
  *
@@ -23,7 +23,6 @@ import {
   checkRuntimeCredential,
 } from '../services/runtimes/connect/credentials.js';
 import { ConnectError } from '../services/runtimes/connect/connect-error.js';
-import { runtimeLogin } from './runtime-login.js';
 import {
   buildAuthorizeUrl,
   handleOpenRouterCallback,
@@ -32,28 +31,10 @@ import {
   OpenRouterError,
 } from '../services/runtimes/opencode/providers/openrouter.js';
 import { OllamaPullRequestSchema } from '../services/core/openapi/served-streams-openapi.js';
-import { detectOllama, pullOllamaModel } from '../services/runtimes/opencode/providers/ollama.js';
-import {
-  provisionOllama,
-  detectOllamaInstallMethod,
-} from '../services/runtimes/opencode/providers/ollama-provision.js';
-import {
-  assessInstalledModels,
-  assessOllamaModels,
-  DEFAULT_OLLAMA_MODEL_ID,
-} from '../services/runtimes/opencode/providers/ollama-catalog.js';
-import { DismissFoundFolderRequestSchema } from '@dorkos/shared/account-usage';
-import {
-  AccountUsageUnavailableError,
-  probeAccount,
-  UnknownAccountError,
-} from '../services/runtimes/claude-code/accounts/account-probe.js';
-import { planDismissFoundFolder } from '../services/runtimes/claude-code/accounts/found-claude-folders.js';
-import { configManager } from '../services/core/config-manager.js';
-import { logConfigWrite } from '../services/core/operator/config-write.js';
+import { pullOllamaModel } from '../services/runtimes/opencode/providers/ollama.js';
+import { provisionOllama } from '../services/runtimes/opencode/providers/ollama-provision.js';
+import { DEFAULT_OLLAMA_MODEL_ID } from '../services/runtimes/opencode/providers/ollama-catalog.js';
 import { logger } from '../lib/logger.js';
-import { readCallerAuthority, requireOperatorCookieUnderLogin } from '../lib/caller-authority.js';
-import { trustedCaller } from '../services/core/capabilities/index.js';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
@@ -286,33 +267,8 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
 
   // --- Ollama (OpenCode Local) -----------------------------------------------
 
-  /**
-   * GET /api/runtimes/opencode/ollama — zero-auth local Ollama detection: running
-   * state + pulled models, bounded so an absent/hung Ollama degrades fast. Also
-   * returns the installed models with an honest fit verdict per model (spec §3).
-   */
-  router.get('/opencode/ollama', async (c) => {
-    const refused = refuseNonLoopback(c);
-    if (refused) return refused;
-    const status = await detectOllama();
-    const [installed, installMethod] = await Promise.all([
-      assessInstalledModels(status.models),
-      detectOllamaInstallMethod(),
-    ]);
-    return c.json({ ...status, installed, installMethod });
-  });
-
-  /**
-   * GET /api/runtimes/opencode/ollama/models — the curated coding-model catalog for
-   * the guided pull, each entry assessed against this machine's hardware with an
-   * honest `runs-well | may-be-slow | too-large` verdict. Static heuristic, not a
-   * benchmark; never claims certainty.
-   */
-  router.get('/opencode/ollama/models', async (c) => {
-    const refused = refuseNonLoopback(c);
-    if (refused) return refused;
-    return c.json(await assessOllamaModels());
-  });
+  // Finding Ollama and the suggested model list are capabilities the mount serves
+  // (`services/core/runtime-doors/runtime-setup/runtime-setup-reads.ts`, DOR-4978).
 
   /**
    * POST /api/runtimes/opencode/ollama/pull — trigger a single Ollama pull and
@@ -442,99 +398,9 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
   router.route('/doe', createDoeSetupRoutes());
 
   // --- Generic per-runtime connect (Claude, Codex) ---------------------------
-  // The reads (account usage, found folders, a key's status) are capabilities the
-  // mount serves (`services/core/runtime-doors`, DOR-4978).
-
-  /**
-   * POST /api/runtimes/claude-code/accounts/:id/usage-checks — read an idle Claude
-   * account's usage without running a turn (spec `claude-account-fleet` D3). The
-   * id is a registry id or `default`. Always 200 once the account is known: a
-   * probe that could not read anything says so in `probe` and records nothing.
-   *
-   * It starts the Claude binary in that account's folder, so it holds a person's
-   * bar: with login on, a signed-in person; and never a caller that names itself
-   * an agent. Agents check an account through the `accounts_probe` MCP tool,
-   * which runs through the tool gate like every other `act` tool.
-   */
-  router.post('/claude-code/accounts/:id/usage-checks', async (c) => {
-    const caller = honoRequestFacts(c);
-    const cookieRefusal = requireOperatorCookieUnderLogin(caller, "an account's usage check");
-    if (cookieRefusal) return problem(c, 'person_only', { detail: cookieRefusal.error });
-    if (!trustedCaller(readCallerAuthority(caller))) {
-      return problem(c, 'person_only', {
-        detail:
-          'Only a person can start an account check here. Agents use the accounts_probe tool.',
-      });
-    }
-    try {
-      return c.json(await probeAccount(c.req.param('id')));
-    } catch (err) {
-      if (err instanceof UnknownAccountError) {
-        return problem(c, 'not_found', { detail: err.message });
-      }
-      if (err instanceof AccountUsageUnavailableError) {
-        return problem(c, 'temporarily_unavailable', { detail: err.message });
-      }
-      throw err;
-    }
-  });
-
-  /**
-   * POST /api/runtimes/claude-code/accounts/found/dismiss — stop offering one
-   * found folder, across restarts (spec `claude-account-ui` §7.4). Appends the
-   * folder, in comparable form, to `runtimes.claudeCode.dismissedFolders` in one
-   * synchronous read-modify-write, so two dismissals in a row both stick. A
-   * folder that is already registered or dismissed answers 204 too (another tab
-   * got there first); any other folder the list does not offer is a 400.
-   *
-   * `dismissedFolders` is operator-only, and this route is its only writer, so
-   * it holds the same two bars `PATCH /api/config` holds for such a leaf: with
-   * login on, a signed-in person; and never a caller that names itself an agent.
-   *
-   * The write is `configManager.setDot` on purpose, not `applyConfigPatch`: this
-   * is a purpose-built writer in `config-write.ts`'s sense, moving one fixed leaf
-   * as part of its own job, so it keeps its own gate (the two bars above) and
-   * leaves a `logConfigWrite` line instead of re-running the path policy.
-   */
-  router.post('/claude-code/accounts/found/dismiss', (c) => {
-    const caller = honoRequestFacts(c);
-    const cookieRefusal = requireOperatorCookieUnderLogin(
-      caller,
-      'which account folders are hidden'
-    );
-    if (cookieRefusal) return problem(c, 'person_only', { detail: cookieRefusal.error });
-    if (!trustedCaller(readCallerAuthority(caller))) {
-      return problem(c, 'person_only', { detail: 'Only a person can hide an account folder.' });
-    }
-    const parsed = DismissFoundFolderRequestSchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error, { detail: 'Send the folder to hide as `path`.' });
-    }
-    try {
-      const plan = planDismissFoundFolder(parsed.data.path, {
-        runtimes: configManager.get('runtimes'),
-      });
-      if (plan.outcome === 'not-a-candidate') {
-        return problem(c, 'invalid_request', {
-          detail: 'That folder is not one of the account folders found on this computer.',
-        });
-      }
-      if (plan.outcome === 'save') {
-        const before = configManager.get('runtimes');
-        configManager.setDot('runtimes.claudeCode.dismissedFolders', plan.dismissed);
-        logConfigWrite(
-          'the found-folders route',
-          'runtimes',
-          before,
-          configManager.get('runtimes')
-        );
-      }
-      return c.body(null, 204);
-    } catch (err) {
-      logger.error('[Runtimes] Could not hide a Claude account folder', { err: String(err) });
-      return problem(c, 'internal_error', { detail: 'Could not hide that folder. Try again.' });
-    }
-  });
+  // The reads (account usage, found folders, a key's status), an account's usage check, hiding a
+  // found folder and a vendor's own sign-in are capabilities the mount serves
+  // (`services/core/runtime-doors`, DOR-4978).
 
   /**
    * POST /api/runtimes/:type/credential/checks — try this runtime's key against the
@@ -591,9 +457,6 @@ export function createRuntimesRoutes(deps: RuntimesRouterDeps = {}): Hono<ApiEnv
       },
     });
   });
-
-  // Claude sign-ins require an owner and a server-resolved registry target.
-  router.post('/:type/login', runtimeLogin);
 
   return router;
 }

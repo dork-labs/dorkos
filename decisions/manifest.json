@@ -8467,6 +8467,23 @@
         "packages/shared/src/running-chats.ts",
         "apps/client/src/layers/widgets/control-center/model/team-board.ts"
       ]
+    },
+    {
+      "id": "261227-104611",
+      "slug": "agents-are-drawn-from-a-stored-nickname-by-one-avatar-package",
+      "title": "Agents are drawn from a stored nickname, by one avatar package",
+      "status": "accepted",
+      "created": "2026-12-27",
+      "extractedFrom": null,
+      "specSlug": null,
+      "supersedes": null,
+      "amends": [],
+      "affects": [
+        "apps/client/src/layers/shared/lib/avatar-package/**",
+        "apps/client/src/layers/shared/lib/avatar-motion/**",
+        "apps/client/src/layers/shared/ui/avatar-view.tsx",
+        "packages/mesh/src/agent-nicknames.ts"
+      ]
     }
   ]
 }

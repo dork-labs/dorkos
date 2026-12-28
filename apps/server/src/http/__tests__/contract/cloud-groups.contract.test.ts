@@ -1064,10 +1064,9 @@ describe('contract: the same groups with login on', () => {
     );
     raiseEveryKeyToFull(server.dorkHome);
     apiKey = { authorization: `Bearer ${created.json.key as string}` };
+    raiseEveryKeyToFull(server.dorkHome);
   }, BOOT_HOOK_TIMEOUT_MS);
-  afterAll(async () => {
-    await server?.close();
-  }, 30_000);
+  afterAll(() => server?.close(), 30_000);
 
   const AUTH_REQUIRED = z.object({ code: z.literal('AUTH_REQUIRED') }).loose();
   const COOKIE_REQUIRED = (subject: string) => ({

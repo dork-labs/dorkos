@@ -158,6 +158,8 @@ External agents (Claude Code, Cursor, Windsurf), scripts, and the MCP endpoint a
 
 **Settings → Login & security → Programs → Make program.** Give it a name, then confirm it's you with your password. A new program starts at **Read only** and reads only its own chats; open it to raise it. There's no expiry choice when you make a program; revoke one when you no longer need it.
 
+At any level, a program can claim a ticket or pull request for itself and release it again, so your other programs see it's taken. It does this with [`POST /api/program-claims`](/docs/api/api/program-claims/post) and [`DELETE /api/program-claims`](/docs/api/api/program-claims/delete). It can't release a claim another program or a chat holds.
+
 </Step>
 
 <Step>
@@ -170,7 +172,9 @@ The key value is shown **exactly once** at creation. Copy it immediately: DorkOS
 <Step>
 ### Use it as a Bearer token
 
-Send the key as a Bearer token (a kind of key you attach to each request) in an `Authorization: Bearer <key>` header, to `/mcp` or any `/api/*` route.
+Send the key as a Bearer token (a kind of key you attach to each request) in an `Authorization: Bearer <key>` header, to `/mcp` or an `/api/*` route.
+
+Most reads work at any level. Many changes on `/api/*` need **Full autonomy**, set in Settings → Login & security → Programs. At **Ask first** or **Act**, use the tools on `/mcp` instead: they ask you first when the key's level says to. A **Read only** key can't make changes there either.
 
 **Reference:** here's what that looks like in practice.
 

@@ -13,9 +13,9 @@ import type { UserConfig } from '@dorkos/shared/config-schema';
 import type { FullAction } from '../../core/turn-power/full-autonomy.js';
 import type { ReadMarkSource } from '../../core/turn-power/live-outsider-turns.js';
 import type { McpAuthEvidencePort } from '@dorkos/shared/mcp-auth-evidence';
+import type { RuntimeToolCall } from '@dorkos/shared/space-turn-port';
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
-import type { RuntimeToolCall } from '../../record/audit/record-tool-use.js';
 import type { FailedSeatRecord } from '@dorkos/shared/turn-start-carries';
 import type { TurnRun } from '../run-types.js';
 
@@ -178,6 +178,8 @@ export interface RecordPorts {
   readEnded?: (chatId: string, callId: string) => void;
   /** Marks a cleared chat's turn with its launcher's sources, from the space's own record. */
   clearedRead?: (chatId: string, agentPath?: string) => void;
+  /** A mark from another computer came after its run was over: one audit row (W17). */
+  lateMark?: (run: TurnRun, hostId: string) => void;
   /** `noteRoomTurnWords(chatId, true)`: a room turn answered words from outside. */
   roomWords?: (chatId: string) => void;
   /**

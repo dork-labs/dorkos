@@ -513,7 +513,7 @@ The rest of the spec's §10.1 lands with its own steps: the ways in, the list, a
 - **Ids and references.** `{pageId}` is the page's id on DorkOS Publish. A body `pageId` that differs from the path's answers `400 invalid_request`. A `dork:page:<id>` reference is accepted only where there is no path id: the command line's `<page>`. `link` in an answer is the page's link; a private page's link opens for nobody but its owner.
 - **Publish and update preview first.** `page.preview` answers the list a copy would hold (`files`, `leftOut` with why, `warnings`, `fileCount`, `totalBytes`) and its `digest`. `page.publish` and `page.update` copy again and send nothing when the copy's digest is not the `expectDigest` they were given (`412 source_changed`, carrying the new list). `page.update` also takes `expect`, the page as `page.get` answered it (the contract's `PublishPageExpectSchema`); a page that moved since answers `412 page_changed` with the page as it is now. `dorkos page publish` and `update` make both calls for you.
 - **A new page is private.** `page.publish` takes no audience field and answers `201` with `Location: /api/pages/{pageId}` and `audience: 'owner'`. Until sharing lands (PS6), `page.update` refuses a page anyone but its owner can open (`422 not_publishable`, reason `page_shared`).
-- **Take down is a true removal.** Afterwards `GET /api/pages/{pageId}` answers `404` for every reader and the page is in no list. It deletes the page's files, so it follows the `pages` area like a publish does: Ask raises a card, and Blocked refuses. Ask never holds a request that proves the owner in person.
+- **Take down is a true removal.** Afterwards `GET /api/pages/{pageId}` answers `404` for every reader and the page is in no list. It deletes the page's files, so it follows the `pages` area like a publish does: Ask raises a card, and Blocked refuses. Ask never holds a request that proves the owner in person, here or on `page.update` and the sharing doors.
 - **Read classes.** `page.get` and `page.list` are `self`: the calling turn is marked as one that read outside words when an answer holds a version a turn that had read outside words saved. `page.preview` is `local`.
 - **No answer is kept by a browser.** Every page door answers with `Cache-Control: no-store`, since answers carry a page's link.
 - **The account key.** `GET`, `PUT` and `DELETE /api/publishing-key` (`publishing.key_status`, `publishing.set_key`, `publishing.clear_key`) are person-only doors behind the person bar, with no CLI verb and no MCP surface: the key is a credential, never in an answer, a log or the audit trail.
@@ -544,8 +544,8 @@ The rest are the existing codes: `400 invalid_request`, `403 forbidden` (the cal
 These lists page (DOR-4982): `cursor` (the last page's `nextCursor`) and `limit` (1–200, default 50) in, `nextCursor` back (`null` on the last page). A cursor this list did not give, or one given under other filters, is refused `400`, never read as page one.
 
 - `GET /api/connectors/access-changes` answers `{ changes, nextCursor }`, newest first on `(createdAt, id)` cut in SQL (`services/connectors/access/access-change-ledger.ts`). Owner only, so the cursor is plain; it is bound to the `connectionId` and `agentId` filters.
-- `GET /api/connectors/accessible` (API key only, `connectors.listAccessible`) answers `{ connections, nextCursor }` in its own order (account label, then id), with a plain cursor bound to `agentId`. An account granted, removed or renamed while paging can repeat or be missed: drop repeats by `connectionId`.
-- `GET /api/connectors/accessible/{connectionId}/operations` (API key only, `connectors.listAccessibleOperations`) answers `{ connectionId, operations, nextCursor }` by operation slug, then revision id, with the cursor bound to the agent and the account. An operation granted or taken back while paging can repeat or be missed: drop repeats by `operationRevisionId`.
+- `GET /api/connectors/accessible` (API key only, `connectors.list_accessible_connections`) answers `{ connections, nextCursor }` in its own order (account label, then id), with a plain cursor bound to `agentId`. An account granted, removed or renamed while paging can repeat or be missed: drop repeats by `connectionId`.
+- `GET /api/connectors/accessible/{connectionId}/operations` (API key only, `connectors.list_accessible_operations`) answers `{ connectionId, operations, nextCursor }` by operation slug, then revision id, with the cursor bound to the agent and the account. An operation granted or taken back while paging can repeat or be missed: drop repeats by `operationRevisionId`.
 
 `GET /api/connectors/apps/{toolkit}/actions` and `GET /api/connectors/mini-app-access` are not paged (`scripts/api-lint/list-paging-exemptions.ts`).
 
@@ -1101,7 +1101,7 @@ Change one agent's own areas, actions, or Files & commands stop.
 
 ## Sending to an agent
 
-One capability sends words to an agent, `agent.send` (spec `send-to-an-agent` §4, §15, DOR-5319). Every door hands it the same input and reads the same answer; no door has its own rule for who is calling, the level, the chat or the mark. Today's doors are `POST /api/messages` and `POST /api/capabilities/agent.send/invoke`; the CLI (`dorkos ask`), the outside MCP tool `agent_send` and A2A come in later steps (D10 to D12). All three operations below are `x-stability: preview`.
+One capability sends words to an agent, `agent.send` (spec `send-to-an-agent` §4, §15, DOR-5319). Every door hands it the same input and reads the same answer; no door has its own rule for who is calling, the level, the chat or the mark. Today's doors are `POST /api/messages`, `POST /api/capabilities/agent.send/invoke`, the CLI (`dorkos ask`) and the outside MCP tool `agent_send`; A2A comes in a later step (D12). Over the CLI, `dorkos run show` and `dorkos run stop` read and stop a run; over MCP, `runs_get` and `runs_halt` do. All three operations below are `x-stability: preview`.
 
 | Operation        | Kind                    | Method and path               | `operationId` |
 | ---------------- | ----------------------- | ----------------------------- | ------------- |
@@ -1109,7 +1109,7 @@ One capability sends words to an agent, `agent.send` (spec `send-to-an-agent` §
 | Read a run       | Capability `runs.get`   | `GET /api/runs/{runId}`       | `runs.get`    |
 | Stop a run       | Capability `runs.halt`  | `POST /api/runs/{runId}/halt` | `runs.halt`   |
 
-The run stream, `GET /api/runs/{runId}/events`, comes with D9; the `202` already names it in `stream`.
+The run stream is `GET /api/runs/{runId}/events`; the `202` names it in `stream`, and `dorkos ask` follows it.
 
 **Who is calling.** `context.caller`, a server-set union (person, program, agent, peer, each with its id), set by the HTTP dispatcher from what the session gate verified, never from a header, an input field or a tool argument. A call with none answers `403 caller_unidentified`. The caller key `<kind>:<id>` (`program:<key id>`, `agent:<agent id>`, `person:<owner id>`, `peer:<credential>`) keeps each caller's conversations, sends and limits apart.
 
@@ -1165,7 +1165,7 @@ Only the caller that started the run, the person, and a program whose key has al
 
 ### POST /api/runs/{runId}/halt
 
-Whoever may read a run may stop it. A run not yet started is cancelled by the space side from the run record: its waiting row leaves the chat's queue, the chat's other waiting rows stay, and its ending detail says `stopped_by_caller` (not yet which caller). Answers `{ run, status, stopped: true }`. A run that has started answers `stopped: false` with the note "This run is running and can't be stopped from here yet. Stop it in the app." and goes on; stopping one run of a busy chat comes with D8. An ended run answers its status and nothing changes.
+Whoever may read a run may stop it. A run not yet started is cancelled by the space side from the run record: its waiting row leaves the chat's queue, the chat's other waiting rows stay, and its ending detail says `stopped_by_caller` (not yet which caller). Answers `{ run, status, stopped: true }`. A run that is running is stopped, and only that run: the chat's other waiting messages stay, in order. A run still starting answers `status: "starting"`, `stopped: false` and a note; its stop is saved and takes effect when it starts. A stop not confirmed in time also answers `stopped: false` with a note. An ended run answers its status and nothing changes.
 
 **When the owner asks to be asked.** With the `messages` area at Ask, `agent.send` and `runs.halt` answer `202 approval_required`; retry the same call with `X-DorkOS-Approval`. Both declare `approvalBindsCaller`: the yes fits only the caller that asked, the retry is named by its own credential, and the level, marks, policy and limits are worked out at the retry. A call with no caller is refused before a card is raised. Declare it only for a handler that acts as whoever is calling, with Security's yes; `caller-in-call.test.ts` pins the list.
 
@@ -1193,7 +1193,7 @@ Send a message to a subject pattern.
 
 The server sets the sender (`routes/relay-message-sender.ts`, DOR-5151). The person's own turn (`sessionLauncherOf`, the chat route's rule) keeps the `from` it names. A verified agent sends from its own registered address, anyone else from `relay.external.http`, and a caller other than the person naming a `relay.human.*` sender is refused, except a verified agent, which is sent from its own address. A message that is not the person's has its turn-shaping payload fields and `responseContext` removed and carries its agent's marks (`launcherTurnCeiling`). A verified agent's message to a chat's own address (`relay.agent.<runtime>.<sessionId>`) meets the chat route's place rule (`routes/relay-chat-place.ts`, `chatPlaceRefusal`, DOR-5200) and gets the same `403 DESK_NOT_OWN` answer.
 
-A program's message to a `relay.agent.*` subject (a caller that is neither the person nor a verified agent) is refused `403 forbidden`, "Send to an agent with POST /api/messages.", before anything is published; send to an agent with `agent.send` (`outsideAgentSendRefusal`, `routes/relay-message-sender.ts`).
+A program's message to a `relay.agent.*` subject (a caller that is neither the person nor a verified agent) is refused `403 forbidden`, "Send to an agent with POST /api/messages.", before anything is published; send to an agent with `agent.send` (`outsideAgentSendRefusal`, `routes/relay-message-sender.ts`). A program's key below Full autonomy is refused `403 forbidden` ahead of the route, whatever the subject (`lib/program-reach/key-level-gate.ts`).
 
 **Responses:**
 

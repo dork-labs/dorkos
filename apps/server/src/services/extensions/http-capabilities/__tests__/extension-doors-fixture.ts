@@ -1,5 +1,5 @@
 /**
- * The person's extension doors and the mini app lists as the capability mount serves them
+ * The person's extension doors, the mini app lists and the open decisions as the capability mount serves them
  * (`routes/capability-http.ts`), for route tests that used to mount the hand
  * routes: the real dispatcher and the real person bar, over a manager the test
  * chooses.
@@ -21,6 +21,9 @@ import {
   type ExtensionPersonDeps,
 } from '../extension-person-capabilities.js';
 import { extensionListDomain } from '../extension-list-capabilities.js';
+import { extensionDecisionListDomain } from '../extension-decision-list-capability.js';
+
+const DOMAINS = [extensionPersonDomain, extensionListDomain, extensionDecisionListDomain];
 
 /**
  * The doors' routes, at `/api/extensions/{id}/…`, and the lists' (DOR-4978), and the same
@@ -36,22 +39,25 @@ export function extensionDoorRoutes(
   extra: Partial<Omit<ExtensionPersonDeps, 'manager'>> = {},
   log: Logger = noopLogger
 ): Hono<ApiEnv> {
-  const registry = composeRegistry([extensionPersonDomain, extensionListDomain], {
+  const registry = composeRegistry(DOMAINS, {
     logger: log,
+    extensionDecisionListDeps: { manager },
     extensionPersonDeps: {
       manager: manager as ExtensionManager,
       broadcastReloaded: extra.broadcastReloaded ?? (() => {}),
-      resolveProject: (dir, id) => projectRegistry.resolveWithin(dir, id),
+      resolveProject: extra.resolveProject ?? ((dir, id) => projectRegistry.resolveWithin(dir, id)),
+      projectsOf: extra.projectsOf ?? ((id) => projectRegistry.listForExtension(id)),
       personActor: personActivityActor,
       ...(extra.activity ? { activity: extra.activity } : {}),
       ...(extra.approvalRequestCode ? { approvalRequestCode: extra.approvalRequestCode } : {}),
       ...(extra.dorkHome ? { dorkHome: extra.dorkHome } : {}),
+      ...(extra.getCwd ? { getCwd: extra.getCwd } : {}),
       ...(extra.trustedSources ? { trustedSources: extra.trustedSources } : {}),
     },
   });
   const rest = createCapabilityHttpRoutes({
     registry: () => registry,
-    capabilities: [...extensionPersonDomain.capabilities, ...extensionListDomain.capabilities],
+    capabilities: DOMAINS.flatMap((domain) => domain.capabilities),
   });
   return new Hono<ApiEnv>()
     .route('/api/capabilities', createCapabilitiesInvokeRoutes(registry))

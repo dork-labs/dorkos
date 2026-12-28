@@ -22,6 +22,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'agentHomeDeps'
   | 'connectionOwnerDeps'
   | 'extensionPersonDeps'
+  | 'extensionDecisionListDeps'
   | 'programDeps'
   | 'notificationReadDeps'
   | 'pushDoorDeps'
@@ -31,6 +32,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'connectionAccessDeps'
   | 'providerKeyDeps'
   | 'terminalCloseDeps'
+  | 'sessionLocationDeps'
   | 'harnessStatusDeps'
   | 'harnessWriteDeps'
   | 'instructionsViewDeps'
@@ -85,10 +87,17 @@ export const conformancePersonDoorDeps: Pick<
     } as unknown as NonNullable<CapabilityDeps['extensionPersonDeps']>['manager'],
     broadcastReloaded: () => undefined,
     personActor: () => ({ actorType: 'user', actorLabel: 'You' }),
+    // Its saved data: no mini app is installed, so each read answers not found.
+    dorkHome: '/made-up/conformance-home',
   },
+  // `/api/extension-decisions`: no extension system runs, so there is nothing to wait for.
+  extensionDecisionListDeps: {},
   // `/api/connectors`: behind the account-decision bar, so a call with no mount proof is
   // refused before any of these run (DOR-4978).
-  connectionOwnerDeps: {} as NonNullable<CapabilityDeps['connectionOwnerDeps']>,
+  // The app catalog has no bar: with no request it refuses itself, once this says no cloud call failed.
+  connectionOwnerDeps: {
+    cloudRefusalCode: () => undefined,
+  } as unknown as NonNullable<CapabilityDeps['connectionOwnerDeps']>,
   // The owner's access doors: behind the same bar, refused before any of these run.
   connectionAccessDeps: {} as NonNullable<CapabilityDeps['connectionAccessDeps']>,
   // `/api/connectors/providers`: nothing set up.
@@ -134,6 +143,10 @@ export const conformancePersonDoorDeps: Pick<
   },
   // `DELETE /api/terminal/{id}`: no terminal is open, so it closes nothing.
   terminalCloseDeps: { destroy: () => undefined },
+  // `POST /api/session-locations`: a call with no request is refused before the store.
+  sessionLocationDeps: {
+    store: { findByCwd: () => undefined, countFor: () => 0, save: () => undefined },
+  },
   // `/api/harness/status`: no project folder is there.
   harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
   // Behind the person bar and the decision-authority bar, so a call with no mount pass is refused

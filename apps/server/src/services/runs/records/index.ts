@@ -11,7 +11,12 @@
  * - it came from a source built here, and it parses;
  * - when it names a run: the run is this computer's, live (or `starting`, for
  *   the one notice a launch raises), and its actor is the run row's agent or
- *   runtime (and the run is the named chat's, if it names one);
+ *   runtime (and the run is the named chat's, if it names one). Another
+ *   computer's outside-words mark is also taken once its run is over, and then
+ *   only raises run marks (W17);
+ * - when it is background work from another computer: the run is live and that
+ *   very boot's, its actor is the run's, and the run has registered fewer items
+ *   than a background copy can name (W17);
  * - when it names a chat and no run: the chat is placed on this computer, and
  *   its actor is that chat's agent, or, for an account notice, its runtime
  *   when the chat's own session record names no agent, or cannot say and the
@@ -39,6 +44,7 @@ import {
   type ComputerRecordKind,
   type ComputerRecordOf,
 } from '@dorkos/shared/computer-records';
+import { RULES_COPY_MAX_BACKGROUND_WORK } from '@dorkos/shared/wire/rules';
 import { logger } from '../../../lib/logger.js';
 import type { RunBackgroundWork } from '../run-background-work.js';
 import type { RunStore } from '../run-store.js';
@@ -66,6 +72,7 @@ import { renameRefusal } from './renamed.js';
 import { writeChatCarriedOver } from './carry-over.js';
 import { writeLaunchChange } from './launch.js';
 import { runlessToolUse } from './runless.js';
+import { addOutsiderMark, MarkNotKeptError } from '../turn-levels/run-marks.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
   portOf,
@@ -167,8 +174,8 @@ const LOCAL_ONLY: ReadonlySet<CheckedKind> = new Set(['seat_failed', 'config_wri
  * call: an audit row takes its actor from the ambient audit scope, which for
  * another computer's would be whoever's request is open here (M2), so it
  * stays this Mac's own. One with no run is kept, its actor the space's answer
- * (R1, `runless.ts`). Background work waits for the step that keeps another
- * computer's (W16).
+ * (R1, `runless.ts`). Background work never comes here: it registers through
+ * its own checks (`registerRemote`).
  */
 function remoteRefusal(record: ComputerRecordOf<CheckedKind>): string | undefined {
   if (LOCAL_ONLY.has(record.kind)) return 'a record only this Mac may report';
@@ -218,6 +225,21 @@ function reportsAtLaunch(record: ComputerRecordOf<CheckedKind>): boolean {
     record.kind === 'notice' && record.notice.notificationKind === 'agent.folder_rules_too_long'
   );
 }
+
+/** Whether the record says a turn read words from outside, whichever way it read them. */
+function raisesOutside(record: ComputerRecordOf<CheckedKind>): boolean {
+  if (record.kind !== 'mark_raised') return false;
+  const { mark } = record.raised;
+  return (
+    mark === 'outsider' ||
+    mark === 'outside_text' ||
+    mark === 'room_words' ||
+    mark === 'cleared_read'
+  );
+}
+
+/** Whether a run is over, its turn having begun. */
+const isOver = (run: TurnRun): boolean => run.status === 'ended' || run.status === 'settled';
 
 /**
  * Whether a run takes a record in any state, since work a turn left running calls tools after its
@@ -291,8 +313,7 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
 
   /** Whether a run of this Mac's, whichever boot's, is over. */
   function endedHere(run: TurnRun): boolean {
-    const over = run.status === 'ended' || run.status === 'settled';
-    return over && !isRemoteRunOwner(run.ownerEpoch);
+    return isOver(run) && !isRemoteRunOwner(run.ownerEpoch);
   }
 
   /** Why a chat may not take this record's actor, or `undefined` when it may. */
@@ -351,8 +372,10 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       const mine = run && (ownsRun(run, from) || (onlySaysSo(record, from) && endedHere(run)));
       if (!run || !mine) return 'no such run on this computer';
       const live = run.status === 'started' || run.status === 'running';
+      const lateMark = from.kind === 'computer' && isOver(run) && raisesOutside(record);
       if (
         !live &&
+        !lateMark &&
         !(run.status === 'starting' && reportsAtLaunch(record)) &&
         !outlivesTheStream(record)
       ) {
@@ -380,6 +403,54 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
   }
 
   /**
+   * The run whose row keeps another computer's outside-words mark (W17): the one
+   * it names, or for one that names only its chat, the chat's live run there.
+   */
+  function markedRun(
+    record: ComputerRecordOf<CheckedKind>,
+    from: RecordFrom,
+    run: TurnRun | undefined
+  ): TurnRun | undefined {
+    if (from.kind !== 'computer' || !raisesOutside(record)) return undefined;
+    const live = run ?? (record.chatId === undefined ? undefined : store.liveRunOf(record.chatId));
+    return live && ownsRun(live, from) ? live : undefined;
+  }
+
+  /** Why another computer's item may not register, or `undefined` when it may. */
+  function remoteWorkRefusal(
+    record: ComputerRecordOf<'background_work_registered'>,
+    from: RecordFrom
+  ): string | undefined {
+    const run = store.get(record.runId);
+    if (!run || !ownsRun(run, from)) return 'no such run on this computer';
+    if (run.status !== 'started' && run.status !== 'running') return 'a run that is not live';
+    if (!actsFor(record, run)) return 'an actor that is not the run’s';
+    // What one background copy can name.
+    return deps.work.itemsOf(run.id).length < RULES_COPY_MAX_BACKGROUND_WORK
+      ? undefined
+      : 'more background work than one run may register';
+  }
+
+  /** Register another computer's item, checked in the transaction that inserts it (W17, G13). */
+  function registerRemote(raw: ComputerRecord, from: RecordFrom): boolean {
+    const parsed = ComputerRecordSchema.safeParse(raw);
+    const record = parsed.success ? parsed.data : undefined;
+    if (record?.kind !== 'background_work_registered') {
+      logger.warn('[runs] a record was refused', {
+        kind: 'background_work_registered',
+        why: 'a record that does not parse',
+      });
+      return false;
+    }
+    return store.transaction(() => {
+      const why = remoteWorkRefusal(record, from);
+      if (why === undefined) return deps.work.register(record);
+      logger.warn('[runs] a record was refused', { kind: record.kind, runId: record.runId, why });
+      return false;
+    });
+  }
+
+  /**
    * Another computer's held trigger (W19; Security condition 9). The record
    * names no agent: it is stamped from this side's own run of that chat on
    * the reporting computer (the run it names, else the chat's newest), and
@@ -403,12 +474,7 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     if (!isMintedRecordFrom(from))
       throw new Error('A record’s source must be built by the server.');
     if (raw?.kind === 'background_work_registered') {
-      if (from.kind === 'local') return deps.work.register(raw);
-      logger.warn('[runs] a record was refused', {
-        kind: raw.kind,
-        why: 'background work another computer keeps',
-      });
-      return false;
+      return from.kind === 'local' ? deps.work.register(raw) : registerRemote(raw, from);
     }
     const kind = typeof raw?.kind === 'string' ? raw.kind.slice(0, 64) : undefined;
     // Read before the parse, so a required record that does not parse is refused loudly too.
@@ -442,6 +508,14 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     const reportedBy =
       from.kind === 'computer' ? { via: 'computer' as const, hostId: from.hostId } : undefined;
     try {
+      // Kept on the row as well as in this process: a turn that follows reads it there.
+      const marked = markedRun(record, from, checked.run);
+      const newly = marked ? addOutsiderMark(store, marked.id) : [];
+      if (marked && isOver(marked) && from.kind === 'computer') {
+        // Late, it raises run marks and nothing else: this process's notes are of the turn now.
+        if (newly.length > 0) portOf(recordPorts(), 'lateMark', record.kind)(marked, from.hostId);
+        return true;
+      }
       const written = writer(record, recordPorts(), {
         ...checked,
         local,
@@ -454,8 +528,14 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
       }
       return written;
     } catch (error) {
-      // A missing port fails loudly, to the producer's wrapper; so does a required re-key.
-      if (required || error instanceof RecordWriterNotReadyError) throw error;
+      // A missing port fails loudly, to the producer's wrapper; so does a required re-key, and a
+      // mark that was not kept.
+      if (
+        required ||
+        error instanceof RecordWriterNotReadyError ||
+        error instanceof MarkNotKeptError
+      )
+        throw error;
       logger.warn('[runs] a record could not be written', {
         kind,
         error: error instanceof Error ? error.message : String(error),

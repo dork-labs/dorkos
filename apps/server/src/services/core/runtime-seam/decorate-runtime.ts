@@ -10,7 +10,7 @@ import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { recordTurnStarters } from '../../session/origin/active-turn-starter.js';
 import { traceRuntime, watchRuntimeSignin } from '../../telemetry/index.js';
 import { holdAwakeDuringTurns } from '../keep-awake/hold-during-turn.js';
-import { recordToolUse } from '../../record/audit/record-tool-use.js';
+import { recordToolUse } from '../../runtimes/shared/tools/record-tool-use.js';
 import {
   holdPausedAgents,
   isSessionPaused,

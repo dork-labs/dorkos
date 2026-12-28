@@ -8,6 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { bothHold } from '@dorkos/shared/merged-holds';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -18,12 +19,12 @@ import {
   serializeQueuedLimits,
 } from '../../../session/message-dispatcher/carried-limits.js';
 import { decorateRuntime } from '../../runtime-seam/decorate-runtime.js';
-import { bothHold, ceilingForCarryOn } from '../carry-on-ceiling.js';
+import { ceilingForCarryOn } from '../carry-on-ceiling.js';
 import { setChatTurnRecordDb } from '../chat-row/chat-turn-record.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
 import { resetMarkRecord, setTurnMarkedSink } from '../mark-record/mark-record.js';
 import { chainOriginOf, lastTurnLevelOf, markRunningTurnOutsider } from '../turn-levels.js';
-import { startTakesOutsideTextSwitch } from '../turn-start-marks.js';
+import { noteRoomChainOrigin, startTakesOutsideTextSwitch } from '../turn-start-marks.js';
 import { TEAMMATE_LIMIT } from './teammate-turn.fixture.js';
 
 const FULL = { asks: 'never', reach: 'everything' };
@@ -138,6 +139,18 @@ describe('a wake in a held chat reads as the turn it carries on', () => {
     await ran(chat, ceilingForCarryOn(chat));
     expect(chainOriginOf(chat)).toBe('stranger');
     expect(startTakesOutsideTextSwitch(chat)).toBe(false);
+  });
+
+  it('stays a stranger’s when the room that built it again says a stranger wrote its posts', async () => {
+    // Purpose: a room turn built again still says whose posts it answers.
+    const chat = fresh();
+    noteRoomChainOrigin('room-turn-1', 'stranger');
+    await ran(chat, {
+      carriedMarks: { outsider: true },
+      continues: true,
+      roomTurn: { turnId: 'room-turn-1' } as MessageOpts['roomTurn'],
+    });
+    expect(chainOriginOf(chat)).toBe('stranger');
   });
 
   it('is not a plain start of its own', async () => {
