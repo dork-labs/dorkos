@@ -196,7 +196,7 @@ describe('Ask less next time', () => {
 
   it.each([
     ['dorkos-2', 'dorkos-2 still asks if it reads one you don’t trust.'],
-    [null, 'This agent still asks if it reads one you don’t trust.'],
+    [undefined, 'This agent still asks if it reads one you don’t trust.'],
   ])('calls the agent %s by the name it was given', async (requestedBy, line) => {
     const user = userEvent.setup();
     renderCard(buildApproval({ requestedBy, askLess: { offers: [{ kind: 'trust-settings' }] } }));
