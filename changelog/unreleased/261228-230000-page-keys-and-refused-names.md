@@ -1,6 +1,7 @@
 ---
 covers:
   - "fix(publishing): an API key that can't change a page is told so at once"
+  - "fix(publishing): the early refusal keeps the page caller check's answer"
 ---
 
 ### Fixed

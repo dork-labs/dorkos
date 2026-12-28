@@ -306,6 +306,8 @@ describe('the gate records a call an action-level Allowed let through', () => {
       expect(await refusedRow({}, { userId: 'acct-maya' })).toMatchObject({
         actorType: 'user',
         actorId: 'acct-maya',
+        // No audit trail runs here to read their name from.
+        actorLabel: 'a signed-in person',
       });
     });
 
