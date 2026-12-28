@@ -59,3 +59,14 @@ export function formatAskTimeLeft(secondsLeft: number | null): string {
   if (secondsLeft < 60) return `${Math.ceil(secondsLeft)}s left`;
   return `${Math.floor(secondsLeft / 60)} min left`;
 }
+
+/**
+ * Format seconds as `m:ss`, or `Ns` under a minute, for a visible countdown.
+ *
+ * @param seconds - Whole seconds left.
+ */
+export function formatCountdown(seconds: number): string {
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `${s}s`;
+}

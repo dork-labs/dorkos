@@ -1683,6 +1683,30 @@
             "enum": [
               true
             ]
+          },
+          "restoredFrom": {
+            "type": "object",
+            "properties": {
+              "why": {
+                "type": "string",
+                "enum": [
+                  "lost_contact",
+                  "computer_restarted"
+                ]
+              },
+              "computerName": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "why"
+            ]
+          },
+          "answeredLate": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         },
         "required": [
@@ -12411,6 +12435,15 @@
           "notice": {
             "$ref": "#/components/schemas/RunNotice"
           },
+          "computerName": {
+            "type": "string"
+          },
+          "onAnotherComputer": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
           "runtimeTurnRef": {
             "type": [
               "integer",
@@ -12470,6 +12503,9 @@
           "restart_waited_on_you",
           "restart_chain_cap",
           "extension_stop_pending",
+          "lost_contact_unknown",
+          "computer_restarted",
+          "waiting_on_computer",
           null
         ]
       },
@@ -25303,7 +25339,8 @@
                     "repaired",
                     "duplicate",
                     "home-key-lost",
-                    "home-refused"
+                    "home-refused",
+                    "clock-ahead"
                   ]
                 },
                 "at": {
