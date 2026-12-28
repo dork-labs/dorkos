@@ -50,6 +50,33 @@ const pairs = [
     'apps/server/src/startup/runtimes/space-turn-wiring.ts',
     'apps/server/src/startup/runtimes/space-turn-wiringx.ts',
   ],
+  [
+    'apps/server/src/startup/register-claude-code-facts.ts',
+    'apps/server/src/startup/register-claude-code-factsx.ts',
+  ],
+  [
+    'apps/server/src/startup/runtimes/early-file-checks.ts',
+    'apps/server/src/startup/runtimes/early-file-checksx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/sessions/session-store.ts',
+    'apps/server/src/services/runtimes/claude-code/sessions/session-storex.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/claude-code-runtime.ts',
+    'apps/server/src/services/runtimes/claude-code/claude-code-runtimex.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/doe/doe-runtime.ts',
+    'apps/server/src/services/runtimes/doe/doe-runtimex.ts',
+  ],
+  ['packages/shared/src/early-file-checks.ts', 'packages/shared/src/early-file-checksx.ts'],
+  ['packages/shared/src/canvas-commands.ts', 'packages/shared/src/canvas-commandsx.ts'],
+  ['packages/shared/src/canvas-source-key.ts', 'packages/shared/src/canvas-source-keyx.ts'],
+  [
+    'apps/server/src/services/notifications/secret-file-notifications.ts',
+    'apps/server/src/services/notifications/secret-file-notificationsx.ts',
+  ],
   ['packages/shared/src/account-projects.ts', 'packages/shared/src/account-projectsx.ts'],
   [
     'apps/server/src/services/runtimes/shared/policy/turn-chosen-mode.ts',

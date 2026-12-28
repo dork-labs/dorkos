@@ -81,7 +81,7 @@ For example, scanning `/home/user/projects` might produce:
 
 ### Access rules
 
-Access rules decide which messages can travel over Relay between namespaces: messages from programs, from outside agents over A2A, and from scheduled tasks. They do not limit your own agents messaging each other's chats: any of your agents can message any of your chats, and every message shows who sent it.
+Access rules decide which messages can travel over Relay between namespaces: messages from programs and from scheduled tasks. Outside agents over A2A arrive as direct messages instead, and each agent's **Who can message this agent directly** setting decides who gets in. They do not limit your own agents messaging each other's chats: any of your agents can message any of your chats, and every message shows who sent it.
 
 Mesh checks every Relay message between agents against a priority-ordered list of rules:
 

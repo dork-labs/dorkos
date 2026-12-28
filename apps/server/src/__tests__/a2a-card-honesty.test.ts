@@ -95,8 +95,9 @@ function mockConfig(opts: { authEnabled?: boolean } = {}): void {
 /**
  * The A2A routes exactly as the server mounts them (`routes/a2a.ts`): the real
  * limiters, the real credential check (`decideMcpAuth` for the `'a2a'`
- * surface), the real gateway, behind the chain's body parse. Only Mesh, Relay
- * and the DB are stubs — nothing about auth or card generation is faked.
+ * surface), the real gateway, behind the chain's body parse. Only the mesh is
+ * a stub, and no registry is wired — nothing about auth or card generation is
+ * faked.
  */
 function buildApp(): RequestListener {
   const app = new Hono<ApiEnv>();
@@ -104,17 +105,8 @@ function buildApp(): RequestListener {
   app.route(
     '/',
     createA2aRoutes({
-      meshCore: {
-        get: (id: string) => (id === AGENT.id ? AGENT : undefined),
-        list: () => [AGENT],
-      } as never,
-      relay: { publish: vi.fn(), subscribe: vi.fn(() => vi.fn()) } as never,
-      db: {
-        select: () => ({ from: () => ({ where: () => ({ get: () => undefined }) }) }),
-        insert: () => ({
-          values: () => ({ onConflictDoUpdate: () => ({ run: () => undefined }) }),
-        }),
-      } as never,
+      meshCore: { list: () => [AGENT] } as never,
+      registry: () => undefined,
       baseUrl: BASE_URL,
       version: VERSION,
       rpcMaxPerMinute: 1000,

@@ -1,8 +1,10 @@
 /**
- * The rooms domain's early protected-file checks (DOR-4060), asked before the
- * permission gate so no level, card or saved "Always allow" reaches them:
- * `post_to_room` naming a protected or hard-linked file as an attachment, and
- * `read_canvas` of a document whose file is one.
+ * The rooms domain's early protected-file check (DOR-4060), asked before the
+ * permission gate so no level, card or saved "Always allow" reaches it:
+ * `read_canvas` of a document whose file is protected or hard-linked. A file
+ * `post_to_room` attaches is checked by the computer it is on
+ * (`startup/runtimes/early-file-checks.ts`); this module notes, for the same
+ * call, whether every one is the agent's own.
  *
  * The handlers ask the same rules again when they read (`readOwnFile`,
  * `readCanvasFileText`); this is the answer that comes first.
@@ -110,12 +112,7 @@ export function registerRoomPreGateChecks(deps?: CapabilityDeps): void {
     if (typeof input === 'object' && input !== null) {
       ownFilesOnly.set(input, attachesOnlyOwnFiles(attachments, caller.cwd));
     }
-    if (!Array.isArray(attachments) || caller.cwd === undefined) return null;
-    for (const named of attachments) {
-      if (typeof named !== 'string') continue;
-      const refused = protectedSourceRefusal(named, caller.cwd);
-      if (refused) return refused.message;
-    }
+    // The files themselves are checked by the computer they are on (`early-file-checks.ts`).
     return null;
   });
 

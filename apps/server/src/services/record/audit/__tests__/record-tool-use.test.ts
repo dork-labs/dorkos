@@ -15,6 +15,7 @@ import {
   recordRuntimeToolCall,
 } from '../../../runtimes/shared/tools/record-tool-use.js';
 import { setAgentHomeRegistry } from '../../../core/agent-identity/agent-home.js';
+import { setLiveRunRead } from '../../../core/record-producer/record-producer.js';
 import { runTurn, SCOUT, setUpAuditTrail, toolRows } from './tool-use-harness.js';
 
 /** A token prefix built from parts, so no fixture reads as a real key to a secret scanner. */
@@ -90,6 +91,24 @@ describe('recordToolUse', () => {
     };
     await expect(turn()).rejects.toThrow('no mark');
     expect(received).toEqual([]);
+  });
+
+  it.each([
+    ['a very long name', `mcp__${'n'.repeat(400)}`],
+    ['an odd name', 'my tool é\n(beta)'],
+  ])('writes the row of a call with %s, though the chat’s run cannot be read', async (_, name) => {
+    onTestFinished(() => setLiveRunRead(undefined));
+    setLiveRunRead(() => {
+      throw new Error('database is locked');
+    });
+    await runTurn([start('t1', name, '{"query":"news"}'), result('t1', name, 'complete')]);
+    expect(toolRows(db)).toEqual([
+      expect.objectContaining({
+        outcome: 'ok',
+        actorId: SCOUT.id,
+        source: expect.objectContaining({ toolCallId: 't1' }),
+      }),
+    ]);
   });
 
   it('settles a call once, whichever terminal frames a runtime sends', async () => {

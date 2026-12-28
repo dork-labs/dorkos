@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { UiCommand } from '@dorkos/shared/schemas';
 
 import { canvasContentRefusal, canvasPlacementRefusal } from '../canvas-file-access.js';
-import type { FramingProbe } from '../embed-check.js';
-import { setOwnPageResolver } from '../own-page-resolver.js';
+import type { FramingProbe } from '../../../../lib/embed-check.js';
+import { setOwnPageResolver } from '../../../../lib/own-page-resolver.js';
 
 const OWN_LINK = 'https://k3y9.dork.page/';
 const refusesAll: FramingProbe = async () => ({ 'x-frame-options': 'DENY' });

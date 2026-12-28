@@ -1,7 +1,7 @@
 /**
  * A relay turn tells its host who started it BEFORE it runs (spec `heartbeats`,
  * PR 3 review B1), so whatever the turn calls already knows whether a stranger
- * started it — on the first A2A turn and on a bridged chat's turn alike.
+ * started it — on an outside sender's turn and on a bridged chat's turn alike.
  */
 import { describe, it, expect, vi } from 'vitest';
 import type { RelayEnvelope } from '@dorkos/shared/relay-schemas';
@@ -75,7 +75,7 @@ async function runTurn(from: string) {
 }
 
 describe('noteTurnStart', () => {
-  it.each(['a2a-gateway', 'relay.human.telegram.4242', 'relay.agent.default.agent-02'])(
+  it.each(['relay.external.mcp', 'relay.human.telegram.4242', 'relay.agent.default.agent-02'])(
     'is told who sent the message before the turn runs (%s)',
     async (from) => {
       const { order, notes } = await runTurn(from);

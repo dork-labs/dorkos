@@ -12,6 +12,7 @@ import { personSessionRequired } from '../services/core/auth/gate-policy.js';
 import {
   buildCaller,
   buildMcpCaller,
+  type CallerFacts,
   type CallerOptions,
   type CallerPass,
   type McpCallerFacts,
@@ -63,12 +64,13 @@ export function callerOwnerAccountId(): string | null {
  * Who is calling, as the capability's handler will see it.
  *
  * @param facts - The request's facts: the asking request's, or the confirming
- *   one's when a held call commits.
+ *   one's when a held call commits. The A2A routes add the peer credential their
+ *   check accepted (`honoMcpAuth`'s `mcpPeer`); `/api` never has one.
  * @param options - What the capability being called declares about its caller.
  * @returns The minted caller, or `undefined` when there is none to name.
  */
 export function callerOfRequest(
-  facts: RequestFacts,
+  facts: RequestFacts & Pick<CallerFacts, 'peer'>,
   options: CallerOptions = {}
 ): CallerPass | undefined {
   return buildCaller(

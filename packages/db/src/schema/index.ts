@@ -7,7 +7,6 @@
  *
  * @module db/schema
  */
-export * from './a2a.js';
 export * from './activity.js';
 export * from './audit/audit-events.js';
 export * from './approvals.js';

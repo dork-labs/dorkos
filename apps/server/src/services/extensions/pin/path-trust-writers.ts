@@ -39,6 +39,7 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import type { ExpectedAfter, ExtensionWriteStart } from '@dorkos/shared/space-turn-port';
 import { marksEndedSince, runningMarksOf } from '../../core/turn-power/live-outsider-turns.js';
 import { marksHold } from '../../core/turn-power/turn-marks.js';
 import { fileSha256Hex } from '../../marketplace/lib/records/tree-scan.js';
@@ -47,27 +48,11 @@ import { isInsideFolder } from './extension-path-trust.js';
 /** One file's content as the record keeps it: `sha256:<hex>`, or `absent` for no file. */
 type FileContent = string;
 
-/**
- * The bytes a write was asked to leave, worked out from the file's bytes before it (`null` when
- * there was no file), or `null` when they cannot be worked out.
- */
-export type ExpectedAfter = (before: Buffer | null) => Buffer | null;
-
 /** The largest file whose bytes are read to check a write; a larger one vouches for nothing. */
 const MAX_CHECKED_BYTES = 5 * 1024 * 1024;
 
 /** What a content that never matches anything is called. */
 const UNMATCHED: FileContent = 'unreadable';
-
-/** A write a file-tool hook saw start, aimed inside an extensions folder. */
-export interface ExtensionWriteStart {
-  /** The file's real path, symlinks resolved as far as the file exists. */
-  file: string;
-  /** The real path of the turn's agent home, or undefined when the turn runs as no agent. */
-  agentHome: string | undefined;
-  /** Whether the turn held a mark or ran under a ceiling when it wrote. */
-  held: boolean;
-}
 
 /** A completed write: where it started from and what it left. */
 interface CompletedWrite extends ExtensionWriteStart {

@@ -782,9 +782,8 @@ export interface AdapterContext {
    *
    * 1. **Its presence is the adapter's licence to wait for capacity.** Every
    *    other delivery must be answered now. A Tasks dispatch or control message
-   *    is awaited by the pipeline itself; `relay_send_and_wait` and the A2A
-   *    executor are detached but block on a reply inbox with their own, shorter
-   *    deadlines. Parking either kind turns a fast, actionable "at capacity"
+   *    is awaited by the pipeline itself; `relay_send_and_wait` is detached
+   *    but blocks on a reply inbox with its own, shorter deadline. Parking either kind turns a fast, actionable "at capacity"
    *    into a timeout, and leaves a turn running for a reader who has already
    *    given up. The pipeline is the only thing that can tell these apart, so
    *    an adapter that keys on this field cannot get it wrong.

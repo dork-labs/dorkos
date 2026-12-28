@@ -141,16 +141,6 @@ describe('who is talking, on the Sender line', () => {
       expect(prompt).not.toContain('Sender:');
     }
   );
-
-  it('is always the A2A client on a turn the A2A gateway sends, whatever its payload names', async () => {
-    const { prompt } = await run(
-      { content: 'hi', senderName: 'Avery Example', channelName: 'Owners only' },
-      'a2a-gateway'
-    );
-    expect(prompt).toContain('Sender: a2a-client');
-    expect(prompt).not.toContain('Avery Example');
-    expect(prompt).not.toContain('Chat:');
-  });
 });
 
 describe('a message from the outside HTTP address with no stamp', () => {
