@@ -26,7 +26,11 @@
 import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import type { TurnAnswer } from '@dorkos/shared/turn-answer';
 import type { RunStore } from '../run-store.js';
-import { hostOfRemoteOwner, isRemoteRunOwner } from '../wire-receipts/remote-owner.js';
+import {
+  bootOfRemoteOwner,
+  hostOfRemoteOwner,
+  isRemoteRunOwner,
+} from '../wire-receipts/remote-owner.js';
 import type { RemoteLeases } from './remote-lease.js';
 
 /** What a remote run's stop and answer reach: its computer's face, as startup wraps it. */
@@ -35,6 +39,8 @@ export interface RemoteRunControls {
   stop(runId: string, backgroundWorkId?: string): Promise<InterruptReceipt>;
   /** A person's answer to one ask of the run; whether the computer applied it. */
   answer(runId: string, interactionId: string, response: TurnAnswer): Promise<boolean>;
+  /** Whether the run is live there, from the computer's latest status, for the boot that owns it. */
+  isLive(runId: string, ownerBootId: string): 'live' | 'not_live' | 'unknown';
 }
 
 /** What routing reads: each computer's controls by its record, and the home's leases. */
@@ -122,6 +128,28 @@ export async function answerRemoteRun(
   if (sent.controls === null) return false;
   const applied = await sent.controls.answer(runId, interactionId, response);
   return applied && stillSent(runs, runId, sent);
+}
+
+/**
+ * Whether a run another computer owns is live there (spec §5.2, W17): `live`
+ * when its computer's latest status holds it, `not_live` when a status of its
+ * own boot did not and nothing is owed for it, and `unknown` while the
+ * computer is away, has restarted, still owes facts for it, or cannot be
+ * reached. Unknown is treated as live.
+ *
+ * @param runs - The run record.
+ * @param runId - The run.
+ * @returns The answer, or `undefined` for a run of this Mac.
+ */
+export function remoteRunLiveness(
+  runs: Pick<RunStore, 'get'>,
+  runId: string
+): 'live' | 'not_live' | 'unknown' | undefined {
+  const sent = sentTo(runs, runId);
+  if (sent === undefined) return undefined;
+  const boot = bootOfRemoteOwner(sent.owner);
+  if (sent.controls === null || boot === null) return 'unknown';
+  return sent.controls.isLive(runId, boot);
 }
 
 /**

@@ -199,7 +199,7 @@ describe('one Block Buddy per agent', () => {
   ])('keeps one Block Buddy per agent, in either order (%s first)', async (first, second) => {
     const core = mesh();
     await olderAgent(core, 'first', first, first === OLDER ? early : late, 'Calm Otter');
-    await olderAgent(core, 'second', second, second === OLDER ? early : late, 'Calm Otter');
+    await olderAgent(core, 'second', second, second === OLDER ? early : late, 'CALM OTTER');
     expect(core.get(first)?.nickname).toBe('Calm Otter');
     expect(core.get(second)?.nickname).toBeUndefined();
     await core.ensureNicknames();

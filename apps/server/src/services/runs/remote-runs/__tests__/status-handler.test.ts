@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { createRunRecord, type RunRecord } from '../../index.js';
 import type { TurnRun } from '../../run-store.js';
+import { writeStopReceipt, writeStopRequest } from '../../run-stops.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import { RemoteLeases } from '../remote-lease.js';
 import type { RulesChannel } from '../../../core/hub-relay/rules-copy/home-rules.js';
@@ -81,6 +82,23 @@ describe('applyRemoteStatus', () => {
     expect(record.store.get(held.id)?.status).toBe('starting');
     expect(record.store.get(owed.id)?.status).toBe('starting');
   });
+
+  it.each(['caller', 'runtime'] as const)(
+    'renews no lease of a %s run once its stop was answered, whatever the computer says',
+    (openedBy) => {
+      const run = runOwnedBy(remoteRunOwner(HOST, BOOT), 'started', openedBy);
+      const ask = writeStopRequest(record.store, { runId: run.id }, { via: 'stop' })!;
+      clock = 300_000;
+      apply(status([run.id]));
+      clock = 400_000; // Past the first lease: the stop had no answer yet, so it was renewed.
+      expect(leases.holds(run.id)).toBe(true);
+      writeStopReceipt(record.store, ask, { outcome: 'unconfirmed' });
+      apply({ ...status([], [run.id]), owedMore: true });
+      apply(status([run.id]));
+      clock = 700_000;
+      expect(leases.holds(run.id)).toBe(false);
+    }
+  );
 
   it('sends again a run it started that the computer never received (D1)', () => {
     const lost = runOwnedBy(remoteRunOwner(HOST, BOOT));

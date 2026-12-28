@@ -338,6 +338,13 @@ export { classifyContent, type ContentType } from './classify-content';
 export { resolveAgentVisual } from './resolve-agent-visual';
 export type { AgentVisual, AgentVisualSource } from './resolve-agent-visual';
 export { setBlockBuddiesEnabled, useAvatarPackage, useBlockBuddies } from './avatar-package/store';
+export {
+  DEFAULT_AVATAR_MOTION,
+  setAvatarMotion,
+  useAvatarMotion,
+  useAvatarMotionSetting,
+} from './avatar-motion/setting';
+export type { AvatarMotionSetting } from './avatar-motion/setting';
 export type { IdentityOrigin } from './identity-origin';
 export { resolveIdentityFace } from './identity-face';
 export type {

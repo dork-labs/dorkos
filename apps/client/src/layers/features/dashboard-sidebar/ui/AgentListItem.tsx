@@ -2,10 +2,16 @@ import { useCallback, useState } from 'react';
 import { BellOff, Pause } from 'lucide-react';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
 import type { SidebarItemRef } from '@dorkos/shared/config-schema';
-import { getAgentDisplayName } from '@/layers/shared/lib';
-import { CountPill, SIDEBAR_FACE, SidebarRow, type SidebarRowMotion } from '@/layers/shared/ui';
+import { getAgentDisplayName, useBlockBuddies } from '@/layers/shared/lib';
+import {
+  CountPill,
+  SIDEBAR_FACE,
+  SidebarRow,
+  type IdentityStatus,
+  type SidebarRowMotion,
+} from '@/layers/shared/ui';
 import { AgentAvatar, type AgentVisual } from '@/layers/entities/agent';
-import { useAgentHottestStatus } from '@/layers/entities/session';
+import { useAgentHottestStatus, type SessionBorderKind } from '@/layers/entities/session';
 import { useAgentRowMenuNodes } from './AgentRowMenuItems';
 import { AgentActivityBadge } from './AgentActivityBadge';
 import { ROW_QUIET_MARK_CLASS } from './row-glyph';
@@ -25,6 +31,13 @@ import { directedCountCap, directedCountLabel } from './rooms/directed-count-lab
  * the panel existed.
  */
 const EMPTY_SESSION_IDS: string[] = [];
+
+/** The pose each row mark puts a buddy in. Anything else is news about a chat, not the agent. */
+const FACE_STATUS: Partial<Record<SessionBorderKind, IdentityStatus>> = {
+  streaming: 'working',
+  pendingApproval: 'needs-you',
+  error: 'error',
+};
 
 interface AgentListItemProps {
   path: string;
@@ -160,6 +173,7 @@ export function AgentListItem({
     isMuted && rawAgentStatus.kind !== 'pendingApproval'
       ? { kind: 'idle' as const, label: rawAgentStatus.label }
       : rawAgentStatus;
+  const wearsBuddy = useBlockBuddies().draws(visual.nickname);
   // A muted agent asks for nothing, and a chip counting its live work would be
   // asking. The switcher stays reachable from ⌘K, which is a place the operator
   // went on purpose.
@@ -234,6 +248,9 @@ export function AgentListItem({
             emoji={visual.emoji}
             size="xs"
             nickname={visual.nickname}
+            // A buddy acts out the row's own mark. The emoji has no pose, and the
+            // mark beside its name already says it, so it wears no second dot.
+            status={(wearsBuddy && FACE_STATUS[agentStatus.kind]) || 'idle'}
             // `SIDEBAR_FACE` grows the slot to 24 on a phone: the full buddy, not the mini.
             buddyPhoneSize={24}
             className={SIDEBAR_FACE}
@@ -277,6 +294,10 @@ export function AgentListItem({
             */}
             {(chipCount === undefined || agentStatus.kind === 'pendingApproval') && (
               <AgentActivityBadge status={agentStatus.kind} label={agentStatus.label} />
+            )}
+            {/* The chip hides the error mark but not the buddy's error pose, so say it. */}
+            {wearsBuddy && chipCount !== undefined && agentStatus.kind === 'error' && (
+              <span className="sr-only">{agentStatus.label}</span>
             )}
             {directedCount !== undefined && (
               <CountPill
