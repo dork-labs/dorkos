@@ -97,6 +97,7 @@ import { setProjectSettingsCapability } from '../../../../extensions/http-capabi
 import { extensionPersonDomain } from '../../../../extensions/http-capabilities/extension-person-capabilities.js';
 import { extensionSwitchCapabilities } from '../../../../extensions/http-capabilities/extension-switch-capabilities.js';
 import { directoryDomain } from '../../../directory/directory-capabilities.js';
+import { agentPlacementDomain } from '../../../../space-computers/placement-capabilities.js';
 import { spaceComputersDomain } from '../../../../space-computers/space-computer-capabilities.js';
 import { conformancePersonDoorDeps } from '../../../capabilities/__tests__/capability-conformance-person-doors.js';
 import { conformanceSampleInputs } from '../../../capabilities/__tests__/capability-conformance-samples.js';
@@ -129,6 +130,8 @@ const BARRED_DOMAINS = [
   { name: 'extensions', capabilities: [...extensionSwitchCapabilities] },
   directoryDomain,
   spaceComputersDomain,
+  // Moving an agent to another computer (W18): the person bar refuses a key.
+  agentPlacementDomain,
   telemetryDestinationDomain,
   publishingDomain,
   // A schedule's connected-app reads, for its card (DOR-4832).

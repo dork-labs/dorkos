@@ -44,6 +44,7 @@ function home() {
     {
       builder: { rules: () => RULES },
       versions: { next: () => ++version },
+      lease: { leftMs: () => 300_000 },
       sign: (data) => sign(null, data, homeKey.privateKey),
     },
     () => Date.now()

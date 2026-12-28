@@ -13,6 +13,7 @@ import { OWNER_READER, type AuditReader } from '../../../../record/audit/visibil
 import { listRunningChats, type RunningChatSources } from '../running-chats.js';
 import {
   backgroundWorkOf,
+  chatsHoldingWork,
   countBackgroundWorkIn,
 } from '../../../../session/running-chats/background-work.js';
 
@@ -326,6 +327,18 @@ describe('backgroundWorkOf', () => {
       })
     );
     expect(result.total).toBe(0);
+  });
+});
+
+describe('chatsHoldingWork', () => {
+  it('names a chat with background work running, and an idle one its runtime says holds a timer', () => {
+    const chats = [
+      { sessionId: 'helpers', status: { ...status('idle'), runningSubagentCount: 1 } },
+      { sessionId: 'timer', status: status('idle') },
+      { sessionId: 'quiet', status: status('idle') },
+    ];
+    const runtimes = [{}, { holdsBackgroundWork: (id: string) => id === 'timer' }];
+    expect(chatsHoldingWork(runtimes, () => chats)).toEqual(['helpers', 'timer']);
   });
 });
 

@@ -7,11 +7,9 @@
  *    `agents.place*` or `machine.*`, or that this domain declares, takes the
  *    person or account-owner bar and the person audience, and has no MCP surface: no agent
  *    reaches a write to the computer record or a placement on any door.
- * 2. Only `services/space-computers/` names the two tables, and only the link
+ * 2. Only `services/space-computers/` names the three tables, and only the link
  *    and unlink routes, startup and the composition root import the domain:
  *    nothing else can write a record or a placement.
- *
- * Step W18's `agents.place` joins the first when it lands.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -50,6 +48,8 @@ describe('census 1: no agent reaches a write to the record or a placement', () =
   it('finds the domain’s doors', () => {
     expect(all.map((c) => c.id).sort()).toEqual(
       expect.arrayContaining([
+        'agents.place',
+        'agents.placement',
         'space-computers.get',
         'space-computers.list',
         'space-computers.rename',
@@ -80,13 +80,16 @@ describe('census 1: no agent reaches a write to the record or a placement', () =
   );
 });
 
-describe('census 2: only the domain writes the two tables', () => {
+describe('census 2: only the domain writes its tables', () => {
   const files = sources();
 
-  it('names `spaceComputers` and `spaceComputerAgents` only inside the domain', () => {
+  it('names `spaceComputers`, `spaceComputerAgents` and `spaceComputerAgentMoves` only inside the domain', () => {
     const naming = files.filter((file) => {
       const text = readFileSync(path.join(SRC, file), 'utf8');
-      return /@dorkos\/db/.test(text) && /\b(spaceComputers|spaceComputerAgents)\b/.test(text);
+      return (
+        /@dorkos\/db/.test(text) &&
+        /\b(spaceComputers|spaceComputerAgents|spaceComputerAgentMoves)\b/.test(text)
+      );
     });
     expect(naming).toContain('services/space-computers/record-store.ts');
     expect(naming.every((file) => file.startsWith('services/space-computers/'))).toBe(true);
@@ -96,7 +99,7 @@ describe('census 2: only the domain writes the two tables', () => {
     const raw = files.filter(
       (file) =>
         !file.startsWith('services/space-computers/') &&
-        /\bspace_computers?\b|\bspace_computer_agents\b/.test(
+        /\bspace_computers?\b|\bspace_computer_agents\b|\bspace_computer_agent_moves\b/.test(
           readFileSync(path.join(SRC, file), 'utf8')
         )
     );

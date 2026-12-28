@@ -16,8 +16,10 @@
 import {
   COMPUTER_STATUS_INTERVAL_MS,
   type ComputerStatusCall,
+  type ComputerStatusLeases,
   type ComputerStatusRefusals,
   type ComputerStatusRuns,
+  type RunnerLeaseEnded,
 } from '@dorkos/shared/wire/status';
 import { logger } from '../../../../lib/logger.js';
 
@@ -65,11 +67,16 @@ export class StatusReporter {
    * @param source - What to report.
    * @param send - Send one status; settles once it is answered, `true` when the home took it.
    * @param reportsRefusals - Whether both sides agreed `computer.status.refusals`.
+   * @param leases - This computer's runner leases, given only with `runner.lease` agreed (W18).
    */
   constructor(
     private readonly source: ComputerReportSource,
     private readonly send: (call: ComputerStatusCall) => Promise<boolean | void>,
-    private readonly reportsRefusals = false
+    private readonly reportsRefusals = false,
+    private readonly leases?: {
+      held(): ComputerStatusLeases;
+      readonly stopped: { told(sent: readonly RunnerLeaseEnded[]): void };
+    }
   ) {}
 
   /** Report now, and every interval after. */
@@ -99,6 +106,7 @@ export class StatusReporter {
       // Only under its own feature: an older home's strict schema refuses the field.
       const refusals = this.reportsRefusals ? (this.source.refusals?.pending() ?? null) : null;
       if (refusals) call.refusals = refusals;
+      if (this.leases) call.leases = this.leases.held();
     } catch (error) {
       // A source that throws skips this report; the next interval tries again.
       logger.warn('[SessionRelay] Could not build this computer’s status', {
@@ -109,9 +117,11 @@ export class StatusReporter {
     this.sending = true;
     this.again = false;
     const sent = call.refusals;
+    const ended = call.leases?.ended;
     void this.send(call)
       .then((taken) => {
         if (taken === true && sent) this.source.refusals?.delivered(sent);
+        if (taken === true && ended) this.leases?.stopped.told(ended);
       })
       .finally(() => {
         this.sending = false;

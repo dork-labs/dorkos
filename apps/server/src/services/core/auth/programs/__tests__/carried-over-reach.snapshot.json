@@ -4,6 +4,7 @@
   "agent.pause POST /api/agents/{agentId}/pause (act)",
   "agent.resume POST /api/agents/{agentId}/resume (act)",
   "agent.send POST /api/messages (act)",
+  "agents.placement GET /api/agents/{agentId}/placement (observe)",
   "approvals.get_full_detail GET /api/approvals/{id}/full-detail (observe)",
   "approvals.list_pending GET /api/approvals/pending (observe)",
   "audit.account_timeline GET /api/audit/accounts/{accountId}/timeline (observe)",

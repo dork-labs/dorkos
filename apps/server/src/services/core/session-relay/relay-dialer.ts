@@ -322,6 +322,7 @@ export class RelayDialer {
           report: this.deps.report?.() ?? null,
           onAccepted: () => this.keep.accepted(),
           onRenewals: (renewals) => this.deps.rules?.renew(renewals),
+          leases: this.deps.leases ?? null,
           kit: this.deps.kit ?? null,
         }),
         role: pin.role,

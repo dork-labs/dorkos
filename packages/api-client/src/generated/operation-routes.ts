@@ -18,6 +18,8 @@ export const OPERATION_ROUTES = {
   "agent.set_send_policy": { method: "PUT", path: "/agents/{agentId}/send-policy" },
   "agents.create": { method: "POST", path: "/agents" },
   "agents.createLookups": { method: "POST", path: "/agents/lookups" },
+  "agents.place": { method: "PUT", path: "/agents/{agentId}/placement" },
+  "agents.placement": { method: "GET", path: "/agents/{agentId}/placement" },
   "agents.set_owner_made": { method: "PUT", path: "/agents/{agentId}/owner-made" },
   "agents.updateCurrent": { method: "PATCH", path: "/agents/current" },
   "agents.updatePermissions": { method: "PATCH", path: "/agents/{agentId}/permissions" },

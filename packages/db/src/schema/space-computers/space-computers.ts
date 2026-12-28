@@ -117,8 +117,14 @@ export const spaceComputerAgents = sqliteTable(
     factsVersion: integer('facts_version').notNull().default(0),
     /** When it was placed there. ISO 8601 UTC. */
     placedAt: text('placed_at').notNull(),
-    /** The runner lease's end, kept only for a home restart (§6.5, W18). */
+    /**
+     * The runner lease's end as last granted, ISO 8601 UTC. Written before the
+     * grant leaves, and read only to say that a lease was out when the home
+     * restarted: its time is never compared (§6.5, W18).
+     */
     leaseUntil: text('lease_until'),
+    /** The boot of the computer the lease was last granted to (W18). */
+    leaseBootId: text('lease_boot_id'),
   },
   (t) => [check('space_computer_agents_facts_version', sql`${t.factsVersion} >= 0`)]
 );

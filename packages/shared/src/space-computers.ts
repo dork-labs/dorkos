@@ -148,23 +148,37 @@ export const SPACE_COMPUTER_EVENT_CODES = [
   'home-refused',
   // Its reports came ahead of the home's clock, so the home kept them waiting: once per run (W17).
   'clock-ahead',
+  // An agent placed there had no runner lease with no move under way, `count` times since `at` (W18).
+  'no-runner-lease',
+  // The computer stopped `count` chats since `at` because an agent's runner lease ran out
+  // there, or because the computer had slept, as it reported (W18).
+  'lease-lapsed',
+  'lease-slept',
 ] as const;
+
+/** The events that fold into one with a count. */
+const COUNTED_EVENT_CODES: readonly string[] = [
+  'home-refused',
+  'no-runner-lease',
+  'lease-lapsed',
+  'lease-slept',
+];
 
 /** Most events one record keeps; the oldest go first. */
 export const SPACE_COMPUTER_MAX_EVENTS = 50;
 
-/** Most refusals one `home-refused` event counts; a longer run reads as this many. */
+/** Most times one counted event counts; a longer run reads as this many. */
 export const SPACE_COMPUTER_MAX_REFUSAL_COUNT = 1_000_000;
 
-/** One notable event: a fixed code and when, and for `home-refused` how many. No text from anywhere. */
+/** One notable event: a fixed code and when, and for a counted code how many. No text from anywhere. */
 export const SpaceComputerEventSchema = z
   .strictObject({
     code: z.enum(SPACE_COMPUTER_EVENT_CODES),
     at: z.string().datetime(),
     count: z.number().int().min(1).max(SPACE_COMPUTER_MAX_REFUSAL_COUNT).optional(),
   })
-  .refine((event) => (event.count !== undefined) === (event.code === 'home-refused'), {
-    message: 'only a home-refused event counts, and it always does',
+  .refine((event) => (event.count !== undefined) === COUNTED_EVENT_CODES.includes(event.code), {
+    message: 'only a counted event counts, and it always does',
     path: ['count'],
   });
 
@@ -278,3 +292,44 @@ export const SpaceComputerRenameInputSchema = z.strictObject({
   hostId: HostIdSchema,
   name: SpaceComputerNameSchema,
 });
+
+/** The two phases a move under way is in; a finished move is not shown. */
+export const AGENT_MOVE_PHASES = ['draining', 'placed'] as const;
+
+/** An agent’s id, as a request names it. */
+const PlacedAgentIdSchema = z.string().min(1).max(200).describe('The agent’s id.');
+
+/** `agents.placement`'s input. */
+export const AgentPlacementInputSchema = z.object({ agentId: PlacedAgentIdSchema });
+
+/** `agents.place`'s input: the agent and the computer it goes to. */
+export const AgentPlaceInputSchema = z.strictObject({
+  agentId: PlacedAgentIdSchema,
+  hostId: HostIdSchema.describe(
+    'The computer the agent goes to, by its id; the home’s own id moves it back to the home.'
+  ),
+});
+
+/** Where an agent runs, and its move while one is under way. */
+export const AgentPlacementSchema = z
+  .object({
+    agentId: z.string().describe('The agent’s id.'),
+    hostId: HostIdSchema.describe('The computer the agent runs on; the home when placed nowhere.'),
+    move: z
+      .object({
+        toHostId: HostIdSchema.describe('The computer it goes to.'),
+        phase: z
+          .enum(AGENT_MOVE_PHASES)
+          .describe(
+            '`draining`: the old computer is giving the agent up, and nothing of the agent starts. ' +
+              '`placed`: it runs on the new computer as soon as that computer says it is ready.'
+          ),
+        askedAt: z.string().describe('When a person asked for the move. ISO 8601.'),
+      })
+      .nullable()
+      .describe('The move under way, or null.'),
+  })
+  .openapi('AgentPlacement');
+
+/** One {@link AgentPlacementSchema}. */
+export type AgentPlacement = z.infer<typeof AgentPlacementSchema>;

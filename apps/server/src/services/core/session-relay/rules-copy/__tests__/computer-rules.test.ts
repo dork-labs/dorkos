@@ -21,7 +21,7 @@ import path from 'node:path';
 import type { RelayComputerFrame } from '@dorkos/shared/session-relay';
 import { ComputerRules } from '../computer-rules.js';
 import { RulesDisk } from '../rules-disk.js';
-import { COMPUTER, RUN, copyOf, homeKey, signed } from './rules-fixture.js';
+import { AGENT, COMPUTER, RUN, copyOf, homeKey, signed } from './rules-fixture.js';
 
 const home = homeKey();
 const OTHER_RUN = '01KJXYKJYW4N8QGQ5W4GB6YR02';
@@ -29,15 +29,37 @@ const OTHER_RUN = '01KJXYKJYW4N8QGQ5W4GB6YR02';
 let dorkHome: string;
 let now: number;
 let disk: RulesDisk;
+/** Agents whose runner lease has ended here (W18). */
+let lapsed: Set<string>;
+/** Every write and delete a test asked of the disk. */
+let onDisk: Promise<void>[];
+
+/** The real disk, whose work the cleanup can wait for. */
+class WaitedDisk extends RulesDisk {
+  override write(...args: Parameters<RulesDisk['write']>): Promise<void> {
+    const done = super.write(...args);
+    onDisk.push(done);
+    return done;
+  }
+  override remove(runId: string): Promise<void> {
+    const done = super.remove(runId);
+    onDisk.push(done);
+    return done;
+  }
+}
+
 beforeEach(() => {
+  onDisk = [];
+  lapsed = new Set();
   const mine = mkdtempSync(path.join(os.tmpdir(), 'computer-rules-'));
   dorkHome = mine;
   now = 5_000;
   // Its own folder, so an earlier test's late writes never land here.
-  disk = new RulesDisk(() => mine);
+  disk = new WaitedDisk(() => mine);
 });
 afterEach(async () => {
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  // A copy still on its way to disk would fill the folder again while it is deleted.
+  await Promise.all(onDisk);
   rmSync(dorkHome, { recursive: true, force: true });
 });
 
@@ -45,6 +67,7 @@ function rules(): ComputerRules {
   return new ComputerRules({
     pin: () => ({ hubKey: home.raw, computerId: COMPUTER }),
     agents: { holds: () => true },
+    leases: { holds: (agentId) => !lapsed.has(agentId) },
     disk,
     steady: () => now,
   });
@@ -159,10 +182,34 @@ describe('ComputerRules', () => {
     expect(store.decides(RUN, 'task-1')).toBe(false);
   });
 
+  it('decides nothing once the agent’s runner lease has ended here (W18)', () => {
+    const store = rules();
+    store.bind(RUN);
+    store.put(signed(home.privateKey, copyOf()));
+    expect(store.decides(RUN)).toBe(true);
+    lapsed.add(AGENT);
+    expect(store.decides(RUN)).toBe(false);
+  });
+
+  it('drops every copy of an agent at once, keeping each version as a floor (W18)', () => {
+    const store = rules();
+    store.bind(RUN);
+    store.put(signed(home.privateKey, copyOf({ version: 2 })));
+    store.put(signed(home.privateKey, copyOf({ runId: OTHER_RUN })));
+    expect(store.holdsCopyOf(AGENT)).toBe(true);
+    store.dropAgent(AGENT);
+    expect(store.holdsCopyOf(AGENT)).toBe(false);
+    expect(store.hasValidCopy(RUN)).toBe(false);
+    expect(store.hasValidCopy(OTHER_RUN)).toBe(false);
+    // The dropped copy's own bytes never bring it back.
+    expect(store.put(signed(home.privateKey, copyOf({ version: 2 }))).ok).toBe(false);
+  });
+
   it('answers not_linked before it has a pin, and keeps nothing', () => {
     const store = new ComputerRules({
       pin: () => null,
       agents: { holds: () => true },
+      leases: { holds: () => true },
       disk,
       steady: () => now,
     });

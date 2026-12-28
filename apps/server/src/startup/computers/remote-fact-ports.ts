@@ -63,11 +63,25 @@ const ROWS = {
   },
 } as const;
 
-/** What became of the run, for the row's reason. */
-function whatBecame(event: RemoteRunOpened): string {
-  if (event.kind === 'opened') return `agent ${event.agentId ?? 'not synced'}`;
-  if (event.kind === 'refused') return `refused: ${event.why}`;
-  return `waits for run ${event.behind}`;
+/**
+ * The agent of a run a computer opened, for its row. An agent the home did not
+ * keep is still named, as leaving that computer when the home's own record says
+ * so, else as that computer's word, so the run can be traced (W18).
+ */
+function agentWords(event: Exclude<RemoteRunOpened, { kind: 'waiting' }>): string {
+  const named = event.namedAgentId;
+  if (event.kind === 'opened' && event.agentId !== null) return `agent ${event.agentId}`;
+  if (named === null) return 'agent not synced';
+  const hostId = hostIdOfRef(event.hostId);
+  return hostId !== null && agentSync()?.leavingFrom(hostId, named)
+    ? `agent ${named}, leaving this computer`
+    : `agent not synced; the computer named ${named}`;
+}
+
+/** The run's agent and what became of it, for the row's reason. */
+function whatBecame(event: RemoteRunOpened): string[] {
+  if (event.kind === 'waiting') return [`waits for run ${event.behind}`];
+  return [agentWords(event), ...(event.kind === 'refused' ? [`refused: ${event.why}`] : [])];
 }
 
 /**
@@ -93,7 +107,7 @@ export function recordRemoteRunOpened(event: RemoteRunOpened): void {
       containerId: event.hostId,
       ...(record ? { name: record.name } : {}),
     },
-    reason: [`boot ${event.bootId}`, `chat ${event.sessionId}`, whatBecame(event)].join('; '),
+    reason: [`boot ${event.bootId}`, `chat ${event.sessionId}`, ...whatBecame(event)].join('; '),
     // Read by whoever linked the computer, and by admins when nobody did.
     ...(record?.linkedBy ? visibility : { visibility: 'admins' as const }),
   });

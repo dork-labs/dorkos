@@ -7,15 +7,19 @@
  * - **Sent:** the computer's receipt is the answer.
  * - **The computer is away** (D13): the receipt is `unconfirmed` at once.
  *   The home forgets its view of the run's copy, so no status answer renews
- *   it, and sends `rules.drop` for it the moment the computer is back. The
- *   run ends when its copy's life ends at the latest, and the stop request
- *   already written on the run means recovery continues nothing.
+ *   it, and sends `rules.drop` for it the moment the computer is back, then
+ *   `turn.stop`: a dropped copy only refuses the turn's next call, so the
+ *   agent could go on writing (W18). The stop request already written on the
+ *   run means recovery continues nothing.
  * - **Sent, but no answer** (a drop, D7): the receipt is `unconfirmed`, and
  *   `turn.stop` is sent again when the computer is back. The receipt that
  *   answers the resend is not recorded: one receipt per stop.
  *
  * - **Already on its way:** a second stop of the same run joins the first and
  *   shares its receipt, so the computer is asked once (W17).
+ *
+ * - **After the home restarts** none of this is known: {@link RemoteStops.tried}
+ *   says so, and the next status that holds the run asks again (`late-stops.ts`, W18).
  *
  * A stop of one background item while away is `unconfirmed` and is not sent
  * again: the run's own copy and turn are left alone, but no copy signed from
@@ -33,7 +37,7 @@ import type { ComputerStatusRuns } from '@dorkos/shared/wire/status';
 import { logger } from '../../../../lib/logger.js';
 import type { HomeRules, RulesChannel } from '../rules-copy/home-rules.js';
 
-/** What a stop still owes the computer once it is back. */
+/** What a stop still owes the computer once it is back; a `drop` is followed by the stop. */
 type Owed = 'drop' | 'stop';
 
 /** The receipt for a stop the computer did not confirm. */
@@ -47,6 +51,8 @@ export class RemoteStops {
   private readonly owed = new Map<string, Owed>();
   /** Each whole-run stop on its way, so a second one joins it. */
   private readonly sending = new Map<string, Promise<InterruptReceipt>>();
+  /** Each run this process was asked to stop whole: what its stop owes is known here. */
+  private readonly asked = new Set<string>();
 
   /**
    * Hold no owed stops yet.
@@ -68,6 +74,7 @@ export class RemoteStops {
     runId: string,
     backgroundWorkId?: string
   ): Promise<InterruptReceipt> {
+    if (backgroundWorkId === undefined) this.asked.add(runId);
     if (channel === null) {
       if (backgroundWorkId === undefined) {
         // No renewal for it from now: its copy ends with its life, or with the drop on return.
@@ -105,7 +112,7 @@ export class RemoteStops {
     );
     if (answer.ok) return answer.body as InterruptReceipt;
     // Sent, or about to be, with no answer: send it again once the computer is back.
-    if (whole && answer.error.code !== 'needs_update') this.owed.set(runId, 'stop');
+    if (whole && answer.error.code !== 'needs_update') this.owe(runId, 'stop');
     return UNCONFIRMED;
   }
 
@@ -116,6 +123,16 @@ export class RemoteStops {
    */
   owes(runId: string): boolean {
     return this.owed.has(runId);
+  }
+
+  /**
+   * Whether this process was asked to stop the whole run, so its stop was
+   * sent, is on its way or is owed. False after the home restarted.
+   *
+   * @param runId - The run.
+   */
+  tried(runId: string): boolean {
+    return this.asked.has(runId);
   }
 
   /**
@@ -138,14 +155,12 @@ export class RemoteStops {
         continue;
       }
       this.owed.delete(runId);
+      let left = owed;
       try {
-        const sent =
-          owed === 'drop'
-            ? (await this.rules.dropRules(channel, runId)).ok
-            : await this.resend(channel, runId);
-        if (!sent) this.owed.set(runId, owed);
+        if (left === 'drop' && (await this.rules.dropRules(channel, runId)).ok) left = 'stop';
+        if (left === 'drop' || !(await this.resend(channel, runId))) this.owe(runId, left);
       } catch (error) {
-        this.owed.set(runId, owed);
+        this.owe(runId, left);
         logger.warn('[HubRelay] A stop owed to a computer could not be sent', {
           error: (error as Error).name,
         });
@@ -160,6 +175,12 @@ export class RemoteStops {
    */
   forget(runId: string): void {
     this.owed.delete(runId);
+    this.asked.delete(runId);
+  }
+
+  /** Keep what a send still owes, unless the run was let go while it was on its way. */
+  private owe(runId: string, owed: Owed): void {
+    if (this.asked.has(runId)) this.owed.set(runId, owed);
   }
 
   /** Send a stop again; its receipt is not recorded (one receipt per stop). */
@@ -170,6 +191,7 @@ export class RemoteStops {
       (id) => encodeTurnControlFrame(id, request),
       parseTurnControlAnswer(request)
     );
-    return answer.ok;
+    // A computer that does not serve the stop is never owed one.
+    return answer.ok || answer.error.code === 'needs_update';
   }
 }

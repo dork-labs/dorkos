@@ -219,6 +219,7 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     wire: {
       runById: (runId) => getRunRecord()?.store.get(runId),
       placementHostOf: (agentId) => computers.placementHostOf(agentId),
+      leaving: (agentId) => computers.leaving(agentId),
       isOwnedBy,
     },
   };

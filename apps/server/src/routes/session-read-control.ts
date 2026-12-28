@@ -119,6 +119,8 @@ async function readChat(
   // toolbar shows the chosen mode and model, including for a retired id.
   overlayStoredSettings([session], runtimeRegistry);
   applySessionOriginOverlays([session], sessionOriginResolvers(deps));
+  // Its agent moved to another computer, so the chat takes no new turn (W18).
+  session.staysOn = deps.staysOn?.(sessionId);
   // The same fleet fields the list carries (spec claude-account-fleet D7). It runs
   // first: the usage block below spreads onto the status it sets.
   await applySessionFleetOverlay([session], sessionFleetOverlayDeps());

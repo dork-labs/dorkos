@@ -11,9 +11,13 @@
  * the strictest level.
  */
 import { generateKeyPairSync, sign } from 'node:crypto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import type { PermissionStop, RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
+import type {
+  PermissionStop,
+  RuntimeCapabilities,
+  TurnPermissionCeiling,
+} from '@dorkos/shared/agent-runtime';
 import { READ_ONLY_LEVEL, levelOfMode, resolveStopMode } from '@dorkos/shared/permission-semantics';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import { RulesRequestFrameSchema, readRulesCopy, type RulesCopy } from '@dorkos/shared/wire/rules';
@@ -24,16 +28,12 @@ import {
 } from '../../../services/core/hub-relay/rules-copy/home-rules.js';
 import { RemoteRunRules } from '../../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { ranUnder } from '../../../services/core/turn-power/__tests__/teammate-turn.fixture.js';
+import { setChatRiseFacts } from '../../../services/core/turn-power/chat-rise-facts.js';
 import { setChatTurnRecordDb } from '../../../services/core/turn-power/chat-row/chat-turn-record.js';
 import { buildTurnRules } from '../../../services/core/turn-power/turn-rules/builder.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
-import {
-  agentRuntimeOf,
-  boundAtHome,
-  homeLevelOf,
-  remoteRunInputsOf,
-  type HomeLevelSources,
-} from '../remote-hand-over.js';
+import { boundAtHome, remoteRunInputsOf } from '../remote-hand-over.js';
+import { agentRuntimeOf, homeLevelOf, type HomeLevelSources } from '../remote-level.js';
 
 const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
 const CHAT = '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a2b';
@@ -79,6 +79,7 @@ function sources(over: Partial<HomeLevelSources> = {}) {
     agentPath: (agentId) => (agentId === AGENT ? HOME : undefined),
     // The chat binding's runtime type: the agent's own runtime, not the forwarding one.
     runtimeOf: (sessionId) => (sessionId === CHAT ? 'claude-code' : null),
+    chatMode: () => null,
     capabilitiesOf: (type) => REGISTRY[type],
     readLevel: readStops(STOPS, read),
     ...over,
@@ -87,6 +88,18 @@ function sources(over: Partial<HomeLevelSources> = {}) {
 }
 
 const run = { agentId: AGENT, sessionId: CHAT };
+
+/** Whether a person set the chat's mode by hand, which keeps it from following its agent up. */
+let byPerson = false;
+beforeEach(() => {
+  byPerson = false;
+  setChatRiseFacts({
+    mayRise: () => !byPerson,
+    personSet: () => byPerson,
+    notePersonSetMode: () => {},
+  });
+});
+afterEach(() => setChatRiseFacts(null));
 
 describe('O7: a synced copy that claims a higher level changes nothing', () => {
   it('reads the level at the agent’s home on this home, never the computer’s copy', async () => {
@@ -143,9 +156,89 @@ describe('O7: a synced copy that claims a higher level changes nothing', () => {
     expect(await homeLevelOf(noModes.all, run)).toEqual(READ_ONLY_LEVEL);
   });
 
-  it('adds no bound when nothing is set anywhere, as for a chat on this Mac', async () => {
+  it('is the runtime’s default when nothing is set anywhere, as for a chat on this Mac', async () => {
     const { all } = sources({ readLevel: readStops({}) });
-    expect(await homeLevelOf(all, run)).toBeNull();
+    expect(await homeLevelOf(all, run)).toEqual(levelOfMode(MODES, MODES.default));
+  });
+});
+
+describe('the level the same turn would run at on this Mac', () => {
+  const level = (mode: string) => levelOfMode(MODES, mode);
+  /** The level of a run whose agent has `stop`, in a chat stored at `stored`. */
+  const held = (stop: PermissionStop | null, stored: string | null, start: object = {}) =>
+    homeLevelOf(sources({ readLevel: readStops({ [HOME]: stop }), chatMode: () => stored }).all, {
+      ...run,
+      ...start,
+    });
+
+  it('keeps a read-only chat read only, whatever its agent’s level', async () => {
+    expect(await held('autonomy', 'plan')).toEqual(level('plan'));
+    expect(await held(null, 'plan')).toEqual(level('plan'));
+  });
+
+  it('follows the agent up only in a chat whose mode no person set, and always down', async () => {
+    expect(await held('autonomy', 'default')).toEqual(level('bypassPermissions'));
+    byPerson = true;
+    expect(await held('autonomy', 'default')).toEqual(level('default'));
+    expect(await held('ask', 'bypassPermissions')).toEqual(level('default'));
+  });
+
+  it('is the agent’s when neither the chat nor the start names one, attended or not', async () => {
+    byPerson = true;
+    expect(await held('autonomy', null)).toEqual(level('bypassPermissions'));
+    expect(await held('autonomy', null, { unattended: true })).toEqual(level('bypassPermissions'));
+    expect(await held(null, null, { unattended: true })).toEqual(level(MODES.default!));
+    // A level the start names still holds, with nothing on the chat's row.
+    const sent = { sendMode: 'default', unattended: true };
+    expect(await held('autonomy', null, sent)).toEqual(level('default'));
+  });
+
+  it('leaves the start’s own bound to hold beside it, as a to-do’s or a stranger’s does', async () => {
+    const levels = sources({ readLevel: readStops({ [HOME]: 'autonomy' }) }).all;
+    const full = level('bypassPermissions')!;
+    const ask = level('default')!;
+    /** The level signed for a Full agent's start with this bound, in a chat that stores none. */
+    const signed = async (permissionCeiling: TurnPermissionCeiling) => {
+      const { kept, home, channel, puts } = signer(levels);
+      const runId = '01KJXYKJYW4N8QGQ5W4GB6Y003';
+      const start = { sessionId: CHAT, agentId: AGENT, origin: { kind: 'interactive' } };
+      kept.keep(
+        runId,
+        remoteRunInputsOf({ ...start, unattended: true, permissionCeiling } as never, COMPUTER)
+      );
+      await kept.readLevel(runId);
+      await home.putRules(channel, { computerId: COMPUTER, runId, ...run, phase: 'turn' });
+      return puts[0]!.rules.level;
+    };
+    expect(await signed(full)).toEqual([full, full]);
+    expect(await signed(ask)).toEqual([ask, full]);
+    expect(await signed('runtime-default')).toEqual(['runtime-default', full]);
+  });
+
+  it('counts the level a schedule or a chat connection sends, and never rises past it', async () => {
+    const sent = (over: object) =>
+      remoteRunInputsOf(
+        { sessionId: CHAT, agentId: AGENT, origin: { kind: 'interactive' }, ...over } as never,
+        COMPUTER
+      );
+    const relay = sent({ relay: { permissionMode: 'default' } });
+    expect(await held('autonomy', 'bypassPermissions', relay)).toEqual(level('default'));
+    const task = sent({ task: { permissionMode: 'acceptEdits' }, unattended: true });
+    expect(await held('autonomy', 'bypassPermissions', task)).toEqual(level('acceptEdits'));
+    // The start's own level is no bound of the start: a clean start stays one.
+    expect(relay.permissionCeiling).toBeUndefined();
+  });
+
+  it('is read only when the chat’s mode cannot be read, and the default when it is no mode there', async () => {
+    const unreadable = sources({
+      readLevel: readStops({ [HOME]: 'autonomy' }),
+      chatMode: () => {
+        throw new Error('unreadable');
+      },
+    });
+    expect(await homeLevelOf(unreadable.all, run)).toEqual(READ_ONLY_LEVEL);
+    byPerson = true;
+    expect(await held('autonomy', 'no-such-mode')).toEqual(level(MODES.default!));
   });
 });
 
@@ -176,6 +269,7 @@ function signer(levels: HomeLevelSources) {
     {
       builder: { rules: (copy) => kept.rulesOf(copy) },
       versions: { next: () => ++version },
+      lease: { leftMs: () => 300_000 },
       sign: (data) => sign(null, data, key.privateKey),
     },
     () => 0

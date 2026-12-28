@@ -26,13 +26,12 @@ import {
   waitForExtensions,
 } from '../../services/extensions/boot/extension-readiness.js';
 import { mountRelayRoutes } from './relay-routes.js';
+import { sessionOriginResolvers } from '../reads/session-origins.js';
 import { connectorEventMiniApps } from './capability-wiring/connector-event-mini-apps.js';
-import type { SessionOriginResolvers } from '../../services/session/index.js';
-import { getSessionStartedByStore } from '../../services/conversations/chat-origin/session-started-by-store.js';
-import { getSessionTouchStore } from '../../services/conversations/chat-origin/session-touch-store.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
 import { heartbeatTurnMarks } from './capability-wiring/heartbeat-turn-marks.js';
 import { localBirthGuard } from '../computers/agent-run-starts.js';
+import { chatStaysOnNow } from '../computers/remote-hand-over.js';
 import { getRunRecord, handOverTurn, turnPort } from '../../services/runs/index.js';
 import { sessionListBroadcaster } from '../../services/session/catalog/session-list-broadcaster.js';
 import { wireSessionVisibility } from '../../services/record/audit/index.js';
@@ -77,8 +76,6 @@ import {
   notifyAgentCreated,
 } from '../../services/core/agent-created-hook.js';
 import { joinTeamRoom } from '../../services/rooms/ensure-team-room.js';
-import { fenceRoomOrigins } from '../../services/rooms/agent-facing-room-name.js';
-import { getBridgeStore } from '../../services/rooms/index.js';
 import { runAgentCreatedProjection } from '../../services/harness/project-on-agent-created.js';
 import { rebindShapeSchedulesForAgent } from '../../services/shapes/rebind-schedules.js';
 import { listInstalledShapeManifests } from '../../services/shapes/shape-services.js';
@@ -256,36 +253,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   // Relay routes, only when Relay is enabled and started.
   if (relayEnabled && refs.relayCore) mountRelayRoutes(refs, built);
 
-  // Session-origin overlays (session-origin-legibility, team-room-home §D2.3):
-  // two narrow batched lookups, mirroring the meshCore/relayCore pattern. Each
-  // is its own read rather than a widening of any bag: a session list asks one
-  // question of the rooms domain ("is this id a room's turn?") and one of Tasks
-  // ("is this id a scheduled run?"), and answering them must not drag either
-  // store into the session router's imports. A Tasks-disabled install leaves
-  // the second unset, which both overlays treat as a safe no-op.
-  //
-  // Wired to the session routes (`deps.sessions`) AND to the global session-list
-  // stream below, because both produce client-visible session rows and a room
-  // turn must read the same way whichever one a client heard it from (DOR-1141).
-  const origins: SessionOriginResolvers = {};
-  if (refs.taskStore) {
-    origins.resolveTaskOrigins = (sessionIds: string[]) =>
-      refs.taskStore!.resolveTaskOrigins(sessionIds);
-  }
-  // A bridged group nobody renamed is labelled as every agent surface names it (DOR-4453).
-  origins.resolveRoomOrigins = (sessionIds: string[]) =>
-    fenceRoomOrigins(roomStore.resolveRoomOrigins(sessionIds), roomStore, getBridgeStore());
-  // Who started a chat (spec `flow-multiproject` §7.7): the third overlay, a
-  // batched read of `session_started_by`, and the extension names its first
-  // line says.
-  origins.resolveStartedBy = (sessionIds: string[]) =>
-    getSessionStartedByStore()?.getMany(sessionIds) ?? new Map();
-  origins.extensionNameOf = (extensionId: string) =>
-    refs.extensionManager?.get(extensionId)?.manifest.name ?? extensionId;
-  // What you did in each chat (spec `your-activity-first` D5), set before the broadcaster takes
-  // its resolvers, so the live stream carries it exactly as the routes do.
-  origins.resolveTouches = (sessionIds: string[]) =>
-    getSessionTouchStore()?.resolve(sessionIds) ?? new Map();
+  // Where each chat came from, for the session routes and the live session list.
+  const origins = sessionOriginResolvers(refs, roomStore);
   // Agents wake on a beat or an event (spec `heartbeats`); sets the beat-chat label resolver.
   heartbeats.startHeartbeats({
     checkFreshChat: localBirthGuard(),
@@ -399,6 +368,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     roomSessionPlace: refs.roomSessionPlacePort,
     // A message from the chat box starts its turn through the turn port (T6c).
     turns: { handOver: (input) => handOverTurn(input), port: turnPort },
+    staysOn: chatStaysOnNow,
     // An app's "opened by" mark on a canvas names only an app whose screens
     // run (DOR-3293), answered by the extension manager's own records.
     appScreenRuns: (id) =>

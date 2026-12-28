@@ -66,7 +66,7 @@ import {
 import { dropQueuedChatMessages } from './stops/drop-queued-chat-messages.js';
 import { getMessageQueueStore } from '../../session/message-queue-store.js';
 import { queueKeyOf } from '../../session/resolution/session-key-registry.js';
-import { cancelQueuedMessage } from '../../session/queued-message-edits.js';
+import { cancelQueuedMessage, tookOff } from '../../session/queued-message-edits.js';
 import {
   noteChatTurnSettled,
   noteChatTurnStarted,
@@ -551,7 +551,7 @@ export class ChatMessageService {
       {
         ...this.deps,
         queued: (chat) => getMessageQueueStore()?.list(queueKeyOf(chat)) ?? [],
-        cancel: (chat, rowId) => cancelQueuedMessage(chat, rowId) !== undefined,
+        cancel: (chat, rowId) => tookOff(cancelQueuedMessage(chat, rowId)),
       },
       input.chat,
       `${byLine} before it ran.`

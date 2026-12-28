@@ -92,7 +92,9 @@ beforeAll(() => {
   bare = path.join(root, 'remote.git');
   url = `file://${bare}`;
   git(root, 'init', '-q', '--bare', '-b', 'main', bare);
-  git(bare, 'config', 'uploadpack.allowFilter', 'true');
+  // Named by --git-dir: an agent shell sets safe.bareRepository=explicit, which refuses a bare
+  // repository found by its folder.
+  git(root, '--git-dir', bare, 'config', 'uploadpack.allowFilter', 'true');
   git(root, 'init', '-q', '-b', 'main', work);
   git(work, 'config', 'user.email', 't@example.com');
   git(work, 'config', 'user.name', 't');

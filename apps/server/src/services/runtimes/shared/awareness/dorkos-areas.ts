@@ -293,6 +293,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // The computers this space's agents run on ride here with no words of their own (W5):
       // agents read them through `dorkos call`; only a person renames one.
       'space-computers.',
+      // Where an agent runs and a person's move of it (W18), a prefix on purpose: it covers
+      // `agents.placement`, which agents read the same way, and `agents.place`, person-only.
+      'agents.place',
     ],
     areas: ['agents', 'safety'],
   },

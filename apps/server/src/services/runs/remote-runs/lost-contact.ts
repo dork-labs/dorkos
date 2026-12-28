@@ -9,7 +9,9 @@
  * - a `started` run ends by 11, a `running` run by 12.
  *
  * Its `recovery_decided_at` is stamped in the same write, so recovery never
- * continues it, and nothing is replayed. Once that write commits, its lease
+ * continues it, and nothing is replayed. Its chat is marked in the same write,
+ * as nobody can say what the turn read (W18); a chat that cannot be marked
+ * leaves its run live for the next pass. Once that write commits, its lease
  * is dropped and its sent start let go on its computer's face, so the face no
  * longer holds it.
  *
@@ -23,6 +25,7 @@
  *
  * @module services/runs/remote-runs/lost-contact
  */
+import { logger } from '../../../lib/logger.js';
 import type { RunStore } from '../run-store.js';
 import { isRemoteRunOwner } from '../wire-receipts/remote-owner.js';
 import type { RemoteLeases } from './remote-lease.js';
@@ -36,6 +39,8 @@ export interface LostContactDeps {
    * with it, once its end has committed: the face no longer holds it.
    */
   release(runId: string): void;
+  /** Mark the chat of a run about to end so; a throw leaves that run live. */
+  markChat?(sessionId: string): void;
   /** When this process started, on the leases' steady clock; its origin by default. */
   readonly bootAt?: number;
 }
@@ -54,12 +59,13 @@ export function endLostContact(deps: LostContactDeps): string[] {
   for (const live of remote) {
     deps.leases.ensure(live.id, deps.bootAt);
     if (deps.leases.holds(live.id)) continue;
-    const done = deps.runs.transaction(() => {
+    const end = () => {
       let run = deps.runs.get(live.id);
       if (!run || run.ownerEpoch !== live.ownerEpoch) return false;
       if (run.status !== 'starting' && run.status !== 'started' && run.status !== 'running') {
         return false;
       }
+      deps.markChat?.(run.sessionId);
       const assumed = run.status === 'starting';
       if (assumed) run = deps.runs.move(run, 'started', { startedAt: deps.runs.stamp() });
       const stamp = deps.runs.stamp();
@@ -75,7 +81,17 @@ export function endLostContact(deps: LostContactDeps): string[] {
         },
       });
       return true;
-    });
+    };
+    let done: boolean;
+    try {
+      done = deps.runs.transaction(end);
+    } catch (error) {
+      logger.warn('[RemoteRuns] could not end a run out of contact; the next pass tries again', {
+        runId: live.id,
+        error: (error as Error).name,
+      });
+      continue;
+    }
     // Held in memory, so let go only once the end has committed, as every other path does.
     if (done) {
       deps.leases.drop(live.id);

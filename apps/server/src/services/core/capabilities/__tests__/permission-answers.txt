@@ -206,6 +206,7 @@ relay: add_connection, save_connection, test_connection, turn_on_connection
   nobody watching, Full       ddddd ddddd ddddd ddddd ddddd
   no agent named              ddddd ddddd ddddd ddddd ddddd
 agent: get_send_policy, migrate_persona, set_send_policy
+agents: place
 chat: stop_background_work, view_received_message
 cloud: assign_seat, cancel_link_flow, cancel_move, check_account_link, dismiss_credits_notice, keep_community, open_billing_page, release_seat, request_account_deletion, request_account_export, restore_community, start_community, start_link_flow, take_community_claim_link, undo_filled_credits, unlink_account
 computers: create, get_frame, get_status, open_sign_in_window, return_control, send_input, start, start_chat, stop, take_control
@@ -270,6 +271,7 @@ ui: patch_canvas_state, send_canvas_event
   no agent named              rrrrr rrrrr rrrrr rrrrr rrrrr
 (no domain): accounts_probe, accounts_usage, binding_list, binding_list_sessions, get_agent, get_extension_api, get_extension_errors, get_server_info, get_session_count, list_extensions, mesh_inspect, mesh_list, mesh_query_topology, mesh_status, ping, relay_get_metrics, relay_get_trace, relay_list_adapters, relay_list_endpoints, relay_notify_user, tasks_get_run_history, tasks_list
 agent: current, list_paused, pause, resume
+agents: placement
 approvals: get_full_detail, list_pending, withdraw
 audit: account_timeline, get, query, running_chats, transcript_read, verify
 canvas: get_doc_event, list_doc_file_saves, list_doc_routes, list_doc_work, read_doc_channel, read_session_document, read_session_state

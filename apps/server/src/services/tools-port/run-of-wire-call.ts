@@ -13,7 +13,8 @@
  *   with no recorded agent is refused too: over the wire every run names one);
  * - the run is not owned by exactly this computer's boot: another computer's
  *   run, or an earlier boot's (G10);
- * - the agent's placement does not name this computer (G15);
+ * - the agent's placement does not name this computer (G15), or the agent is
+ *   being moved off it (W18);
  * - the run's chat ended;
  * - a main-thread call's run is not the chat's live run now, is still
  *   starting, was asked to stop or pause, or its agent is paused on the
@@ -65,6 +66,9 @@ export async function runOfWireCall(
   }
   if (wire.placementHostOf(run.agentId) !== hostId) {
     return { refused: 'an agent placed on another computer' };
+  }
+  if (wire.leaving(run.agentId)) {
+    return { refused: 'an agent being moved off this computer' };
   }
   if (!reads.background || reads.background.chatEnded(run.sessionId, run.id)) {
     return { refused: 'the run’s chat ended' };

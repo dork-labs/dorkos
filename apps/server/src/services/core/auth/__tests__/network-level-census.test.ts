@@ -226,6 +226,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'DELETE /api/program-claims',
       // Renaming a computer (W5): `act`, no network mode, so the dispatcher refuses the network.
       'PATCH /api/space-computers/:hostId',
+      // Moving an agent to another computer (W18): `act`, no network mode, so refused.
+      'PUT /api/agents/:agentId/placement',
       // Continuing a chat on another runtime (DOR-5552): `act`, no network mode, so refused.
       'POST /api/sessions/:sessionId/continue-on-runtime',
       // Where usage data goes (DOR-5000): `act`, no network mode, so refused, and

@@ -20,7 +20,7 @@ import { mountSessionSendMessage } from './session-send-message.js';
 import type { SessionTurns } from './session-chat-box.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
-import { ForkSessionRequestSchema } from '@dorkos/shared/schemas';
+import { ForkSessionRequestSchema, type SessionStaysOn } from '@dorkos/shared/schemas';
 import type { MeshCore } from '@dorkos/mesh';
 import { stampHistory } from '../services/conversations/chat-messages/chat-message-stamps.js';
 import * as historyWindow from '../services/conversations/chat-messages/screen/history-window.js';
@@ -123,6 +123,8 @@ export interface SessionRouteDeps extends SessionOriginResolvers, SessionCanvasD
   roomSessionBindings?: RoomBindingsPort;
   /** Where a room conversation runs, for a message that starts a turn in one (DOR-1624). */
   roomSessionPlace?: RoomSessionPlacePort;
+  /** The computer a chat stays on after its agent moved away (W18); absent on a bare test server. */
+  staysOn?: (sessionId: string) => SessionStaysOn | undefined;
   /** The turn port a message is handed over through (T6c); absent on a bare test server. */
   turns?: SessionTurns;
 }

@@ -9,6 +9,7 @@
  * @module services/session/running-chats/background-work
  */
 import path from 'node:path';
+import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { AgentChatsCapacity } from '@dorkos/shared/running-chats';
 import type { SessionStatus } from '@dorkos/shared/session-stream';
 import { agentLaunchMaxLive, agentLaunchSlotsInUse } from '../launch/launch-cap.js';
@@ -54,6 +55,28 @@ export interface LiveProjector {
  */
 export function backgroundWorkOf(_sessionId: string, status: SessionStatus): true | undefined {
   return (status.runningSubagentCount ?? 0) > 0 ? true : undefined;
+}
+
+/**
+ * The chats on this computer whose agent could still act with nobody writing:
+ * background work running ({@link backgroundWorkOf}), and also a timer it set or
+ * a report still owed, which only its runtime knows. A move of the agent off
+ * this computer waits for them all (W18).
+ *
+ * @param runtimes - The runtimes registered here
+ * @param statuses - Every live projector, replaced in tests
+ */
+export function chatsHoldingWork(
+  runtimes: readonly Pick<AgentRuntime, 'holdsBackgroundWork'>[],
+  statuses: () => LiveProjector[] = listProjectorStatuses
+): string[] {
+  return statuses()
+    .filter(
+      (entry) =>
+        backgroundWorkOf(entry.sessionId, entry.status) === true ||
+        runtimes.some((runtime) => runtime.holdsBackgroundWork?.(entry.sessionId) === true)
+    )
+    .map((entry) => entry.sessionId);
 }
 
 /**

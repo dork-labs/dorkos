@@ -45,6 +45,9 @@ export function conformanceMountMoveSamples(
 ): Record<string, Record<string, unknown>> {
   return {
     'computers.return_control': { leaseId: 'conformance-lease' },
+    // Where an agent runs: no such agent here, and moving one refuses the caller first (W18).
+    'agents.placement': { agentId: 'probe' },
+    'agents.place': { agentId: 'probe', hostId: '01JZZZZZZZZZZZZZZZZZZZZZZZ' },
     'workbench.check_frame_scripts': { kind: 'proxy', port: 9, path: '/' },
     // One desktop action: no agent computer is mounted here, so it answers unavailable.
     'computers.send_input': {
