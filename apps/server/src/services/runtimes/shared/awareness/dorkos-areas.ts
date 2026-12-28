@@ -354,7 +354,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'git.',
       // Where network access and remote access stand, and the Inbox an agent reads as empty
       // (DOR-4978). Marking it read and the push devices refuse every agent. Closing managed
-      // access and turning off the own tunnel only narrow, so any caller may (DOR-574).
+      // access and turning off the own tunnel follow a key's level; people and agents may (DOR-574).
       'lan-access.',
       'remote-access.',
       'tunnel.',

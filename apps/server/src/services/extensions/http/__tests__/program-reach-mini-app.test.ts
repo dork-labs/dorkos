@@ -16,6 +16,7 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
 import { useProgramKeys } from '../../../../http/__tests__/program-keys.js';
+import { keyLevelGate } from '../../../../lib/program-reach/key-level-gate.js';
 import { installPrograms } from '../../../../lib/program-reach/__tests__/program-fixture.js';
 import { installProgramReach } from '../../../../lib/program-reach/program-reach.js';
 import { assessPerson } from '../../../../lib/http/person-bar.js';
@@ -75,12 +76,16 @@ beforeAll(async () => {
     },
     APP
   );
-  const listener = honoGroupListener({
-    path: '/api/ext',
-    routes: createExtensionApiRoutes({
-      getServerHandler: (id: string) => (id === APP ? firstAnswer(proxy, app) : null),
-    }),
-  });
+  const listener = honoGroupListener(
+    {
+      path: '/api/ext',
+      routes: createExtensionApiRoutes({
+        getServerHandler: (id: string) => (id === APP ? firstAnswer(proxy, app) : null),
+      }),
+    },
+    // Where `http/hono-api.ts` mounts it: after the chain, ahead of the hand groups.
+    { before: keyLevelGate }
+  );
   target.mount((req, res) => {
     if (via !== 'direct') markIngress(req, via);
     listener(req, res);

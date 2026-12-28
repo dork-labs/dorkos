@@ -49,6 +49,7 @@ import {
   sendConnectorProblem,
 } from './connector-problems.js';
 import { gateResponse, toolRefusalProblem } from './capability-refusals.js';
+import { callerAccountFacts } from './caller-account-facts.js';
 import { PROGRAM_KEY_ROUTES as KEY } from '../services/connectors/principal/program-key-routes.js';
 
 /** Each row with its place in the list's own order, for a page keyed by that place. */
@@ -178,8 +179,11 @@ export function createConnectorExecutionRoutes(deps: ConnectorExecutionRouterDep
       const token = approvalToken(c);
       try {
         const capabilityId = deps.authorization.capabilityIdForTarget(principal, target);
+        // The key's level decides a change here as it does on `/invoke` (DOR-5325).
+        const { keyWrites } = await callerAccountFacts(honoRequestFacts(c));
         const result = await deps.capabilities.invoke(capabilityId, target, {
           serverPrincipal: principal,
+          ...(keyWrites ? { keyWrites } : {}),
           connectorAgentId: agentId,
           connectorSurface: surface,
           ...(token ? { approvalToken: token } : {}),

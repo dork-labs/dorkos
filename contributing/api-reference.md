@@ -1193,7 +1193,7 @@ Send a message to a subject pattern.
 
 The server sets the sender (`routes/relay-message-sender.ts`, DOR-5151). The person's own turn (`sessionLauncherOf`, the chat route's rule) keeps the `from` it names. A verified agent sends from its own registered address, anyone else from `relay.external.http`, and a caller other than the person naming a `relay.human.*` sender is refused, except a verified agent, which is sent from its own address. A message that is not the person's has its turn-shaping payload fields and `responseContext` removed and carries its agent's marks (`launcherTurnCeiling`). A verified agent's message to a chat's own address (`relay.agent.<runtime>.<sessionId>`) meets the chat route's place rule (`routes/relay-chat-place.ts`, `chatPlaceRefusal`, DOR-5200) and gets the same `403 DESK_NOT_OWN` answer.
 
-A program's message to a `relay.agent.*` subject (a caller that is neither the person nor a verified agent) is refused `403 forbidden`, "Send to an agent with POST /api/messages.", before anything is published; send to an agent with `agent.send` (`outsideAgentSendRefusal`, `routes/relay-message-sender.ts`).
+A program's message to a `relay.agent.*` subject (a caller that is neither the person nor a verified agent) is refused `403 forbidden`, "Send to an agent with POST /api/messages.", before anything is published; send to an agent with `agent.send` (`outsideAgentSendRefusal`, `routes/relay-message-sender.ts`). A program's key below Full autonomy is refused `403 forbidden` ahead of the route, whatever the subject (`lib/program-reach/key-level-gate.ts`).
 
 **Responses:**
 
