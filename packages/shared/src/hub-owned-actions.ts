@@ -121,6 +121,7 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['templates.create', 'agent templates'],
   ['templates.delete', 'agent templates'],
   ['shapes.fork', 'Shapes'],
+  ['shapes.apply', 'Shapes'],
   ['runs.clear_turn_usage', 'usage history'],
   // What DorkOS recorded about a page it previewed: the hub's previews, as on its REST path.
   ['workbench.check_frame_scripts', 'previews'],
@@ -170,6 +171,10 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['marketplace.review_held_back', 'packages'],
   ['marketplace.check_files', 'packages'],
   ['marketplace.create_source_refresh', 'packages'],
+  ['marketplace.install_package', 'packages'],
+  ['marketplace.apply_updates', 'packages'],
+  ['marketplace.create_dev_link', 'packages'],
+  ['marketplace.uninstall_package', 'packages'],
   ['operator.sidebar_add_to_group', 'sidebar'],
   ['operator.sidebar_remove_from_group', 'sidebar'],
   ['rooms.reseat', 'rooms'],

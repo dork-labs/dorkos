@@ -93,7 +93,7 @@ export function createMarketplaceMethods(baseUrl: string) {
     // --- Install ---
 
     async installMarketplacePackage(name: string, opts?: InstallOptions): Promise<InstallResult> {
-      return (await api.call('marketplace.installPackages', {
+      return (await api.call('marketplace.install_package', {
         path: { name },
         body: opts ?? {},
       })) as InstallResult;
@@ -105,7 +105,7 @@ export function createMarketplaceMethods(baseUrl: string) {
       name: string,
       opts?: UninstallOptions
     ): Promise<UninstallResult> {
-      return (await api.call('marketplace.createPackagesUninstall', {
+      return (await api.call('marketplace.uninstall_package', {
         path: { name },
         body: opts ?? {},
       })) as UninstallResult;
@@ -126,7 +126,7 @@ export function createMarketplaceMethods(baseUrl: string) {
       // `apply: true` is the route's literal switch: a POST without it is
       // refused, so an empty or mistyped body can never reinstall anything.
       // Each target carries what the person was shown, sent back untouched.
-      const result = (await api.call('marketplace.createUpdates', {
+      const result = (await api.call('marketplace.apply_updates', {
         body: { apply: true, targets, ...(projectPath !== undefined && { projectPath }) },
       })) as InstallationUpdatesResult | { status: string };
       // A 202 is the answer for an agent, whose update waits on an approval
@@ -168,7 +168,7 @@ export function createMarketplaceMethods(baseUrl: string) {
       // A `201` and a `202` both read as success, so the two outcomes are told
       // apart by the body: the tier gate's `202` carries
       // `status: 'approval_required'`, a made link never has a `status`.
-      const body = (await api.call('marketplace.createDevLinks', { body: input })) as
+      const body = (await api.call('marketplace.create_dev_link', { body: input })) as
         DevLinkStatus | CapabilityApprovalRequired;
       return 'status' in body && body.status === 'approval_required'
         ? { status: 'approval_required', approval: body }

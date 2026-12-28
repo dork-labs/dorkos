@@ -552,9 +552,7 @@ export function composeDorkOsCapabilityRegistry(
  * **Every** is literal, and it is load-bearing well beyond OpenAPI. Production
  * has one caller — `core/openapi-registry.ts`, which projects this registry into
  * the document — and the rest are guards that assert against it:
- * `routes/__tests__/shapes.test.ts` proves no capability has claimed the
- * `shapes.apply` id `routes/shapes.ts` reserves, `core/__tests__/dorkos-tool-gate.test.ts`
- * builds its tool-tier lookup from it, and the in-session tool-exposure and
+ * `core/__tests__/dorkos-tool-gate.test.ts` builds its tool-tier lookup from it, and the in-session tool-exposure and
  * context-tool-names suites build their probe sessions from it. A domain missing
  * from this list is a domain none of them can see. `connectorExecutionDomain` was
  * missing from exactly here between #1635 — which added it to the boot composer

@@ -120,11 +120,12 @@ const server = listeningServer(
       }),
       // Try again on the page a sign-in ends on, which ran whoever asked.
       capabilityGroup(createSignInLandingDomain({ get: ran, retry: ran } as never)),
-      // Forking a Shape, whose handler would read the active Shape through `ran`.
+      // Forking a Shape and applying one, whose handlers would read through `ran`.
       capabilityGroup(shapeListDomain, {
         shapeListDeps: {
           dorkHome: '/nowhere',
           activeShape: ran,
+          applyDeps: { manifestResolver: { resolve: ran } } as never,
           forkDeps: { dorkHome: '/nowhere', logger: noopLogger, getActiveShape: ran },
         },
       }),
@@ -175,6 +176,7 @@ describe('a revoked agent on the moved doors', () => {
     ['post', '/api/session-locations/chats', { kind: 'registered-agent', agentId: 'made-up' }],
     ['post', '/api/session-locations/00000000-0000-4000-8000-000000000001/chats', {}],
     ['post', '/api/shapes/made-up/fork', { name: 'my-copy' }],
+    ['post', '/api/shapes/made-up/applications', {}],
   ] as const)('%s %s is refused before its handler runs', async (method, path, body) => {
     const res = await request(server)[method](path).send(body);
     expect(res.status).toBe(403);

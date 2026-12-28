@@ -96,7 +96,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // events and save recovery, and choosing a connection's updates (DOR-4978).
 // 135 -> 126: starting, forking and moving a chat, reloading its plugins, and what its preview page
 // reported moved onto the mount (DOR-4978).
-const PENDING_CEILING = 126;
+// 126 -> 121: installing, updating, linking and removing a package, and applying a Shape, each answering a person and an agent differently (DOR-4978).
+const PENDING_CEILING = 121;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

@@ -15,8 +15,17 @@ export const TIER_GATE_EFFECTS: ProtectedEffect[] = [
     allowed: {
       'routes/run-stream-admission.ts':
         'one run’s stream, which a capability cannot serve: it asks the gate `runs.get` runs before it opens, so an area blocked for a caller is blocked there too (DOR-5321)',
-      'routes/marketplace/context.ts':
-        'the legacy marketplace mutation routes, which own a response contract the cockpit and CLI depend on; their shared `authorize` helper',
+      'services/core/capabilities/caller-split/declaration.ts':
+        'an agent’s call to a capability that answers people and agents differently, decided as the older action it stands for before `registry.invoke` runs it (DOR-4978)',
+      'services/core/capabilities/tier-enforcement.ts': 'the definition itself',
+    },
+  },
+  {
+    what: 'runs the tier gate once for one action a caller performs several times itself',
+    call: 'authorizeCapabilityBatch(',
+    allowed: {
+      'services/core/capabilities/caller-split/declaration.ts':
+        'an agent’s update of several packages, decided as the installs it stands for; only the ids on `MAY_ASK_AS_ONE` get this far (DOR-4978)',
       'services/core/capabilities/tier-enforcement.ts': 'the definition itself',
     },
   },
@@ -28,10 +37,8 @@ export const TIER_GATE_EFFECTS: ProtectedEffect[] = [
       // registry.ts must call enforceCapabilityTier directly again.
       'services/core/capabilities/package-review/continuation.ts':
         'the registry invoke gate, extracted for DOR-4868; ordinary requests call enforceCapabilityTier, and only a same-session/input one-shot grant with the exact content token can continue (DOR-467)',
-      'routes/shapes.ts':
-        'POST /api/shapes/:name/applications, which owns its own effect and has no capability twin — shapes is not a registry domain, and minting one purely so authorizeCapability had something to look up would add an agent-invocable path to the effect being closed (DOR-625)',
       'services/core/capabilities/tier-enforcement.ts':
-        'the definition itself, plus authorizeCapability next to it',
+        'the definition itself, plus authorizeCapability and authorizeCapabilityBatch next to it',
     },
   },
 ];

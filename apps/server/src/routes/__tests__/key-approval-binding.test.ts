@@ -5,12 +5,10 @@
  * covers and whichever door carries it. An agent's yes covers the call. The real
  * routes, two real keys and the real gate; only the handlers are stand-ins.
  */
-import { Hono } from 'hono';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { noopLogger } from '@dorkos/shared/logger';
 import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { createTestDb } from '@dorkos/test-utils/db';
-import type { ApiEnv } from '../../http/api-chain.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import type { AgentToolDeps } from '../../services/core/agent-tool-kit/agent-tool-kit.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
@@ -27,11 +25,8 @@ import {
 import { createExternalMcpServer } from '../../services/core/mcp-server.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
-import { gateResponse } from '../capability-refusals.js';
-import type { MarketplaceRouteDeps } from '../marketplace.js';
-import { createRouteContext } from '../marketplace/context.js';
+import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createMcpRoutes } from '../mcp.js';
-import { createShapesRoutes, type ShapesRouterDeps } from '../shapes.js';
 import { toolCall } from './room-capabilities-unverified-agent.fixtures.js';
 import { roomAuthorInstall } from './room-author-harness.js';
 
@@ -41,10 +36,12 @@ const install = roomAuthorInstall(() => []);
 const DOORS = {
   mcp: '/mcp',
   invoke: '/api/capabilities/marketplace.uninstall/invoke',
-  marketplace: '/api/test-marketplace/uninstall',
+  marketplace: '/api/marketplace/packages/sentry-monitor/uninstall',
   shapes: '/api/shapes/linear-ops/applications',
 } as const;
 type Door = keyof typeof DOORS;
+/** The paths only a key at Full autonomy may use; there the action itself is what asks. */
+const FULL_ONLY: readonly Door[] = ['marketplace', 'shapes'];
 const ARGS = { name: 'sentry-monitor' };
 
 type Caller = 'first key' | 'second key' | 'agent' | 'unregistered agent';
@@ -53,36 +50,32 @@ let secondKey: string;
 /** The door each allowed call reached its handler through. */
 let ran: string[];
 let approvals: ApprovalService;
+/** The level every key is at, set for the door each call goes through. */
+let level: keyof typeof PROGRAM_LEVELS;
 /** The key the command line saved at this computer, when a test names one. */
 let saved: 'every key' | undefined;
 
 beforeAll(async () => {
+  /** A real capability, with a handler that only notes it ran. */
+  const standIn = (id: string, door: string) => ({
+    ...composeCapabilityRegistryForDocs().get(id)!,
+    invoke: async () => {
+      ran.push(door);
+      return { ok: true };
+    },
+  });
+  const uninstall = standIn('marketplace.uninstall_package', 'marketplace');
+  const shape = standIn('shapes.apply', 'shapes');
   const registry = composeRegistry(
     [
       {
         name: 'marketplace',
-        capabilities: [
-          {
-            ...composeCapabilityRegistryForDocs().get('marketplace.uninstall')!,
-            invoke: async () => {
-              ran.push('capability');
-              return { ok: true };
-            },
-          },
-        ],
+        capabilities: [standIn('marketplace.uninstall', 'capability'), uninstall],
       },
+      { name: 'shapes', capabilities: [shape] },
     ],
     { logger: noopLogger }
   );
-  const { authorize } = createRouteContext({
-    capabilityRegistry: () => registry,
-  } as unknown as MarketplaceRouteDeps);
-  const marketplace = new Hono<ApiEnv>().post('/uninstall', async (c) => {
-    const decision = await authorize(c, 'marketplace.uninstall', ARGS);
-    if (decision.outcome !== 'allowed') return gateResponse(c, decision);
-    ran.push('marketplace');
-    return c.json({ ok: true });
-  });
   install.serve([
     {
       path: '/mcp',
@@ -98,19 +91,12 @@ beforeAll(async () => {
       ),
     },
     { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
-    { path: '/api/test-marketplace', routes: marketplace },
     {
-      path: '/api/shapes',
-      routes: createShapesRoutes({
-        applyDeps: {
-          manifestResolver: {
-            resolve: async () => {
-              ran.push('shapes');
-              return null;
-            },
-          },
-        },
-      } as unknown as ShapesRouterDeps),
+      path: '/',
+      routes: createCapabilityHttpRoutes({
+        registry: () => registry,
+        capabilities: [uninstall, shape],
+      }),
     },
   ]);
   const made = await getAuth()!.api.createApiKey({
@@ -121,19 +107,23 @@ beforeAll(async () => {
 
 beforeEach(() => {
   ran = [];
+  level = 'Ask first';
   saved = undefined;
   approvals = new ApprovalService(createTestDb());
   initCapabilityTierGate({ approvals });
   // An agent waits for a person too, so its yes can be told from a key's.
   initPermissionGate({
-    readConfig: () => ({ preset: 'full', defaults: { areas: {}, actions: {} } }),
+    readConfig: () => ({
+      preset: 'full',
+      defaults: { areas: {}, actions: { 'marketplace.uninstall': 'ask' } },
+    }),
     readAgentPermissions: async () => ({ actions: { 'marketplace.uninstall': 'ask' } }),
   });
   let read: string | undefined;
   installProgramReach({
     setting: (id) => {
       read = id;
-      return { reach: 'all', level: PROGRAM_LEVELS['Ask first'], wordsTrusted: false };
+      return { reach: 'all', level: PROGRAM_LEVELS[level], wordsTrusted: false };
     },
     seated: () => new Set(),
     savedKeyId: () => (saved ? read : undefined),
@@ -149,6 +139,7 @@ afterEach(() => {
 /** Make the call through a door, with an approval token when there is one. */
 async function call(caller: Caller, door: Door, approvalToken?: string): Promise<string> {
   const url = DOORS[door];
+  level = FULL_ONLY.includes(door) ? 'Full autonomy' : 'Ask first';
   // `/mcp` lets nobody in without a key, so an agent there sends its token beside one.
   const req = install.as('program key', 'post', url);
   if (caller === 'agent') req.set('x-test-agent', 'ana');

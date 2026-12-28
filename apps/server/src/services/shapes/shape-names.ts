@@ -1,7 +1,7 @@
 /**
- * What a Shape may be called, and how the Shape doors refuse a name: the hand
- * route that applies one (`routes/shapes.ts`) and the capability that forks
- * one (`shape-fork-capability.ts`) say the same.
+ * What a Shape may be called, and how the Shape doors refuse a name: the
+ * capability that applies one (`shape-apply-capability.ts`) and the one that forks one
+ * (`shape-fork-capability.ts`) say the same.
  *
  * @module services/shapes/shape-names
  */

@@ -768,13 +768,13 @@
       "reason": "DOR-2789. The refusal an agent gets when it calls the API-key-only service route from inside its own run; read by the calling agent, not shown in the app. `contains` pins the one string."
     },
     {
-      "path": "apps/server/src/routes/marketplace/context.ts",
+      "path": "apps/server/src/services/marketplace/doors/marketplace-agent-install-card.ts",
       "terms": ["sessions"],
       "contains": "it adds an agent whose sessions run what the package brings.",
       "reason": "DOR-2789. The requires_confirmation message the marketplace install route returns to the calling agent, telling it to resend with the token once a person approves; not shown in the app. `contains` pins the one string."
     },
     {
-      "path": "apps/server/src/routes/marketplace/context.ts",
+      "path": "apps/server/src/services/marketplace/doors/marketplace-agent-install-card.ts",
       "terms": ["session"],
       "contains": "it runs things on its own in every session, or replaces a pa",
       "reason": "DOR-2789. The requires_confirmation message the marketplace install route returns to the calling agent, telling it to resend with the token once a person approves; not shown in the app. `contains` pins the one string."

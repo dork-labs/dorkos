@@ -310,15 +310,15 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'operator.sidebar_remove_from_group': 'local',
   // What a package's npm libraries were found to have (DOR-2395) is a stranger's words.
   'marketplace.install': orAuditFinding(),
-  // A person's skip answers with nothing (DOR-3069).
-  'marketplace.skip_security_update': 'local',
-  // A person's undo answers with the version now installed (DOR-4852); no agent reaches it.
-  'marketplace.revert_update': 'local',
-  // ...and its checks carry a security fix's summary, the marketplace's words (DOR-3069).
+  'marketplace.install_package': orAuditFinding(),
+  // An update's checks also carry a security fix's summary, the marketplace's words (DOR-3069).
   'marketplace.update': orAuditFinding(anySecuritySummary('checks')),
+  'marketplace.apply_updates': orAuditFinding(anySecuritySummary('checks')),
   'marketplace.uninstall': 'local',
+  'marketplace.uninstall_package': 'local',
   'marketplace.create_package': 'local',
   'marketplace.link': 'local',
+  'marketplace.create_dev_link': 'local',
   'marketplace.cache_status': 'local',
   'marketplace.list_dev_links': 'local',
   // The cache, and raising a held-back card again (DOR-4978): counts, paths and `asked`.

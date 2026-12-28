@@ -47,6 +47,7 @@ import { OPERATING_SKILLS_PACK } from '@dorkos/operating-skills';
 import { noopLogger } from '@dorkos/shared/logger';
 
 import { composeDorkOsCapabilityRegistry } from '../self-description/dorkos-registry.js';
+import { withoutSecondWaysIn } from './destructive-actions-prose/destructive-actions-prose.fixtures.js';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
 import type { MarketplaceMcpDeps } from '../../marketplace-mcp/marketplace-mcp-tools.js';
 
@@ -83,17 +84,17 @@ const OWNING_SKILL: Record<string, string> = {
 };
 
 /** Registry capabilities that stop and ask, by id and by MCP tool name. */
-const destructiveCapabilities: DestructiveAction[] = composeDorkOsCapabilityRegistry({
-  logger: noopLogger,
-  operatorDeps: {} as AgentToolDeps,
-  marketplaceDeps: {} as MarketplaceMcpDeps,
-})
-  .capabilities.filter((c) => c.tier === 'destructive')
-  .map((c) => ({
-    label: gateViewOf(c).id,
-    names: [gateViewOf(c).id, c.surfaces.mcp?.toolName].filter((n): n is string => Boolean(n)),
-    source: 'capability-registry' as const,
-  }));
+const destructiveCapabilities: DestructiveAction[] = withoutSecondWaysIn(
+  composeDorkOsCapabilityRegistry({
+    logger: noopLogger,
+    operatorDeps: {} as AgentToolDeps,
+    marketplaceDeps: {} as MarketplaceMcpDeps,
+  }).capabilities.filter((c) => c.tier === 'destructive')
+).map((c) => ({
+  label: gateViewOf(c).id,
+  names: [gateViewOf(c).id, c.surfaces.mcp?.toolName].filter((n): n is string => Boolean(n)),
+  source: 'capability-registry' as const,
+}));
 
 const DESTRUCTIVE_ACTIONS: DestructiveAction[] = destructiveCapabilities;
 

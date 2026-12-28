@@ -8,8 +8,8 @@
  * because every capability in that domain declares `surfaces: {}` no projected
  * output changed — no route appeared or vanished, no tool list moved — so
  * nothing went red for two weeks. The only thing that shifted was the id space
- * the docs registry can see, which is what `routes/shapes.ts` reserves against
- * and what the MCP tier lookup reads.
+ * the docs registry can see, which is what the MCP tier
+ * lookup reads.
  *
  * So the pin is against the boot composer with EVERY domain enabled, rather
  * than against a second hand-written list that would drift in its own right.

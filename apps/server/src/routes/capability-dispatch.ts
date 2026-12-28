@@ -136,6 +136,7 @@ import { mintHttpAnswer } from '../services/core/capabilities/context/http-answe
 import { mintDocumentActorPass } from '../services/core/capabilities/context/document-actor.js';
 import { callerBindingPassFor } from '../services/core/capabilities/context/caller-binding.js';
 import { callerAccountFacts } from './caller-account-facts.js';
+import { callerSplitFor } from './capability-caller-split.js';
 
 /** What a request answers while boot has not handed the registry over. */
 const STILL_STARTING = 'DorkOS is still starting. Try again in a moment.';
@@ -483,6 +484,7 @@ async function invokeAs(
       ...(bindingPass ? { callerBindingPass: bindingPass } : {}),
       ...(approvalToken ? { approvalToken } : {}),
       ...(person ? { person } : {}),
+      ...callerSplitFor(capability, facts, call.rest === true),
       ...(call.accountDecision ? { accountDecision: call.accountDecision } : {}),
       ...(call.personBar ? { personBar: call.personBar } : {}),
       ...(call.placePass ? { placePass: call.placePass } : {}),

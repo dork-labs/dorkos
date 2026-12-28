@@ -178,6 +178,24 @@ const holds = {
   },
 } as unknown as DestructiveHoldService;
 
+/** The older action each split capability is decided as for an agent, with no folder to read. */
+const DECIDED_AS: Record<string, string> = {
+  'marketplace.apply_updates': 'marketplace.install',
+  'marketplace.create_dev_link': 'marketplace.link',
+  'marketplace.install_package': 'marketplace.install',
+  'marketplace.uninstall_package': 'marketplace.uninstall',
+};
+
+function olderCall(id: string): { id: string; input: unknown; change?: string } {
+  const older = DECIDED_AS[id];
+  if (!older) throw new Error(`Say which older action "${id}" is decided as.`);
+  return {
+    id: older,
+    input: INPUTS[older],
+    ...(older === 'marketplace.link' ? { change: 'made-up' } : {}),
+  };
+}
+
 /** One action with its real declarations and a handler that only says it was reached. */
 function standIn(capability: CapabilityDefinition): CapabilityDefinition {
   return {
@@ -198,7 +216,8 @@ function standIn(capability: CapabilityDefinition): CapabilityDefinition {
       ? {
           stepUpHold: {
             ...capability.stepUpHold,
-            when: () => true,
+            // A split capability holds every call a person makes, so it may have no `when`.
+            when: capability.callerSplit ? undefined : () => true,
             statement: () => ({
               target: 'made-up',
               input: {},
@@ -210,6 +229,9 @@ function standIn(capability: CapabilityDefinition): CapabilityDefinition {
             }),
           },
         }
+      : {}),
+    ...(capability.callerSplit?.gateAs
+      ? { callerSplit: { ...capability.callerSplit, gateAs: () => [olderCall(capability.id)] } }
       : {}),
     invoke: async () => {
       throw new Reached();

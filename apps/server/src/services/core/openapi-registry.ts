@@ -137,7 +137,6 @@ import {
 import { z } from 'zod';
 import { PackageTypeSchema } from '@dorkos/marketplace';
 import {
-  ConflictReportSchema,
   DisclosedEffectsSchema,
   PermissionPreviewSchema,
 } from '../marketplace/doors/marketplace-package-schemas.js';
@@ -147,7 +146,7 @@ import {
   problemResponse,
 } from './openapi/problem-openapi.js';
 import { documentSpacesGate } from './openapi/spaces-gate-openapi.js';
-import { PROBLEM_CONTENT_TYPE, ProblemSchema } from '@dorkos/shared/problem';
+import { ProblemSchema } from '@dorkos/shared/problem';
 
 /**
  * Simplified documentation mirror of the server-side `InstallRequest` minus `name`
@@ -193,156 +192,6 @@ const MarketplacePackageManifestSchema = z
     description: z.string().optional(),
   })
   .catchall(z.unknown());
-
-/**
- * Simplified documentation mirror of {@link import('../marketplace/types.js').InstallResult}.
- * Keep in sync with `apps/server/src/services/marketplace/types.ts`.
- */
-const InstallResultSchema = z.object({
-  ok: z.boolean(),
-  packageName: z.string(),
-  version: z.string(),
-  type: PackageTypeSchema,
-  installPath: z.string(),
-  manifest: MarketplacePackageManifestSchema,
-  warnings: z.array(z.string()),
-  dependencyWarnings: z.array(z.string()).optional(),
-});
-
-/** Simplified documentation mirror of the update flow's per-package advisory check. */
-const UpdateCheckResultSchema = z.object({
-  packageName: z.string(),
-  installedVersion: z.string(),
-  latestVersion: z.string(),
-  hasUpdate: z.boolean(),
-  marketplace: z.string(),
-  status: z.enum(['current', 'update-available', 'unknown']),
-  installedVersionSource: z.enum(['package', 'index', 'commit']).optional(),
-  latestVersionSource: z.enum(['package', 'index', 'commit']).optional(),
-  note: z.string().optional(),
-  needsDorkosVersion: z.string().optional(),
-  securityFixes: z
-    .array(z.object({ version: z.string(), summary: z.string().optional() }))
-    .optional(),
-});
-
-/** One npm library a package downloads, as its package.json declares it (DOR-2393). */
-const NpmLibrarySchema = z.object({
-  name: z.string(),
-  range: z.string(),
-  optional: z.boolean().optional(),
-  locked: z
-    .string()
-    .nullable()
-    .optional()
-    .describe(
-      "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
-    ),
-});
-
-/**
- * Simplified documentation mirror of the update flow's `InstallationUpdateCheck`:
- * one installation's check, its identity in the installed list's own field names,
- * and after an apply, its outcome. Keep in sync with
- * `apps/server/src/services/marketplace/flows/update.ts`.
- */
-const LocalInstallationUpdateCheckSchema = UpdateCheckResultSchema.extend({
-  installPath: z.string(),
-  type: PackageTypeSchema,
-  scope: z.enum(['global', 'agent-local', 'override']),
-  agentPath: z.string().optional(),
-  agentId: z.string().optional(),
-  agentName: z.string().optional(),
-  linked: z
-    .literal(true)
-    .optional()
-    .describe(
-      "Present only for an install linked to a developer's working copy: always unknown, never reinstalled."
-    ),
-  applied: InstallResultSchema.optional(),
-  applyError: z.string().optional(),
-  disclosed: DisclosedEffectsSchema.nullable()
-    .optional()
-    .describe(
-      'On every update-available check: what the new version runs on its own. An apply sends it back untouched.'
-    ),
-  contentHash: z
-    .string()
-    .optional()
-    .describe("The new version's staged files, hashed. An apply sends it back untouched."),
-  installedDisclosed: DisclosedEffectsSchema.nullable()
-    .optional()
-    .describe('What the installed version runs now; null when it could not be read.'),
-  npmDependencies: z
-    .array(NpmLibrarySchema)
-    .optional()
-    .describe(
-      'On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them.'
-    ),
-  installedNpmDependencies: z
-    .array(NpmLibrarySchema)
-    .optional()
-    .describe(
-      "The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new."
-    ),
-  npmResolutionChanged: z
-    .boolean()
-    .optional()
-    .describe(
-      'On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them.'
-    ),
-  appsLeftOut: z
-    .object({
-      version: z.string(),
-      sharedVersion: z.string().nullable(),
-      description: z.string(),
-    })
-    .optional()
-    .describe(
-      "Set when the new version leaves its apps out of this project because they are installed for all agents: this project's version, the version installed for all agents (null when none), and one sentence to show."
-    ),
-});
-
-/** Simplified documentation mirror of the update flow's `InstallationUpdatesResult`. */
-const InstallationUpdatesResultSchema = z.object({
-  checks: z.array(LocalInstallationUpdateCheckSchema),
-});
-
-const DevLinkStateSchema = z.enum(['active', 'folder-missing', 'link-missing', 'link-replaced']);
-
-const DevLinkStatusSchema = z.object({
-  name: z.string(),
-  type: z.enum(['plugin', 'skill-pack']),
-  scope: z.enum(['global', 'project']),
-  projectPath: z.string().optional(),
-  path: z.string().describe('The real path of the folder the package runs from.'),
-  state: DevLinkStateSchema,
-  parked: z
-    .object({ version: z.string().optional() })
-    .nullable()
-    .describe('The installed copy set aside for the link, or null.'),
-  linkedAt: z.string(),
-  lastReloadAt: z.string().optional(),
-});
-
-/** The 404 `not_found` problem when an update names packages or installations not in view. */
-const NotInstalledForUpdateSchema = ProblemSchema.extend({
-  packageNames: z.array(z.string()),
-  installPaths: z.array(z.string()),
-});
-
-/**
- * Simplified documentation mirror of {@link import('../marketplace/flows/uninstall/support.js').UninstallResult}.
- * Keep in sync with `apps/server/src/services/marketplace/flows/uninstall/support.ts`.
- */
-const LocalUninstallResultSchema = z.object({
-  ok: z.boolean(),
-  packageName: z.string(),
-  removedFiles: z.number().int().nonnegative(),
-  preservedData: z.array(z.string()),
-  unproven: z.array(z.string()).optional(),
-  warnings: z.array(z.string()).optional(),
-});
 
 const registry = new OpenAPIRegistry();
 
@@ -1269,178 +1118,16 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/packages/{name}/install',
-  tags: ['Marketplace'],
-  summary: 'Install a marketplace package',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: { 'application/json': { schema: LocalInstallRequestBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Install result from the type-specific flow',
-      content: { 'application/json': { schema: InstallResultSchema } },
-    },
-    202: {
-      description:
-        "An agent's global install that runs things on its own, or replaces a global package, " +
-        'waits for a person to approve the card; nothing was installed',
-      content: {
-        'application/json': {
-          schema: z.object({
-            status: z.literal('requires_confirmation'),
-            confirmationToken: z.string(),
-            approvalId: z
-              .string()
-              .describe(
-                'The waiting card, which the agent may withdraw once it no longer needs it.'
-              ),
-            preview: PermissionPreviewSchema,
-            message: z.string(),
-          }),
-        },
-      },
-    },
-    400: problemResponse(
-      '`invalid_request`: validation error or invalid package (`errors` and `codes` say what failed)'
-    ),
-    404: problemResponse('`not_found`: marketplace or package not found'),
-    409: {
-      description: '`conflict`: blocked by the packages listed in `conflicts`',
-      content: {
-        [PROBLEM_CONTENT_TYPE]: {
-          schema: ProblemSchema.extend({
-            conflicts: z.array(ConflictReportSchema).optional(),
-          }),
-        },
-      },
-    },
-    412: problemResponse(
-      '`precondition_failed`: the package now runs something other than `approvedDisclosure`'
-    ),
-  },
-});
+// Installing a package is `marketplace.install_package`, described by the mount (DOR-4978).
 
 // `POST /api/marketplace/packages/{name}/check-files` and `/keep-files` are
 // `marketplace.check_files` and `marketplace.keep_files`, described by the mount (DOR-4978).
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/packages/{name}/uninstall',
-  tags: ['Marketplace'],
-  summary: 'Uninstall a marketplace package',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z.object({
-            purge: z.boolean().optional(),
-            projectPath: z.string().optional(),
-          }),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Uninstall result',
-      content: { 'application/json': { schema: LocalUninstallResultSchema } },
-    },
-    400: problemResponse('`invalid_request`: validation error'),
-    404: problemResponse('`not_found`: package not installed'),
-  },
-});
+// Removing one is `marketplace.uninstall_package`, described by the mount (DOR-4978).
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/updates',
-  tags: ['Marketplace'],
-  summary: 'Update exactly the installations a person was shown',
-  description:
-    'Reinstalls each target whose check is `update-available`, in the scope it was found in, one at ' +
-    'a time. Each target carries the `latestVersion` and `disclosed` its check reported, sent back ' +
-    'untouched: the server recomputes both, and if either moved the whole apply is refused (412 ' +
-    '`precondition_failed`) with nothing reinstalled; each reinstall is then held to its disclosure. ' +
-    'Each reinstall is authorized as `marketplace.install` first. The person applies directly; an ' +
-    "agent's apply raises the same approval card `marketplace_update` does (202 " +
-    '`requires_confirmation`) and runs once retried with its `confirmationToken` after a person ' +
-    'approves. A failed reinstall is reported on its installation as `applyError` and the rest ' +
-    'carry on. The response is the record of what changed.',
-  request: {
-    body: {
-      content: {
-        'application/json': {
-          schema: z
-            .object({
-              apply: z.literal(true),
-              projectPath: z.string().optional(),
-              targets: z
-                .array(
-                  z.object({
-                    installPath: z.string().min(1),
-                    latestVersion: z.string(),
-                    disclosed: DisclosedEffectsSchema.nullable(),
-                    contentHash: z.string().min(1),
-                  })
-                )
-                .min(1),
-              confirmationToken: z.string().min(1).optional(),
-            })
-            .strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'One check per installation, with `applied` or `applyError` where one ran',
-      content: { 'application/json': { schema: InstallationUpdatesResultSchema } },
-    },
-    202: {
-      description: "An agent's apply waits for a person to approve the card; nothing ran",
-      content: {
-        'application/json': {
-          schema: z.object({
-            status: z.literal('requires_confirmation'),
-            confirmationToken: z.string(),
-            approvalId: z
-              .string()
-              .describe(
-                'The waiting card, which the agent may withdraw once it no longer needs it.'
-              ),
-            updates: z.array(z.unknown()),
-            message: z.string(),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: a body that fails its checks'),
-    403: problemResponse(
-      '`needs_approval` (a batch that would need a card per package), `declined` (a person said no), `outside_boundary`, or the permission check’s refusal'
-    ),
-    404: {
-      description: '`not_found`: a target install path is not installed in view',
-      content: { [PROBLEM_CONTENT_TYPE]: { schema: NotInstalledForUpdateSchema } },
-    },
-    412: {
-      description:
-        '`precondition_failed`: a new version, or what it runs, is not what was shown; nothing ran',
-      content: {
-        [PROBLEM_CONTENT_TYPE]: {
-          schema: ProblemSchema.extend({ changed: z.array(z.unknown()) }),
-        },
-      },
-    },
-    502: problemResponse(
-      "`upstream_unavailable`: the package's git remote could not be reached, or its fetch failed"
-    ),
-  },
-});
+// `POST /api/marketplace/packages/{name}/update-checks` and `POST /api/marketplace/updates` are
+// `marketplace.create_update_check` and `marketplace.apply_updates`, described by the mount
+// (DOR-4978).
 
 // `POST /api/marketplace/held-back/{name}/review` and `/decision` are
 // `marketplace.review_held_back` and `marketplace.decide_held_back`, described by the mount
@@ -1452,68 +1139,9 @@ registry.registerPath({
 
 // --- Marketplace dev links (DOR-2696) ---
 
-const DevLinkScopeBody = {
-  scope: z.enum(['global', 'project']),
-  projectPath: z.string().min(1).optional().describe('Required for, and only for, scope project.'),
-};
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/dev-links',
-  tags: ['Marketplace'],
-  summary: 'Run a package from a folder',
-  description:
-    'Gated by the `marketplace.link` capability (destructive, no permission area): the person ' +
-    'runs it, and an agent gets an approval card showing the folder in full (202), retried with ' +
-    'the `X-DorkOS-Approval` header. No setting can approve it ahead of time. An installed copy ' +
-    'of the same package is set aside only with `replaceInstalled: true`.',
-  request: {
-    body: {
-      content: {
-        'application/json': {
-          schema: z
-            .object({
-              path: z.string().min(1).max(1024),
-              ...DevLinkScopeBody,
-              replaceInstalled: z.boolean().optional(),
-              via: z.enum(['app', 'terminal']).optional(),
-              expectedChange: z
-                .string()
-                .min(1)
-                .max(65_536)
-                .optional()
-                .describe(
-                  "The preview's `change` the person said yes to; a mismatch is refused with " +
-                    '`dev_link_changed`. Ignored for an agent, whose yes is the approval card.'
-                ),
-            })
-            .strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    201: {
-      description: 'Linked',
-      content: { 'application/json': { schema: DevLinkStatusSchema } },
-    },
-    202: {
-      description: 'A person has been asked; retry with the approval token',
-      content: { 'application/json': { schema: z.object({ status: z.string() }).passthrough() } },
-    },
-    400: problemResponse(
-      '`invalid_request`: not linkable (`detail` says why), or a malformed body'
-    ),
-    403: problemResponse(
-      'Refused by the permission check, or `forbidden`/`outside_boundary`: outside the folders DorkOS may use'
-    ),
-    409: problemResponse('`conflict`: the slot or name is taken'),
-    412: problemResponse('`precondition_failed`: the folder changed after it was approved'),
-  },
-});
-
-// `DELETE /api/marketplace/dev-links/{name}` is `marketplace.delete_dev_link`, described by the
-// mount (DOR-4978).
+// Previewing, making and removing one are `marketplace.create_dev_link_preview`,
+// `marketplace.create_dev_link` and `marketplace.delete_dev_link`, described by the mount
+// (DOR-4978).
 
 // --- Cloud (device-link) ---
 
@@ -1525,78 +1153,7 @@ registry.registerPath({
 
 // --- Shapes (DOR-355) ---
 
-/**
- * Simplified documentation mirror of the resolved Shape chrome
- * (`ShapeLayoutSchema`) — keep in sync with
- * `packages/marketplace/manifest-schema.ts`.
- */
-const LocalShapeLayoutSchema = z.object({
-  sidebarOpen: z.boolean(),
-  // Legacy sidebar tab metadata remains accepted so installed manifests with a
-  // pinned tab still validate. Applying a Shape ignores it. Mirrors the bounds
-  // in manifest-schema.ts and ShapeLiveLayoutCaptureSchema in @dorkos/shared.
-  sidebarTab: z
-    .string()
-    .min(1)
-    .max(200)
-    .regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/)
-    .describe('Legacy sidebar tab id retained for stored Shape manifests.')
-    .optional(),
-  openPanels: z.array(z.enum(['settings', 'tasks', 'relay', 'picker'])),
-  focusDashboardSections: z.array(z.string()),
-});
-
-/** Simplified documentation mirror of {@link import('../shapes/apply-shape.js').OfferedAgent}. */
-const LocalOfferedAgentSchema = z.object({
-  ref: z.string(),
-  affinity: z.enum(['suggested', 'default']),
-  satisfied: z.boolean(),
-  arrival: z.boolean(),
-  autoFollow: z.boolean(),
-  agentId: z.string().optional(),
-  projectPath: z.string().optional(),
-  displayName: z.string(),
-  template: z.record(z.string(), z.unknown()).optional(),
-  scheduleSummary: z.string().optional(),
-});
-
-/** Simplified documentation mirror of {@link import('../shapes/apply-shape.js').ApplyShapeResult}. */
-const LocalApplyShapeResultSchema = z
-  .object({
-    ok: z.boolean(),
-    applied: z.object({
-      layout: LocalShapeLayoutSchema,
-      activatedExtensions: z.array(z.string()),
-      deactivatedExtensions: z.array(z.string()).optional(),
-      schedulesCreated: z.array(z.string()),
-      schedulesRebound: z.array(z.string()),
-      schedulesRemoved: z.array(z.string()).optional(),
-    }),
-    warnings: z.array(z.string()),
-    offeredAgents: z.array(LocalOfferedAgentSchema),
-  })
-  .openapi('ApplyShapeResult');
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/shapes/{name}/applications',
-  operationId: 'shapes.create_application',
-  tags: ['Shapes'],
-  summary: 'Apply an installed Shape',
-  description:
-    'Enables the Shape’s extensions, resolves connections, stands up schedules, offers agents (never forces one), and records the active Shape. Only "Shape not installed" is fatal (404); every other missing piece degrades to a `warnings[]` entry. `applied.layout` carries the chrome the client restores without a second fetch (spec §5/§9).',
-  request: { params: z.object({ name: z.string() }) },
-  responses: {
-    200: {
-      description:
-        'Apply result (chrome + activated extensions + created schedules, warnings, offers)',
-      content: { 'application/json': { schema: LocalApplyShapeResultSchema } },
-    },
-    400: problemResponse('`invalid_request`: not a Shape name'),
-    404: problemResponse('`not_found`: the Shape is not installed'),
-  },
-});
-
+// `POST /api/shapes/{name}/applications` is `shapes.apply`, described by the mount (DOR-4978).
 // `POST /api/shapes/{name}/fork` is `shapes.fork`, described by the mount (DOR-4978).
 
 // --- Connectors ---

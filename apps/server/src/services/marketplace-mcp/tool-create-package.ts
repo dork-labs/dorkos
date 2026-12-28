@@ -29,7 +29,7 @@ import { MarketplaceCategorySchema, type MarketplaceCategory } from '@dorkos/mar
 
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
-import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
+import { WITHDRAW_PENDING_HINT } from '../../lib/approvals/withdraw-hint.js';
 import { PERSONAL_MARKETPLACE_NAME } from './personal-marketplace.js';
 import { personalMarketplaceRoot } from '../../lib/dork-home.js';
 import { toolErrorText } from './tool-errors.js';

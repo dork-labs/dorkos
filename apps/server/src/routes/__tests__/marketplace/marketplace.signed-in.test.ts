@@ -5,7 +5,8 @@
  * program (an agent inherits one legitimately), and a browser session clears
  * the bar but still needs the install owner's confirmation (DOR-4355).
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 
 // The session gate lets every request through: these cases are about the
 // routes' own bars, and each sets the user the gate would have proved.
@@ -14,6 +15,7 @@ vi.mock('../../../services/core/auth/session-gate.js', async (importOriginal) =>
   decideSessionGate: vi.fn(async () => ({ allowed: true })),
 }));
 
+import { installProgramReach } from '../../../lib/program-reach/program-reach.js';
 import { configManager } from '../../../services/core/config-manager.js';
 import {
   enableLogin,
@@ -45,7 +47,18 @@ describe('the tier gate on uninstall (DOR-474)', () => {
     h.uninstallFlow.uninstall.mockResolvedValue(uninstallResult('demo-plugin'));
   });
 
-  it('a caller holding only an API key gets an approval card, and nothing is removed', async () => {
+  afterEach(() => installProgramReach(null));
+
+  it('a key at Full autonomy gets an approval card, and nothing is removed', async () => {
+    installProgramReach({
+      setting: () => ({
+        reach: 'all',
+        level: PROGRAM_LEVELS['Full autonomy'],
+        wordsTrusted: false,
+      }),
+      seated: () => new Set(),
+      savedKeyId: () => undefined,
+    });
     h.signedInUser = API_KEY;
 
     const res = await h.post('/packages/demo-plugin/uninstall', { purge: true });

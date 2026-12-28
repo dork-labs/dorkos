@@ -3,7 +3,6 @@ import path from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { AgentHomeSchema } from '@dorkos/shared/agent-facts';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { noopLogger } from '@dorkos/shared/logger';
 import {
   bodyPath,
   confirmedHomeSkillFixture,
@@ -15,23 +14,19 @@ import { UpdateFlow } from '../../services/marketplace/flows/update.js';
 import * as reader from '../../services/marketplace/lib/installed-home-skill-reader.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
 import {
-  composeRegistry,
   initCapabilityTierGate,
   resetCapabilityTierGate,
 } from '../../services/core/capabilities/index.js';
 import { marketplaceDomain } from '../../services/marketplace-mcp/marketplace-capabilities.js';
 import type { MarketplaceMcpDeps } from '../../services/marketplace-mcp/marketplace-mcp-tools.js';
-import { createMarketplaceRoutes } from '../marketplace.js';
+import { marketplaceDoorsDomain } from '../../services/marketplace/doors/marketplace-door-capabilities.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 let f: Awaited<ReturnType<typeof confirmedHomeSkillFixture>>;
 let updater: UpdateFlow;
 const approvalDb = createTestDb();
 const approvals = new ApprovalService(approvalDb);
-const registry = composeRegistry([marketplaceDomain], {
-  logger: noopLogger,
-  marketplaceDeps: {} as MarketplaceMcpDeps,
-});
 
 beforeAll(async () => {
   f = await confirmedHomeSkillFixture();
@@ -45,12 +40,10 @@ afterAll(async () => {
 });
 
 const owner = frontDoorStepUpHarness(() => [
-  {
-    path: '/api/marketplace',
-    routes: createMarketplaceRoutes({
+  capabilityGroup([marketplaceDoorsDomain, marketplaceDomain], {
+    marketplaceDeps: {
       ...f,
       updateFlow: updater,
-      capabilityRegistry: () => registry,
       consent: { settle: async () => {}, removed: () => {} },
       confirmationProvider: {
         requestInstallConfirmation: async () => {
@@ -61,8 +54,8 @@ const owner = frontDoorStepUpHarness(() => [
         },
       },
       onPluginsChanged: () => {},
-    }),
-  },
+    } as unknown as MarketplaceMcpDeps,
+  }),
 ]);
 
 it('issues a fresh Home skill selector after the owner confirms the exact project plugin update', async () => {

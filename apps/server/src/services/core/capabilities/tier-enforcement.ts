@@ -105,13 +105,11 @@
  */
 
 import type { ApprovalRequiredPayload } from './approval-required-payload.js';
-import type { ActionConsent, CapabilitySource, CapabilityTier } from '@dorkos/shared/capabilities';
 import type {
   ApprovalOrigin,
   ApprovalServiceAction,
   ApprovalSubject,
 } from '@dorkos/shared/approval-schemas';
-import type { PermissionAreaId, PermissionSource } from '@dorkos/shared/permissions';
 import type { TierDeniedPayload, TierDeniedReason } from '@dorkos/shared/tools-port';
 
 import { isTrustedCaller } from './trusted-caller.js';
@@ -134,6 +132,7 @@ import {
 } from './permission-enforcement.js';
 // Type-only, so the value-level dependency stays one-directional: `registry.ts`
 // imports the gate, never the reverse.
+import type { CapabilityDefinition } from './capability-definition.js';
 import type { CapabilityInvocationContext, CapabilityRegistry } from './registry.js';
 import type { AgentIdentity } from '../agent-identity/agent-identity-service.js';
 import {
@@ -145,7 +144,6 @@ import {
   type ApprovalTicket,
   type BlockedRequestLimit,
   describeRemainingArguments,
-  type ApprovalSubjectDeclaration,
   type SubjectBinding,
 } from '../approvals/index.js';
 import { noteConfigPatchCard } from '../approvals/model/front-door-cards.js';
@@ -160,147 +158,33 @@ import {
   retryGuidance,
   REVOKED_ACCESS_MESSAGE,
 } from './approval-wording.js';
-import type { SpendAsk } from './spend-permission.js';
+import { heldPermission, type SpendAsk } from './spend-permission.js';
 import {
   askerOf,
   describeGatedAttempt,
   detailFor,
 } from './approval-card/gated-attempt-sentence.js';
-import { approvalBindingInput, gateViewOf } from './declarations/gate-action.js';
+import { approvalBindingInput, gateViewOf, type GateView } from './declarations/gate-action.js';
 import { boundKeyOf, type BoundCaller } from './context/bound-caller.js';
+import type {
+  AuthorizeDecision,
+  CapabilityBatch,
+  FreshAskReason,
+  GatedAction,
+  GrantedApproval,
+  TierEnforcementAttempt,
+  TierEnforcementDecision,
+} from './approval-card/tier-decision.js';
 
 export { describeGatedAttempt };
+export type * from './approval-card/tier-decision.js';
 
 /** Where a retry carries its approval token, per surface. */
 export type ApprovalRetryChannel = 'mcp-argument' | 'http-header';
 
-/**
- * The thing whose tier is being enforced, reduced to the FOUR fields this gate
- * actually reads.
- *
- * A `CapabilityDefinition` satisfies this structurally, so the registry path is
- * unchanged. The reason it is stated separately is DOR-468: an effect that is not a
- * registry capability still needs the same gate. Rather than build a second
- * enforcement path beside this one, it presents itself here as a `GatedAction` (the
- * shape-apply route does; the hand-registered MCP tools did until they became
- * capabilities, C9b).
- *
- * This is the SMALLEST shape that works, and it is deliberately not a synthetic
- * `CapabilityDefinition`: a hand-registered tool has no Zod `input` object, no
- * `output`, no `surfaces`, and no registry `invoke`, so faking those would be four
- * lies to satisfy a type. What the gate needs is an identity to bind an approval
- * to, a title a person can read, a tier to decide on, and the fields the card may
- * show. That is all this asks for.
- */
-export interface GatedAction {
-  /**
-   * Stable identifier the approval binds to. A capability's `domain.verb` id, or
-   * a hand-registered MCP tool's name (which has no dot, so the two id spaces
-   * cannot collide).
-   */
-  id: string;
-  /** Human-facing title, as the operator's approval card shows it. */
-  title: string;
-  /**
-   * The capability's own id, when it is gated by an older one
-   * (`declarations/gate-action.ts`): bound into the approval beside {@link id}.
-   */
-  boundCapabilityId?: string;
-  /**
-   * Where the action came from, when a running extension contributed it
-   * (DOR-2685). Its title is then the extension author's text, and the card
-   * names the extension.
-   */
-  source?: CapabilitySource;
-  /** Permission tier. This, and nothing about the caller, decides whether to gate. */
-  tier: CapabilityTier;
-  /**
-   * The permission area the action belongs to, or `null` when its tier alone
-   * decides (spec `agent-permissions` D2). Required, so an action cannot reach
-   * the gate without somebody having decided it.
-   */
-  area: PermissionAreaId | null;
-  /**
-   * The other areas this call reaches, decided from its input. See
-   * `CapabilityDefinition.areasForInput`; `permission-enforcement.ts` applies it.
-   */
-  areasForInput?: (input: unknown) => readonly PermissionAreaId[];
-  /**
-   * What the action's consent is about. See `CapabilityDefinition.consent`;
-   * `permission-enforcement.ts` hands it to the resolver.
-   */
-  consent?: ActionConsent;
-  /** The input fields the approval card may show. Required on `destructive`. */
-  approvalDisplayFields?: readonly string[];
-  /**
-   * A display-only view of the input the card's fields are read from. See
-   * `CapabilityDefinition.approvalView`.
-   */
-  approvalView?: (input: unknown, sessionId?: string) => Record<string, unknown>;
-  /**
-   * The one input field whose FULL value the card carries, when the action
-   * declares one (DOR-1698). Read here rather than by a surface, so every
-   * channel that reaches this gate produces the same card.
-   */
-  approvalDetailField?: string;
-  /**
-   * The card's detail drawn from the input, used when no other detail exists.
-   * See `CapabilityDefinition.approvalViewDetail`.
-   */
-  approvalViewDetail?: (input: unknown) => string | undefined;
-  /**
-   * The card's sentence after the asker's name, when the action writes its own.
-   * See `CapabilityDefinition.approvalSentence`.
-   */
-  approvalSentence?: (input: unknown) => string;
-  /**
-   * Which argument names the thing being acted on, and which registry knows it
-   * by name (DOR-1929).
-   *
-   * Distinct from {@link approvalDisplayFields}, which answers "show this" — this
-   * answers "this one IS the target", and only the second can be looked up. An
-   * action declaring it gets a card that names its subject; an action without
-   * one renders exactly as it always did.
-   *
-   * The gate does not resolve it: resolution is async and this function is not.
-   * The caller resolves it (`approvals/approval-subject.ts`) and passes the
-   * result as {@link TierEnforcementRequest.subject}.
-   */
-  approvalSubject?: ApprovalSubjectDeclaration;
-}
-
 /** Where a retry carries its token (`approval-wording.ts`), re-exported for every surface. */
 export { APPROVAL_TOKEN_ARGUMENT, APPROVAL_TOKEN_HEADER };
 export { splitApprovalToken } from './approval-wording.js';
-
-/**
- * Why a destructive call is not running yet, where the answer is "a BRAND-NEW
- * approval was just minted for it".
- *
- * Every member here is a reason `ask()` is called with, and `ask()` records a
- * fresh request and hands back a fresh token. That is what makes this union the
- * discriminator for the in-session hold (DOR-987): a caller can only wait on a
- * decision it just asked for.
- *
- * - `no_approval` — nothing was presented; a request has just been recorded.
- * - `expired` — the decision window closed before the token was spent.
- * - `already_used` — the token was already spent; approvals work once.
- * - `wrong_action` — a live token for a DIFFERENT action was presented. The
- *   original approval is left untouched, and a request for THIS action is made.
- * - `unknown_token` — no approval matches the presented token.
- */
-export type FreshAskReason =
-  'no_approval' | 'expired' | 'already_used' | 'wrong_action' | 'unknown_token';
-
-/**
- * Why a destructive call is not running yet.
- *
- * {@link FreshAskReason} plus the one reason that is NOT a fresh ask:
- * `awaiting_decision` — the presented token is real, but nobody has decided, so
- * the SAME approval is echoed back rather than a second card stacked on the
- * operator.
- */
-export type ApprovalRequiredReason = FreshAskReason | 'awaiting_decision';
 
 /**
  * The fresh-ask reasons as a lookup, exhaustive by construction: `Record` over
@@ -344,110 +228,6 @@ export function isFreshApprovalAsk(payload: ApprovalRequiredPayload): boolean {
  * person will decide, and exactly how to retry.
  */
 export type { ApprovalRequiredPayload } from './approval-required-payload.js';
-
-/**
- * Proof that a person already said yes to this exact call, threaded onto the
- * invocation context so a capability whose handler runs its own confirmation flow
- * does not ask twice.
- *
- * A discriminated union rather than one shape, because the two answers are not the
- * same event and the audit trail must not pretend they are: one is a person
- * deciding this call, the other is a permission setting a person made earlier and
- * can change at any time. A handler that only needs "somebody said yes" can keep
- * testing for presence and ignore the tag.
- */
-export type GrantedApproval =
-  /** A person decided THIS call, and the approval was spent to allow it. */
-  | {
-      via: 'approval';
-      approvalId: string;
-      authorityBindingDigest?: string;
-      /** The signed-in account that said yes; absent when nobody was signed in. */
-      decidedByUserId?: string;
-      /**
-       * What the approval was bound to about its subject: the agent's id and
-       * real folder, as they are, never the card's short form. The token's hash
-       * covers it, so the write can check it acts on that agent (DOR-5626).
-       */
-      subjectBinding?: SubjectBinding;
-    }
-  /**
-   * The action's permission resolved to Allowed, so it ran without a card. The
-   * source says which layer allowed it (spec `agent-permissions` D6).
-   */
-  | { via: 'permission'; source: PermissionSource }
-  /**
-   * A connected-app action waited out its cancel window and nobody cancelled it (spec
-   * `trusted-by-default-flip` §5.6), bound to its authority: the broker refuses it elsewhere.
-   */
-  | { via: 'hold'; holdId: string; authorityBindingDigest: string }
-  /** A Linear archive a person's yes covers (DOR-5645), bound to its authority the same way. */
-  | { via: 'allowance'; authorityBindingDigest: string };
-
-/**
- * What the gate decided, discriminated by `outcome`.
- *
- * `allowed` is the only outcome a choke point may proceed on. The other two carry
- * the payload to return to the caller verbatim.
- */
-export type TierEnforcementDecision =
-  | { outcome: 'allowed'; approval?: GrantedApproval }
-  | { outcome: 'approval_required'; payload: ApprovalRequiredPayload }
-  | { outcome: 'denied'; payload: TierDeniedPayload };
-
-/**
- * What {@link authorizeCapability} decides: the tier gate's decision, or the member
- * gate's refusal (spec `member-checks` §7.1), which the route answers as the
- * capability's own refusal (`403 forbidden` with its sentence).
- */
-export type AuthorizeDecision =
-  | TierEnforcementDecision
-  | { outcome: 'member_refused'; payload: { readonly error: string; readonly code: string } };
-
-/**
- * A destructive call an Allowed permission allowed without asking
- * anyone.
- *
- * The one `allowed` decision that reaches the audit hook. Every other allowed call
- * is recorded by the registry's attribution observer instead, so reporting them
- * here too would describe one invocation twice — but "DorkOS did not ask you about
- * this" is a fact no other observer knows, and it is the whole answer to "what did
- * my agent do while I was not being asked".
- */
-export interface AutoApprovedAttempt {
-  /** Discriminator. Always `allowed`. */
-  outcome: 'allowed';
-  /** What allowed it. */
-  approval: Extract<GrantedApproval, { via: 'permission' }>;
-}
-
-/** One gated attempt, for the audit trail. */
-export interface TierEnforcementAttempt {
-  /** The capability or hand-registered MCP tool the caller tried to run. */
-  action: GatedAction;
-  /**
-   * The agent that tried, when it identified itself. Absent for an unidentified
-   * caller — which is still audited, because an anonymous attempt at something
-   * irreversible is exactly the event an operator most wants a record of.
-   *
-   * Usually present on an {@link AutoApprovedAttempt}: only an agent's own
-   * settings can hold an action-level Allowed on a destructive action, unless a
-   * person set one as the default.
-   */
-  identity?: AgentIdentity;
-  /**
-   * What the gate decided. Ordinary allowed calls are absent (the attribution
-   * observer records those); {@link AutoApprovedAttempt} is the one exception.
-   */
-  decision:
-    | Extract<TierEnforcementDecision, { outcome: 'approval_required' | 'denied' }>
-    | AutoApprovedAttempt;
-  /**
-   * The permission the gate resolved for this call, when the action has an area.
-   * Recorded on the audit line so "why was this refused" names the layer.
-   */
-  permission?: { state: CallPermission['state']; source: PermissionSource };
-}
 
 /** Everything the gate needs to decide one invocation. */
 export interface TierEnforcementRequest {
@@ -640,11 +420,67 @@ function denied(
 }
 
 /**
+ * Whether the agent asked past a Blocked permission on purpose, through `request_permission`
+ * (spec `agent-permissions` D8), in a way a person can be asked about: only by an agent DorkOS
+ * can name, because the rate limits and any later Always allow key on its path. A revoked or
+ * expired identity, or settings nobody could read, are never approvable, so they get no card
+ * whichever way they arrive. A Full chat's keeper refusal is not approvable either (DOR-3417,
+ * `approvableBlock`).
+ */
+function asksPastBlocked(request: TierEnforcementRequest): boolean {
+  const { permission, blockedRequest, identity } = request;
+  return (
+    approvableBlock(permission) &&
+    blockedRequest !== undefined &&
+    identity !== undefined &&
+    !identity.inactive
+  );
+}
+
+/**
+ * Where a call stands before anyone is asked: refused (`blocked`, `revoked`), let through (`runs`,
+ * or `allowed` by a permission), or waiting on a person (`asks`).
+ */
+type GateStanding = 'blocked' | 'revoked' | 'runs' | 'allowed' | 'asks';
+
+/**
+ * Where one call stands. The one place that says whether a call would ask: the gate acts on it,
+ * and {@link authorizeCapabilityBatch} reads it before it builds a card.
+ *
+ * @param request - The call, with its permission resolved.
+ */
+function standingOf(request: TierEnforcementRequest): GateStanding {
+  const { action, permission, identity } = request;
+  const blockedAsk = asksPastBlocked(request);
+  // Blocked refuses every tier, reads included: a person turned the area (or the
+  // action) off for this caller. A direct call mints nothing, whatever it
+  // presents, even a token: its message names the request tool instead.
+  // Checked before the read below for exactly that reason.
+  if (permission?.state === 'blocked' && !blockedAsk) return 'blocked';
+  // Reading is free, and Ask lets reads through too: only a call that changes
+  // something raises a card. A blocked read the agent asked for goes on to the
+  // card like anything else it asked for.
+  if (action.tier === 'observe' && !blockedAsk) return 'runs';
+  // A revoked identity reaches nothing above reading, whatever the permission
+  // says. Not approvable: a person gives the agent its access back, nobody
+  // approves past a revocation.
+  if (identity?.inactive === 'revoked') return 'revoked';
+  if (permission?.state === 'allowed') return 'allowed';
+  // Ask on an `act` call raises a card, like a destructive one always does.
+  // `act` with no area, or with an area that is not Ask, is allowed and audited —
+  // by the attribution observer on invoke, so exactly one Activity record
+  // describes the call.
+  if (action.tier === 'act' && permission?.state !== 'ask' && !blockedAsk) return 'runs';
+  return 'asks';
+}
+
+/**
  * Enforce an action's permission tier for one invocation.
  *
  * Its callers are pinned by `__tests__/gate-bypass-scan.test.ts`: `registry.invoke`
- * (every capability, every DorkOS tool among them since C9b) and
- * {@link authorizeCapability} (a caller that owns its own effect). Each passes the
+ * (every capability, every DorkOS tool among them since C9b), and
+ * {@link authorizeCapability} and {@link authorizeCapabilityBatch} (a caller that
+ * owns its own effect). Each passes the
  * input that will actually execute. Proceed only on `allowed`; otherwise return
  * the decision's payload to the caller verbatim.
  *
@@ -686,37 +522,18 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     ...(permission ? { permission: { state: permission.state, source: permission.source } } : {}),
   };
 
-  // A person can be asked about a Blocked action only when the agent asked on
-  // purpose, through `request_permission` (spec `agent-permissions` D8), and only
-  // by an agent DorkOS can name: the rate limits and any later Always allow key
-  // on its path. A revoked or expired identity, or settings nobody could read,
-  // are never approvable, so they get no card whichever way they arrive.
-  // A Full chat's keeper refusal is not approvable either (DOR-3417, `approvableBlock`).
-  const askable = approvableBlock(permission);
-  const blockedAsk =
-    askable && blockedRequest !== undefined && identity !== undefined && !identity.inactive;
+  const blockedAsk = asksPastBlocked(request);
+  const standing = standingOf(request);
 
-  // Blocked refuses every tier, reads included: a person turned the area (or the
-  // action) off for this caller. A direct call mints nothing, whatever it
-  // presents, even a token: its message names the request tool instead.
-  // Checked before the read early-return below for exactly that reason.
-  if (permission?.state === 'blocked' && !blockedAsk) {
+  if (standing === 'blocked' && permission) {
     const payload = denied(action, 'permission_blocked', blockedPermissionMessage(permission), {
-      approvable: askable,
+      approvable: approvableBlock(permission),
     });
     audit({ action, ...attributed, decision: { outcome: 'denied', payload } });
     return { outcome: 'denied', payload };
   }
 
-  // Reading is free, and Ask lets reads through too: only a call that changes
-  // something raises a card. A blocked read the agent asked for goes on to the
-  // card like anything else it asked for.
-  if (tier === 'observe' && !blockedAsk) return { outcome: 'allowed' };
-
-  // A revoked identity reaches nothing above reading, whatever the permission
-  // says. Not approvable: a person gives the agent its access back, nobody
-  // approves past a revocation.
-  if (identity?.inactive === 'revoked') {
+  if (standing === 'revoked') {
     const payload = denied(action, 'permission_blocked', REVOKED_ACCESS_MESSAGE, {
       approvable: false,
     });
@@ -731,7 +548,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
   // for those, ADR `261006-225605`), and it gets one Activity line saying no
   // card was shown: a stretch in which DorkOS goes quiet must not also be one
   // in which it goes blind.
-  if (permission?.state === 'allowed') {
+  if (standing === 'allowed' && permission) {
     const approval: GrantedApproval = { via: 'permission', source: permission.source };
     if (tier === 'destructive') {
       audit({ action, ...attributed, decision: { outcome: 'allowed', approval } });
@@ -739,12 +556,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     return { outcome: 'allowed', approval };
   }
 
-  // Ask on an `act` call raises a card, like a destructive one always does.
-  // `act` with no area, or with an area that is not Ask, is allowed and audited —
-  // by the attribution observer on invoke, so exactly one Activity record
-  // describes the call.
-  const askingForAct = tier === 'act' && permission?.state === 'ask';
-  if (tier === 'act' && !askingForAct && !blockedAsk) return { outcome: 'allowed' };
+  if (standing === 'runs') return { outcome: 'allowed' };
 
   /**
    * Refuse a call the gate cannot honestly process, and audit the refusal. Used
@@ -1027,10 +839,10 @@ export class CapabilityGateRefusal extends Error {
  * Run the tier gate for a capability a caller is about to perform ITSELF.
  *
  * This is the one supported way to reach the gate without going through
- * `registry.invoke`, and it exists for exactly one shape of caller: a route that
- * already owns the effect and its own response contract, where re-routing it
- * through the capability handler would change what the cockpit receives. The
- * legacy marketplace mutation routes are that caller.
+ * `registry.invoke`, and it exists for exactly one shape of caller: one that
+ * already owns the effect and its own response contract. A capability that answers
+ * a person and an agent differently is that caller: an agent's call is decided here
+ * as the older action it stands for (`caller-split/declaration.ts`).
  *
  * Every OTHER surface must use `registry.invoke`, which calls the same gate
  * internally. Importing this function is therefore a deliberate, reviewable act:
@@ -1102,21 +914,87 @@ export async function authorizeCapability(
     }
     return { outcome: 'allowed' };
   }
+  return enforceCapabilityTier({
+    ...(await gatedCall(capability, id, input, context)),
+    ...(options.change !== undefined ? { change: options.change } : {}),
+  });
+}
+
+/**
+ * One call as the gate decides it, for a caller that owns its own effect: the input parsed, and
+ * the permission resolved with the key's level on top.
+ */
+async function gatedCall(
+  capability: GateView<CapabilityDefinition>,
+  id: string,
+  input: unknown,
+  context: CapabilityInvocationContext
+): Promise<TierEnforcementRequest> {
   const parsed = capability.input.parse(input);
-  const permission = await resolveCallPermission({
+  const resolved = await resolveCallPermission({
     action: capability,
     input: parsed,
     ...(context.identity ? { identity: context.identity } : {}),
   });
-  const boundCaller = boundKeyOf(context.keyWrites);
-  return enforceCapabilityTier({
+  // A program's key whose level asks first is asked here too, by this action's own id: every
+  // HTTP door hands `keyWrites` over (`routes/caller-account-facts.ts`).
+  const call = { spendAsks: false, keyWrites: context.keyWrites, id, input: parsed };
+  return {
+    boundCaller: boundKeyOf(context.keyWrites),
     action: capability,
     input: parsed,
-    permission,
-    ...(boundCaller ? { boundCaller } : {}),
+    permission: heldPermission({ permission: resolved, action: capability }, call),
     ...(context.identity ? { identity: context.identity } : {}),
     ...(context.approvalToken ? { approvalToken: context.approvalToken } : {}),
-    ...(options.change !== undefined ? { change: options.change } : {}),
     retryChannel: context.retryChannel ?? 'http-header',
+  };
+}
+
+/**
+ * {@link authorizeCapability} for one call that performs the same action several times, so that
+ * one yes can cover all of them: a call carries one approval, and an approval works once.
+ *
+ * Every input meets the member gate and has its own permission resolved. One refused input
+ * refuses the whole call, before a card is built. If any would ask, one card asks about the
+ * batch, and its yes fits exactly what {@link CapabilityBatchCard.bound} and its detail say.
+ * Every outcome comes from {@link enforceCapabilityTier}, which writes its audit row.
+ *
+ * @param registry - The composed capability registry.
+ * @param batch - The action, its inputs and its card.
+ * @param context - Who is calling, and any approval token. Never a trusted marker.
+ * @returns What the gate decided. Proceed only on `allowed`.
+ * @throws If the batch is empty, or its capability is unknown or binds a described change, if a
+ *   trusted marker came with it, or if an input fails schema validation (a `ZodError`).
+ */
+export async function authorizeCapabilityBatch(
+  registry: CapabilityRegistry,
+  batch: CapabilityBatch,
+  context: CapabilityInvocationContext
+): Promise<AuthorizeDecision> {
+  const { id, inputs } = batch;
+  const capability = gateViewOf(registry.get(id));
+  if (!capability || capability.describeApprovalChange || inputs.length === 0) {
+    throw new Error(`Capability gate: "${id}" cannot be authorized as a batch.`);
+  }
+  if (context.trusted !== undefined) {
+    throw new Error(`Capability gate: a batch of "${id}" takes no trusted marker.`);
+  }
+  for (const input of inputs) {
+    const member = registry.memberGateFor(id, input, context);
+    if (member && !member.allowed) return { outcome: 'member_refused', payload: member.refusal };
+  }
+  const calls = await Promise.all(inputs.map((input) => gatedCall(capability, id, input, context)));
+  const standing = (...any: GateStanding[]) => calls.find((call) => any.includes(standingOf(call)));
+  const refused = standing('blocked', 'revoked');
+  const asking = standing('asks');
+  if (refused || !asking) return enforceCapabilityTier(refused ?? calls[0]!);
+  const { sentence, detail, bound } = await batch.card();
+  // A call that ended while its card was built asks nobody.
+  context.signal?.throwIfAborted();
+  return enforceCapabilityTier({
+    ...asking,
+    action: { ...capability, approvalSentence: () => sentence },
+    input: bound,
+    change: detail,
   });
 }

@@ -191,6 +191,13 @@ describe('a saved Block or Ask', () => {
  * no entry: with no row, it runs in every case. Add to this list only with a reason of that kind.
  */
 const NO_ROW: Record<string, string[]> = {
+  'an agent’s call is decided as the older action, which has its own row': [
+    'marketplace.apply_updates',
+    'marketplace.create_dev_link',
+    'marketplace.install_package',
+    'marketplace.uninstall_package',
+  ],
+  'it always asks, whatever is saved': ['shapes.apply'],
   'talking in a room it belongs to': [
     'rooms.discuss_canvas_document',
     'rooms.post',
