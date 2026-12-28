@@ -1,512 +1,373 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { renderHook, cleanup } from '@testing-library/react';
+import { act, renderHook, cleanup } from '@testing-library/react';
 import { useInteractiveShortcuts } from '../use-interactive-shortcuts';
 
-function fireKey(key: string, options: Partial<KeyboardEvent> = {}) {
-  document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...options }));
+const callbacks = {
+  onApprove: vi.fn(),
+  onAlwaysAllow: vi.fn(),
+  onDeny: vi.fn(),
+  onToggleOption: vi.fn(),
+  onNavigateOption: vi.fn(),
+  onNavigateQuestion: vi.fn(),
+  onSubmit: vi.fn(),
+};
+type Name = keyof typeof callbacks;
+
+/** Only these were called; everything else about the prompt was left alone. */
+function expectOnly(...names: Name[]) {
+  const called = (Object.keys(callbacks) as Name[]).filter((n) => callbacks[n].mock.calls.length);
+  expect(called.sort()).toEqual(names.sort());
 }
 
-function fireKeyOnElement(el: HTMLElement, key: string, options: Partial<KeyboardEvent> = {}) {
-  el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, ...options }));
+/** Let the keyboard be quiet for a while. */
+function wait(ms = 5000) {
+  act(() => void vi.advanceTimersByTime(ms));
 }
+
+/** Press a key straight away. Returns the event, to see whether its default was prevented. */
+function press(key: string, on: EventTarget = document.body, options: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...options });
+  act(() => void on.dispatchEvent(event));
+  return event;
+}
+
+/** Press a key after a pause, as someone who has read the prompt does. */
+function pressCalmly(key: string, on?: EventTarget, options?: KeyboardEventInit) {
+  wait();
+  return press(key, on, options);
+}
+
+function setup(
+  type: 'approval' | 'question',
+  options: { optionCount?: number; focus?: number } = {}
+) {
+  return renderHook(
+    ({ id }) =>
+      useInteractiveShortcuts({
+        activeInteraction: id === null ? null : { type, toolCallId: id },
+        optionCount: options.optionCount ?? 5,
+        focusedIndex: options.focus ?? 0,
+        ...callbacks,
+      }),
+    { initialProps: { id: 'tc-1' as string | null } }
+  );
+}
+
+/** Put markup on the page and return its `data-focus` element. */
+function page(html: string) {
+  document.body.innerHTML = html;
+  return document.querySelector<HTMLElement>('[data-focus]')!;
+}
+
+/** The same, inside the prompt the keys answer. */
+const inPrompt = (html: string) =>
+  page(`<div data-prompt-keys-for="tc-1"><div data-slot="ask-card">${html}</div></div>`);
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  cleanup();
+  document.body.innerHTML = '';
+  vi.useRealTimers();
+});
 
 describe('useInteractiveShortcuts', () => {
-  const onApprove = vi.fn();
-  const onDeny = vi.fn();
-  const onToggleOption = vi.fn();
-  const onNavigateOption = vi.fn();
-  const onNavigateQuestion = vi.fn();
-  const onSubmit = vi.fn();
-
-  beforeEach(() => {
-    vi.clearAllMocks();
+  it('takes no key when nothing waits', () => {
+    const { result, rerender } = setup('approval');
+    rerender({ id: null });
+    for (const key of ['Enter', 'Escape', '1', 'ArrowUp', ' ']) pressCalmly(key);
+    expectOnly();
+    expect(result.current.keysReady).toBe(false);
   });
 
-  afterEach(() => {
-    // Unmount all rendered hooks to remove their event listeners
-    cleanup();
-    // Clean up any DOM elements created during tests
-    document.body.innerHTML = '';
-  });
+  describe('waits for a quiet keyboard', () => {
+    it.each(['approval', 'question'] as const)('takes no key of a sentence (%s)', (type) => {
+      const { result } = setup(type);
+      for (const key of ['1', ' ', 'a', '[', 'Enter', 'Escape', 'ArrowDown']) {
+        wait(900);
+        press(key);
+      }
+      expectOnly();
+      expect(result.current.keysReady).toBe(false);
 
-  describe('when activeInteraction is null', () => {
-    it('does not fire any shortcuts', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: null,
-          onApprove,
-          onDeny,
-          onToggleOption,
-          onNavigateOption,
-          onNavigateQuestion,
-          onSubmit,
-        })
-      );
-
-      fireKey('Enter');
-      fireKey('Escape');
-      fireKey('1');
-      fireKey('ArrowUp');
-      fireKey(' ');
-
-      expect(onApprove).not.toHaveBeenCalled();
-      expect(onDeny).not.toHaveBeenCalled();
-      expect(onToggleOption).not.toHaveBeenCalled();
-      expect(onNavigateOption).not.toHaveBeenCalled();
-      expect(onSubmit).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('approval mode', () => {
-    const approvalInteraction = { type: 'approval' as const, toolCallId: 'tc-1' };
-
-    it('fires onApprove on Enter', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: approvalInteraction,
-          onApprove,
-          onDeny,
-        })
-      );
-
-      fireKey('Enter');
-      expect(onApprove).toHaveBeenCalledTimes(1);
-    });
-
-    it('fires onDeny on Escape', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: approvalInteraction,
-          onApprove,
-          onDeny,
-        })
-      );
-
-      fireKey('Escape');
-      expect(onDeny).toHaveBeenCalledTimes(1);
+      wait(1000);
+      expect(result.current.keysReady).toBe(true);
+      press('Enter');
+      expectOnly(type === 'approval' ? 'onApprove' : 'onSubmit');
     });
 
     it.each([
-      ['a button', '<button data-focus>Go</button>'],
-      ['words inside a button', '<button><span data-focus>Go</span></button>'],
-      ['a link', '<a href="#x" data-focus>Go</a>'],
-      ['a control with the button role', '<div role="button" tabindex="0" data-focus>Go</div>'],
-      ['a request card', '<div data-slot="approval-card" tabindex="-1" data-focus>Card</div>'],
-      ['the request list', '<div data-slot="approval-list" tabindex="-1" data-focus></div>'],
+      ['a chord', { metaKey: true }],
+      ['a held key', { repeat: true }],
+    ])('starts the second again on %s', (_what, options) => {
+      setup('approval');
+      wait(900);
+      press('v', document.body, options);
+      wait(900);
+      press('Enter');
+      expectOnly();
+    });
+
+    it('starts the second again on a key pressed in another box', () => {
+      const box = page('<textarea data-focus></textarea>');
+      setup('approval');
+      wait(900);
+      press('a', box);
+      wait(900);
+      press('Enter');
+      expectOnly();
+    });
+
+    it.each(['approval', 'question'] as const)(
+      'stops again when a sentence starts after the pause (%s)',
+      (type) => {
+        const { result } = setup(type);
+        wait();
+        press('h');
+        expect(result.current.keysReady).toBe(false);
+        for (const key of ['i', ' ', '1', 'Enter']) press(key);
+        expectOnly();
+      }
+    );
+
+    it('waits again for the next prompt', () => {
+      const { result, rerender } = setup('approval');
+      pressCalmly('Enter');
+      rerender({ id: 'tc-2' });
+      expect(result.current.keysReady).toBe(false);
+      press('Enter');
+      expect(callbacks.onApprove).toHaveBeenCalledTimes(1);
+      pressCalmly('Enter');
+      expect(callbacks.onApprove).toHaveBeenCalledTimes(2);
+    });
+
+    it('waits again when the same prompt comes back', () => {
+      const { result, rerender } = setup('approval');
+      wait();
+      rerender({ id: null });
+      rerender({ id: 'tc-1' });
+      expect(result.current.keysReady).toBe(false);
+      press('Enter');
+      expectOnly();
+    });
+
+    it.each([
+      ['in the prompt', () => inPrompt('<button data-focus>Back</button>')],
+      ['elsewhere', () => page('<input data-focus />')],
+    ])('waits again after a key on a control %s, even one it keeps to itself', (_what, draw) => {
+      // The press can close the control, which drops focus to the page.
+      const control = draw();
+      control.addEventListener('keydown', (e) => e.stopPropagation());
+      setup('approval');
+      pressCalmly('Enter', control);
+      press('Enter');
+      expectOnly();
+    });
+
+    it('waits again when the person comes back to the window', () => {
+      const { result } = setup('approval');
+      wait();
+      act(() => void window.dispatchEvent(new Event('focus')));
+      expect(result.current.keysReady).toBe(false);
+      press('Enter');
+      expectOnly();
+    });
+
+    it('answers once for a double press, and again if the answer did not go through', () => {
+      setup('approval');
+      pressCalmly('Enter');
+      press('Enter');
+      expect(callbacks.onApprove).toHaveBeenCalledTimes(1);
+      pressCalmly('Enter');
+      expect(callbacks.onApprove).toHaveBeenCalledTimes(2);
+    });
+
+    it('takes keys in the prompt’s own field at once', () => {
+      const field = inPrompt('<textarea data-focus></textarea>');
+      setup('question');
+      press('a', field);
+      press('Enter', field);
+      expectOnly('onSubmit');
+    });
+  });
+
+  describe('leaves keys to whatever has focus', () => {
+    it.each([
+      ['a message box', '<div contenteditable="true" data-focus></div>'],
+      ['a text box', '<textarea data-focus></textarea>'],
+      ['a button', '<button data-focus>Stop</button>'],
+      ['another request card', '<div data-slot="ask-card" tabindex="-1" data-focus></div>'],
       [
-        'another chat’s request',
-        '<div data-slot="ask-list"><div tabindex="-1" data-focus></div></div>',
+        'another chat’s prompt',
+        '<div data-prompt-keys-for="tc-9"><div data-slot="ask-card" data-focus></div></div>',
       ],
       ['an open dialog', '<div role="dialog"><h2 tabindex="-1" data-focus>Inbox</h2></div>'],
-      ['a text box', '<input data-focus />'],
-      ['a long text box', '<textarea data-focus></textarea>'],
-      ['a picker', '<select data-focus></select>'],
-      ['an editor', '<div contenteditable="true" data-focus></div>'],
-      ['a fold', '<details><summary data-focus>More</summary></details>'],
-    ])('keeps Enter on %s that has focus', (_what, html) => {
-      document.body.innerHTML = html;
-      const onAlwaysAllow = vi.fn();
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: approvalInteraction,
-          onApprove,
-          onAlwaysAllow,
-          onDeny,
-        })
-      );
-      const focused = document.querySelector<HTMLElement>('[data-focus]')!;
-      const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
-      focused.dispatchEvent(enter);
-      fireKeyOnElement(focused, 'Enter', { shiftKey: true });
-      expect(onApprove).not.toHaveBeenCalled();
-      expect(onAlwaysAllow).not.toHaveBeenCalled();
-      // The control still gets its own press.
-      expect(enter.defaultPrevented).toBe(false);
-
-      fireKeyOnElement(focused, 'Escape');
-      expect(onDeny).toHaveBeenCalledTimes(1);
+    ])('takes no key from %s', (_what, html) => {
+      const focused = page(html);
+      for (const type of ['approval', 'question'] as const) {
+        setup(type);
+        for (const key of ['Enter', 'Escape', ' ', '1', 'ArrowDown', ']']) {
+          expect(pressCalmly(key, focused).defaultPrevented).toBe(false);
+        }
+        pressCalmly('Enter', focused, { shiftKey: true });
+        cleanup();
+      }
+      expectOnly();
     });
 
     it.each([
-      ['the chat’s own prompt', '<div data-slot="ask-card" tabindex="-1" data-focus></div>'],
-      ['a box that is switched off', '<textarea disabled data-focus></textarea>'],
-    ])('still answers on Enter from %s', (_what, html) => {
-      document.body.innerHTML = html;
-      renderHook(() =>
-        useInteractiveShortcuts({ activeInteraction: approvalInteraction, onApprove, onDeny })
-      );
-      fireKeyOnElement(document.querySelector<HTMLElement>('[data-focus]')!, 'Enter');
-      expect(onApprove).toHaveBeenCalledTimes(1);
+      ['a button', '<button data-focus>Don’t allow</button>'],
+      ['words in a button', '<button><span data-focus>Don’t allow</span></button>'],
+      ['a link', '<a href="#x" data-focus>Details</a>'],
+      ['a field', '<input data-focus />'],
+      ['a fold', '<details><summary data-focus>More</summary></details>'],
+    ])('leaves Enter to %s in the request, and Escape still refuses', (_what, html) => {
+      const focused = inPrompt(html);
+      setup('approval');
+      expect(pressCalmly('Enter', focused).defaultPrevented).toBe(false);
+      pressCalmly('Enter', focused, { shiftKey: true });
+      expectOnly();
+      pressCalmly('Escape', focused);
+      expectOnly('onDeny');
     });
 
-    it('leaves Enter to a menu that used it', () => {
-      document.body.innerHTML = '<div role="menuitem" tabindex="-1" data-focus>Rename</div>';
-      const item = document.querySelector<HTMLElement>('[data-focus]')!;
-      item.addEventListener('keydown', (e) => e.preventDefault());
-      renderHook(() =>
-        useInteractiveShortcuts({ activeInteraction: approvalInteraction, onApprove, onDeny })
-      );
-      item.dispatchEvent(
-        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
-      );
-      expect(onApprove).not.toHaveBeenCalled();
+    it('leaves Enter and Space to a button in a question', () => {
+      const back = inPrompt('<button data-focus>Back</button>');
+      setup('question');
+      expect(pressCalmly('Enter', back).defaultPrevented).toBe(false);
+      expect(pressCalmly(' ', back).defaultPrevented).toBe(false);
+      expectOnly();
     });
 
-    it('counts one press of Enter once', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({ activeInteraction: approvalInteraction, onApprove, onDeny })
-      );
-      fireKey('Enter', { repeat: true });
-      expect(onApprove).not.toHaveBeenCalled();
-      fireKey('Enter');
-      expect(onApprove).toHaveBeenCalledTimes(1);
+    it('leaves an Enter that picks a word while composing', () => {
+      const field = inPrompt('<textarea data-focus></textarea>');
+      setup('question');
+      pressCalmly('Enter', field, { isComposing: true });
+      expectOnly();
     });
 
-    it('does not fire question shortcuts in approval mode', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: approvalInteraction,
-          onApprove,
-          onDeny,
-          onToggleOption,
-          onNavigateOption,
-          onSubmit,
-        })
-      );
-
-      fireKey('1');
-      fireKey('ArrowUp');
-      fireKey(' ');
-
-      expect(onToggleOption).not.toHaveBeenCalled();
-      expect(onNavigateOption).not.toHaveBeenCalled();
+    it('leaves Space to an option with focus until the arrow keys show a cursor', () => {
+      const option = inPrompt('<button role="checkbox" data-focus></button>');
+      const { unmount } = setup('question', { focus: -1 });
+      expect(pressCalmly(' ', option).defaultPrevented).toBe(false);
+      expectOnly();
+      unmount();
+      setup('question', { focus: 2 });
+      pressCalmly(' ', option);
+      expect(callbacks.onToggleOption).toHaveBeenCalledExactlyOnceWith(2);
     });
 
-    it('prevents double-fire via respondingRef', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: approvalInteraction,
-          onApprove,
-          onDeny,
-        })
-      );
-
-      fireKey('Enter');
-      fireKey('Enter');
-
-      // Only first fires because respondingRef is set to true
-      expect(onApprove).toHaveBeenCalledTimes(1);
+    it('leaves a key something else already used', () => {
+      const field = inPrompt('<input data-focus />');
+      field.addEventListener('keydown', (e) => e.preventDefault());
+      setup('approval');
+      pressCalmly('Escape', field);
+      expectOnly();
     });
 
-    it('resets respondingRef when toolCallId changes', () => {
-      const { rerender } = renderHook(
-        ({ interaction }) =>
-          useInteractiveShortcuts({
-            activeInteraction: interaction,
-            onApprove,
-            onDeny,
-          }),
-        { initialProps: { interaction: approvalInteraction } }
-      );
+    it('still sends on Enter from an option, which prevents its own Enter', () => {
+      const option = inPrompt('<button role="radio" data-focus></button>');
+      option.addEventListener('keydown', (e) => e.preventDefault());
+      setup('question');
+      pressCalmly('Enter', option);
+      expectOnly('onSubmit');
+    });
 
-      fireKey('Enter');
-      expect(onApprove).toHaveBeenCalledTimes(1);
+    it('says the keys are off while focus is somewhere that keeps them', () => {
+      const other = page('<button data-focus>A message</button>');
+      const { result } = setup('approval');
+      wait();
+      expect(result.current.keysReady).toBe(true);
+      act(() => other.focus());
+      expect(result.current.keysReady).toBe(false);
+      act(() => other.blur());
+      expect(result.current.keysReady).toBe(true);
+    });
 
-      // Change toolCallId to reset respondingRef
-      rerender({ interaction: { type: 'approval' as const, toolCallId: 'tc-2' } });
-
-      fireKey('Enter');
-      expect(onApprove).toHaveBeenCalledTimes(2);
+    it('answers from the prompt’s own frame', () => {
+      page('<div data-prompt-keys-for="tc-1"><div data-slot="ask-card" data-focus></div></div>');
+      setup('approval');
+      pressCalmly('Enter', document.querySelector('[data-focus]')!);
+      expectOnly('onApprove');
     });
   });
 
-  describe('question mode', () => {
-    const questionInteraction = { type: 'question' as const, toolCallId: 'tc-q1' };
+  describe('approval', () => {
+    it.each([
+      ['Enter', {}, 'onApprove'],
+      ['Enter', { shiftKey: true }, 'onAlwaysAllow'],
+      ['Escape', {}, 'onDeny'],
+    ] as const)('%s %o calls %s', (key, options, name) => {
+      setup('approval');
+      pressCalmly(key, document.body, options);
+      expectOnly(name);
+    });
 
-    it('fires onToggleOption with correct index for digit keys 1-9', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onToggleOption,
-          optionCount: 5,
-        })
-      );
+    it('never answers on a held key', () => {
+      setup('approval');
+      pressCalmly('Enter', document.body, { repeat: true });
+      pressCalmly('Escape', document.body, { repeat: true });
+      expectOnly();
+    });
+  });
 
-      fireKey('1');
-      expect(onToggleOption).toHaveBeenCalledWith(0);
+  describe('question', () => {
+    it.each([
+      ['3', 'onToggleOption', 2],
+      [' ', 'onToggleOption', 1],
+      ['ArrowUp', 'onNavigateOption', 'up'],
+      ['ArrowDown', 'onNavigateOption', 'down'],
+      ['ArrowLeft', 'onNavigateQuestion', 'prev'],
+      ['[', 'onNavigateQuestion', 'prev'],
+      ['ArrowRight', 'onNavigateQuestion', 'next'],
+      [']', 'onNavigateQuestion', 'next'],
+    ] as const)('%s calls %s with %s', (key, name, value) => {
+      setup('question', { focus: 1 });
+      pressCalmly(key);
+      expect(callbacks[name]).toHaveBeenCalledExactlyOnceWith(value);
+      expectOnly(name);
+    });
 
-      fireKey('3');
-      expect(onToggleOption).toHaveBeenCalledWith(2);
+    it('takes its keys as fast as they come, once ready', () => {
+      setup('question');
+      pressCalmly('ArrowDown');
+      press('ArrowDown', document.body, { repeat: true });
+      press('2');
+      press('Enter');
+      expect(callbacks.onNavigateOption).toHaveBeenCalledTimes(2);
+      expectOnly('onNavigateOption', 'onToggleOption', 'onSubmit');
+    });
 
-      fireKey('5');
-      expect(onToggleOption).toHaveBeenCalledWith(4);
+    it('ignores a number past the last option', () => {
+      setup('question', { optionCount: 2 });
+      pressCalmly('3');
+      expectOnly();
     });
 
     it('leaves modified chords to the window shortcuts that own them', () => {
-      // DOR-540: `Cmd/Ctrl+1`-`9` switch window tabs. Neither handler stops
-      // propagation, so without a modifier guard here the same keystroke both
-      // switched tabs and toggled an answer option.
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onToggleOption,
-          onSubmit,
-          optionCount: 5,
-        })
-      );
-
-      fireKey('1', { metaKey: true });
-      fireKey('2', { ctrlKey: true });
-      fireKey('Enter', { metaKey: true });
-      expect(onToggleOption).not.toHaveBeenCalled();
-      expect(onSubmit).not.toHaveBeenCalled();
-
-      // The unmodified key still works.
-      fireKey('1');
-      expect(onToggleOption).toHaveBeenCalledWith(0);
+      // DOR-540: Cmd/Ctrl+1-9 switch window tabs.
+      setup('question');
+      pressCalmly('1', document.body, { metaKey: true });
+      pressCalmly('2', document.body, { ctrlKey: true });
+      pressCalmly('Enter', document.body, { metaKey: true });
+      expectOnly();
     });
 
-    it('ignores digit keys beyond optionCount', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onToggleOption,
-          optionCount: 2,
-        })
-      );
-
-      fireKey('3'); // Index 2, but optionCount is 2 so max index is 1
-      expect(onToggleOption).not.toHaveBeenCalled();
-
-      fireKey('2'); // Index 1, within bounds
-      expect(onToggleOption).toHaveBeenCalledWith(1);
-    });
-
-    it('fires onNavigateOption with "up" on ArrowUp', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onNavigateOption,
-        })
-      );
-
-      fireKey('ArrowUp');
-      expect(onNavigateOption).toHaveBeenCalledWith('up');
-    });
-
-    it('fires onNavigateOption with "down" on ArrowDown', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onNavigateOption,
-        })
-      );
-
-      fireKey('ArrowDown');
-      expect(onNavigateOption).toHaveBeenCalledWith('down');
-    });
-
-    it('fires onToggleOption with focusedIndex on Space', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onToggleOption,
-          focusedIndex: 2,
-        })
-      );
-
-      fireKey(' ');
-      expect(onToggleOption).toHaveBeenCalledWith(2);
-    });
-
-    it('fires onNavigateQuestion with "prev" on ArrowLeft', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onNavigateQuestion,
-        })
-      );
-
-      fireKey('ArrowLeft');
-      expect(onNavigateQuestion).toHaveBeenCalledWith('prev');
-    });
-
-    it('fires onNavigateQuestion with "next" on ArrowRight', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onNavigateQuestion,
-        })
-      );
-
-      fireKey('ArrowRight');
-      expect(onNavigateQuestion).toHaveBeenCalledWith('next');
-    });
-
-    it('fires onNavigateQuestion with "prev" on [ key', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onNavigateQuestion,
-        })
-      );
-
-      fireKey('[');
-      expect(onNavigateQuestion).toHaveBeenCalledWith('prev');
-    });
-
-    it('fires onNavigateQuestion with "next" on ] key', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onNavigateQuestion,
-        })
-      );
-
-      fireKey(']');
-      expect(onNavigateQuestion).toHaveBeenCalledWith('next');
-    });
-
-    it('fires onSubmit on Enter', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onSubmit,
-        })
-      );
-
-      fireKey('Enter');
-      expect(onSubmit).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('text input filtering in question mode', () => {
-    const questionInteraction = { type: 'question' as const, toolCallId: 'tc-q1' };
-
-    it('disables digit, space, and lateral arrow shortcuts when typing in a textarea', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onToggleOption,
-          onNavigateOption,
-          onNavigateQuestion,
-          onSubmit,
-          optionCount: 5,
-          focusedIndex: 0,
-        })
-      );
-
-      const textarea = document.createElement('textarea');
-      document.body.appendChild(textarea);
-
-      fireKeyOnElement(textarea, '1');
-      fireKeyOnElement(textarea, ' ');
-      fireKeyOnElement(textarea, 'ArrowLeft');
-
-      expect(onToggleOption).not.toHaveBeenCalled();
-      expect(onNavigateQuestion).not.toHaveBeenCalled();
-    });
-
-    it('allows ArrowUp/ArrowDown to navigate options even when textarea is focused', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onNavigateOption,
-          optionCount: 5,
-          focusedIndex: 2,
-        })
-      );
-
-      const textarea = document.createElement('textarea');
-      document.body.appendChild(textarea);
-
-      fireKeyOnElement(textarea, 'ArrowUp');
-      fireKeyOnElement(textarea, 'ArrowDown');
-
-      expect(onNavigateOption).toHaveBeenCalledTimes(2);
-      expect(onNavigateOption).toHaveBeenCalledWith('up');
-      expect(onNavigateOption).toHaveBeenCalledWith('down');
-    });
-
-    it('allows Enter for submit when typing in a textarea', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onSubmit,
-        })
-      );
-
-      const textarea = document.createElement('textarea');
-      document.body.appendChild(textarea);
-
-      fireKeyOnElement(textarea, 'Enter');
-      expect(onSubmit).toHaveBeenCalledTimes(1);
-    });
-
-    it('does not fire submit on Shift+Enter in textarea (allows newline)', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onSubmit,
-        })
-      );
-
-      const textarea = document.createElement('textarea');
-      document.body.appendChild(textarea);
-
-      fireKeyOnElement(textarea, 'Enter', { shiftKey: true });
-      expect(onSubmit).not.toHaveBeenCalled();
-    });
-
-    it('disables shortcuts when typing in an input', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onToggleOption,
-          optionCount: 5,
-        })
-      );
-
-      const input = document.createElement('input');
-      document.body.appendChild(input);
-
-      fireKeyOnElement(input, '1');
-      expect(onToggleOption).not.toHaveBeenCalled();
-    });
-
-    it('does not filter shortcuts for disabled inputs', () => {
-      renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: questionInteraction,
-          onToggleOption,
-          optionCount: 5,
-        })
-      );
-
-      const input = document.createElement('input');
-      input.disabled = true;
-      document.body.appendChild(input);
-
-      fireKeyOnElement(input, '1');
-      expect(onToggleOption).toHaveBeenCalledWith(0);
-    });
-  });
-
-  describe('cleanup', () => {
-    it('removes event listener on unmount', () => {
-      const removeSpy = vi.spyOn(document, 'removeEventListener');
-
-      const { unmount } = renderHook(() =>
-        useInteractiveShortcuts({
-          activeInteraction: { type: 'approval', toolCallId: 'tc-1' },
-          onApprove,
-        })
-      );
-
-      unmount();
-      expect(removeSpy).toHaveBeenCalledWith('keydown', expect.any(Function));
-      removeSpy.mockRestore();
+    it('in its own field, only up, down and Enter are shortcuts', () => {
+      const field = inPrompt('<textarea data-focus></textarea>');
+      setup('question');
+      for (const key of ['1', ' ', 'ArrowLeft', '[']) press(key, field);
+      press('Enter', field, { shiftKey: true });
+      expectOnly();
+      press('ArrowUp', field);
+      press('ArrowDown', field);
+      expect(callbacks.onNavigateOption.mock.calls).toEqual([['up'], ['down']]);
+      press('Enter', field);
+      expect(callbacks.onSubmit).toHaveBeenCalledTimes(1);
     });
   });
 });

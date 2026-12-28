@@ -90,7 +90,6 @@ export function ApprovalList({ approvals }: ApprovalListProps) {
   return (
     <motion.div
       ref={listRef}
-      data-slot="approval-list"
       // Focusable as a landing place, never in the tab order: it is where focus
       // goes when the card just answered was the last answerable one.
       tabIndex={-1}

@@ -13,7 +13,6 @@ import { motion, useReducedMotion } from 'motion/react';
 import { Check, Lock, X, Shield, ShieldCheck } from 'lucide-react';
 import { useTransport } from '@/layers/shared/model';
 import { useOnNetwork, useConfig } from '@/layers/entities/config';
-import { DENY_REASON_MAX_LENGTH } from '@dorkos/shared/schemas';
 import type { AlwaysAllowBreadth, AlwaysAllowScope } from '@dorkos/shared/types';
 import {
   STEP_UP_NOT_ALLOWED_MESSAGE,
@@ -24,15 +23,19 @@ import {
   getMcpServerBadge,
   parseMcpToolName,
 } from '@/layers/shared/lib';
-import { Kbd, Button, Input, CompactResultRow } from '@/layers/shared/ui';
+import { Kbd, Button, CompactResultRow } from '@/layers/shared/ui';
 import { AskCard, WARN_AT_S, URGENT_AT_S } from './AskCard';
 import { AlwaysAllowChoice } from './AlwaysAllowChoice';
+import { DenyReasonField } from './DenyReasonField';
 import { ASK_PARKED_LABEL } from '../lib/format-time-left';
 import { alwaysAllowScopeLabel } from '../lib/always-allow-scope-label';
 import { WRAPPING_ACTION_CLASS } from '../lib/wrapping-action';
 
 /** Every answer button on the card: it wraps a long tool name rather than overflow (DOR-4247). */
 const ACTION_CLASS = cn('transition-opacity duration-150', WRAPPING_ACTION_CLASS);
+
+/** The Enter hints: a control on the card that has focus keeps Enter, so they hide in place. */
+const ENTER_HINT_CLASS = 'ml-1.5 group-has-[:focus]/ask:invisible';
 
 /** What a card on the network says in place of Always allow (DOR-2969). */
 export const NETWORK_ALWAYS_ALLOW_LINE = 'Answer at your computer or over Remote Access.';
@@ -209,11 +212,6 @@ export function ApprovalPrompt({
   const [reasonOpen, setReasonOpen] = useState(false);
   const [reason, setReason] = useState('');
   const reasonRef = useRef('');
-  // While the field holds focus, Enter belongs to it — so the card stops
-  // advertising Enter as Approve. A hint for a shortcut that is not live is
-  // worse than no hint.
-  const [reasonFocused, setReasonFocused] = useState(false);
-  const showKeyHints = isActive && !reasonFocused;
 
   // The clock this card anchors its deadline to, read once when the card mounts
   // and again only when the inputs that DEFINE the deadline change. Reading the
@@ -393,8 +391,19 @@ export function ApprovalPrompt({
     [responding, decided, asksBreadth, transport, sessionId, toolCallId, onDecided]
   );
 
+  // Sending switches the card's controls off, so they lose focus. A refusal that didn't go through
+  // puts it back, so Enter tries the refusal again.
+  const refusedFrom = useRef<Element | null>(null);
+  useEffect(() => {
+    if (responding) return;
+    const from = refusedFrom.current;
+    if (from instanceof HTMLElement && document.activeElement === document.body) from.focus();
+    refusedFrom.current = null;
+  }, [responding]);
+
   const handleDeny = useCallback(async () => {
     if (responding || decided) return;
+    refusedFrom.current = document.activeElement;
     setResponding(true);
     setError(null);
     try {
@@ -422,16 +431,18 @@ export function ApprovalPrompt({
     ref,
     () => ({
       approve() {
-        if (!onNetwork) handleApprove();
+        if (!onNetwork && !choosing) handleApprove();
       },
       alwaysAllow() {
-        if (!onNetwork) handleAlwaysAllow();
+        if (!onNetwork && !choosing) handleAlwaysAllow();
       },
       deny() {
-        handleDeny();
+        // The open "Always allow" step hides these buttons, so Escape only closes it.
+        if (choosing) setChoosing(false);
+        else handleDeny();
       },
     }),
-    [handleApprove, handleAlwaysAllow, handleDeny, onNetwork]
+    [handleApprove, handleAlwaysAllow, handleDeny, onNetwork, choosing]
   );
 
   /**
@@ -499,9 +510,9 @@ export function ApprovalPrompt({
         // `useInteractiveShortcuts`, and those are the keys the hints below
         // advertise because those are the ones that work without focusing the
         // card first. See {@link AskCardRoot} for why the letters are card-local.
-        onAllow={handleApprove}
+        onAllow={onNetwork || choosing ? undefined : handleApprove}
         onDeny={handleDeny}
-        className="my-1"
+        className="group/ask my-1"
         data-testid="tool-approval"
       >
         <div className="mb-1 flex items-center gap-2">
@@ -596,32 +607,15 @@ export function ApprovalPrompt({
             runtime with no channel for one (DOR-825) — the field would
             otherwise take a person's words and deliver them nowhere. */}
         {allowsDenyReason && !onNetwork && reasonOpen && !choosing && (
-          <div className="mb-2">
-            <Input
-              autoFocus
-              value={reason}
-              maxLength={DENY_REASON_MAX_LENGTH}
-              disabled={responding}
-              onFocus={() => setReasonFocused(true)}
-              onBlur={() => setReasonFocused(false)}
-              onChange={(e) => {
-                setReason(e.target.value);
-                reasonRef.current = e.target.value;
-              }}
-              onKeyDown={(e) => {
-                // Enter sends the denial with this reason. The card's global
-                // Enter shortcut stands down while a field has focus, so this
-                // cannot approve by accident.
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleDeny();
-                }
-              }}
-              placeholder="Why not? The agent sees this."
-              aria-label="Reason for not allowing"
-              className="text-xs"
-            />
-          </div>
+          <DenyReasonField
+            value={reason}
+            disabled={responding}
+            onChange={(next) => {
+              setReason(next);
+              reasonRef.current = next;
+            }}
+            onSend={() => void handleDeny()}
+          />
         )}
         <AskCard.Actions className={cn(choosing && 'hidden')}>
           {!onNetwork && (
@@ -633,7 +627,7 @@ export function ApprovalPrompt({
               className={ACTION_CLASS}
             >
               <Check className="size-(--size-icon-xs)" /> Allow
-              {showKeyHints && <Kbd className="ml-1.5">Enter</Kbd>}
+              {isActive && <Kbd className={ENTER_HINT_CLASS}>Enter</Kbd>}
             </Button>
           )}
           {approvalHasSuggestions && !onNetwork && (
@@ -670,7 +664,7 @@ export function ApprovalPrompt({
               {scopeLabel !== undefined && !asksBreadth && (
                 <span className="text-2xs opacity-70">{`· ${scopeLabel}`}</span>
               )}
-              {showKeyHints && <Kbd className="ml-1.5">Shift+Enter</Kbd>}
+              {isActive && <Kbd className={ENTER_HINT_CLASS}>Shift+Enter</Kbd>}
             </Button>
           )}
           <Button
