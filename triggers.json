@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "date": "2026-12-27",
- "computed_at": "2026-12-28T02:39:31.341Z",
+ "computed_at": "2026-12-28T13:53:19.204Z",
  "constraint": "collector-health",
  "canary_since": "2026-09-21T05:17:15Z",
  "open": [
@@ -3889,50 +3889,5 @@
    "last_fired": "2026-12-27"
   }
  ],
- "cleared": [
-  {
-   "id": "main-red:2ca6ad1b0a48",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 49 min (2ca6ad1).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-20",
-   "last_fired": "2026-12-26"
-  },
-  {
-   "id": "main-red:bf030c3b007c",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 264 min (bf030c3).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-20",
-   "last_fired": "2026-12-26"
-  },
-  {
-   "id": "gate-failure-spike:wf.codex-binary-macos.codex-binary-macos",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.codex-binary-macos.codex-binary-macos",
-   "what": "wf.codex-binary-macos.codex-binary-macos failed 2.9%, was 1.3% (2.24x). 7d vs 7d, n=172/77.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "261203-213357",
-   "first_fired": "2026-12-19",
-   "last_fired": "2026-12-26"
-  },
-  {
-   "id": "gate-cost:wf.ci-cache-cleanup.cache-cleanup",
-   "rule": "gate-cost",
-   "severity": "amber",
-   "scope": "wf.ci-cache-cleanup.cache-cleanup",
-   "what": "wf.ci-cache-cleanup.cache-cleanup p90 0.1 min, was 0.1 (+25%). 7d vs 7d.",
-   "action": "Find the step that grew. Cheaper now than a timeout raise later.",
-   "ledger_entry": null,
-   "first_fired": "2026-12-26",
-   "last_fired": "2026-12-26"
-  }
- ]
+ "cleared": []
 }
