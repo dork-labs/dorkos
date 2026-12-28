@@ -18,7 +18,8 @@
  *    makes no caller at all: it never falls through to a key the same request
  *    carries, and a handler that needs a caller answers `caller_unidentified`.
  * 2. **An approval token** (a retry of a held call): no caller. The approval
- *    binds to the call, not to who carries it. The one exception is a
+ *    binds to the call, and to a program's key when one asked, which the gate
+ *    reads from the key's own rule (`bound-caller.ts`). The one exception is a
  *    capability that declares `approvalBindsCaller`: its approval is bound to
  *    the caller key too, so its retry is named by its own verified credential,
  *    in the order below ({@link CallerOptions.approvalBindsCaller}). Nothing is
@@ -135,12 +136,22 @@ export function callerKeyOf(caller: CallerIdentity): string {
     case 'person':
       return `person:${caller.accountId ?? 'this-computer'}`;
     case 'program':
-      return `program:${caller.keyId}`;
+      return programCallerKey(caller.keyId);
     case 'agent':
       return `agent:${caller.agentId}`;
     case 'peer':
       return `peer:${caller.credential}`;
   }
+}
+
+/**
+ * The caller key of a program, from its key's record id: {@link callerKeyOf} for
+ * a door that verified the key and names no caller.
+ *
+ * @param keyId - The key's record id.
+ */
+export function programCallerKey(keyId: string): string {
+  return `program:${keyId}`;
 }
 
 /**

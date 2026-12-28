@@ -167,7 +167,7 @@ import {
   detailFor,
 } from './approval-card/gated-attempt-sentence.js';
 import { approvalBindingInput, gateViewOf } from './declarations/gate-action.js';
-import type { BoundCaller } from './context/bound-caller.js';
+import { boundKeyOf, type BoundCaller } from './context/bound-caller.js';
 
 export { describeGatedAttempt };
 
@@ -518,7 +518,7 @@ export interface TierEnforcementRequest {
    * folder, so a yes for one agent does not fit a call that reaches another.
    */
   subjectBinding?: SubjectBinding;
-  /** Who the approval is bound to, for a capability with `approvalBindsCaller`. */
+  /** Who the approval is bound to beside the call, when anyone (`context/bound-caller.ts`). */
   boundCaller?: BoundCaller;
   /**
    * What a connected-app action would do — its app, account, action and
@@ -1108,10 +1108,12 @@ export async function authorizeCapability(
     input: parsed,
     ...(context.identity ? { identity: context.identity } : {}),
   });
+  const boundCaller = boundKeyOf(context.keyWrites);
   return enforceCapabilityTier({
     action: capability,
     input: parsed,
     permission,
+    ...(boundCaller ? { boundCaller } : {}),
     ...(context.identity ? { identity: context.identity } : {}),
     ...(context.approvalToken ? { approvalToken: context.approvalToken } : {}),
     ...(options.change !== undefined ? { change: options.change } : {}),
