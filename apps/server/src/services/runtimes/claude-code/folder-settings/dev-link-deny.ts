@@ -33,12 +33,12 @@ import type { Options } from '@anthropic-ai/claude-agent-sdk';
 import { expandTilde } from '../../../../lib/boundary.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
-import { readDevLinks } from '../../../marketplace/dev-links/registry.js';
 import { turnSetupHold, type StagedLaunch } from '../../shared/policy/turn-marks-held.js';
 import {
   ceilingCarriesOutsider,
   ceilingHoldsForOutsider,
 } from '@dorkos/shared/permission-semantics';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import { reportMarkRefused } from '../../shared/policy/mark-refusal-report.js';
 import type { heldToACeiling } from '../turn-permission.js';
 import { addLaunchDenyRules, writeDenyRules } from '../messaging/directory-grants.js';
@@ -80,15 +80,14 @@ async function realpathOrUndefined(target: string): Promise<string | undefined> 
 
 /**
  * Every spelling of every dev-linked folder: each link's working folder and slot, as recorded
- * and through their real paths.
+ * and through their real paths. Throws when the links cannot be asked for, so a held turn does
+ * not launch without its rules.
  *
  * @param dorkHome - DorkOS's data directory.
  */
 export async function devLinkFolderNames(dorkHome: string): Promise<string[]> {
-  const reading = await readDevLinks(dorkHome);
-  if (!('links' in reading)) return [];
   const names = new Set<string>();
-  for (const link of reading.links) {
+  for (const link of await spaceTurns().devLinks(dorkHome)) {
     for (const folder of [link.target, link.slot]) {
       names.add(path.resolve(folder));
       const real = await realpathOrUndefined(folder);

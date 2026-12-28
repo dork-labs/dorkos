@@ -80,7 +80,8 @@
 #      MEMBER or COLLABORATOR association on one of the same 10 release-ok
 #      issues, in a comment that also carries QA's agent provenance line
 #      (`<!-- agent:provenance {..."agent":"dork:agent:<QA's id>"...} -->`, as
-#      @dorkos/shared/provenance writes it). It is not signed (QA holds no
+#      @dorkos/shared/provenance writes it), and whose every provenance line
+#      is QA's, each on a line of its own. It is not signed (QA holds no
 #      key): every agent posts through the same GitHub login, so the line says
 #      which agent posted it. That catches a process mistake, not a forgery;
 #      we trust our own agents. P is in full: a short sha, another commit or another version
@@ -523,16 +524,19 @@ merge_facts() {
 # QA's GO (rule 5): a comment from the repository's OWNER, MEMBER or
 # COLLABORATOR association with a line that is exactly
 # `dorkos-qa-go v1 repo=$repo version=X.Y.Z p=$p`, give or take surrounding
-# whitespace, and a line of its own that is an agent provenance line (either
-# name readers accept) whose agent is $qa. Over one issue's comments, one JSON
-# object per line; prints one "<version> <p> comment <id>" per such line that
-# names P (any version) or this version (any p), oldest comment first.
+# whitespace, that has an agent provenance line (either name readers accept),
+# and every such line in it is a line of its own whose agent is $qa. Over one
+# issue's comments, one JSON object per line; prints one
+# "<version> <p> comment <id>" per GO line that names P (any version) or this
+# version (any p), oldest comment first.
 # shellcheck disable=SC2016 # $repo, $p, $version, $qa and $c are jq variables, not shell ones.
 QA_GO_JQ='[ .[] | select(type == "object" and (.body | type) == "string" and (.body | length) <= 16384
       and (.author_association as $a | ["OWNER", "MEMBER", "COLLABORATOR"] | any(. == $a))
       and ([.body | gsub("\r"; "") | split("\n")[] | sub("^\\s+"; "") | sub("\\s+$"; "")
-            | capture("^<!--\\s*(agent|flow):provenance\\s+(?<j>\\{.*\\})\\s*-->$").j
-            | (try fromjson catch null) | objects | .agent] | any(. == $qa))) as $c
+            | select(test("<!--\\s*(agent|flow):provenance"))
+            | [capture("^<!--\\s*(agent|flow):provenance\\s+(?<j>\\{.*\\})\\s*-->$").j
+               | (try fromjson catch null) | objects | .agent] | first]
+          | length > 0 and all(.[]; . == $qa))) as $c
     | $c.body | gsub("\r"; "") | split("\n")[] | sub("^\\s+"; "") | sub("\\s+$"; "")
     | capture("^dorkos-qa-go v1 repo=(?<r>[^ ]+) version=(?<v>(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)) p=(?<p>[^ ]+)$")
     | select(.r == $repo and (.p == $p or .v == $version)) | {v, p, c: $c} ]

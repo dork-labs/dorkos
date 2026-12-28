@@ -162,6 +162,17 @@ export function createSpaceDouble(agent: DoubleAgent): SpaceDouble {
         record: () => true,
         recordTurnEvent: () => true,
       },
+      preGateRefusal: () => null,
+      canvas: {
+        write: () => ({ applied: false, reason: 'The double has no canvas.' }),
+        noteRoomWrite: nothing,
+        documentOf: () => undefined,
+      },
+      devLinks: async () => [],
+      failedSeats: { record: nothing, refuse: nothing, clear: nothing },
+      shellCheckDownSince: () => undefined,
+      tellFolderRulesTooLong: nothing,
+      recordPackageHooks: nothing,
     },
     // No room, no saved draft, one agent: what a chat's birth and a rekey read.
     turnStartHooks: {

@@ -16,7 +16,7 @@
  * can't settle (a slow site, an error, a private or loopback host, plain
  * `http`) lets the page through as before.
  *
- * @module services/canvas/embed-check
+ * @module lib/embed-check
  */
 import dns, { type LookupAddress } from 'node:dns';
 import { request } from 'node:https';

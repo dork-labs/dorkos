@@ -137,13 +137,16 @@ const ALLOWED_VERBS: readonly string[] = [
  * answers with (ADR 261123-170831), and the few shared answers that are not
  * problems on purpose: the login gate's `AuthRequired` 401, and the two 428
  * "confirm first" answers, `StepUpRequired` on every held write and
- * `PasskeyCheckRequired` on the passkey-checked device writes.
+ * `PasskeyCheckRequired` on the passkey-checked device writes. `A2aError` is
+ * the A2A routes' own error answer, which the A2A protocol fixes and a peer's
+ * A2A client parses.
  */
 const SHARED_ERROR_SCHEMAS: readonly string[] = [
   'Problem',
   'AuthRequired',
   'StepUpRequired',
   'PasskeyCheckRequired',
+  'A2aError',
 ];
 
 /** The paths whose `registerPath(` calls count as hand registrations. */

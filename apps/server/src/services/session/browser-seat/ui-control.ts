@@ -43,24 +43,18 @@ import type { ServerPrincipalProof } from '../../core/connections-lease/index.js
 import path from 'node:path';
 import { UiCommandSchema } from '@dorkos/shared/schemas';
 import type { UiCommand } from '@dorkos/shared/types';
-import {
-  CANVAS_VERBS,
-  SESSION_AGENT_AUTHOR,
-  canvasPlacementRefusal,
-  canvasSourceRefusal,
-  noteCanvasWrite,
-  peekCanvasService,
-  roomScope,
-  sessionScope,
-  type CanvasApplyResult,
-} from '../../canvas/index.js';
+import { CANVAS_VERBS } from '@dorkos/shared/canvas-commands';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import type { RawSessionEvent } from '../session-state-projector.js';
 // The leaf module rather than the `core/capabilities` barrel, for the reason
 // The kit's own refusal (a kernel port): a home-only kit tool's, which the kit's adapter maps
 // to the registry's on the way out (C15). See `./devtools-reads`.
 import { KitToolError } from '../../core/capability-kit/capability-kit.js';
-import { logger } from '../../../lib/logger.js';
+import {
+  canvasPlacementRefusal,
+  canvasSourceRefusal,
+} from '../../core/protected-paths/canvas-file-access.js';
 import { emitToSession } from './session-reach.js';
 import { uiTurnFacts, type UiRoomTurn } from './ui-turn-facts.js';
 import { reachesPastTheScreen, uiActionRefusalMessage } from './ui-surface-consent.js';
@@ -222,7 +216,12 @@ export async function controlUi(
   // the `canvas` event the service published, in every window of the session
   // rather than just the one that asked.
   if (isSessionCanvasWrite(command)) {
-    const applied = applyToSessionCanvasSafely(sessionId, caller.cwd, command, caller.principal);
+    const applied = spaceTurns().canvas.write({
+      sessionId,
+      cwd: caller.cwd,
+      command,
+      ...(caller.principal ? { principal: caller.principal } : {}),
+    });
     if (applied !== null) {
       if (!applied.applied) {
         throw new KitToolError({
@@ -231,14 +230,6 @@ export async function controlUi(
           reason: applied.reason,
         });
       }
-      noteCanvasWrite({
-        scope: sessionScope(sessionId),
-        documentId: applied.documentId,
-        rev: applied.rev,
-        writer: SESSION_AGENT_AUTHOR,
-        sessionId,
-        action: command.action,
-      });
       emitToSession(sessionId, { type: 'ui_command', command } as RawSessionEvent);
       return {
         success: true,
@@ -303,102 +294,6 @@ function isSessionCanvasWrite(command: UiCommand): boolean {
   if (command.action === 'open_canvas') return command.content !== undefined;
   if (command.action === 'close_canvas') return command.documentId !== undefined;
   return true;
-}
-
-/**
- * Put one canvas command on this session's own table, through the single
- * writer.
- *
- * @param sessionId - The calling session, which the scope names.
- * @param cwd - Where this session stands, so a file document records it.
- * @param command - The validated command.
- * @returns What was written, or `null` when this process has no canvas service.
- */
-function applyToSessionCanvas(
-  sessionId: string,
-  cwd: string | undefined,
-  command: UiCommand,
-  principal?: ServerPrincipalProof
-): CanvasApplyResult | null {
-  const canvas = peekCanvasService();
-  // A boot that has not reached the rooms subsystem has no canvas service.
-  // `null` means "fall through", not "failed".
-  if (!canvas) return null;
-  const content = canvas.contentForCommand(command);
-  return canvas.apply({
-    scope: sessionScope(sessionId),
-    authorId: SESSION_AGENT_AUTHOR,
-    command,
-    principal,
-    // A session has one directory, and a file document records it so the agent
-    // can read the document back through the same boundary check the file route
-    // makes. No labels: there is only one tree and one reader.
-    ...(content !== null && cwd !== undefined
-      ? { tree: { resolvedCwd: cwd, sourceLabel: null, treeKind: null, aheadOfMain: null } }
-      : {}),
-    // A session HAS a front document per view, unlike a room — so a bare
-    // `update_canvas` lands where it always has: on the document the person is
-    // looking at in the view this content belongs to.
-    defaultTarget: 'active-in-view',
-  });
-}
-
-/**
- * Run {@link applyToSessionCanvas} and turn a thrown fault into a sentence.
- *
- * **The exact shape {@link applyToRoomCanvas} has had since it shipped**, for the
- * same reason: a database that is busy, locked or read-only is a thing that
- * happens, and the model must read a refusal it can act on rather than have its
- * turn die on a stack trace. The read-only embed is the case that proved it —
- * `apply` over a read-only database threw `SqliteError: attempt to write a
- * readonly database` straight through the tool.
- *
- * **It says so in the log, and the code says what happened.** The catch was
- * silent, so an operator whose agent reported "Your canvas could not be reached
- * just now" had nothing to work from — and it answered `ROOM_NOT_FOUND`, which
- * every surface that turns a code into a status reads as 404. Nothing was
- * missing; the write failed. `CANVAS_UNAVAILABLE` is a 503 and the sentence the
- * model reads is unchanged. The driver's own message is still NOT passed on to
- * the model — it names internals a model cannot act on — which is precisely why
- * the log line carries it.
- *
- * @param sessionId - The calling session.
- * @param cwd - Where this session stands.
- * @param command - The validated command.
- * @returns What was written, why nothing was, or `null` to fall through.
- */
-function applyToSessionCanvasSafely(
-  sessionId: string,
-  cwd: string | undefined,
-  command: UiCommand,
-  principal?: ServerPrincipalProof
-): CanvasApplyResult | null {
-  try {
-    return applyToSessionCanvas(sessionId, cwd, command, principal);
-  } catch (err) {
-    logger.warn('[canvas] a session canvas write faulted', {
-      sessionId,
-      action: command.action,
-      error: err instanceof Error ? err.message : String(err),
-    });
-    return {
-      applied: false,
-      code: 'CANVAS_UNAVAILABLE',
-      reason: canvasRefusalMessage(err) ?? 'Your canvas could not be reached just now.',
-    };
-  }
-}
-
-/**
- * The words of a refusal the canvas raised for the agent to read (a document
- * that is gone, one somebody else is typing in), or `undefined` for a fault
- * whose message names internals. The canvas raises the rooms' `RoomError`, told
- * by its name: importing the class would be a second import of the rooms here.
- *
- * @param err - What the writer threw.
- */
-function canvasRefusalMessage(err: unknown): string | undefined {
-  return err instanceof Error && err.name === 'RoomError' ? err.message : undefined;
 }
 
 /**
@@ -469,8 +364,8 @@ async function toRoom(
     });
   }
   if (done.kind === 'answer') return done.answer;
-  noteCanvasWrite({
-    scope: roomScope(roomId),
+  spaceTurns().canvas.noteRoomWrite({
+    roomId,
     documentId: done.documentId,
     rev: done.rev,
     writer: done.authorId,
