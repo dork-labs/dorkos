@@ -39,11 +39,18 @@ import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../servic
 import { replyFor } from '../../services/runs/sends/run-doors.js';
 import { sendToAgent } from '../../services/runs/sends/send-capability.js';
 import type { DirectSendDeps } from '../../services/runs/sends/send-deps.js';
-import { resetMessageDispatcher } from '../../services/session/message-dispatcher.js';
 import {
+  dispatchMessage,
+  listQueuedMessages,
+  resetMessageDispatcher,
+} from '../../services/session/message-dispatcher.js';
+import {
+  getMessageQueueStore,
   MessageQueueStore,
   setMessageQueueStore,
 } from '../../services/session/message-queue-store.js';
+import { cancelQueuedMessage } from '../../services/session/queued-message-edits.js';
+import { getOrCreateProjector } from '../../services/session/session-state-projector.js';
 import { createComputerTurnPort } from '../../services/session/turn-port/computer-turn-port.js';
 import { setRunAgentResolver } from '../../services/session/turn-port/index.js';
 import { directSendCallerRevoked, directSendDepsFor } from '../steps/agent-persona-deps.js';
@@ -66,7 +73,14 @@ const turn = async function* (): AsyncGenerator<StreamEvent> {
   yield { type: 'done', data: {} };
 };
 
-const send = (input: { to?: string; conversationKey?: string; waitSeconds?: number } = {}) =>
+const send = (
+  input: {
+    to?: string;
+    conversationKey?: string;
+    idempotencyKey?: string;
+    waitSeconds?: number;
+  } = {}
+) =>
   sendToAgent(
     { logger: noopLogger, directSendDeps: deps },
     { to: AGENT, words: 'Draft the notes.', ...input },
@@ -203,13 +217,71 @@ it('never starts a waiting run whose key was revoked (P17)', async () => {
   expect(runtime.sendMessage).not.toHaveBeenCalled();
 });
 
-it('drains each waiting send with its own run’s ceiling and marks (P49)', async () => {
-  let release = () => {};
+/** A turn that works until its `release` is called. */
+function heldTurn() {
+  const hold = { release: () => {} };
   const held = async function* (): AsyncGenerator<StreamEvent> {
     yield { type: 'text_delta', data: { text: 'Working.' } };
-    await new Promise<void>((resolve) => (release = resolve));
+    await new Promise<void>((resolve) => (hold.release = resolve));
     yield { type: 'done', data: {} };
   };
+  return { held, release: () => hold.release() };
+}
+
+it('waits behind a person’s message with its real place, and a person can remove it (P14)', async () => {
+  const { held, release } = heldTurn();
+  runtime.withScenarios([held, turn, turn]);
+  const busy = await send({ conversationKey: 'launch' });
+  await getRunRecord()!.worker.runOnce();
+  await vi.waitFor(() => expect(runtime.sendMessage).toHaveBeenCalledTimes(1));
+  const chat = chatId(busy.chat);
+  await dispatchMessage({
+    origin: { kind: 'interactive' },
+    sessionId: chat,
+    clientId: 'web-person-window',
+    content: 'the person’s words',
+    projector: getOrCreateProjector(chat, home),
+    runtime,
+    cwd: home,
+  });
+
+  const [removed, kept] = [
+    { conversationKey: 'launch', idempotencyKey: 'second' },
+    { conversationKey: 'launch', idempotencyKey: 'third' },
+  ];
+  const first = await send(removed);
+  expect(first).toMatchObject({ status: 'queued', queuePosition: 2 });
+  // Before the first send is a queue row, and once both are.
+  const last = await send(kept);
+  expect(last).toMatchObject({ status: 'queued', queuePosition: 3 });
+  expect(await send(removed)).toMatchObject({ repeat: true, queuePosition: 2 });
+  await getRunRecord()!.worker.runOnce();
+  expect(await send(removed)).toMatchObject({ repeat: true, queuePosition: 2 });
+  expect(await send(kept)).toMatchObject({ repeat: true, queuePosition: 3 });
+
+  const rows = listQueuedMessages(chat);
+  expect(rows.map((row) => row.content)).toEqual([
+    'the person’s words',
+    expect.stringContaining(KEY),
+    expect.stringContaining(KEY),
+  ]);
+  // A person moves the last one up: a repeat answers the place the chat now shows.
+  getMessageQueueStore()!.move(rows[2]!.id, { before: rows[1]!.id });
+  expect(await send(kept)).toMatchObject({ queuePosition: 2 });
+  expect(await send(removed)).toMatchObject({ queuePosition: 3 });
+  cancelQueuedMessage(chat, rows[1]!.id);
+  expect(getRunRecord()!.store.get(first.runId)?.status).toBe('cancelled');
+
+  release();
+  expect((await ended(last.runId)).ending).toBe('completed');
+  expect(runtime.sendMessage.mock.calls.slice(1).map((call) => String(call[1]))).toEqual([
+    'the person’s words',
+    expect.stringContaining('Draft the notes.'),
+  ]);
+});
+
+it('drains each waiting send with its own run’s ceiling and marks (P49)', async () => {
+  const { held, release } = heldTurn();
   runtime.withScenarios([held, turn, turn]);
   const busy = await send({ conversationKey: 'launch' });
   await getRunRecord()!.worker.runOnce();

@@ -7,6 +7,7 @@
  */
 import { motion, useReducedMotion } from 'motion/react';
 import type { TeamMember } from '@dorkos/shared/team-schemas';
+import { useBlockBuddies } from '@/layers/shared/lib';
 import { IdentityAvatar } from '@/layers/shared/ui';
 import { teamMemberFace } from '@/layers/entities/team';
 import { profileScopeKey, useProfileScope, type ProfileScopeValue } from '../model/profile-scope';
@@ -33,8 +34,10 @@ const FACE_TRANSITION = { duration: 0.25, ease: [0.4, 0, 0.2, 1] } as const;
 export interface ProfileFaceProps {
   /** Whose face. */
   member: TeamMember;
-  /** `lg` in the portrait, `sm` in a page's strip. */
+  /** `lg` in the portrait, `sm` in a page's strip. A Block Buddy's portrait is drawn larger. */
   size: 'lg' | 'sm';
+  /** True while a turn of its is running this second. Only a portrait's buddy shows it. */
+  working?: boolean;
   /** Wrapper classes — the portrait uses this for its own press affordance. */
   className?: string;
 }
@@ -47,14 +50,18 @@ export interface ProfileFaceProps {
  * disc when the preference is set — off, not shortened. The face still ends up
  * in the right place; it simply gets there without the flight.
  */
-export function ProfileFace({ member, size, className }: ProfileFaceProps) {
+export function ProfileFace({ member, size, working = false, className }: ProfileFaceProps) {
   const face = teamMemberFace(member);
+  const isPortraitBuddy = useBlockBuddies().worn(face) !== undefined && size === 'lg';
   const reduced = useReducedMotion();
   const scope = useProfileScope();
 
   const avatar = (
     <IdentityAvatar
-      size={size}
+      // The header says the state in a sentence of its own.
+      aria-hidden={isPortraitBuddy || undefined}
+      size={isPortraitBuddy ? 'hero' : size}
+      status={isPortraitBuddy && working ? 'working' : 'idle'}
       kind={face.kind}
       color={face.color}
       emoji={face.emoji}

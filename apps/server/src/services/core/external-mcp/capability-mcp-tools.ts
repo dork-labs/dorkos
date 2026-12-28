@@ -59,7 +59,7 @@ export function registerCapabilitiesAsMcpTools(
       mcp.toolName,
       {
         description: capability.description,
-        inputSchema: capabilityMcpInputObject(capability),
+        inputSchema: capabilityMcpInputObject(capability, context),
         annotations: deriveMcpAnnotations(capability),
         // A tool whose result is exact lists it, as its hand form did (C9a).
         ...(mcp.structuredOutput ? { outputSchema: capability.output } : {}),

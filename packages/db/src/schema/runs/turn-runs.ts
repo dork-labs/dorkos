@@ -121,6 +121,15 @@ export const turnRuns = sqliteTable(
      */
     marks: text('marks'),
     // `frozen_marks` (below) is not this: it is the union at the run's end, for its helpers.
+    /**
+     * What the start held a run on another computer to, JSON: its bound
+     * (`TurnStartRequest.permissionCeiling`) and whether anyone can answer a card
+     * in it. NULL for a run never sent to another computer. Written once, when the
+     * run is first sent, so a rules copy the home signs again after its own
+     * restart is never looser than the one it replaces (`space-computer-contract`
+     * §6.5; `remote-runs/run-bounds.ts`).
+     */
+    permissionCeiling: text('permission_ceiling'),
     /** `caller`, `runtime` (a turn nobody asked for) or `recovery`. */
     openedBy: text('opened_by', { enum: TURN_RUN_OPENERS }).notNull(),
     /** One of {@link TURN_RUN_STATUSES}. */

@@ -14,6 +14,7 @@ import { RemoteComputerFace } from '../../../../core/hub-relay/remote-face/remot
 import { HomeRules, type RulesChannel } from '../../../../core/hub-relay/rules-copy/home-rules.js';
 import { RULES } from '../../../../core/session-relay/rules-copy/__tests__/rules-fixture.js';
 import { createRunRecord, type RunRecord } from '../../../index.js';
+import { sendLateStop } from '../../../remote-runs/late-stops.js';
 import { RemoteLeases } from '../../../remote-runs/remote-lease.js';
 import { ChatComputerBindings } from '../../../remote-runs/chat-bindings.js';
 import { writeStopReceipt, writeStopRequest } from '../../../run-stops.js';
@@ -114,6 +115,7 @@ function depsOver(face: RemoteComputerFace): StartTurnDeps {
         },
       }),
       leases: new RemoteLeases(() => 0),
+      sendLateStop,
     },
   } as unknown as StartTurnDeps;
 }
@@ -157,6 +159,20 @@ describe('a stop pressed before the start leaves', () => {
       endingDetail: expect.objectContaining({ cancelledBecause: 'stopped' }),
     });
     expect(face.holds(request.runId)).toBe(false);
+  });
+
+  it('is never sent once the run went back in line while its copy was on its way (W17)', async () => {
+    const request = queued();
+    const sent: { deps?: StartTurnDeps } = {};
+    const { face, ops } = computer((runId) => {
+      const run = record.store.get(runId)!;
+      record.store.move(run, 'queued', { ownerEpoch: null, leaseUntil: null });
+      sent.deps!.remote!.leases.drop(runId);
+    });
+    sent.deps = depsOver(face);
+    await remoteHandTo(sent.deps, EFFECT, CTX, request);
+    expect(ops).toEqual(['rules.put']);
+    expect(record.store.get(request.runId)?.status).toBe('queued');
   });
 
   it('sends the start as before when nobody stopped it', async () => {

@@ -15,9 +15,9 @@ import {
   type RecordPorts,
 } from '../../records/index.js';
 import { createRunBackgroundWork } from '../../run-background-work.js';
-import { createRunFactsSink } from '../../run-facts-sink.js';
 import { RunStore, type TurnRun } from '../../run-store.js';
 import { createTurnUsageStore } from '../../turn-usage/turn-usage-store.js';
+import { remoteFactsOver } from '../../remote-runs/__tests__/remote-fact-fakes.js';
 import { createWireReceiver, type WireReceiver, type WireReport } from '../wire-receiver.js';
 import { remoteRunOwner } from '../remote-owner.js';
 
@@ -72,7 +72,7 @@ beforeEach(() => {
     db,
     store,
     writers: createRecordWriters({ work: createRunBackgroundWork(db, store), store }),
-    report: (f) => createRunFactsSink(store).report(f),
+    facts: remoteFactsOver(store),
     usage: createTurnUsageStore(db, store),
     now: () => NOW,
   });

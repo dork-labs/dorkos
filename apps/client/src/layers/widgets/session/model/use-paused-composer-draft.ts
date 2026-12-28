@@ -157,6 +157,8 @@ export function usePausedComposerDraft({
     restoredMessageId: heldId,
     /** The composer holds a restored draft (§7.3), so it shows the draft's line. */
     restoredDraft: heldId !== undefined && restored.some((row) => row.id === heldId),
+    /** That draft's row, for what its line says. */
+    restoredRow: heldId === undefined ? undefined : restored.find((row) => row.id === heldId),
     visibleQueue: queue.filter((row) => !holding || row.id !== held.current?.messageId),
   };
 }

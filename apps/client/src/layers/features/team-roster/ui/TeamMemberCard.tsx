@@ -2,7 +2,7 @@ import type { CSSProperties, Ref } from 'react';
 import { motion, type MotionProps } from 'motion/react';
 import type { TeamMember } from '@dorkos/shared/team-schemas';
 import { Badge, IdentityAvatar, IDENTITY_BADGE_WAKE } from '@/layers/shared/ui';
-import { cn } from '@/layers/shared/lib';
+import { cn, useBlockBuddies } from '@/layers/shared/lib';
 import { getRuntimeDescriptor } from '@/layers/entities/runtime';
 import { platformLabel } from '@/layers/entities/room';
 import { nameProvenanceNote, teamMemberFace, teamMemberLabel } from '@/layers/entities/team';
@@ -211,6 +211,8 @@ export function TeamMemberCard({
   className,
 }: TeamMemberCardProps) {
   const face = teamMemberFace(member);
+  const buddies = useBlockBuddies();
+  const buddyNickname = buddies.worn(face);
   const suggestedName = nameProvenanceNote(member);
   // Three states, and `undefined` is one of them — a row on this machine cannot
   // be claimed at all, so it is not offered the control. See
@@ -229,11 +231,9 @@ export function TeamMemberCard({
       // which is the only drift jsdom can catch here, since `test-setup.ts`
       // strips every motion prop before it reaches the DOM.
       data-layout-animated={String(layoutAnimated)}
-      // The card wears this identity's own colour and paints its border from it
-      // at a STRENGTH the stylesheet can move. Only the colour itself is inline,
-      // because an ancestor cannot inherit a property its child declares — the
-      // card publishes the face colour rather than reading it off the disc.
-      style={{ '--identity-color': face.color } as CSSProperties}
+      // The card paints its border from this identity's colour at a STRENGTH the
+      // stylesheet can move. An ancestor cannot inherit what its child declares.
+      style={{ '--identity-color': buddies.color(face, face.color) } as CSSProperties}
       className={cn(
         'bg-card shadow-soft relative flex items-start gap-3 rounded-lg border p-4',
         // Both halves of the border are classes. The mix is the same shape
@@ -358,11 +358,11 @@ export function TeamMemberCard({
               would read as a roster that cannot count. */}
           {linkedToYou && <Badge size="xs">also you</Badge>}
         </div>
-        {/* Absent rather than `@` — a handle nobody has is not a handle that
-            reaches nobody, and an empty `@` is the second of those. */}
+        {/* Absent rather than an empty `@`, which would reach nobody. */}
         {member.handle !== null && (
           <p data-slot="team-member-handle" className="text-muted-foreground truncate text-xs">
             @{member.handle}
+            {buddyNickname && ` · ${buddyNickname}`}
           </p>
         )}
         {/* Where the name came from, when it was not this person (DOR-1022).

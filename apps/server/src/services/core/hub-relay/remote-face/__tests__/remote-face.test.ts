@@ -156,6 +156,27 @@ describe('RemoteComputerFace.isLive', () => {
     latest = status({ bootId: '01KJXYKJYW4N8QGQ5W4GB6YB02' });
     expect(face.isLive(RUN)).toBe('unknown');
   });
+
+  it('D14: answers unknown while its computer redials, then live, and knows a run’s boot after a home restart', () => {
+    const { channel } = channelAnswering({ start: { accepted: true } });
+    let up: typeof channel | null = null;
+    let latest = status();
+    // A face that never sent the run: this home restarted since.
+    const face = new RemoteComputerFace({
+      channel: () => up,
+      latest: () => latest,
+      rules: ackedRules(),
+      ...NO_CARDS,
+    });
+    const ownerBoot = latest.bootId;
+    expect(face.isLive(RUN, ownerBoot)).toBe('unknown');
+    up = channel;
+    latest = status({ held: [{ runId: RUN, rulesVersion: 1 }] });
+    expect(face.isLive(RUN, ownerBoot)).toBe('live');
+    // The computer restarted: its earlier boot's run is awaiting it, never not live.
+    latest = status({ bootId: '01KJXYKJYW4N8QGQ5W4GB6YB02' });
+    expect(face.isLive(RUN, ownerBoot)).toBe('unknown');
+  });
 });
 
 describe('ComputerFaces', () => {
