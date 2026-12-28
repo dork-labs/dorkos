@@ -38,6 +38,7 @@ import {
   listQueuedMessages,
   resolveSessionCwdOrDefault,
   resolveSessionCwdOrNull,
+  sessionListAgentOf,
 } from '../services/session/index.js';
 import { projectsOfFolders } from '../services/projects/project-registry.js';
 import { createSessionAnswerRoutes } from './session-answers.js';
@@ -199,6 +200,7 @@ function chatWindowControl(
           {
             sessionId: row.sessionId,
             cwd: row.cwd,
+            agentPath: sessionListAgentOf(row.sessionId),
             interaction: row.interaction,
             ...(binding ? { roomId: binding.roomId, roomAuthorId: binding.authorId } : {}),
             project: projects.get(row.cwd) ?? null,

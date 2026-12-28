@@ -10,8 +10,12 @@ import {
   initSessionVisibility,
   resetSessionVisibility,
 } from '../../record/audit/session-visibility.js';
+import { createTestDb } from '@dorkos/test-utils/db';
+import { sessionMetadata } from '@dorkos/db';
+import { setSessionAgentSources } from '../../core/agent-identity/session-agent.js';
 import { wireSessionListSpaceView } from '../../../startup/space-views.js';
 import {
+  sessionListAgentOf,
   sessionListAudience,
   sessionListProjectOf,
   setSessionListSpaceView,
@@ -27,6 +31,7 @@ const AGENT_WORK = 'session-agent-work';
 
 afterEach(() => {
   setSessionListSpaceView(undefined);
+  setSessionAgentSources(undefined);
   resetSessionVisibility();
 });
 
@@ -41,14 +46,16 @@ describe('the session-list space view', () => {
     }
   });
 
-  it('guesses no project before it is handed over', () => {
+  it('guesses no project and no agent before it is handed over', () => {
     expect(sessionListProjectOf('/work/alpha')).toBeUndefined();
+    expect(sessionListAgentOf(AGENT_WORK)).toBeNull();
   });
 
   it('answers as the space side once handed over, and fails closed again when cleared', () => {
     setSessionListSpaceView({
       audience: () => () => true,
       projectOf: (cwd) => (cwd === '/work/alpha' ? { root: '/work/alpha', name: 'alpha' } : null),
+      agentOf: () => null,
     });
     expect(sessionListAudience(AGENT_WORK)(PROGRAM)).toBe(true);
     expect(sessionListProjectOf('/work/alpha')).toEqual({ root: '/work/alpha', name: 'alpha' });
@@ -57,6 +64,17 @@ describe('the session-list space view', () => {
     setSessionListSpaceView(undefined);
     expect(sessionListAudience(AGENT_WORK)(PROGRAM)).toBe(false);
     expect(sessionListAudience(AGENT_WORK)(OPERATOR)).toBe(true);
+  });
+
+  it('hands over the agent recorded for a chat', () => {
+    const db = createTestDb();
+    db.insert(sessionMetadata)
+      .values({ sessionId: AGENT_WORK, agentPath: '/agents/ana', createdAt: '2026-12-28' })
+      .run();
+    setSessionAgentSources({ liveCwd: () => undefined, db });
+    wireSessionListSpaceView();
+    expect(sessionListAgentOf(AGENT_WORK)).toBe('/agents/ana');
+    expect(sessionListAgentOf('own-chat')).toBeNull();
   });
 
   it('hands over every person, about every chat, and nobody else (DOR-4986)', () => {

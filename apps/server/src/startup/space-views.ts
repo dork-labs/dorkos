@@ -64,6 +64,7 @@ import { wireComputerReads } from './space-computers.js';
 import { moveRunSessions } from '../services/tasks/session/active-run-sessions.js';
 import { moveBeatChats } from '../services/heartbeats/heartbeat-store.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
+import { recordedAgentNow } from '../services/core/agent-identity/session-agent.js';
 import { computerReport } from '../services/core/session-relay/wire-clients/computer-report.js';
 import { isChatStartedTurn } from '../services/conversations/chat-messages/chat-started-turns.js';
 import { isBeatTurn } from '../services/heartbeats/beat-turns.js';
@@ -73,8 +74,8 @@ import { withSessionLimitStore } from '../services/session/fleet/session-limit-s
 import { setNoticeRuntimeOf } from '../services/session/fleet/notices/chat-notice-actor.js';
 
 /**
- * Hand the session-list stream who may hear about each session, and which
- * project a folder belongs to.
+ * Hand the session-list stream who may hear about each session, which
+ * project a folder belongs to, and which agent each session is recorded for.
  *
  * Every person, about every session: on this computer every caller that is not
  * an agent reads as its owner, who reads every chat (`routes/audit-reader.ts`),
@@ -85,6 +86,7 @@ export function wireSessionListSpaceView(): void {
   setSessionListSpaceView({
     audience: () => isPersonPrincipal,
     projectOf: (cwd) => projectRegistry.peek(cwd),
+    agentOf: recordedAgentNow,
   });
 }
 

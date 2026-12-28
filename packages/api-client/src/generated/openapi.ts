@@ -15815,6 +15815,7 @@ export interface components {
         InteractionPendingEvent: {
             sessionId: string;
             cwd: string;
+            agentPath?: string | null;
             interaction: components["schemas"]["PendingInteractionDTO"];
             roomId?: string;
             roomAuthorId?: string;

@@ -31,7 +31,7 @@ import {
   type PresenceCopyState,
 } from '@/layers/entities/room';
 import type { InteractionPendingEvent } from '@dorkos/shared/interaction-events';
-import { agentNameFromCwd, describeInteraction } from '@/layers/entities/attention';
+import { askerFallbackName, describeInteraction } from '@/layers/entities/attention';
 import type { ConversationCapabilities } from './capabilities';
 
 /**
@@ -427,7 +427,7 @@ export function deriveLaneState(input: LaneStateInput): LaneState {
       kind: 'ask',
       ask,
       count: input.asks.length,
-      headline: `${input.agentNames?.[ask.sessionId] ?? agentNameFromCwd(ask.cwd)} ${describeInteraction(ask.interaction)}`,
+      headline: `${input.agentNames?.[ask.sessionId] ?? askerFallbackName(ask)} ${describeInteraction(ask.interaction)}`,
     };
   }
 

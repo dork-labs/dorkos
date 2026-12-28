@@ -427,6 +427,7 @@ describe('RoomLiveLane', () => {
         {
           sessionId: 'session-here',
           cwd: '/projects/here',
+          agentPath: '/agents/Ana',
           roomId: ROOM,
           roomAuthorId: 'kai',
           interaction: {
@@ -444,6 +445,13 @@ describe('RoomLiveLane', () => {
       ],
     });
 
+    vi.mocked(transport.listMeshAgentPaths).mockResolvedValue({
+      agents: [
+        { id: 'a1', name: 'Ana', projectPath: '/agents/Ana' },
+        { id: 'a2', name: 'Mio', projectPath: '/projects/here' },
+      ],
+    });
+
     renderLane({}, transport);
     // This suite runs on fake timers, so the query is flushed by hand rather
     // than by a poller that would never tick.
@@ -454,8 +462,8 @@ describe('RoomLiveLane', () => {
     const lane = screen.getByTestId('lane-ask');
     expect(lane.textContent).toContain('here.md');
     expect(lane.textContent).not.toContain('elsewhere.md');
-    // And it is named from the room's own roster, not from a directory.
-    expect(lane.textContent).toContain('Kai');
+    // And it is named for the agent its chat is recorded for.
+    expect(lane.textContent).toContain('Ana wants to');
   });
 
   describe('a message waiting on an agent working elsewhere', () => {
