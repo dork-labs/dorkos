@@ -504,6 +504,9 @@ function refuseLocalTokenToAProgram(c: Context<ApiEnv>): Response | undefined {
   });
 }
 
+/** An answer that is the token itself: no cache keeps it. */
+const SECRET_ANSWER_HEADERS = { 'Cache-Control': 'no-store' };
+
 /**
  * POST /api/config/mcp/rotate-token — regenerate the per-instance local MCP
  * token (DOR-278).
@@ -544,7 +547,7 @@ router.post('/mcp/rotate-token', async (c) => {
           });
         const dorkHome = resolveDorkHome();
         const localToken = rotateMcpLocalToken(dorkHome);
-        return c.json({ localToken });
+        return c.json({ localToken }, 200, SECRET_ANSWER_HEADERS);
       },
     });
   } catch (err) {
@@ -602,7 +605,7 @@ router.post('/mcp/reveal-token', async (c) => {
           return problem(c, 'precondition_failed', {
             detail: 'The local token changed. Try again.',
           });
-        return c.json({ localToken: current });
+        return c.json({ localToken: current }, 200, SECRET_ANSWER_HEADERS);
       },
     });
   } catch (err) {

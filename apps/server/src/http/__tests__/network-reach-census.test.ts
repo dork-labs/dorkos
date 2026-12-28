@@ -144,7 +144,8 @@ function declaredBar(capability: CapabilityDefinition): string | undefined {
 const pending = new Set(pendingFile.routes);
 /**
  * The rows held by hand: until a ruled ticket lands, or for good (DOR-4978: cookies, the
- * viewer protocol, a 304 by ETag, a computer's link). Each keeps its signed row, unchanged.
+ * viewer protocol, a 304 by ETag, a computer's link, an answer on the caller's own address).
+ * Each keeps its signed row, unchanged.
  */
 const heldByHand = new Set(
   HAND_ROUTE_ALLOWLIST.filter((entry) =>
@@ -156,6 +157,7 @@ const heldByHand = new Set(
         'viewer-protocol',
         'conditional-read',
         'callback',
+        'request-address',
       ] as const
     ).some((c) => c === entry.category)
   ).map((entry) => `${entry.method} ${entry.path}`)
@@ -341,6 +343,7 @@ describe('the network reach baseline', () => {
     const stepUp = HAND_ROUTE_ALLOWLIST.filter((entry) => entry.path.startsWith('/api/step-up/'));
     expect(stepUp.map((entry) => `${entry.method} ${entry.path}`).sort()).toEqual([
       'DELETE /api/step-up/:heldActionId',
+      'GET /api/step-up/:heldActionId',
       'POST /api/step-up/:heldActionId/change-password',
       'POST /api/step-up/:heldActionId/password',
     ]);
