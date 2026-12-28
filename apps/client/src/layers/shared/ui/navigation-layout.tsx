@@ -2,9 +2,10 @@ import * as React from 'react';
 import { motion, AnimatePresence, LayoutGroup } from 'motion/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useIsMobile } from '../model';
+import { useDrillIn } from '../model/interaction/use-drill-in';
 import { cn } from '@/layers/shared/lib/utils';
 import { SPRING } from '@/layers/shared/lib/motion';
-import { useResponsiveDialogOptional } from './responsive-dialog';
+import { ResponsiveDialogTitle, useResponsiveDialogOptional } from './responsive-dialog';
 
 // ---------------------------------------------------------------------------
 // Context
@@ -24,7 +25,6 @@ interface NavigationLayoutContextValue {
   direction: 'forward' | 'backward';
   activeLabel: string;
   registerItem: (reg: ItemRegistration) => void;
-  unregisterItem: (value: string) => void;
   /**
    * Prefix for every id this layout mints, so two `NavigationLayout`s on one
    * screen cannot collide. The ids used to be global (`nav-item-general`), and
@@ -58,6 +58,13 @@ export interface NavigationLayoutProps {
   children: React.ReactNode;
   value: string;
   onValueChange: (value: string) => void;
+  /** The item a link named. A phone opens on its page instead of the list. */
+  linkedValue?: string | null;
+  /**
+   * The active item's label. Needed with `linkedValue`: a phone that opens on
+   * a page never rendered the list its Back button reads the label from.
+   */
+  activeLabel?: string;
   className?: string;
 }
 
@@ -65,15 +72,17 @@ export interface NavigationLayoutProps {
  * Root container for sidebar navigation layout with desktop/mobile adaptivity.
  * Renders as a flex-column to support an optional dialog header above the sidebar + content row.
  */
-function NavigationLayout({ children, value, onValueChange, className }: NavigationLayoutProps) {
+function NavigationLayout({
+  children,
+  value,
+  onValueChange,
+  linkedValue = null,
+  activeLabel: givenLabel,
+  className,
+}: NavigationLayoutProps) {
   const isMobile = useIsMobile();
   const idScope = React.useId();
-  const [drilledIn, setIsDrilledIn] = React.useState(false);
-  // Drill-in is a mobile idea, so a desktop viewport simply is not drilled in —
-  // derived rather than reset from an effect, which used to leave one render
-  // showing a drilled-in desktop sidebar.
-  const isDrilledIn = isMobile && drilledIn;
-  const [direction, setDirection] = React.useState<'forward' | 'backward'>('forward');
+  const { isDrilledIn, direction, drillIn, goBack } = useDrillIn({ isMobile, linkedValue });
   const [hasDialogHeader, setHasDialogHeader] = React.useState(false);
   // Use a ref for the items registry so labels persist even when sidebar
   // unmounts on mobile drill-in. A counter state triggers re-renders when
@@ -89,32 +98,21 @@ function NavigationLayout({ children, value, onValueChange, className }: Navigat
     }
   }, []);
 
-  const unregisterItem = React.useCallback((_val: string) => {
-    // Intentionally a no-op: labels persist for back-button display
-    // even after the sidebar unmounts on mobile drill-in.
-  }, []);
-
   const registerDialogHeader = React.useCallback(() => {
     setHasDialogHeader(true);
     return () => setHasDialogHeader(false);
   }, []);
 
   // eslint-disable-next-line react-hooks/refs -- itemsRef is synchronized via itemVersion state counter
-  const activeLabel = itemsRef.current.get(value) ?? '';
+  const activeLabel = givenLabel ?? itemsRef.current.get(value) ?? '';
 
   const handleValueChange = React.useCallback(
     (newValue: string) => {
-      setDirection('forward');
       onValueChange(newValue);
-      if (isMobile) setIsDrilledIn(true);
+      drillIn();
     },
-    [isMobile, onValueChange]
+    [drillIn, onValueChange]
   );
-
-  const goBack = React.useCallback(() => {
-    setDirection('backward');
-    setIsDrilledIn(false);
-  }, []);
 
   const ctxValue = React.useMemo<NavigationLayoutContextValue>(
     () => ({
@@ -126,7 +124,6 @@ function NavigationLayout({ children, value, onValueChange, className }: Navigat
       direction,
       activeLabel,
       registerItem,
-      unregisterItem,
       idScope,
       hasDialogHeader,
       registerDialogHeader,
@@ -140,7 +137,6 @@ function NavigationLayout({ children, value, onValueChange, className }: Navigat
       direction,
       activeLabel,
       registerItem,
-      unregisterItem,
       idScope,
       hasDialogHeader,
       registerDialogHeader,
@@ -448,16 +444,15 @@ function NavigationLayoutItem({
   icon: Icon,
   className,
 }: NavigationLayoutItemProps) {
-  const { value, onValueChange, isMobile, idScope, registerItem, unregisterItem } =
-    useNavigationLayout();
+  const { value, onValueChange, isMobile, idScope, registerItem } = useNavigationLayout();
   const isActive = value === itemValue;
   const label = typeof children === 'string' ? children : '';
 
-  // Register label for back-button display on mobile
+  // Register label for back-button display on mobile. Never unregistered: the
+  // label is still needed after the list unmounts on drill-in.
   React.useEffect(() => {
     registerItem({ value: itemValue, label });
-    return () => unregisterItem(itemValue);
-  }, [itemValue, label, registerItem, unregisterItem]);
+  }, [itemValue, label, registerItem]);
 
   if (isMobile) {
     // A list item, because the phone's drill-in list is a `role="list"` and a
@@ -658,6 +653,10 @@ function NavigationLayoutDialogHeader({ children, className }: NavigationLayoutD
         data-slot="navigation-layout-dialog-header"
         className={cn('flex items-center border-b', className)}
       >
+        {/* The sheet's name for screen readers: the visible title is on the list. */}
+        {responsiveDialog && (
+          <ResponsiveDialogTitle className="sr-only">{activeLabel}</ResponsiveDialogTitle>
+        )}
         <motion.button
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
