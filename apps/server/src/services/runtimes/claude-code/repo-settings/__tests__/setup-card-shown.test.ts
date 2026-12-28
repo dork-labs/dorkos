@@ -21,7 +21,6 @@ import { initConfigManager } from '../../../../core/config-manager.js';
 import { ApprovalService } from '../../../../core/approvals/index.js';
 import {
   _internal as folderWait,
-  FOLDER_CONFIG_CAPABILITY_ID,
   raiseFolderConfigCard,
 } from '../../../../core/approvals/computer-asks/folder-config-card-ask.js';
 import {
@@ -318,7 +317,7 @@ describe('the card as it is saved', () => {
       [
         ...Object.values(REPO_CONFIG_CAPABILITY_IDS),
         REPO_TOOLS_CAPABILITY_ID,
-        FOLDER_CONFIG_CAPABILITY_ID,
+        'runtime.apply_folder_config',
       ].sort()
     );
   });

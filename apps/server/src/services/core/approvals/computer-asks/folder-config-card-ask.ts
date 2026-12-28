@@ -32,7 +32,7 @@ import { recordFolderConfigApproval, recordFolderConfigRefusal } from './folder-
  * `connector-events-approvals.ts` resolves its title from
  * {@link describeFolderConfigCapability}.
  */
-export const FOLDER_CONFIG_CAPABILITY_ID = 'runtime.apply_folder_config';
+const FOLDER_CONFIG_CAPABILITY_ID = 'runtime.apply_folder_config';
 
 /** The card's title; the summary names the agent and what changed. */
 const FOLDER_CONFIG_CAPABILITY_TITLE = "Let an agent's folder settings run";

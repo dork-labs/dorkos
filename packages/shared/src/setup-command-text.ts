@@ -33,7 +33,7 @@ import {
 export { namesPrivateValue };
 
 /** The stand-in for a value that could change what runs, so the reader knows to look. */
-export const REDACTED_CODE = '[redacted, can change what runs]';
+const REDACTED_CODE = '[redacted, can change what runs]';
 
 /** A stand-in already written. */
 const STAND_IN = /\[redacted(?:, can change what runs)?\]/;

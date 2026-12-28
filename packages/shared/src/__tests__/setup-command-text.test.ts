@@ -10,10 +10,10 @@ import {
   setupValueText,
   sweepSetupText,
 } from '../setup-card-text.js';
-import { maskCommand, maskUrlValues, REDACTED_CODE } from '../setup-command-text.js';
+import { maskCommand, maskUrlValues } from '../setup-command-text.js';
 
 const HIDDEN = '[redacted]';
-const LOUD = REDACTED_CODE;
+const LOUD = '[redacted, can change what runs]';
 
 const args = (command: string, list: string[]) =>
   (maskSetupValue({ command, args: list }) as { args: string[] }).args;
