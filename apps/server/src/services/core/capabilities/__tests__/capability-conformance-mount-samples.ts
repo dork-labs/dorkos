@@ -24,6 +24,7 @@ export const conformanceConnectionSwitches = {
 export const conformanceRelayBus = {
   listMessages: () => ({ messages: [] }),
   getMessageDetail: () => null,
+  getDeliveryReceipt: () => null,
   listEndpoints: () => [],
   registerEndpoint: async (subject: string) =>
     ({ subject, hash: subject, maildirPath: '/nonexistent', registeredAt: '' }) as never,
@@ -33,6 +34,9 @@ export const conformanceRelayBus = {
   removeDeadLetter: async () => undefined,
   getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
 };
+
+/** A chat no store holds. */
+const NO_CHAT = '00000000-0000-4000-8000-000000000000';
 
 /**
  * Each door's sample input. Below the mount, with no agent computer, account or room caller,
@@ -192,6 +196,11 @@ export function conformanceMountMoveSamples(
     },
     // Saving a chat folder: HTTP only, so below the mount it refuses, structured.
     'sessions.save_location': { cwd: '/made-up/conformance-project' },
+    // Starting a chat, on the same terms.
+    'sessions.create_location_chat': { id: '00000000-0000-4000-8000-000000000009', request: {} },
+    'sessions.create_agent_chat': {
+      request: { kind: 'registered-agent', agentId: '01JAKNXY392V20MYAZJ6Q5GD6T' },
+    },
     'extensions.enable_extension': { id: 'conformance-ext' },
     'extensions.disable_extension': { id: 'conformance-ext' },
     'extensions.revoke_run_approval': { id: 'conformance-ext' },
@@ -207,6 +216,16 @@ export function conformanceMountMoveSamples(
     'connectors.list_event_definitions': { connectionId: 'conformance-connection' },
     'connectors.list_event_subscriptions': { connectionId: 'conformance-connection' },
     'connectors.get_event_source': { connectionId: 'conformance-connection' },
+    'connectors.add_event_subscription': {
+      connectionId: 'conformance-connection',
+      updates: {
+        requestId: '6be1ef29-aa17-4050-8c29-dcb235c1c372',
+        definitionId: 'conformance-definition',
+        filter: {},
+        agentId: 'conformance-agent',
+        destination: { kind: 'agent', id: 'conformance-agent' },
+      },
+    },
     'connectors.remove_event_subscription': {
       connectionId: 'conformance-connection',
       subscriptionId: 'conformance-subscription',
@@ -222,6 +241,29 @@ export function conformanceMountMoveSamples(
     'connectors.get_program_review': { reviewRequestId: 'conformance-review' },
     // A tool server's app: the id is not a chat's, so it refuses, structured.
     'sessions.read_app_resource': { id: 'conformance-not-a-chat-id' },
+    // The chat's process and DevTools doors: the same.
+    'sessions.fork': { id: 'conformance-not-a-chat-id' },
+    'sessions.reload_plugins': { id: 'conformance-not-a-chat-id' },
+    'sessions.switch_now': { id: 'conformance-not-a-chat-id' },
+    'sessions.hand_in_page_captures': { id: 'conformance-not-a-chat-id' },
+    'sessions.hand_in_browser_result': { id: 'conformance-not-a-chat-id' },
+    // A chat's canvas and its handoff: below the mount no caller is resolved, so each refuses.
+    'sessions.list_canvas': { sessionId: NO_CHAT },
+    'sessions.read_canvas_document': { sessionId: NO_CHAT, documentId: 'conformance-document' },
+    'sessions.open_canvas_document': {
+      sessionId: NO_CHAT,
+      content: { type: 'url', url: 'https://example.test/report' },
+    },
+    'sessions.update_canvas_document': { sessionId: NO_CHAT, documentId: 'conformance-document' },
+    'sessions.close_canvas_document': { sessionId: NO_CHAT, documentId: 'conformance-document' },
+    'sessions.set_canvas_editing': {
+      sessionId: NO_CHAT,
+      documentId: 'conformance-document',
+      editing: false,
+    },
+    'sessions.continue': { sessionId: NO_CHAT, request: { model: 'conformance-model' } },
+    'sessions.wait_for_reset': { sessionId: NO_CHAT, request: {} },
+    'sessions.cancel_continue': { sessionId: NO_CHAT },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },
     // Sending to an agent and its run: no call here has a caller, so each refuses
@@ -237,6 +279,14 @@ export function conformanceMountMoveSamples(
     'relay.test_connection': { type: 'webhook', config: {} },
     'relay.add_connection': { type: 'webhook', id: 'conformance-connection', config: {} },
     'relay.save_connection': { id: 'conformance-connection', config: {} },
+    // Opening a terminal: nothing here can tie it to a sign-in, so it refuses, structured.
+    'terminal.create': { cwd: '/conformance-no-such-project' },
+    // Claiming a waiting chat, and a delivery receipt: none is kept here (DOR-4978).
+    'relay.claim_chat': { id: 'conformance-chat', claim: { agentId: 'conformance-agent' } },
+    'relay.get_delivery_status': { messageId: '01J0000000000000000000000A' },
+    // A canvas document's writes: only its own path writes, so below the mount each refuses.
+    'canvas.send_doc_event': { id: 'conformance-doc' },
+    'canvas.recover_doc_file_save': { id: 'conformance-doc', eventId: 'conformance-event' },
     // No dev link service here, so the preview answers its own unavailable refusal.
     'marketplace.create_dev_link_preview': { path: '/made-up/conformance-folder', scope: 'global' },
     // Nothing is installed in the sandbox, so the check answers its own not-installed refusal.

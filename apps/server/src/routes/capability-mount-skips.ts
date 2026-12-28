@@ -26,7 +26,7 @@ const CONNECTOR_GATE_FOLDED_IN =
 const NOTIFICATION_OWNER =
   'The capability runs the account-decision bar, the same check with the same answers.';
 
-/** Why a canvas document's reads may skip the document group's catch-all. */
+/** Why a canvas document's doors may skip the document group's catch-all. */
 const CANVAS_DOCS_CATCH_ALL =
   'The catch-all answers only a path no route serves; the body limit is a chain rule, run first.';
 
@@ -36,6 +36,10 @@ const TASK_STEP_UP_WRITES_ONLY = 'The task step-up asks only before a write, and
 /** Why the chat reads (`session/reads/session-read-capabilities.ts`) may skip the session read guard. */
 const SESSION_READS_FOLD_THE_GUARD =
   'The chat reads fold the session read guard in: an agent gets 404 for a chat it may not read.';
+
+/** Why a door that declares the session read guard itself may skip it. */
+const READ_GUARD_DECLARED =
+  'It declares `http.sessionReadGuard`, so the mount asks the same guard before anything else: an agent gets 404 for a chat it may not read.';
 
 /**
  * Why an extension door may take `/api/extensions/media/<verb>`: an extension
@@ -143,6 +147,27 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
     1,
     '`sessions.report_stream_health` folds the session read guard in: an agent gets 404 for a chat it may not read.'
   ),
+  // Forking, reloading plugins, Switch now and what a preview page reported (`runtime-doors/chat-doors/`).
+  'POST /api/sessions/:sessionId/fork skips ALL /api/sessions/:id/*': covers(
+    1,
+    SESSION_READS_FOLD_THE_GUARD
+  ),
+  'POST /api/sessions/:sessionId/reload-plugins skips ALL /api/sessions/:id/*': covers(
+    1,
+    SESSION_READS_FOLD_THE_GUARD
+  ),
+  'POST /api/sessions/:sessionId/process/switch skips ALL /api/sessions/:id/*': covers(
+    1,
+    SESSION_READS_FOLD_THE_GUARD
+  ),
+  'POST /api/sessions/:sessionId/devtools/ingest skips ALL /api/sessions/:id/*': covers(
+    1,
+    SESSION_READS_FOLD_THE_GUARD
+  ),
+  'POST /api/sessions/:sessionId/devtools/action skips ALL /api/sessions/:id/*': covers(
+    1,
+    SESSION_READS_FOLD_THE_GUARD
+  ),
   // A chat's own reads fold it in too (`runtime-doors/chat-detail-capabilities.ts`).
   'GET /api/sessions/:sessionId/chat-messages skips ALL /api/sessions/:id/*': covers(
     1,
@@ -155,6 +180,21 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
   'GET /api/sessions/:sessionId/continue-options skips ALL /api/sessions/:id/*': covers(
     1,
     'The session read guard acts only on an agent, and `sessions.get_continue_options` is a person’s: every agent is refused before it runs.'
+  ),
+  // A chat's canvas, and going on, waiting or cancelling when its account ran out, declare the
+  // guard, which the mount runs first.
+  ...Object.fromEntries(
+    [
+      'GET /api/sessions/:sessionId/canvas',
+      'POST /api/sessions/:sessionId/canvas',
+      'GET /api/sessions/:sessionId/canvas/:documentId',
+      'PATCH /api/sessions/:sessionId/canvas/:documentId',
+      'DELETE /api/sessions/:sessionId/canvas/:documentId',
+      'POST /api/sessions/:sessionId/canvas/:documentId/editing',
+      'POST /api/sessions/:sessionId/continue',
+      'DELETE /api/sessions/:sessionId/continue',
+      'POST /api/sessions/:sessionId/wait',
+    ].map((door) => [`${door} skips ALL /api/sessions/:id/*`, covers(1, READ_GUARD_DECLARED)])
   ),
   // `askForPersonBeforeTaskWrite` asks for the step-up only before a write; these are reads.
   // The connector store's migration gate is folded in (`http.precheck: 'connector-store'`).
@@ -246,6 +286,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
     [
       'GET /api/connectors/connections/:connectionId/events/definitions',
       'GET /api/connectors/connections/:connectionId/events/subscriptions',
+      'POST /api/connectors/connections/:connectionId/events/subscriptions',
       'GET /api/connectors/connections/:connectionId/events/source',
       'DELETE /api/connectors/connections/:connectionId/events/subscriptions/:subscriptionId',
     ].flatMap((door) => [
@@ -366,13 +407,22 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       ),
     ])
   ),
-  // Saving a chat folder (`runtime-doors/session-locations/session-location-capability.ts`).
-  'POST /api/session-locations skips ALL /api/session-locations/*': covers(
-    1,
-    'The capability asks the same first-Send bar before anything else (`callerFacts: personChat`).'
+  // Saving a chat folder and starting a chat (`runtime-doors/session-locations/`).
+  ...Object.fromEntries(
+    [
+      'POST /api/session-locations',
+      'POST /api/session-locations/:id/chats',
+      'POST /api/session-locations/chats',
+    ].map((door) => [
+      `${door} skips ALL /api/session-locations/*`,
+      covers(
+        1,
+        'The capability asks the same first-Send bar before anything else (`callerFacts: personChat`).'
+      ),
+    ])
   ),
-  // A canvas document's reads (DOR-5595): the document group's catch-all answers only a path no
-  // route serves, and its body limit is the chain's own rule, which runs before the mount.
+  // A canvas document's reads and page writes (DOR-5595): the document group's catch-all answers
+  // only a path no route serves, and its body limit is the chain's own rule, run before the mount.
   ...Object.fromEntries(
     [
       'GET /api/canvas/docs/:id/channel',
@@ -380,6 +430,8 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'GET /api/canvas/docs/:id/routes',
       'GET /api/canvas/docs/:id/work',
       'GET /api/canvas/docs/:id/file-saves',
+      'POST /api/canvas/docs/:id/events',
+      'POST /api/canvas/docs/:id/file-saves/:eventId/recover',
     ].map((door) => [`${door} skips ALL /api/canvas/docs/*`, covers(1, CANVAS_DOCS_CATCH_ALL)])
   ),
   // A person's own feedback reports (DOR-4978): the feedback group's catch-all answers only a

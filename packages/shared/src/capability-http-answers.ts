@@ -74,6 +74,7 @@ export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
  *   the first-Send bar's, and the owner key, each asked when it is called.
  * - `workspaceCaller`: who asks for a new workspace: trusted or not, and an agent's name.
  * - `modelSettings`: the DorkOS model setup's own refusal of this caller, if any.
+ * - `creditsChoice`: why this caller may not put a chat on DorkOS credits, if they may not.
  * - `messageSender`: record an accepted message, so signing out what sent it takes it back.
  */
 export const HTTP_CALLER_FACTS = [
@@ -95,6 +96,7 @@ export const HTTP_CALLER_FACTS = [
   'commandScope',
   'workspaceCaller',
   'modelSettings',
+  'creditsChoice',
   'messageSender',
 ] as const;
 

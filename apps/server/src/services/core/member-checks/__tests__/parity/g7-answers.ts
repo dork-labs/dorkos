@@ -69,7 +69,7 @@ export const G7_SITE_NAMES = [
   'direct_chats.read', // routes/direct-chats.ts:69
   'search.all_sessions', // routes/search.ts:110
   'rooms.see_error_detail', // routes/search.ts:120
-  'relay.see_all_receipts', // routes/relay-delivery-receipts.ts:125, over the store's read
+  'relay.see_all_receipts', // services/relay/bus-doors/relay-delivery-status.ts, over the store's read
   'todos.see_promise_source', // services/todos/todo-http-capabilities.ts:275
 ] as const;
 

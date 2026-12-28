@@ -272,9 +272,11 @@ describe('rooms.merge_work answers as its hand route did', () => {
       )
     )
   )('%s, room %s, a merge that %s', async (row, name, body) => {
-    const hand = await merge('hand', row, room[name], BODIES[body]);
-    const rest = await merge('rest', row, room[name], BODIES[body]);
-    const invoke = await merge('invoke', row, room[name], BODIES[body]);
+    // An agent merges its own copy; one that names a copy is in `rooms/room-merge-permission.test.ts`.
+    const sent = { ...BODIES[body], ...(row === 'agent seat' ? { worktree: undefined } : {}) };
+    const hand = await merge('hand', row, room[name], sent);
+    const rest = await merge('rest', row, room[name], sent);
+    const invoke = await merge('invoke', row, room[name], sent);
     expect(rest).toEqual(hand);
     expect(invoke).toEqual(hand);
     // The service is asked the same on each door, with nothing the body added.

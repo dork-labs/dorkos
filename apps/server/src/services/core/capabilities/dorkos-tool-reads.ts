@@ -370,14 +370,18 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // Local only while `POST /api/feedback` refuses agent callers; if it ever takes words from a
   // room guest or a bridged sender, this becomes `outside`.
   'feedback.list_mine': 'local',
-  // Closing a terminal (DOR-4978): it answers nothing.
+  // Opening and closing a terminal (DOR-4978): an id DorkOS made, and nothing.
   'terminal.close': 'local',
+  'terminal.create': 'local',
   // A canvas document's receipt, routes, waiting work and save evidence (DOR-5595): ids, statuses
   // and labels DorkOS or the team wrote.
   'canvas.get_doc_event': 'local',
   'canvas.list_doc_routes': 'local',
   'canvas.list_doc_work': 'local',
   'canvas.list_doc_file_saves': 'local',
+  // Sending a document an event and finishing a save (DOR-4978) answer a receipt: ids and statuses.
+  'canvas.recover_doc_file_save': 'local',
+  'canvas.send_doc_event': 'local',
   'mcp.list': 'local',
   'mcp.add': 'local',
   'mcp.import': 'local',
@@ -571,11 +575,6 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.get_limit_history': 'local',
   // A task's stop answers a receipt only.
   'sessions.stop_task': 'local',
-  // A window's reads and report (DOR-4978): day counts, a list of prompts an agent reads empty,
-  // and an empty answer.
-  'sessions.list_daily_counts': 'local',
-  'sessions.list_pending_interactions': 'local',
-  'sessions.report_stream_health': 'local',
   // What became of the chat's own background work: four words, nothing another chat sent.
   'chat.stop_background_work': 'local',
   // A person's own reads (DOR-4978): the accounts a chat could continue on, by their labels,
@@ -605,6 +604,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'config.set_default_agent': 'local',
   // The settings write answers with DorkOS's own settings, secrets withheld (DOR-4978).
   'config.update': 'local',
+  // The settings the app shows (DOR-4978): DorkOS's own, secrets withheld.
+  'config.get': 'local',
   'config.list_backups': 'local',
   'config.remove_backup': 'local',
   ping: 'local',

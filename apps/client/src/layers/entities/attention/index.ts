@@ -60,7 +60,7 @@ export { approvalSignalId, interactionSignalId } from './model/signal-ids';
 // The half-sentence that follows an agent's name ("wants to edit standup.md").
 // Exported because `features/ask` builds the card's headline from it, and one
 // phrasing is the point.
-export { describeInteraction, agentNameFromCwd } from './model/describe-interaction';
+export { describeInteraction, askerFallbackName } from './model/describe-interaction';
 export { useAskAgentNames } from './model/use-ask-agent-names';
 export {
   recordAskReceipt,

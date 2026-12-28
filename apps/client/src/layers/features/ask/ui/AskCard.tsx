@@ -17,14 +17,12 @@
 import { useCallback, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Check, X } from 'lucide-react';
-import { cn, SPRING } from '@/layers/shared/lib';
+import type { InteractionPendingEvent } from '@dorkos/shared/interaction-events';
+import { cn, initialOf, SPRING } from '@/layers/shared/lib';
 import { askExitTransition } from '@/layers/shared/lib';
-import {
-  AgentAvatar,
-  useAgentVisual,
-  type AgentAvatarProps,
-  type AgentVisualSource,
-} from '@/layers/entities/agent';
+import { basename } from '@/layers/shared/lib/basename';
+import { IdentityAvatar } from '@/layers/shared/ui';
+import { AgentAvatar, useAgentVisual, type AgentAvatarProps } from '@/layers/entities/agent';
 import { useBuddyNicknameAtPath } from '@/layers/entities/mesh';
 
 /**
@@ -199,36 +197,45 @@ function AskCardRoot({
   );
 }
 
+/** Whose prompt it is, as far as the server recorded it. */
+export type AskerRef = Pick<InteractionPendingEvent, 'agentPath' | 'cwd'>;
+
 /** What {@link AskCardFace} takes. */
 interface AskCardFaceProps {
-  /** The session's working directory — the fallback identity every prompt carries. */
-  cwd: string;
-  /** The agent behind that directory, when the surface holds the roster. */
-  agent?: AgentVisualSource | null;
+  /** The prompt, for the agent its chat is recorded for. */
+  asker: AskerRef;
   /** Diameter, in the four sizes the cockpit draws identities at. */
   size?: AgentAvatarProps['size'];
   className?: string;
 }
 
+/** A recorded agent's mark: its Block Buddy, or the pair its folder hashes to. */
+function RecordedAgentFace({
+  agentPath,
+  ...rest
+}: { agentPath: string } & Pick<AskCardFaceProps, 'size' | 'className'>) {
+  const visual = useAgentVisual(null, agentPath);
+  const nickname = useBuddyNicknameAtPath(agentPath);
+  return <AgentAvatar {...visual} nickname={nickname} badge={null} {...rest} />;
+}
+
 /**
- * The asking agent's face.
+ * The asker's face, from the same record its name comes from.
  *
  * The visual is RESOLVED here rather than read off the prompt: the wire carries
- * ids and a directory, precisely so a rename cannot leave a stale name on a live
- * card. A surface holding the roster passes the agent and gets its chosen colour
- * and emoji; one that does not gets the deterministic pair the whole cockpit
- * already derives from a path, so the same session looks the same everywhere.
- * Without an agent, its Block Buddy is looked up by the same directory (DOR-3065).
+ * the agent's folder, precisely so a rename cannot leave a stale name on a live
+ * card. A chat recorded for no agent draws a plain grey circle.
  */
-function AskCardFace({ cwd, agent, size = 'sm', className }: AskCardFaceProps) {
-  const visual = useAgentVisual(agent ?? null, cwd);
-  const atPath = useBuddyNicknameAtPath(agent ? undefined : cwd);
+function AskCardFace({ asker, size = 'sm', className }: AskCardFaceProps) {
+  if (asker.agentPath) {
+    return <RecordedAgentFace agentPath={asker.agentPath} size={size} className={className} />;
+  }
   return (
-    <AgentAvatar
-      {...visual}
-      nickname={visual.nickname ?? atPath}
+    <IdentityAvatar
+      aria-hidden
+      color="var(--color-muted-foreground)"
+      fallback={initialOf(basename(asker.cwd))}
       size={size}
-      badge={null}
       className={className}
     />
   );
@@ -372,7 +379,7 @@ function AskCardReceipt({
 /**
  * The Ask card's parts, as one namespace.
  *
- * `Face` resolves its own visual from the directory the prompt carries, so no
+ * `Face` resolves its own visual from the agent the prompt records, so no
  * part of this family ever takes a denormalized agent name.
  */
 export const AskCard = {

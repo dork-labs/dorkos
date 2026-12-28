@@ -83,6 +83,7 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['relay.ignore_unclaimed_chat', 'connections'],
   ['relay.block_unclaimed_chat', 'connections'],
   ['relay.leave_unclaimed_chat', 'connections'],
+  ['relay.claim_chat', 'connections'],
   // The Agent browser's human controls (DOR-4978): their own bar refuses every caller on an
   // agent computer first, and these refuse the same writes below it.
   ['local-browser.create_profile', 'browser'],
@@ -133,6 +134,10 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['rooms.repair_files', 'room files'],
   // Opening a tool server for its app: the REST path is refused to agents on an agent computer.
   ['sessions.read_app_resource', 'MCP servers'],
+  // A person's own buttons on a chat, pressed in the home's app.
+  ['sessions.fork', 'chats'],
+  ['sessions.reload_plugins', 'chats'],
+  ['sessions.switch_now', 'chats'],
   // Every write capability declares where it runs: the ones below run on the home. An agent on
   // an agent computer asks for some of them through its home, where the wire table answers.
   // Whether an agent is paused is the home's to say; it hands each pause to the computer itself.
@@ -194,8 +199,20 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['runtime-control.cancel', 'chat starts'],
   // What the app's own window reports or looks up, and no window opens on an agent computer.
   ['sessions.report_stream_health', 'window reports'],
-  // The folders a person starts chats in, kept by the home.
+  ['sessions.hand_in_page_captures', 'window reports'],
+  ['sessions.hand_in_browser_result', 'window reports'],
+  ['sessions.open_canvas_document', 'chat canvas'],
+  ['sessions.update_canvas_document', 'chat canvas'],
+  ['sessions.close_canvas_document', 'chat canvas'],
+  ['sessions.set_canvas_editing', 'chat canvas'],
+  // Whether a chat that ran out of usage moves account: the person's choice, made on the home.
+  ['sessions.continue', 'chat moves'],
+  ['sessions.wait_for_reset', 'chat moves'],
+  ['sessions.cancel_continue', 'chat moves'],
+  // The folders a person starts chats in, and the chats started there, kept by the home.
   ['sessions.save_location', 'chat folders'],
+  ['sessions.create_location_chat', 'chat folders'],
+  ['sessions.create_agent_chat', 'chat folders'],
   ['errors.report', 'crash reports'],
   ['workbench.check_port', 'port checks'],
   ['workspaces.read_ports', 'workspace ports'],

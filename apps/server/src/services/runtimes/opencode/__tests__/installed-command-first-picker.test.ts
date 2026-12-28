@@ -94,11 +94,13 @@ const harness = frontDoorStepUpHarness(() => {
   setRuntimeMenuReader(runtimeMenuReader(() => ({ personBirth, meshCore: mesh })));
   return [
     { path: '/api/sessions', routes: createSessionRoutes({ personBirth, meshCore: mesh }) },
-    // Saving a folder is `sessions.save_location` on the capability mount (DOR-4978).
-    capabilityGroup(sessionLocationDomain, { sessionLocationDeps: { store: personBirth } }),
+    // Saving a folder and starting a chat are capabilities on the mount (DOR-4978).
+    capabilityGroup(sessionLocationDomain, {
+      sessionLocationDeps: { store: personBirth, agentPath: (id) => mesh?.getProjectPath(id) },
+    }),
     {
       path: '/api/session-locations',
-      routes: createSessionLocationsRoutes(personBirth, { meshCore: mesh }),
+      routes: createSessionLocationsRoutes(personBirth),
     },
     // The commands list on the capability mount, reading a person's chat as boot wires it.
     capabilityGroup(runtimeMenuDomains.find((domain) => domain.name === 'commands')!),

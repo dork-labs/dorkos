@@ -27,11 +27,11 @@ export function createSessionLocationMethods(
     async allocateSession(source: SessionAllocationSource): Promise<SessionAllocationReceipt> {
       const result =
         source.kind === 'location'
-          ? await api.call('sessionLocations.createChats', {
+          ? await api.call('sessions.create_location_chat', {
               path: { id: source.launchRef },
               body: {},
             })
-          : await api.call('sessionLocations.createAgentChat', {
+          : await api.call('sessions.create_agent_chat', {
               body: { kind: 'registered-agent', agentId: source.agentId },
             });
       return allocationReceipt.parse(result);

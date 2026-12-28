@@ -54,7 +54,7 @@ export function createAccountMethods(baseUrl: string) {
       sessionId: string,
       body: { account?: string; model?: string; runtime?: string }
     ): Promise<{ sessionId?: string }> {
-      return (await api.call('sessions.createContinue', { path: { sessionId }, body })) as {
+      return (await api.call('sessions.continue', { path: { sessionId }, body })) as {
         sessionId?: string;
       };
     },
@@ -62,7 +62,7 @@ export function createAccountMethods(baseUrl: string) {
     // The two writes below read no answer: whatever the route sends back (a
     // body or none), the caller learns the new state from the session stream.
     async waitForReset(sessionId: string, body: { autoResume?: boolean }): Promise<void> {
-      await api.call('sessions.createWait', { path: { sessionId }, body });
+      await api.call('sessions.wait_for_reset', { path: { sessionId }, body });
     },
 
     async cancelAutoContinue(sessionId: string): Promise<void> {

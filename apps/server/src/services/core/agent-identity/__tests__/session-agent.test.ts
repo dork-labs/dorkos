@@ -12,6 +12,7 @@ import {
   chatFolderById,
   chatFolderOf,
   liveSessionCwd,
+  recordedAgentNow,
   sessionAgentById,
   sessionAgentOf,
   setSessionAgentSources,
@@ -125,6 +126,18 @@ describe('sessionAgentById', () => {
     setSessionAgentSources({ db, liveCwd: (sessionId) => live[sessionId] });
     await expect(sessionAgentById('stored')).resolves.toBe(JUNO);
     await expect(sessionAgentById('recorded')).resolves.toBe(RIO);
+  });
+});
+
+describe('recordedAgentNow', () => {
+  it('names the recorded agent', () => {
+    bind('recorded', RIO, JUNO);
+    bind('stored', null, JUNO);
+    expect(recordedAgentNow('recorded')).toBeNull();
+    setSessionAgentSources({ liveCwd: (sessionId) => live[sessionId], db });
+    expect(recordedAgentNow('recorded')).toBe(RIO);
+    expect(recordedAgentNow('stored')).toBeNull();
+    expect(recordedAgentNow('unknown')).toBeNull();
   });
 });
 

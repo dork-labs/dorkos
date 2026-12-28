@@ -1,11 +1,11 @@
 /**
  * What to call the agent behind each waiting prompt.
  *
- * The wire carries ids and a working directory on purpose — a name copied onto
+ * The wire carries the recorded agent's folder on purpose — a name copied onto
  * a hot event goes stale the moment an agent is renamed — so every surface that
- * draws a card joins the roster itself. This is that join, done once: the same
- * `cwd → display name` map `deriveAttentionSignals` already builds, re-keyed by
- * the session each prompt came from, which is how `AskList` addresses it.
+ * draws a card joins the roster itself. This is that join, done once: the
+ * roster's `folder → display name` map, re-keyed by the session each prompt came
+ * from, which is how `AskList` addresses it.
  *
  * @module entities/attention/model/use-ask-agent-names
  */
@@ -21,9 +21,9 @@ const NO_NAMES: Readonly<Record<string, string>> = {};
  * Session id → what to call its agent, for the prompts given.
  *
  * Both queries are ones the cockpit already holds, so this is a cache read and
- * the net request count is unchanged. A session whose directory the roster does
- * not know is simply absent from the map, and the card falls back to the
- * directory's own name.
+ * the net request count is unchanged. A session with no recorded agent, or one
+ * the roster does not know, is simply absent from the map, and the card falls
+ * back to {@link askerFallbackName}.
  *
  * @param asks - The prompts about to be drawn.
  */
@@ -45,7 +45,7 @@ export function useAskAgentNames(
     if (asks.length === 0) return NO_NAMES;
     const out: Record<string, string> = {};
     for (const ask of asks) {
-      const name = byPath[ask.cwd];
+      const name = ask.agentPath ? byPath[ask.agentPath] : undefined;
       if (name !== undefined) out[ask.sessionId] = name;
     }
     return out;

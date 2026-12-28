@@ -7,7 +7,10 @@ import { CanvasDocIncarnationSchema } from '@dorkos/shared/canvas-channel-schema
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../../../../http/__tests__/hono-group-listener.js';
-import { createSessionCanvasRoutes } from '../../../../../routes/session-canvas.js';
+import { capabilityGroup } from '../../../../../http/__tests__/capability-group.js';
+import { setChatCanvasControl } from '../../../../core/runtime-doors/chat-canvas/chat-canvas-capabilities.js';
+import { chatWindowDomain } from '../../../../core/runtime-doors/chat-window-capabilities.js';
+import { chatCanvasControl } from '../../../../../routes/session-canvas.js';
 import { initBoundary } from '../../../../../lib/boundary.js';
 import { initConfigManager } from '../../../../core/config-manager.js';
 import { setCanvasService, MAX_CANVAS_DOCUMENTS } from '../../../index.js';
@@ -78,9 +81,9 @@ async function setup() {
   const allow = () => h.db.run(sql`DROP TRIGGER refuse_close_receipt`);
   setRoomService(h.rooms.service);
   setCanvasService(h.rooms.canvas);
-  server.mount(
-    honoGroupListener({ path: '/api/sessions/:id/canvas', routes: createSessionCanvasRoutes() })
-  );
+  setChatCanvasControl(chatCanvasControl());
+  cleanup.push(async () => setChatCanvasControl(undefined));
+  server.mount(honoGroupListener(capabilityGroup(chatWindowDomain)));
   return {
     h,
     doc,

@@ -1,7 +1,7 @@
 /**
  * What the space side hands the session-list stream: who may hear about a
- * session, and which project a folder belongs to (spec
- * `computer-side-starts-alone` §5.12, I7's resolvers).
+ * session, which project a folder belongs to, and which agent a session is
+ * recorded for (spec `computer-side-starts-alone` §5.12, I7's resolvers).
  *
  * The stream (`session-list-broadcaster.ts`) produces every session event
  * unfiltered; who may hear about a session is the space side's rule
@@ -34,6 +34,8 @@ export interface SessionListSpaceView {
    * peek, never a git call. `null` for no project, `undefined` when not known yet.
    */
   projectOf: (cwd: string) => ProjectRef | null | undefined;
+  /** The folder of the agent a session is recorded for, or `null` when none is. */
+  agentOf: (sessionId: string) => string | null;
 }
 
 let view: SessionListSpaceView | undefined;
@@ -65,4 +67,14 @@ export function sessionListAudience(sessionId: string): BroadcastAudience {
  */
 export function sessionListProjectOf(cwd: string): ProjectRef | null | undefined {
   return view?.projectOf(cwd);
+}
+
+/**
+ * The folder of the agent a session is recorded for; `null` when none is, and
+ * before the space side has handed its view over.
+ *
+ * @param sessionId - The session.
+ */
+export function sessionListAgentOf(sessionId: string): string | null {
+  return view?.agentOf(sessionId) ?? null;
 }

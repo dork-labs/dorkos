@@ -11,6 +11,14 @@ import {
 } from '../connector-events.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 import { withOwnerDoors } from './connector-owner-doors.js';
+import { inspect } from 'node:util';
+import { noopLogger } from '@dorkos/shared/logger';
+import { logger } from '../../lib/logger.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { connectionEventDomain } from '../../services/connectors/events/owner-event-capabilities.js';
+import type { ConnectionOwnerDeps } from '../../services/connectors/resources/owner-capabilities.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { managedCloudRefusalCode } from '../managed-cloud-error.js';
 import { peekHeldStepUp } from '../../services/core/auth/step-up/step-up-holds.js';
 
 const OWNER = { kind: 'local_install', installationId: 'northwind-install' } as const;
@@ -70,25 +78,40 @@ describe('notification confirmation', () => {
   };
   const subscriptions = { discover: vi.fn(), remove: vi.fn(async () => undefined) };
   // The hand routes, with the notification doors the mount serves beside them (DOR-4978).
-  const owner = frontDoorStepUpHarness(() =>
-    withOwnerDoors(createConnectorEventsRoutes, {
-      store,
-      subscriptions,
-      grants,
-      settings,
-      managed: { reconcile: vi.fn(async () => false) },
-      miniApps: {
-        mayReceive: () => true,
-        dorkBotId: () => 'agent-dorkbot',
-        nameOf: (id: string) => ({ 'pr-lookout': 'PR Lookout' })[id],
-        receiversFor: () => [],
-        holdsReadGrant: () => true,
-      },
-      resolveOwner: () => OWNER,
-      loginEnabled: () => true,
-      trustedOrigins: () => [ORIGIN],
-    } as unknown as ConnectorEventsRouterDeps)
-  );
+  const dorkBotId = vi.fn(() => 'agent-dorkbot');
+  const deps = {
+    store,
+    subscriptions,
+    grants,
+    settings,
+    managed: { reconcile: vi.fn(async () => false) },
+    miniApps: {
+      mayReceive: () => true,
+      dorkBotId,
+      nameOf: (id: string) => ({ 'pr-lookout': 'PR Lookout' })[id],
+      receiversFor: () => [],
+      holdsReadGrant: () => true,
+    },
+    resolveOwner: () => OWNER,
+    loginEnabled: () => true,
+    trustedOrigins: () => [ORIGIN],
+  } as unknown as ConnectorEventsRouterDeps;
+  const owner = frontDoorStepUpHarness(() => [
+    ...withOwnerDoors(createConnectorEventsRoutes, deps),
+    {
+      path: '/api/capabilities',
+      routes: createCapabilitiesInvokeRoutes(
+        composeRegistry([connectionEventDomain], {
+          logger: noopLogger,
+          connectionOwnerDeps: {
+            cloudRefusalCode: managedCloudRefusalCode,
+            events: deps,
+          } as unknown as ConnectionOwnerDeps,
+        }),
+        { accountDecision: deps }
+      ),
+    },
+  ]);
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -133,6 +156,62 @@ describe('notification confirmation', () => {
       expect.objectContaining({ extensionId: 'pr-lookout' }),
       expect.anything()
     );
+  });
+
+  it('holds the same choice sent by its id, and refuses it from the network', async () => {
+    const byId = '/api/capabilities/connectors.add_event_subscription/invoke';
+    const choice = { connectionId: 'connection-a', updates: CREATE };
+    const away = await owner.call('post', byId, 'lan').send(choice);
+    expect([away.status, away.body.heldActionId]).toEqual([403, undefined]);
+    const held = await owner.call('post', byId, 'own-tunnel').send(choice);
+    expect(held.status).toBe(428);
+    expect(grants.approve).not.toHaveBeenCalled();
+    expect((await owner.confirm(held.body.heldActionId, 'own-tunnel')).body).toMatchObject({
+      ok: true,
+      result: { id: 'subscription-a' },
+    });
+    expect(grants.approve).toHaveBeenCalledOnce();
+  });
+
+  it('refuses a body that is not exactly a choice of updates, in one sentence', async () => {
+    // The path names the account: a body that names one too is refused, never quietly ignored.
+    for (const body of [{ ...CREATE, connectionId: 'connection-b' }, { ...CREATE, extra: 1 }, []]) {
+      const res = await owner.call('post', `${PREFIX}/subscriptions`, 'own-tunnel').send(body);
+      expect(res.status).toBe(400);
+      expect(res.body.detail).toBe('Check the notification settings and try again.');
+      expect(res.body.issues).toBeUndefined();
+    }
+    expect(grants.approve).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the mini app’s updates would go to another agent by the confirm', async () => {
+    const held = await owner
+      .call('post', `${PREFIX}/subscriptions`, 'own-tunnel')
+      .send({ ...CREATE, extensionId: 'pr-lookout' });
+    dorkBotId.mockReturnValueOnce('agent-another');
+    expect((await owner.confirm(held.body.heldActionId, 'own-tunnel')).body).toMatchObject({
+      status: 412,
+      result: { code: 'updates_changed' },
+    });
+    expect(grants.approve).not.toHaveBeenCalled();
+  });
+
+  it('keeps an unexpected error’s own words out of the answer and the log', async () => {
+    const marker = 'made-up-private-marker';
+    const levels = ['debug', 'info', 'warn', 'error'] as const;
+    const spies = levels.map((level) => vi.spyOn(logger, level));
+    grants.approve.mockRejectedValueOnce(new TypeError(marker));
+    const held = await owner.call('post', `${PREFIX}/subscriptions`, 'own-tunnel').send(CREATE);
+    const done = await owner.confirm(held.body.heldActionId, 'own-tunnel');
+    expect(done.body).toMatchObject({ status: 503, result: { code: 'temporarily_unavailable' } });
+    expect(done.text).not.toContain(marker);
+    const logged = inspect(
+      spies.flatMap((spy) => spy.mock.calls),
+      { depth: 8 }
+    );
+    expect(logged).not.toContain(marker);
+    expect(logged).toContain('TypeError');
+    spies.forEach((spy) => spy.mockRestore());
   });
 
   it('answers a held one that no longer fits in its own words', async () => {

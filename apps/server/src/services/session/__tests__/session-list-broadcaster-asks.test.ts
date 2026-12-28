@@ -151,6 +151,18 @@ describe('the Ask on the global stream', () => {
     expect(askEvents().at(-1)!.payload).not.toHaveProperty('project');
   });
 
+  it('names the agent the chat is recorded for, or nobody', () => {
+    setSessionListSpaceView({
+      audience: () => () => true,
+      projectOf: () => undefined,
+      agentOf: (sessionId) => (sessionId === ROOM_SESSION ? '/agents/ana' : null),
+    });
+    park(ROOM_SESSION, '/agents/mio', 'tc-1');
+    park(LONE_SESSION, '/agents/mio', 'tc-2');
+
+    expect(askEvents().map((event) => event.payload.agentPath)).toEqual(['/agents/ana', null]);
+  });
+
   it('goes out before the per-session event is even logged', () => {
     // The ordering the feature rests on. A client that attaches a moment after
     // the prompt is raised replays the session's own stream; if the global
@@ -365,7 +377,11 @@ describe('who the Ask actually reaches on the wire', () => {
     // detail. Each fails when its guard is removed from the broadcaster.
     const AGENT = { kind: 'agent' } as unknown as PersonPrincipal;
     beforeEach(() =>
-      setSessionListSpaceView({ audience: () => () => true, projectOf: () => undefined })
+      setSessionListSpaceView({
+        audience: () => () => true,
+        projectOf: () => undefined,
+        agentOf: () => null,
+      })
     );
 
     it('writes the pending Ask to the app and never to it', () => {

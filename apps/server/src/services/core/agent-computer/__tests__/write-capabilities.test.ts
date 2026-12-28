@@ -24,6 +24,7 @@ import { registerNotifyUserHold } from '../../../../startup/steps/capability-wir
 import { registerRoomWriteHolds } from '../../../../startup/steps/capability-wiring/room-write-holds.js';
 import { writesComputerRecord } from '../../../space-computers/record-writes.js';
 import type { CapabilityDefinition } from '../../capabilities/capability-definition.js';
+import { mintDocumentActorPass } from '../../capabilities/context/document-actor.js';
 import { gateViewOf } from '../../capabilities/declarations/gate-action.js';
 import { CAPABILITY_SERVICES } from '../../capabilities/declarations/requires.js';
 import { capabilityInputObject } from '../../capabilities/input-projection.js';
@@ -179,10 +180,24 @@ const standIns = composeRegistry(
   { logger: noopLogger, runningServices: () => new Set(CAPABILITY_SERVICES) }
 );
 
-/** Ask the real gate as a live agent: `ran`, or the refusal's reason or code. */
+/** The writes only their own path makes, which carry the document's caller (`http.documentActor`). */
+const DOCUMENT_WRITES: ReadonlySet<string> = new Set(
+  ALL.filter((c) => c.surfaces.http?.documentActor !== undefined).map((c) => c.id)
+);
+
+/**
+ * Ask the real gate as a live agent: `ran`, or the refusal's reason or code. A document's write is
+ * asked as its own path asks it; every other door refuses it to everyone.
+ */
 async function ask(id: string): Promise<string> {
   try {
-    const caller = { identity: AGENT, agentIdentityPresented: true };
+    const caller = {
+      identity: AGENT,
+      agentIdentityPresented: true,
+      ...(DOCUMENT_WRITES.has(id) && {
+        documentActorPass: mintDocumentActorPass(() => ({}) as never),
+      }),
+    };
     return (await standIns.invoke(id, {}, caller)) as string;
   } catch (err) {
     const { decision, payload } = err as {

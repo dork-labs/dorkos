@@ -1,7 +1,6 @@
 /**
- * Sending a message on the Relay bus, and reading its delivery receipt. Claiming a waiting chat
- * stays by hand too (`unclaimed-chats.ts`); everything else under `/api/relay` is a capability the
- * mount serves (`services/relay/bus-doors/`, DOR-4978).
+ * Sending a message on the Relay bus, the one route under `/api/relay` that stays by hand.
+ * Everything else there is a capability the mount serves (`services/relay/bus-doors/`, DOR-4978).
  *
  * @module routes/relay
  */
@@ -21,11 +20,7 @@ import {
   isFromNetwork,
   NETWORK_ACTION_REFUSAL,
 } from '../services/core/auth/sessions/network-level.js';
-import {
-  createReceiptStatusHandler,
-  publishRelayMessage,
-  type RelayPublishDeps,
-} from './relay-delivery-receipts.js';
+import { publishRelayMessage, type RelayPublishDeps } from './relay-delivery-receipts.js';
 import {
   outsideAgentSendRefusal,
   outsideReplyRefusal,
@@ -66,7 +61,7 @@ const ROOM_SESSION_REFUSAL = 'That conversation belongs to a room. Post in the r
 const RESERVED_SUBJECT_REFUSAL = 'DorkOS keeps that address for itself. Send somewhere else.';
 
 /**
- * The Relay routes that stay by hand, mounted at `/api/relay`: sending a message, and its receipt.
+ * The Relay route that stays by hand, mounted at `/api/relay`: sending a message.
  *
  * @param deps - The bus, and the optional adapter manager, traces and activity feed.
  * @returns The routes.
@@ -152,10 +147,8 @@ export function createRelayRoutes(deps: RelayRouteDeps): Hono<ApiEnv> {
     return publishRelayMessage(c, deps, { ...result.data, ...sent });
   });
 
-  router.get('/messages/:messageId/status', createReceiptStatusHandler(deps.relayCore));
-
-  // An address's inbox and removing its mailbox are capabilities on the mount
-  // (`services/relay/bus-doors/relay-address-doors.ts`, DOR-4978).
+  // A delivery receipt, an address's inbox and removing its mailbox are capabilities on the mount
+  // (`services/relay/bus-doors/`, DOR-4978).
 
   // DELETE /dead-letters is `relay.remove_dead_letters` on the capability mount, behind the
   // account-owner bar (`services/relay/bus-doors/relay-dead-letter-removal.ts`, DOR-4978).

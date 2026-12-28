@@ -92,7 +92,7 @@ it('stores an uploaded export in S3 and removes it when the import is cancelled'
   );
   for (let round = 0; round < 5; round++) {
     await h.pool.query(
-      'UPDATE community_imports SET next_attempt_at=now() WHERE settled_at IS NULL'
+      "UPDATE community_imports SET next_attempt_at=now()-interval '1 second' WHERE settled_at IS NULL"
     );
     await drainCleanup(h);
     if (!(await sweepImports(h.pool, h.blobStore, h.config.limits)).claimed) break;
@@ -168,7 +168,7 @@ it('restores an export’s files into S3 and removes them when the community is 
   );
   for (let round = 0; round < 5; round++) {
     await h.pool.query(
-      'UPDATE community_imports SET next_attempt_at=now() WHERE settled_at IS NULL'
+      "UPDATE community_imports SET next_attempt_at=now()-interval '1 second' WHERE settled_at IS NULL"
     );
     await drainCleanup(h);
     if (!(await sweepImports(h.pool, h.blobStore, h.config.limits)).claimed) break;
@@ -190,7 +190,7 @@ it('restores an export’s files into S3 and removes them when the community is 
   );
   for (let round = 0; round < 5; round++) {
     await h.pool.query(
-      'UPDATE community_imports SET next_attempt_at=now() WHERE settled_at IS NULL'
+      "UPDATE community_imports SET next_attempt_at=now()-interval '1 second' WHERE settled_at IS NULL"
     );
     await drainCleanup(h);
     if (!(await sweepImports(h.pool, h.blobStore, h.config.limits)).claimed) break;

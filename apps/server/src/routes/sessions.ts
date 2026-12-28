@@ -2,10 +2,9 @@
  * The session routes, `/api/sessions` (ADR-0310 for listing, ADR-0264 for the
  * trigger-only message route and the durable stream): the list and its reads,
  * one session's reads and settings, the 202 message trigger and its queue,
- * answering prompts (`session-answers.ts`), the session canvas, continuing on
- * another account, the DevTools sinks, turn images, stopping, and the
- * per-session event stream. The larger handlers live in the `session-*.ts`
- * files beside this one.
+ * answering prompts (`session-answers.ts`), continuing on another account, finished
+ * browser recordings, turn images, and the per-session event stream. The larger
+ * handlers live in the `session-*.ts` files beside this one.
  *
  * Every path under `/:id` runs {@link guardSessionParam} first, registered once
  * ahead of every route so a route added later is covered without naming it: an
@@ -20,17 +19,13 @@ import { mountSessionSendMessage } from './session-send-message.js';
 import type { SessionTurns } from './session-chat-box.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
-import { ForkSessionRequestSchema } from '@dorkos/shared/schemas';
 import type { MeshCore } from '@dorkos/mesh';
 import { stampHistory } from '../services/conversations/chat-messages/chat-message-stamps.js';
 import * as historyWindow from '../services/conversations/chat-messages/screen/history-window.js';
 import { filterKickoffHistory } from '@dorkos/shared/kickoff';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { forkPlace } from './session-launcher.js';
-import { invalidSessionId, ownerRefusalReply, sessionNotFound } from './session-route-replies.js';
-import { recordChatFork } from '../services/work-graph/index.js';
+import { problem, sendProblem } from '@dorkos/http-kit';
+import { invalidSessionId, sessionNotFound } from './session-route-replies.js';
 import { readQuery } from '../http/request-query.js';
 import { boundaryRefusal, parseSessionId } from '../lib/route-utils.js';
 import { askForPersonBeforeChat } from '../http/person-session-refusal.js';
@@ -43,6 +38,7 @@ import {
   listQueuedMessages,
   resolveSessionCwdOrDefault,
   resolveSessionCwdOrNull,
+  sessionListAgentOf,
 } from '../services/session/index.js';
 import { projectsOfFolders } from '../services/projects/project-registry.js';
 import { createSessionAnswerRoutes } from './session-answers.js';
@@ -74,18 +70,17 @@ import { mountWindowSignalRoutes } from './session-touch-handler.js';
 import { sessionCommandIntentHandler } from './session-command-intent-handler.js';
 import { interruptSessionChat } from './session-interrupt.js';
 import { stopChatTask } from '../services/runs/intents/stop-chat-task.js';
-import { sessionDevtoolsActionHandler, sessionDevtoolsIngestHandler } from './session-devtools.js';
-import { createSessionCanvasRoutes, type SessionCanvasDeps } from './session-canvas.js';
+import { setChatDevtoolsControl } from '../services/core/runtime-doors/chat-doors/chat-devtools-capabilities.js';
+import { setChatProcessControl } from '../services/core/runtime-doors/chat-doors/chat-process-capabilities.js';
+import { sessionDevtoolsControl, sessionProcessControl } from './session-process-control.js';
+import { chatCanvasControl, type SessionCanvasDeps } from './session-canvas.js';
+import { setChatCanvasControl } from '../services/core/runtime-doors/chat-canvas/chat-canvas-capabilities.js';
 import { sessionDevtoolsRecordingHandler } from './session-recording.js';
 import { sessionAttachmentHandler } from './session-attachments-handler.js';
 import { setAppResourceControl } from '../services/core/runtime-doors/chat-doors/chat-app-resource-capability.js';
 import { readAppResource } from './session-mcp-app-resource-handler.js';
-import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
-import {
-  cancelContinueHandler,
-  continueSessionHandler,
-  waitForResetHandler,
-} from './session-continue.js';
+import { sessionContinueControl } from './session-continue.js';
+import { setChatContinueControl } from '../services/core/runtime-doors/chat-doors/chat-continue-capabilities.js';
 import { setChatDetailControl } from '../services/core/runtime-doors/chat-detail-capabilities.js';
 import { sessionDetailControl } from './session-detail-control.js';
 import { setChatReadControl } from '../services/core/runtime-doors/chat-read-capabilities.js';
@@ -126,12 +121,6 @@ export interface SessionRouteDeps extends SessionOriginResolvers, SessionCanvasD
   /** The turn port a message is handed over through (T6c); absent on a bare test server. */
   turns?: SessionTurns;
 }
-
-/** What Switch now says to a caller that is not the owner. */
-const SWITCH_NOW = {
-  personOnly: 'Only you can switch now, from the DorkOS app.',
-  action: 'switch a chat now',
-};
 
 /**
  * What the turn controls on the capability mount do on this computer
@@ -211,6 +200,7 @@ function chatWindowControl(
           {
             sessionId: row.sessionId,
             cwd: row.cwd,
+            agentPath: sessionListAgentOf(row.sessionId),
             interaction: row.interaction,
             ...(binding ? { roomId: binding.roomId, roomAuthorId: binding.authorId } : {}),
             project: projects.get(row.cwd) ?? null,
@@ -240,16 +230,19 @@ export function createSessionRoutes(
   setTurnControl(sessionTurnControl);
 
   // The read guard, once, in front of every path under `/:id`: the routes below,
-  // the answer routes and the canvas group mounted here, and any route added
-  // later. Registered first, so it runs first. In Hono `/:id/*` matches `/:id`
-  // itself too, so this one line runs it exactly once per request. A static path
-  // such as `/recent` reaches it as an id that does not parse, which it passes.
+  // the answer routes mounted here, and any route added later. Registered first,
+  // so it runs first. In Hono `/:id/*` matches `/:id` itself too, so this one line
+  // runs it exactly once per request. A static path such as `/recent` reaches it as
+  // an id that does not parse, which it passes.
   router.use('/:id/*', guardSessionParam);
 
   // GET /api/sessions/daily-counts, GET /api/sessions/pending-interactions and
   // POST /api/sessions/:id/stream-health are capabilities the mount serves
   // (`runtime-doors/chat-window-capabilities.ts`, DOR-4978); they act here.
   setChatWindowControl(chatWindowControl(deps));
+  // A chat's own canvas, under /api/sessions/:id/canvas, is six capabilities the mount serves
+  // (`runtime-doors/chat-canvas/chat-canvas-capabilities.ts`, DOR-4978); they act here.
+  setChatCanvasControl(chatCanvasControl(deps));
   // GET /api/sessions/:id/chat-messages and GET /api/sessions/:id/limit-history are
   // capabilities the mount serves (`runtime-doors/chat-detail-capabilities.ts`,
   // DOR-4978); they read here.
@@ -363,64 +356,17 @@ export function createSessionRoutes(
 
   mountSessionSettingsPatch(router, deps, personBirth);
 
-  // POST /api/sessions/:id/fork - Fork a session
-  router.post('/:id/fork', async (c) => {
-    const sessionId = parseSessionId(c.req.param('id'));
-    if (!sessionId) return invalidSessionId(c);
-
-    const parsed = ForkSessionRequestSchema.safeParse(readJsonBody(c));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error);
-    }
-
-    // A fork runs where it is put, so only where its caller may run one (DOR-3644).
-    const { cwd, refused } = await forkPlace(c, deps.meshCore, sessionId);
-    if (refused) return sendProblem(c, refused);
-
-    const runtime = await runtimeRegistry.resolveForSession(sessionId);
-    const internalSessionId = runtime.getInternalSessionId(sessionId) ?? sessionId;
-    try {
-      const forked = await runtime.forkSession(cwd, internalSessionId, parsed.data);
-      if (!forked) return sessionNotFound(c, 'Nothing was forked.');
-      recordChatFork(internalSessionId, forked.id);
-      return c.json(forked, 201);
-    } catch {
-      return problem(c, 'internal_error', { detail: 'The fork failed. Try again.' });
-    }
-  });
-
-  // POST /api/sessions/:id/reload-plugins - Reload plugins from disk
-  router.post('/:id/reload-plugins', async (c) => {
-    const sessionId = parseSessionId(c.req.param('id'));
-    if (!sessionId) return invalidSessionId(c);
-
-    const runtime = await runtimeRegistry.resolveForSession(sessionId);
-    if (!runtime.reloadPlugins) {
-      return problem(c, 'not_supported', { detail: 'This chat’s program can’t reload plugins.' });
-    }
-
-    try {
-      const result = await runtime.reloadPlugins(sessionId);
-      if (!result) {
-        return problem(c, 'conflict', { detail: 'Send a message first, then reload plugins.' });
-      }
-      return c.json(result);
-    } catch (err) {
-      // Told apart from a plain failure because the two are different facts, and
-      // the difference is the whole of what the caller can do next (DOR-1301). A
-      // reload the agent never confirmed may still have happened — it was written
-      // to a process that stopped answering, not refused — so the honest answer is
-      // "no confirmation", not "failed".
-      if (err instanceof ControlRequestTimeoutError) {
-        return problem(c, 'temporarily_unavailable', {
-          detail:
-            "The agent didn't confirm the reload. It may still apply, so check before retrying.",
-          status: 504,
-        });
-      }
-      return problem(c, 'internal_error', { detail: 'Plugin reload failed.' });
-    }
-  });
+  // POST /api/sessions/:id/fork, /reload-plugins, /process/switch, /devtools/ingest and
+  // /devtools/action are capabilities the mount serves (`runtime-doors/chat-doors/`,
+  // DOR-4978); their work is in `session-process-control.ts`.
+  setChatProcessControl(
+    sessionProcessControl(
+      deps.meshCore,
+      sessionTurnControl.mayReadChat,
+      (err) => err instanceof ControlRequestTimeoutError
+    )
+  );
+  setChatDevtoolsControl(sessionDevtoolsControl(sessionTurnControl.mayReadChat));
 
   mountSessionSendMessage(router, deps, personBirth);
 
@@ -462,29 +408,10 @@ export function createSessionRoutes(
   // the turn port when one is wired (W9).
   router.post('/:id/command-intents/:intent', sessionCommandIntentHandler(deps.turns));
 
-  // /api/sessions/:id/canvas — this session's own canvas (spec
-  // `canvas-agent-seat` §1.6). Six thin handlers over the one writer, in their own
-  // file for the same reason the devtools sink is: this one stays under the size
-  // rule. A person is the gate; an agent is refused `PEOPLE_ONLY` and reaches its
-  // own canvas through `control_ui` and `read_canvas_document` instead.
-  router.route('/:id/canvas', createSessionCanvasRoutes(deps));
-
   // Out of usage: continue on another account or model, or wait for the reset
-  // (spec claude-account-fleet D9). Handlers in `session-continue.ts`; reading where it could
-  // continue is `sessions.get_continue_options` on the capability mount (DOR-4978).
-  router.post('/:id/continue', continueSessionHandler(deps));
-  router.delete('/:id/continue', cancelContinueHandler);
-  router.post('/:id/wait', waitForResetHandler);
-
-  // POST /api/sessions/:id/devtools/ingest — DevTools bridge capture sink (DOR-213).
-  // Session-gated (credentialed same-origin client call), Zod-validated, batch-capped.
-  // The handler lives in `session-devtools.ts` to keep this file under the size rule.
-  router.post('/:id/devtools/ingest', sessionDevtoolsIngestHandler);
-
-  // POST /api/sessions/:id/devtools/action — the result of one driving round trip
-  // (spec `canvas-agent-seat` §2.1): what the click did, what the page says now.
-  // Same posture as the ingest sink above; the handler lives beside it.
-  router.post('/:id/devtools/action', sessionDevtoolsActionHandler);
+  // (spec claude-account-fleet D9): `sessions.continue` and `sessions.wait_for_reset` on the
+  // capability mount (DOR-4978), whose work is `session-continue.ts`.
+  setChatContinueControl(sessionContinueControl(deps));
 
   // POST /api/sessions/:id/devtools/recording — a finished browser recording, as
   // two file parts: the GIF and its last frame (spec `canvas-agent-seat` §3.4).
@@ -505,21 +432,6 @@ export function createSessionRoutes(
   // POST /api/sessions/:id/mcp-app/resource is a capability the mount serves
   // (`runtime-doors/chat-doors/chat-app-resource-capability.ts`, DOR-4978); it reads here.
   setAppResourceControl({ mayReadChat: sessionTurnControl.mayReadChat, read: readAppResource });
-
-  // POST /api/sessions/:id/process/switch - Switch now: run a message held for the
-  // agent's background work, ending that work (spec `warm-process-lifecycle` D2a,
-  // DOR-2065). Takes no body. `switched: false` means there was no running agent
-  // to switch, which is a normal answer: the held message is already on its way.
-  router.post('/:id/process/switch', async (c) => {
-    const sessionId = parseSessionId(c.req.param('id'));
-    if (!sessionId) return invalidSessionId(c);
-    // It ends an agent's running work on a person's say-so: the owner's call,
-    // never an agent's (spec `warm-process-lifecycle`, "Switch now is owner-only").
-    const refusal = errorRefusalUnlessOwner(honoRequestFacts(c), SWITCH_NOW);
-    if (refusal) return ownerRefusalReply(c, refusal);
-    const runtime = await runtimeRegistry.resolveForSession(sessionId);
-    return c.json({ switched: runtime.switchWhenReady?.(sessionId) === true });
-  });
 
   // GET /api/sessions/:id/events - Always-on durable SSE stream (snapshot → replay → live).
   //

@@ -36,6 +36,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.list_event_subscriptions': 'account-decision',
   'connectors.get_event_source': 'account-decision',
   'connectors.remove_event_subscription': 'account-decision',
+  'connectors.add_event_subscription': 'account-decision',
   // Which agents change an app without asking (DOR-5645): the person's yes, never an agent's.
   'connectors.list_agent_allowances': 'account-decision',
   'connectors.list_allowance_teams': 'account-decision',
@@ -117,6 +118,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'system.continue_without_shell_check': 'this-computer',
   // The install's owner, in the area's own words: DorkBot's first-run welcome (DOR-4978).
   'onboarding.post_welcome': 'account-owner',
+  // Running a held message now, which ends the agent's background work (DOR-4978).
+  'sessions.switch_now': 'account-owner',
   // The install's owner, in the hand guard's words: the agent computer's reads (DOR-4978).
   'computers.get_status': 'account-owner',
   'computers.get_frame': 'account-owner',

@@ -221,6 +221,7 @@ export {
   sessionListBroadcaster,
 } from './catalog/session-list-broadcaster.js';
 export type { RoomBindingsPort } from './catalog/session-list-broadcaster.js';
+export { sessionListAgentOf } from './catalog/session-list-space-view.js';
 
 // --- Session-origin overlays, room then Pulse (session-origin-legibility,
 // team-room-home §D2.3, ADR 260808-140954). The composite is the only seam:

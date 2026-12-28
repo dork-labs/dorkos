@@ -5,6 +5,7 @@
  *
  * @module routes/__tests__/mounted-capability-ids
  */
+import { MOUNTED_CHAT_CAPABILITY_IDS } from './mounted-ids/chats.js';
 import { MOUNTED_TEAM_CAPABILITY_IDS } from './mounted-team-capability-ids.js';
 
 /** Every capability the mount serves, in the order it mounts them. */
@@ -125,6 +126,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'connectors.list_app_actions',
   'connectors.list_event_definitions',
   'connectors.list_event_subscriptions',
+  'connectors.add_event_subscription',
   'connectors.get_event_source',
   'connectors.remove_event_subscription',
   'connectors.list_catalog',
@@ -182,6 +184,9 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'canvas.list_doc_routes',
   'canvas.list_doc_work',
   'canvas.list_doc_file_saves',
+  // Its writes (DOR-4978).
+  'canvas.send_doc_event',
+  'canvas.recover_doc_file_save',
   'session-relay.status',
   'session-relay.presence',
   'session-relay.devices',
@@ -207,6 +212,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.list_messages',
   'relay.get_message',
   'relay.get_message_trace',
+  'relay.get_delivery_status',
   'relay.list_exchanges',
   'relay.list_mailboxes',
   'relay.add_mailbox',
@@ -230,6 +236,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'relay.save_connection',
   'relay.confirm_connection_settings',
   'relay.unconfirm_connection_settings',
+  'relay.claim_chat',
   // Rooms, to-dos, the work queue, agents, work claims, audit and the work graph.
   ...MOUNTED_TEAM_CAPABILITY_IDS,
   'agent.pause',
@@ -374,19 +381,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'tunnel.close_tunnel',
   'tunnel.open_tunnel',
   'tunnel.get_status',
-  'sessions.interrupt',
-  'sessions.stop_task',
-  'sessions.queue',
-  'sessions.list_daily_counts',
-  'sessions.list_pending_interactions',
-  'sessions.report_stream_health',
-  'sessions.get_chat_activity',
-  'sessions.get_limit_history',
-  'sessions.list',
-  'sessions.get',
-  'sessions.list_recent',
-  'sessions.read_app_resource',
-  'sessions.get_continue_options',
+  ...MOUNTED_CHAT_CAPABILITY_IDS,
   'cloud.link_summary',
   'cloud.plan',
   'cloud.usage',
@@ -457,6 +452,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'config.list_backups',
   'config.remove_backup',
   'config.update',
+  'config.get',
   'templates.list',
   'templates.create',
   'templates.delete',
@@ -474,6 +470,9 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'feedback.list_mine',
   'workbench.check_port',
   'workbench.check_frame_scripts',
+  'terminal.create',
   'terminal.close',
   'sessions.save_location',
+  'sessions.create_location_chat',
+  'sessions.create_agent_chat',
 ];

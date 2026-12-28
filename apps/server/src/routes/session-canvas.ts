@@ -1,36 +1,14 @@
 /**
- * The HTTP half of a session's own canvas — six thin handlers over the one
- * writer (spec `canvas-agent-seat` §1.6).
- *
- * **Mounted under the sessions router**, so `:id` is the session and every route
- * here inherits the app-wide session gate the rest of that file describes.
- *
- * **A person is the gate, and there is no membership to check.** A session has
- * no members: it is one person's, so each route refuses a caller presenting an
- * agent identity with `person_only` — the same 403 the read-cursor routes give,
- * and for the same reason. An agent never reaches these routes at all; its path
- * is `control_ui` and `read_canvas_document`, neither of which can name a
- * session that is not its own.
- *
- * **The id is whatever the window currently knows the session as**, and these
- * routes do not wait for the canonical one. A canvas opened on a brand-new
- * session lands under the request UUID, and the rekey listener in
- * `services/canvas/index.ts` moves the whole scope when the runtime renames the
- * session mid-first-turn — which is the acceptance criterion this phase is
- * written against ("a document opened on a fresh, un-canonical session survives
- * the first-turn rekey"), and the reason the move is the writer's job rather
- * than the caller's.
+ * What a chat's own canvas does on this computer (spec `canvas-agent-seat`
+ * §1.6): the work behind the canvas doors on the capability mount
+ * (`services/core/runtime-doors/chat-canvas/chat-canvas-capabilities.ts`,
+ * DOR-4978), over the one writer. The doors decide who may call and what each
+ * refusal says; this holds only what needs the canvas, the session store or a
+ * runtime.
  *
  * @module routes/session-canvas
  */
-import { Hono, type Context } from 'hono';
-import { z, type ZodType } from 'zod';
-import { APP_WIDGET_REFUSAL, appWidgetIsRefused } from '@dorkos/shared/app-widget-actions';
-import {
-  CanvasEditingRequestSchema,
-  OpenCanvasDocumentRequestSchema,
-  UpdateCanvasDocumentRequestSchema,
-} from '@dorkos/shared/room-schemas';
+import { appWidgetIsRefused } from '@dorkos/shared/app-widget-actions';
 import {
   SESSION_OWNER_AUTHOR,
   peekCanvasService,
@@ -42,80 +20,15 @@ import { RoomError } from '../services/rooms/index.js';
 import { peekProjector } from '../services/session/session-state-projector.js';
 import { knownSessionCwd } from '../services/session/index.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
-import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { callerAccessOf } from './caller-access.js';
-import { resolveCallerViewer } from './room-caller.js';
-import { sendRoomError } from './room-error-response.js';
-import { parseSessionId } from '../lib/route-utils.js';
-import { invalidSessionId, sessionNotFound } from './session-route-replies.js';
-
-/** The canvas service plus the scope this request may act on, and who is asking. */
-interface CanvasAccess {
-  canvas: CanvasService;
-  scope: string;
-  /** Whether the caller owns this install, for how a refusal is worded. */
-  ownerAsking: () => boolean;
-}
-
-/**
- * Refuse anybody who may not act on this session's canvas, and resolve the
- * scope, BEFORE a single row is read.
- *
- * Three refusals, each a different fact about the request:
- *
- * - **400** for a session id that is not one.
- * - **401** for an agent token this machine cannot verify, and **403** for an
- *   agent it can. A session belongs to one person, and no agent reaches it
- *   over HTTP at all.
- * - **503** when this process stood no canvas service up. Honest rather than a
- *   fabricated empty table.
- *
- * @param c - The request context, for its caller and its `:id`.
- * @returns The service and scope, or the refusal to return.
- */
-function requireCanvasAccess(c: Context<ApiEnv>): CanvasAccess | Response {
-  const sessionId = parseSessionId(c.req.param('id'));
-  if (!sessionId) return invalidSessionId(c);
-  let resolved;
-  try {
-    resolved = resolveCallerViewer(
-      honoRequestFacts(c),
-      callerAccessOf(c.req.method),
-      'session-canvas'
-    );
-  } catch (err) {
-    return sendRoomError(c, err, 'session-canvas', () => false);
-  }
-  const { author: caller, viewer } = resolved;
-  if (caller.kind !== 'human') {
-    return problem(c, 'person_only', { detail: 'A chat’s canvas is the person’s own.' });
-  }
-  const canvas = peekCanvasService();
-  if (!canvas) {
-    return problem(c, 'temporarily_unavailable', {
-      detail: 'The canvas isn’t available on this server.',
-    });
-  }
-  // The fuller wording goes to a viewer that may see it (member checks G8b), asked lazily.
-  const ownerAsking = () => viewer().may('rooms.see_error_detail');
-  return { canvas, scope: sessionScope(sessionId), ownerAsking };
-}
-
-/** The body parsed by `schema`, or the 400 a body it cannot read answers. */
-function parseCanvasBody<T>(c: Context<ApiEnv>, schema: ZodType<T>): T | Response {
-  const result = schema.safeParse(readJsonBody(c));
-  return result.success ? result.data : validationProblem(c, result.error);
-}
+import type { ChatCanvasControl } from '../services/core/runtime-doors/chat-canvas/chat-canvas-capabilities.js';
 
 /**
  * Whether this server knows the id names a session, cheaply and without a
  * runtime round trip.
  *
- * **Asked on the POST alone**, because a POST is the only verb here that can
- * MINT a scope. Every other route acts on a document that already exists and
- * 404s when it does not, so none of them can leave rows behind; a list of a
+ * **Asked on the open alone**, because an open is the only call here that can
+ * MINT a scope. Every other one acts on a document that already exists and
+ * refuses when it does not, so none of them can leave rows behind; a list of a
  * scope that holds nothing is an empty list, which creates nothing to reclaim.
  * And a canvas written under an id that never was a session would never BE
  * reclaimed: `sweepOrphanedCanvasDocuments` only deletes scopes that
@@ -147,34 +60,7 @@ function namesAKnownSession(sessionId: string): boolean {
   }
 }
 
-/**
- * An open on a person's own canvas, which the host may mark as opened for an
- * app (DOR-3293). Only this route takes the mark: a room's canvas and every
- * agent path open documents without one, and every later write clears it.
- *
- * **Who can set it.** Only a person's window: an agent caller is refused
- * `person_only` before the body is used, like every route here, and the MCP
- * tools never reach this route. With sign-in on, the mark also needs a session
- * cookie: the caller check refuses a write made with an API key
- * (`person_session_required`), so a program holding one, an app's own server
- * half included, cannot set it. The window's frame bridge names the app from
- * its own record of which app it loaded, never from anything the app's frame
- * says. And the id must be an app whose screens run right now
- * ({@link SessionCanvasDeps.appScreenRuns}); anything else is refused.
- */
-const OpenSessionCanvasDocumentRequestSchema = OpenCanvasDocumentRequestSchema.extend({
-  openedBy: z
-    .object({
-      extensionId: z
-        .string()
-        .regex(/^[a-z0-9][a-z0-9-]*$/)
-        .max(120),
-    })
-    .strict()
-    .optional(),
-});
-
-/** What the session canvas routes read from outside the canvas domain. */
+/** What the canvas doors read from outside the canvas domain. */
 export interface SessionCanvasDeps {
   /**
    * Whether an app id names an installed app whose screens run right now, from
@@ -216,143 +102,64 @@ async function sessionTreeOf(sessionId: string): Promise<CanvasTreePlacement | u
   return { resolvedCwd: folder, sourceLabel: null, treeKind: null, aheadOfMain: null };
 }
 
+/** The canvas, once the doors found that this server has one. */
+function canvasService(): CanvasService {
+  const canvas = peekCanvasService();
+  if (!canvas) throw new Error('This server has no canvas.');
+  return canvas;
+}
+
 /**
- * The six canvas routes, mounted by `routes/sessions.ts` at `/:id/canvas`, so
- * `:id` is the session.
+ * The canvas doors' work, which the session routes hand to the capability mount
+ * (`setChatCanvasControl`).
  *
  * @param deps - See {@link SessionCanvasDeps}. A test that builds the routes
  *   bare passes none.
- * @returns The routes.
+ * @returns The work.
  */
-export function createSessionCanvasRoutes(deps: SessionCanvasDeps = {}): Hono<ApiEnv> {
-  const router = new Hono<ApiEnv>();
-
-  /** GET / — everything on this session's canvas, pinned first then most recent. */
-  router.get('/', (c) => {
-    const access = requireCanvasAccess(c);
-    if (access instanceof Response) return access;
-    return c.json({ documents: access.canvas.list(access.scope) });
-  });
-
-  /** GET /:documentId — one document, content included. */
-  router.get('/:documentId', (c) => {
-    const access = requireCanvasAccess(c);
-    if (access instanceof Response) return access;
-    const document = access.canvas.get(access.scope, c.req.param('documentId'));
-    if (!document) return problem(c, 'not_found', { detail: 'No such document on this canvas' });
-    return c.json(document);
-  });
-
-  /** POST / — put something on this session's canvas. */
-  router.post('/', async (c) => {
-    const body = parseCanvasBody(c, OpenSessionCanvasDocumentRequestSchema);
-    if (body instanceof Response) return body;
-    const access = requireCanvasAccess(c);
-    if (access instanceof Response) return access;
-    const sessionId = c.req.param('id')!;
-    if (!namesAKnownSession(sessionId)) {
-      return sessionNotFound(c);
-    }
-    if (body.openedBy && !deps.appScreenRuns?.(body.openedBy.extensionId)) {
-      return problem(c, 'invalid_request', { detail: 'No app with that id is running here.' });
-    }
-    // A widget an app opened may only link out; its other actions act for
-    // the person. The window refuses it first; this is the second check.
-    if (
-      body.openedBy &&
-      body.content.type === 'widget' &&
-      appWidgetIsRefused(body.content.definition)
-    ) {
-      return problem(c, 'invalid_request', { detail: APP_WIDGET_REFUSAL });
-    }
-    const tree = await sessionTreeOf(sessionId);
-    try {
-      const document = access.canvas.open(access.scope, SESSION_OWNER_AUTHOR, body.content, {
-        ...(body.pinned !== undefined ? { pinned: body.pinned } : {}),
-        ...(body.channel ? { channel: body.channel } : {}),
-        ...(body.openedBy ? { openedByExtensionId: body.openedBy.extensionId } : {}),
+export function chatCanvasControl(deps: SessionCanvasDeps = {}): ChatCanvasControl {
+  return {
+    available: () => peekCanvasService() !== undefined,
+    list: (chatId) => canvasService().list(sessionScope(chatId)),
+    read: (chatId, documentId) => canvasService().get(sessionScope(chatId), documentId),
+    open: async (chatId, request) => {
+      if (!namesAKnownSession(chatId)) return 'unknown-chat';
+      const { content, openedBy } = request;
+      if (openedBy && !deps.appScreenRuns?.(openedBy.extensionId)) return 'app-not-running';
+      // A widget an app opened may only link out; its other actions act for
+      // the person. The window refuses it first; this is the second check.
+      if (openedBy && content.type === 'widget' && appWidgetIsRefused(content.definition)) {
+        return 'app-widget';
+      }
+      const tree = await sessionTreeOf(chatId);
+      return canvasService().open(sessionScope(chatId), SESSION_OWNER_AUTHOR, content, {
+        ...(request.pinned !== undefined ? { pinned: request.pinned } : {}),
+        ...(request.channel ? { channel: request.channel } : {}),
+        ...(openedBy ? { openedByExtensionId: openedBy.extensionId } : {}),
         ...(tree ? { tree } : {}),
       });
-      return c.json(document, 201);
-    } catch (err) {
-      return sendRoomError(c, err, 'POST /:id/canvas', access.ownerAsking);
-    }
-  });
-
-  /**
-   * PATCH /:documentId — change one document: its content, its pin, its place in
-   * the order.
-   *
-   * Applied in that order, and each part is optional, so a caller that only wants
-   * to pin something does not have to re-send its content.
-   */
-  router.patch('/:documentId', (c) => {
-    const body = parseCanvasBody(c, UpdateCanvasDocumentRequestSchema);
-    if (body instanceof Response) return body;
-    const access = requireCanvasAccess(c);
-    if (access instanceof Response) return access;
-    try {
-      const { canvas, scope } = access;
-      const documentId = c.req.param('documentId');
+    },
+    // Applied in this order, each part optional, so a caller that only wants to
+    // pin something does not have to re-send its content.
+    update: (chatId, documentId, change) => {
+      const canvas = canvasService();
+      const scope = sessionScope(chatId);
       let document = canvas.get(scope, documentId);
-      if (body.content !== undefined) {
-        document = canvas.update(scope, SESSION_OWNER_AUTHOR, documentId, body.content);
+      if (change.content !== undefined) {
+        document = canvas.update(scope, SESSION_OWNER_AUTHOR, documentId, change.content);
       }
-      if (body.pinned !== undefined) {
-        document = canvas.pin(scope, documentId, body.pinned);
-      }
-      if (body.activate === true) {
-        document = canvas.activate(scope, documentId);
-      }
+      if (change.pinned !== undefined) document = canvas.pin(scope, documentId, change.pinned);
+      if (change.activate === true) document = canvas.activate(scope, documentId);
       if (!document) {
-        // Reached only when the body asked for nothing AND the document is gone.
+        // Reached only when the change asked for nothing AND the document is gone.
         throw new RoomError('CANVAS_DOCUMENT_NOT_FOUND', 'No such document on this canvas');
       }
-      return c.json(document);
-    } catch (err) {
-      return sendRoomError(c, err, 'PATCH /:id/canvas/:documentId', access.ownerAsking);
-    }
-  });
-
-  /** DELETE /:documentId — take a document off the canvas, in every window. */
-  router.delete('/:documentId', (c) => {
-    const access = requireCanvasAccess(c);
-    if (access instanceof Response) return access;
-    try {
-      access.canvas.close(access.scope, c.req.param('documentId'));
-      return c.body(null, 204);
-    } catch (err) {
-      return sendRoomError(c, err, 'DELETE /:id/canvas/:documentId', access.ownerAsking);
-    }
-  });
-
-  /**
-   * POST /:documentId/editing — say you are editing this document, or that you
-   * have stopped.
-   *
-   * While the lock stands, the agent's update to the same document is HELD and
-   * the agent is told so rather than reporting success. It earns its keep on a
-   * session for the reason the canvas moved to the server at all: two devices on
-   * one session is the point.
-   */
-  router.post('/:documentId/editing', (c) => {
-    const body = parseCanvasBody(c, CanvasEditingRequestSchema);
-    if (body instanceof Response) return body;
-    const access = requireCanvasAccess(c);
-    if (access instanceof Response) return access;
-    try {
-      return c.json(
-        access.canvas.heartbeat(
-          access.scope,
-          SESSION_OWNER_AUTHOR,
-          c.req.param('documentId'),
-          body.editing
-        )
-      );
-    } catch (err) {
-      return sendRoomError(c, err, 'POST /:id/canvas/:documentId/editing', access.ownerAsking);
-    }
-  });
-
-  return router;
+      return document;
+    },
+    close: (chatId, documentId) => {
+      canvasService().close(sessionScope(chatId), documentId);
+    },
+    setEditing: (chatId, documentId, editing) =>
+      canvasService().heartbeat(sessionScope(chatId), SESSION_OWNER_AUTHOR, documentId, editing),
+  };
 }
