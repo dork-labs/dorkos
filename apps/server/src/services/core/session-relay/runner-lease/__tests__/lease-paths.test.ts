@@ -22,7 +22,7 @@ import {
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { RelayComputerFrame } from '@dorkos/shared/session-relay';
 import { SESSION_RELAY_FEATURES } from '@dorkos/shared/session-relay';
 import type { ComputerStatusCall } from '@dorkos/shared/wire/status';
@@ -73,6 +73,10 @@ function linkWith(home: readonly string[], leases: RunnerLeases, sent: string[])
 }
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+/** Grant the composed leases AGENT. Waited for: a grant in the same tick of a coarse clock as a remove is not taken. */
+const grant = (leases: RunnerLeases, lifeMs = LIFE) =>
+  vi.waitFor(() => expect(leases.apply([{ agentId: AGENT, lifeMs }], leases.now())).toBe(true));
 
 /** The calls a link sent, parsed. */
 const callsIn = (sent: string[]) =>
@@ -239,17 +243,14 @@ describe('the composed entry’s reason', () => {
       },
     } as unknown as SessionRelayWiring);
     const leases = computerRunnerLeases();
-    // Waited for: a grant in the same tick of a coarse clock as a remove is not taken.
-    const grant = (lifeMs: number) =>
-      vi.waitFor(() => expect(leases.apply([{ agentId: AGENT, lifeMs }], leases.now())).toBe(true));
-    await grant(LIFE);
+    await grant(leases);
     leases.clear();
     await settle();
     expect(leases.held().ended).toBeUndefined();
-    await grant(50);
+    await grant(leases, 50);
     const one = [{ why: 'lapsed', chats: 1, since: expect.any(String) }];
     await vi.waitFor(() => expect(leases.held().ended).toEqual(one));
-    await grant(LIFE);
+    await grant(leases);
     leases.release(AGENT);
     await settle();
     expect(leases.held().ended).toEqual(one);
@@ -263,8 +264,10 @@ describe('the composed entry’s copies and pin', () => {
     home = mkdtempSync(path.join(os.tmpdir(), 'lease-copies-'));
     vi.stubEnv('DORK_HOME', home);
   });
-  afterAll(() => {
+  afterEach(() => {
     vi.restoreAllMocks();
+  });
+  afterAll(() => {
     vi.unstubAllEnvs();
     rmSync(home, { recursive: true, force: true });
   });
@@ -281,11 +284,11 @@ describe('the composed entry’s copies and pin', () => {
     ).deps;
   }
 
-  it('drops the agent’s copies in the tick its lease ends (C14)', () => {
+  it('drops the agent’s copies in the tick its lease ends (C14)', async () => {
     const { rules } = composed();
     const drop = vi.spyOn(rules, 'dropAgent');
     const leases = computerRunnerLeases();
-    leases.apply([{ agentId: AGENT, lifeMs: LIFE }], leases.now());
+    await grant(leases);
     leases.release(AGENT);
     expect(drop.mock.calls).toEqual([[AGENT]]);
   });
@@ -295,7 +298,7 @@ describe('the composed entry’s copies and pin', () => {
     const leases = computerRunnerLeases();
     const remove = { op: 'agents.sync' as const, agentId: AGENT, remove: true as const };
     const holds = vi.spyOn(rules, 'holdsCopyOf').mockReturnValue(true);
-    leases.apply([{ agentId: AGENT, lifeMs: LIFE }], leases.now());
+    await grant(leases);
     expect(await agents.apply(remove, false, true)).toEqual({
       ok: true,
       body: { agentId: AGENT, released: false },
@@ -326,9 +329,9 @@ describe('the composed entry’s copies and pin', () => {
     }
   });
 
-  it('ends every lease when it reads no pin to dial (C12)', () => {
+  it('ends every lease when it reads no pin to dial (C12)', async () => {
     const leases = computerRunnerLeases();
-    leases.apply([{ agentId: AGENT, lifeMs: LIFE }], leases.now());
+    await grant(leases);
     expect(composed().readPin()).toBeNull();
     expect(leases.holds(AGENT)).toBe(false);
   });
