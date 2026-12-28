@@ -1,5 +1,6 @@
 ---
 covers:
+  - 'feat(api): the card for a held room message shows every word'
   - 'feat(api): the card for a held room message names the room and shows its words'
   - 'feat(api): rooms, their members and their messages move onto the capability mount'
   - "refactor(api): a person's own call may leave no audit row where it is listed"
@@ -15,4 +16,4 @@ covers:
 ### Changed
 
 - Opening a room, changing it, adding and moving members, posting, replying and reacting now go through the same door as DorkOS's other actions.
-- When an agent's post, reply or new room sent over the API has to wait for your yes, the answer is `202` with `status: "approval_required"`, and nothing is written until you approve. For a post or a reply, the approval card names the room and shows the start of the message.
+- When an agent's post, reply or new room sent over the API has to wait for your yes, the answer is `202` with `status: "approval_required"`, and nothing is written until you approve. For a post or a reply, the approval card names the room and shows the whole message, up to 15,000 characters.
