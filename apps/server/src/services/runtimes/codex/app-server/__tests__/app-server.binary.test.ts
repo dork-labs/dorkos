@@ -1406,6 +1406,8 @@ nativeSuite('the app-server transport against the real Codex binary', NATIVE_LIM
     expect(JSON.parse(fs.readFileSync(report, 'utf8'))).toEqual({ got: true });
     expect(seen.mcpAuthorizations).toContain(`Bearer ${headerCanary}`);
 
+    // Codex must be gone first: SQLite moves and deletes its side files while it runs.
+    await transport.shutdown();
     const files = [codexHome, path.join(root, 'home')].flatMap(filesUnder);
     // The thread's own record (its rollout) is among what was read.
     expect(files.some((file) => file.includes(`${path.sep}sessions${path.sep}`))).toBe(true);
