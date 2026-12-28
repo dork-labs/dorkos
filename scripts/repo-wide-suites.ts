@@ -111,6 +111,8 @@ export const REPO_WIDE_SUITES = [
   '__tests__/loopback-dial-boundary.test.ts',
   '__tests__/mcp-exclude-copy.test.ts',
   '__tests__/merge-group-runner-label.test.ts',
+  // Reads package.json and the server and db Vitest configs.
+  '__tests__/native-sqlite.test.ts',
   '__tests__/one-shot-routes.test.ts',
   // Reads docs/api/openapi.json and the repo VERSION file.
   '__tests__/openapi-version.test.ts',
