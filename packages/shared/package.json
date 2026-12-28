@@ -849,6 +849,14 @@
       "types": "./src/mini-app-placement.ts",
       "default": "./dist/mini-app-placement.js"
     },
+    "./canvas-commands": {
+      "types": "./src/canvas-commands.ts",
+      "default": "./dist/canvas-commands.js"
+    },
+    "./early-file-checks": {
+      "types": "./src/early-file-checks.ts",
+      "default": "./dist/early-file-checks.js"
+    },
     "./canvas-source-key": {
       "types": "./src/canvas-source-key.ts",
       "default": "./dist/canvas-source-key.js"

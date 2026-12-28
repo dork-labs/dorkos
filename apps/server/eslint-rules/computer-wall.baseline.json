@@ -21,11 +21,6 @@
       "frontDoor": 3,
       "tables": 0
     },
-    "src/services/harness/project-with-consent.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/claude-code/accounts/account-probe.ts": {
       "space": 0,
       "frontDoor": 3,
@@ -66,16 +61,6 @@
       "frontDoor": 1,
       "tables": 0
     },
-    "src/services/runtimes/claude-code/folder-settings/dev-link-deny.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/folder-settings/launch-folder-allows.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/runtimes/claude-code/launch-account-check.ts": {
       "space": 0,
       "frontDoor": 1,
@@ -94,31 +79,6 @@
     "src/services/runtimes/claude-code/messaging/launch/required-launch.ts": {
       "space": 0,
       "frontDoor": 1,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/sdk/server-failure-witness.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/sessions/session-crash-recovery.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/shell-guard/guard-service.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/tool-gate/extension-write-note.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/runtimes/claude-code/tool-gate/protected-file-hook.ts": {
-      "space": 1,
-      "frontDoor": 0,
       "tables": 0
     },
     "src/services/runtimes/codex/account-usage.ts": {
@@ -201,16 +161,6 @@
       "frontDoor": 2,
       "tables": 0
     },
-    "src/services/session/browser-seat/protected-file-checks.ts": {
-      "space": 2,
-      "frontDoor": 0,
-      "tables": 0
-    },
-    "src/services/session/browser-seat/ui-control.ts": {
-      "space": 1,
-      "frontDoor": 0,
-      "tables": 0
-    },
     "src/services/session/fleet/auto-handoff.ts": {
       "space": 0,
       "frontDoor": 1,
@@ -254,11 +204,6 @@
     "src/services/session/launch/launch-session.ts": {
       "space": 0,
       "frontDoor": 2,
-      "tables": 0
-    },
-    "src/services/session/launch/session-start-pre-gate.ts": {
-      "space": 1,
-      "frontDoor": 0,
       "tables": 0
     },
     "src/services/session/local-browser/leases/page-session.ts": {

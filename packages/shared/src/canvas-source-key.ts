@@ -53,3 +53,26 @@ export function canvasSourceKey(content: UiCanvasContent): string | null {
       return null;
   }
 }
+
+/**
+ * The file path a document resolves against, or `null` when it names no file.
+ *
+ * Read once at open time so the row can record WHICH directory the path was
+ * resolved under, and read again at every later read so the §8.1 rule — a canvas
+ * document never lets a member read a tree they could not already read — is
+ * evaluated on the READER rather than assumed from the writer.
+ *
+ * @param content - The canvas content.
+ * @returns The `sourcePath`, or `null` for content that names no file.
+ */
+export function canvasSourcePath(content: UiCanvasContent): string | null {
+  switch (content.type) {
+    case 'markdown':
+      return content.sourcePath ?? null;
+    case 'file':
+    case 'diff':
+      return content.sourcePath;
+    default:
+      return null;
+  }
+}

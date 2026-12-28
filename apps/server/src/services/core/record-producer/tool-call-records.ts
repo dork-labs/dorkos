@@ -66,8 +66,11 @@ function plainName(name: string): string {
   return `${start}...sha256:${sha256(name).slice(0, NAME_DIGEST)}`;
 }
 
+/** A `tool_use` record's entry for a runtime's own tool call. */
+type ToolCallEntry = Extract<ComputerRecordOf<'tool_use'>['entry'], { via: 'tool_call' }>;
+
 /** The tool call entry a report becomes, its input and error cut to what a record carries. */
-function entryOf(call: ToolCallReport): ComputerRecordOf<'tool_use'>['entry'] {
+function entryOf(call: ToolCallReport): ToolCallEntry {
   const inputCut = call.input.length > REMOTE_TOOL_INPUT_MAX;
   const errorCut = call.error !== undefined && call.error.length > ERROR_MAX;
   return {
@@ -128,7 +131,8 @@ export function computerToolCalls(
           at,
           chatId: call.sessionId,
           entry,
-        })
+        }),
+        entry.name
       );
     },
   };

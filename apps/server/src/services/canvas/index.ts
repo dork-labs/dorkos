@@ -71,16 +71,14 @@ export {
   type OutsideFolderRefusal,
   type OwnPageRewrite,
   type CanvasFolders,
-} from './canvas-file-access.js';
-export { setOwnPageResolver, type OwnPageResolver } from './own-page-resolver.js';
+} from '../core/protected-paths/canvas-file-access.js';
+export { setOwnPageResolver, type OwnPageResolver } from '../../lib/own-page-resolver.js';
 export {
   CANVAS_EDIT_HEARTBEAT_MS,
-  CANVAS_VERBS,
   CanvasService,
   NOTHING_ON_THE_CANVAS_MESSAGE,
   NO_DEFAULT_DOCUMENT_MESSAGE,
   OPEN_CANVAS_NEEDS_CONTENT_MESSAGE,
-  contentFor,
   documentBeingEditedMessage,
   frontOfViewIds,
   type CanvasApplyResult,
@@ -93,6 +91,7 @@ export {
   type CanvasTreePlacement,
   MAX_CANVAS_DOCUMENTS,
 } from './canvas-service.js';
+export { CANVAS_VERBS } from '@dorkos/shared/canvas-commands';
 export { CANVAS_EDIT_TTL_MS } from './canvas-editor-policy.js';
 
 /** The one canvas service this process serves every scope from. */

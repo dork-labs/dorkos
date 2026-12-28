@@ -10,8 +10,8 @@
  * @module services/runtimes/claude-code/shell-guard/guard-service
  */
 import type { ShellCheckStatus } from '@dorkos/shared/notification-schemas';
+import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import { logger } from '../../../../lib/logger.js';
-import { unresolvedStanding } from '../../../notifications/notification-service.js';
 import { noticeProducer } from '../../../core/record-producer/record-producer.js';
 import { resolveGuardChild } from './guard-child-file.js';
 import { GuardHost } from './guard-host.js';
@@ -33,7 +33,7 @@ let continuing = false;
 /** When the notice an earlier run left open was raised, if one was. */
 function earlierEpisode(): string | undefined {
   try {
-    return unresolvedStanding('shell.check_down')[0]?.createdAt;
+    return spaceTurns().shellCheckDownSince();
   } catch (err) {
     logger.warn('[ShellGuard] could not read earlier notices', {
       error: err instanceof Error ? err.name : 'unknown',

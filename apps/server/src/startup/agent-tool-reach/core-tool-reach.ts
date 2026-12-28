@@ -16,16 +16,12 @@ import * as usageStore from '../../services/core/usage/current-usage-store.js';
 import * as outsiderTurn from '../../services/core/turn-power/outsider-turn.js';
 import * as fullAutonomy from '../../services/core/turn-power/full-autonomy.js';
 import * as agentCreator from '../../services/core/agent-creator.js';
-import { registerSessionStartPreGate } from '../../services/session/launch/session-start-pre-gate.js';
 import { createUsageBreakdownReach } from './usage-breakdown-reach.js';
 import type { CoreToolReach } from '../../services/core/operator/agent-tools/core-tool-reach.js';
 import { keptGateHolds } from '../../services/core/turn-power/outsider-turn.js';
 
 /** The core tools' reach, over this process's live services. */
 export function createCoreToolReach(): CoreToolReach {
-  // `session_start`'s early check on a protected folder, registered at boot (C9b): before the
-  // gate, so no level, card or saved "Always allow" starts a chat there.
-  registerSessionStartPreGate();
   return {
     resolveAgentHome: (...args) => agentHome.resolveAgentHome(...args),
     // `get_agent` reads another agent's file as `agent.current` does: one list, one rule.

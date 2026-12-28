@@ -17,7 +17,7 @@ import { DocBatchDeliveryPump } from '../../services/canvas/doc-channel/delivery
 import { createPrivateDocPumpGates } from '../../services/canvas/doc-channel/delivery/private-gates.js';
 import { DocDeliveryRunner } from '../../services/canvas/doc-channel/delivery/runner.js';
 import { DocWorkReview } from '../../services/canvas/doc-channel/route-controls/work-review.js';
-import { enableEmbedCheck } from '../../services/canvas/embed-check.js';
+import { enableEmbedCheck } from '../../lib/embed-check.js';
 import {
   onProjectorTurnBoundary,
   onProjectorInteractionChange,

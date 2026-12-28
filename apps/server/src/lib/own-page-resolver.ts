@@ -8,7 +8,7 @@
  * lookup (`startup/steps/capability-wiring/publishing-deps.ts`). Until then, and
  * in a test that hands none, no address is anyone's own page.
  *
- * @module services/canvas/own-page-resolver
+ * @module lib/own-page-resolver
  */
 
 /**
