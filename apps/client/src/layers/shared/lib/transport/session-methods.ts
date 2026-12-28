@@ -155,7 +155,7 @@ export function createSessionMethods(
     async markSessionOpened(sessionId: string): Promise<void> {
       // The client id is what tells the server a window of the app is asking
       // rather than a script (spec `your-activity-first` D4).
-      await api.call('sessions.createOpened', {
+      await api.call('sessions.mark_opened', {
         path: { sessionId },
         headers: { 'X-Client-Id': getClientId() },
       });

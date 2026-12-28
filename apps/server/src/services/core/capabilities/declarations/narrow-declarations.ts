@@ -104,6 +104,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['connectors.remove_event_subscription', 'handler-rules'],
   // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
   ['sessions.report_stream_health', 'handler-rules'],
+  // A chat's settings: its handler keeps `no-raise`, so a mode only goes down from the network.
+  ['sessions.update', 'handler-rules'],
   // A chat's own canvas and cancelling its handoff (DOR-4978): signed rows that keep no rule.
   ['sessions.open_canvas_document', 'handler-rules'],
   ['sessions.update_canvas_document', 'handler-rules'],

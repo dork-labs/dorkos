@@ -364,6 +364,22 @@ describe('the guard in front of every session route', () => {
     expect(res.body.code).toBe('session_not_found');
   });
 
+  // A chat's settings and its open fold the guard in too: before the mode bar, the
+  // body check and any write, and in the reads' words.
+  it.each([
+    ['patch', '', { permissionMode: 'no-such-mode', title: 5 }],
+    ['post', '/opened', {}],
+  ] as const)('%s /:id%s refuses a private chat before its body', async (verb, tail, body) => {
+    const hand = await request(server).get(`/api/sessions/${PRIVATE}/canvas`).set(AGENT);
+    const moved = await request(server)
+      [verb](`/api/sessions/${PRIVATE}${tail}`)
+      .set(AGENT)
+      .send(body);
+    expect(moved.status).toBe(404);
+    expect(moved.body).toEqual({ ...hand.body, detail: hand.body.title });
+    expect(fakeRuntime.updateSession).not.toHaveBeenCalled();
+  });
+
   // The reads the mount serves fold the guard in (DOR-4978): the hand route's
   // refusal, plus a `detail` that repeats its title, as every mount refusal has.
   it.each([['/settings'], ['/runtime-type'], ['/chat-messages'], ['/limit-history']])(

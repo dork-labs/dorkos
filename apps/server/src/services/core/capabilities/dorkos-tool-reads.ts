@@ -576,6 +576,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.get_limit_history': 'local',
   // A task's stop answers a receipt only.
   'sessions.stop_task': 'local',
+  'sessions.mark_opened': 'local',
+  // The chat's own settings and title, as it answers them back.
+  'sessions.update': 'local',
   // What became of the chat's own background work: four words, nothing another chat sent.
   'chat.stop_background_work': 'local',
   // A person's own reads (DOR-4978): the accounts a chat could continue on, by their labels,

@@ -1210,32 +1210,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sessions/{sessionId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read one chat
-         * @description One chat: its title, runtime, permission mode, model and settings as saved, where it came from (a room, a schedule), its account and live status with the account’s usage, and any tools it was opened without. `cwd` names the chat’s folder when the server cannot place it. A chat a mini app started that is still opening answers `409 session_start_pending` with its `runId`, `startState` and `startTitle`, to the person only. An agent reads only a chat it may read.
-         */
-        get: operations["sessions.get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Update session settings
-         * @description The chosen mode is always saved. When it could not also be delivered to a reply already in flight AND it was a tightening (the agent must now ask more, or may reach less far), the answer is `202` with `permissionModePendingUntilNextTurn: true` — saved, in force from the next reply, and NOT governing the reply already running. A loosening in the same position stays a plain `200`: it costs a few extra approval prompts for the rest of one turn and corrects itself.
-         *
-         *     A session with no recorded runtime is answered with the inference reads fall back to, which can differ from the `runtime` hint you sent — so that answer carries `runtimeUnbound: true` and you can tell a guess from a binding. This is not only a brand-new session: the binding is written by an interactive session's first turn and by nothing else, so a scheduled or room-driven session can have run many turns and still have no owner. The field is absent once one is recorded, and it never appears as `false`.
-         */
-        patch: operations["sessions.update"];
-        trace?: never;
-    };
     "/api/sessions/{sessionId}/queue/{messageId}": {
         parameters: {
             query?: never;
@@ -7634,6 +7608,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one chat
+         * @description One chat: its title, runtime, permission mode, model and settings as saved, where it came from (a room, a schedule), its account and live status with the account’s usage, and any tools it was opened without. `cwd` names the chat’s folder when the server cannot place it. A chat a mini app started that is still opening answers `409 session_start_pending` with its `runId`, `startState` and `startTitle`, to the person only. An agent reads only a chat it may read.
+         */
+        get: operations["sessions.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update chat settings
+         * @description Changes a chat’s permission mode, model, effort, fast mode or title, and answers with the chat. Only the person changes its permission mode, and from your network it only goes down. An agent changes only a chat it may read.
+         *
+         *     The chosen mode is always saved. When it could not also be delivered to a reply already in flight AND it was a tightening (the agent must now ask more, or may reach less far), the answer is `202` with `permissionModePendingUntilNextTurn: true` — saved, in force from the next reply, and NOT governing the reply already running. A loosening in the same position stays a plain `200`: it costs a few extra approval prompts for the rest of one turn and corrects itself. By id the status is always `200`, and the same field says it.
+         *
+         *     A chat with no recorded runtime is answered with the inference reads fall back to, which can differ from the `runtime` hint you sent — so that answer carries `runtimeUnbound: true` and you can tell a guess from a binding. This is not only a brand-new chat: the binding is written by an interactive chat’s first turn and by nothing else, so a scheduled or room-driven chat can have run many turns and still have no owner. The field is absent once one is recorded, and it never appears as `false`.
+         */
+        patch: operations["sessions.update"];
+        trace?: never;
+    };
     "/api/sessions/recent": {
         parameters: {
             query?: never;
@@ -11197,26 +11199,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sessions/{sessionId}/opened": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Mark a session opened by you
-         * @description Called by the app each time its chat page shows a session, so the session carries `lastTouchedByYouAt` on every device (spec `your-activity-first` D3). Recorded only for a person at the app: no `X-DorkOS-Agent` header, an `X-Client-Id` header, and with login on, a browser session rather than an API key. Any other caller gets the same `204` and nothing is recorded, so an agent or a script can never make a session read as yours. Takes no body.
-         */
-        post: operations["sessions.createOpened"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/sessions/{sessionId}/command-intents/{intent}": {
         parameters: {
             query?: never;
@@ -13855,6 +13837,26 @@ export interface paths {
          * @description The app says a chat ran a turn its window never heard. The window reconnects on its own; the server only logs the report beside its own count of open windows, so the miss can be found later. Changes nothing. An agent reports only on a chat it may read.
          */
         post: operations["sessions.report_stream_health"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a chat opened by you
+         * @description Called by the app each time its chat page shows a chat, so the chat carries `lastTouchedByYouAt` on every device (spec `your-activity-first` D3). Recorded only for a person at the app: no `X-DorkOS-Agent` header, an `X-Client-Id` header, and with login on, a browser sign-in rather than an API key. An API key needs Full autonomy to call it. Any other caller gets the same `204` and nothing is recorded. Takes no body.
+         */
+        post: operations["sessions.mark_opened"];
         delete?: never;
         options?: never;
         head?: never;
@@ -17870,21 +17872,6 @@ export interface components {
                 endedAt: string;
             }[];
         };
-        SessionUpdateResponse: components["schemas"]["Session"] & {
-            /** @enum {boolean} */
-            permissionModePendingUntilNextTurn?: true;
-            /** @enum {boolean} */
-            runtimeUnbound?: true;
-        };
-        UpdateSessionRequest: {
-            permissionMode?: components["schemas"]["PermissionModeId"];
-            model?: string;
-            effort?: components["schemas"]["EffortLevel"];
-            fastMode?: boolean;
-            title?: string;
-            runtime?: string;
-            account?: string;
-        };
         SendMessageResponse: {
             /** @description Canonical session id; differs from the request id for a new session */
             sessionId: string;
@@ -21320,6 +21307,21 @@ export interface components {
                 [key: string]: string;
             };
             warnings?: components["schemas"]["SessionListWarning"][];
+        };
+        SessionUpdateResponse: components["schemas"]["Session"] & {
+            /** @enum {boolean} */
+            permissionModePendingUntilNextTurn?: true;
+            /** @enum {boolean} */
+            runtimeUnbound?: true;
+        };
+        UpdateSessionRequest: {
+            permissionMode?: components["schemas"]["PermissionModeId"];
+            model?: string;
+            effort?: components["schemas"]["EffortLevel"];
+            fastMode?: boolean;
+            title?: string;
+            runtime?: string;
+            account?: string;
         };
         ForkSessionRequest: {
             upToMessageId?: string;
@@ -29790,182 +29792,6 @@ export interface operations {
                     "application/json": {
                         tasks: components["schemas"]["TaskItem"][];
                     };
-                };
-            };
-            /** @description Session not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.get": {
-        parameters: {
-            query?: {
-                /** @description The chat’s folder, when the server cannot place it. */
-                cwd?: string;
-            };
-            header?: never;
-            path: {
-                /** @description The chat, by its session id. */
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Read one chat result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Session"];
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the chat id is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `outside_boundary`: the chat’s folder is outside the ones DorkOS may use, or `forbidden`: DorkOS may not read it. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `session_not_found`: no such chat, or an agent caller may not read it. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `session_start_pending`: this person’s original mini-app run has no readable chat yet. The response includes its runId, startState and optional startTitle. Or `conflict`: the chat id matches more than one chat. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        runId?: string;
-                        startState?: string;
-                        startTitle?: string;
-                    };
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.update": {
-        parameters: {
-            query?: {
-                /** @description Project directory (boundary-checked). */
-                cwd?: string;
-            };
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["UpdateSessionRequest"];
-            };
-        };
-        responses: {
-            /** @description Updated session */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SessionUpdateResponse"];
-                };
-            };
-            /** @description Saved, but a stricter permission mode did not reach the reply already in flight — it applies from the next reply */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SessionUpdateResponse"];
-                };
-            };
-            /** @description Validation error, or a permission mode the runtime does not declare */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description Session not found */
@@ -81101,6 +80927,252 @@ export interface operations {
             };
         };
     };
+    "sessions.get": {
+        parameters: {
+            query?: {
+                /** @description The chat’s folder, when the server cannot place it. */
+                cwd?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read one chat result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the chat id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary`: the chat’s folder is outside the ones DorkOS may use, or `forbidden`: DorkOS may not read it. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: no such chat, or an agent caller may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_start_pending`: this person’s original mini-app run has no readable chat yet. The response includes its runId, startState and optional startTitle. Or `conflict`: the chat id matches more than one chat. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"] & {
+                        runId?: string;
+                        startState?: string;
+                        startTitle?: string;
+                    };
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.update": {
+        parameters: {
+            query?: {
+                /** @description Project directory (boundary-checked). */
+                cwd?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Update chat settings result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionUpdateResponse"];
+                };
+            };
+            /** @description Update chat settings result */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionUpdateResponse"];
+                };
+            };
+            /** @description `invalid_request`: the chat id or the body is not valid, or the chat’s runtime does not have that permission mode or model. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: only the person changes a chat’s permission mode; `not_from_network`: a higher mode, asked for from your network; `outside_boundary` or `forbidden`: the chat’s folder is one DorkOS may not use.
+             *
+             *     Says:
+             *
+             *     - `person_only` (`CHAT_MODE_PERSON_ONLY`): “Only you can change what this chat may do.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: no such chat, or an agent caller may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the chat id matches more than one chat. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the change failed. The server log says why. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `runtime_not_available`: the chat’s program isn’t running here; `temporarily_unavailable`: chats can’t be read right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "sessions.list_recent": {
         parameters: {
             query?: {
@@ -103264,35 +103336,6 @@ export interface operations {
             };
         };
     };
-    "sessions.createOpened": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Accepted; recorded when the caller is a person at the app */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description The id is not a session id (`invalid_request`) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "sessions.createCommandIntents": {
         parameters: {
             query?: never;
@@ -121967,6 +122010,117 @@ export interface operations {
                 };
             };
             /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.mark_opened": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Mark a chat opened by you result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the id is not a chat id. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: an agent caller may not read this chat. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the chat id matches more than one chat. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the open wasn’t recorded. The server log says why. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `runtime_not_available`: the chat’s program isn’t running here; `temporarily_unavailable`: chats can’t be read right now. */
             503: {
                 headers: {
                     [name: string]: unknown;

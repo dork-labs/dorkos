@@ -18,6 +18,8 @@ export const MOUNTED_CHAT_CAPABILITY_IDS: readonly string[] = [
   'sessions.list',
   'sessions.get',
   'sessions.list_recent',
+  'sessions.update',
+  'sessions.mark_opened',
   'sessions.read_app_resource',
   'sessions.fork',
   'sessions.reload_plugins',

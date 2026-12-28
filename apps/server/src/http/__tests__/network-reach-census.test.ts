@@ -270,7 +270,8 @@ describe('the network reach baseline', () => {
   // are opening and changing a room, its members and handles, and talking in one, behind the same
   // room caller. The last five, forking a chat, reloading its plugins, Switch now (behind the
   // account-owner bar), going on with a chat on another account (which keeps turn-limit) and waiting
-  // for the reset, are signed in the digest below.
+  // for the reset, are signed in the digest below. Marking a chat opened is now
+  // `observe` (DOR-4978).
   it('holds its rows: 169, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
@@ -285,8 +286,8 @@ describe('the network reach baseline', () => {
       all: 169,
       list: 9,
       refused: 45,
-      observe: 19,
-      handlerRules: 96,
+      observe: 20,
+      handlerRules: 95,
       barred: 42,
       movesWith: 2,
     });
@@ -315,7 +316,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '397fc23b4f67c2454f38846b217fc6b05b0fa072c5596375d4a600c65ed47985'
+      '3eda3fdbef45a1795365f73cbcc8fefa2436b4909981bc2712c0c951cfcd224d'
     );
   });
 

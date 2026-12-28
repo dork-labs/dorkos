@@ -46,8 +46,6 @@ import { registerExtensionDecisionsOpenApi } from '../extensions/inbox/extension
 import { registerExtensionMediaOpenApi } from '../extensions/http/media-openapi.js';
 import { registerConfigBackupsOpenApi } from './config/backups/backups-openapi.js';
 import {
-  SessionUpdateResponseSchema,
-  UpdateSessionRequestSchema,
   SendMessageRequestSchema,
   SendMessageResponseSchema,
   SessionTriggerResponseSchema,
@@ -432,50 +430,7 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'patch',
-  path: '/api/sessions/{sessionId}',
-  tags: ['Sessions'],
-  summary: 'Update session settings',
-  description:
-    'The chosen mode is always saved. When it could not also be delivered to a ' +
-    'reply already in flight AND it was a tightening (the agent must now ask ' +
-    'more, or may reach less far), the answer is `202` with ' +
-    '`permissionModePendingUntilNextTurn: true` — saved, in force from the next ' +
-    'reply, and NOT governing the reply already running. A loosening in the same ' +
-    'position stays a plain `200`: it costs a few extra approval prompts for the ' +
-    'rest of one turn and corrects itself.\n\n' +
-    'A session with no recorded runtime is answered with the inference reads fall ' +
-    'back to, which can differ from the `runtime` hint you sent — so that answer ' +
-    'carries `runtimeUnbound: true` and you can tell a guess from a binding. This ' +
-    'is not only a brand-new session: the binding is written by an interactive ' +
-    "session's first turn and by nothing else, so a scheduled or room-driven " +
-    'session can have run many turns and still have no owner. The field is absent ' +
-    'once one is recorded, and it never appears as `false`.',
-  request: {
-    params: z.object({ sessionId: z.string().uuid() }),
-    query: z.object({
-      cwd: z.string().optional().openapi({ description: 'Project directory (boundary-checked).' }),
-    }),
-    body: {
-      content: { 'application/json': { schema: UpdateSessionRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Updated session',
-      content: { 'application/json': { schema: SessionUpdateResponseSchema } },
-    },
-    202: {
-      description:
-        'Saved, but a stricter permission mode did not reach the reply already ' +
-        'in flight — it applies from the next reply',
-      content: { 'application/json': { schema: SessionUpdateResponseSchema } },
-    },
-    400: problemResponse('Validation error, or a permission mode the runtime does not declare'),
-    404: problemResponse('Session not found'),
-  },
-});
+// `PATCH /api/sessions/{sessionId}` is `sessions.update`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -547,26 +502,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/sessions/{sessionId}/opened',
-  tags: ['Sessions'],
-  summary: 'Mark a session opened by you',
-  description:
-    'Called by the app each time its chat page shows a session, so the session carries ' +
-    '`lastTouchedByYouAt` on every device (spec `your-activity-first` D3). Recorded only ' +
-    'for a person at the app: no `X-DorkOS-Agent` header, an `X-Client-Id` header, and ' +
-    'with login on, a browser session rather than an API key. Any other caller gets the ' +
-    'same `204` and nothing is recorded, so an agent or a script can never make a session ' +
-    'read as yours. Takes no body.',
-  request: {
-    params: z.object({ sessionId: z.string().uuid() }),
-  },
-  responses: {
-    204: { description: 'Accepted; recorded when the caller is a person at the app' },
-    400: problemResponse('The id is not a session id (`invalid_request`)'),
-  },
-});
+// `POST /api/sessions/{sessionId}/opened` is `sessions.mark_opened`, described by the mount
+// (DOR-4978).
 
 // `POST /api/sessions/{sessionId}/stream-health` is `sessions.report_stream_health`, described
 // by the mount (DOR-4978).

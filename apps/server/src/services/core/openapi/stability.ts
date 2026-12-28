@@ -144,7 +144,6 @@ const OPERATION_STABILITY: Readonly<Record<string, ApiStability>> = {
   'GET /api/mesh/agents/paths': 'preview',
   'GET /api/mesh/agents/{id}/access': 'preview',
   // The app's own plumbing.
-  'POST /api/sessions/{sessionId}/opened': 'internal',
   'POST /api/sessions/{sessionId}/stream-health': 'internal',
   'POST /api/sessions/{sessionId}/ui-action': 'internal',
   'POST /api/sessions/{sessionId}/mcp-app/resource': 'internal',

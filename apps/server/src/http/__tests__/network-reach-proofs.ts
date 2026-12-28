@@ -75,6 +75,13 @@ export const NETWORK_REACH_PROOFS: Readonly<
       invoke: 'refuses a looser one from the network on /invoke, and changes nothing',
     },
   },
+  'PATCH /api/sessions/:id': {
+    'no-raise': {
+      file: 'routes/__tests__/chat-settings-door.test.ts',
+      rest: 'refuses a higher mode for a chat from the network on the REST path',
+      invoke: 'refuses a higher mode for a chat from the network on /invoke',
+    },
+  },
   'PATCH /api/permissions/defaults': {
     'no-raise': {
       file: 'routes/__tests__/permissions-network.test.ts',

@@ -200,6 +200,22 @@ describe('a key on a capability’s own web path', () => {
     expect(ran).toEqual([]);
   });
 
+  it('refuses an agent whose access is turned off, and asks nobody', async () => {
+    keyAt('Ask first');
+    const wrong: string[] = [];
+    let asks = 0;
+    for (const id of byLevel) {
+      // Only the ones the key alone would wait on; the rest turn made-up input down first.
+      if ((await call(id)).status !== 202) continue;
+      asks += 1;
+      const { status, text } = await call(id, { agent: 'revoked' });
+      if (status !== 403) wrong.push(`${id} ${status} ${text}`);
+    }
+    expect(asks).toBeGreaterThan(EVERY_CALL.length);
+    expect(wrong).toEqual([]);
+    expect(ran).toEqual([]);
+  });
+
   it('at Act runs an ordinary change, and waits for a person before a destructive one', async () => {
     const destructive = served.filter((each) => each.tier === 'destructive').map(({ id }) => id);
     // A split capability asks as the older action it is (`person-or-agent-writes.test.ts`).
