@@ -217,10 +217,12 @@ describe.each(DOORS)('an agent’s marked turn, on %s', (_name, door) => {
     initApprovalSubjectResolvers({ room: (id) => (id === guestRoom ? '#launch' : undefined) });
     await startTurn(true);
     await door('agent seat', write());
-    const [card] = approvals.listPending();
+    const [card] = approvals.listPending(true);
     expect(card!.subject).toMatchObject({ kind: 'room', label: '#launch', id: guestRoom });
     expect(card!.summary).toContain('room: "#launch", text: "The plan is ready."');
     expect(card!.detail).toBe('The plan is ready.');
+    expect(approvals.listPending()[0]).toMatchObject({ detailWithheld: true });
+    expect(approvals.listPending()[0]).not.toHaveProperty('detail');
   });
 
   it.each([
@@ -230,13 +232,13 @@ describe.each(DOORS)('an agent’s marked turn, on %s', (_name, door) => {
     await startTurn(true);
     const long = `${'word '.repeat(2_000)}the last words`;
     await door('agent seat', write(long));
-    expect(approvals.listPending()[0]!.detail).toBe(long);
+    expect(approvals.listPending(true)[0]!.detail).toBe(long);
   });
 
   it('the card for a message too long to show whole says so first', async () => {
     await startTurn(true);
     await door('agent seat', post(guestRoom, { text: 'word '.repeat(4_000) }));
-    expect(approvals.listPending()[0]!.detail).toMatch(
+    expect(approvals.listPending(true)[0]!.detail).toMatch(
       /^This message is too long to show whole\. These are its first 15,000 of 20,000 characters\.\n\nword word/
     );
   });
