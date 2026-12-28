@@ -26,50 +26,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/sessions/{sessionId}/continue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Continue a session that ran out of usage, on another account or model
-         * @description With `account`: the work carries over to a new session on that account, in the same folder, seeded with where the old one stopped; the answer names the new session, and a second call for the same limit answers with the same one. `runtime` (default: the session's own) moves it to another runtime, only when the account advisor offered that runtime's account; that session starts with the other runtime's own model and effort, and never with more permission than the old one had (full autonomy is not carried over). With only `model`: the same session switches to that model and continues. A session the account advisor claimed (a Flow run) is handed to the advisor, and the answer has no `sessionId` until the advisor reports the new session; the session's plan shows the handoff meanwhile. A session that did not start here (a room, a schedule, a chat binding) can only wait (409).
-         */
-        post: operations["sessions.createContinue"];
-        /**
-         * Cancel a pending handoff to another account
-         * @description An `auto` plan goes back to asking the person. Too late once the automatic move has started. Only a person: an agent is refused.
-         */
-        delete: operations["sessions.cancel_continue"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sessions/{sessionId}/wait": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Wait for the account to reset
-         * @description The plan becomes `waiting` until the account's usage resets. `autoResume` (allowed only for a session that started here) continues it by itself once the reset is confirmed; it defaults to the advisor's own choice, else off.
-         */
-        post: operations["sessions.createWait"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/canvas/docs/{id}/routes/{routeId}/review": {
         parameters: {
             query?: never;
@@ -202,66 +158,6 @@ export interface paths {
          */
         put: operations["connectors.updateConnectionsWritesBack"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sessions/{sessionId}/fork": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Fork a chat into a new one
-         * @description Copies the chat into a new, separate chat, whole or up to `upToMessageId`. It runs in the folder `cwd` names, else a verified agent’s own folder, else the server’s default, and only where the caller may start a chat.
-         */
-        post: operations["sessions.fork"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sessions/{sessionId}/reload-plugins": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reload a chat’s plugins from disk
-         * @description Asks the chat’s running agent to read its plugins and commands again, and answers what it loaded. Takes no body. The chat needs a running agent, so send a message first.
-         */
-        post: operations["sessions.reloadPlugins"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sessions/{sessionId}/process/switch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Switch now: run the waiting message, ending background work
-         * @description A message held while the agent finishes background work runs now, and that work ends. Only the owner of this DorkOS may do this. Takes no body. `switched: false` means no agent was running, which is a normal answer: the held message is already on its way.
-         */
-        post: operations["sessions.createProcessSwitch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7792,6 +7688,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{sessionId}/fork": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fork a chat into a new one
+         * @description Copies the chat into a new, separate chat, whole or up to `upToMessageId`. It runs in the folder `cwd` names, else a verified agent’s own folder, else the server’s default, and only where the caller may start a chat. An agent forks only a chat it may read.
+         */
+        post: operations["sessions.fork"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/reload-plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reload a chat’s plugins from disk
+         * @description Asks the chat’s running agent to read its plugins and commands again, and answers what it loaded. Takes no body. The chat needs a running agent, so send a message first. An agent reloads only a chat it may read.
+         */
+        post: operations["sessions.reload_plugins"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/process/switch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch now: run the waiting message, ending background work
+         * @description A message held while the agent finishes background work runs now, and that work ends. Only the owner of this DorkOS may do this. Takes no body. `switched: false` means no agent was running, which is a normal answer: the held message is already on its way.
+         */
+        post: operations["sessions.switch_now"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue a chat that ran out of usage, on another account or model
+         * @description With `account`, the work carries over to a new chat on that account, in the same folder, starting where the old one stopped. The answer names the new chat, and a second call for the same limit names the same one. `runtime` moves it to another runtime, only when the account advisor offered that account; it never gets more permission than the old chat had. With only `model`, the same chat switches and goes on. When the advisor holds the chat, the answer has no `sessionId` until the new chat exists. Only a person: an agent is refused, and moving onto DorkOS credits is the owner’s alone.
+         */
+        post: operations["sessions.continue"];
+        /**
+         * Cancel a pending handoff to another account
+         * @description An `auto` plan goes back to asking the person. Too late once the automatic move has started. Only a person: an agent is refused.
+         */
+        delete: operations["sessions.cancel_continue"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/wait": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Wait for the account to reset
+         * @description The chat’s plan becomes `waiting` until its account’s usage resets. `autoResume` goes on by itself once the reset is confirmed, and is allowed only for a chat that started here. Left out, it follows the account advisor’s own choice, else it is off. Starts no turn. Only a person: an agent is refused.
+         */
+        post: operations["sessions.wait_for_reset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{sessionId}/canvas": {
         parameters: {
             query?: never;
@@ -9490,46 +9490,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/session-locations/{id}/chats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Acknowledge a new chat in a saved folder
-         * @description Allocates a fresh chat id for a person’s own saved folder. The acknowledgement starts no turn and sets no runtime or settings.
-         */
-        post: operations["sessionLocations.createChats"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/session-locations/chats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Acknowledge a new chat with a registered agent
-         * @description Reserves a chat id without starting a turn or setting a runtime.
-         */
-        post: operations["sessionLocations.createAgentChat"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/session-locations/{id}": {
         parameters: {
             query?: never;
@@ -9804,46 +9764,6 @@ export interface paths {
          * @description Only the owner, signed in to DorkOS on this computer, can call this route: no agent, API key or approval token. Answers only while browser controls are on. Answers the file picker the page opened, named by its `ticketId`. To give files, send them as multipart (field `files`, at most 10, 25 MB in all) with the operation as JSON in the `X-Viewer-Control` header. To cancel, send JSON with `action: "cancel"`. Files are held in memory only.
          */
         post: operations["browserViewers.createFiles"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sessions/{sessionId}/devtools/ingest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Hand in a page’s console, network and screenshot captures
-         * @description The app forwards what a chat’s preview page reported, for the agent’s browser tools to read as unverified page evidence. Any well-formed chat id is taken, known or not. Captures are held in memory only, within a per-chat budget.
-         */
-        post: operations["sessions.createDevtoolsIngest"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/sessions/{sessionId}/devtools/action": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Hand in the result of one browser action
-         * @description What one click, typing or other action the agent asked for did on the page, keyed by its `requestId`. A result nothing is waiting for any more is taken and dropped.
-         */
-        post: operations["sessions.createDevtoolsAction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13971,6 +13891,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{sessionId}/devtools/ingest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand in a page’s console, network and screenshot captures
+         * @description The app forwards what a chat’s preview page reported, for the agent’s browser tools to read as unverified page evidence. Any well-formed chat id is taken, known or not. Captures are held in memory only, within a per-chat budget. Send the window’s own id as `X-Client-Id`; without it, nothing is claimed for a window.
+         */
+        post: operations["sessions.hand_in_page_captures"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{sessionId}/devtools/action": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand in the result of one browser action
+         * @description What one click, typing or other action the agent asked for did on the page, keyed by its `requestId`. A result nothing is waiting for any more is taken and dropped. Send the window’s own id as `X-Client-Id`; without it, nothing is claimed for a window.
+         */
+        post: operations["sessions.hand_in_browser_result"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/onboarding/welcome": {
         parameters: {
             query?: never;
@@ -14309,6 +14269,46 @@ export interface paths {
          * @description Answers a lasting id for the folder, private to the person who saved it, so a link never carries the path: `201` for a new one, `200` with the same id for a folder saved before. Only a person may, and only a folder DorkOS may use.
          */
         post: operations["sessions.save_location"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/session-locations/{id}/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a chat in a saved folder
+         * @description Sets a new chat’s id aside for the person’s own saved folder, and answers it. It starts no turn and picks no runtime or settings. Only a person may.
+         */
+        post: operations["sessions.create_location_chat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/session-locations/chats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a chat with a registered agent
+         * @description Sets a new chat’s id aside for an agent registered here, and answers it. It starts no turn and picks no runtime or settings. Only a person may.
+         */
+        post: operations["sessions.create_agent_chat"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14857,51 +14857,6 @@ export interface components {
             expiresAt: string;
             requestCode?: string;
         };
-        ContinueSessionResponse: {
-            sessionId?: string;
-        };
-        ContinueSessionRequest: {
-            account?: string;
-            runtime?: string;
-            model?: string;
-        };
-        LimitPlanResponse: {
-            plan: components["schemas"]["LimitPlan"];
-        };
-        LimitPlan: {
-            /** @enum {string} */
-            mode: "ask";
-            /** @enum {boolean} */
-            carryOver?: false;
-            /** @enum {boolean} */
-            kept?: true;
-        } | {
-            /** @enum {string} */
-            mode: "auto";
-            target: string;
-            /** Format: date-time */
-            fireAt: string;
-        } | {
-            /** @enum {string} */
-            mode: "waiting";
-            /** @default null */
-            resumeAt: string | null;
-            /** @default false */
-            autoResume: boolean;
-            resetConfirmedAt?: string;
-            /** @enum {boolean} */
-            unconfirmed?: true;
-            /** @enum {boolean} */
-            carryOver?: false;
-        } | {
-            /** @enum {string} */
-            mode: "continued";
-            sessionId: string;
-            accountId: string;
-        };
-        WaitForResetRequest: {
-            autoResume?: boolean;
-        };
         CancelHeldActionResponse: {
             /** @enum {string} */
             status: "cancelled";
@@ -14919,178 +14874,6 @@ export interface components {
             writesBackUnasked: boolean;
             /** @enum {boolean} */
             confirmsNoOutsideSync?: true;
-        };
-        Session: {
-            warnings?: components["schemas"]["SessionLaunchWarning"][];
-            dorkosTools?: components["schemas"]["SessionDorkosTools"];
-            /** Format: uuid */
-            id: string;
-            title: string;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-            lastMessagePreview?: string;
-            permissionMode: components["schemas"]["PermissionModeId"];
-            runtime: string;
-            model?: string;
-            effort?: components["schemas"]["EffortLevel"];
-            fastMode?: boolean;
-            contextTokens?: number;
-            /** Format: date-time */
-            lastAutoCompactAt?: string;
-            origin?: components["schemas"]["SessionOrigin"];
-            originLabel?: string;
-            originRoomId?: string;
-            account?: string;
-            accountId?: string;
-            status?: {
-                lifecycle: components["schemas"]["SessionLifecycle"];
-                limit: components["schemas"]["SessionLimit"];
-                accountUsage?: components["schemas"]["AccountUsage"];
-            };
-            trackerItems?: components["schemas"]["TrackerItemRef"][];
-            startedBy?: components["schemas"]["SessionStartedBy"];
-            /** Format: date-time */
-            userLastMessageAt?: string;
-            /** Format: date-time */
-            lastTouchedByYouAt?: string;
-            cwd?: string;
-        };
-        SessionLaunchWarning: {
-            /** @enum {string} */
-            code: "NO_DORKOS_TOOLS";
-            message: string;
-        };
-        /** @enum {string|null} */
-        SessionDorkosTools: "lost" | "back" | null;
-        PermissionModeId: string;
-        /** @enum {string} */
-        EffortLevel: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
-        /** @enum {string} */
-        SessionOrigin: "user" | "agent" | "channel" | "room" | "task" | "external";
-        /** @enum {string} */
-        SessionLifecycle: "idle" | "streaming" | "blocked" | "error" | "interrupted";
-        SessionLimit: {
-            accountId: string | null;
-            window: string;
-            resetsAt: string | null;
-            since: string;
-            plan?: components["schemas"]["LimitPlan"];
-            /**
-             * @default account
-             * @enum {string}
-             */
-            scope: "account" | "model";
-            state?: components["schemas"]["LimitState"];
-            modelFallback?: string;
-            allOut?: {
-                accountId: string;
-                resetsAt: string | null;
-            };
-        } | null;
-        /**
-         * @default limited
-         * @enum {string}
-         */
-        LimitState: "limited" | "wait-only" | "model-limited" | "all-accounts-out" | "handing-off" | "moved" | "waiting-reset" | "reset-ready";
-        AccountUsage: {
-            /** @enum {string} */
-            signInState?: "signed-in" | "signed-out" | "unknown";
-            /** @enum {string} */
-            runtime: "claude-code" | "codex" | "opencode" | "doe";
-            accountId: string | null;
-            path: string;
-            label: string | null;
-            color: string;
-            subscriptionType: string | null;
-            plan: components["schemas"]["LedgerPlan"];
-            credits: components["schemas"]["LedgerCredits"];
-            spend: components["schemas"]["LedgerSpend"];
-            windows: {
-                key: string;
-                label: string;
-                usedPct: number | null;
-                resetsAt: string | null;
-                status: components["schemas"]["RateLimitStatus"];
-                expired: boolean;
-                observedAt: string;
-                /** @enum {string} */
-                source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
-            }[];
-            /** @enum {string} */
-            state: "ok" | "warning" | "limited" | "unknown";
-            limit: {
-                window: string;
-                resetsAt: string | null;
-            } | null;
-            updatedAt: string | null;
-            unknown?: {
-                key: string;
-                label: string;
-                since: string;
-            }[];
-        } | null;
-        LedgerPlan: {
-            name: string;
-            observedAt: string;
-            /** @enum {string} */
-            source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
-        } | null;
-        LedgerCredits: {
-            hasCredits: boolean;
-            unlimited: boolean;
-            /** @default null */
-            balance: string | null;
-            observedAt: string;
-            /** @enum {string} */
-            source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
-        } | null;
-        LedgerSpend: {
-            periodStart: string;
-            costUsd: number;
-            /** @default null */
-            limitUsd: number | null;
-            observedAt: string;
-            /** @enum {string} */
-            source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
-        } | null;
-        /** @enum {string|null} */
-        RateLimitStatus: "allowed" | "allowed_warning" | "rejected" | null;
-        TrackerItemRef: {
-            id: string;
-            stage: string | null;
-            runStatus: string | null;
-            startedAt: string;
-            /** @enum {string} */
-            via: "this-chat" | "own-chat";
-            ownChatSessionId: string | null;
-        };
-        SessionStartedBy: {
-            /** @enum {string} */
-            kind: "extension";
-            extensionId: string;
-            extensionName: string;
-            reason: string;
-        } | {
-            /** @enum {string} */
-            kind: "chat";
-            sessionId: string;
-            title: string | null;
-            reason: string | null;
-            permission: {
-                mode: string;
-                sameAsStarter: boolean;
-            } | null;
-        };
-        ForkSessionRequest: {
-            upToMessageId?: string;
-            title?: string;
-        };
-        ReloadPluginsResult: {
-            commandCount: number;
-            pluginCount: number;
-            errorCount: number;
         };
         /** @description A `candidate` frame: a folder that looks like an agent. */
         DiscoveryCandidate: {
@@ -15761,6 +15544,205 @@ export interface components {
             /** @description `ext:<extensionId>:<event>`, an event an extension emits. */
             type: string;
             payload?: unknown;
+        };
+        Session: {
+            warnings?: components["schemas"]["SessionLaunchWarning"][];
+            dorkosTools?: components["schemas"]["SessionDorkosTools"];
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            lastMessagePreview?: string;
+            permissionMode: components["schemas"]["PermissionModeId"];
+            runtime: string;
+            model?: string;
+            effort?: components["schemas"]["EffortLevel"];
+            fastMode?: boolean;
+            contextTokens?: number;
+            /** Format: date-time */
+            lastAutoCompactAt?: string;
+            origin?: components["schemas"]["SessionOrigin"];
+            originLabel?: string;
+            originRoomId?: string;
+            account?: string;
+            accountId?: string;
+            status?: {
+                lifecycle: components["schemas"]["SessionLifecycle"];
+                limit: components["schemas"]["SessionLimit"];
+                accountUsage?: components["schemas"]["AccountUsage"];
+            };
+            trackerItems?: components["schemas"]["TrackerItemRef"][];
+            startedBy?: components["schemas"]["SessionStartedBy"];
+            /** Format: date-time */
+            userLastMessageAt?: string;
+            /** Format: date-time */
+            lastTouchedByYouAt?: string;
+            cwd?: string;
+        };
+        SessionLaunchWarning: {
+            /** @enum {string} */
+            code: "NO_DORKOS_TOOLS";
+            message: string;
+        };
+        /** @enum {string|null} */
+        SessionDorkosTools: "lost" | "back" | null;
+        PermissionModeId: string;
+        /** @enum {string} */
+        EffortLevel: "none" | "minimal" | "low" | "medium" | "high" | "max" | "xhigh";
+        /** @enum {string} */
+        SessionOrigin: "user" | "agent" | "channel" | "room" | "task" | "external";
+        /** @enum {string} */
+        SessionLifecycle: "idle" | "streaming" | "blocked" | "error" | "interrupted";
+        SessionLimit: {
+            accountId: string | null;
+            window: string;
+            resetsAt: string | null;
+            since: string;
+            plan?: components["schemas"]["LimitPlan"];
+            /**
+             * @default account
+             * @enum {string}
+             */
+            scope: "account" | "model";
+            state?: components["schemas"]["LimitState"];
+            modelFallback?: string;
+            allOut?: {
+                accountId: string;
+                resetsAt: string | null;
+            };
+        } | null;
+        /**
+         * @default {
+         *       "mode": "ask"
+         *     }
+         */
+        LimitPlan: {
+            /** @enum {string} */
+            mode: "ask";
+            /** @enum {boolean} */
+            carryOver?: false;
+            /** @enum {boolean} */
+            kept?: true;
+        } | {
+            /** @enum {string} */
+            mode: "auto";
+            target: string;
+            /** Format: date-time */
+            fireAt: string;
+        } | {
+            /** @enum {string} */
+            mode: "waiting";
+            /** @default null */
+            resumeAt: string | null;
+            /** @default false */
+            autoResume: boolean;
+            resetConfirmedAt?: string;
+            /** @enum {boolean} */
+            unconfirmed?: true;
+            /** @enum {boolean} */
+            carryOver?: false;
+        } | {
+            /** @enum {string} */
+            mode: "continued";
+            sessionId: string;
+            accountId: string;
+        };
+        /**
+         * @default limited
+         * @enum {string}
+         */
+        LimitState: "limited" | "wait-only" | "model-limited" | "all-accounts-out" | "handing-off" | "moved" | "waiting-reset" | "reset-ready";
+        AccountUsage: {
+            /** @enum {string} */
+            signInState?: "signed-in" | "signed-out" | "unknown";
+            /** @enum {string} */
+            runtime: "claude-code" | "codex" | "opencode" | "doe";
+            accountId: string | null;
+            path: string;
+            label: string | null;
+            color: string;
+            subscriptionType: string | null;
+            plan: components["schemas"]["LedgerPlan"];
+            credits: components["schemas"]["LedgerCredits"];
+            spend: components["schemas"]["LedgerSpend"];
+            windows: {
+                key: string;
+                label: string;
+                usedPct: number | null;
+                resetsAt: string | null;
+                status: components["schemas"]["RateLimitStatus"];
+                expired: boolean;
+                observedAt: string;
+                /** @enum {string} */
+                source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
+            }[];
+            /** @enum {string} */
+            state: "ok" | "warning" | "limited" | "unknown";
+            limit: {
+                window: string;
+                resetsAt: string | null;
+            } | null;
+            updatedAt: string | null;
+            unknown?: {
+                key: string;
+                label: string;
+                since: string;
+            }[];
+        } | null;
+        LedgerPlan: {
+            name: string;
+            observedAt: string;
+            /** @enum {string} */
+            source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
+        } | null;
+        LedgerCredits: {
+            hasCredits: boolean;
+            unlimited: boolean;
+            /** @default null */
+            balance: string | null;
+            observedAt: string;
+            /** @enum {string} */
+            source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
+        } | null;
+        LedgerSpend: {
+            periodStart: string;
+            costUsd: number;
+            /** @default null */
+            limitUsd: number | null;
+            observedAt: string;
+            /** @enum {string} */
+            source: "statusline" | "sdk_event" | "sdk_usage" | "transcript" | "rollout" | "sidecar" | "provider_api" | "error";
+        } | null;
+        /** @enum {string|null} */
+        RateLimitStatus: "allowed" | "allowed_warning" | "rejected" | null;
+        TrackerItemRef: {
+            id: string;
+            stage: string | null;
+            runStatus: string | null;
+            startedAt: string;
+            /** @enum {string} */
+            via: "this-chat" | "own-chat";
+            ownChatSessionId: string | null;
+        };
+        SessionStartedBy: {
+            /** @enum {string} */
+            kind: "extension";
+            extensionId: string;
+            extensionName: string;
+            reason: string;
+        } | {
+            /** @enum {string} */
+            kind: "chat";
+            sessionId: string;
+            title: string | null;
+            reason: string | null;
+            permission: {
+                mode: string;
+                sameAsStarter: boolean;
+            } | null;
         };
         SessionStatus: {
             contextUsage: components["schemas"]["SessionContextUsage"];
@@ -21330,6 +21312,29 @@ export interface components {
             };
             warnings?: components["schemas"]["SessionListWarning"][];
         };
+        ForkSessionRequest: {
+            upToMessageId?: string;
+            title?: string;
+        };
+        ReloadPluginsResult: {
+            commandCount: number;
+            pluginCount: number;
+            errorCount: number;
+        };
+        ContinueSessionResponse: {
+            sessionId?: string;
+        };
+        ContinueSessionRequest: {
+            account?: string;
+            runtime?: string;
+            model?: string;
+        };
+        LimitPlanResponse: {
+            plan: components["schemas"]["LimitPlan"];
+        };
+        WaitForResetRequest: {
+            autoResume?: boolean;
+        };
         ContinueOptionsResponse: {
             plan: components["schemas"]["LimitPlan"];
             ranking: {
@@ -22437,77 +22442,6 @@ export interface components {
             text: string;
             selectionStart: number;
             selectionEnd: number;
-        };
-        DevtoolsIngest: {
-            recordingStart?: {
-                requestId: string;
-                recordingId: string;
-                /** @enum {string} */
-                phase: "reserved" | "started";
-                ok: boolean;
-                error?: string;
-            };
-            /** @enum {string} */
-            hostOutcome?: "host" | "page-reported";
-            bridgeGeneration?: string;
-            documentId?: string;
-            logicalUrl?: string;
-            seq: number;
-            dropped?: boolean;
-            reset?: boolean;
-            console: components["schemas"]["DevtoolsConsoleEntry"][];
-            network: components["schemas"]["DevtoolsNetworkEntry"][];
-            screenshot?: components["schemas"]["DevtoolsScreenshotResult"];
-            active?: boolean;
-            activation?: boolean;
-            instrumented?: boolean;
-        };
-        DevtoolsConsoleEntry: {
-            level: components["schemas"]["DevtoolsConsoleLevel"];
-            text: string;
-            args?: unknown[];
-            stack?: string;
-            timestamp: number;
-            source?: string;
-        };
-        /** @enum {string} */
-        DevtoolsConsoleLevel: "log" | "info" | "warn" | "error" | "debug";
-        DevtoolsNetworkEntry: {
-            method: string;
-            url: string;
-            status: number;
-            ok: boolean;
-            durationMs: number;
-            responseSize?: number;
-            timestamp: number;
-            /** @enum {string} */
-            initiator?: "fetch" | "xhr";
-        };
-        DevtoolsScreenshotResult: {
-            requestId: string;
-            dataUrl?: string;
-            error?: string;
-        };
-        DevtoolsActionResult: {
-            /** @enum {string} */
-            hostOutcome?: "host" | "page-reported";
-            bridgeGeneration?: string;
-            requestId: string;
-            ok: boolean;
-            did?: string;
-            matched?: number;
-            documentId?: string;
-            page?: components["schemas"]["BrowserPageSummary"];
-            outline?: string;
-            truncated?: boolean;
-            waitedMs?: number;
-            captured?: boolean;
-            error?: string;
-        };
-        BrowserPageSummary: {
-            title: string;
-            url: string;
-            focused: string | null;
         };
         DevtoolsRecordingUpload: {
             /** @enum {string} */
@@ -24023,6 +23957,77 @@ export interface components {
         };
         /** @enum {string} */
         McpAppPermission: "camera" | "microphone" | "geolocation" | "clipboard-write";
+        DevtoolsIngest: {
+            recordingStart?: {
+                requestId: string;
+                recordingId: string;
+                /** @enum {string} */
+                phase: "reserved" | "started";
+                ok: boolean;
+                error?: string;
+            };
+            /** @enum {string} */
+            hostOutcome?: "host" | "page-reported";
+            bridgeGeneration?: string;
+            documentId?: string;
+            logicalUrl?: string;
+            seq: number;
+            dropped?: boolean;
+            reset?: boolean;
+            console: components["schemas"]["DevtoolsConsoleEntry"][];
+            network: components["schemas"]["DevtoolsNetworkEntry"][];
+            screenshot?: components["schemas"]["DevtoolsScreenshotResult"];
+            active?: boolean;
+            activation?: boolean;
+            instrumented?: boolean;
+        };
+        DevtoolsConsoleEntry: {
+            level: components["schemas"]["DevtoolsConsoleLevel"];
+            text: string;
+            args?: unknown[];
+            stack?: string;
+            timestamp: number;
+            source?: string;
+        };
+        /** @enum {string} */
+        DevtoolsConsoleLevel: "log" | "info" | "warn" | "error" | "debug";
+        DevtoolsNetworkEntry: {
+            method: string;
+            url: string;
+            status: number;
+            ok: boolean;
+            durationMs: number;
+            responseSize?: number;
+            timestamp: number;
+            /** @enum {string} */
+            initiator?: "fetch" | "xhr";
+        };
+        DevtoolsScreenshotResult: {
+            requestId: string;
+            dataUrl?: string;
+            error?: string;
+        };
+        DevtoolsActionResult: {
+            /** @enum {string} */
+            hostOutcome?: "host" | "page-reported";
+            bridgeGeneration?: string;
+            requestId: string;
+            ok: boolean;
+            did?: string;
+            matched?: number;
+            documentId?: string;
+            page?: components["schemas"]["BrowserPageSummary"];
+            outline?: string;
+            truncated?: boolean;
+            waitedMs?: number;
+            captured?: boolean;
+            error?: string;
+        };
+        BrowserPageSummary: {
+            title: string;
+            url: string;
+            focused: string | null;
+        };
         DirectoryEntry: {
             name: string;
             path: string;
@@ -24372,264 +24377,6 @@ export interface operations {
                 };
             };
             /** @description Notifications are unavailable (`temporarily_unavailable`), the choice changed (`precondition_failed`) or the destination can’t take them (`destination_unavailable`). */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.createContinue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["ContinueSessionRequest"];
-            };
-        };
-        responses: {
-            /** @description Accepted. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContinueSessionResponse"];
-                };
-            };
-            /** @description Neither an account nor a model, an unknown account, a runtime the advisor did not offer, or a model the runtime does not offer. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Only a person can move or hold a session; an agent identity is refused. Moving onto DorkOS credits is for the owner of this DorkOS alone (`person_only`, `owner_only`). */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The session has no limit, is working, or did not start here and can only wait for the reset. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The session is held by the account advisor (a Flow run), and it could not be reached, so nothing changed. */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.cancel_continue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description The chat that ran out of usage. */
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Cancel a pending handoff to another account result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LimitPlanResponse"];
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the chat id is not valid. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /**
-             * @description `person_only`: the caller is an agent.
-             *
-             *     Says:
-             *
-             *     - `person_only` (`CONTINUE_PERSON_ONLY`): “Only a person can move or hold a chat.”
-             */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /**
-             * @description `conflict`: the chat has not run out of usage. `conflict`: no handoff is pending. `conflict`: the work already continued in another chat. `conflict`: the automatic move already started.
-             *
-             *     Says:
-             *
-             *     - `conflict` (`NO_LIMIT`): “This chat has not run out of usage, so there is nothing to continue.”
-             *     - `conflict` (`NOT_HANDING_OFF`): “There is no handoff to cancel.”
-             *     - `conflict` (`ALREADY_MOVED`): “This work already continued in another chat.”
-             *     - `conflict` (`MOVING`): “This work is already moving to another account.”
-             */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /**
-             * @description `temporarily_unavailable`: the account advisor holds the chat and could not be reached.
-             *
-             *     Says:
-             *
-             *     - `temporarily_unavailable` (`FLOW_UNREACHABLE`): “Flow could not be reached, so this was not changed.”
-             */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.createWait": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": components["schemas"]["WaitForResetRequest"];
-            };
-        };
-        responses: {
-            /** @description The new plan. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["LimitPlanResponse"];
-                };
-            };
-            /** @description `autoResume` was asked for a session that can only wait. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Only a person can move or hold a session; an agent identity is refused. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The session has no limit, or its work already moved or is moving. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The session is held by the account advisor (a Flow run), and it could not be reached, so nothing changed. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -25434,199 +25181,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "sessions.fork": {
-        parameters: {
-            query?: {
-                /** @description The folder the new chat runs in. */
-                cwd?: string;
-            };
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        /** @description Send `{}` to fork the whole chat under the title it derives. */
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ForkSessionRequest"];
-            };
-        };
-        responses: {
-            /** @description The new chat */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Session"];
-                };
-            };
-            /** @description `invalid_request`: the chat id is not a UUID, the body failed its checks, or the folder’s path has a character paths can’t hold */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder), `protected_folder` (the folder holds private files), or `desk_not_own` (the caller may not start a chat there) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `session_not_found`: no such chat, nothing was forked, or an agent caller may not read it */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: the fork failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.reloadPlugins": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description What the agent loaded */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReloadPluginsResult"];
-                };
-            };
-            /** @description `invalid_request`: the chat id is not a UUID */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `session_not_found`: an agent caller may not read this chat (the same answer as no such chat) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `conflict`: the chat has no running agent yet; send a message first */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: the reload failed */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_supported`: this chat’s program can’t reload plugins */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the agent didn’t confirm the reload. It may still apply, so check before retrying */
-            504: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.createProcessSwitch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Whether a running agent was switched */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        switched: boolean;
-                    };
-                };
-            };
-            /** @description `invalid_request`: the chat id is not a UUID */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` (an agent, or anything but a signed-in person) or `owner_only` (a person who does not own this DorkOS) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `session_not_found`: an agent caller may not read this chat (the same answer as no such chat) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
         };
@@ -81193,6 +80747,796 @@ export interface operations {
             };
         };
     };
+    "sessions.fork": {
+        parameters: {
+            query?: {
+                /** @description The folder the new chat runs in. */
+                cwd?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForkSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Fork a chat into a new one result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the chat id is not valid, the body failed its checks, or the folder’s path has a character paths can’t hold. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder), `protected_folder` (the folder holds private files), or `desk_not_own` (the caller may not start a chat there). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `session_not_found`: the chat does not exist, is not the caller’s to read, or had nothing to fork.
+             *
+             *     Says:
+             *
+             *     - `session_not_found` (`FORK_CHAT_NOT_FOUND`): “Nothing was forked.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the chat id matches more than one chat. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the fork failed.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`CHAT_DOOR_FAILED`): “DorkOS hit an error. It’s in the server log.”
+             *     - `internal_error` (`FORK_FAILED`): “The fork failed. Try again.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `runtime_not_available`: the chat’s program is not running here, or `temporarily_unavailable`: chats can’t be read right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.reload_plugins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reload a chat’s plugins from disk result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReloadPluginsResult"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the chat id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: no such chat, or an agent caller may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `conflict`: the chat has no running agent yet, or its id matches more than one chat.
+             *
+             *     Says:
+             *
+             *     - `conflict` (`RELOAD_NEEDS_A_MESSAGE`): “Send a message first, then reload plugins.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: the reload failed.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`CHAT_DOOR_FAILED`): “DorkOS hit an error. It’s in the server log.”
+             *     - `internal_error` (`RELOAD_FAILED`): “Plugin reload failed.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not_supported`: the chat’s program has no plugins to reload.
+             *
+             *     Says:
+             *
+             *     - `not_supported` (`RELOAD_NOT_SUPPORTED`): “This chat’s program can’t reload plugins.”
+             */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `runtime_not_available`: the chat’s program is not running here, or `temporarily_unavailable`: chats can’t be read right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the agent didn’t confirm the reload. It may still apply, so check before retrying. */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.switch_now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switch now: run the waiting message, ending background work result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Whether a running agent was switched. */
+                        switched: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the chat id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: no such chat, or an agent caller may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the chat id matches more than one chat. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: something failed that DorkOS did not expect.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`CHAT_DOOR_FAILED`): “DorkOS hit an error. It’s in the server log.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `runtime_not_available`: the chat’s program is not running here, or `temporarily_unavailable`: chats can’t be read right now. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat that ran out of usage. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContinueSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Continue a chat that ran out of usage, on another account or model result */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContinueSessionResponse"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the chat id is not valid, the body failed its checks, it names neither an account nor a model, or it names one that is not on offer.
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`CONTINUE_CHAT_ID_INVALID`): “That chat id isn’t valid.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: the caller is an agent, or the move is onto DorkOS credits and the caller is not a person. `owner_only`: the move is onto DorkOS credits and the caller does not own this DorkOS.
+             *
+             *     Says:
+             *
+             *     - `person_only` (`CONTINUE_PERSON_ONLY`): “Only a person can move or hold a chat.”
+             *     - `person_only` (`CREDITS_PERSON_ONLY`): “Only you can move this chat onto your DorkOS credits, from the DorkOS app.”
+             *     - `owner_only` (`CREDITS_OWNER_ONLY`): “Only the owner of this DorkOS can move a chat onto DorkOS credits.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the chat has not run out of usage, is working, or can only wait. `account_not_allowed_here`: the account may not work in the chat’s project, with `projectName` and `accountId`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: it failed, and nothing was changed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the account advisor holds the chat and could not be reached, so nothing changed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.cancel_continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat that ran out of usage. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancel a pending handoff to another account result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitPlanResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the chat id is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: the caller is an agent.
+             *
+             *     Says:
+             *
+             *     - `person_only` (`CONTINUE_PERSON_ONLY`): “Only a person can move or hold a chat.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `conflict`: the chat has not run out of usage. `conflict`: no handoff is pending. `conflict`: the work already continued in another chat. `conflict`: the automatic move already started.
+             *
+             *     Says:
+             *
+             *     - `conflict` (`NO_LIMIT`): “This chat has not run out of usage, so there is nothing to continue.”
+             *     - `conflict` (`NOT_HANDING_OFF`): “There is no handoff to cancel.”
+             *     - `conflict` (`ALREADY_MOVED`): “This work already continued in another chat.”
+             *     - `conflict` (`MOVING`): “This work is already moving to another account.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `temporarily_unavailable`: the account advisor holds the chat and could not be reached.
+             *
+             *     Says:
+             *
+             *     - `temporarily_unavailable` (`FLOW_UNREACHABLE`): “Flow could not be reached, so this was not changed.”
+             */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.wait_for_reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat that ran out of usage. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WaitForResetRequest"];
+            };
+        };
+        responses: {
+            /** @description Wait for the account to reset result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitPlanResponse"];
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the chat id is not valid, the body failed its checks, or `autoResume` was asked for a chat that can only wait.
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`CONTINUE_CHAT_ID_INVALID`): “That chat id isn’t valid.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `person_only`: the caller is an agent.
+             *
+             *     Says:
+             *
+             *     - `person_only` (`CONTINUE_PERSON_ONLY`): “Only a person can move or hold a chat.”
+             */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the chat has not run out of usage, or its work already moved or is moving. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: it failed, and nothing was changed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the account advisor holds the chat and could not be reached, so nothing changed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "sessions.list_canvas": {
         parameters: {
             query?: never;
@@ -93110,141 +93454,6 @@ export interface operations {
             };
         };
     };
-    "sessionLocations.createChats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": Record<string, never>;
-            };
-        };
-        responses: {
-            /** @description Acknowledged chat id and its saved folder reference. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        sessionId: string;
-                        /** Format: uuid */
-                        launchRef: string;
-                    };
-                };
-            };
-            /** @description Invalid chat allocation request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Caller, request origin or filesystem boundary refused. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Saved folder not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The issued chat id was already in use. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessionLocations.createAgentChat": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    kind: "registered-agent";
-                    /** @description ULID assigned at registration (DOR-5604) */
-                    agentId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Acknowledged chat id. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        sessionId: string;
-                    };
-                };
-            };
-            /** @description Invalid chat allocation request. */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Caller or request origin refused. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Registered agent not found. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The issued chat id was already in use. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "sessionLocations.get": {
         parameters: {
             query?: never;
@@ -94302,105 +94511,6 @@ export interface operations {
             };
             /** @description `temporarily_unavailable`: browser viewing or browser controls are off, or the page stopped or changed */
             503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.createDevtoolsIngest": {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The app window sending it. Without it, captures still land, but nothing claims. */
-                "x-client-id"?: string;
-            };
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DevtoolsIngest"];
-            };
-        };
-        responses: {
-            /** @description Taken */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `invalid_request`: the chat id is not a UUID, or the batch failed its checks */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `session_not_found`: an agent caller may not read this chat (the same answer as no such chat) */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: a list, a console entry or the screenshot is over its size limit */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "sessions.createDevtoolsAction": {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The app window sending it. Without it, captures still land, but nothing claims. */
-                "x-client-id"?: string;
-            };
-            path: {
-                sessionId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DevtoolsActionResult"];
-            };
-        };
-        responses: {
-            /** @description Taken */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `invalid_request`: the chat id is not a UUID, or the result failed its checks */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `session_not_found`: an agent caller may not read this chat (the same answer as no such chat) */
-            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -121162,6 +121272,251 @@ export interface operations {
             };
         };
     };
+    "sessions.hand_in_page_captures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id, known here or not. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DevtoolsIngest"];
+            };
+        };
+        responses: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Hand in a page’s console, network and screenshot captures result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the chat id is not valid, or the body failed its checks. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: an agent caller may not read this chat. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `request_too_large`: a list, a console entry or the screenshot is over its size limit.
+             *
+             *     Says:
+             *
+             *     - `request_too_large` (`PAGE_CAPTURES_TOO_LARGE`): “That DevTools batch is over the size limit.”
+             */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.hand_in_browser_result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The chat, by its session id, known here or not. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DevtoolsActionResult"];
+            };
+        };
+        responses: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Hand in the result of one browser action result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the chat id is not valid, or the body failed its checks. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `session_not_found`: an agent caller may not read this chat. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "onboarding.post_welcome": {
         parameters: {
             query?: never;
@@ -123695,6 +124050,307 @@ export interface operations {
              *     Says:
              *
              *     - `conflict` (`CHAT_FOLDERS_FULL`): “Too many saved chat folders.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: DorkOS hit an error.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.create_location_chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The saved folder, by its id. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Start a chat in a saved folder result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description The new chat’s id.
+                         */
+                        sessionId: string;
+                        /**
+                         * Format: uuid
+                         * @description The saved folder’s id.
+                         */
+                        launchRef: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the body is anything but an empty object.
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`CHAT_REQUEST_NOT_EMPTY`): “Send an empty chat request.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only a person may, from DorkOS itself. `outside_boundary`: the folder is outside the folders DorkOS may use. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not_found`: the caller has no saved folder with that id.
+             *
+             *     Says:
+             *
+             *     - `not_found` (`CHAT_FOLDER_NOT_FOUND`): “Chat folder not found.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `conflict`: the new chat’s id was already in use, so nothing was started.
+             *
+             *     Says:
+             *
+             *     - `conflict` (`CHAT_ID_TAKEN`): “Couldn’t start a new chat. Try again.”
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `internal_error`: DorkOS hit an error.
+             *
+             *     Says:
+             *
+             *     - `internal_error` (`UNEXPECTED_FAILURE`): “DorkOS hit an error. It’s in the server log.”
+             */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "sessions.create_agent_chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "registered-agent";
+                    /** @description ULID assigned at registration (DOR-5604) */
+                    agentId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Start a chat with a registered agent result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /**
+                         * Format: uuid
+                         * @description The new chat’s id.
+                         */
+                        sessionId: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /**
+             * @description `invalid_request`: the body names no registered agent.
+             *
+             *     Says:
+             *
+             *     - `invalid_request` (`CHAT_AGENT_INVALID`): “Choose a registered agent.”
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only`: only a person may, from DorkOS itself. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `not_found`: no agent with that id is registered here.
+             *
+             *     Says:
+             *
+             *     - `not_found` (`CHAT_AGENT_NOT_FOUND`): “That agent isn’t registered here.”
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /**
+             * @description `conflict`: the new chat’s id was already in use, so nothing was started.
+             *
+             *     Says:
+             *
+             *     - `conflict` (`CHAT_ID_TAKEN`): “Couldn’t start a new chat. Try again.”
              */
             409: {
                 headers: {

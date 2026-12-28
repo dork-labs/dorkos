@@ -457,165 +457,6 @@
           "expiresAt"
         ]
       },
-      "ContinueSessionResponse": {
-        "type": "object",
-        "properties": {
-          "sessionId": {
-            "type": "string"
-          }
-        }
-      },
-      "ContinueSessionRequest": {
-        "type": "object",
-        "properties": {
-          "account": {
-            "type": "string",
-            "minLength": 1
-          },
-          "runtime": {
-            "type": "string",
-            "minLength": 1
-          },
-          "model": {
-            "type": "string",
-            "minLength": 1
-          }
-        }
-      },
-      "LimitPlanResponse": {
-        "type": "object",
-        "properties": {
-          "plan": {
-            "$ref": "#/components/schemas/LimitPlan"
-          }
-        },
-        "required": [
-          "plan"
-        ]
-      },
-      "LimitPlan": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "ask"
-                ]
-              },
-              "carryOver": {
-                "type": "boolean",
-                "enum": [
-                  false
-                ]
-              },
-              "kept": {
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              }
-            },
-            "required": [
-              "mode"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "auto"
-                ]
-              },
-              "target": {
-                "type": "string"
-              },
-              "fireAt": {
-                "type": "string",
-                "format": "date-time"
-              }
-            },
-            "required": [
-              "mode",
-              "target",
-              "fireAt"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "waiting"
-                ]
-              },
-              "resumeAt": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "default": null
-              },
-              "autoResume": {
-                "type": "boolean",
-                "default": false
-              },
-              "resetConfirmedAt": {
-                "type": "string"
-              },
-              "unconfirmed": {
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              },
-              "carryOver": {
-                "type": "boolean",
-                "enum": [
-                  false
-                ]
-              }
-            },
-            "required": [
-              "mode"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "mode": {
-                "type": "string",
-                "enum": [
-                  "continued"
-                ]
-              },
-              "sessionId": {
-                "type": "string"
-              },
-              "accountId": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "mode",
-              "sessionId",
-              "accountId"
-            ]
-          }
-        ]
-      },
-      "WaitForResetRequest": {
-        "type": "object",
-        "properties": {
-          "autoResume": {
-            "type": "boolean"
-          }
-        }
-      },
       "CancelHeldActionResponse": {
         "type": "object",
         "properties": {
@@ -684,751 +525,6 @@
           "writesBackUnasked"
         ],
         "additionalProperties": false
-      },
-      "Session": {
-        "type": "object",
-        "properties": {
-          "warnings": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/SessionLaunchWarning"
-            }
-          },
-          "dorkosTools": {
-            "$ref": "#/components/schemas/SessionDorkosTools"
-          },
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "title": {
-            "type": "string"
-          },
-          "createdAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "updatedAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "lastMessagePreview": {
-            "type": "string"
-          },
-          "permissionMode": {
-            "$ref": "#/components/schemas/PermissionModeId"
-          },
-          "runtime": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string"
-          },
-          "effort": {
-            "$ref": "#/components/schemas/EffortLevel"
-          },
-          "fastMode": {
-            "type": "boolean"
-          },
-          "contextTokens": {
-            "type": "integer"
-          },
-          "lastAutoCompactAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "origin": {
-            "$ref": "#/components/schemas/SessionOrigin"
-          },
-          "originLabel": {
-            "type": "string"
-          },
-          "originRoomId": {
-            "type": "string"
-          },
-          "account": {
-            "type": "string"
-          },
-          "accountId": {
-            "type": "string"
-          },
-          "status": {
-            "type": "object",
-            "properties": {
-              "lifecycle": {
-                "$ref": "#/components/schemas/SessionLifecycle"
-              },
-              "limit": {
-                "$ref": "#/components/schemas/SessionLimit"
-              },
-              "accountUsage": {
-                "$ref": "#/components/schemas/AccountUsage"
-              }
-            },
-            "required": [
-              "lifecycle",
-              "limit"
-            ]
-          },
-          "trackerItems": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/TrackerItemRef"
-            }
-          },
-          "startedBy": {
-            "$ref": "#/components/schemas/SessionStartedBy"
-          },
-          "userLastMessageAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "lastTouchedByYouAt": {
-            "type": "string",
-            "format": "date-time"
-          },
-          "cwd": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "createdAt",
-          "updatedAt",
-          "permissionMode",
-          "runtime"
-        ]
-      },
-      "SessionLaunchWarning": {
-        "type": "object",
-        "properties": {
-          "code": {
-            "type": "string",
-            "enum": [
-              "NO_DORKOS_TOOLS"
-            ]
-          },
-          "message": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "message"
-        ]
-      },
-      "SessionDorkosTools": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "lost",
-          "back",
-          null
-        ]
-      },
-      "PermissionModeId": {
-        "type": "string",
-        "minLength": 1,
-        "maxLength": 64,
-        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
-      },
-      "EffortLevel": {
-        "type": "string",
-        "enum": [
-          "none",
-          "minimal",
-          "low",
-          "medium",
-          "high",
-          "max",
-          "xhigh"
-        ]
-      },
-      "SessionOrigin": {
-        "type": "string",
-        "enum": [
-          "user",
-          "agent",
-          "channel",
-          "room",
-          "task",
-          "external"
-        ]
-      },
-      "SessionLifecycle": {
-        "type": "string",
-        "enum": [
-          "idle",
-          "streaming",
-          "blocked",
-          "error",
-          "interrupted"
-        ]
-      },
-      "SessionLimit": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "accountId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "window": {
-            "type": "string"
-          },
-          "resetsAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "since": {
-            "type": "string"
-          },
-          "plan": {
-            "$ref": "#/components/schemas/LimitPlan"
-          },
-          "scope": {
-            "type": "string",
-            "enum": [
-              "account",
-              "model"
-            ],
-            "default": "account"
-          },
-          "state": {
-            "$ref": "#/components/schemas/LimitState"
-          },
-          "modelFallback": {
-            "type": "string"
-          },
-          "allOut": {
-            "type": "object",
-            "properties": {
-              "accountId": {
-                "type": "string"
-              },
-              "resetsAt": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "accountId",
-              "resetsAt"
-            ]
-          }
-        },
-        "required": [
-          "accountId",
-          "window",
-          "resetsAt",
-          "since"
-        ]
-      },
-      "LimitState": {
-        "type": "string",
-        "enum": [
-          "limited",
-          "wait-only",
-          "model-limited",
-          "all-accounts-out",
-          "handing-off",
-          "moved",
-          "waiting-reset",
-          "reset-ready"
-        ],
-        "default": "limited"
-      },
-      "AccountUsage": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "signInState": {
-            "type": "string",
-            "enum": [
-              "signed-in",
-              "signed-out",
-              "unknown"
-            ]
-          },
-          "runtime": {
-            "type": "string",
-            "enum": [
-              "claude-code",
-              "codex",
-              "opencode",
-              "doe"
-            ]
-          },
-          "accountId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "path": {
-            "type": "string"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "color": {
-            "type": "string"
-          },
-          "subscriptionType": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "plan": {
-            "$ref": "#/components/schemas/LedgerPlan"
-          },
-          "credits": {
-            "$ref": "#/components/schemas/LedgerCredits"
-          },
-          "spend": {
-            "$ref": "#/components/schemas/LedgerSpend"
-          },
-          "windows": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "key": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "usedPct": {
-                  "type": [
-                    "number",
-                    "null"
-                  ]
-                },
-                "resetsAt": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "status": {
-                  "$ref": "#/components/schemas/RateLimitStatus"
-                },
-                "expired": {
-                  "type": "boolean"
-                },
-                "observedAt": {
-                  "type": "string"
-                },
-                "source": {
-                  "type": "string",
-                  "enum": [
-                    "statusline",
-                    "sdk_event",
-                    "sdk_usage",
-                    "transcript",
-                    "rollout",
-                    "sidecar",
-                    "provider_api",
-                    "error"
-                  ]
-                }
-              },
-              "required": [
-                "key",
-                "label",
-                "usedPct",
-                "resetsAt",
-                "status",
-                "expired",
-                "observedAt",
-                "source"
-              ]
-            }
-          },
-          "state": {
-            "type": "string",
-            "enum": [
-              "ok",
-              "warning",
-              "limited",
-              "unknown"
-            ]
-          },
-          "limit": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "window": {
-                "type": "string"
-              },
-              "resetsAt": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "window",
-              "resetsAt"
-            ]
-          },
-          "updatedAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "unknown": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "key": {
-                  "type": "string"
-                },
-                "label": {
-                  "type": "string"
-                },
-                "since": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "key",
-                "label",
-                "since"
-              ]
-            }
-          }
-        },
-        "required": [
-          "runtime",
-          "accountId",
-          "path",
-          "label",
-          "color",
-          "subscriptionType",
-          "plan",
-          "credits",
-          "spend",
-          "windows",
-          "state",
-          "limit",
-          "updatedAt"
-        ]
-      },
-      "LedgerPlan": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "name": {
-            "type": "string",
-            "minLength": 1
-          },
-          "observedAt": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "statusline",
-              "sdk_event",
-              "sdk_usage",
-              "transcript",
-              "rollout",
-              "sidecar",
-              "provider_api",
-              "error"
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "observedAt",
-          "source"
-        ]
-      },
-      "LedgerCredits": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "hasCredits": {
-            "type": "boolean"
-          },
-          "unlimited": {
-            "type": "boolean"
-          },
-          "balance": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "default": null
-          },
-          "observedAt": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "statusline",
-              "sdk_event",
-              "sdk_usage",
-              "transcript",
-              "rollout",
-              "sidecar",
-              "provider_api",
-              "error"
-            ]
-          }
-        },
-        "required": [
-          "hasCredits",
-          "unlimited",
-          "observedAt",
-          "source"
-        ]
-      },
-      "LedgerSpend": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "periodStart": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
-          },
-          "costUsd": {
-            "type": "number",
-            "minimum": 0
-          },
-          "limitUsd": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "minimum": 0,
-            "default": null
-          },
-          "observedAt": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "statusline",
-              "sdk_event",
-              "sdk_usage",
-              "transcript",
-              "rollout",
-              "sidecar",
-              "provider_api",
-              "error"
-            ]
-          }
-        },
-        "required": [
-          "periodStart",
-          "costUsd",
-          "observedAt",
-          "source"
-        ]
-      },
-      "RateLimitStatus": {
-        "type": [
-          "string",
-          "null"
-        ],
-        "enum": [
-          "allowed",
-          "allowed_warning",
-          "rejected",
-          null
-        ]
-      },
-      "TrackerItemRef": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "stage": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "runStatus": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "startedAt": {
-            "type": "string"
-          },
-          "via": {
-            "type": "string",
-            "enum": [
-              "this-chat",
-              "own-chat"
-            ]
-          },
-          "ownChatSessionId": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "stage",
-          "runStatus",
-          "startedAt",
-          "via",
-          "ownChatSessionId"
-        ]
-      },
-      "SessionStartedBy": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "extension"
-                ]
-              },
-              "extensionId": {
-                "type": "string"
-              },
-              "extensionName": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "kind",
-              "extensionId",
-              "extensionName",
-              "reason"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "chat"
-                ]
-              },
-              "sessionId": {
-                "type": "string"
-              },
-              "title": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "reason": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "permission": {
-                "type": [
-                  "object",
-                  "null"
-                ],
-                "properties": {
-                  "mode": {
-                    "type": "string"
-                  },
-                  "sameAsStarter": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "mode",
-                  "sameAsStarter"
-                ]
-              }
-            },
-            "required": [
-              "kind",
-              "sessionId",
-              "title",
-              "reason",
-              "permission"
-            ]
-          }
-        ]
-      },
-      "ForkSessionRequest": {
-        "type": "object",
-        "properties": {
-          "upToMessageId": {
-            "type": "string"
-          },
-          "title": {
-            "type": "string"
-          }
-        }
-      },
-      "ReloadPluginsResult": {
-        "type": "object",
-        "properties": {
-          "commandCount": {
-            "type": "integer"
-          },
-          "pluginCount": {
-            "type": "integer"
-          },
-          "errorCount": {
-            "type": "integer"
-          }
-        },
-        "required": [
-          "commandCount",
-          "pluginCount",
-          "errorCount"
-        ]
       },
       "DiscoveryCandidate": {
         "type": "object",
@@ -4063,6 +3159,839 @@
               "type"
             ],
             "description": "An event an app sent, named by the app."
+          }
+        ]
+      },
+      "Session": {
+        "type": "object",
+        "properties": {
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SessionLaunchWarning"
+            }
+          },
+          "dorkosTools": {
+            "$ref": "#/components/schemas/SessionDorkosTools"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastMessagePreview": {
+            "type": "string"
+          },
+          "permissionMode": {
+            "$ref": "#/components/schemas/PermissionModeId"
+          },
+          "runtime": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "effort": {
+            "$ref": "#/components/schemas/EffortLevel"
+          },
+          "fastMode": {
+            "type": "boolean"
+          },
+          "contextTokens": {
+            "type": "integer"
+          },
+          "lastAutoCompactAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "origin": {
+            "$ref": "#/components/schemas/SessionOrigin"
+          },
+          "originLabel": {
+            "type": "string"
+          },
+          "originRoomId": {
+            "type": "string"
+          },
+          "account": {
+            "type": "string"
+          },
+          "accountId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "object",
+            "properties": {
+              "lifecycle": {
+                "$ref": "#/components/schemas/SessionLifecycle"
+              },
+              "limit": {
+                "$ref": "#/components/schemas/SessionLimit"
+              },
+              "accountUsage": {
+                "$ref": "#/components/schemas/AccountUsage"
+              }
+            },
+            "required": [
+              "lifecycle",
+              "limit"
+            ]
+          },
+          "trackerItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TrackerItemRef"
+            }
+          },
+          "startedBy": {
+            "$ref": "#/components/schemas/SessionStartedBy"
+          },
+          "userLastMessageAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastTouchedByYouAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cwd": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "createdAt",
+          "updatedAt",
+          "permissionMode",
+          "runtime"
+        ]
+      },
+      "SessionLaunchWarning": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "NO_DORKOS_TOOLS"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ]
+      },
+      "SessionDorkosTools": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "lost",
+          "back",
+          null
+        ]
+      },
+      "PermissionModeId": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$"
+      },
+      "EffortLevel": {
+        "type": "string",
+        "enum": [
+          "none",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "max",
+          "xhigh"
+        ]
+      },
+      "SessionOrigin": {
+        "type": "string",
+        "enum": [
+          "user",
+          "agent",
+          "channel",
+          "room",
+          "task",
+          "external"
+        ]
+      },
+      "SessionLifecycle": {
+        "type": "string",
+        "enum": [
+          "idle",
+          "streaming",
+          "blocked",
+          "error",
+          "interrupted"
+        ]
+      },
+      "SessionLimit": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "window": {
+            "type": "string"
+          },
+          "resetsAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "since": {
+            "type": "string"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/LimitPlan"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "account",
+              "model"
+            ],
+            "default": "account"
+          },
+          "state": {
+            "$ref": "#/components/schemas/LimitState"
+          },
+          "modelFallback": {
+            "type": "string"
+          },
+          "allOut": {
+            "type": "object",
+            "properties": {
+              "accountId": {
+                "type": "string"
+              },
+              "resetsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "accountId",
+              "resetsAt"
+            ]
+          }
+        },
+        "required": [
+          "accountId",
+          "window",
+          "resetsAt",
+          "since"
+        ]
+      },
+      "LimitPlan": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "ask"
+                ]
+              },
+              "carryOver": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "kept": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "auto"
+                ]
+              },
+              "target": {
+                "type": "string"
+              },
+              "fireAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "mode",
+              "target",
+              "fireAt"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "waiting"
+                ]
+              },
+              "resumeAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "default": null
+              },
+              "autoResume": {
+                "type": "boolean",
+                "default": false
+              },
+              "resetConfirmedAt": {
+                "type": "string"
+              },
+              "unconfirmed": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "carryOver": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              }
+            },
+            "required": [
+              "mode"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "continued"
+                ]
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "accountId": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "sessionId",
+              "accountId"
+            ]
+          }
+        ],
+        "default": {
+          "mode": "ask"
+        }
+      },
+      "LimitState": {
+        "type": "string",
+        "enum": [
+          "limited",
+          "wait-only",
+          "model-limited",
+          "all-accounts-out",
+          "handing-off",
+          "moved",
+          "waiting-reset",
+          "reset-ready"
+        ],
+        "default": "limited"
+      },
+      "AccountUsage": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "signInState": {
+            "type": "string",
+            "enum": [
+              "signed-in",
+              "signed-out",
+              "unknown"
+            ]
+          },
+          "runtime": {
+            "type": "string",
+            "enum": [
+              "claude-code",
+              "codex",
+              "opencode",
+              "doe"
+            ]
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "type": "string"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "color": {
+            "type": "string"
+          },
+          "subscriptionType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/LedgerPlan"
+          },
+          "credits": {
+            "$ref": "#/components/schemas/LedgerCredits"
+          },
+          "spend": {
+            "$ref": "#/components/schemas/LedgerSpend"
+          },
+          "windows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "usedPct": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "resetsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "$ref": "#/components/schemas/RateLimitStatus"
+                },
+                "expired": {
+                  "type": "boolean"
+                },
+                "observedAt": {
+                  "type": "string"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "statusline",
+                    "sdk_event",
+                    "sdk_usage",
+                    "transcript",
+                    "rollout",
+                    "sidecar",
+                    "provider_api",
+                    "error"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "usedPct",
+                "resetsAt",
+                "status",
+                "expired",
+                "observedAt",
+                "source"
+              ]
+            }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "warning",
+              "limited",
+              "unknown"
+            ]
+          },
+          "limit": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "window": {
+                "type": "string"
+              },
+              "resetsAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "window",
+              "resetsAt"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unknown": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "since"
+              ]
+            }
+          }
+        },
+        "required": [
+          "runtime",
+          "accountId",
+          "path",
+          "label",
+          "color",
+          "subscriptionType",
+          "plan",
+          "credits",
+          "spend",
+          "windows",
+          "state",
+          "limit",
+          "updatedAt"
+        ]
+      },
+      "LedgerPlan": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "statusline",
+              "sdk_event",
+              "sdk_usage",
+              "transcript",
+              "rollout",
+              "sidecar",
+              "provider_api",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "observedAt",
+          "source"
+        ]
+      },
+      "LedgerCredits": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "hasCredits": {
+            "type": "boolean"
+          },
+          "unlimited": {
+            "type": "boolean"
+          },
+          "balance": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "default": null
+          },
+          "observedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "statusline",
+              "sdk_event",
+              "sdk_usage",
+              "transcript",
+              "rollout",
+              "sidecar",
+              "provider_api",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "hasCredits",
+          "unlimited",
+          "observedAt",
+          "source"
+        ]
+      },
+      "LedgerSpend": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "periodStart": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "costUsd": {
+            "type": "number",
+            "minimum": 0
+          },
+          "limitUsd": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "default": null
+          },
+          "observedAt": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2})$"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "statusline",
+              "sdk_event",
+              "sdk_usage",
+              "transcript",
+              "rollout",
+              "sidecar",
+              "provider_api",
+              "error"
+            ]
+          }
+        },
+        "required": [
+          "periodStart",
+          "costUsd",
+          "observedAt",
+          "source"
+        ]
+      },
+      "RateLimitStatus": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "allowed",
+          "allowed_warning",
+          "rejected",
+          null
+        ]
+      },
+      "TrackerItemRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "stage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "runStatus": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "startedAt": {
+            "type": "string"
+          },
+          "via": {
+            "type": "string",
+            "enum": [
+              "this-chat",
+              "own-chat"
+            ]
+          },
+          "ownChatSessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "stage",
+          "runStatus",
+          "startedAt",
+          "via",
+          "ownChatSessionId"
+        ]
+      },
+      "SessionStartedBy": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "extension"
+                ]
+              },
+              "extensionId": {
+                "type": "string"
+              },
+              "extensionName": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "extensionId",
+              "extensionName",
+              "reason"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "chat"
+                ]
+              },
+              "sessionId": {
+                "type": "string"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "permission": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "mode": {
+                    "type": "string"
+                  },
+                  "sameAsStarter": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "mode",
+                  "sameAsStarter"
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "sessionId",
+              "title",
+              "reason",
+              "permission"
+            ]
           }
         ]
       },
@@ -26115,6 +26044,80 @@
           "agentActivity"
         ]
       },
+      "ForkSessionRequest": {
+        "type": "object",
+        "properties": {
+          "upToMessageId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        }
+      },
+      "ReloadPluginsResult": {
+        "type": "object",
+        "properties": {
+          "commandCount": {
+            "type": "integer"
+          },
+          "pluginCount": {
+            "type": "integer"
+          },
+          "errorCount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "commandCount",
+          "pluginCount",
+          "errorCount"
+        ]
+      },
+      "ContinueSessionResponse": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          }
+        }
+      },
+      "ContinueSessionRequest": {
+        "type": "object",
+        "properties": {
+          "account": {
+            "type": "string",
+            "minLength": 1
+          },
+          "runtime": {
+            "type": "string",
+            "minLength": 1
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "LimitPlanResponse": {
+        "type": "object",
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/LimitPlan"
+          }
+        },
+        "required": [
+          "plan"
+        ]
+      },
+      "WaitForResetRequest": {
+        "type": "object",
+        "properties": {
+          "autoResume": {
+            "type": "boolean"
+          }
+        }
+      },
       "ContinueOptionsResponse": {
         "type": "object",
         "properties": {
@@ -29969,306 +29972,6 @@
         }
       }
     },
-    "/api/sessions/{sessionId}/continue": {
-      "post": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Continue a session that ran out of usage, on another account or model",
-        "description": "With `account`: the work carries over to a new session on that account, in the same folder, seeded with where the old one stopped; the answer names the new session, and a second call for the same limit answers with the same one. `runtime` (default: the session's own) moves it to another runtime, only when the account advisor offered that runtime's account; that session starts with the other runtime's own model and effort, and never with more permission than the old one had (full autonomy is not carried over). With only `model`: the same session switches to that model and continues. A session the account advisor claimed (a Flow run) is handed to the advisor, and the answer has no `sessionId` until the advisor reports the new session; the session's plan shows the handoff meanwhile. A session that did not start here (a room, a schedule, a chat binding) can only wait (409).",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ContinueSessionRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "202": {
-            "description": "Accepted.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContinueSessionResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Neither an account nor a model, an unknown account, a runtime the advisor did not offer, or a model the runtime does not offer.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Only a person can move or hold a session; an agent identity is refused. Moving onto DorkOS credits is for the owner of this DorkOS alone (`person_only`, `owner_only`).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The session has no limit, is working, or did not start here and can only wait for the reset.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The session is held by the account advisor (a Flow run), and it could not be reached, so nothing changed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.createContinue",
-        "x-stability": "stable"
-      },
-      "delete": {
-        "operationId": "sessions.cancel_continue",
-        "x-stability": "stable",
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Cancel a pending handoff to another account",
-        "description": "An `auto` plan goes back to asking the person. Too late once the automatic move has started. Only a person: an agent is refused.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "description": "The chat that ran out of usage."
-            },
-            "required": true,
-            "description": "The chat that ran out of usage.",
-            "name": "sessionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Cancel a pending handoff to another account result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LimitPlanResponse"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the chat id is not valid.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: the caller is an agent.\n\nSays:\n\n- `person_only` (`CONTINUE_PERSON_ONLY`): “Only a person can move or hold a chat.”",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: the chat has not run out of usage. `conflict`: no handoff is pending. `conflict`: the work already continued in another chat. `conflict`: the automatic move already started.\n\nSays:\n\n- `conflict` (`NO_LIMIT`): “This chat has not run out of usage, so there is nothing to continue.”\n- `conflict` (`NOT_HANDING_OFF`): “There is no handoff to cancel.”\n- `conflict` (`ALREADY_MOVED`): “This work already continued in another chat.”\n- `conflict` (`MOVING`): “This work is already moving to another account.”",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the account advisor holds the chat and could not be reached.\n\nSays:\n\n- `temporarily_unavailable` (`FLOW_UNREACHABLE`): “Flow could not be reached, so this was not changed.”",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/sessions/{sessionId}/wait": {
-      "post": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Wait for the account to reset",
-        "description": "The plan becomes `waiting` until the account's usage resets. `autoResume` (allowed only for a session that started here) continues it by itself once the reset is confirmed; it defaults to the advisor's own choice, else off.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WaitForResetRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The new plan.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LimitPlanResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`autoResume` was asked for a session that can only wait.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Only a person can move or hold a session; an agent identity is refused.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The session has no limit, or its work already moved or is moving.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The session is held by the account advisor (a Flow run), and it could not be reached, so nothing changed.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.createWait",
-        "x-stability": "stable"
-      }
-    },
     "/api/canvas/docs/{id}/routes/{routeId}/review": {
       "post": {
         "tags": [
@@ -32058,267 +31761,6 @@
             }
           }
         }
-      }
-    },
-    "/api/sessions/{sessionId}/fork": {
-      "post": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Fork a chat into a new one",
-        "description": "Copies the chat into a new, separate chat, whole or up to `upToMessageId`. It runs in the folder `cwd` names, else a verified agent’s own folder, else the server’s default, and only where the caller may start a chat.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The folder the new chat runs in."
-            },
-            "required": false,
-            "description": "The folder the new chat runs in.",
-            "name": "cwd",
-            "in": "query"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "description": "Send `{}` to fork the whole chat under the title it derives.",
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ForkSessionRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The new chat",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Session"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the chat id is not a UUID, the body failed its checks, or the folder’s path has a character paths can’t hold",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder), `protected_folder` (the folder holds private files), or `desk_not_own` (the caller may not start a chat there)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`session_not_found`: no such chat, nothing was forked, or an agent caller may not read it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the fork failed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.fork",
-        "x-stability": "stable"
-      }
-    },
-    "/api/sessions/{sessionId}/reload-plugins": {
-      "post": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Reload a chat’s plugins from disk",
-        "description": "Asks the chat’s running agent to read its plugins and commands again, and answers what it loaded. Takes no body. The chat needs a running agent, so send a message first.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "What the agent loaded",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReloadPluginsResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the chat id is not a UUID",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`session_not_found`: an agent caller may not read this chat (the same answer as no such chat)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: the chat has no running agent yet; send a message first",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the reload failed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "501": {
-            "description": "`not_supported`: this chat’s program can’t reload plugins",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "`temporarily_unavailable`: the agent didn’t confirm the reload. It may still apply, so check before retrying",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.reloadPlugins",
-        "x-stability": "stable"
-      }
-    },
-    "/api/sessions/{sessionId}/process/switch": {
-      "post": {
-        "tags": [
-          "Sessions"
-        ],
-        "summary": "Switch now: run the waiting message, ending background work",
-        "description": "A message held while the agent finishes background work runs now, and that work ends. Only the owner of this DorkOS may do this. Takes no body. `switched: false` means no agent was running, which is a normal answer: the held message is already on its way.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "required": true,
-            "name": "sessionId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Whether a running agent was switched",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "switched": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "switched"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the chat id is not a UUID",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (an agent, or anything but a signed-in person) or `owner_only` (a person who does not own this DorkOS)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`session_not_found`: an agent caller may not read this chat (the same answer as no such chat)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "sessions.createProcessSwitch",
-        "x-stability": "stable"
       }
     },
     "/api/sessions/{sessionId}/attachments/{file}": {
@@ -141896,6 +141338,874 @@
           },
           "503": {
             "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sessions/{sessionId}/fork": {
+      "post": {
+        "operationId": "sessions.fork",
+        "x-stability": "stable",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Fork a chat into a new one",
+        "description": "Copies the chat into a new, separate chat, whole or up to `upToMessageId`. It runs in the folder `cwd` names, else a verified agent’s own folder, else the server’s default, and only where the caller may start a chat. An agent forks only a chat it may read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat, by its session id."
+            },
+            "required": true,
+            "description": "The chat, by its session id.",
+            "name": "sessionId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The folder the new chat runs in."
+            },
+            "required": false,
+            "description": "The folder the new chat runs in.",
+            "name": "cwd",
+            "in": "query"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForkSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Fork a chat into a new one result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not valid, the body failed its checks, or the folder’s path has a character paths can’t hold.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`outside_boundary` (the folder is outside the ones DorkOS may use), `forbidden` (DorkOS may not read the folder), `protected_folder` (the folder holds private files), or `desk_not_own` (the caller may not start a chat there).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: the chat does not exist, is not the caller’s to read, or had nothing to fork.\n\nSays:\n\n- `session_not_found` (`FORK_CHAT_NOT_FOUND`): “Nothing was forked.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the chat id matches more than one chat.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the fork failed.\n\nSays:\n\n- `internal_error` (`CHAT_DOOR_FAILED`): “DorkOS hit an error. It’s in the server log.”\n- `internal_error` (`FORK_FAILED`): “The fork failed. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`runtime_not_available`: the chat’s program is not running here, or `temporarily_unavailable`: chats can’t be read right now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sessions/{sessionId}/reload-plugins": {
+      "post": {
+        "operationId": "sessions.reload_plugins",
+        "x-stability": "stable",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Reload a chat’s plugins from disk",
+        "description": "Asks the chat’s running agent to read its plugins and commands again, and answers what it loaded. Takes no body. The chat needs a running agent, so send a message first. An agent reloads only a chat it may read.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat, by its session id."
+            },
+            "required": true,
+            "description": "The chat, by its session id.",
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Reload a chat’s plugins from disk result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReloadPluginsResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: no such chat, or an agent caller may not read it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the chat has no running agent yet, or its id matches more than one chat.\n\nSays:\n\n- `conflict` (`RELOAD_NEEDS_A_MESSAGE`): “Send a message first, then reload plugins.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the reload failed.\n\nSays:\n\n- `internal_error` (`CHAT_DOOR_FAILED`): “DorkOS hit an error. It’s in the server log.”\n- `internal_error` (`RELOAD_FAILED`): “Plugin reload failed.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "`not_supported`: the chat’s program has no plugins to reload.\n\nSays:\n\n- `not_supported` (`RELOAD_NOT_SUPPORTED`): “This chat’s program can’t reload plugins.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`runtime_not_available`: the chat’s program is not running here, or `temporarily_unavailable`: chats can’t be read right now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "`temporarily_unavailable`: the agent didn’t confirm the reload. It may still apply, so check before retrying.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sessions/{sessionId}/process/switch": {
+      "post": {
+        "operationId": "sessions.switch_now",
+        "x-stability": "stable",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Switch now: run the waiting message, ending background work",
+        "description": "A message held while the agent finishes background work runs now, and that work ends. Only the owner of this DorkOS may do this. Takes no body. `switched: false` means no agent was running, which is a normal answer: the held message is already on its way.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat, by its session id."
+            },
+            "required": true,
+            "description": "The chat, by its session id.",
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Switch now: run the waiting message, ending background work result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "switched": {
+                      "type": "boolean",
+                      "description": "Whether a running agent was switched."
+                    }
+                  },
+                  "required": [
+                    "switched"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`session_not_found`: no such chat, or an agent caller may not read it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the chat id matches more than one chat.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something failed that DorkOS did not expect.\n\nSays:\n\n- `internal_error` (`CHAT_DOOR_FAILED`): “DorkOS hit an error. It’s in the server log.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`runtime_not_available`: the chat’s program is not running here, or `temporarily_unavailable`: chats can’t be read right now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sessions/{sessionId}/continue": {
+      "post": {
+        "operationId": "sessions.continue",
+        "x-stability": "stable",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Continue a chat that ran out of usage, on another account or model",
+        "description": "With `account`, the work carries over to a new chat on that account, in the same folder, starting where the old one stopped. The answer names the new chat, and a second call for the same limit names the same one. `runtime` moves it to another runtime, only when the account advisor offered that account; it never gets more permission than the old chat had. With only `model`, the same chat switches and goes on. When the advisor holds the chat, the answer has no `sessionId` until the new chat exists. Only a person: an agent is refused, and moving onto DorkOS credits is the owner’s alone.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat that ran out of usage."
+            },
+            "required": true,
+            "description": "The chat that ran out of usage.",
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContinueSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Continue a chat that ran out of usage, on another account or model result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContinueSessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not valid, the body failed its checks, it names neither an account nor a model, or it names one that is not on offer.\n\nSays:\n\n- `invalid_request` (`CONTINUE_CHAT_ID_INVALID`): “That chat id isn’t valid.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: the caller is an agent, or the move is onto DorkOS credits and the caller is not a person. `owner_only`: the move is onto DorkOS credits and the caller does not own this DorkOS.\n\nSays:\n\n- `person_only` (`CONTINUE_PERSON_ONLY`): “Only a person can move or hold a chat.”\n- `person_only` (`CREDITS_PERSON_ONLY`): “Only you can move this chat onto your DorkOS credits, from the DorkOS app.”\n- `owner_only` (`CREDITS_OWNER_ONLY`): “Only the owner of this DorkOS can move a chat onto DorkOS credits.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the chat has not run out of usage, is working, or can only wait. `account_not_allowed_here`: the account may not work in the chat’s project, with `projectName` and `accountId`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: it failed, and nothing was changed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the account advisor holds the chat and could not be reached, so nothing changed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "sessions.cancel_continue",
+        "x-stability": "stable",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Cancel a pending handoff to another account",
+        "description": "An `auto` plan goes back to asking the person. Too late once the automatic move has started. Only a person: an agent is refused.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "The chat that ran out of usage."
+            },
+            "required": true,
+            "description": "The chat that ran out of usage.",
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cancel a pending handoff to another account result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitPlanResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: the caller is an agent.\n\nSays:\n\n- `person_only` (`CONTINUE_PERSON_ONLY`): “Only a person can move or hold a chat.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the chat has not run out of usage. `conflict`: no handoff is pending. `conflict`: the work already continued in another chat. `conflict`: the automatic move already started.\n\nSays:\n\n- `conflict` (`NO_LIMIT`): “This chat has not run out of usage, so there is nothing to continue.”\n- `conflict` (`NOT_HANDING_OFF`): “There is no handoff to cancel.”\n- `conflict` (`ALREADY_MOVED`): “This work already continued in another chat.”\n- `conflict` (`MOVING`): “This work is already moving to another account.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the account advisor holds the chat and could not be reached.\n\nSays:\n\n- `temporarily_unavailable` (`FLOW_UNREACHABLE`): “Flow could not be reached, so this was not changed.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sessions/{sessionId}/wait": {
+      "post": {
+        "operationId": "sessions.wait_for_reset",
+        "x-stability": "stable",
+        "tags": [
+          "Sessions"
+        ],
+        "summary": "Wait for the account to reset",
+        "description": "The chat’s plan becomes `waiting` until its account’s usage resets. `autoResume` goes on by itself once the reset is confirmed, and is allowed only for a chat that started here. Left out, it follows the account advisor’s own choice, else it is off. Starts no turn. Only a person: an agent is refused.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The chat that ran out of usage."
+            },
+            "required": true,
+            "description": "The chat that ran out of usage.",
+            "name": "sessionId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaitForResetRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Wait for the account to reset result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitPlanResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the chat id is not valid, the body failed its checks, or `autoResume` was asked for a chat that can only wait.\n\nSays:\n\n- `invalid_request` (`CONTINUE_CHAT_ID_INVALID`): “That chat id isn’t valid.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: the caller is an agent.\n\nSays:\n\n- `person_only` (`CONTINUE_PERSON_ONLY`): “Only a person can move or hold a chat.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the chat has not run out of usage, or its work already moved or is moving.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: it failed, and nothing was changed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the account advisor holds the chat and could not be reached, so nothing changed.",
             "content": {
               "application/problem+json": {
                 "schema": {
