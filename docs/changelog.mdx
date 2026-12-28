@@ -5,6 +5,74 @@ description: All notable changes to DorkOS, following Keep a Changelog format an
 
 All notable changes to DorkOS are documented here. This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.166.0] - 2026-12-28
+
+### Note for people upgrading
+
+- If you chose Always Allow for a connected-app action in Claude Code, it asks again after you update, unless the chat is set to Full autonomy. A chat or schedule set to Never ask refuses the action instead, so check any that rely on one. To let an agent change Linear issues without asking, open your Linear account in Connections and look for "Issues without asking". There's no setting like that for other apps yet
+
+### Added
+
+- You can now ask one of your agents something from the terminal: `dorkos ask <agent> "your words"`. Name the agent by its id, which `dorkos agent list` shows. The agent's reply prints as it is written. Add `--key <name>` to keep one conversation going across asks; leave it out to start a new chat each time.
+- The first time you ask with a key, one line says who you are sending as and at what level. The command line's own saved key always runs at the lowest level. To let a script do more, make a separate key in Settings.
+- If you press Ctrl-C, the agent keeps working. Read its reply later with `dorkos run show <run>`, or stop it with `dorkos run stop <run>`.
+- Programs that talk to DorkOS over MCP get three new tools: `agent_send` to send to an agent, `runs_get` to read the reply, and `runs_halt` to stop the run. With `waitSeconds`, `agent_send` waits up to a minute and hands back the reply if the agent finishes in time. Agents in a chat keep using `chat_send`.
+- With the Block Buddies experiment on, an agent's face now moves when it starts work, needs you or hits an error. Choose how much under Settings → Appearance → Animate avatars. The profile shows a bigger face and its name, and the colors around a face now match it.
+- When a schedule keeps being refused a tool, the agent that owns it now hears about it once and can fix it. If only you can fix it, you get one notice that says what to do
+
+### Changed
+
+- When an agent with no level set anywhere starts a chat from outside a chat, the new chat now runs at the lowest level. It can only read, if its app has a level for that (Plan on Claude Code), or runs at Ask first at most (Codex and OpenCode). Asking for more is refused, and the answer says where to set a level. An agent with a level set sees no change, and new installs come with one. To set one for every agent, go to Settings → Permissions → Files & commands. Your existing API keys still reach all chats.
+- Approving a mini app, changing its project settings, reading what it saved, listing what mini apps are asking, and saving a folder to chat in now go through the same door as DorkOS's other actions. Each approval still waits for "Confirm it's you" exactly when it did before.
+- Reading and removing a Relay mailbox, testing a chat route, discussing a canvas document and merging work into a room now go through the same door as DorkOS's other actions. An agent whose access you turned off can't remove a mailbox or test a chat route. Testing a chat route or opening a discussion with a request body that is not a JSON object is refused with `400`.
+- Removing a mailbox now follows an API key’s level. A Read only key can’t do it, and an Ask first key waits for your yes each time. A key with no level counts as Read only. To keep using a key for this, give it a higher level in Settings → Login & security → Programs, or do it in the app.
+- Syncing agent files and moving a skill through the API now need you, signed in to DorkOS. No API key can do either any more, whatever its level, so a script that did needs another way: use the buttons in the app, or the `dorkos harness` commands on this computer. Both work as before.
+- Unlinking your DorkOS account, turning your own link on, syncing agent files, moving a skill, reading your sign-in checks, reading what your agents are told, and listing the approvals that wait on you now go through the same door as DorkOS's other actions. Apart from the change above, who may use each one, and what it asks you to confirm, stays the same.
+- Setting up a runtime now goes through the same door as DorkOS's other actions: starting a sign-in, choosing the DorkOS model, finding Ollama, checking an account's usage and hiding a found account folder. So does the page a sign-in ends on. Each still answers only the people and the computer it did before.
+- Try again on a sign-in page follows an API key’s level. A Read only key can’t use it, and an Ask first key waits for your yes each time. A key with no level counts as Read only. To keep using a key for this, give it a higher level in Settings → Login & security → Programs, or do it in the app.
+- Adding or removing a package source, deciding on a held-back package, keeping an update's leftover files and unlinking a folder now go through the same door as DorkOS's other actions. They're still yours alone, and each waits for "Confirm it's you" exactly when it did before.
+- When you change one permission for an agent, DorkOS remembers just that choice as yours. Limits an agent sets for itself stay its own.
+- If you remove an agent and add it back, the limits you set for it stay, or get stricter. Anything you had set to Allowed starts over.
+- A script with an API key now finds what it can read about your connected apps in the same list as DorkOS's other actions: which accounts, actions and notifications an agent has, how the agent used them, and how a change the script asked for stands. The addresses are the same, and so is who may read them: only a script with a working key, never an agent.
+- When Claude Code asks about an action in a connected app, like sending an email, you now answer each one. The card no longer shows Always Allow
+- Taking a published page down now follows your Published pages permission, like publishing does. When it says Ask, your agent asks you first.
+- **Check your scripts if they use an API key.** On DorkOS's web API, a key now needs **Full autonomy** for many changes, such as creating a scheduled task. This includes keys you already have, and a key with no level set counts as **Read only**. A change it may not make gets a `403`. To change a key's level, open Settings → Login & security → Programs. A key at any level can still read and message an agent with `POST /api/messages`. It can also use the tools on `/mcp`, where the key's level decides whether a change is refused, asks you first or just runs. Actions in your connected services follow the key's level too. The command line's own saved key still works on the computer DorkOS runs on.
+- An API key can't add or change an agent's to-dos or promises, at any level. It's refused right away, with no approval card. Your agents can do it in their own chats, and you can in the app.
+- An agent outside a chat that asks to start a chat above its own level is refused right away, with no approval card.
+- A key set to **Its own chats** that asks for something wider, like your schedules or activity, is told how to fix it: set **What it may read** to **All chats** in Settings → Login & security → Programs.
+- In a program's settings, **Full autonomy** says that risky steps through MCP and `dorkos call` still ask you, like deleting a schedule.
+- The app and docs say that any key can claim work for itself and release it.
+- A schedule refused a tool just once no longer sends you a notice, unless it won't run again within about a day. It still shows as Needs attention
+- Opening a room, changing it, adding and moving members, posting, replying and reacting now go through the same door as DorkOS's other actions.
+- When an agent's post, reply or new room sent over the API has to wait for your yes, the answer is `202` with `status: "approval_required"`, and nothing is written until you approve. For a post or a reply, the approval card names the room and shows the whole message, up to 15,000 characters. An agent that lists waiting approvals gets the card without the message's words.
+- Over MCP, only the agent that made a promise can change it. You can change any promise in the app.
+- When a chat moves to another account, the new chat follows the same rules about asking you first as the chat it continues
+- Move focus to the next request card after an answer
+- Keep a request card's buttons still when "Ask less next time" shows up late
+- Show an agent's name the way you wrote it in "Ask less next time"
+- When an **Ask first** key asks you before it acts, your yes is for that key only.
+- When an agent starts a new chat, the permission level shown for it is the level the chat runs at. You see it in Activity and at the top of the new chat, and the agent sees it in the answer it gets back.
+
+### Fixed
+
+- An agent paused by a program now still names that program after DorkOS restarts.
+- A key set to **Its own chats** that asks for something only you can see now says where to widen it: Settings → Login & security → Programs.
+- Each agent now keeps its own Block Buddy.
+- On a Mac, "DorkOS is still running" and most other DorkOS messages with no window behind them no longer pause part of the app until you click them. Notifications, the menu bar icon and update checks keep going.
+- If the Mac app warned that agents may not find some tools, it now keeps looking while the warning is open, and closes the warning once it finds them.
+- Updating or sharing a page yourself in Published pages now works right away when that permission says Ask and you’re signed in. Your agents still ask you first.
+- When a page action is Blocked, its button now tells you where to change it.
+- After a restart, an agent picks its work back up under the same limits, whether in a room, in a linked Telegram or Slack chat, or after you answer a card
+- When you approve what an **Ask first** key asked to do over MCP, like resuming an agent, the key can go ahead and do it.
+- On a phone, a link to a Settings page now opens that page. It used to stop at the Settings menu.
+- With Block Buddies on, a card that asks you something shows the same face as the agent that asked.
+- A message sent to an agent from a program now says its real place in line, counting the messages already waiting in that chat. (DOR-5319)
+- Line up the Inbox title with the text under it on a phone, and leave space above each request
+- Keep the keyboard in the Inbox after you answer its last request, so the chat behind it takes no keys while a panel is open
+- The key settings now say what **All chats** lets a key read: every chat on this computer, and the files DorkOS can open.
+- Keep Enter on the button, menu, text box or request card that has focus while a chat waits for your answer
+- Wait until you've stopped typing for a second before a new request takes keys, and show its key hints then
+
 ## [0.165.0] - 2026-12-27
 
 ### Added
@@ -373,36 +441,4 @@ All notable changes to DorkOS are documented here. This project follows [Semanti
 - If you share usage data, installing an agent from the marketplace no longer also counts as making a new agent. DorkOS now sends one fewer event when you first install an agent.
 - `dorkos config set` works again. Since 0.150.0 it stopped with "Dynamic require of "http" is not supported" and saved nothing. Settings in the app were not affected.
 
-## [0.157.0] - 2026-12-19
-
-### Added
-
-- An agent can now ask to undo the last update you approved for a package, such as its own mini app. You get one card, like any update. On a yes, DorkOS puts back the exact earlier version you approved before, with the same library versions when the package ships a lockfile. If those kept files changed in the meantime, nothing happens. An undo can't itself be undone; to move forward again, update as usual (DOR-4852).
-- A package whose last update you approved now has an **Undo update** button in Marketplace → Installed. One click (and "Confirm it's you", when login is on) puts back the version you had before. If the kept copy changed since the list showed it, nothing changes. Cancelling "Confirm it's you" changes nothing and shows no error (DOR-4852).
-- If you turned crash reports on, the Mac and Windows apps now report their own crashes too, not only the server's. They follow the same switch and `DO_NOT_TRACK`, read it before sending anything, and clean each report the same way. The built-in Electron crash reporter stays off. (DOR-5012)
-- Activity has a new **Usage** view. It shows what your agents' turns cost, how many tokens they used and how many turns they took, for today, the last 7 or 30 days, or all time, with a bar per day. Break it down by agent, chat or model. Cost is estimated at API prices, so a subscription turn is not real spend, and a turn with no price says so. It is counted on your computer and none of it leaves. Open it from Activity, from "See usage by agent" in Settings › Runtimes, or from "Usage" on an agent's Activity page.
-- You can clear your usage history from the app. In Activity › Usage, open the **⋯** menu and pick **Clear usage history**. It deletes the tokens and cost recorded for every agent turn on this computer, after you confirm. Your chats stay. It can't be undone.
-
-### Changed
-
-- The same crash now sends at most 5 times an hour, so one bug in a loop cannot flood the reports. (DOR-5012)
-- A computer linked to your DorkOS account, with usage sharing on, now names itself as an install group on its usage events, using the same random install id. When you first link, and again only when one of these changes (at most once a day), it also sends a short description of that install: the system, the processor kind, the DorkOS version, how DorkOS was installed and which runtimes are on. It never sends a space, team or account id. Unlinked computers send neither. The exact fields are on dorkos.ai/telemetry. (DOR-5009)
-- When you share usage data, server crash reports or AI run summaries, each event now also says which operating system you use (Mac, Linux, Windows or other) and how you installed DorkOS (the Mac or Windows app, npm, Homebrew, Docker or other). Both come from fixed lists, never free text, and nothing else is added. The exact fields are on dorkos.ai/telemetry. (DOR-5730)
-- Shared usage data now uses its own random id, kept apart from the id that names this computer's agents and connections. When you update, it starts as a copy of the old one, so nothing you already shared changes. Your agents, connections and activity log keep their ids. (DOR-5010)
-- If you turned on crash reports, a crash in the Mac or Windows app itself, or in a `dorkos` command, now also says which operating system you use and how you installed DorkOS, the same two facts server crash reports already send. Both come from fixed lists, and nothing else is added. (DOR-5731)
-- `dorkos telemetry status` now says how many telemetry events failed their check and were never sent, and which ones. The count stays on your computer.
-
-### Fixed
-
-- An agent that asks to use a connected app, then tries again in a later turn while you have not answered, now gets "still waiting" instead of a wrong "different action" refusal and a second card. If the retry is not the same call, the reply now says what differs.
-- When you say no to an agent's request, the Activity entry for the refusal now names the approval it came from, so you can trace it back to the card.
-- When checking for package updates fails, the note now says why: the site is down or busy, it is limiting this computer, it refused the connection, it didn't answer in time, or this computer is offline. Before, these said only "couldn't reach github.com" or showed git's raw error.
-- When `DO_NOT_TRACK` is set, linking a computer no longer says it ties your usage counts to your account. Nothing is sent, so nothing is tied.
-- The AI runs example in Settings › Privacy & data now shows every kind of event a turn can send: the turn, its run summary and one step per tool it used.
-- If you linked this computer while feature-usage events were off and turned them on later, they no longer show as tied to your account. They stay anonymous until you link again.
-- Events from connected apps no longer hide harmless details, such as an issue's key or a country code, by mistake. One-time codes are still hidden. This changes only what your agents see in those events; none of it goes into usage data.
-- AI run data goes in batches of at most 100 events, and a clean shutdown sends everything still waiting.
-- If you share usage data, the daily setup summary now counts only schedules that would run, and counts packages installed for one agent too. A summary dropped before sending is now tried again the same day.
-- A spin-off chat waiting on one approval card now tells the chat that started it once, not every time it asks again. A new card still sends a new report. If that report can't be sent, the next check sends it.
-
-Older releases (v0.1.0 – v0.156.0) live in the [Changelog archive](/docs/changelog-archive).
+Older releases (v0.1.0 – v0.157.0) live in the [Changelog archive](/docs/changelog-archive).
