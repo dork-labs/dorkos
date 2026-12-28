@@ -7600,6 +7600,12 @@
             "type": "string",
             "maxLength": 16000
           },
+          "detailWithheld": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
           "detailNote": {
             "type": "string",
             "maxLength": 200

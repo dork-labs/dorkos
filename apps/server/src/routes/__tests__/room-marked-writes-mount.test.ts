@@ -213,17 +213,26 @@ describe.each(DOORS)('an agent’s marked turn, on %s', (_name, door) => {
   it.each([
     ['a post', () => post(guestRoom)],
     ['a reply', () => reply(guestRoom)],
-  ])('the card for %s names the room and shows the words', async (_what, write) => {
-    initApprovalSubjectResolvers({ room: (id) => (id === guestRoom ? '#launch' : undefined) });
-    await startTurn(true);
-    await door('agent seat', write());
-    const [card] = approvals.listPending(true);
-    expect(card!.subject).toMatchObject({ kind: 'room', label: '#launch', id: guestRoom });
-    expect(card!.summary).toContain('room: "#launch", text: "The plan is ready."');
-    expect(card!.detail).toBe('The plan is ready.');
-    expect(approvals.listPending()[0]).toMatchObject({ detailWithheld: true });
-    expect(approvals.listPending()[0]).not.toHaveProperty('detail');
-  });
+  ])(
+    'the card for %s names the room, and shows the words to the person alone',
+    async (_what, write) => {
+      initApprovalSubjectResolvers({ room: (id) => (id === guestRoom ? '#launch' : undefined) });
+      await startTurn(true);
+      await door('agent seat', write());
+      const [card] = approvals.listPending(true);
+      expect(card!.subject).toMatchObject({ kind: 'room', label: '#launch', id: guestRoom });
+      expect(card!.summary).toContain('room: "#launch"');
+      expect(card!.detail).toBe('The plan is ready.');
+      expect(approvals.listPending()[0]).toMatchObject({ detailWithheld: true });
+      // The sentence too: an agent, a chat's stream and the audit log all read it.
+      for (const seen of [
+        card!.summary,
+        approvals.listPending(),
+        approvals.getPending(card!.approvalId),
+      ])
+        expect(JSON.stringify(seen)).not.toContain('The plan');
+    }
+  );
 
   it.each([
     ['a post', (text: string) => post(guestRoom, { text })],
