@@ -9,10 +9,8 @@
  * paths before `GET /api/workspaces/{id}`, so `/lookup` and `/disk-checkouts`
  * are never read as an id.
  *
- * Making and removing a workspace stay hand routes (`routes/workspaces.ts`)
- * until DOR-5540: their confirm must run exactly what the ask worked out (the
- * reviewed setup or removal commands), and an agent gets an approval card for
- * it, which the mount's confirm does not do yet.
+ * Making and removing a workspace answer a person and an agent differently, so
+ * they are the home's own capabilities (`services/core/runtime-doors/workspaces`).
  *
  * @module services/workspace/workspace-capabilities
  */

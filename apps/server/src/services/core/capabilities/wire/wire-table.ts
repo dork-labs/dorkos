@@ -206,6 +206,8 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'marketplace.apply_updates',
   'marketplace.create_dev_link',
   'marketplace.uninstall_package',
+  'workspaces.create_workspace',
+  'workspaces.delete',
   'rooms.remove_member',
   'rooms.promote_hold',
   'rooms.update_canvas_diff',

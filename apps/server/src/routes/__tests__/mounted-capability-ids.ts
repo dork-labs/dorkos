@@ -441,6 +441,8 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'workspaces.scan',
   'workspaces.pin',
   'workspaces.read_ports',
+  'workspaces.create_workspace',
+  'workspaces.delete',
   'files.list',
   'files.list_tree',
   'files.read_text',

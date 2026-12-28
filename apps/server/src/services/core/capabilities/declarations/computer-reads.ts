@@ -1,6 +1,6 @@
 /**
- * How this computer's own reads class what they return, for `DORKOS_TOOL_READS`
- * (`../dorkos-tool-reads.ts`, which spreads this table in). Split out of that file so it stays under
+ * How this computer's own reads, and its workspaces, class what they return, for `DORKOS_TOOL_READS`
+ * (`../dorkos-tool-reads.ts`, which spreads both tables in). Split out of that file so it stays under
  * the line limit.
  *
  * @module services/core/capabilities/declarations/computer-reads
@@ -70,4 +70,22 @@ export const COMPUTER_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.repair_files': 'local',
   // Where a room's work runs (DOR-4978): chat ids and agent names, and a person's alone.
   'rooms.list_agent_chats': 'local',
+};
+
+/** The workspace capabilities, each with what it returns. */
+export const WORKSPACE_READS: Readonly<Record<string, DorkosToolRead>> = {
+  'workspaces.list': 'local',
+  // One workspace, by its id or a path inside it (DOR-4978): what DorkOS recorded making it.
+  'workspaces.get': 'local',
+  'workspaces.lookup': 'local',
+  'workspaces.scan': 'local',
+  'workspaces.pin': 'local',
+  // A workspace's dev ports (DOR-4978): numbers DorkOS gave it.
+  'workspaces.read_ports': 'local',
+  // A new one that waits on its card writes out the settings files, links and commands it brings,
+  // which a cloned repository's authors wrote (DOR-4978).
+  'workspaces.create_workspace': (returned) =>
+    (returned as { workspace?: unknown } | null)?.workspace !== undefined,
+  // Removing one answers whether it went, and the removal commands of the team's own project.
+  'workspaces.delete': 'local',
 };

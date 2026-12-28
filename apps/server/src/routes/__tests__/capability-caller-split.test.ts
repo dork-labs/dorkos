@@ -401,6 +401,11 @@ describe('composing one', () => {
       { ...install, stepUpHold: { ...install.stepUpHold!, when: () => false } },
       /its hold has no when/,
     ],
+    [
+      'a yes no hold looks for',
+      { ...install, id: 'workspaces.delete', callerSplit: { person: 'held-when-shown' } },
+      /its hold has a when/,
+    ],
     ['a network mode', { ...install, network: 'hold' }, /network/],
   ] as const)('is refused with %s', (_what, capability, why) => {
     expect(compose(capability as unknown as CapabilityDefinition)).toThrow(why);

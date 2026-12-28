@@ -155946,32 +155946,399 @@
         "x-stability": "preview"
       },
       "post": {
+        "operationId": "workspaces.create_workspace",
+        "x-stability": "stable",
         "tags": [
-          "Access"
+          "Workspaces"
         ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
+        "summary": "Make a workspace",
+        "description": "Make a workspace (a checkout of a project kept apart for one piece of work), or answer the one that project and key already have. A person is shown what a new one brings (`409 needs_review`), then sends the same call with `approvedReviewHash` and confirms it’s them (`428`). An agent that copies a repository, or whose source runs setup commands, waits for a person to approve the card (`202 requires_confirmation`): send the same call again with its `confirmationToken`.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
-                "properties": {}
+                "properties": {
+                  "projectKey": {
+                    "type": "string"
+                  },
+                  "key": {
+                    "type": "string"
+                  },
+                  "source": {
+                    "type": "string"
+                  },
+                  "provider": {
+                    "$ref": "#/components/schemas/WorkspaceProviderType"
+                  },
+                  "owner": {
+                    "$ref": "#/components/schemas/WorkspaceOwner"
+                  },
+                  "approvedReviewHash": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A person’s yes: the `reviewHash` the `409 needs_review` answer carried."
+                  },
+                  "confirmationToken": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The token an agent’s earlier `202` carried, once a person approved."
+                  }
+                },
+                "required": [
+                  "projectKey",
+                  "key",
+                  "source"
+                ]
               }
             }
           }
         },
         "responses": {
-          "200": {
-            "description": "The action completed",
+          "201": {
+            "description": "Make a workspace result",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Workspace"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "requires_confirmation"
+                          ]
+                        },
+                        "confirmationToken": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "workspace": {
+                          "type": "object",
+                          "properties": {
+                            "source": {
+                              "type": "string"
+                            },
+                            "provider": {
+                              "$ref": "#/components/schemas/WorkspaceProviderType"
+                            },
+                            "path": {
+                              "type": "string",
+                              "description": "The folder it lands in."
+                            },
+                            "reviewHash": {
+                              "type": "string",
+                              "description": "Send this back as `approvedReviewHash` to allow all of it."
+                            },
+                            "contentHash": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "findings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "path": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "path",
+                                  "message"
+                                ]
+                              }
+                            },
+                            "settings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "path": {
+                                    "type": "string"
+                                  },
+                                  "bytes": {
+                                    "type": "number"
+                                  },
+                                  "content": {
+                                    "type": "string"
+                                  },
+                                  "omitted": {
+                                    "type": "string",
+                                    "enum": [
+                                      "too-long",
+                                      "not-text",
+                                      "link"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "path",
+                                  "bytes"
+                                ]
+                              }
+                            },
+                            "disclosed": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "additionalProperties": {},
+                              "description": "What its skills run, and may do without asking."
+                            },
+                            "links": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "path": {
+                                    "type": "string"
+                                  },
+                                  "target": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "path",
+                                  "target"
+                                ]
+                              }
+                            },
+                            "hooks": {
+                              "type": "object",
+                              "properties": {
+                                "after_create": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "before_remove": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "after_create",
+                                "before_remove"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "source",
+                            "provider",
+                            "path",
+                            "reviewHash",
+                            "contentHash",
+                            "findings",
+                            "settings",
+                            "disclosed",
+                            "links",
+                            "hooks"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "confirmationToken",
+                        "message",
+                        "workspace"
+                      ]
+                    }
+                  ]
+                }
               }
             }
           },
-          "403": {
-            "description": "This caller cannot change access here",
+          "202": {
+            "description": "Make a workspace result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Workspace"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "requires_confirmation"
+                          ]
+                        },
+                        "confirmationToken": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "workspace": {
+                          "type": "object",
+                          "properties": {
+                            "source": {
+                              "type": "string"
+                            },
+                            "provider": {
+                              "$ref": "#/components/schemas/WorkspaceProviderType"
+                            },
+                            "path": {
+                              "type": "string",
+                              "description": "The folder it lands in."
+                            },
+                            "reviewHash": {
+                              "type": "string",
+                              "description": "Send this back as `approvedReviewHash` to allow all of it."
+                            },
+                            "contentHash": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "findings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "path": {
+                                    "type": "string"
+                                  },
+                                  "message": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "path",
+                                  "message"
+                                ]
+                              }
+                            },
+                            "settings": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "path": {
+                                    "type": "string"
+                                  },
+                                  "bytes": {
+                                    "type": "number"
+                                  },
+                                  "content": {
+                                    "type": "string"
+                                  },
+                                  "omitted": {
+                                    "type": "string",
+                                    "enum": [
+                                      "too-long",
+                                      "not-text",
+                                      "link"
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "path",
+                                  "bytes"
+                                ]
+                              }
+                            },
+                            "disclosed": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "additionalProperties": {},
+                              "description": "What its skills run, and may do without asking."
+                            },
+                            "links": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "path": {
+                                    "type": "string"
+                                  },
+                                  "target": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "path",
+                                  "target"
+                                ]
+                              }
+                            },
+                            "hooks": {
+                              "type": "object",
+                              "properties": {
+                                "after_create": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                },
+                                "before_remove": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "after_create",
+                                "before_remove"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "source",
+                            "provider",
+                            "path",
+                            "reviewHash",
+                            "contentHash",
+                            "findings",
+                            "settings",
+                            "disclosed",
+                            "links",
+                            "hooks"
+                          ]
+                        },
+                        "reason": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "confirmationToken",
+                        "message",
+                        "workspace"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: a body that fails its checks, or a source that can’t be used.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -155980,30 +156347,87 @@
               }
             }
           },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
                 "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
-            },
+            }
+          },
+          "403": {
+            "description": "`declined` (a person said no), or the permission check’s refusal.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`needs_review`: look at what `workspace` lists, then ask again with its `reviewHash`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the workspace was not made.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
           }
-        },
-        "operationId": "workspaces.create",
-        "x-stability": "stable"
+        }
       }
     },
     "/api/workspaces/{id}": {
@@ -156141,42 +156565,169 @@
         }
       },
       "delete": {
+        "operationId": "workspaces.delete",
+        "x-stability": "stable",
         "tags": [
-          "Access"
+          "Workspaces"
         ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
+        "summary": "Remove a workspace",
+        "description": "Remove a workspace. One with unsaved work stays (`removed: false`, `blocked: dirty`) unless `force` is `true`. A person whose workspace has removal commands nobody reviewed is shown them (`409 needs_review`): they send the same call with `approvedRemoveHooks` and confirm it’s them (`428`), or `skipRemoveHooks=true` to leave them out. For anyone else they are left out, and listed in `skippedHooks`.",
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "description": "The workspace’s id."
             },
             "required": true,
+            "description": "The workspace’s id.",
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "true",
+                    "false"
+                  ]
+                }
+              ],
+              "description": "Remove it even with work that was never saved to a remote."
+            },
+            "required": false,
+            "description": "Remove it even with work that was never saved to a remote.",
+            "name": "force",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A person’s yes: the `reviewHash` the `409 needs_review` answer carried."
+            },
+            "required": false,
+            "description": "A person’s yes: the `reviewHash` the `409 needs_review` answer carried.",
+            "name": "approvedRemoveHooks",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "true",
+                    "false"
+                  ]
+                }
+              ],
+              "description": "Remove it without its removal commands."
+            },
+            "required": false,
+            "description": "Remove it without its removal commands.",
+            "name": "skipRemoveHooks",
+            "in": "query"
           }
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          }
-        },
         "responses": {
           "200": {
-            "description": "The action completed",
+            "description": "Remove a workspace result",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "removed": {
+                      "type": "boolean"
+                    },
+                    "blocked": {
+                      "type": "string",
+                      "enum": [
+                        "dirty",
+                        "hooks"
+                      ]
+                    },
+                    "dirty": {
+                      "type": "object",
+                      "properties": {
+                        "dirty": {
+                          "type": "boolean"
+                        },
+                        "uncommitted": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "untracked": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "unpushed": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "dirty",
+                        "uncommitted",
+                        "untracked",
+                        "unpushed"
+                      ]
+                    },
+                    "hooks": {
+                      "type": "object",
+                      "properties": {
+                        "commands": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "reviewHash": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "commands",
+                        "reviewHash"
+                      ]
+                    },
+                    "skippedHooks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "removed"
+                  ]
+                }
               }
             }
           },
-          "403": {
-            "description": "This caller cannot change access here",
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: a query that fails its checks.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -156185,30 +156736,87 @@
               }
             }
           },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
                 "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
-            },
+            }
+          },
+          "403": {
+            "description": "`outside_boundary`, or the permission check’s refusal.",
             "content": {
-              "application/json": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no workspace has that id.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`needs_review`: look at `commands`, then ask again with `approvedRemoveHooks` set to `reviewHash`, or with `skipRemoveHooks=true`.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the workspace was not removed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }
           }
-        },
-        "operationId": "workspaces.delete",
-        "x-stability": "stable"
+        }
       }
     },
     "/api/workspaces/lookup": {

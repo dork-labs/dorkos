@@ -657,11 +657,9 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'trustedCaller(',
     allowed: {
       'routes/capability-caller-split.ts':
-        'which side of a capability that answers people and agents differently a request is on (install, update, link, uninstall, apply a Shape; DOR-4978). It does not skip a gate by its marker, which never leaves this file: a person is held for "Confirm it\'s you", or removes a package on its own path, and everyone else meets the gate',
+        'which side of a capability that answers people and agents differently a request is on (install, update, link, uninstall, apply a Shape, make or remove a workspace; DOR-4978). It does not skip a gate by its marker, which never leaves this file: a person is held for "Confirm it\'s you", is shown what a workspace brings, or removes a package on its own path, and everyone else meets the gate',
       'routes/agents.ts':
         'a person creating an agent from a template or a marketplace package in their own app (DOR-2325). It does not skip a gate: a person is SHOWN what a template brings (409 `needs_review`) and creates it with the hash they saw, and a package is held to the preview they saw. Everyone else gets an approval card for a template and is refused a package',
-      'routes/workspaces.ts':
-        'a person making a workspace over HTTP (DOR-2335). It does not skip a gate: a person is SHOWN what a new workspace brings (409 `needs_review`) and makes it with the review hash they saw; everyone else gets an approval card',
       'routes/session-workspace-caller.ts':
         'a turn that names a workspaceKey (DOR-2335): a person is shown a new workspace, never let through unseen (one that needs review is skipped and the turn runs where it would have); everyone else gets a remembered card',
       'routes/config-write-authority.ts': 'a person changing their own settings in Settings',

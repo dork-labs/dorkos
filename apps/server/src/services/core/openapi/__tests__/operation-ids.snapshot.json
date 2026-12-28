@@ -752,7 +752,7 @@
   "POST /api/workbench/bridge": "workbench.check_frame_scripts",
   "POST /api/workbench/port-checks": "workbench.check_port",
   "POST /api/workbench/sign": "workbench.sign",
-  "POST /api/workspaces": "workspaces.create",
+  "POST /api/workspaces": "workspaces.create_workspace",
   "POST /api/workspaces/ports": "workspaces.read_ports",
   "POST /api/workspaces/{id}/pin": "workspaces.pin",
   "POST /api/your-browser/profile-scans": "yourBrowser.create_profile_scan",

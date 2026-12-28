@@ -18,7 +18,8 @@ import path from 'node:path';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
-import workspaceRoutes from '../workspaces.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { workspacesDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import {
   createWorkspaceSubsystem,
@@ -92,17 +93,14 @@ beforeEach(async () => {
   setWorkspaceApprovals(() => provider);
   agentHeader = undefined;
   testServer.mount(
-    honoGroupListener(
-      { path: '/api/workspaces', routes: workspaceRoutes },
-      {
-        before: async (c, next) => {
-          // The header an agent sends. Set after the chain's identity step, so it
-          // reads as an agent this machine cannot verify, as it did before.
-          if (agentHeader) c.env.incoming.headers['x-dorkos-agent'] = agentHeader;
-          await next();
-        },
-      }
-    )
+    honoGroupListener(capabilityGroup(workspacesDomain), {
+      before: async (c, next) => {
+        // The header an agent sends. Set after the chain's identity step, so it
+        // reads as an agent this machine cannot verify, as it did before.
+        if (agentHeader) c.env.incoming.headers['x-dorkos-agent'] = agentHeader;
+        await next();
+      },
+    })
   );
 });
 

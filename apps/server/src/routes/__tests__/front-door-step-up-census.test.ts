@@ -21,7 +21,6 @@ const M3_GROUPS = [
   'connector-writes-back',
   'mini-app-access-page',
   'marketplace/package-actions',
-  'workspaces',
   'task-file-approve',
   'task-connector-reads',
   'task-mode-undo',

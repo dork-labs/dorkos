@@ -809,7 +809,7 @@ export const OPERATION_ROUTES = {
   "workbench.check_frame_scripts": { method: "POST", path: "/workbench/bridge" },
   "workbench.check_port": { method: "POST", path: "/workbench/port-checks" },
   "workbench.sign": { method: "POST", path: "/workbench/sign" },
-  "workspaces.create": { method: "POST", path: "/workspaces" },
+  "workspaces.create_workspace": { method: "POST", path: "/workspaces" },
   "workspaces.delete": { method: "DELETE", path: "/workspaces/{id}" },
   "workspaces.get": { method: "GET", path: "/workspaces/{id}" },
   "workspaces.list": { method: "GET", path: "/workspaces" },
