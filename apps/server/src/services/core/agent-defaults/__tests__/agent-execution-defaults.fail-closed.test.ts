@@ -13,6 +13,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { writeManifest } from '@dorkos/shared/manifest';
 import type { AgentManifest } from '@dorkos/shared/mesh-schemas';
+import '../../../../__tests__/setup/reaches-a-turn.js';
 
 let dir: string;
 

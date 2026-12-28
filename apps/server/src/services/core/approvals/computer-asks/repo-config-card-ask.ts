@@ -6,10 +6,10 @@
  * The same token-and-retry card the agent-home pin raises
  * (`folder-config-card-ask.ts`), through the same approval gateway. The
  * detail is the diff against the default branch (the local settings' content,
- * which has no default branch), which the computer reads, so a person approves
- * what they read. The answer is bound to that content's digest: a yes can never
- * be spent on anything else, and it is recorded in `repo-decisions.ts` before
- * the computer hears it.
+ * which has no default branch), which the computer reads: names, commands and
+ * structure, with a placeholder for each value. The answer is bound to the real
+ * content's digest: a yes can never be spent on anything else, and it is
+ * recorded in `repo-decisions.ts` before the computer hears it.
  *
  * ## While the card is open
  *
@@ -35,8 +35,9 @@ import {
   hashApprovalInput,
   quoteSummaryValue,
   redactSecretsInText,
-  storableDetail,
 } from '@dorkos/shared/approval-text';
+import { APPROVAL_DETAIL_STORED_MAX_LENGTH } from '@dorkos/shared/approval-schemas';
+import { sweepSetupText } from '@dorkos/shared/setup-card-text';
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 import type { ApprovalBinding } from '../approval-service.js';
 import { logger } from '../../../../lib/logger.js';
@@ -212,8 +213,9 @@ export function repoConfigTitle(request: RepoConfigRequest): string | undefined 
  * is the detail.
  *
  * @param request - The setting and what changed.
+ * @param detail - The text the card shows, swept.
  */
-function summariseRepoConfig(request: RepoConfigRequest): string {
+function summariseRepoConfig(request: RepoConfigRequest, detail: string): string {
   const wt = quoteSummaryValue(worktreeName(request.cwd));
   const agent = request.agentName ? quoteSummaryValue(request.agentName) : undefined;
   const lines: string[] = [];
@@ -248,7 +250,8 @@ function summariseRepoConfig(request: RepoConfigRequest): string {
     lines.push("Until you approve it, only the default branch's servers start here.");
   }
   if (agent) lines.push(`Your permission settings for ${agent} still apply.`);
-  if (storableDetail(request.detail) !== request.detail) {
+  // By length, the only thing that cuts it: a swept value is not a missing one.
+  if (detail.length > APPROVAL_DETAIL_STORED_MAX_LENGTH) {
     lines.push('Part of the change is too long to show here.');
   }
   // Only an edit in the worktree can be undone there.
@@ -321,6 +324,7 @@ export async function raiseRepoConfigCard(
   watch?: AskWatch
 ): Promise<AskAnswer> {
   const title = repoConfigTitle(request);
+  const detail = sweepSetupText(request.detail);
   const binding: ApprovalBinding = {
     capabilityId: repoConfigCapabilityId(request),
     // Content only, as the stored entry is: the yes is for exactly this diff.
@@ -330,8 +334,8 @@ export async function raiseRepoConfigCard(
   const ticket = gateway.request({
     ...binding,
     ...(title ? { title } : {}),
-    summary: summariseRepoConfig(request),
-    detail: request.detail,
+    summary: summariseRepoConfig(request, detail),
+    detail,
     ...(request.agentName ? { requestedBy: request.agentName } : {}),
   });
   logger.info('[RepoConfig] Waiting on a person to allow changed repo settings', {

@@ -16,6 +16,7 @@ import path from 'node:path';
 
 import type { ConfigManager } from '../../config-manager.js';
 import type { ConfigWriteAuthority } from '../config-write.js';
+import '../../../../__tests__/setup/reaches-a-turn.js';
 
 /** Each leaf, as a patch that changes it away from what ships. */
 const LEAF_PATCHES: readonly (readonly [string, Record<string, unknown>])[] = [

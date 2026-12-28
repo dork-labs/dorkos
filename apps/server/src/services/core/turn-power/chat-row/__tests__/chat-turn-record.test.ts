@@ -7,6 +7,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import type { Db } from '@dorkos/db';
+import '../../../../../__tests__/setup/reaches-a-turn.js';
 
 /** A new process over `db`: nothing in memory, the same rows. */
 async function boot(db: Db) {

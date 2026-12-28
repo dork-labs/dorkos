@@ -30,6 +30,7 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
 import { loadCeilingMs } from '@dorkos/shared/test-budget';
+import '../../__tests__/setup/reaches-a-turn.js';
 
 /** Each test imports the whole settings graph afresh, which is slow on a busy computer. */
 const FRESH_GRAPH_TIMEOUT_MS = Math.min(60_000, loadCeilingMs(10_000));

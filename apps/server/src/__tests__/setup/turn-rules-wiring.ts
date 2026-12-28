@@ -1,6 +1,6 @@
 /**
- * Every server test file starts with the rules object wired as the running server wires it: this
- * module, loaded for each file by `turn-rules-setup.ts`, calls the same `wireTurnRules` that
+ * A server test file that reaches a turn starts with the rules object wired as the running server
+ * wires it: this module, loaded for such a file by `turn-rules-setup.ts`, calls the same `wireTurnRules` that
  * `registerRuntimes` calls at boot (spec
  * `computer-side-starts-alone` §5.2). Without it the registration seam refuses every turn
  * (Security's conditions C2 and Q1), as production would with nothing wired.
