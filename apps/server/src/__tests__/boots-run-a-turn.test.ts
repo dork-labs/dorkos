@@ -19,6 +19,7 @@ import { resolveCeilingLevel } from '@dorkos/shared/permission-semantics';
 import { wireOriginOf, type TurnOrigin, type TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { itColdStart } from './cold-start.js';
+import './setup/reaches-a-turn.js';
 
 let root: string;
 let home: string;

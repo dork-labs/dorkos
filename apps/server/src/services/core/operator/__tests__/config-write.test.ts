@@ -20,6 +20,7 @@ import path from 'node:path';
 
 import type { ConfigManager } from '../../config-manager.js';
 import type { ConfigWriteAuthority } from '../config-write.js';
+import '../../../../__tests__/setup/reaches-a-turn.js';
 
 /** The stop that turns the approval gate off for every session born after it. */
 const AUTONOMY_STOP_PATH = 'runtimes.claudeCode.defaultTrustStop';

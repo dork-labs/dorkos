@@ -446,7 +446,8 @@ export default defineConfig({
     // bargain from a silent one.
     retry: process.env.VITEST_RETRY ? Number(process.env.VITEST_RETRY) : 0,
     // The chat-birth sources, handed to the computer as boot does (C19).
-    // And the turn rules object, wired as `startup/runtimes.ts` wires it (C23b).
+    // And the turn rules object, wired as `startup/runtimes.ts` wires it (C23b), for the files
+    // whose imports reach a turn; the rest skip it, as it loads much of the server.
     setupFiles: ['src/__tests__/setup/space-sources.ts', 'src/__tests__/setup/turn-rules-setup.ts'],
     // A folder for this run's build of the composed server, which the contract
     // harness boots instead of transpiling `src/index.ts` per suite (DOR-4190),

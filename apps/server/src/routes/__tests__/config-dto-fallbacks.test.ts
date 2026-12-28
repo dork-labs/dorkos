@@ -29,6 +29,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
+import '../../__tests__/setup/reaches-a-turn.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;

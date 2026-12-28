@@ -36,6 +36,7 @@ import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { PERMISSION_AREA_IDS } from '@dorkos/shared/permissions';
 import type { TurnOrigin } from '../turn-origin.js';
+import '../../../../__tests__/setup/reaches-a-turn.js';
 
 /** Every turn origin that carries words from somebody off this machine. */
 const OUTSIDER_ORIGINS: ReadonlyArray<readonly [string, TurnOrigin]> = [

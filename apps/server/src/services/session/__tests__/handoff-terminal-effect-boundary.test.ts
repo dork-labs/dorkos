@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import type { TriggerTurnOpts } from '../trigger-turn.js';
 import type { ProtectedHandoffCarry } from '@dorkos/shared/turn-start-carries';
 import type { Db } from '@dorkos/db';
+import '../../../__tests__/setup/reaches-a-turn.js';
 let db: Db, home: string, agentHome: string, releaseContext: (() => void) | undefined;
 let homes: typeof import('../../core/agent-identity/__tests__/agent-home-fixture.js');
 let permission: typeof import('../../core/capabilities/permission-enforcement.js');

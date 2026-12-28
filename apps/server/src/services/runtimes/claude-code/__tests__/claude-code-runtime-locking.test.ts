@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import type { LockHolder } from '@dorkos/shared/agent-runtime';
+import '../../../../__tests__/setup/reaches-a-turn.js';
 
 // Mock the SDK before importing agent-manager
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({

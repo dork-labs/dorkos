@@ -12,6 +12,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import { eq, sessionBirthAllocations, sessionMetadata, turnRuns, type Db } from '@dorkos/db';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import { refuseChatRows } from './chat-rows-refused.fixture.js';
+import '../../../__tests__/setup/reaches-a-turn.js';
 
 const CHAT = '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a2b';
 const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';

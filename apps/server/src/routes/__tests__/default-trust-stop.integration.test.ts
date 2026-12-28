@@ -21,6 +21,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
+import '../../__tests__/setup/reaches-a-turn.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;

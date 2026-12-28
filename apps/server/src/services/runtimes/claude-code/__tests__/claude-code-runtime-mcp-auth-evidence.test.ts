@@ -20,6 +20,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { McpServerEntry } from '@dorkos/shared/transport';
 
 import type { McpAuthEvidence } from '@dorkos/shared/mcp-auth-evidence';
+import '../../../../__tests__/setup/reaches-a-turn.js';
 
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({ query: vi.fn(), renameSession: vi.fn() }));
 vi.mock('../../../../lib/boundary.js', () => ({

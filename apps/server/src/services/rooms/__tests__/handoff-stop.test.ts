@@ -15,6 +15,7 @@ import type { AgentIdentity } from '../../core/agent-identity/index.js';
 import type { RoomService } from '../room-service.js';
 import type { RoomStore } from '../room-store.js';
 import type { ScriptedTurnRunner } from './room-test-harness.js';
+import '../../../__tests__/setup/reaches-a-turn.js';
 
 const identityOf = (name: string): AgentIdentity => ({
   agentPath: `/agents/${name}`,
