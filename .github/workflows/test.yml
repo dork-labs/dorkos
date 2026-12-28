@@ -312,8 +312,7 @@ name: test
 # commit (decision DOR-4636), and changes reach one only by pull request. Such
 # a pull request is the last gate before npm and the desktop app, and there is
 # no merge queue behind it to run the full suite, so it runs what the queue
-# runs: every suite on six shards (not the queue's ten: the retired local
-# arming's CI proof counted at most six on a pull request), the binary and community jobs, the retry
+# runs: every suite on ten shards, the binary and community jobs, the retry
 # budget, the quarantine lane and the union proof. Nothing is scoped: no shard
 # plan, no no-code skip, no two-shard matrix.
 #
@@ -810,12 +809,12 @@ jobs:
   # HOW MANY SHARDS THE TEST JOB GETS (ledger 261031-150702). Ten on the push
   # run on main and the canary, always (DOR-5113); in the queue, ten for every
   # suite and fewer for a narrower plan (DOR-5130, see "Pick the shard count");
-  # six on a pull request into a release
-  # branch, which runs the full sweep but is armed on a pull request's CI proof,
-  # and that proof counts at most six shards. On a pull request, two, unless the change
+  # ten on a pull request into a release branch, which runs the full sweep. On
+  # any other pull request, two, unless the change
   # touches apps/server/** or packages/shared/**: those make the affected sweep
   # nearly the whole monorepo, which on two shards ran into the 30-minute
-  # ceiling (release PR #3357, #3221), so they get six. So does a change to
+  # ceiling (release PR #3357, #3221), so they get ten (six until Dec 28 2026, when
+  # those shards ran to within two minutes of the 45-minute limit). So does a change to
   # turbo.json, the root package.json, the lockfile or the workspace file:
   # `--affected` reads those as touching every package, and #3361's turbo.json
   # edit ran all 33 suites on two shards into the same ceiling (ledger
@@ -824,9 +823,9 @@ jobs:
   # job-level `if:`, and if it fails, test-shard is skipped and the `test`
   # fan-in fails, so a broken picker can never turn into a green.
   #
-  # Every failure on the PR path FAILS OPEN to six, never to two: a HEAD that
+  # Every failure on the PR path FAILS OPEN to ten, never to two: a HEAD that
   # is not a test-merge commit, a base git cannot resolve, or a diff that
-  # errors all get six. The diff is the test-merge commit against its first
+  # errors all get ten. The diff is the test-merge commit against its first
   # parent, for the reason community-packaged's scope step gives, with
   # `--no-renames` so a file moved out of apps/server still counts.
   #
@@ -834,7 +833,7 @@ jobs:
   # 261031-164008; the queue since DOR-5130). "Plan this change's suites" runs
   # scripts/pr-test-plan.sh, which keeps the `test` tasks whose turbo hash the
   # change moved, and hands the shards the list. On a pull request a plan of
-  # every suite, or one that reaches the server or shared, gets six shards like
+  # every suite, or one that reaches the server or shared, gets ten shards like
   # a wide diff does. A queue entry plans its own squash commit (HEAD^1..HEAD)
   # on the combined tree. The push run on main and the canary never plan: they
   # run every suite on ten.
@@ -1158,9 +1157,9 @@ jobs:
           set -uo pipefail
           six='[1, 2, 3, 4, 5, 6]'
           ten='[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]'
-          matrix=$six
+          matrix=$ten
           if [ "$EVENT" = 'release_pull_request' ]; then
-            echo "$EVENT run: six shards, always (a pull request's CI proof counts at most six)"
+            echo "$EVENT run: ten shards, always"
           elif [ "$EVENT" = 'merge_group' ]; then
             # The queue's plan (DOR-5130): ten for every suite, as before; ten
             # for a plan that reaches packages/shared, which nearly every suite
@@ -1168,7 +1167,6 @@ jobs:
             # lengthen the queue build; six for one that reaches apps/server
             # (about 60% of the sweep: six of those match ten of the whole);
             # two for anything narrower. Any doubt keeps ten.
-            matrix=$ten
             if [ "${SCOPE:-}" != 'selected' ]; then
               echo "merge queue build, every suite: ten shards"
             elif grep <<<" ${DIRS:-} " -qE ' packages/shared '; then
@@ -1183,29 +1181,28 @@ jobs:
               echo "merge queue build, a selected plan with no directories: ten shards"
             fi
           elif [ "$EVENT" != 'pull_request' ]; then
-            matrix=$ten
             echo "$EVENT run: ten shards, always"
           elif git rev-parse --verify --quiet 'HEAD^2' >/dev/null &&
             base=$(git rev-parse --verify --quiet 'HEAD^1') &&
             changed=$(git -c core.quotePath=false diff --no-renames --name-only "$base" HEAD); then
             if grep <<<"$changed" -qE '^(apps/server|packages/shared)/|^(turbo\.json|package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$'; then
-              echo "this change touches apps/server, packages/shared or a file turbo treats as global: six shards"
+              echo "this change touches apps/server, packages/shared or a file turbo treats as global: ten shards"
             else
               matrix='[1, 2]'
               echo "this change touches neither apps/server, packages/shared nor a file turbo treats as global: two shards"
             fi
           else
-            echo "cannot diff this pull request against its base (no test-merge commit, or git failed): six shards"
+            echo "cannot diff this pull request against its base (no test-merge commit, or git failed): ten shards"
           fi
           # A plan of every suite is the whole monorepo, and one that reaches
-          # the server or shared is most of it: six, like a wide diff.
-          if [ "$EVENT" = 'pull_request' ] && [ "$matrix" != "$six" ]; then
+          # the server or shared is most of it: ten, like a wide diff.
+          if [ "$EVENT" = 'pull_request' ] && [ "$matrix" != "$ten" ]; then
             if [ "${SCOPE:-}" != 'selected' ]; then
-              matrix=$six
-              echo "the test plan runs every suite: six shards"
+              matrix=$ten
+              echo "the test plan runs every suite: ten shards"
             elif grep <<<" ${DIRS:-} " -qE ' (apps/server|packages/shared) '; then
-              matrix=$six
-              echo "the test plan reaches apps/server or packages/shared: six shards"
+              matrix=$ten
+              echo "the test plan reaches apps/server or packages/shared: ten shards"
             fi
           fi
           # A text-only pull request runs `vitest related` on one shard; the queue
@@ -1279,8 +1276,8 @@ jobs:
       # killed at its ceiling (see the fan-in's timeout note), so one runner
       # would bring that back. Two did not keep the widest PR sweep near 20
       # minutes after all: a change to apps/server or packages/shared still hit
-      # the 30-minute ceiling on two (ledger 261031-150702), so those PRs get six
-      # again. test-shard-count above picks the list; the queue and the canary
+      # the 30-minute ceiling on two (ledger 261031-150702), so those PRs got six
+      # again, and ten since ledger 261228-113949. test-shard-count above picks the list; the queue and the canary
       # always get ten (DOR-5113: the build is cached once and the suites run
       # `--only`, so a shard's fixed cost is about three minutes and a wider split
       # cuts the longest one; ten queue shards make a build about 34 jobs, not
