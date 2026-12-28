@@ -40,6 +40,7 @@ import {
   type CapabilityRegistry,
 } from '../../capabilities/index.js';
 import { enforceCapabilityTier } from '../../capabilities/tier-enforcement.js';
+import { buildCaller, type CallerFacts } from '../../capabilities/context/caller.js';
 import { gateViewOf } from '../../capabilities/declarations/gate-action.js';
 import { meshAgentToolsDomain } from '../../../mesh/agent-tools/mesh-agent-capabilities.js';
 import { ApprovalService } from '../../approvals/index.js';
@@ -257,6 +258,66 @@ describe('the gate records a call an action-level Allowed let through', () => {
       capabilityId: 'demo.destroy',
       tier: 'destructive',
       permissionSource: 'agent-action',
+    });
+  });
+
+  describe('a refused call names who tried', () => {
+    const KEY = { userId: 'acct-maya', credential: 'api-key', credentialId: 'key-1' } as const;
+
+    /** The one row a Blocked call leaves, from a caller the door built. */
+    async function refusedRow(facts: Partial<CallerFacts> | undefined, context: object = {}) {
+      initPermissionGate({
+        readConfig: () => ({
+          preset: 'full',
+          defaults: { areas: { rooms: 'blocked' }, actions: {} },
+        }),
+        readAgentPermissions: async () => undefined,
+      });
+      const callerPass =
+        facts &&
+        buildCaller({ headers: {}, ...facts } as never, {
+          isPerson: () => true,
+          ownerAccountId: () => null,
+          agentIdAt: () => undefined,
+        });
+      const registry = composeRegistry([{ name: 'demo', capabilities: [DESTROY] }], {
+        logger: noopLogger,
+      });
+      await expect(
+        registry.invoke(DESTROY.id, {}, { ...context, ...(callerPass ? { callerPass } : {}) })
+      ).rejects.toThrow();
+      await flush();
+      const rows = db.select().from(activityEvents).all();
+      expect(rows).toHaveLength(1);
+      return rows[0];
+    }
+
+    it('is someone on this computer when no login is set up, never a proven person', async () => {
+      expect(await refusedRow({})).toMatchObject({
+        actorType: 'system',
+        actorId: null,
+        actorLabel: 'Someone on this computer',
+        eventType: 'capability.denied',
+        summary: 'Someone on this computer was not allowed to run Destroy a thing',
+      });
+    });
+
+    it('is the signed-in account when login is on', async () => {
+      expect(await refusedRow({}, { userId: 'acct-maya' })).toMatchObject({
+        actorType: 'user',
+        actorId: 'acct-maya',
+      });
+    });
+
+    it.each([
+      ['a program holding the person’s key', { user: KEY }, { userId: 'acct-maya' }],
+      ['an agent token DorkOS can’t resolve', { headers: { 'x-dorkos-agent': 'gone' } }, {}],
+      ['a session call with no agent', undefined, { mcpServer: 'in-session' }],
+    ])('is never a person for %s', async (_, facts, context) => {
+      expect(await refusedRow(facts, context)).toMatchObject({
+        actorType: 'system',
+        actorLabel: 'Unidentified caller',
+      });
     });
   });
 });

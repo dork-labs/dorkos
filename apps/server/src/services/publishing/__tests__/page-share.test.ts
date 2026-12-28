@@ -315,7 +315,7 @@ describe('sharing a page by password', () => {
     expect(refused(await h.call('page.share_password', { pageId }, AS_PROGRAM))).toMatchObject({
       code: 'PAGE_PROGRAM_CANNOT_PUBLISH',
     });
-    expect(h.audits.map((a) => a.input.action)).toEqual(['page.published']);
+    expect(h.audits.map((a) => a.input.action)).toEqual(['page.published', 'capability.denied']);
   });
 });
 

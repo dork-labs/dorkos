@@ -35,9 +35,12 @@ import {
 } from '@dorkos/shared/publishing-schemas';
 
 import { logError, logger } from '../../lib/logger.js';
-import { defineCapability } from '../core/capabilities/capability-definition.js';
+import { callerContext, defineCapability } from '../core/capabilities/capability-definition.js';
 import type { CapabilityDeps } from '../core/capabilities/capability-definition.js';
-import type { CapabilityHandlerContext } from '../core/capabilities/registry.js';
+import type {
+  CapabilityHandlerContext,
+  CapabilityInvocationContext,
+} from '../core/capabilities/registry.js';
 import {
   withPublishClient,
   provenanceOf,
@@ -67,8 +70,54 @@ import {
  *
  * @param context - Who is calling.
  */
-export function onlyPersonOrAgent(context: CapabilityHandlerContext): void {
+export function onlyPersonOrAgent(
+  context: Parameters<typeof isAgentCaller>[0] & Parameters<typeof isPersonCalling>[0]
+): void {
   if (!isAgentCaller(context) && !isPersonCalling(context)) throw programCannotPublish();
+}
+
+/** Who the audit log says called when the door could name nobody. */
+const NOBODY_NAMED = {
+  accountId: 'unidentified',
+  kind: 'external',
+  name: 'Unidentified caller',
+} as const;
+
+/**
+ * {@link onlyPersonOrAgent} before the permission gate, for `refuseEarly`: a
+ * yes could not make the call run, so nobody is asked for one. The gate's own
+ * record is skipped with it, so the refusal is recorded here, as the request's
+ * program, or as unidentified when the door could name nobody: a request with no
+ * credential would otherwise be recorded as the owner's. A record that fails is
+ * logged, and the call is refused all the same.
+ *
+ * @param id - The action's id.
+ * @param title - What the action is called.
+ */
+export function refuseProgramEarly(
+  id: string,
+  title: string
+): (deps: CapabilityDeps, input: unknown, supplied: CapabilityInvocationContext) => Promise<void> {
+  return async (deps, _input, supplied) => {
+    const context = { ...supplied, ...callerContext(supplied) };
+    try {
+      onlyPersonOrAgent(context);
+    } catch (refusal) {
+      try {
+        publishingDepsOf(deps).audit(context, {
+          ...(context.caller || context.userId !== undefined ? {} : { actor: NOBODY_NAMED }),
+          action: 'capability.denied',
+          operation: 'execute',
+          target: { type: 'capability', id, name: title },
+          outcome: 'refused',
+          summary: `Was not allowed to run ${title}`,
+        });
+      } catch (error) {
+        logger.warn('[publishing] a refused page call was not recorded', logError(error));
+      }
+      throw refusal;
+    }
+  };
 }
 
 /**
@@ -148,6 +197,7 @@ export const pagePublishCapability = defineCapability({
     mcp: pageTool('page_publish', false),
     cli: pageVerb('publish'),
   },
+  refuseEarly: refuseProgramEarly('page.publish', 'Publish a page'),
   invoke: async (deps, input, context) => {
     onlyPersonOrAgent(context);
     const publishing = publishingDepsOf(deps);
@@ -237,6 +287,7 @@ export const pageUpdateCapability = defineCapability({
     mcp: pageTool('page_update', false),
     cli: pageVerb('update'),
   },
+  refuseEarly: refuseProgramEarly('page.update', 'Save a new version of a published page'),
   invoke: async (deps, input, context) => {
     onlyPersonOrAgent(context);
     const publishing = publishingDepsOf(deps);

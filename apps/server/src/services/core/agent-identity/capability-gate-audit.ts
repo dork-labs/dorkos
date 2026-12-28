@@ -8,6 +8,10 @@
  * repeatedly reaching for something destructive, or bumping into its own tier
  * ceiling, is exactly the pattern an operator wants to see in the feed.
  *
+ * A signed-in person's own attempt is theirs: a click the Blocked setting refused
+ * is recorded under their account. With no login set up it is "Someone on this
+ * computer", still `system`: an agent that sends no token looks the same.
+ *
  * Anonymous attempts are recorded too, under `actorType: 'system'` rather than as
  * a nameless agent. An unidentified caller reaching for something irreversible is
  * the single most interesting line this observer can write, and the tier gate does
@@ -53,8 +57,11 @@
  * @module services/core/agent-identity/capability-gate-audit
  */
 import type { ActivityService } from '../../record/activity/activity-service.js';
-import { activityActorForIdentity } from '../../record/activity/activity-actor.js';
-import type { TierEnforcementAttempt } from '../capabilities/index.js';
+import {
+  activityActorForIdentity,
+  activityActorForPerson,
+} from '../../record/activity/activity-actor.js';
+import type { TierEnforcementAttempt } from '../capabilities/tier-enforcement.js';
 
 /**
  * Build the audit hook the pre-invoke gates call for every attempt they did not
@@ -75,10 +82,13 @@ import type { TierEnforcementAttempt } from '../capabilities/index.js';
 export function createCapabilityGateAuditObserver(
   activityService: ActivityService
 ): (attempt: TierEnforcementAttempt) => void {
-  return ({ action, identity, decision, permission }) => {
+  return ({ action, identity, person, decision, permission }) => {
     // One naming of an actor, shared with the attribution observer next door and
     // the extension write routes (`services/record/activity/activity-actor.ts`).
-    const actor = activityActorForIdentity(identity);
+    const actor =
+      person && !identity
+        ? activityActorForPerson(person.userId)
+        : activityActorForIdentity(identity);
     const label = actor.actorLabel;
 
     // The one allowed decision the gate reports: a destructive call an

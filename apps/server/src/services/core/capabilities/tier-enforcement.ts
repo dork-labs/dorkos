@@ -435,6 +435,8 @@ export interface TierEnforcementAttempt {
    * person set one as the default.
    */
   identity?: AgentIdentity;
+  /** The person that tried, when the door named one; never beside {@link identity}. */
+  person?: AskingPerson;
   /**
    * What the gate decided. Ordinary allowed calls are absent (the attribution
    * observer records those); {@link AutoApprovedAttempt} is the one exception.
@@ -447,6 +449,11 @@ export interface TierEnforcementAttempt {
    * Recorded on the audit line so "why was this refused" names the layer.
    */
   permission?: { state: CallPermission['state']; source: PermissionSource };
+}
+
+/** A person whose call the gate decided: their account, or none while login is off. */
+export interface AskingPerson {
+  readonly userId?: string;
 }
 
 /** Everything the gate needs to decide one invocation. */
@@ -566,6 +573,11 @@ export interface TierEnforcementRequest {
    * {@link origin}, never consulted by any decision here.
    */
   requestedVia?: string;
+  /**
+   * The person calling, when the door named one: recorded so the audit row names
+   * them. Like {@link origin}, never consulted by any decision here.
+   */
+  person?: AskingPerson;
 }
 
 /** What {@link initCapabilityTierGate} wires the gate to at boot. */
@@ -670,6 +682,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     origin,
     requestingSession,
     permission,
+    person,
   } = request;
 
   // The TIER decides whether to gate — never whether the caller identified
@@ -682,7 +695,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
    * plus the permission the call resolved to when the action has an area.
    */
   const attributed = {
-    ...(identity ? { identity } : {}),
+    ...(identity ? { identity } : person ? { person } : {}),
     ...(permission ? { permission: { state: permission.state, source: permission.source } } : {}),
   };
 
