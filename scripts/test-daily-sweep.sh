@@ -81,10 +81,18 @@ check 'and on the Security list' yes "$(has "$security" '#14 ? (by ?): could not
 check 'items start unticked' yes "$(has "$out" '- [ ] #11 ')"
 check 'no @-mention reaches GitHub' no "$(grep -qE '(^|[^a-zA-Z0-9`])@[a-zA-Z]' <<<"$out" && echo yes || echo no)"
 
-printf '%s\n' '## old' '- [x] #11 feat(ui): a new button (by dev1): whatever' '- [ ] #13 feat(db)' >"$tmp/prev.md"
+printf '%s\n' '## old' '### Design (the designer agent): 1' '- [x] #11 feat(ui): a new button (by dev1): whatever' \
+  '### QA (the QA agent): 2' '- [ ] #13 feat(db)' '- [ ] #14 ?' \
+  '### Security (the Security agent): 2' '- [x] #13 feat(db)' '- [X] #14 ?' >"$tmp/prev.md"
 out=$("$SCRIPT" render "$S" v1.2.3 "$tmp/prev.md" 2>&1)
 check 'a tick from the previous body survives' yes "$(has "$out" '- [x] #11 ')"
 check 'an unticked one stays unticked' yes "$(has "$out" '- [ ] #13 ')"
+design=$(sed -n '/### Design/,/### QA/p' <<<"$out")
+qa=$(sed -n '/### QA/,/### Security/p' <<<"$out")
+security=$(sed -n '/### Security/,$p' <<<"$out")
+check 'a Security tick stays in the Security section' yes "$(has "$security" '- [x] #13 ')"
+check 'and does not tick the QA item' yes "$(has "$qa" '- [ ] #13 ')"
+check 'an unreadable PR keeps its tick by section too' 'yes yes yes' "$(has "$security" '- [x] #14 ') $(has "$design" '- [ ] #14 ') $(has "$qa" '- [ ] #14 ')"
 
 E=$tmp/empty
 mkdir -p "$E"

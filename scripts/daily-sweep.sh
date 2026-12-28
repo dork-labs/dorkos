@@ -30,7 +30,8 @@
 #          markdown list: a design section, a QA section, a Security section,
 #          and a count of the rest. A PR whose inputs cannot be read is listed
 #          under all three, so nothing silently leaves the review. With the issue's
-#          previous body, a PR already ticked there stays ticked.
+#          previous body, a PR already ticked there stays ticked, in the section
+#          it was ticked in: one reviewer's tick never ticks another's item.
 #
 # Public text only: PR numbers, titles, authors and the rule's own reason
 # (paths). Never a finding: Security files those privately. No
@@ -119,10 +120,21 @@ security_needs() {
   ' "$1" "file://$gate_dir/security-gate.mjs"
 }
 
+# ticks <body-file>: "<section> <n>" for each ticked item, by the section heading
+# above it (Design, QA or Security).
+ticks() {
+  awk '/^### /{s = $2} /^- \[[xX]\] #[0-9]+ /{sub(/^#/, "", $3); if (s != "") print s, $3}' "$1"
+}
+
+# box <section> <n> <ticks>: the item's checkbox, ticked when that section ticked it.
+box() {
+  grep -qxF "$1 $2" <<<"$3" && printf '%s' '- [x]' || printf '%s' '- [ ]'
+}
+
 render() {
-  local out=$1 since=$2 prev=${3:-} d n title author line reason design="" qa="" security="" rest=0 total=0 ticked=""
+  local out=$1 since=$2 prev=${3:-} d n title author item reason design="" qa="" security="" rest=0 total=0 ticked=""
   if [ -n "$prev" ] && [ -f "$prev" ]; then
-    ticked=$(grep -oE '^- \[[xX]\] #[0-9]+ ' "$prev" | grep -oE '[0-9]+' | sort -u)
+    ticked=$(ticks "$prev")
   fi
   [ -d "$out" ] && [ -f "$out/prs.txt" ] || err "no collected sweep in $out"
   while IFS= read -r n; do
@@ -131,31 +143,30 @@ render() {
     total=$((total + 1))
     title=$(jq -r '.title // "?"' "$d/meta.json" 2>/dev/null) || title="?"
     author=$(jq -r '.author // "?"' "$d/meta.json" 2>/dev/null) || author="?"
-    line="- [ ] #$n $title (by $author)"
-    grep -qxF "$n" <<<"$ticked" && line="- [x] #$n $title (by $author)"
+    item="#$n $title (by $author)"
     if [ -e "$d/unreadable" ]; then
-      design+="$line: could not read this PR, check it by hand"$'\n'
-      qa+="$line: could not read this PR, check it by hand"$'\n'
-      security+="$line: could not read this PR, check it by hand"$'\n'
+      design+="$(box Design "$n" "$ticked") $item: could not read this PR, check it by hand"$'\n'
+      qa+="$(box QA "$n" "$ticked") $item: could not read this PR, check it by hand"$'\n'
+      security+="$(box Security "$n" "$ticked") $item: could not read this PR, check it by hand"$'\n'
       continue
     fi
     local hit=0
     if reason=$(bash "$here/design-ok.sh" needs "$d/labels.txt" "$d/files.txt" "$title" 2>/dev/null); then
-      design+="$line: $(summarize "$reason")"$'\n'
+      design+="$(box Design "$n" "$ticked") $item: $(summarize "$reason")"$'\n'
       hit=1
     fi
     if reason=$(bash "$here/qa-real-data.sh" needs "$d/labels.txt" "$d/files.txt" "$d/patches.txt" 2>/dev/null); then
-      qa+="$line: $(summarize "$reason")"$'\n'
+      qa+="$(box QA "$n" "$ticked") $item: $(summarize "$reason")"$'\n'
       hit=1
     fi
     if ! reason=$(security_needs "$d" 2>/dev/null); then
-      security+="$line: could not classify its paths, check it by hand"$'\n'
+      security+="$(box Security "$n" "$ticked") $item: could not classify its paths, check it by hand"$'\n'
       hit=1
     elif [ -n "$reason" ]; then
       if [ "$(head -n 1 <<<"$reason")" = P0 ]; then
-        security+="$line: $(summarize "$reason") (P0, deep-review list)"$'\n'
+        security+="$(box Security "$n" "$ticked") $item: $(summarize "$reason") (P0, deep-review list)"$'\n'
       else
-        security+="$line: $(summarize "$reason")"$'\n'
+        security+="$(box Security "$n" "$ticked") $item: $(summarize "$reason")"$'\n'
       fi
       hit=1
     fi
