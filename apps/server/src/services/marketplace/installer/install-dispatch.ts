@@ -147,6 +147,10 @@ export class InstallDispatcher {
       ) {
         throw new DisclosureChangedError('the files you were shown', 'different files');
       }
+      // A person's install: the package their confirmation was asked about (DOR-4978).
+      if (req.stillAsHeld && !req.stillAsHeld(shippedHash.contentHash, packageType)) {
+        throw new DisclosureChangedError('the files you confirmed', 'different files');
+      }
       // A `skillRef` schedule is written into the package's own SKILL.md in the
       // staged tree, before the installed-files record is computed, so the
       // record holds the file as installed: an untouched update then reports

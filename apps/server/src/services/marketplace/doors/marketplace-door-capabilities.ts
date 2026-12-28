@@ -45,6 +45,10 @@ import {
   marketplaceDeleteDevLinkCapability,
   marketplaceKeepFilesCapability,
 } from './marketplace-person-write-capabilities.js';
+import { marketplaceApplyUpdatesCapability } from './marketplace-apply-updates-capability.js';
+import { marketplaceCreateDevLinkCapability } from './marketplace-create-dev-link-capability.js';
+import { marketplaceInstallPackageCapability } from './marketplace-install-capability.js';
+import { marketplaceUninstallPackageCapability } from './marketplace-uninstall-capability.js';
 import { marketplaceFailure, marketplaceRefusal } from './marketplace-refusals.js';
 import { marketplaceOf } from './marketplace-read-capabilities.js';
 import { skipSecurityUpdate } from '../update-notices/update-notices.js';
@@ -322,6 +326,10 @@ export const marketplaceDoorsDomain: CapabilityDomain = {
     marketplaceKeepFilesCapability,
     marketplaceDeleteDevLinkCapability,
     marketplaceReadPackageCapability,
+    marketplaceInstallPackageCapability,
+    marketplaceApplyUpdatesCapability,
+    marketplaceCreateDevLinkCapability,
+    marketplaceUninstallPackageCapability,
     ...MARKETPLACE_CHECK_CAPABILITIES,
   ],
 };

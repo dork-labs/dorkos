@@ -30,18 +30,10 @@
  * the hand-registered MCP path, where no attribution observer runs, this is the
  * only line there is, which is why it lives here rather than next door.
  *
- * On the OTHER TWO paths into the gate nobody does, and that is a real gap rather
- * than a symmetry. The attribution observer is wired into
- * `composeDorkOsCapabilityRegistry`, so it only fires inside `registry.invoke`:
- *
- * - `authorizeCapability` callers do not either. The legacy marketplace mutation
- *   routes reach the gate and then perform the effect THEMSELVES
- *   (`routes/marketplace/package-actions.ts`), so an approved uninstall through the cockpit route
- *   leaves the same silence. Closing it needs the same observer on that seam.
- *
- * Both matter more now that an Always allow can let a call through: an
- * auto-approved uninstall on either path yields one line saying nobody was asked
- * and nothing saying it ran.
+ * The attribution observer is wired into `composeDorkOsCapabilityRegistry`, so it fires for
+ * every call `registry.invoke` runs. A call decided as an older action it stands for
+ * (`capabilities/caller-split/declaration.ts`) writes this line under the older id and the
+ * attribution line under its own.
  *
  * Because the gate covers those tools, `resourceId` here can be a bare tool name
  * like `tasks_delete` as well as a `domain.verb` capability id. `resourceType`

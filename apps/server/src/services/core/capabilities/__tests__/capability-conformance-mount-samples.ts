@@ -59,6 +59,23 @@ export function conformanceMountMoveSamples(
       leaseId: 'conformance-lease',
       generation: 1,
     },
+    // Installing, updating, linking and removing a package, and applying a Shape: with no pass
+    // from the mount each is an agent's call, decided as the older action it stands for.
+    'marketplace.install_package': { name: 'nonexistent-conformance-pkg', options: {} },
+    'marketplace.apply_updates': {
+      apply: true,
+      targets: [
+        {
+          installPath: '/nonexistent-conformance-folder',
+          latestVersion: '1.0.0',
+          disclosed: null,
+          contentHash: 'sha256:conformance',
+        },
+      ],
+    },
+    'marketplace.create_dev_link': { path: '/nonexistent-conformance-folder', scope: 'global' },
+    'marketplace.uninstall_package': { name: 'nonexistent-conformance-pkg', options: {} },
+    'shapes.apply': { name: 'nonexistent-conformance-shape' },
     // One package's detail, and forking a Shape: neither is here, so each refuses.
     'marketplace.read_package': { name: 'nonexistent-conformance-pkg' },
     'shapes.fork': { name: 'nonexistent-conformance-shape' },

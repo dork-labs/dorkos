@@ -433,7 +433,7 @@ A new route is a capability with an `http` surface, served by the generic mount 
 
 ## Marketplace (`/api/marketplace/*`)
 
-The marketplace routes are mounted at `/api/marketplace` and backed by injected service dependencies (source manager, cache, fetcher, installer, uninstall/update flows). Route file: `apps/server/src/routes/marketplace.ts`, with one module per route group under `apps/server/src/routes/marketplace/`.
+The marketplace routes are mounted at `/api/marketplace` and backed by injected service dependencies (source manager, cache, fetcher, installer, uninstall/update flows). They are capabilities the mount serves (`apps/server/src/services/marketplace/doors/`), except previewing a package, which is by hand in `apps/server/src/routes/marketplace/package-actions.ts`.
 
 | Method   | Path                                            | Description                                                                                         |
 | -------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |

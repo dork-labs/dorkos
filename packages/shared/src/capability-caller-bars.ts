@@ -380,6 +380,7 @@ export const STEP_UP_SUBJECTS = [
   'which code runs here',
   'where packages come from',
   'chatting from the web',
+  'which Shape runs here',
   'connected apps',
   'the keys DorkOS uses to reach apps',
   'the DorkOS account',

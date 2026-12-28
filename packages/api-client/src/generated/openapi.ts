@@ -1523,114 +1523,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/marketplace/packages/{name}/install": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Install a marketplace package */
-        post: operations["marketplace.installPackages"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/marketplace/packages/{name}/uninstall": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Uninstall a marketplace package */
-        post: operations["marketplace.createPackagesUninstall"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/marketplace/updates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Check installations for updates
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Advisory: one check per installation in view, and nothing installed changes. Without projectPath, every installation in every scope; with it, that project’s merged view. A newer version carries `disclosed`, what it runs on its own, which an apply sends back.
-         */
-        get: operations["marketplace.check_updates"];
-        put?: never;
-        /**
-         * Update exactly the installations a person was shown
-         * @description Reinstalls each target whose check is `update-available`, in the scope it was found in, one at a time. Each target carries the `latestVersion` and `disclosed` its check reported, sent back untouched: the server recomputes both, and if either moved the whole apply is refused (412 `precondition_failed`) with nothing reinstalled; each reinstall is then held to its disclosure. Each reinstall is authorized as `marketplace.install` first. The person applies directly; an agent's apply raises the same approval card `marketplace_update` does (202 `requires_confirmation`) and runs once retried with its `confirmationToken` after a person approves. A failed reinstall is reported on its installation as `applyError` and the rest carry on. The response is the record of what changed.
-         */
-        post: operations["marketplace.createUpdates"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/marketplace/dev-links": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List dev links
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Every package running from a folder on this computer, and whether its link is in force. `registryUnreadable` is set when the record of links can’t be read. A page at a time, in the list’s own order: pass `nextCursor` back as `cursor` for the next page. One added or removed while paging can repeat or be missed.
-         */
-        get: operations["marketplace.list_dev_links"];
-        put?: never;
-        /**
-         * Run a package from a folder
-         * @description Gated by the `marketplace.link` capability (destructive, no permission area): the person runs it, and an agent gets an approval card showing the folder in full (202), retried with the `X-DorkOS-Approval` header. No setting can approve it ahead of time. An installed copy of the same package is set aside only with `replaceInstalled: true`.
-         */
-        post: operations["marketplace.createDevLinks"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/shapes/{name}/applications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Apply an installed Shape
-         * @description **Preview.** This operation may change in any release.
-         *
-         *     Enables the Shape’s extensions, resolves connections, stands up schedules, offers agents (never forces one), and records the active Shape. Only "Shape not installed" is fatal (404); every other missing piece degrades to a `warnings[]` entry. `applied.layout` carries the chrome the client restores without a second fetch (spec §5/§9).
-         */
-        post: operations["shapes.create_application"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/connectors/providers/{provider}/credential": {
         parameters: {
             query?: never;
@@ -2456,6 +2348,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/marketplace/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check installations for updates
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Advisory: one check per installation in view, and nothing installed changes. Without projectPath, every installation in every scope; with it, that project’s merged view. A newer version carries `disclosed`, what it runs on its own, which an apply sends back.
+         */
+        get: operations["marketplace.check_updates"];
+        put?: never;
+        /**
+         * Update exactly the installations a person was shown
+         * @description Reinstalls each target whose check is `update-available`, in the scope it was found in, one at a time. Each target carries what its check reported, sent back untouched: the server recomputes it, and if any moved nothing is reinstalled (412 `precondition_failed`); each reinstall is then held to it. A person confirms it's them first (`428`), unless nothing is out of date. An agent waits for a person to approve the card (`202 requires_confirmation`), then sends the same call with its `confirmationToken`. A failed reinstall is reported on its installation as `applyError` and the rest carry on.
+         */
+        post: operations["marketplace.apply_updates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/marketplace/held-back": {
         parameters: {
             query?: never;
@@ -2472,6 +2390,32 @@ export interface paths {
         get: operations["marketplace.list_held_back"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace/dev-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List dev links
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Every package running from a folder on this computer, and whether its link is in force. `registryUnreadable` is set when the record of links can’t be read. A page at a time, in the list’s own order: pass `nextCursor` back as `cursor` for the next page. One added or removed while paging can repeat or be missed.
+         */
+        get: operations["marketplace.list_dev_links"];
+        put?: never;
+        /**
+         * Run a package from a folder
+         * @description Link a plugin's or skill pack's folder, so edits take effect without reinstalling. A person confirms it's them first (`428`). An agent waits for a person to approve a card showing the folder in full (202), then sends the same call with the `X-DorkOS-Approval` header; no setting can approve it ahead of time. A folder that changed since is refused (412). An installed copy of the same package is set aside only with `replaceInstalled: true`.
+         */
+        post: operations["marketplace.create_dev_link"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2704,6 +2648,46 @@ export interface paths {
         get: operations["marketplace.read_package"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace/packages/{name}/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install a marketplace package
+         * @description Install a package from a configured marketplace, a source or a folder. A person confirms it's them first (`428`). An agent's global install that runs things on its own, or replaces a global package, and any agent package, wait for a person to approve the card (`202 requires_confirmation`): send the same call again with its `confirmationToken`. Both are held to the files the server fetched when it asked (412 `precondition_failed` when they changed). Send the options, even as an empty object: a call with none is refused.
+         */
+        post: operations["marketplace.install_package"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/marketplace/packages/{name}/uninstall": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Uninstall a marketplace package
+         * @description Remove an installed package. Files a person or an agent added or changed stay unless `purge` is set. A person in the app removes it at once; an agent waits for a person to approve the card (202), then sends the same call with the `X-DorkOS-Approval` header. Send the options, even as an empty object: a call with none is refused.
+         */
+        post: operations["marketplace.uninstall_package"];
         delete?: never;
         options?: never;
         head?: never;
@@ -9274,6 +9258,28 @@ export interface paths {
         get: operations["shapes.list"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/shapes/{name}/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Switch to a Shape
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Enables the Shape’s extensions, resolves connections, stands up schedules, offers agents (never forces one), and records the active Shape. Only "Shape not installed" is fatal (404); every other missing piece is a `warnings[]` entry. `applied.layout` carries the chrome the client restores without a second fetch. A person confirms it's them first (`428`); an agent waits for a person to approve the card (202), then sends the same call with the `X-DorkOS-Approval` header.
+         */
+        post: operations["shapes.apply"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18334,39 +18340,6 @@ export interface components {
                 ttl?: number;
                 callBudgetRemaining?: number;
             };
-        };
-        ApplyShapeResult: {
-            ok: boolean;
-            applied: {
-                layout: {
-                    sidebarOpen: boolean;
-                    /** @description Legacy sidebar tab id retained for stored Shape manifests. */
-                    sidebarTab?: string;
-                    openPanels: ("settings" | "tasks" | "relay" | "picker")[];
-                    focusDashboardSections: string[];
-                };
-                activatedExtensions: string[];
-                deactivatedExtensions?: string[];
-                schedulesCreated: string[];
-                schedulesRebound: string[];
-                schedulesRemoved?: string[];
-            };
-            warnings: string[];
-            offeredAgents: {
-                ref: string;
-                /** @enum {string} */
-                affinity: "suggested" | "default";
-                satisfied: boolean;
-                arrival: boolean;
-                autoFollow: boolean;
-                agentId?: string;
-                projectPath?: string;
-                displayName: string;
-                template?: {
-                    [key: string]: unknown;
-                };
-                scheduleSummary?: string;
-            }[];
         };
         /** @enum {string} */
         HeartbeatTemplateId: "lead" | "doer" | "coder";
@@ -31952,1274 +31925,6 @@ export interface operations {
             };
         };
     };
-    "marketplace.installPackages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    marketplace?: string;
-                    source?: string;
-                    force?: boolean;
-                    yes?: boolean;
-                    projectPath?: string;
-                    /** @description Install only: the preview's `disclosed`, sent back untouched. The install refuses a package that now runs anything else (412 `precondition_failed`). */
-                    approvedDisclosure?: {
-                        hooks: {
-                            event: string;
-                            matcher: string | null;
-                            command: string;
-                            source: string | null;
-                        }[];
-                        schedules: {
-                            name: string;
-                            cron: string | null;
-                            permissionMode: string;
-                            startsEnabled: boolean;
-                        }[];
-                        mcpServers: {
-                            name: string;
-                            transport: string;
-                            command: string | null;
-                            args: string[];
-                            url: string | null;
-                        }[];
-                        lspServers: {
-                            name: string;
-                            command: string;
-                            args: string[];
-                            when: string | null;
-                        }[];
-                        monitors: {
-                            name: string;
-                            command: string;
-                            args: string[];
-                            when: string | null;
-                        }[];
-                        executables: string[];
-                        skillTools: {
-                            source: string;
-                            skill: string;
-                            tools: string[];
-                            reason?: string;
-                        }[];
-                        /** @default [] */
-                        skillCommands?: {
-                            source: string;
-                            skill: string;
-                            /** @enum {string} */
-                            form: "inline" | "block";
-                            command: string;
-                            usesArguments: boolean;
-                        }[];
-                    };
-                    /** @description Install only: the preview's `contentHash`. A global package that runs anything loads into sessions only when its installed files hash the same. */
-                    approvedContentHash?: string;
-                    /** @description Install only: the token an agent's earlier 202 carried, once a person approved. */
-                    confirmationToken?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Install result from the type-specific flow */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        ok: boolean;
-                        packageName: string;
-                        version: string;
-                        /** @enum {string} */
-                        type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
-                        installPath: string;
-                        manifest: {
-                            schemaVersion: number;
-                            name: string;
-                            version: string;
-                            /** @enum {string} */
-                            type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
-                            description?: string;
-                        } & {
-                            [key: string]: unknown;
-                        };
-                        warnings: string[];
-                        dependencyWarnings?: string[];
-                    };
-                };
-            };
-            /** @description An agent's global install that runs things on its own, or replaces a global package, waits for a person to approve the card; nothing was installed */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        status: "requires_confirmation";
-                        confirmationToken: string;
-                        /** @description The waiting card, which the agent may withdraw once it no longer needs it. */
-                        approvalId: string;
-                        preview: {
-                            fileChanges: {
-                                path: string;
-                                /** @enum {string} */
-                                action: "create" | "modify" | "delete";
-                            }[];
-                            extensions: {
-                                id: string;
-                                slots: string[];
-                                /** @description Where the extension runs and what it may reach: in-process is inside DorkOS with full access (empty lists); subprocess is limited to the lists. */
-                                isolation?: {
-                                    /** @enum {string} */
-                                    runtime: "in-process" | "subprocess";
-                                    net: string[];
-                                    run: string[];
-                                    agents: boolean;
-                                };
-                            }[];
-                            hooks: {
-                                event: string;
-                                matcher?: string;
-                                command: string;
-                                source?: string;
-                            }[];
-                            unreadableHooks: {
-                                path: string;
-                                event?: string;
-                            }[];
-                            mcpServers: {
-                                name: string;
-                                transport: string;
-                                command?: string;
-                                args?: string[];
-                                url?: string;
-                            }[];
-                            lspServers: {
-                                name: string;
-                                command: string;
-                                args: string[];
-                            }[];
-                            monitors: {
-                                name: string;
-                                command: string;
-                                when?: string;
-                            }[];
-                            executables: string[];
-                            skillTools: {
-                                source: string;
-                                skill: string;
-                                tools: string[];
-                                reason?: string;
-                            }[];
-                            /** @description Shell commands a skill's or command's text runs when it is used: `!`cmd`` and a fenced block whose info string is `!`, verbatim. Claude Code runs them as it loads the skill, before the model sees it. */
-                            skillCommands: {
-                                source: string;
-                                skill: string;
-                                /** @enum {string} */
-                                form: "inline" | "block";
-                                command: string;
-                                /** @description Names $ARGUMENTS, $N or a named $name, which are filled with the text typed after the command before it runs. */
-                                usesArguments: boolean;
-                            }[];
-                            unreadableDeclarations: {
-                                path: string;
-                                /** @enum {string} */
-                                kind: "mcp-server" | "lsp-server" | "monitor";
-                                entry?: string;
-                            }[];
-                            skippedLinks: {
-                                path: string;
-                                message: string;
-                            }[];
-                            schedules: {
-                                name: string;
-                                cron: string | null;
-                                permissionMode: components["schemas"]["PermissionMode"];
-                                startsEnabled: boolean;
-                            }[];
-                            secrets: {
-                                key: string;
-                                required: boolean;
-                                description?: string;
-                            }[];
-                            npmDependencies: {
-                                name: string;
-                                range: string;
-                                optional?: boolean;
-                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
-                                locked?: string | null;
-                            }[];
-                            externalHosts: string[];
-                            requires: {
-                                type: string;
-                                name: string;
-                                version?: string;
-                                satisfied: boolean;
-                            }[];
-                            conflicts: {
-                                /** @enum {string} */
-                                level: "error" | "warning";
-                                /** @enum {string} */
-                                type: "package-name" | "slot" | "skill-name" | "task-name" | "cron-collision" | "adapter-id" | "extension-scope";
-                                description: string;
-                                conflictingPackage?: string;
-                            }[];
-                            appsLeftOut?: {
-                                version: string;
-                                sharedVersion: string | null;
-                                description: string;
-                            };
-                        };
-                        message: string;
-                    };
-                };
-            };
-            /** @description `invalid_request`: validation error or invalid package (`errors` and `codes` say what failed) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: marketplace or package not found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `conflict`: blocked by the packages listed in `conflicts` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        conflicts?: {
-                            /** @enum {string} */
-                            level: "error" | "warning";
-                            /** @enum {string} */
-                            type: "package-name" | "slot" | "skill-name" | "task-name" | "cron-collision" | "adapter-id" | "extension-scope";
-                            description: string;
-                            conflictingPackage?: string;
-                        }[];
-                    };
-                };
-            };
-            /** @description `precondition_failed`: the package now runs something other than `approvedDisclosure` */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "marketplace.createPackagesUninstall": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    purge?: boolean;
-                    projectPath?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Uninstall result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        ok: boolean;
-                        packageName: string;
-                        removedFiles: number;
-                        preservedData: string[];
-                        unproven?: string[];
-                        warnings?: string[];
-                    };
-                };
-            };
-            /** @description `invalid_request`: validation error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: package not installed */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "marketplace.check_updates": {
-        parameters: {
-            query?: {
-                /** @description The project whose merged view to read: global installs plus its own. Send it once; a repeated key is refused. */
-                projectPath?: string | string[];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Check installations for updates result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        checks: {
-                            packageName: string;
-                            installedVersion: string;
-                            latestVersion: string;
-                            hasUpdate: boolean;
-                            marketplace: string;
-                            /** @enum {string} */
-                            status: "current" | "update-available" | "unknown";
-                            /** @enum {string} */
-                            installedVersionSource?: "package" | "index" | "commit";
-                            /** @enum {string} */
-                            latestVersionSource?: "package" | "index" | "commit";
-                            note?: string;
-                            needsDorkosVersion?: string;
-                            securityFixes?: {
-                                version: string;
-                                summary?: string;
-                            }[];
-                            installPath: string;
-                            /** @enum {string} */
-                            type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
-                            /** @enum {string} */
-                            scope: "global" | "agent-local" | "override";
-                            agentPath?: string;
-                            agentId?: string;
-                            agentName?: string;
-                            /**
-                             * @description Present only for an install linked to a developer's working copy: always unknown, never reinstalled.
-                             * @enum {boolean}
-                             */
-                            linked?: true;
-                            applied?: {
-                                ok: boolean;
-                                packageName: string;
-                                version: string;
-                                /** @enum {string} */
-                                type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
-                                installPath: string;
-                                manifest: {
-                                    schemaVersion: number;
-                                    name: string;
-                                    version: string;
-                                    /** @enum {string} */
-                                    type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
-                                    description?: string;
-                                };
-                                warnings: string[];
-                                dependencyWarnings?: string[];
-                            };
-                            applyError?: string;
-                            /** @description On every update-available check: what the new version runs on its own. An apply sends it back untouched. */
-                            disclosed?: {
-                                hooks: {
-                                    event: string;
-                                    matcher: string | null;
-                                    command: string;
-                                    source: string | null;
-                                }[];
-                                schedules: {
-                                    name: string;
-                                    cron: string | null;
-                                    permissionMode: string;
-                                    startsEnabled: boolean;
-                                }[];
-                                mcpServers: {
-                                    name: string;
-                                    transport: string;
-                                    command: string | null;
-                                    args: string[];
-                                    url: string | null;
-                                }[];
-                                lspServers: {
-                                    name: string;
-                                    command: string;
-                                    args: string[];
-                                    when: string | null;
-                                }[];
-                                monitors: {
-                                    name: string;
-                                    command: string;
-                                    args: string[];
-                                    when: string | null;
-                                }[];
-                                executables: string[];
-                                skillTools: {
-                                    source: string;
-                                    skill: string;
-                                    tools: string[];
-                                    reason?: string;
-                                }[];
-                                /** @default [] */
-                                skillCommands: {
-                                    source: string;
-                                    skill: string;
-                                    /** @enum {string} */
-                                    form: "inline" | "block";
-                                    command: string;
-                                    usesArguments: boolean;
-                                }[];
-                            } | null;
-                            /** @description The new version's staged files, hashed. An apply sends it back untouched. */
-                            contentHash?: string;
-                            /** @description What the installed version runs now; null when it could not be read. */
-                            installedDisclosed?: {
-                                hooks: {
-                                    event: string;
-                                    matcher: string | null;
-                                    command: string;
-                                    source: string | null;
-                                }[];
-                                schedules: {
-                                    name: string;
-                                    cron: string | null;
-                                    permissionMode: string;
-                                    startsEnabled: boolean;
-                                }[];
-                                mcpServers: {
-                                    name: string;
-                                    transport: string;
-                                    command: string | null;
-                                    args: string[];
-                                    url: string | null;
-                                }[];
-                                lspServers: {
-                                    name: string;
-                                    command: string;
-                                    args: string[];
-                                    when: string | null;
-                                }[];
-                                monitors: {
-                                    name: string;
-                                    command: string;
-                                    args: string[];
-                                    when: string | null;
-                                }[];
-                                executables: string[];
-                                skillTools: {
-                                    source: string;
-                                    skill: string;
-                                    tools: string[];
-                                    reason?: string;
-                                }[];
-                                /** @default [] */
-                                skillCommands: {
-                                    source: string;
-                                    skill: string;
-                                    /** @enum {string} */
-                                    form: "inline" | "block";
-                                    command: string;
-                                    usesArguments: boolean;
-                                }[];
-                            } | null;
-                            /** @description On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them. */
-                            npmDependencies?: {
-                                name: string;
-                                range: string;
-                                optional?: boolean;
-                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
-                                locked?: string | null;
-                            }[];
-                            /** @description The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new. */
-                            installedNpmDependencies?: {
-                                name: string;
-                                range: string;
-                                optional?: boolean;
-                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
-                                locked?: string | null;
-                            }[];
-                            /** @description On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them. */
-                            npmResolutionChanged?: boolean;
-                        }[];
-                    };
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "marketplace.createUpdates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** @enum {boolean} */
-                    apply: true;
-                    projectPath?: string;
-                    targets: {
-                        installPath: string;
-                        latestVersion: string;
-                        disclosed: {
-                            hooks: {
-                                event: string;
-                                matcher: string | null;
-                                command: string;
-                                source: string | null;
-                            }[];
-                            schedules: {
-                                name: string;
-                                cron: string | null;
-                                permissionMode: string;
-                                startsEnabled: boolean;
-                            }[];
-                            mcpServers: {
-                                name: string;
-                                transport: string;
-                                command: string | null;
-                                args: string[];
-                                url: string | null;
-                            }[];
-                            lspServers: {
-                                name: string;
-                                command: string;
-                                args: string[];
-                                when: string | null;
-                            }[];
-                            monitors: {
-                                name: string;
-                                command: string;
-                                args: string[];
-                                when: string | null;
-                            }[];
-                            executables: string[];
-                            skillTools: {
-                                source: string;
-                                skill: string;
-                                tools: string[];
-                                reason?: string;
-                            }[];
-                            /** @default [] */
-                            skillCommands?: {
-                                source: string;
-                                skill: string;
-                                /** @enum {string} */
-                                form: "inline" | "block";
-                                command: string;
-                                usesArguments: boolean;
-                            }[];
-                        } | null;
-                        contentHash: string;
-                    }[];
-                    confirmationToken?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description One check per installation, with `applied` or `applyError` where one ran */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        checks: {
-                            packageName: string;
-                            installedVersion: string;
-                            latestVersion: string;
-                            hasUpdate: boolean;
-                            marketplace: string;
-                            /** @enum {string} */
-                            status: "current" | "update-available" | "unknown";
-                            /** @enum {string} */
-                            installedVersionSource?: "package" | "index" | "commit";
-                            /** @enum {string} */
-                            latestVersionSource?: "package" | "index" | "commit";
-                            note?: string;
-                            needsDorkosVersion?: string;
-                            securityFixes?: {
-                                version: string;
-                                summary?: string;
-                            }[];
-                            installPath: string;
-                            /** @enum {string} */
-                            type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
-                            /** @enum {string} */
-                            scope: "global" | "agent-local" | "override";
-                            agentPath?: string;
-                            agentId?: string;
-                            agentName?: string;
-                            /**
-                             * @description Present only for an install linked to a developer's working copy: always unknown, never reinstalled.
-                             * @enum {boolean}
-                             */
-                            linked?: true;
-                            applied?: {
-                                ok: boolean;
-                                packageName: string;
-                                version: string;
-                                /** @enum {string} */
-                                type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
-                                installPath: string;
-                                manifest: {
-                                    schemaVersion: number;
-                                    name: string;
-                                    version: string;
-                                    /** @enum {string} */
-                                    type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
-                                    description?: string;
-                                } & {
-                                    [key: string]: unknown;
-                                };
-                                warnings: string[];
-                                dependencyWarnings?: string[];
-                            };
-                            applyError?: string;
-                            /** @description On every update-available check: what the new version runs on its own. An apply sends it back untouched. */
-                            disclosed?: {
-                                hooks: {
-                                    event: string;
-                                    matcher: string | null;
-                                    command: string;
-                                    source: string | null;
-                                }[];
-                                schedules: {
-                                    name: string;
-                                    cron: string | null;
-                                    permissionMode: string;
-                                    startsEnabled: boolean;
-                                }[];
-                                mcpServers: {
-                                    name: string;
-                                    transport: string;
-                                    command: string | null;
-                                    args: string[];
-                                    url: string | null;
-                                }[];
-                                lspServers: {
-                                    name: string;
-                                    command: string;
-                                    args: string[];
-                                    when: string | null;
-                                }[];
-                                monitors: {
-                                    name: string;
-                                    command: string;
-                                    args: string[];
-                                    when: string | null;
-                                }[];
-                                executables: string[];
-                                skillTools: {
-                                    source: string;
-                                    skill: string;
-                                    tools: string[];
-                                    reason?: string;
-                                }[];
-                                /** @default [] */
-                                skillCommands: {
-                                    source: string;
-                                    skill: string;
-                                    /** @enum {string} */
-                                    form: "inline" | "block";
-                                    command: string;
-                                    usesArguments: boolean;
-                                }[];
-                            } | null;
-                            /** @description The new version's staged files, hashed. An apply sends it back untouched. */
-                            contentHash?: string;
-                            /** @description What the installed version runs now; null when it could not be read. */
-                            installedDisclosed?: {
-                                hooks: {
-                                    event: string;
-                                    matcher: string | null;
-                                    command: string;
-                                    source: string | null;
-                                }[];
-                                schedules: {
-                                    name: string;
-                                    cron: string | null;
-                                    permissionMode: string;
-                                    startsEnabled: boolean;
-                                }[];
-                                mcpServers: {
-                                    name: string;
-                                    transport: string;
-                                    command: string | null;
-                                    args: string[];
-                                    url: string | null;
-                                }[];
-                                lspServers: {
-                                    name: string;
-                                    command: string;
-                                    args: string[];
-                                    when: string | null;
-                                }[];
-                                monitors: {
-                                    name: string;
-                                    command: string;
-                                    args: string[];
-                                    when: string | null;
-                                }[];
-                                executables: string[];
-                                skillTools: {
-                                    source: string;
-                                    skill: string;
-                                    tools: string[];
-                                    reason?: string;
-                                }[];
-                                /** @default [] */
-                                skillCommands: {
-                                    source: string;
-                                    skill: string;
-                                    /** @enum {string} */
-                                    form: "inline" | "block";
-                                    command: string;
-                                    usesArguments: boolean;
-                                }[];
-                            } | null;
-                            /** @description On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them. */
-                            npmDependencies?: {
-                                name: string;
-                                range: string;
-                                optional?: boolean;
-                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
-                                locked?: string | null;
-                            }[];
-                            /** @description The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new. */
-                            installedNpmDependencies?: {
-                                name: string;
-                                range: string;
-                                optional?: boolean;
-                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
-                                locked?: string | null;
-                            }[];
-                            /** @description On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them. */
-                            npmResolutionChanged?: boolean;
-                            /** @description Set when the new version leaves its apps out of this project because they are installed for all agents: this project's version, the version installed for all agents (null when none), and one sentence to show. */
-                            appsLeftOut?: {
-                                version: string;
-                                sharedVersion: string | null;
-                                description: string;
-                            };
-                        }[];
-                    };
-                };
-            };
-            /** @description An agent's apply waits for a person to approve the card; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        status: "requires_confirmation";
-                        confirmationToken: string;
-                        /** @description The waiting card, which the agent may withdraw once it no longer needs it. */
-                        approvalId: string;
-                        updates: unknown[];
-                        message: string;
-                    };
-                };
-            };
-            /** @description `invalid_request`: a body that fails its checks */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `needs_approval` (a batch that would need a card per package), `declined` (a person said no), `outside_boundary`, or the permission check’s refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: a target install path is not installed in view */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        packageNames: string[];
-                        installPaths: string[];
-                    };
-                };
-            };
-            /** @description `precondition_failed`: a new version, or what it runs, is not what was shown; nothing ran */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"] & {
-                        changed: unknown[];
-                    };
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-            /** @description `upstream_unavailable`: the package's git remote could not be reached, or its fetch failed */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "marketplace.list_dev_links": {
-        parameters: {
-            query?: {
-                /** @description The `nextCursor` of the page before; leave it out for the first page. */
-                cursor?: string;
-                /** @description How many this page holds, 1 to 200. */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description List dev links result */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        links: {
-                            name: string;
-                            /** @enum {string} */
-                            type: "plugin" | "skill-pack";
-                            /** @enum {string} */
-                            scope: "global" | "project";
-                            projectPath?: string;
-                            /** @description The real path of the folder the package runs from. */
-                            path: string;
-                            /** @enum {string} */
-                            state: "active" | "folder-missing" | "link-missing" | "link-replaced";
-                            /** @description The installed copy set aside for the link, or null. */
-                            parked: {
-                                version?: string;
-                            } | null;
-                            linkedAt: string;
-                            lastReloadAt?: string;
-                        }[];
-                        registryUnreadable?: string;
-                        /** @description Pass as `cursor` for the next page; null on the last one. */
-                        nextCursor: string | null;
-                    };
-                };
-            };
-            /** @description A person must allow the call first; nothing ran */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
-                };
-            };
-            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description The capability refused because of the state it met, such as `conflict` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: something changed since the caller looked */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `internal_error`: something went wrong running it */
-            500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `signin_unreachable`: the remote server did not answer */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "marketplace.createDevLinks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    path: string;
-                    /** @enum {string} */
-                    scope: "global" | "project";
-                    /** @description Required for, and only for, scope project. */
-                    projectPath?: string;
-                    replaceInstalled?: boolean;
-                    /** @enum {string} */
-                    via?: "app" | "terminal";
-                    /** @description The preview's `change` the person said yes to; a mismatch is refused with `dev_link_changed`. Ignored for an agent, whose yes is the approval card. */
-                    expectedChange?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Linked */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        name: string;
-                        /** @enum {string} */
-                        type: "plugin" | "skill-pack";
-                        /** @enum {string} */
-                        scope: "global" | "project";
-                        projectPath?: string;
-                        /** @description The real path of the folder the package runs from. */
-                        path: string;
-                        /** @enum {string} */
-                        state: "active" | "folder-missing" | "link-missing" | "link-replaced";
-                        /** @description The installed copy set aside for the link, or null. */
-                        parked: {
-                            version?: string;
-                        } | null;
-                        linkedAt: string;
-                        lastReloadAt?: string;
-                    };
-                };
-            };
-            /** @description A person has been asked; retry with the approval token */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        status: string;
-                    } & {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description `invalid_request`: not linkable (`detail` says why), or a malformed body */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Refused by the permission check, or `forbidden`/`outside_boundary`: outside the folders DorkOS may use */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `conflict`: the slot or name is taken */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed`: the folder changed after it was approved */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
-    "shapes.create_application": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                name: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Apply result (chrome + activated extensions + created schedules, warnings, offers) */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApplyShapeResult"];
-                };
-            };
-            /** @description `invalid_request`: not a Shape name */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: the Shape is not installed */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
-            428: {
-                headers: {
-                    /** @description Always `no-store`: the held action is for this request only. */
-                    "Cache-Control"?: "no-store";
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["StepUpRequired"];
-                };
-            };
-        };
-    };
     "connectors.updateProvidersCredential": {
         parameters: {
             query?: never;
@@ -42507,6 +41212,857 @@ export interface operations {
             };
         };
     };
+    "marketplace.check_updates": {
+        parameters: {
+            query?: {
+                /** @description The project whose merged view to read: global installs plus its own. Send it once; a repeated key is refused. */
+                projectPath?: string | string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Check installations for updates result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        checks: {
+                            packageName: string;
+                            installedVersion: string;
+                            latestVersion: string;
+                            hasUpdate: boolean;
+                            marketplace: string;
+                            /** @enum {string} */
+                            status: "current" | "update-available" | "unknown";
+                            /** @enum {string} */
+                            installedVersionSource?: "package" | "index" | "commit";
+                            /** @enum {string} */
+                            latestVersionSource?: "package" | "index" | "commit";
+                            note?: string;
+                            needsDorkosVersion?: string;
+                            securityFixes?: {
+                                version: string;
+                                summary?: string;
+                            }[];
+                            installPath: string;
+                            /** @enum {string} */
+                            type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
+                            /** @enum {string} */
+                            scope: "global" | "agent-local" | "override";
+                            agentPath?: string;
+                            agentId?: string;
+                            agentName?: string;
+                            /**
+                             * @description Present only for an install linked to a developer's working copy: always unknown, never reinstalled.
+                             * @enum {boolean}
+                             */
+                            linked?: true;
+                            applied?: {
+                                ok: boolean;
+                                packageName: string;
+                                version: string;
+                                /** @enum {string} */
+                                type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
+                                installPath: string;
+                                manifest: {
+                                    schemaVersion: number;
+                                    name: string;
+                                    version: string;
+                                    /** @enum {string} */
+                                    type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
+                                    description?: string;
+                                };
+                                warnings: string[];
+                                dependencyWarnings?: string[];
+                            };
+                            applyError?: string;
+                            /** @description On every update-available check: what the new version runs on its own. An apply sends it back untouched. */
+                            disclosed?: {
+                                hooks: {
+                                    event: string;
+                                    matcher: string | null;
+                                    command: string;
+                                    source: string | null;
+                                }[];
+                                schedules: {
+                                    name: string;
+                                    cron: string | null;
+                                    permissionMode: string;
+                                    startsEnabled: boolean;
+                                }[];
+                                mcpServers: {
+                                    name: string;
+                                    transport: string;
+                                    command: string | null;
+                                    args: string[];
+                                    url: string | null;
+                                }[];
+                                lspServers: {
+                                    name: string;
+                                    command: string;
+                                    args: string[];
+                                    when: string | null;
+                                }[];
+                                monitors: {
+                                    name: string;
+                                    command: string;
+                                    args: string[];
+                                    when: string | null;
+                                }[];
+                                executables: string[];
+                                skillTools: {
+                                    source: string;
+                                    skill: string;
+                                    tools: string[];
+                                    reason?: string;
+                                }[];
+                                /** @default [] */
+                                skillCommands: {
+                                    source: string;
+                                    skill: string;
+                                    /** @enum {string} */
+                                    form: "inline" | "block";
+                                    command: string;
+                                    usesArguments: boolean;
+                                }[];
+                            } | null;
+                            /** @description The new version's staged files, hashed. An apply sends it back untouched. */
+                            contentHash?: string;
+                            /** @description What the installed version runs now; null when it could not be read. */
+                            installedDisclosed?: {
+                                hooks: {
+                                    event: string;
+                                    matcher: string | null;
+                                    command: string;
+                                    source: string | null;
+                                }[];
+                                schedules: {
+                                    name: string;
+                                    cron: string | null;
+                                    permissionMode: string;
+                                    startsEnabled: boolean;
+                                }[];
+                                mcpServers: {
+                                    name: string;
+                                    transport: string;
+                                    command: string | null;
+                                    args: string[];
+                                    url: string | null;
+                                }[];
+                                lspServers: {
+                                    name: string;
+                                    command: string;
+                                    args: string[];
+                                    when: string | null;
+                                }[];
+                                monitors: {
+                                    name: string;
+                                    command: string;
+                                    args: string[];
+                                    when: string | null;
+                                }[];
+                                executables: string[];
+                                skillTools: {
+                                    source: string;
+                                    skill: string;
+                                    tools: string[];
+                                    reason?: string;
+                                }[];
+                                /** @default [] */
+                                skillCommands: {
+                                    source: string;
+                                    skill: string;
+                                    /** @enum {string} */
+                                    form: "inline" | "block";
+                                    command: string;
+                                    usesArguments: boolean;
+                                }[];
+                            } | null;
+                            /** @description On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them. */
+                            npmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
+                            }[];
+                            /** @description The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new. */
+                            installedNpmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
+                            }[];
+                            /** @description On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them. */
+                            npmResolutionChanged?: boolean;
+                            /** @description Set when the new version leaves its apps out of this project because they are installed for all agents: this project's version, the version installed for all agents (null when none), and one sentence to show. */
+                            appsLeftOut?: {
+                                version: string;
+                                sharedVersion: string | null;
+                                description: string;
+                            };
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.apply_updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {boolean} */
+                    apply: true;
+                    projectPath?: string;
+                    /** @description Each installation exactly as a check reported it, sent back untouched. */
+                    targets: {
+                        installPath: string;
+                        latestVersion: string;
+                        disclosed: {
+                            hooks: {
+                                event: string;
+                                matcher: string | null;
+                                command: string;
+                                source: string | null;
+                            }[];
+                            schedules: {
+                                name: string;
+                                cron: string | null;
+                                permissionMode: string;
+                                startsEnabled: boolean;
+                            }[];
+                            mcpServers: {
+                                name: string;
+                                transport: string;
+                                command: string | null;
+                                args: string[];
+                                url: string | null;
+                            }[];
+                            lspServers: {
+                                name: string;
+                                command: string;
+                                args: string[];
+                                when: string | null;
+                            }[];
+                            monitors: {
+                                name: string;
+                                command: string;
+                                args: string[];
+                                when: string | null;
+                            }[];
+                            executables: string[];
+                            skillTools: {
+                                source: string;
+                                skill: string;
+                                tools: string[];
+                                reason?: string;
+                            }[];
+                            /** @default [] */
+                            skillCommands?: {
+                                source: string;
+                                skill: string;
+                                /** @enum {string} */
+                                form: "inline" | "block";
+                                command: string;
+                                usesArguments: boolean;
+                            }[];
+                        } | null;
+                        contentHash: string;
+                    }[];
+                    /** @description The token an agent's earlier 202 carried, once a person approved. */
+                    confirmationToken?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Update exactly the installations a person was shown result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        checks: {
+                            packageName: string;
+                            installedVersion: string;
+                            latestVersion: string;
+                            hasUpdate: boolean;
+                            marketplace: string;
+                            /** @enum {string} */
+                            status: "current" | "update-available" | "unknown";
+                            /** @enum {string} */
+                            installedVersionSource?: "package" | "index" | "commit";
+                            /** @enum {string} */
+                            latestVersionSource?: "package" | "index" | "commit";
+                            note?: string;
+                            needsDorkosVersion?: string;
+                            securityFixes?: {
+                                version: string;
+                                summary?: string;
+                            }[];
+                            installPath: string;
+                            /** @enum {string} */
+                            type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
+                            /** @enum {string} */
+                            scope: "global" | "agent-local" | "override";
+                            agentPath?: string;
+                            agentId?: string;
+                            agentName?: string;
+                            /**
+                             * @description Present only for an install linked to a developer's working copy: always unknown, never reinstalled.
+                             * @enum {boolean}
+                             */
+                            linked?: true;
+                            applied?: {
+                                ok: boolean;
+                                packageName: string;
+                                version: string;
+                                /** @enum {string} */
+                                type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
+                                installPath: string;
+                                manifest: {
+                                    schemaVersion: number;
+                                    name: string;
+                                    version: string;
+                                    /** @enum {string} */
+                                    type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
+                                    description?: string;
+                                };
+                                warnings: string[];
+                                dependencyWarnings?: string[];
+                            };
+                            applyError?: string;
+                            /** @description On every update-available check: what the new version runs on its own. An apply sends it back untouched. */
+                            disclosed?: {
+                                hooks: {
+                                    event: string;
+                                    matcher: string | null;
+                                    command: string;
+                                    source: string | null;
+                                }[];
+                                schedules: {
+                                    name: string;
+                                    cron: string | null;
+                                    permissionMode: string;
+                                    startsEnabled: boolean;
+                                }[];
+                                mcpServers: {
+                                    name: string;
+                                    transport: string;
+                                    command: string | null;
+                                    args: string[];
+                                    url: string | null;
+                                }[];
+                                lspServers: {
+                                    name: string;
+                                    command: string;
+                                    args: string[];
+                                    when: string | null;
+                                }[];
+                                monitors: {
+                                    name: string;
+                                    command: string;
+                                    args: string[];
+                                    when: string | null;
+                                }[];
+                                executables: string[];
+                                skillTools: {
+                                    source: string;
+                                    skill: string;
+                                    tools: string[];
+                                    reason?: string;
+                                }[];
+                                /** @default [] */
+                                skillCommands: {
+                                    source: string;
+                                    skill: string;
+                                    /** @enum {string} */
+                                    form: "inline" | "block";
+                                    command: string;
+                                    usesArguments: boolean;
+                                }[];
+                            } | null;
+                            /** @description The new version's staged files, hashed. An apply sends it back untouched. */
+                            contentHash?: string;
+                            /** @description What the installed version runs now; null when it could not be read. */
+                            installedDisclosed?: {
+                                hooks: {
+                                    event: string;
+                                    matcher: string | null;
+                                    command: string;
+                                    source: string | null;
+                                }[];
+                                schedules: {
+                                    name: string;
+                                    cron: string | null;
+                                    permissionMode: string;
+                                    startsEnabled: boolean;
+                                }[];
+                                mcpServers: {
+                                    name: string;
+                                    transport: string;
+                                    command: string | null;
+                                    args: string[];
+                                    url: string | null;
+                                }[];
+                                lspServers: {
+                                    name: string;
+                                    command: string;
+                                    args: string[];
+                                    when: string | null;
+                                }[];
+                                monitors: {
+                                    name: string;
+                                    command: string;
+                                    args: string[];
+                                    when: string | null;
+                                }[];
+                                executables: string[];
+                                skillTools: {
+                                    source: string;
+                                    skill: string;
+                                    tools: string[];
+                                    reason?: string;
+                                }[];
+                                /** @default [] */
+                                skillCommands: {
+                                    source: string;
+                                    skill: string;
+                                    /** @enum {string} */
+                                    form: "inline" | "block";
+                                    command: string;
+                                    usesArguments: boolean;
+                                }[];
+                            } | null;
+                            /** @description On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them. */
+                            npmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
+                            }[];
+                            /** @description The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new. */
+                            installedNpmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
+                            }[];
+                            /** @description On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them. */
+                            npmResolutionChanged?: boolean;
+                            /** @description Set when the new version leaves its apps out of this project because they are installed for all agents: this project's version, the version installed for all agents (null when none), and one sentence to show. */
+                            appsLeftOut?: {
+                                version: string;
+                                sharedVersion: string | null;
+                                description: string;
+                            };
+                        }[];
+                    } | {
+                        /** @enum {string} */
+                        status: "requires_confirmation";
+                        /** @description Send it back with the same call once a person approved. */
+                        confirmationToken: string;
+                        /** @description The waiting card, which the agent may withdraw once it no longer needs it. */
+                        approvalId: string;
+                        message: string;
+                        updates: unknown[];
+                    };
+                };
+            };
+            /** @description Update exactly the installations a person was shown result */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        checks: {
+                            packageName: string;
+                            installedVersion: string;
+                            latestVersion: string;
+                            hasUpdate: boolean;
+                            marketplace: string;
+                            /** @enum {string} */
+                            status: "current" | "update-available" | "unknown";
+                            /** @enum {string} */
+                            installedVersionSource?: "package" | "index" | "commit";
+                            /** @enum {string} */
+                            latestVersionSource?: "package" | "index" | "commit";
+                            note?: string;
+                            needsDorkosVersion?: string;
+                            securityFixes?: {
+                                version: string;
+                                summary?: string;
+                            }[];
+                            installPath: string;
+                            /** @enum {string} */
+                            type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
+                            /** @enum {string} */
+                            scope: "global" | "agent-local" | "override";
+                            agentPath?: string;
+                            agentId?: string;
+                            agentName?: string;
+                            /**
+                             * @description Present only for an install linked to a developer's working copy: always unknown, never reinstalled.
+                             * @enum {boolean}
+                             */
+                            linked?: true;
+                            applied?: {
+                                ok: boolean;
+                                packageName: string;
+                                version: string;
+                                /** @enum {string} */
+                                type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
+                                installPath: string;
+                                manifest: {
+                                    schemaVersion: number;
+                                    name: string;
+                                    version: string;
+                                    /** @enum {string} */
+                                    type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
+                                    description?: string;
+                                };
+                                warnings: string[];
+                                dependencyWarnings?: string[];
+                            };
+                            applyError?: string;
+                            /** @description On every update-available check: what the new version runs on its own. An apply sends it back untouched. */
+                            disclosed?: {
+                                hooks: {
+                                    event: string;
+                                    matcher: string | null;
+                                    command: string;
+                                    source: string | null;
+                                }[];
+                                schedules: {
+                                    name: string;
+                                    cron: string | null;
+                                    permissionMode: string;
+                                    startsEnabled: boolean;
+                                }[];
+                                mcpServers: {
+                                    name: string;
+                                    transport: string;
+                                    command: string | null;
+                                    args: string[];
+                                    url: string | null;
+                                }[];
+                                lspServers: {
+                                    name: string;
+                                    command: string;
+                                    args: string[];
+                                    when: string | null;
+                                }[];
+                                monitors: {
+                                    name: string;
+                                    command: string;
+                                    args: string[];
+                                    when: string | null;
+                                }[];
+                                executables: string[];
+                                skillTools: {
+                                    source: string;
+                                    skill: string;
+                                    tools: string[];
+                                    reason?: string;
+                                }[];
+                                /** @default [] */
+                                skillCommands: {
+                                    source: string;
+                                    skill: string;
+                                    /** @enum {string} */
+                                    form: "inline" | "block";
+                                    command: string;
+                                    usesArguments: boolean;
+                                }[];
+                            } | null;
+                            /** @description The new version's staged files, hashed. An apply sends it back untouched. */
+                            contentHash?: string;
+                            /** @description What the installed version runs now; null when it could not be read. */
+                            installedDisclosed?: {
+                                hooks: {
+                                    event: string;
+                                    matcher: string | null;
+                                    command: string;
+                                    source: string | null;
+                                }[];
+                                schedules: {
+                                    name: string;
+                                    cron: string | null;
+                                    permissionMode: string;
+                                    startsEnabled: boolean;
+                                }[];
+                                mcpServers: {
+                                    name: string;
+                                    transport: string;
+                                    command: string | null;
+                                    args: string[];
+                                    url: string | null;
+                                }[];
+                                lspServers: {
+                                    name: string;
+                                    command: string;
+                                    args: string[];
+                                    when: string | null;
+                                }[];
+                                monitors: {
+                                    name: string;
+                                    command: string;
+                                    args: string[];
+                                    when: string | null;
+                                }[];
+                                executables: string[];
+                                skillTools: {
+                                    source: string;
+                                    skill: string;
+                                    tools: string[];
+                                    reason?: string;
+                                }[];
+                                /** @default [] */
+                                skillCommands: {
+                                    source: string;
+                                    skill: string;
+                                    /** @enum {string} */
+                                    form: "inline" | "block";
+                                    command: string;
+                                    usesArguments: boolean;
+                                }[];
+                            } | null;
+                            /** @description On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them. */
+                            npmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
+                            }[];
+                            /** @description The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new. */
+                            installedNpmDependencies?: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
+                            }[];
+                            /** @description On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them. */
+                            npmResolutionChanged?: boolean;
+                            /** @description Set when the new version leaves its apps out of this project because they are installed for all agents: this project's version, the version installed for all agents (null when none), and one sentence to show. */
+                            appsLeftOut?: {
+                                version: string;
+                                sharedVersion: string | null;
+                                description: string;
+                            };
+                        }[];
+                    } | {
+                        /** @enum {string} */
+                        status: "requires_confirmation";
+                        /** @description Send it back with the same call once a person approved. */
+                        confirmationToken: string;
+                        /** @description The waiting card, which the agent may withdraw once it no longer needs it. */
+                        approvalId: string;
+                        message: string;
+                        updates: unknown[];
+                    };
+                };
+            };
+            /** @description `invalid_request`: a body that fails its checks, or more updates than one approval can name. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `declined` (a person said no), `outside_boundary`, or the permission check’s refusal. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: a target is not installed in view (`packageNames`, `installPaths`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: something else is in the way. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: a new version, or what it runs, is not what was shown (`changed`); nothing ran. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: the updates could not be applied. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: a package's repository did not answer. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     "marketplace.list_held_back": {
         parameters: {
             query?: {
@@ -42677,6 +42233,299 @@ export interface operations {
                 };
             };
             /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.list_dev_links": {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the page before; leave it out for the first page. */
+                cursor?: string;
+                /** @description How many this page holds, 1 to 200. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List dev links result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        links: {
+                            name: string;
+                            /** @enum {string} */
+                            type: "plugin" | "skill-pack";
+                            /** @enum {string} */
+                            scope: "global" | "project";
+                            projectPath?: string;
+                            /** @description The real path of the folder the package runs from. */
+                            path: string;
+                            /** @enum {string} */
+                            state: "active" | "folder-missing" | "link-missing" | "link-replaced";
+                            /** @description The installed copy set aside for the link, or null. */
+                            parked: {
+                                version?: string;
+                            } | null;
+                            linkedAt: string;
+                            lastReloadAt?: string;
+                        }[];
+                        registryUnreadable?: string;
+                        /** @description Pass as `cursor` for the next page; null on the last one. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.create_dev_link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    path: string;
+                    /** @enum {string} */
+                    scope: "global" | "project";
+                    /** @description Required for, and only for, scope project. */
+                    projectPath?: string;
+                    replaceInstalled?: boolean;
+                    /**
+                     * @description Where the person is linking from, for the record. Ignored for an agent.
+                     * @enum {string}
+                     */
+                    via?: "app" | "terminal";
+                    /** @description The preview's `change` the person said yes to; a folder that no longer reads the same is refused. Ignored for an agent, whose yes is the approval card. */
+                    expectedChange?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Run a package from a folder result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        type: "plugin" | "skill-pack";
+                        /** @enum {string} */
+                        scope: "global" | "project";
+                        projectPath?: string;
+                        /** @description The real path of the folder the package runs from. */
+                        path: string;
+                        /** @enum {string} */
+                        state: "active" | "folder-missing" | "link-missing" | "link-replaced";
+                        /** @description The installed copy set aside for the link, or null. */
+                        parked: {
+                            version?: string;
+                        } | null;
+                        linkedAt: string;
+                        lastReloadAt?: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: not linkable (`detail` says why), or a malformed body. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused by the permission check, or `forbidden`/`outside_boundary`: outside the folders DorkOS may use. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the slot or name is taken. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the folder changed after it was approved. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: the folder could not be linked. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: dev links are not running here. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -44354,6 +44203,591 @@ export interface operations {
                 };
             };
             /** @description `upstream_unavailable`: the package’s repository couldn’t be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.install_package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    marketplace?: string;
+                    source?: string;
+                    force?: boolean;
+                    yes?: boolean;
+                    projectPath?: string;
+                    /** @description The preview's `disclosed`, sent back untouched. The install refuses a package that now runs anything else (412 `precondition_failed`). */
+                    approvedDisclosure?: {
+                        hooks: {
+                            event: string;
+                            matcher: string | null;
+                            command: string;
+                            source: string | null;
+                        }[];
+                        schedules: {
+                            name: string;
+                            cron: string | null;
+                            permissionMode: string;
+                            startsEnabled: boolean;
+                        }[];
+                        mcpServers: {
+                            name: string;
+                            transport: string;
+                            command: string | null;
+                            args: string[];
+                            url: string | null;
+                        }[];
+                        lspServers: {
+                            name: string;
+                            command: string;
+                            args: string[];
+                            when: string | null;
+                        }[];
+                        monitors: {
+                            name: string;
+                            command: string;
+                            args: string[];
+                            when: string | null;
+                        }[];
+                        executables: string[];
+                        skillTools: {
+                            source: string;
+                            skill: string;
+                            tools: string[];
+                            reason?: string;
+                        }[];
+                        /** @default [] */
+                        skillCommands?: {
+                            source: string;
+                            skill: string;
+                            /** @enum {string} */
+                            form: "inline" | "block";
+                            command: string;
+                            usesArguments: boolean;
+                        }[];
+                    };
+                    /** @description The preview's `contentHash`. A global package that runs anything loads into sessions only when its installed files hash the same. */
+                    approvedContentHash?: string;
+                    /** @description The token an agent's earlier 202 carried, once a person approved. */
+                    confirmationToken?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Install a marketplace package result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        packageName: string;
+                        version: string;
+                        /** @enum {string} */
+                        type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
+                        installPath: string;
+                        manifest: {
+                            schemaVersion: number;
+                            name: string;
+                            version: string;
+                            /** @enum {string} */
+                            type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
+                            description?: string;
+                        };
+                        warnings: string[];
+                        dependencyWarnings?: string[];
+                    } | {
+                        /** @enum {string} */
+                        status: "requires_confirmation";
+                        /** @description Send it back with the same call once a person approved. */
+                        confirmationToken: string;
+                        /** @description The waiting card, which the agent may withdraw once it no longer needs it. */
+                        approvalId: string;
+                        message: string;
+                        preview: {
+                            fileChanges: {
+                                path: string;
+                                /** @enum {string} */
+                                action: "create" | "modify" | "delete";
+                            }[];
+                            extensions: {
+                                id: string;
+                                slots: string[];
+                                /** @description Where the extension runs and what it may reach: in-process is inside DorkOS with full access (empty lists); subprocess is limited to the lists. */
+                                isolation?: {
+                                    /** @enum {string} */
+                                    runtime: "in-process" | "subprocess";
+                                    net: string[];
+                                    run: string[];
+                                    agents: boolean;
+                                };
+                            }[];
+                            hooks: {
+                                event: string;
+                                matcher?: string;
+                                command: string;
+                                source?: string;
+                            }[];
+                            unreadableHooks: {
+                                path: string;
+                                event?: string;
+                            }[];
+                            mcpServers: {
+                                name: string;
+                                transport: string;
+                                command?: string;
+                                args?: string[];
+                                url?: string;
+                            }[];
+                            lspServers: {
+                                name: string;
+                                command: string;
+                                args: string[];
+                            }[];
+                            monitors: {
+                                name: string;
+                                command: string;
+                                when?: string;
+                            }[];
+                            executables: string[];
+                            skillTools: {
+                                source: string;
+                                skill: string;
+                                tools: string[];
+                                reason?: string;
+                            }[];
+                            /** @description Shell commands a skill's or command's text runs when it is used: `!`cmd`` and a fenced block whose info string is `!`, verbatim. Claude Code runs them as it loads the skill, before the model sees it. */
+                            skillCommands: {
+                                source: string;
+                                skill: string;
+                                /** @enum {string} */
+                                form: "inline" | "block";
+                                command: string;
+                                /** @description Names $ARGUMENTS, $N or a named $name, which are filled with the text typed after the command before it runs. */
+                                usesArguments: boolean;
+                            }[];
+                            unreadableDeclarations: {
+                                path: string;
+                                /** @enum {string} */
+                                kind: "mcp-server" | "lsp-server" | "monitor";
+                                entry?: string;
+                            }[];
+                            skippedLinks: {
+                                path: string;
+                                message: string;
+                            }[];
+                            schedules: {
+                                name: string;
+                                cron: string | null;
+                                permissionMode: components["schemas"]["PermissionMode"];
+                                startsEnabled: boolean;
+                            }[];
+                            secrets: {
+                                key: string;
+                                required: boolean;
+                                description?: string;
+                            }[];
+                            npmDependencies: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
+                            }[];
+                            externalHosts: string[];
+                            requires: {
+                                type: string;
+                                name: string;
+                                version?: string;
+                                satisfied: boolean;
+                            }[];
+                            conflicts: {
+                                /** @enum {string} */
+                                level: "error" | "warning";
+                                /** @enum {string} */
+                                type: "package-name" | "slot" | "skill-name" | "task-name" | "cron-collision" | "adapter-id" | "extension-scope";
+                                description: string;
+                                conflictingPackage?: string;
+                            }[];
+                            appsLeftOut?: {
+                                version: string;
+                                sharedVersion: string | null;
+                                description: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Install a marketplace package result */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        packageName: string;
+                        version: string;
+                        /** @enum {string} */
+                        type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
+                        installPath: string;
+                        manifest: {
+                            schemaVersion: number;
+                            name: string;
+                            version: string;
+                            /** @enum {string} */
+                            type: "agent" | "plugin" | "skill-pack" | "adapter" | "shape";
+                            description?: string;
+                        };
+                        warnings: string[];
+                        dependencyWarnings?: string[];
+                    } | {
+                        /** @enum {string} */
+                        status: "requires_confirmation";
+                        /** @description Send it back with the same call once a person approved. */
+                        confirmationToken: string;
+                        /** @description The waiting card, which the agent may withdraw once it no longer needs it. */
+                        approvalId: string;
+                        message: string;
+                        preview: {
+                            fileChanges: {
+                                path: string;
+                                /** @enum {string} */
+                                action: "create" | "modify" | "delete";
+                            }[];
+                            extensions: {
+                                id: string;
+                                slots: string[];
+                                /** @description Where the extension runs and what it may reach: in-process is inside DorkOS with full access (empty lists); subprocess is limited to the lists. */
+                                isolation?: {
+                                    /** @enum {string} */
+                                    runtime: "in-process" | "subprocess";
+                                    net: string[];
+                                    run: string[];
+                                    agents: boolean;
+                                };
+                            }[];
+                            hooks: {
+                                event: string;
+                                matcher?: string;
+                                command: string;
+                                source?: string;
+                            }[];
+                            unreadableHooks: {
+                                path: string;
+                                event?: string;
+                            }[];
+                            mcpServers: {
+                                name: string;
+                                transport: string;
+                                command?: string;
+                                args?: string[];
+                                url?: string;
+                            }[];
+                            lspServers: {
+                                name: string;
+                                command: string;
+                                args: string[];
+                            }[];
+                            monitors: {
+                                name: string;
+                                command: string;
+                                when?: string;
+                            }[];
+                            executables: string[];
+                            skillTools: {
+                                source: string;
+                                skill: string;
+                                tools: string[];
+                                reason?: string;
+                            }[];
+                            /** @description Shell commands a skill's or command's text runs when it is used: `!`cmd`` and a fenced block whose info string is `!`, verbatim. Claude Code runs them as it loads the skill, before the model sees it. */
+                            skillCommands: {
+                                source: string;
+                                skill: string;
+                                /** @enum {string} */
+                                form: "inline" | "block";
+                                command: string;
+                                /** @description Names $ARGUMENTS, $N or a named $name, which are filled with the text typed after the command before it runs. */
+                                usesArguments: boolean;
+                            }[];
+                            unreadableDeclarations: {
+                                path: string;
+                                /** @enum {string} */
+                                kind: "mcp-server" | "lsp-server" | "monitor";
+                                entry?: string;
+                            }[];
+                            skippedLinks: {
+                                path: string;
+                                message: string;
+                            }[];
+                            schedules: {
+                                name: string;
+                                cron: string | null;
+                                permissionMode: components["schemas"]["PermissionMode"];
+                                startsEnabled: boolean;
+                            }[];
+                            secrets: {
+                                key: string;
+                                required: boolean;
+                                description?: string;
+                            }[];
+                            npmDependencies: {
+                                name: string;
+                                range: string;
+                                optional?: boolean;
+                                /** @description The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394). */
+                                locked?: string | null;
+                            }[];
+                            externalHosts: string[];
+                            requires: {
+                                type: string;
+                                name: string;
+                                version?: string;
+                                satisfied: boolean;
+                            }[];
+                            conflicts: {
+                                /** @enum {string} */
+                                level: "error" | "warning";
+                                /** @enum {string} */
+                                type: "package-name" | "slot" | "skill-name" | "task-name" | "cron-collision" | "adapter-id" | "extension-scope";
+                                description: string;
+                                conflictingPackage?: string;
+                            }[];
+                            appsLeftOut?: {
+                                version: string;
+                                sharedVersion: string | null;
+                                description: string;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description `invalid_request`: a body that fails its checks, or an invalid package (`errors` and `codes` say what failed). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `declined` (a person said no), `outside_boundary`, or the permission check’s refusal. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: marketplace or package not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: blocked by the packages listed in `conflicts`. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the package now runs something else, or its files changed. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: the install failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the package's repository did not answer. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "marketplace.uninstall_package": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    purge?: boolean;
+                    projectPath?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Uninstall a marketplace package result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        packageName: string;
+                        removedFiles: number;
+                        preservedData: string[];
+                        unproven?: string[];
+                        warnings?: string[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: a body that fails its checks, or not a package name. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `outside_boundary`, or the permission check’s refusal. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: package not installed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `conflict`: the package runs from a dev link. Unlink it first. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: the package changed since it was shown. */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: the uninstall failed. */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the package's repository did not answer. */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -92278,6 +92712,162 @@ export interface operations {
                 };
             };
             /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "shapes.apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The installed Shape to apply. */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Switch to a Shape result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        applied: {
+                            layout: {
+                                sidebarOpen: boolean;
+                                /** @description Legacy sidebar tab id retained for stored Shape manifests. */
+                                sidebarTab?: string;
+                                openPanels: ("settings" | "tasks" | "relay" | "picker")[];
+                                focusDashboardSections: string[];
+                            };
+                            activatedExtensions: string[];
+                            deactivatedExtensions?: string[];
+                            schedulesCreated: string[];
+                            schedulesRebound: string[];
+                            schedulesRemoved?: string[];
+                        };
+                        warnings: string[];
+                        offeredAgents: {
+                            ref: string;
+                            /** @enum {string} */
+                            affinity: "suggested" | "default";
+                            satisfied: boolean;
+                            arrival: boolean;
+                            autoFollow: boolean;
+                            agentId?: string;
+                            projectPath?: string;
+                            displayName: string;
+                            template?: {
+                                [key: string]: unknown;
+                            };
+                            scheduleSummary?: string;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: not a Shape name. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `not_found`: the Shape is not installed. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
+                };
+            };
+            /** @description `internal_error`: the apply failed. */
             500: {
                 headers: {
                     [name: string]: unknown;

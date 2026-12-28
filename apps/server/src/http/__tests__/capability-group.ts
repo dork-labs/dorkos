@@ -19,22 +19,24 @@ import type { MountedGroup } from './hono-group-listener.js';
 /**
  * The mount for one domain, composed into its own registry.
  *
- * @param domain - The domain whose `http` surfaces to serve.
+ * @param domain - The domain whose `http` surfaces to serve. Given several, the first is served and
+ *   the rest are composed beside it, for the older actions its calls are decided as.
  * @param deps - Extra deps for the registry; the logger is supplied.
  * @param ports - The bars and prechecks the mount runs, as `http/hono-api.ts` hands them over.
  * @returns The group, mounted at the root as the app mounts it.
  */
 export function capabilityGroup(
-  domain: CapabilityDomain,
+  domain: CapabilityDomain | readonly [CapabilityDomain, ...CapabilityDomain[]],
   deps: Partial<CapabilityDeps> = {},
   ports?: CapabilityDoorPorts
 ): MountedGroup {
-  const registry = composeRegistry([domain], { logger: noopLogger, ...deps });
+  const domains = 'capabilities' in domain ? ([domain] as const) : domain;
+  const registry = composeRegistry([...domains], { logger: noopLogger, ...deps });
   return {
     path: '/',
     routes: createCapabilityHttpRoutes({
       registry: () => registry,
-      capabilities: domain.capabilities,
+      capabilities: domains[0].capabilities,
       ...(ports ? { ports } : {}),
     }),
   };

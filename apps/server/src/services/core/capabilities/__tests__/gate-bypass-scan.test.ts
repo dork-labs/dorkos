@@ -157,7 +157,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/core/remote/remote-state.ts':
         'the one writer of `cloud.remote` (DOR-2086), behind `updateRemoteState(`, whose callers are pinned in their own entry below. It spreads the stored `cloud` section and replaces only `remote`, validates the whole record (a raw secret fails the reference pattern; `managed` needs an active enrolment), and never reads or writes `tunnel` (logConfigWrite: the caller-named subsystem)',
       'services/shapes/shape-services.ts':
-        'records which Shape is active, reachable only through applyShape, which is itself on this list and tier-gated at routes/shapes.ts (DOR-625)',
+        'records which Shape is active, reachable only through applyShape, which is itself on this list and gated as `shapes.apply` (DOR-625)',
       'services/heartbeats/triage/triage-mount.ts':
         'records what a PERSON answered to the one-time "Run cheap checks on DorkOS credits?" offer (spec `heartbeats` §6.3): `heartbeats.triageOnCredits` is operator-only and reached only through `heartbeat.choose_triage_credits` (`triage/triage-credits-capability.ts`), a person-only, confirm-first capability behind the account owner bar, so no agent can say yes; every answer leaves a `heartbeat.config_changed` audit row',
       'startup/computer-asks.ts':
@@ -238,7 +238,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/extensions/http-capabilities/extension-switch-capabilities.ts':
         '`extensions.enable_extension` (and `extensions.disable_extension` below), served by the capability mount (DOR-4978) — runs the same person bar as the approval routes beside it (DOR-1507): the trusted-Origin bar, the cookie bar under login, then the agent bar in both postures',
       'services/marketplace/flows/install-plugin.ts':
-        'turns on the extensions a package it just installed brought with it; reaching it at all means already having cleared the install tier gate at routes/marketplace/package-actions.ts',
+        'turns on the extensions a package it just installed brought with it; reaching it at all means already having cleared the install tier gate, on `marketplace.install` or `marketplace.install_package`',
       'services/shapes/apply-shape.ts':
         'applies a Shape that DECLARES which extensions it wants; the ids come from installed content, not from a caller, and applyShape is itself on this list and tier-gated (DOR-625)',
     },
@@ -356,8 +356,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'removes an installed package from disk, which cannot be undone',
     call: 'uninstallFlow.uninstall(',
     allowed: {
-      'routes/marketplace/package-actions.ts':
-        'the cockpit + CLI REST route — runs the tier gate via authorizeCapability first (DOR-467)',
+      'services/marketplace/doors/marketplace-uninstall-capability.ts':
+        '`marketplace.uninstall_package` on `POST /api/marketplace/packages/:name/uninstall` (DOR-4978) — `registry.invoke` decides every call but a person on that path as `marketplace.uninstall` first (`callerSplit`)',
       'services/marketplace-mcp/tool-uninstall.ts':
         'the marketplace.uninstall capability handler — reached only through registry.invoke, which gates',
       'services/marketplace/installer/update.ts':
@@ -429,8 +429,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: "writes a Shape's schedules into the operator's own skills root, rewrites the active-Shape config, turns extensions on and off, and deletes the schedules an earlier version of that Shape left behind. NOT the permission mode: a manifest's bypassPermissions is clamped to acceptEdits (DOR-607) and the row parks at pending_approval on first sighting (DOR-1486)",
     call: 'applyShape(',
     allowed: {
-      'routes/shapes.ts':
-        'the cockpit REST route — runs the tier gate first, and it is the ONLY entry point an agent can reach (DOR-625)',
+      'services/shapes/shape-apply-capability.ts':
+        'the `shapes.apply` handler — reached only through registry.invoke, which holds a person and gates everyone else (`callerSplit`); the ONLY entry point an agent can reach (DOR-625)',
       'startup/marketplace.ts':
         'the marketplace update hook: re-applies the ACTIVE Shape in place after an update replaced it. The name is read from config, never from a caller, and reaching it at all requires already having cleared the install gate',
       'services/shapes/apply-shape.ts': 'the definition itself',
@@ -656,14 +656,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     // what the scan covers.
     call: 'trustedCaller(',
     allowed: {
-      'routes/marketplace/context.ts':
-        'a person clicking Install or Uninstall in their own cockpit: the tier gate and the batch-update check every marketplace route group shares',
-      'routes/marketplace/package-actions.ts':
-        'a person clicking Install in their own cockpit: their approval of what the package runs is recorded with the install',
-      'routes/marketplace/updates.ts':
-        'a person applying the updates they were shown in their own cockpit, which asks no second time',
-      'routes/marketplace/dev-links.ts':
-        'recording that a link the gate let through was made by the person rather than on an agent card',
+      'routes/capability-caller-split.ts':
+        'which side of a capability that answers people and agents differently a request is on (install, update, link, uninstall, apply a Shape; DOR-4978). It does not skip a gate by its marker, which never leaves this file: a person is held for "Confirm it\'s you", or removes a package on its own path, and everyone else meets the gate',
       'routes/agents.ts':
         'a person creating an agent from a template or a marketplace package in their own app (DOR-2325). It does not skip a gate: a person is SHOWN what a template brings (409 `needs_review`) and creates it with the hash they saw, and a package is held to the preview they saw. Everyone else gets an approval card for a template and is refused a package',
       'routes/workspaces.ts':
@@ -671,8 +665,6 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/session-workspace-caller.ts':
         'a turn that names a workspaceKey (DOR-2335): a person is shown a new workspace, never let through unseen (one that needs review is skipped and the turn runs where it would have); everyone else gets a remembered card',
       'routes/config-write-authority.ts': 'a person changing their own settings in Settings',
-      'routes/shapes.ts':
-        'a person clicking a Shape in their own cockpit — applying one writes files, rewrites config and creates and deletes scheduled work, so an agent is asked first (DOR-625)',
       'lib/http/person-bar.ts':
         "the one person bar every WRITE on the extensions router runs, the hand routes and the capability mount (`http.callerBar: 'person'`, DOR-4978) alike — approving an extension to run its code inside DorkOS (DOR-516) and, since DOR-1507, turning one on or off. Gated: both bars from `PATCH /api/config` for an operator-only setting, in the same order — the cookie bar under login, then this one — because every leaf those four routes write (`extensions.approvedToRun`, `extensions.enabled`, `extensions.disabled`) IS operator-only, plus a trusted-`Origin` bar the config route does not need because these routes are reachable by a plain cross-site POST. It is ONE module rather than a copy per route file precisely so a fifth write route cannot arrive with two of the three bars",
       'lib/http/front-door-bar.ts':

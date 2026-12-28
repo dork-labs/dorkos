@@ -429,28 +429,6 @@ describe('useApplyUpdatesWithToast', () => {
     });
   });
 
-  it('explains a batch that needs approval in plain words, with no API route', async () => {
-    // Purpose: the server's message names an API route, which a person cannot
-    // act on; the refusal's code gets a sentence of its own.
-    const refusal = Object.assign(
-      new Error(
-        'Update them one at a time with POST /api/marketplace/packages/:name/update-checks.'
-      ),
-      { code: 'needs_approval', status: 403 }
-    );
-    await runApply([makeCheck(), FLOW], { error: refusal });
-
-    const [headline, options] = toastMock.error.mock.calls[0] as unknown as [
-      string,
-      { description: string },
-    ];
-    expect(headline).toBe('Couldn’t update 2 packages');
-    expect(options.description).toBe(
-      'Each needs your approval. Run `dorkos marketplace update <name> --apply` in a terminal.'
-    );
-    expect(options.description).not.toMatch(/\/api\//);
-  });
-
   it('says a package changed what it runs since it was shown, and that nothing changed', async () => {
     // Purpose: the server refused because a new version now runs something the
     // person did not see (DOR-2306). The toast says so in plain words, and
@@ -467,24 +445,6 @@ describe('useApplyUpdatesWithToast', () => {
     ];
     expect(options.description).toBe(
       'This package changed what it runs since you looked. Review it again.'
-    );
-  });
-
-  it('names the command for the one package it refused', async () => {
-    // Purpose: the refusal carries its next step, and for one package the
-    // command is ready to paste.
-    const refusal = Object.assign(new Error('refused'), {
-      code: 'needs_approval',
-      status: 403,
-    });
-    await runApply([makeCheck()], { error: refusal });
-
-    const [, options] = toastMock.error.mock.calls[0] as unknown as [
-      string,
-      { description: string },
-    ];
-    expect(options.description).toMatch(
-      /^It needs your approval\. Run `dorkos marketplace update @dorkos\/reviewer --apply` in a terminal\.$/
     );
   });
 

@@ -127,7 +127,7 @@ import { createRemoteCommunitiesRoutes } from '../routes/remote-communities.js';
 import { createSearchRoutes, type SearchRouterDeps } from '../routes/search.js';
 import { createSessionLocationsRoutes } from '../routes/session-locations.js';
 import { createSessionRoutes, type SessionRouteDeps } from '../routes/sessions.js';
-import { createShapesRoutes, type ShapesRouterDeps } from '../routes/shapes.js';
+import type { ShapeDoorDeps } from '../services/shapes/shape-list-capability.js';
 import { createTasksRoutes, type TasksRouterDeps } from '../routes/tasks.js';
 import type { TerminalManager } from '../services/terminal/index.js';
 import { gateCommunityConnections, gateRemoteCommunities } from '../middleware/spaces-enabled.js';
@@ -174,7 +174,7 @@ export interface ComposedGroupDeps {
    * Installed Shapes, and applying and forking them (`/api/shapes`). Only
    * handed over when the marketplace started (`startup/marketplace.ts`).
    */
-  shapes?: ShapesRouterDeps;
+  shapes?: ShapeDoorDeps;
   /**
    * Package sources, installs, updates, held-back packages and dev links
    * (`/api/marketplace`). Only handed over when the marketplace started
@@ -454,7 +454,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   if (deps.sessionLocations) {
     app.route('/api/session-locations', createSessionLocationsRoutes(deps.sessionLocations));
   }
-  if (deps.shapes) app.route('/api/shapes', createShapesRoutes(deps.shapes));
   if (deps.marketplace) {
     app.route('/api/marketplace', createMarketplaceRoutes(deps.marketplace));
   }

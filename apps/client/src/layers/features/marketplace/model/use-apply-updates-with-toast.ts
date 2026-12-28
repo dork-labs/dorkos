@@ -123,16 +123,12 @@ function showOutcome(outcome: ApplyOutcomeToast, toastId: string | number): void
   });
 }
 
-/** The server's code for a batch that would need a person to approve each install. */
-const BATCH_NEEDS_APPROVAL = 'needs_approval';
-
 /** The server's code when a new version runs something the person was not shown. */
 const DISCLOSURE_CHANGED = 'precondition_failed';
 
 /**
- * Why a refused or failed apply failed, in a person's words. The one refusal
- * with its own code gets a sentence of its own; the server's message names an
- * API route, which is not something a person can act on.
+ * Why a refused or failed apply failed, in a person's words. A new version that
+ * is not what they were shown gets a sentence of its own.
  */
 function describeFailure(err: unknown, requested: readonly StaleInstallation[]): string {
   const code = (err as { code?: unknown } | null)?.code;
@@ -141,13 +137,6 @@ function describeFailure(err: unknown, requested: readonly StaleInstallation[]):
     // next confirm shows what the package runs now.
     const subject = requested.length === 1 ? 'This package' : 'One of these packages';
     return `${subject} changed what it runs since you looked. Review it again.`;
-  }
-  if (code === BATCH_NEEDS_APPROVAL) {
-    // The next step names the command, with the package's own name when there
-    // is one package (the name the update check and the CLI both use).
-    return requested.length === 1
-      ? `It needs your approval. Run \`dorkos marketplace update ${requested[0]!.check.packageName} --apply\` in a terminal.`
-      : 'Each needs your approval. Run `dorkos marketplace update <name> --apply` in a terminal.';
   }
   return err instanceof Error ? err.message : String(err);
 }

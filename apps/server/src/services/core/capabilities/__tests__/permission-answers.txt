@@ -19,11 +19,22 @@ Inside a block, one letter per preset: careful, balanced, full, trusted, none ch
   team, Full                  aaaaa aaaaa aaaaa aaaaa aaaaa
   outside words, below Full   aaaaa aaaaa aaaaa aaaaa aaaaa
   outside words, Full         aaaaa aaaaa aaaaa aaaaa aaaaa
+  nobody watching, below Full aaaaa aaaaa aaaaa aaaaa aaaaa
+  nobody watching, Full       aaaaa aaaaa aaaaa aaaaa aaaaa
+  no agent named              aaaaa aaaaa aaaaa aaaaa aaaaa
+marketplace: create_dev_link
+
+== Answers
+  team, below Full            aaaaa aaaaa aaaaa aaaaa aaaaa
+  team, Full                  aaaaa aaaaa aaaaa aaaaa aaaaa
+  outside words, below Full   aaaaa aaaaa aaaaa aaaaa aaaaa
+  outside words, Full         aaaaa aaaaa aaaaa aaaaa aaaaa
   nobody watching, below Full xxxxx xxxxx xxxxx xxxxx xxxxx
   nobody watching, Full       xxxxx xxxxx xxxxx xxxxx xxxxx
   no agent named              aaaaa aaaaa aaaaa aaaaa aaaaa
 marketplace: link
 operator: update_agent_execution
+shapes: apply
 work-queue: configure, read_agent
 
 == Answers
@@ -56,6 +67,26 @@ mcp: add, update
   no agent named              aaaaa aaaaa aaaaa rrrrr aaaaa
 operator: update_agent_config
 runtimes: set_max_agent_chats
+
+== Answers
+  team, below Full            aaarr aaarr aaarr aaarr aaarr
+  team, Full                  aaarr aaarr aaarr aaarr aaarr
+  outside words, below Full   aaarr aaarr aaarr aaarr aaarr
+  outside words, Full         aaarr aaarr aaarr aaarr aaarr
+  nobody watching, below Full aaarr aaarr aaarr aaarr aaarr
+  nobody watching, Full       aaarr aaarr aaarr aaarr aaarr
+  no agent named              aaaaa aaaaa aaaaa aaaaa aaaaa
+marketplace: uninstall_package
+
+== Answers
+  team, below Full            aaarr aaarr aaarr aaarr aaarr
+  team, Full                  aaarr aaarr aaarr aaarr aaarr
+  outside words, below Full   aaarr aaarr aaarr aaarr aaarr
+  outside words, Full         aaarr aaarr aaarr aaarr aaarr
+  nobody watching, below Full aaarr aaarr aaarr aaarr aaarr
+  nobody watching, Full       aaarr aaarr aaarr aaarr aaarr
+  no agent named              aaarr aaarr aaarr aaarr aaarr
+marketplace: apply_updates, install_package
 
 == Answers
   team, below Full            aaarr rrrrr rrrrr rrrrr rrrrr

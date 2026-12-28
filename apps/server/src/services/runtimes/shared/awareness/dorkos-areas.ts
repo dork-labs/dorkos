@@ -177,7 +177,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // owner's "Confirm it's you", `mcp.remove_global_server` and the rest,
     // DOR-4978), which refuse agents.
     // `marketplace.` also covers the marketplace's reads on `/api/marketplace/*` (DOR-4978);
-    // the dev links among them are a person's read.
+    // the dev links among them are a person's read. Its installs, updates, links and removals there
+    // ask an agent as the same-named tools do.
     // `extensions.` covers a person's doors for mini apps on `/api/extensions` (restart,
     // remove, forget a yes, "Not now", DOR-4978), behind the person bar, which refuse agents,
     // and the mini app lists beside them, which any caller reads.
@@ -350,7 +351,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // A project's agent-file sharing (`harness.status`, DOR-4978) rides here too; its two
       // writes are a person's only.
       'harness.',
-      // The installed Shapes and forking one (DOR-4978) ride here too, with no words of their own.
+      // The installed Shapes, applying one and forking one (DOR-4978) ride here too, with no words of their own.
       'shapes.',
       // This computer's own reads (diagnostics, runtime needs, memory backend, shell check,
       // keep-awake, a folder's git status) ride here with no words of their own (DOR-4978).

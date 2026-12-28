@@ -106,6 +106,9 @@ const KINDS: readonly Kind[] = [
   },
 ];
 
+/** The input of a capability whose schema throws its own refusal for an empty one. */
+const INPUTS: Record<string, unknown> = { 'marketplace.remove_source': { name: 'made-up' } };
+
 describe("V3 (a): every capability, every caller kind, allowed and handed the ladder's member", () => {
   let db: Db;
   beforeAll(() => {
@@ -136,7 +139,8 @@ describe("V3 (a): every capability, every caller kind, allowed and handed the la
     expect(registry.capabilities.length).toBeGreaterThan(100);
     const wrong: string[] = [];
     for (const capability of registry.capabilities) {
-      const verdict = registry.memberGateFor(capability.id, {}, kind.context);
+      const input = INPUTS[capability.id] ?? {};
+      const verdict = registry.memberGateFor(capability.id, input, kind.context);
       if (!verdict?.allowed || JSON.stringify(verdict.member) !== JSON.stringify(kind.expect)) {
         wrong.push(`${capability.id}: ${JSON.stringify(verdict)}`);
       }

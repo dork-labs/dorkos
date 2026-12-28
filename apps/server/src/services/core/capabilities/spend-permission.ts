@@ -12,6 +12,7 @@
  */
 import type { KeyWrites } from '../../../lib/program-reach/key-writes.js';
 import type { ApprovalSpend } from '@dorkos/shared/approval-schemas';
+import type { CapabilityTier } from '@dorkos/shared/capabilities';
 import type { EscalatedCapabilityCall } from './declarations/escalation.js';
 import { CapabilityToolError } from './mcp-envelope.js';
 import type { CallPermission } from './permission-enforcement.js';
@@ -54,6 +55,29 @@ export function refuseSpend(spend: SpendPreflight | undefined): void {
     spend.record?.();
     throw new CapabilityToolError({ error: spend.message, code: spend.code });
   }
+}
+
+/**
+ * What a paid run's card tells the agent about its cost, or nothing for a run that asks nothing.
+ *
+ * `only` when nothing but the spend limit would raise the card: a read (Ask lets reads through),
+ * or an `act` call its permission does not ask about, and never a turn whose outside words would
+ * ask anyway. Only then can a limit stop the asking.
+ *
+ * @param spend - The preflight's answer, when the paid run must ask.
+ * @param resolved - What the permission gate resolved, or `null` when no area governs it.
+ * @param tier - The capability's own tier.
+ */
+export function spendAskOnCard(
+  spend: { readonly reason: SpendAskReason } | undefined,
+  resolved: CallPermission | null,
+  tier: CapabilityTier
+): { spendAsk?: SpendAsk } {
+  if (!spend) return {};
+  const only =
+    !resolved?.forOutsideWords &&
+    (tier === 'observe' || (tier === 'act' && resolved?.state !== 'ask'));
+  return { spendAsk: { reason: spend.reason, only } };
 }
 
 /**

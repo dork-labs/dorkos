@@ -84,7 +84,6 @@ import {
 } from '../services/marketplace-mcp/confirmation-provider.js';
 import type { MarketplaceMcpDeps } from '../services/marketplace-mcp/marketplace-mcp-tools.js';
 import { ApprovalService } from '../services/core/approvals/index.js';
-import { type CapabilityRegistry } from '../services/core/capabilities/index.js';
 import { eventFanOut } from '../services/core/event-fan-out.js';
 import { operatorAudience } from '../services/notifications/notification-entitlement.js';
 import { serverRolePolicy } from './compose/role-policy.js';
@@ -118,8 +117,6 @@ export interface MarketplaceStartupDeps {
   currentMeshCore: () => MeshCore | undefined;
   /** The projects the install recovery swept, read once it has finished. */
   currentSweptProjects: () => string[];
-  /** The capability registry, composed after this runs and read at each use. */
-  currentCapabilityRegistry: () => CapabilityRegistry | undefined;
   /** The names of the routers mounted so far, for the boot log line. */
   mountedRouters: string[];
   /**
@@ -164,7 +161,6 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
     legacyRecordSweep,
     currentMeshCore,
     currentSweptProjects,
-    currentCapabilityRegistry,
     mountedRouters,
   } = deps;
   let devLinkWatcher: DevLinkWatcher | undefined;
@@ -505,25 +501,11 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
     // The marketplace routes (`/api/marketplace`), served from the Hono `/api`
     // app with what this sets on `honoDeps`; never mounted when the marketplace
     // did not start.
-    deps.honoDeps.marketplace = {
-      // Read lazily: the registry is composed further down this same boot, so
-      // a direct reference here would capture `undefined` forever. Until it
-      // exists, the marketplace mutation routes fail closed.
-      capabilityRegistry: currentCapabilityRegistry,
-      installer: marketplaceInstaller,
-      uninstallFlow: marketplaceUninstallFlow,
-      updateFlow: marketplaceUpdateFlow,
-      dorkHome,
-      listAgentScopes,
-      onPluginsChanged,
-      confirmationProvider,
-      consent: globalConsentRecorder,
-      devLinks: devLinkService,
-    };
+    deps.honoDeps.marketplace = { installer: marketplaceInstaller };
     mountedRouters.push('marketplace');
 
-    // Shape routes (DOR-355), served from the Hono `/api` app with what this
-    // sets on `honoDeps`. Apply/fork ride the marketplace block because apply
+    // What the Shape doors on the capability mount run with (DOR-355),
+    // read off `honoDeps`. Apply/fork ride the marketplace block because apply
     // enables extensions (needs `extensionManager`). Schedules degrade to a
     // no-op when the scheduler is off; extensions, chrome, and agent offers
     // still apply. (`shapeApplyDeps` is constructed above the installer so the

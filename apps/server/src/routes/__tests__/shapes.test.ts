@@ -1,7 +1,7 @@
 /**
- * Tests for the Shapes router (`routes/shapes.ts`, DOR-355 §9).
+ * Tests for the Shape doors on `/api/shapes` (DOR-355 §9), served by the capability mount.
  *
- * Drives the real router with a temp dorkHome (for the disk-backed list + fork)
+ * Drives them with a temp dorkHome (for the disk-backed list + fork)
  * and injected fake apply collaborators. Asserts each endpoint's contract —
  * including the `applied` chrome passthrough and the degradation `warnings[]` —
  * plus the 404 (not installed) and 409 (fork name taken) mappings.
@@ -24,7 +24,6 @@ import {
 } from '../../services/core/capabilities/index.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
-import { APPLY_SHAPE_ACTION, createShapesRoutes } from '../shapes.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { shapeListDepsFrom, shapeListDomain } from '../../services/shapes/shape-list-capability.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
@@ -96,7 +95,7 @@ async function installShapeOnDisk(dorkHome: string, name: string): Promise<void>
   );
 }
 
-describe('shapes router', () => {
+describe('the Shape doors', () => {
   const cleanupDirs: string[] = [];
 
   afterEach(async () => {
@@ -145,12 +144,10 @@ describe('shapes router', () => {
       getEnabledExtensions: () => ['linear-issues'],
     };
 
-    // The list and the fork are on the capability mount (DOR-4978), beside the hand route.
     const app = honoGroupListener([
       capabilityGroup(shapeListDomain, {
         shapeListDeps: shapeListDepsFrom({ dorkHome, applyDeps, forkDeps }),
       }),
-      { path: '/api/shapes', routes: createShapesRoutes({ dorkHome, applyDeps, forkDeps }) },
     ]);
     return { app, dorkHome, setActiveShape, createSchedule };
   }
@@ -450,43 +447,19 @@ describe('shapes router', () => {
       expect(setActiveShape).toHaveBeenCalledWith('linear-ops');
     });
 
-    /**
-     * The id reservation, which is what makes "shapes can migrate to the registry
-     * later" a safe thing to say.
-     *
-     * `APPLY_SHAPE_ACTION` is a `GatedAction`, not a registry capability, so its
-     * id lives in the same space as capability ids without anything allocating it.
-     * An approval binds to `${id}` + a hash of the input. If somebody registers a
-     * `shapes.apply` CAPABILITY tomorrow, two different actions would share one id,
-     * and a token minted for one could be spent on the other.
-     *
-     * `composeCapabilityRegistryForDocs` is the right registry to ask because it
-     * composes EVERY domain unconditionally — a domain gated behind absent deps
-     * would be missing from the boot registry and this check would pass by not
-     * looking.
-     *
-     * Its own limit, stated rather than implied: that composer's domain list is
-     * HARDCODED, so a fourth domain wired into boot but never added there is
-     * invisible here. Partly mitigated by the same composer driving the static
-     * OpenAPI export, which has its own freshness gate in CI — a domain missing
-     * from it tends to surface there first.
-     *
-     * The id comes from {@link APPLY_SHAPE_ACTION} rather than a literal, so
-     * renaming the action moves the reservation with it instead of leaving this
-     * guarding a name nothing uses.
-     */
-    it('reserves the shapes.apply id — no capability may claim it while the route owns it', () => {
-      const ids = composeCapabilityRegistryForDocs().capabilities.map((cap) => cap.id);
-
-      // Not empty, or the filter below proves nothing.
-      expect(ids.length).toBeGreaterThan(10);
-      expect(
-        ids.filter((id) => id === APPLY_SHAPE_ACTION.id),
-        `a capability now claims \`${APPLY_SHAPE_ACTION.id}\`, which the Shapes route already uses as a ` +
-          'GatedAction id. Two actions sharing one id share one approval binding space. ' +
-          'Migrate the route onto the capability (delete APPLY_SHAPE_ACTION and use ' +
-          'authorizeCapability) rather than letting both exist.'
-      ).toEqual([]);
+    // An approval binds to the id and a hash of the input, so the one action that applies a Shape
+    // keeps the id, the tier and the binding its cards always had.
+    it('keeps the shapes.apply id for the one action that applies a Shape', () => {
+      const named = composeCapabilityRegistryForDocs().capabilities.filter(
+        (cap) => cap.id === 'shapes.apply'
+      );
+      expect(named).toHaveLength(1);
+      expect(named[0]).toMatchObject({
+        tier: 'destructive',
+        area: null,
+        approvalDisplayFields: ['name'],
+        callerSplit: { person: 'held' },
+      });
     });
 
     it('refuses rather than applies when the gate was never wired', async () => {

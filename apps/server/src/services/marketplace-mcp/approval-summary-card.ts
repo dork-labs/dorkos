@@ -37,15 +37,11 @@ import { disclosedEffectsOf } from '../marketplace/preview/disclosed-effects.js'
 import type { PermissionPreview, PreviewExtension } from '../marketplace/types.js';
 import type { ApprovableUpdate } from '../marketplace/flows/update-installed.js';
 import { codeRowCount, effectRows, sortRows, whole } from './approval-summary-rows.js';
-import {
-  packageWaitNote,
-  perAppWaitNote,
-  placeOf,
-  whenProgramsStart,
-} from './update-approval-detail.js';
+import { packageWaitNote, perAppWaitNote, whenProgramsStart } from './update-approval-detail.js';
 import {
   extensionDeclarationLines,
   fileCountsLine,
+  placeOf,
   updateAppRows,
 } from '../marketplace/preview/extension-disclosure.js';
 import { libraryRow, unchangedLibrariesLine, updateLibraryRows } from './npm-library-lines.js';

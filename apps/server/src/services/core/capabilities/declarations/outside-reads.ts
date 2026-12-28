@@ -63,6 +63,8 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.read_package': 'outside',
   'marketplace.check_updates': 'outside',
   'marketplace.list_held_back': 'outside',
+  // What applying a Shape did, in its manifest's own names: its agents, schedules and warnings.
+  'shapes.apply': 'outside',
   // The full list behind a waiting package card quotes the package's own text (DOR-4978).
   'approvals.get_full_detail': 'outside',
   // "Check now" answers the source's whole listing, as `marketplace.browse` does (DOR-4978).

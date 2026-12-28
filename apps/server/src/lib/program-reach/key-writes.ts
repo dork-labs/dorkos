@@ -180,9 +180,14 @@ const BY_LEVEL = [
 
 /** The capabilities only a key at Full autonomy runs. An id is here or in {@link BY_LEVEL}, never both. */
 const FULL_ONLY = [
+  'marketplace.apply_updates',
+  'marketplace.create_dev_link',
+  'marketplace.install_package',
+  'marketplace.uninstall_package',
   'relay.claim_chat',
   'sessions.fork',
   'sessions.reload_plugins',
+  'shapes.apply',
   'terminal.create',
 ] as const;
 

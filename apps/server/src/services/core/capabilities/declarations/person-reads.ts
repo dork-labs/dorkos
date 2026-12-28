@@ -32,6 +32,10 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // An agent's send policy: ids and choices its owner made (DOR-5314).
   'agent.get_send_policy': 'local',
   'agent.set_send_policy': 'local',
+  // A person's skip answers with nothing (DOR-3069).
+  'marketplace.skip_security_update': 'local',
+  // A person's undo answers with the version now installed (DOR-4852); no agent reaches it.
+  'marketplace.revert_update': 'local',
   // Moving a chat to another account, waiting for the reset, or cancelling the move: a chat id, or
   // the plan. A refusal names the project by name only.
   'sessions.continue': 'local',

@@ -202,7 +202,9 @@ describe('a key on a capability’s own web path', () => {
 
   it('at Act runs an ordinary change, and waits for a person before a destructive one', async () => {
     const destructive = served.filter((each) => each.tier === 'destructive').map(({ id }) => id);
-    const risky = byLevel.filter((id) => destructive.includes(id));
+    // A split capability asks as the older action it is (`person-or-agent-writes.test.ts`).
+    const split = served.filter((each) => each.callerSplit).map(({ id }) => id);
+    const risky = byLevel.filter((id) => destructive.includes(id) && !split.includes(id));
     expect(risky.sort()).toEqual(Object.keys(RISKY_CALLS));
     // The owner lets agents do these unasked, so only the key's level can hold them.
     const actions = Object.fromEntries(risky.map((id) => [id, 'allowed' as const]));

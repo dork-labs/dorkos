@@ -30,7 +30,8 @@ import type { CapabilityHandlerContext } from '../registry.js';
 /**
  * What a hold may see of the call besides its input (DOR-4978, mount gap `stepup-request`): the
  * request facts the HTTP mount worked out (never the body or a header value), the agent identity
- * the registry verified, and the approval the gate granted just before the hold. On MCP and
+ * the registry verified, the approval the gate granted just before the hold, and, on a capability
+ * that splits people from agents, the call's side. On MCP and
  * in-process calls `request` is absent, so a hold that reads it (`readsRequest`) holds the call
  * without asking `when`. Never read `request.accountOwner` in a hold: reading it marks a refusal
  * for want of the person's session (`routes/capability-dispatch.ts`). The one exception is a hold
@@ -39,7 +40,10 @@ import type { CapabilityHandlerContext } from '../registry.js';
  * for a hold that declares {@link HoldDecision.readsOwner}.
  */
 export type HoldCall = Readonly<
-  Pick<CapabilityHandlerContext, 'request' | 'identity' | 'approval' | 'ownerAuthority'>
+  Pick<
+    CapabilityHandlerContext,
+    'request' | 'identity' | 'approval' | 'callerSplit' | 'ownerAuthority'
+  >
 >;
 
 /**
@@ -56,6 +60,7 @@ export function holdCallOf(
     ...(context.request ? { request: context.request } : {}),
     ...(context.identity ? { identity: context.identity } : {}),
     ...(context.approval ? { approval: context.approval } : {}),
+    ...(context.callerSplit ? { callerSplit: context.callerSplit } : {}),
     ...(hold.readsOwner && context.ownerAuthority
       ? { ownerAuthority: context.ownerAuthority }
       : {}),

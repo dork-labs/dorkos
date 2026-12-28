@@ -1,10 +1,12 @@
 import { noopLogger } from '@dorkos/shared/logger';
 import type { CapabilityDeps } from '../capability-definition.js';
 
-/** What the Shape list and the fork work with here: a data directory with no Shapes installed. */
+/** What the Shape doors work with here: a data directory with no Shapes installed. */
 export const shapeListDeps: NonNullable<CapabilityDeps['shapeListDeps']> = {
   dorkHome: '/nonexistent-conformance-home',
   activeShape: () => null,
+  // Every apply here waits on its card, so nothing is ever looked up.
+  applyDeps: {} as never,
   forkDeps: { dorkHome: '/nonexistent-conformance-home', logger: noopLogger },
 };
 
