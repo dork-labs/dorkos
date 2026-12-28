@@ -162,6 +162,14 @@ cut 514 workflow_dispatch 'github-actions[bot]' '' '' false
 run 1.2.3 "$P" 9876543210
 check "a cut release-wake.yml resumed is a backstop, not a hand cut" "- Dispatcher: none (backstop, cut run [514]($U/514))
 - Inputs: none (backstop)" "$(tail2)"
+for given in "1.2.3||false" "|$P|false" "||true"; do
+  IFS='|' read -r v p c <<<"$given"
+  scenario
+  cut 515 workflow_dispatch 'github-actions[bot]' "$v" "$p" "$c"
+  run 1.2.3 "$P" 9876543210
+  check "a bot cut that carried inputs names the bot and them ($given)" "- Dispatcher: \`github-actions[bot]\` (workflow_dispatch, cut run [515]($U/515))
+- Inputs: version=${v:+\`}${v:-none}${v:+\`}, p=${p:+\`}${p:-none}${p:+\`}, confirm=\`$c\`" "$(tail2)"
+done
 scenario
 cut 505 schedule someone '' '' false
 cut 506 workflow_dispatch carol 1.2.3 '' false
