@@ -157,8 +157,8 @@ export function gateViewOf<C extends CapabilityDefinition>(
  * @param change - The described change, when there is one.
  * @param subject - What the action's own subject is bound by (its id and real
  *   folder, DOR-5626), when it names one; `undefined` leaves every other hash as it was.
- * @param callerKey - Who may spend it, for a capability with `approvalBindsCaller`;
- *   `undefined` for every other one, whose hash stays as it was.
+ * @param callerKey - Who may spend it: a program's key, or any caller of a capability with
+ *   `approvalBindsCaller`; `undefined` for every other call, whose hash covers the call alone.
  */
 export function approvalBindingInput(
   action: { readonly boundCapabilityId?: string },

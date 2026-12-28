@@ -50,13 +50,9 @@ import { useLimitComposer } from '@/layers/features/continue-on-account';
 import { ScanLine } from '@/layers/shared/ui';
 import { useAppStore, useTransport } from '@/layers/shared/model';
 import { useComposerRichText } from '@/layers/entities/config';
-import {
-  composerFileReference,
-  getAgentDisplayName,
-  registerComposerInsert,
-} from '@/layers/shared/lib';
+import { composerFileReference, registerComposerInsert } from '@/layers/shared/lib';
 import { useCurrentAgent, useAgentVisual } from '@/layers/entities/agent';
-import { AGENT_IDENTITY_LIMIT_MS, useWaitedPast } from '@/layers/shared/lib';
+import { AGENT_IDENTITY_LIMIT_MS, getAgentDisplayName, useWaitedPast } from '@/layers/shared/lib';
 import { useLoadingTooLong } from '../model/use-transcript-hold';
 import { getPlaceholder } from '../lib/composer-placeholder';
 import { useStopTask } from '../model/use-stop-task';
@@ -179,6 +175,7 @@ export function SessionComposer({
     active: activeInteraction,
     pendingApprovals,
     focusedOptionIndex,
+    keysReady,
     onToolRef,
     onToolDecided,
   } = interaction;
@@ -633,16 +630,13 @@ export function SessionComposer({
             activeInteraction={activeInteraction}
             pendingApprovals={pendingApprovals}
             focusedOptionIndex={focusedOptionIndex}
+            keysReady={keysReady}
             onToolRef={onToolRef}
             onToolDecided={onToolDecided}
-            // The queue panel is unmounted for the whole time a card is up (the
-            // prompt replaces the entire composer), so the only mark that queued
-            // messages still exist would vanish at exactly the moment it
-            // reassures. The messages survive — say so.
+            // The card replaces the whole composer, so it carries the queue count and a Stop.
             queueDepth={chatQueue.queue.length}
             allowsDenyReason={allowsDenyReason}
             agentName={agentName}
-            // The card replaces the box and its Stop with it, so it carries one.
             {...(runtimeTurn ? {} : { onStop: handleStop })}
             stopPending={stopPending}
           />
@@ -708,7 +702,7 @@ export function SessionComposer({
         <>
           {/* Words a restart handed back sit in the box below; this says so (§7.4). */}
           {pausedComposer.restoredDraft && (
-            <RestoredDraftNotice onDiscard={pausedComposer.restoredDraft.discard} />
+            <RestoredDraftNotice {...pausedComposer.restoredDraft} />
           )}
           {currentAgent && (
             <SessionPausedQueueNotice

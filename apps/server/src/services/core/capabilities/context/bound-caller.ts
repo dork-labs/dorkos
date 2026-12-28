@@ -1,7 +1,10 @@
 /**
- * Who an approval is bound to, for a capability that declares
- * `approvalBindsCaller` (spec `send-to-an-agent` §6.2): the caller key joins the
- * approval's hash, so a yes for one caller never fits another's retry.
+ * Who an approval is bound to: the caller key joins the approval's hash, so a yes
+ * for one caller never fits another's retry (spec `send-to-an-agent` §6.2).
+ *
+ * - A capability that declares `approvalBindsCaller` binds every caller.
+ * - Every other one binds a program's key, by the key's record id, whichever
+ *   door verified it. An agent's or a person's approval binds the call alone.
  *
  * Apart from `declarations/gate-action.ts`, which the computer side loads: only
  * the registry names a call's caller.
@@ -16,9 +19,10 @@ import {
   type CapabilityDeps,
 } from '../capability-definition.js';
 import type { CapabilityInvocationContext } from '../registry.js';
-import { callerContext, callerKeyOf } from './caller.js';
+import type { KeyWrites } from '../../../../lib/program-reach/key-writes.js';
+import { callerContext, callerKeyOf, programCallerKey } from './caller.js';
 
-/** Who an approval is bound to, for a capability with `approvalBindsCaller`. */
+/** Who an approval is bound to, beside the call itself. */
 export interface BoundCaller {
   /** The caller key: a yes for one caller does not fit another's retry. */
   readonly key: string;
@@ -27,11 +31,26 @@ export interface BoundCaller {
 }
 
 /**
- * Who this call's approval is bound to, or `undefined` for a capability that
- * binds none.
+ * The program's key behind a call, as its approval is bound to it, or
+ * `undefined` for any other caller. The card still names no one: the key's name
+ * is the owner's own label.
+ *
+ * @param keyWrites - The rule of the key the door verified, when there is one.
+ */
+export function boundKeyOf(
+  keyWrites: Pick<KeyWrites, 'keyId'> | undefined
+): BoundCaller | undefined {
+  if (keyWrites?.keyId === undefined) return undefined;
+  return { key: programCallerKey(keyWrites.keyId), name: () => undefined };
+}
+
+/**
+ * Who this call's approval is bound to, or `undefined` when it binds the call
+ * alone.
  *
  * @param capability - The capability being called.
- * @param supplied - What the door handed over; only its minted caller is read.
+ * @param supplied - What the door handed over; only its minted caller and the
+ *   verified key's rule are read.
  * @param deps - The capability deps, for the caller's name.
  * @throws {CapabilityToolError} `CALLER_UNIDENTIFIED` when it binds its caller and none is named.
  */
@@ -40,7 +59,7 @@ export function boundCallerOf(
   supplied: CapabilityInvocationContext,
   deps: CapabilityDeps
 ): BoundCaller | undefined {
-  if (!capability.approvalBindsCaller) return undefined;
+  if (!capability.approvalBindsCaller) return boundKeyOf(supplied.keyWrites);
   const { caller } = callerContext(supplied);
   if (caller) {
     return {

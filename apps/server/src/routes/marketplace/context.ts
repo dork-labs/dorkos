@@ -32,6 +32,7 @@ import {
   type AuthorizeDecision,
 } from '../../services/core/capabilities/index.js';
 import { readCallerAuthority } from '../../lib/caller-authority.js';
+import { keyWritesOf } from '../../lib/program-reach/key-writes.js';
 import { problem } from '@dorkos/http-kit';
 import { gateResponse } from '../capability-refusals.js';
 import type { ApiEnv } from '../../http/api-chain.js';
@@ -112,6 +113,8 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
     const header = facts.headers[APPROVAL_TOKEN_HEADER];
     const approvalToken = (Array.isArray(header) ? header[0] : header)?.trim();
     const trusted = trustedCaller(readCallerAuthority(facts));
+    // So a yes to a program's key is for that key alone.
+    const keyWrites = keyWritesOf({ identity, user: facts.user });
     return authorizeCapability(
       registry,
       id,
@@ -120,6 +123,7 @@ export function createRouteContext(deps: MarketplaceRouteDeps) {
         ...(trusted ? { trusted } : {}),
         ...(identity ? { identity } : {}),
         ...(approvalToken ? { approvalToken } : {}),
+        ...(keyWrites ? { keyWrites } : {}),
         retryChannel: 'http-header',
       },
       change !== undefined ? { change } : {}

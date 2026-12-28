@@ -42,7 +42,7 @@ import {
 import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 import { logger } from '../../../lib/logger.js';
 import { env } from '../../../env.js';
-import { mergedSender } from '@dorkos/shared/merged-holds';
+import { WRITTEN_MAX, mergedSender, remember } from '@dorkos/shared/merged-holds';
 
 let db: Db | undefined;
 
@@ -50,7 +50,7 @@ let db: Db | undefined;
 interface TurnHold {
   readonly held: boolean;
   readonly limit: string | null;
-  /** An earlier process left the chat held, and no turn since was free: this one may not know why. */
+  /** Another process left the chat held, and no turn since was free: this one may not know why. */
   readonly earlier: boolean;
 }
 
@@ -68,9 +68,6 @@ const HOLD_RETRY_MS = [250, 1_000, 5_000, 30_000, 120_000];
 
 /** Chats this process recorded as holding a stranger's words; the record never clears. */
 const strangers = new Set<string>();
-
-/** How many chats the write cache remembers; the oldest go first. */
-const WRITTEN_MAX = 10_000;
 
 /**
  * Hand over (or clear) the database the hold is kept in.
@@ -420,11 +417,17 @@ function retryHold(sessionId: string, key: string, hold: TurnHold, tries = 0): v
   timer.unref();
 }
 
-/** Keep one chat's value, the oldest dropped first. */
-function remember<V>(map: Map<string, V>, key: string, value: V): void {
-  map.delete(key);
-  map.set(key, value);
-  if (map.size > WRITTEN_MAX) map.delete(map.keys().next().value as string);
+/**
+ * Read a chat as held, by a turn whose limit is not known here, until a later turn's answer is
+ * saved, and as another process's hold. Only this memory: `raiseChatRow` writes the row.
+ *
+ * @param sessionId - The chat.
+ */
+export function holdWithNoLimit(sessionId: string): void {
+  const key = primaryOf(sessionId);
+  written.delete(key);
+  limits.delete(key);
+  remember(unsaved, key, { held: true, limit: null, earlier: true });
 }
 
 /**

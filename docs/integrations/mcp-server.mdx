@@ -73,7 +73,7 @@ Find your token in **Settings → Advanced → Tools → Connect other apps to D
 
 1. Turn on login in **Settings → Login & security**.
 2. Under **Programs**, make a key for that client.
-3. Set the key's **What it may read** to **All chats**, and give it the level it needs.
+3. Set the key's **What it may read** to **All chats**, and give it the level it needs. **All chats** covers every chat on this computer, and the files DorkOS can open.
 4. Put the key in the client's `Authorization` header, in place of the token. The token and `MCP_API_KEY` stop working for every client once login is on, so give each one its own key.
 
 One honest note on what this protects: it stops tokenless calls, keeps the token out of reach of anything that can't open a local connection, and guards the endpoint anywhere the port is reachable from outside (a tunnel or proxy). While login is off, though, a program running on your computer can still ask DorkOS for the token the same way the app does. If that matters for your machine, [turn on login](/docs/self-hosting/securing-your-instance). That is the boundary that closes it.

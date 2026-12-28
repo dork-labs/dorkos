@@ -116,6 +116,19 @@ describe('the lost-contact pass', () => {
     expect(record.store.get(kept.id)?.status).toBe('running');
   });
 
+  it('keeps a turn the computer opened by itself while that boot names it, and ends it after', () => {
+    const own = remoteRun('running', BOOT, 'runtime');
+    const elsewhere = remoteRun('running', BOOT, 'runtime', OTHER_HOST);
+    for (const run of [own, elsewhere]) leases.lease(run.id);
+    clock = LEASE_MS - 1;
+    apply(status([own.id, elsewhere.id]));
+    clock = LEASE_MS + 1;
+    // Only the computer that owns a run speaks for it.
+    expect(pass()).toEqual([elsewhere.id]);
+    clock = 2 * LEASE_MS;
+    expect(pass()).toEqual([own.id]);
+  });
+
   it('lets go of an ended run’s sent start only once its end has committed (Security, on #6211)', () => {
     released = [];
     const lost = remoteRun('running');

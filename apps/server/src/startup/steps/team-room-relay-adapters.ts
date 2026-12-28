@@ -35,7 +35,9 @@ import { createMomentDetectors } from '../../services/rooms/moments/index.js';
 import { startRelayAdapters } from '../relay-adapters.js';
 import type { NotifyDmDeps } from '../../services/relay/notify-dm.js';
 import { createRunTerminalListener } from '../../services/tasks/run-terminal-broadcaster.js';
-import { turnPort } from '../../services/runs/index.js';
+import { getRunRecord, turnPort } from '../../services/runs/index.js';
+import { failedStreakOf } from '../../services/tasks/history/failed-streak.js';
+import { wireRefusedScheduleTeller } from './capability-wiring/schedules/refused-schedules.js';
 import {
   type StandingCondition,
   getEscalationService,
@@ -285,7 +287,7 @@ export async function wireTeamRoomAndRelayAdapters(
   //   1. Pulse attention broadcast (DOR-403) — the badge ticks the instant a run
   //      fails, on every execution path.
   //   2. The `run.completed` notification (DOR-240, DOR-1383) — the inbox row for
-  //      a finished run, plus the chat ping when an integration can carry it.
+  //      a completed or failed run, plus the chat ping when an integration can carry it.
   //   3. The activity-feed event (DOR-1573) — a completed or failed run now
   //      broadcasts to the feed live on BOTH paths, where before the relay path
   //      reached the feed only on the next poll.
@@ -301,6 +303,8 @@ export async function wireTeamRoomAndRelayAdapters(
       mesh: refs.meshCore,
       operatorAuthorId: resolveOperatorAuthorId,
     });
+    // A refused run is told about by its own rule, saved with its ending (DOR-4545).
+    wireRefusedScheduleTeller(db, refs, getRunRecord()!);
     // The fourth consumer (DOR-2717): a run whose agent finishes the work in a
     // turn it starts after the run's own turn ended has that turn's words added
     // to the run, rather than left only in its session.
@@ -312,7 +316,7 @@ export async function wireTeamRoomAndRelayAdapters(
           turns: turnPort,
         },
         // One notice per failing streak (DOR-3123).
-        (scheduleId) => taskStore.runHistory()(scheduleId).health.streak
+        (scheduleId) => failedStreakOf(taskStore, scheduleId)
       )
     );
   }

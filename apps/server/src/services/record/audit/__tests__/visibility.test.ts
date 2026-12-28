@@ -88,6 +88,7 @@ describe('sessionVisibilityForOrigin', () => {
       room: 'space',
       schedule: 'space',
       heartbeat: 'space',
+      'refused-schedule': 'space',
       'agent-dm': 'space',
       'outside-sender': 'space',
       'connector-event': 'space',

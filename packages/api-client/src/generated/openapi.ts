@@ -15154,6 +15154,13 @@ export interface components {
             restored?: boolean;
             /** @enum {boolean} */
             packageCommandRestored?: true;
+            restoredFrom?: {
+                /** @enum {string} */
+                why: "lost_contact" | "computer_restarted";
+                computerName?: string;
+            };
+            /** @enum {boolean} */
+            answeredLate?: true;
         };
         QueuedWaitingOn: {
             /** @enum {string} */
@@ -17832,6 +17839,9 @@ export interface components {
             waitingOnPerson: boolean;
             ending: components["schemas"]["RunEnding"] | null;
             notice: components["schemas"]["RunNotice"];
+            computerName?: string;
+            /** @enum {boolean} */
+            onAnotherComputer?: true;
             runtimeTurnRef: number | null;
             warnings: components["schemas"]["SessionLaunchWarning"][];
             createdAt: string;
@@ -17839,7 +17849,7 @@ export interface components {
             endedAt: string | null;
         };
         /** @enum {string|null} */
-        RunNotice: "restart_stopped" | "restart_continued" | "restart_waited_on_you" | "restart_chain_cap" | "extension_stop_pending" | null;
+        RunNotice: "restart_stopped" | "restart_continued" | "restart_waited_on_you" | "restart_chain_cap" | "extension_stop_pending" | "lost_contact_unknown" | "computer_restarted" | "waiting_on_computer" | null;
         ChatWakes: {
             watching: {
                 id: string;
@@ -21132,7 +21142,7 @@ export interface components {
             /** @description Notable events, newest first, at most 50. Only for a person caller. */
             events?: {
                 /** @enum {string} */
-                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate" | "home-key-lost" | "home-refused";
+                code: "linked" | "relinked" | "unlinked" | "renamed" | "repaired" | "duplicate" | "home-key-lost" | "home-refused" | "clock-ahead";
                 /** Format: date-time */
                 at: string;
                 count?: number;
@@ -53220,7 +53230,7 @@ export interface operations {
                             /** @description Whether its messages count as the owner’s own. */
                             wordsTrusted: boolean;
                             /**
-                             * @description What it may read: `own` its own conversations, `all` every chat.
+                             * @description What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.
                              * @enum {string}
                              */
                             reach: "own" | "all";
@@ -53415,7 +53425,7 @@ export interface operations {
                         /** @description Whether its messages count as the owner’s own. */
                         wordsTrusted: boolean;
                         /**
-                         * @description What it may read: `own` its own conversations, `all` every chat.
+                         * @description What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.
                          * @enum {string}
                          */
                         reach: "own" | "all";
@@ -53693,7 +53703,7 @@ export interface operations {
                     /** @description Whether its messages count as the owner’s own. */
                     wordsTrusted?: boolean;
                     /**
-                     * @description What it may read: `own` its own conversations, `all` every chat.
+                     * @description What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.
                      * @enum {string}
                      */
                     reach?: "own" | "all";
@@ -53737,7 +53747,7 @@ export interface operations {
                         /** @description Whether its messages count as the owner’s own. */
                         wordsTrusted: boolean;
                         /**
-                         * @description What it may read: `own` its own conversations, `all` every chat.
+                         * @description What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.
                          * @enum {string}
                          */
                         reach: "own" | "all";

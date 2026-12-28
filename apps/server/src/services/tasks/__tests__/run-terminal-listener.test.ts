@@ -76,7 +76,7 @@ describe('run-terminal listener → one notice per failing streak (DOR-3123)', (
     const task = store.createTask(taskInput('health'));
     const run = store.createRun(task.id, 'scheduled');
 
-    store.updateRun(run.id, { status: 'needs_attention', refusedTools: ['Bash'] });
+    store.updateRun(run.id, { status: 'failed', error: 'sample error' });
     await flush();
 
     expect(streakOf).toHaveBeenCalledWith(task.id);
@@ -85,5 +85,19 @@ describe('run-terminal listener → one notice per failing streak (DOR-3123)', (
       expect.anything(),
       2
     );
+  });
+
+  it('leaves a refused run to its own rule: no notice and no early beat (DOR-4545)', async () => {
+    const { notifyRunCompleted } = await import('../../notifications/emitters/run-completed.js');
+    vi.mocked(notifyRunCompleted).mockClear();
+    const store = new TaskStore(createTestDb());
+    store.setOnRunTerminal(createRunTerminalListener(null));
+    const task = store.createTask(taskInput('refused'));
+    const run = store.createRun(task.id, 'scheduled');
+
+    store.updateRun(run.id, { status: 'needs_attention', refusedTools: ['Bash'] });
+    await flush();
+
+    expect(notifyRunCompleted).not.toHaveBeenCalled();
   });
 });

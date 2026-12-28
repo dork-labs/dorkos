@@ -152,6 +152,8 @@ const NOT_GATES: Record<string, string> = {
   'services/publishing/page-share-capabilities.ts': 'stamps the mark on the share row',
   'services/publishing/page-view.ts': 'computes whether a page marks its readers',
   'services/tasks/task-scheduler-service.ts': 'carries a run’s marks into its launch',
+  'services/tasks/notices/refused-schedule-turn.ts':
+    'carries the marks into the turn about a refused schedule; nothing is refused',
   'services/tasks/agent-tools/task-tool-mode.ts': 'a marked task never vouches for itself',
   'services/heartbeats/beat-launch.ts': 'carries a beat’s marks into its launch',
   'services/rooms/handoff/handoff-admission.ts': 'writes the mark into the hand-off',
@@ -159,6 +161,15 @@ const NOT_GATES: Record<string, string> = {
   'services/todos/todo-authority.ts': 'whether a to-do carries outside words; callers decide',
   'services/relay/relay-turns/port-runtime.ts': 'carries the marks into the turn',
   'services/runs/turn-levels/run-marks.ts': 'whether a run’s stored marks carry the mark',
+  'services/runs/remote-runs/run-bounds.ts':
+    'stores and merges a remote run’s marks; ones it cannot read count as marked',
+  'services/core/hub-relay/rules-copy/remote-run-rules.ts':
+    'puts a remote run’s marks in its rules copy, only ever adding',
+  'startup/computers/remote-rules-restore.ts':
+    'puts a remote run’s stored marks back in its rules copy after a restart',
+  'startup/computers/remote-turn-end.ts': 'carries a remote run’s marks into its background copy',
+  'startup/computers/remote-clean-turn.ts':
+    'whether a clean start on another computer ends the chat’s read mark',
   'startup/records/task-run-holds.ts':
     'whether a schedule run’s own turns ended marked; reads mark',
   'services/session/message-dispatcher.ts':

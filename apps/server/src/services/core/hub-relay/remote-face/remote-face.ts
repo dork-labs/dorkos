@@ -68,7 +68,7 @@ export interface RemoteFaceDeps {
   /** The computer's latest applied status, or `null` before its first. */
   latest(): ComputerReportRuns | null;
   /** The home's rules copies. */
-  readonly rules: Pick<HomeRules, 'putRules' | 'resendUnacknowledged'> & StopRules;
+  readonly rules: Pick<HomeRules, 'putRules' | 'resendUnacknowledged' | 'dropExpired'> & StopRules;
   /** The computer record's ULID, as its native cards are keyed, or `null` for none (W16). */
   hostId(): string | null;
   /** The home's native cards, or `null` where none are kept (W16). */
@@ -90,9 +90,9 @@ export interface RemoteStart {
   readonly blocks: () => Promise<TurnPromptBlocks>;
   readonly copy: RulesCopyRun;
   /**
-   * Whether a stop was recorded on the run on the home (W16): read once its
-   * copy is acknowledged, right before the start leaves. A stopped run's
-   * start is never sent.
+   * Whether a stop was recorded on the run on the home (W16), or the run went
+   * back in line since this send began (W17): read once its copy is
+   * acknowledged, right before the start leaves. Such a start is never sent.
    */
   readonly stopped?: () => boolean;
 }
@@ -201,8 +201,10 @@ export class RemoteComputerFace {
     const channel = this.deps.channel();
     const latest = this.deps.latest();
     if (channel === null || latest === null) return;
-    await this.stops.back(channel, new Set(latest.held.map((run) => run.runId)));
+    await this.stops.back(channel, latest);
     await this.deps.rules.resendUnacknowledged(channel);
+    // A background copy past its deadline on the home's clock is dropped there (W17, G13).
+    await this.deps.rules.dropExpired(channel);
     await this.answers.statusApplied();
   }
 
@@ -229,12 +231,14 @@ export class RemoteComputerFace {
    * Whether the run is live on the computer, from its latest status.
    *
    * @param runId - The run.
+   * @param ownerBootId - The boot the home's record says owns it: a run of an
+   *   earlier boot is awaiting its computer, even after this home restarted.
    */
-  isLive(runId: string): RemoteLiveness {
+  isLive(runId: string, ownerBootId?: string): RemoteLiveness {
     const latest = this.deps.latest();
     if (this.deps.channel() === null || latest === null) return 'unknown';
     if (latest.held.some((entry) => entry.runId === runId)) return 'live';
-    const boot = this.sent.get(runId);
+    const boot = ownerBootId ?? this.sent.get(runId);
     if (boot !== undefined && boot !== null && boot !== latest.bootId) return 'unknown';
     if (latest.owedMore || latest.owed.includes(runId)) return 'unknown';
     return 'not_live';

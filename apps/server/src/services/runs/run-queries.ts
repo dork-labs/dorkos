@@ -397,6 +397,28 @@ export interface FrozenRunQueries {
    * (`send-to-an-agent` §10.4). On this facet for the same line cap.
    */
   openRunIdsFromSource(kind: string): string[];
+  /**
+   * A run on another computer's own columns (W17): what its start held it to
+   * (`permission_ceiling`), its marks, owner and ending, raw.
+   */
+  remoteOf(runId: string): RemoteRunColumns | undefined;
+  /** Write what a run's start held it to, once; a run that has it keeps the first. */
+  keepBounds(runId: string, bounds: string): void;
+  /** Write a run's marks, which its caller only ever adds to. */
+  setMarks(runId: string, marks: string): void;
+  /** Whether any run is owned by this owner: a boot the home has heard. */
+  ownerSeen(ownerEpoch: string): boolean;
+}
+
+/** A run on another computer's own columns, raw (W17). */
+interface RemoteRunColumns {
+  readonly bounds: string | null;
+  /** The version of its last signed rules copy; 0 when none was signed. */
+  readonly rulesVersion: number;
+  readonly marks: string | null;
+  readonly ownerEpoch: string | null;
+  readonly ending: string | null;
+  readonly endingDetail: string | null;
 }
 
 /**
@@ -445,6 +467,34 @@ export function frozenRunQueries(db: Db): FrozenRunQueries {
         })
         .where(byId(runId))
         .run().changes > 0,
+    remoteOf: (runId) =>
+      db
+        .select({
+          bounds: turnRuns.permissionCeiling,
+          rulesVersion: turnRuns.rulesVersion,
+          marks: turnRuns.marks,
+          ownerEpoch: turnRuns.ownerEpoch,
+          ending: turnRuns.ending,
+          endingDetail: turnRuns.endingDetail,
+        })
+        .from(turnRuns)
+        .where(byId(runId))
+        .get(),
+    keepBounds: (runId, bounds) => {
+      db.update(turnRuns)
+        .set({ permissionCeiling: bounds })
+        .where(and(byId(runId), isNull(turnRuns.permissionCeiling)))
+        .run();
+    },
+    setMarks: (runId, marks) => {
+      db.update(turnRuns).set({ marks }).where(byId(runId)).run();
+    },
+    ownerSeen: (ownerEpoch) =>
+      db
+        .select({ id: turnRuns.id })
+        .from(turnRuns)
+        .where(eq(turnRuns.ownerEpoch, ownerEpoch))
+        .get() !== undefined,
     addOutsiderMark: (runId) =>
       db
         .update(turnRuns)

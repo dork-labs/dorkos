@@ -311,7 +311,7 @@ function CapabilityApprovalCard({
         role="group"
         tabIndex={-1}
         aria-labelledby={headingId}
-        className="focus-ring-inset border-status-warning-border bg-background/60 flex min-w-0 flex-col gap-2 rounded-lg border p-3"
+        className="focus-ring-inset border-status-warning-border bg-background/60 flex min-w-0 scroll-mt-3 flex-col gap-2 rounded-lg border p-3"
       >
         <div
           className={cn(
