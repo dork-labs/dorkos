@@ -48,6 +48,8 @@ export interface LimitMoveBirth {
   kind: 'limit-move-birth';
   sessionId: string;
   source: Pick<SessionLimitRow, 'sessionId' | 'since' | 'accountId' | 'plan' | 'claimedBy'>;
+  /** Whether the new chat starts held, as the chat it continues was. */
+  held: boolean;
   /** Inherit any starter on this same local database connection. */
   reserveStarter(discardPending: () => boolean): undefined;
 }
@@ -56,7 +58,7 @@ function writeSettingsRow(
   tx: DbTransaction,
   sessionId: string,
   patch: ReturnType<typeof pickSettings>,
-  birth: { readonly modelLaunchState?: 'pending-v1' },
+  birth: { readonly modelLaunchState?: 'pending-v1'; readonly lastTurnHeld?: true },
   conflict: 'update' | 'reject' = 'update'
 ) {
   if (reservedChats(tx, [sessionId]).has(sessionId) || readDraftSource(tx, sessionId))
@@ -150,7 +152,8 @@ function writeLimitMoveSettings(
       tx,
       sessionId,
       patch,
-      { modelLaunchState: 'pending-v1' },
+      // With no limit of its own: the new chat reads the old one's words.
+      { modelLaunchState: 'pending-v1', ...(birth.held ? { lastTurnHeld: true } : {}) },
       'reject'
     );
     if (result.changes !== 1) throw new SessionBirthWriteError('write');

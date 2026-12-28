@@ -5,18 +5,27 @@
  * `same-boot.ts`, and this writes what it decided:
  *
  * - **held, owed or unknown:** the run's lease on the home is renewed from
- *   the status's arrival (§6.5): its computer is in contact about it;
+ *   the status's arrival (§6.5): its computer is in contact about it. Not
+ *   once a person's stop of it has a receipt, `unconfirmed` too: its chat is
+ *   free one lease later at most, whatever its computer goes on saying;
+ * - **held, with a stop no door has sent:** the stop goes now, once
+ *   (`late-stops.ts`): its start got no answer, so nothing else sends it;
  * - **resend:** a `starting` run neither held nor owed never reached the
  *   computer, so it goes back in line (transition 8) with no wait, which
  *   reopens its `start_turn`; that sends `rules.put` and `turn.start` again,
  *   and the computer's `already_held` rule makes a repeat safe. It is a new
  *   attempt: its sent start is let go, so the next one renders its prompt
- *   blocks fresh;
+ *   blocks fresh. Its start may still have been on its way, so that boot may
+ *   report it until another goes out (`RemoteLeases.keepHeld`);
  * - **owed, not live, unknown:** nothing is written.
  *
  * **Only runs this home sent** (Security's condition for W15): a run the
  * computer opened, another home's, another computer's or an earlier boot's
- * is untouched by reconciliation.
+ * is untouched by reconciliation. A run this very boot opened by itself gets
+ * two things only (W17). Its lease is renewed while the status names it, as
+ * one the home sent does: otherwise a long one would end as lost contact with
+ * its computer in contact about it. And since that keeps it going, a stop no
+ * door has sent goes while the status holds it, as for a run the home sent.
  *
  * **An earlier boot's runs** are not reconciliation's: {@link decideEarlierBoots},
  * the decide step's caller (§6.5, under the lease sign-off), takes them,
@@ -24,10 +33,17 @@
  *
  * @module services/runs/remote-runs/status-handler
  */
+import type { InterruptReceipt } from '@dorkos/shared/schemas';
 import type { ComputerStatusRuns } from '@dorkos/shared/wire/status';
-import type { RunStore } from '../run-store.js';
-import { decideLeftoverRun, type LeftoverDecision } from '../recovery/decide-leftover.js';
-import { isOwnedBy, isOwnedByHost } from '../wire-receipts/remote-owner.js';
+import { logger } from '../../../lib/logger.js';
+import type { RunStore, TurnRun } from '../run-store.js';
+import {
+  decideLeftoverRun,
+  stopLeftoverRun,
+  type LeftoverDecision,
+} from '../recovery/decide-leftover.js';
+import { isOwnedBy, isOwnedByHost, remoteRunOwner } from '../wire-receipts/remote-owner.js';
+import { sendLateStop } from './late-stops.js';
 import type { RemoteLeases } from './remote-lease.js';
 import { reconcileSameBoot, type SameBootReconciliation } from './same-boot.js';
 
@@ -44,6 +60,14 @@ export interface RemoteStatusDeps {
    * is a new attempt and renders fresh.
    */
   release(runId: string): void;
+  /** Stop a run through its computer's face, for a stop no door has sent. */
+  stop?(runId: string): Promise<InterruptReceipt>;
+  /** The runs written down as awaiting their computer, so each is told once (W17). */
+  readonly awaiting?: Set<string>;
+  /** Told when a run starts awaiting its computer, once per run. */
+  onAwaiting?(runId: string, hostId: string): void;
+  /** Whether a run's chat has ended, by the home's own records (W17). */
+  chatEnded?(run: TurnRun): boolean;
 }
 
 /**
@@ -69,11 +93,38 @@ export function applyRemoteStatus(
       status: run.status,
       ownerEpoch: run.ownerEpoch,
       openedBy: run.openedBy,
+      stopAnswered: (run.endingDetail.stopRequests ?? []).some(
+        (ask) => ask.via === 'stop' && ask.outcome !== undefined
+      ),
     }));
   const result = reconcileSameBoot(hostId, status, rows);
   const inContact = new Set(['held', 'owed', 'unknown']);
   const renewed = result.decisions.filter((d) => inContact.has(d.kind)).map((d) => d.runId);
-  deps.leases.renew(renewed, arrivedAt);
+  // A turn this boot opened by itself: never sent again or rewritten, only kept while it is named, and stopped.
+  const named = new Set([...status.held.map((entry) => entry.runId), ...status.owed]);
+  const opened = rows
+    .filter((run) => run.openedBy === 'runtime')
+    .filter((run) => isOwnedBy(run.ownerEpoch, hostId, status.bootId))
+    .filter((run) => status.owedMore || named.has(run.runId))
+    .map((run) => run.runId);
+  const stopAnswered = new Set(rows.filter((run) => run.stopAnswered).map((run) => run.runId));
+  deps.leases.renew(
+    [...renewed, ...opened].filter((runId) => !stopAnswered.has(runId)),
+    arrivedAt
+  );
+  const heldNow = new Set(status.held.map((entry) => entry.runId));
+  const stoppable = [
+    ...result.decisions.filter((d) => d.kind === 'held').map((d) => d.runId),
+    ...opened.filter((runId) => heldNow.has(runId)),
+  ];
+  for (const runId of deps.stop ? stoppable : []) {
+    void sendLateStop(deps, runId, deps.stop!).catch((error: unknown) => {
+      // No receipt was written, so the next status that holds the run sends it again.
+      logger.warn('[Runs] a stop could not be sent to the computer that holds its run', {
+        error: (error as Error).name,
+      });
+    });
+  }
   for (const decision of result.decisions) {
     if (decision.kind !== 'resend') continue;
     const requeued = deps.runs.transaction(() => {
@@ -88,6 +139,7 @@ export function applyRemoteStatus(
     // Held in memory, so let go only once the requeue has committed.
     if (!requeued) continue;
     deps.leases.drop(decision.runId);
+    deps.leases.keepHeld(decision.runId, remoteRunOwner(hostId, status.bootId));
     deps.release(decision.runId);
   }
   return result;
@@ -98,7 +150,8 @@ export function applyRemoteStatus(
  * status: each run an earlier boot of this computer owned that this home sent
  * is awaiting its computer. While the new boot's status lists it as owed (or
  * cuts the owed list), its lease is renewed and nothing is written; once it is
- * not owed, `decideLeftoverRun` decides it. A run the earlier boot opened by
+ * not owed, `decideLeftoverRun` decides it. A person's stop, or the end of the
+ * run's chat, ends it at once instead (`stopLeftoverRun`). A run the earlier boot opened by
  * itself is never taken here, and ends with its lease.
  *
  * @param deps - The run record, the remote leases and the faces' release.
@@ -118,11 +171,22 @@ export function decideEarlierBoots(
   const owed = new Set(status.owed);
   for (const run of hosted) {
     if (run.openedBy === 'runtime' || isOwnedBy(run.ownerEpoch, hostId, status.bootId)) continue;
-    if (status.owedMore || owed.has(run.id)) {
+    // A person's stop and the chat's end are final: neither waits for what the earlier boot owes (W17).
+    const over = run.endingDetail.stopRequests?.length
+      ? 'stopped'
+      : deps.chatEnded?.(run)
+        ? 'chat_ended'
+        : null;
+    const stopped = over ? stopLeftoverRun(deps.runs, run.id, run.ownerEpoch!, over) : 'none';
+    if (stopped === 'none' && (status.owedMore || owed.has(run.id))) {
+      if (!deps.awaiting?.has(run.id)) deps.onAwaiting?.(run.id, hostId);
+      deps.awaiting?.add(run.id);
       deps.leases.renew([run.id], arrivedAt);
       continue;
     }
-    const decision = decideLeftoverRun(deps.runs, run.id, run.ownerEpoch!);
+    const decision =
+      stopped !== 'none' ? stopped : decideLeftoverRun(deps.runs, run.id, run.ownerEpoch!);
+    deps.awaiting?.delete(run.id);
     if (decision === 'none') continue;
     deps.leases.drop(run.id);
     deps.release(run.id);

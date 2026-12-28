@@ -328,9 +328,9 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
    * already carries one. Only ever called for a run the wire rule bound to this computer's boot,
    * with that run's own agent's folder.
    *
-   * The chat's read mark lasts until that chat's next turn on the home ends it (`endReadMark`),
-   * as a local read's does; a remote chat's next turn starts there from W15 on. Until then it
-   * holds more calls for a card, never fewer.
+   * The chat's read mark lasts until that chat's next clean turn ends it (`endReadMark`), as a
+   * local read's does: here, or on another computer when it says the turn started
+   * (`remote-clean-turn.ts`). Until then it holds more calls for a card, never fewer.
    */
   function keepMarks(runId: string, chatId: string, reported: boolean, agentPath: string): void {
     const store = getRunRecord()?.store;
