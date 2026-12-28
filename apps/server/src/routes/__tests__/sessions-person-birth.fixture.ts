@@ -90,13 +90,13 @@ export const harness = frontDoorStepUpHarness(() => {
     worktrees: () => null,
   });
   return [
-    // Saving a folder is `sessions.save_location` on the capability mount (DOR-4978).
+    // Saving a folder and starting a chat are capabilities on the mount (DOR-4978).
     capabilityGroup(sessionLocationDomain, {
-      sessionLocationDeps: { store: sessionLocationStore(db) },
+      sessionLocationDeps: { store: sessionLocationStore(db), mintChatId },
     }),
     {
       path: '/api/session-locations',
-      routes: createSessionLocationsRoutes(sessionLocationStore(db), { mintChatId }),
+      routes: createSessionLocationsRoutes(sessionLocationStore(db)),
     },
     {
       path: '/api/sessions',

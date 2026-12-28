@@ -79,7 +79,7 @@ const harness = frontDoorStepUpHarness(() => {
   }
   setChatRiseFacts(createChatRiseFacts(db));
   return [
-    // Saving a folder is `sessions.save_location` on the capability mount (DOR-4978).
+    // Saving a folder and starting a chat are capabilities on the mount (DOR-4978).
     capabilityGroup(sessionLocationDomain, {
       sessionLocationDeps: { store: sessionLocationStore(db) },
     }),

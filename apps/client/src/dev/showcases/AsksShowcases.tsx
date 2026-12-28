@@ -69,6 +69,7 @@ function ask(
   return {
     sessionId: 'session-meeting-notes',
     cwd: '/projects/meeting-notes',
+    agentPath: overrides.cwd ?? '/projects/meeting-notes',
     interaction: { ...interaction, id },
     ...overrides,
   };
@@ -232,7 +233,7 @@ function AskBurst() {
         <AskStack
           items={reads}
           headline="Meeting Notes wants to run 5 things"
-          cwd="/projects/meeting-notes"
+          asker={{ cwd: '/projects/meeting-notes', agentPath: '/projects/meeting-notes' }}
           onAllowAll={() => {}}
           onDenyAll={() => {}}
         />

@@ -139,6 +139,7 @@ import {
   getOrCreateProjector,
   type RawSessionEvent,
 } from '../../services/session/index.js';
+import { setSessionListSpaceView } from '../../services/session/catalog/session-list-space-view.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import {
   initSessionVisibility,
@@ -274,6 +275,28 @@ describe('GET /api/sessions/pending-interactions', () => {
     );
     expect(byId[SESSION_ID]).toMatchObject({ roomId: 'room-7', roomAuthorId: 'author-ana' });
     expect(byId[OTHER_SESSION_ID]).not.toHaveProperty('roomId');
+  });
+
+  it('names the agent each chat is recorded for, or nobody', async () => {
+    setSessionListSpaceView({
+      audience: () => () => true,
+      projectOf: () => undefined,
+      agentOf: (sessionId) => (sessionId === SESSION_ID ? '/agents/ana' : null),
+    });
+    park(SESSION_ID, '/work/alpha', 'tc-1');
+    park(OTHER_SESSION_ID, '/work/beta', 'tc-2');
+
+    const res = await request(buildApp()).get('/api/sessions/pending-interactions');
+    setSessionListSpaceView(undefined);
+
+    const named = res.body.interactions.map((row: { sessionId: string; agentPath: unknown }) => [
+      row.sessionId,
+      row.agentPath,
+    ]);
+    expect(Object.fromEntries(named)).toEqual({
+      [SESSION_ID]: '/agents/ana',
+      [OTHER_SESSION_ID]: null,
+    });
   });
 
   it('recomputes the time left at read, rather than repeating what was emitted', async () => {

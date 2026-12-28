@@ -33,7 +33,17 @@ import {
   programReachStoreFor,
 } from '../../../../../lib/program-reach/program-reach.js';
 import { createStepUpRoutes } from '../../../../../routes/step-up.js';
-import { createTerminalRoutes } from '../../../../../routes/terminal.js';
+import { capabilityGroup } from '../../../../../http/__tests__/capability-group.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { createCapabilitiesInvokeRoutes } from '../../../../../routes/capabilities-invoke.js';
+import { ApprovalService } from '../../../approvals/index.js';
+import {
+  composeRegistry,
+  initCapabilityTierGate,
+  resetCapabilityTierGate,
+} from '../../../capabilities/index.js';
+import { terminalDomain } from '../../../runtime-doors/terminal/terminal-capabilities.js';
+import { terminalDoors } from '../../../../../startup/steps/capability-wiring/route-door-deps.js';
 import { upgradeGuards } from '../../../../../startup/upgrade-guards.js';
 import '../../../../../startup/__tests__/wire-person-gate.js';
 import type { TerminalManager } from '../../../../terminal/index.js';
@@ -61,6 +71,7 @@ const terminals = {
 
 let home: string;
 let db: Db;
+let approvals: ApprovalService;
 let ownerId: string;
 let cookie: string;
 
@@ -79,10 +90,14 @@ async function program(
   return { id, auth: { authorization: `Bearer ${key}` } };
 }
 
+/** The two doors that open a terminal: its own path, and its id. */
+const BY_PATH = { url: '/api/terminal', opened: 201 };
+const BY_ID = { url: '/api/capabilities/terminal.create/invoke', opened: 200 };
+
 /** Ask for a terminal, as whoever these headers name. */
-const openTerminal = (headers: Record<string, string>) =>
+const openTerminal = (headers: Record<string, string>, { url } = BY_PATH) =>
   request(target.server)
-    .post('/api/terminal')
+    .post(url)
     .set({ host: LOCAL, ...headers })
     .send({ cwd: home });
 
@@ -149,7 +164,16 @@ beforeAll(async () => {
       return new Promise<void>((resolve) => signal.addEventListener('abort', () => resolve()));
     })
   );
-  app.route('/api/terminal', createTerminalRoutes(terminals));
+  approvals = new ApprovalService(db);
+  initCapabilityTierGate({ approvals });
+  const terminalDeps = { terminalDoorDeps: terminalDoors(terminals) };
+  app.route('/', capabilityGroup(terminalDomain, terminalDeps).routes);
+  app.route(
+    '/api/capabilities',
+    createCapabilitiesInvokeRoutes(
+      composeRegistry([terminalDomain], { logger: noopLogger, ...terminalDeps })
+    )
+  );
   target.mount(frontDoorListener(app));
   attachUpgradeRouter(
     target.server,
@@ -176,34 +200,60 @@ beforeAll(async () => {
 });
 
 afterAll(() => {
+  resetCapabilityTierGate();
   installProgramReach(null);
   fs.rmSync(home, { recursive: true, force: true });
 });
 
-describe('opening a terminal', () => {
+describe.each([
+  ['its path', BY_PATH],
+  ['its id', BY_ID],
+])('opening a terminal by %s', (_door, door) => {
+  const cards = () => approvals.listPending();
+
   it.each([
-    ['Read only', 'all', 403],
-    [null, 'all', 403],
-    ['Ask first', 'all', 403],
-    ['Act', 'all', 403],
-    ['Full autonomy', 'all', 201],
-    ['Full autonomy', 'own', 403],
-  ] as const)('with a key at %s that reaches %s chats answers %i', async (level, reach, want) => {
+    ['Read only', 'all'],
+    ['Ask first', 'all'],
+    ['Act', 'all'],
+    [null, 'all'],
+    ['Full autonomy', 'own'],
+  ] as const)('refuses a key at %s that reaches %s chats, with no card', async (level, reach) => {
     const { auth } = await program(level, reach);
-    const before = made;
-    expect((await openTerminal(auth)).status).toBe(want);
-    expect(made - before).toBe(want === 201 ? 1 : 0);
+    const [shells, asked] = [made, cards().length];
+    expect((await openTerminal(auth, door)).status).toBe(403);
+    expect([made, cards().length]).toEqual([shells, asked]);
   });
 
-  it('works for the signed-in person, and for the saved key at this computer', async () => {
-    expect((await openTerminal({ origin: ORIGIN, cookie })).status).toBe(201);
+  it.each([
+    ['removed', (id: string) => betterAuth('delete', { keyId: id })],
+    [
+      'lowered',
+      (id: string) => {
+        writeProgram(db, id, { level: PROGRAM_LEVELS.Act }, ownerId);
+        settleProgramConnections(db);
+      },
+    ],
+  ])('closes the one it opened, once its key is %s', async (_how, change) => {
+    const { id, auth } = await program();
+    const opened = await openTerminal(auth, door);
+    expect(opened.status).toBe(door.opened);
+    expect(destroyed).not.toContain(opened.body.id);
+    await change(id);
+    expect(destroyed).toContain(opened.body.id);
+  });
+
+  it('asks nobody for Full autonomy, the person or the saved key at this computer', async () => {
+    const asked = cards().length;
+    expect((await openTerminal((await program()).auth, door)).status).toBe(door.opened);
+    expect((await openTerminal({ origin: ORIGIN, cookie }, door)).status).toBe(door.opened);
     const { id, auth } = await program(null);
     installProgramReach(programReachStoreFor(db, () => id));
     try {
-      expect((await openTerminal(auth)).status).toBe(201);
+      expect((await openTerminal(auth, door)).status).toBe(door.opened);
     } finally {
       installProgramReach(programReachStoreFor(db, () => undefined));
     }
+    expect(cards()).toHaveLength(asked);
   });
 });
 

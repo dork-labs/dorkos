@@ -1,11 +1,11 @@
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 /**
- * The six session-canvas routes, driven through the REAL app mount (spec
+ * A chat's canvas doors on the capability mount (DOR-4978), driven through the REAL app mount (spec
  * `canvas-agent-seat` §1.6).
  *
  * What only a route test can reach: the gate as the identity middleware really
  * resolves it, the status each refusal becomes, and the fact that the router is
- * mounted under `/api/sessions/:id` at all — a router nobody registered
+ * served under `/api/sessions/:id` at all — a door nobody registered
  * type-checks perfectly and 404s on every path.
  *
  * The claim worth being exact about is that **a session's canvas is the
@@ -41,7 +41,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
   configManager: { get: vi.fn().mockReturnValue(null), set: vi.fn() },
 }));
 
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
 import { setCanvasService } from '../../services/canvas/index.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
@@ -55,7 +55,7 @@ import {
 } from '../../services/record/audit/session-visibility.js';
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composedListener(admission, withTurnControls()));
 
 /** A real session id — the routes refuse anything that is not a UUID. */
 const SESSION = '0e7270c6-5555-4666-8777-888888888888';
@@ -79,7 +79,7 @@ afterEach(() => {
   resetSessionVisibility();
 });
 
-describe('the session canvas routes', () => {
+describe('a chat’s canvas doors', () => {
   let db: Db;
 
   beforeEach(async () => {
@@ -279,7 +279,7 @@ describe('the session canvas routes', () => {
       const listed = await request(testServer).get(`/api/sessions/${SESSION}/canvas`);
       expect(listed.status).toBe(503);
       expect(listed.body.code).toBe('temporarily_unavailable');
-      // The one-document read is a hand route too, and refuses the same way.
+      // The one-document read refuses the same way.
       const one = await request(testServer).get(`/api/sessions/${SESSION}/canvas/any-document`);
       expect(one.status).toBe(503);
       expect(one.body.code).toBe('temporarily_unavailable');

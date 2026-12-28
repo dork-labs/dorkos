@@ -103,10 +103,31 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['connectors.remove_event_subscription', 'handler-rules'],
   // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
   ['sessions.report_stream_health', 'handler-rules'],
-  // Saving a chat folder: a signed `handler-rules` row whose handler keeps no rule.
+  // A chat's own canvas and cancelling its handoff (DOR-4978): signed rows that keep no rule.
+  ['sessions.open_canvas_document', 'handler-rules'],
+  ['sessions.update_canvas_document', 'handler-rules'],
+  ['sessions.close_canvas_document', 'handler-rules'],
+  ['sessions.set_canvas_editing', 'handler-rules'],
+  ['sessions.cancel_continue', 'handler-rules'],
+  ['sessions.wait_for_reset', 'handler-rules'],
+  // Going on with a chat on another account (DOR-4978): the turn a held caller starts stays bounded.
+  ['sessions.continue', 'handler-rules'],
+  // Saving a chat folder, and starting a chat in one or with an agent: signed `handler-rules` rows
+  // whose handlers keep no rule.
   ['sessions.save_location', 'handler-rules'],
+  ['sessions.create_location_chat', 'handler-rules'],
+  ['sessions.create_agent_chat', 'handler-rules'],
   // Showing a tool server's app inside a chat (DOR-4978): its signed row keeps no rule.
   ['sessions.read_app_resource', 'handler-rules'],
+  // Forking a chat, reloading its plugins, Switch now, and what its preview page reported
+  // (DOR-4978): their signed rows keep no rule, and Switch now keeps its owner bar.
+  ['sessions.fork', 'handler-rules'],
+  ['sessions.reload_plugins', 'handler-rules'],
+  ['sessions.switch_now', 'handler-rules'],
+  ['sessions.hand_in_page_captures', 'handler-rules'],
+  ['sessions.hand_in_browser_result', 'handler-rules'],
+  // An event a canvas document's page sends (DOR-4978): its signed row keeps no rule.
+  ['canvas.send_doc_event', 'handler-rules'],
   // The claim feed's quiet answers (DOR-4978): `handler-rules` rows whose handler keeps no rule.
   ['relay.ignore_unclaimed_chat', 'handler-rules'],
   ['relay.block_unclaimed_chat', 'handler-rules'],

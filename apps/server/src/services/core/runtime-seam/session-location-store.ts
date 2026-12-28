@@ -1,8 +1,9 @@
 /**
- * The saved chat folders and a person's chat allocations, behind the routes that hand them out
- * (`routes/session-locations.ts`) and the routes that check one before a first send or a settings
- * change (`routes/session-person-birth.ts`). The routes never query the database (DOR-4923): every
- * read and write they need is a method here, bound to the installation database once.
+ * The saved chat folders and a person's chat allocations, behind the capabilities and the read that
+ * hand them out (`runtime-doors/session-locations/`, `routes/session-locations.ts`) and the routes
+ * that check one before a first send or a settings change (`routes/session-person-birth.ts`). The
+ * routes never query the database (DOR-4923): every read and write they need is a method here,
+ * bound to the installation database once.
  *
  * @module services/core/runtime-seam/session-location-store
  */

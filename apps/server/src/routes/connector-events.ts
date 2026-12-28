@@ -1,17 +1,13 @@
 /**
- * The owner's choice of an app's updates and the write-only signing setup, by hand. What an app
- * offers, the ones set up, where they come in and removing one are capabilities the mount serves
+ * The write-only signing setup for an app's updates, by hand. What an app offers, the ones set up,
+ * choosing them, where they come in and removing one are capabilities the mount serves
  * (`services/connectors/events/owner-event-capabilities.ts`, DOR-4978).
  */
-import { createHash } from 'node:crypto';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
-import { stableStringify } from '@dorkos/shared/capabilities';
 import {
   ConfigureConnectionEventSourceSchema,
   ConnectionEventSourceStatusSchema,
-  ConnectionEventSubscriptionSchema,
-  CreateConnectionEventSubscriptionSchema,
 } from '@dorkos/shared/connector-event-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
@@ -22,8 +18,6 @@ import {
 } from '../services/connectors/events/subscription-store.js';
 import type { ConnectorSubscriptionService } from '../services/connectors/events/subscription-service.js';
 import {
-  miniAppName,
-  receiverNames,
   receiversOf,
   type ConnectorEventMiniApps,
 } from '../services/connectors/events/event-receivers.js';
@@ -45,6 +39,7 @@ export interface ConnectorEventsRouterDeps extends ConnectorOwnerBoundaryDeps {
   store: ConnectorSubscriptionStore;
   /** Read by the mount's notification doors (`connectionOwnerDeps.events`). */
   subscriptions: Pick<ConnectorSubscriptionService, 'discover' | 'remove'>;
+  /** Read by the mount's door that chooses updates. */
   grants: ConnectorEventGrantPort;
   settings: Pick<ConnectorEventSettingsService, 'describe' | 'configure'>;
   managed: ManagedEventConsentAuthority;
@@ -52,14 +47,8 @@ export interface ConnectorEventsRouterDeps extends ConnectorOwnerBoundaryDeps {
   miniApps?: ConnectorEventMiniApps;
 }
 
-/** A mini app that can't read the connection it would get updates from. */
-const NO_READ_GRANT = 'That mini app can’t read this app yet. Give it access first.';
-
-/** A mini app's updates go to DorkBot, and there is no DorkBot here (spec `send-to-an-agent` §13.1). */
-const MINI_APP_NEEDS_DORKBOT = 'A mini app’s updates need DorkBot, and this server has no DorkBot.';
-
 /**
- * Expose the owner's held notification writes separately from signed machine ingress and agent
+ * Expose the owner's held signing setup separately from signed machine ingress and agent
  * proposals.
  *
  * Every error a route here throws is answered by {@link answerEventsError}:
@@ -73,68 +62,6 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
   const router = new Hono<ApiEnv>();
   router.onError(answerEventsError);
   const prefix = '/connections/:connectionId/events';
-  const named = receiverNames(deps);
-  router.post(`${prefix}/subscriptions`, async (c) => {
-    const owner = resolveConnectorOperator(c, deps);
-    if (owner instanceof Response) return owner;
-    const { requestId, manageExistingTrigger, extensionId, ...asked } =
-      CreateConnectionEventSubscriptionSchema.parse(readJsonBody(c));
-    const connectionId = c.req.param('connectionId');
-    const scope = extensionId ? miniAppScope(deps, owner, connectionId, extensionId, asked) : asked;
-    if (scope === 'no_read_grant')
-      return problem(c, 'destination_unavailable', { detail: NO_READ_GRANT });
-    if (scope === 'needs_dorkbot')
-      return problem(c, 'destination_unavailable', { detail: MINI_APP_NEEDS_DORKBOT });
-    if (scope instanceof Error) return answerEventsError(scope, c);
-    const reviewId = `owner-event:${createHash('sha256').update(stableStringify(owner)).digest('hex')}:${requestId}`;
-    // Sending an app's updates to an agent waits for the owner (DOR-4355). A
-    // held one runs outside this router, so it answers its own errors.
-    return runFrontDoorWrite(c, {
-      kind: 'connection.grant',
-      target: connectionId,
-      input: {
-        op: 'receive-updates',
-        connectionId,
-        reviewId,
-        manageExistingTrigger,
-        scope,
-        ...(extensionId && { extensionId }),
-      },
-      // The input carries `extensionId`, so a held subscribe commits only for
-      // the mini app the card named.
-      reason: extensionId
-        ? `Send updates from this app to the mini app ${miniAppName(deps, extensionId)}.`
-        : 'Send updates from this app to one of your agents.',
-      subject: CONNECTED_APPS,
-      run: async () => {
-        try {
-          const result = await deps.grants.approve(
-            owner,
-            {
-              reviewId,
-              scopes: [{ ...scope, connectionId: connectionId as never }],
-              manageExistingTriggers: manageExistingTrigger,
-              ...(extensionId && { extensionId }),
-            },
-            AbortSignal.timeout(30_000)
-          );
-          if (result.state === 'unavailable' || result.selections.length !== 1)
-            throw new ConnectorSubscriptionError('definition_changed');
-          const subscription = deps.store.get(
-            owner,
-            connectionId,
-            result.selections[0]!.subscriptionId
-          );
-          return c.json(
-            ConnectionEventSubscriptionSchema.parse(named(subscription)),
-            subscription.state === 'active' ? 201 : 202
-          );
-        } catch (error) {
-          return answerEventsError(error as Error, c);
-        }
-      },
-    });
-  });
   router.put(`${prefix}/source`, async (c) => {
     const owner = resolveConnectorOperator(c, deps);
     if (owner instanceof Response) return owner;
@@ -177,49 +104,6 @@ export function createConnectorEventsRoutes(deps: ConnectorEventsRouterDeps): Ho
   router.use(prefix, guardPrefix);
   router.use(`${prefix}/*`, guardPrefix);
   return router;
-}
-
-/**
- * The scope a mini app's subscription is made with: the owner's DorkBot as its
- * agent and destination, since it acts for no agent (§10.3). Refused unless the
- * mini app declares the event type for this connection's service, may hold a
- * grant, and holds a live read grant on this connection (`no_read_grant`), so
- * nothing is made that would end on its first event. With no DorkBot here
- * (it is off on this server, or not made yet) it says so (`needs_dorkbot`).
- */
-function miniAppScope<T extends { definitionId: string; filter: Record<string, unknown> }>(
-  deps: ConnectorEventsRouterDeps,
-  owner: Parameters<ConnectorSubscriptionStore['connection']>[0],
-  connectionId: string,
-  extensionId: string,
-  asked: T
-):
-  | (T & { agentId: string; destination: { kind: 'agent'; id: string } })
-  | 'no_read_grant'
-  | 'needs_dorkbot'
-  | Error {
-  if (!deps.miniApps) return new ConnectorSubscriptionError('destination_unavailable');
-  const dorkBot = deps.miniApps.dorkBotId();
-  if (!dorkBot) return 'needs_dorkbot';
-  const scope = {
-    ...asked,
-    agentId: dorkBot,
-    destination: { kind: 'agent' as const, id: dorkBot },
-  };
-  try {
-    const connection = deps.store.connection(owner, connectionId);
-    const [described] = deps.grants.describe(owner, [
-      { ...scope, connectionId: connectionId as never },
-    ]);
-    if (
-      !described ||
-      !deps.miniApps.mayReceive(extensionId, connection.toolkit, described.eventType)
-    )
-      return new ConnectorSubscriptionError('destination_unavailable');
-  } catch (error) {
-    return error as Error;
-  }
-  return deps.miniApps.holdsReadGrant(extensionId, connectionId) ? scope : 'no_read_grant';
 }
 
 /** The one answer for every error a notification route throws. */

@@ -4,7 +4,8 @@
  * the capability mount (DOR-4978), before any handler runs. On purpose: a
  * revoked token reaches nothing above reading. The hand routes answered it
  * `operator_only`, or ran the crash report, the port check, a window's
- * missed-turn report, the terminal close and the claim feed's Ignore. One route
+ * missed-turn report, the terminal's open and close, and the claim feed's Ignore
+ * and claim. One route
  * per area: the Inbox, push devices, crash reports, the port check, the chats
  * train's report, the terminal, the claim feed and the sign-in page (the Claude sign-in list's
  * row is in `account-signin.test.ts`).
@@ -32,10 +33,11 @@ import {
   setChatWindowControl,
 } from '../../services/core/runtime-doors/chat-window-capabilities.js';
 import { setAppResourceControl } from '../../services/core/runtime-doors/chat-doors/chat-app-resource-capability.js';
-import { terminalCloseDomain } from '../../services/core/runtime-doors/terminal-close-capability.js';
+import { terminalDomain } from '../../services/core/runtime-doors/terminal/terminal-capabilities.js';
 import { harnessStatusDomain } from '../../services/core/runtime-doors/harness-status-capability.js';
 import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
 import { shapeListDomain } from '../../services/shapes/shape-list-capability.js';
+import { claimChatDomain } from '../../services/relay/claim-feed/claim-chat.js';
 import { createSignInLandingDomain } from '../../services/core/sign-in-landing/sign-in-landing-capabilities.js';
 import { sessionLocationDomain } from '../../services/core/runtime-doors/session-locations/session-location-capability.js';
 import { extensionDecisionListDomain } from '../../services/extensions/http-capabilities/extension-decision-list-capability.js';
@@ -74,10 +76,20 @@ const server = listeningServer(
         portCheckDeps: { probe: ran, personalComputer: () => true, frameScripts: ran as never },
       }),
       capabilityGroup(chatWindowDomain),
+      capabilityGroup(terminalDomain, { terminalDoorDeps: { create: ran, destroy: ran } }),
       capabilityGroup(sessionLocationDomain, {
-        sessionLocationDeps: { store: { findByCwd: ran, countFor: ran, save: ran } },
+        sessionLocationDeps: {
+          store: {
+            findByCwd: ran,
+            countFor: ran,
+            save: ran,
+            owned: ran,
+            allocateLocationChat: ran,
+            allocateAgentChat: ran,
+          },
+          agentPath: ran,
+        },
       }),
-      capabilityGroup(terminalCloseDomain, { terminalCloseDeps: { destroy: ran } }),
       // Reads the hand routes answered whoever asked (DOR-4978): they still do.
       capabilityGroup(pendingApprovalsDomain, {
         pendingApprovalDeps: {
@@ -99,6 +111,12 @@ const server = listeningServer(
       // The claim feed (A1 train t6): Ignore ran for a revoked agent on the hand route.
       capabilityGroup(claimFeedDomain, {
         claimFeedDeps: { store: { list: ran, getById: ran, ignore: ran, block: ran } },
+      }),
+      capabilityGroup(claimChatDomain, {
+        claimChatDeps: {
+          store: { getById: ran, claim: ran },
+          bindingStore: { create: ran, getById: ran },
+        },
       }),
       // Try again on the page a sign-in ends on, which ran whoever asked.
       capabilityGroup(createSignInLandingDomain({ get: ran, retry: ran } as never)),
@@ -150,8 +168,12 @@ describe('a revoked agent on the moved doors', () => {
       { serverName: 'made-up', uri: 'ui://made-up' },
     ],
     ['delete', '/api/terminal/t-1', {}],
+    ['post', '/api/terminal', { cwd: '/projects/revoked' }],
     ['post', '/api/relay/unclaimed-chats/c-1/ignore', {}],
+    ['post', '/api/relay/unclaimed-chats/c-1/binding', { agentId: 'agent-a' }],
     ['post', '/api/session-locations', { cwd: '/nowhere' }],
+    ['post', '/api/session-locations/chats', { kind: 'registered-agent', agentId: 'made-up' }],
+    ['post', '/api/session-locations/00000000-0000-4000-8000-000000000001/chats', {}],
     ['post', '/api/shapes/made-up/fork', { name: 'my-copy' }],
   ] as const)('%s %s is refused before its handler runs', async (method, path, body) => {
     const res = await request(server)[method](path).send(body);

@@ -69,13 +69,17 @@ export interface NotificationCopy {
 }
 
 /**
- * The banner for a live, pending Ask.
+ * The banner for a live, pending Ask, named for the agent its chat is recorded
+ * for, as its card is. A chat with no agent is named by where it runs.
  *
  * @param ask - The interaction, as `interaction_pending` broadcast it.
  */
 export function askCopy(ask: InteractionPendingEvent): NotificationCopy {
+  const who = ask.agentPath
+    ? sessionLabelFor(ask.agentPath)
+    : `A chat in ${path.basename(ask.cwd) || ask.cwd}`;
   return {
-    title: `${sessionLabelFor(ask.cwd)} is waiting on your answer`,
+    title: `${who} is waiting on your answer`,
     body: summarizeAsk(ask.interaction),
   };
 }

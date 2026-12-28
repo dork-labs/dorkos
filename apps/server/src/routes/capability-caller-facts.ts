@@ -30,6 +30,7 @@ import type { LiveConnectionKind } from '../services/core/auth/sessions/live-hol
 import { remoteAnswerDevice } from '../services/core/auth/sessions/remote-answer-device.js';
 import type { HttpCallerFacts } from '../services/core/capabilities/context/caller-facts.js';
 import { commandScopeCallerOf } from '../startup/steps/capability-wiring/command-chat-scope.js';
+import { accountOwnerRefusalCode } from './cloud-owner-bar.js';
 import { deskGoesOnWithoutSheet } from './step-up-guard.js';
 import { personTurnBound, roomPostBound } from './room-post-bound.js';
 import {
@@ -108,6 +109,7 @@ const FACTS: {
   workspaceCaller: (facts) => Object.freeze(workspaceCallerOf(facts)),
   modelSettings: (facts) =>
     Object.freeze({ refusal: () => assessFrontDoor(facts, 'model settings') }),
+  creditsChoice: (facts) => Object.freeze({ refusal: () => accountOwnerRefusalCode(facts) }),
   messageSender: (facts) =>
     Object.freeze<NonNullable<HttpCallerFacts['messageSender']>>({
       accepted: ({ accepted, sessionId, clientId, runId }, withdraw) =>

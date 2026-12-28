@@ -633,7 +633,7 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'POST',
     path: `${S}/${fresh()}/canvas`,
     body: { content: { type: 'markdown', title: 'Notes', content: '# Notes' } },
-    expect: { status: 404, headers: PROBLEM_TYPE, body: problemBody('session_not_found') },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: MOUNT_SESSION_NOT_FOUND },
   },
   {
     name: 'GET /api/sessions/:id/canvas/:documentId nobody opened is a 404',
@@ -1316,16 +1316,10 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
       const mounted = /(limit-history|chat-messages)$/.test(url) || url === `${S}/${person}`;
       expect(answer.json, url).toEqual(mounted ? MOUNT_SESSION_NOT_FOUND : SESSION_NOT_FOUND);
     }
-    for (const route of ['answers', 'process/switch', 'opened']) {
-      const answer = await call(
-        server,
-        'POST',
-        `${S}/${person}/${route}`,
-        { toolCallId: 't' },
-        AGENT
-      );
-      expect(answer.status, route).toBe(404);
-      expect(answer.json, route).toEqual(SESSION_NOT_FOUND);
+    for (const url of [`${S}/${person}/answers`, `${S}/${person}/opened`]) {
+      const answer = await call(server, 'POST', url, { toolCallId: 't' }, AGENT);
+      expect(answer.status, url).toBe(404);
+      expect(answer.json, url).toEqual(SESSION_NOT_FOUND);
     }
     // A message to a person's chat is refused like a read; starting a new one is not.
     const intoPerson = await call(
@@ -1363,13 +1357,15 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
     expect(own.status).toBe(200);
     expect(own.json.id).toBe(agents);
 
-    // The agent may read its own chat, but what only a person may do stays refused.
-    expect(
-      await call(server, 'POST', `${S}/${agents}/process/switch`, undefined, AGENT)
-    ).toMatchObject({
-      status: 403,
-      json: { detail: 'Only you can switch now, from the DorkOS app.', code: 'person_only' },
-    });
+    // What only the owner may do is refused before the chat is looked at (DOR-4978).
+    for (const chat of [agents, person]) {
+      expect(
+        await call(server, 'POST', `${S}/${chat}/process/switch`, undefined, AGENT)
+      ).toMatchObject({
+        status: 403,
+        json: { detail: 'Only you can switch now, from the DorkOS app.', code: 'person_only' },
+      });
+    }
     expect(
       await call(
         server,

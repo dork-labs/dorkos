@@ -207,6 +207,26 @@ export function sessionAgentNow(sessionId: string): string | undefined {
 }
 
 /**
+ * The agent recorded for the chat at launch, for a card that names its asker.
+ * `null` when none is recorded, before boot wires the database, or when it cannot
+ * be read.
+ *
+ * @param sessionId - The chat.
+ */
+export function recordedAgentNow(sessionId: string): string | null {
+  try {
+    const row = sources?.db
+      ?.select({ agentPath: sessionMetadata.agentPath })
+      .from(sessionMetadata)
+      .where(eq(sessionMetadata.sessionId, sessionId))
+      .get();
+    return row?.agentPath || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * The folder the chat's runtime is running it in now, or `undefined` when no
  * runtime holds it (after a restart, or unwired).
  *

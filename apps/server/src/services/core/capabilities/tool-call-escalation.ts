@@ -78,6 +78,9 @@ export interface ToolCallEscalatorCall<Input = unknown> {
   context: ToolCallContext;
 }
 
+/** Resolve the permission another action has for the call an escalator is asked about. */
+export type PermissionForAction = (action: GatedAction) => Promise<CallPermission | null>;
+
 /** One escalator: `null` leaves the call to the tool's own permission. */
 export type ToolCallEscalator = (call: ToolCallEscalatorCall) => Promise<ToolCallEscalation | null>;
 

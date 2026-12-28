@@ -42,6 +42,7 @@ import { EXTENSION_DOOR_TOOL_REFUSALS } from '../services/extensions/http-capabi
 import { CLOUD_READ_TOOL_REFUSALS } from '../services/core/cloud/cloud-read-refusals.js';
 import { CONNECTION_ACCESS_TOOL_REFUSALS } from '../services/connectors/owner-access/owner-access-capabilities.js';
 import { NOTIFICATION_DOOR_TOOL_REFUSALS } from '../services/notifications/doors/notification-door-refusals.js';
+import { TERMINAL_TOOL_REFUSALS } from '../services/core/runtime-doors/terminal/terminal-refusals.js';
 import { PORT_CHECK_TOOL_REFUSALS } from '../services/core/runtime-doors/port-check-capability.js';
 import { FEEDBACK_HISTORY_TOOL_REFUSALS } from '../services/telemetry/reporters/feedback-history-capability.js';
 import { PERSON_DOOR_TOOL_REFUSALS } from '../services/identity/doors/person-door-refusals.js';
@@ -388,6 +389,7 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...NOTIFICATION_DOOR_TOOL_REFUSALS,
   // The port check kept its own too (DOR-4978).
   ...PORT_CHECK_TOOL_REFUSALS,
+  ...TERMINAL_TOOL_REFUSALS,
   // This install's feedback reports kept the hand route's code and sentence (DOR-4978).
   ...FEEDBACK_HISTORY_TOOL_REFUSALS,
   ...PERSON_DOOR_TOOL_REFUSALS,

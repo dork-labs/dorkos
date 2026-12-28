@@ -10,10 +10,10 @@ import type { CapabilityDeps } from '../capability-definition.js';
  * A person's MCP servers for every agent, chat from the web switched off,
  * agent folders where no agent lives, the owner's connection doors and the
  * person's extension doors and lists, an empty Inbox and no push devices, the
- * crash-report intake, no feedback reports, the port check, closing a terminal, a project's
+ * crash-report intake, no feedback reports, the port check, no terminals, a project's
  * agent-file status and writes, the instructions views, no approval waiting, an empty claim feed, the profile and read-state doors,
  * which refuse any call with no room author before these run, no chat
- * that ran out of usage, no document channel for a canvas document's reads, no approval cards, and no Agent browser.
+ * that ran out of usage, no document channel for a canvas document's doors, no approval cards, and no Agent browser.
  */
 export const conformancePersonDoorDeps: Pick<
   CapabilityDeps,
@@ -31,7 +31,7 @@ export const conformancePersonDoorDeps: Pick<
   | 'portCheckDeps'
   | 'connectionAccessDeps'
   | 'providerKeyDeps'
-  | 'terminalCloseDeps'
+  | 'terminalDoorDeps'
   | 'sessionLocationDeps'
   | 'harnessStatusDeps'
   | 'harnessWriteDeps'
@@ -39,10 +39,12 @@ export const conformancePersonDoorDeps: Pick<
   | 'pendingApprovalDeps'
   | 'mcpConfigDeps'
   | 'claimFeedDeps'
+  | 'claimChatDeps'
   | 'profileDoorDeps'
   | 'readStateDoorDeps'
   | 'continueOptionsDeps'
   | 'canvasDocReadDeps'
+  | 'canvasDocWriteDeps'
   | 'telemetryDestinationDeps'
   | 'publishingDeps'
   | 'localBrowserDoorDeps'
@@ -130,8 +132,8 @@ export const conformancePersonDoorDeps: Pick<
     subscriptions: { upsert: () => ({}) as never, remove: () => 0, list: () => [] },
     channel: { publicKey: () => null },
   },
-  // `GET /api/sessions/{id}/continue-options`: person-only; no chat ran out.
-  continueOptionsDeps: { read: async () => 'no-limit' },
+  // `/api/sessions/{id}/continue-options` and `/continue`: a person's; no chat ran out.
+  continueOptionsDeps: { read: async () => 'no-limit', cancel: async () => 'NO_LIMIT' },
   // `/api/errors` drops every report, and `/api/workbench` finds nothing listening and no page.
   clientErrorDeps: { capture: async () => undefined },
   // `/api/feedback/mine`: this install sent no reports.
@@ -141,11 +143,23 @@ export const conformancePersonDoorDeps: Pick<
     personalComputer: () => true,
     frameScripts: async () => ({ bridge: 'unknown' }),
   },
-  // `DELETE /api/terminal/{id}`: no terminal is open, so it closes nothing.
-  terminalCloseDeps: { destroy: () => undefined },
-  // `POST /api/session-locations`: a call with no request is refused before the store.
+  // `/api/terminal`: opening one is refused below the mount, and closing one closes nothing.
+  terminalDoorDeps: {
+    create: async () => {
+      throw new Error('no terminal opens in conformance');
+    },
+    destroy: () => undefined,
+  },
+  // `/api/session-locations`: a call with no request is refused before the store.
   sessionLocationDeps: {
-    store: { findByCwd: () => undefined, countFor: () => 0, save: () => undefined },
+    store: {
+      findByCwd: () => undefined,
+      countFor: () => 0,
+      save: () => undefined,
+      owned: () => undefined,
+      allocateLocationChat: () => ({ kind: 'missing' }),
+      allocateAgentChat: () => ({ kind: 'missing' }),
+    },
   },
   // `/api/harness/status`: no project folder is there.
   harnessStatusDeps: { read: async () => ({ ok: false, refusal: 'missing' }) },
@@ -174,6 +188,16 @@ export const conformancePersonDoorDeps: Pick<
     },
     pathRefusal: () => null,
   },
+  // Claiming a waiting chat: none waits, so every id is refused.
+  claimChatDeps: {
+    store: { getById: () => undefined, claim: () => undefined },
+    bindingStore: {
+      create: async () => {
+        throw new Error('no chat route is made in conformance');
+      },
+      getById: () => undefined,
+    },
+  },
   // `/api/relay/unclaimed-chats`: an empty feed, and no connection here can leave a chat.
   claimFeedDeps: {
     store: {
@@ -189,6 +213,7 @@ export const conformancePersonDoorDeps: Pick<
   readStateDoorDeps: {} as NonNullable<CapabilityDeps['readStateDoorDeps']>,
   // A canvas document's reads (DOR-5595): no document channel, so each answers `503`.
   canvasDocReadDeps: { channel: () => undefined },
+  canvasDocWriteDeps: { channel: () => undefined },
   // `GET /api/agents/current` and the persona move: no agent lives in any folder.
   agentHomeDeps: { agentAt: async () => null },
   // `/api/telemetry-destinations`: behind the person bar, so a call with no mount pass is

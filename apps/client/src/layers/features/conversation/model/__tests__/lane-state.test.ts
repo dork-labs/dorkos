@@ -79,6 +79,7 @@ const NOW = Date.parse('2026-08-18T10:00:00.000Z');
 const ASK: LaneAsk = {
   sessionId: 'session-1',
   cwd: '/projects/meeting-notes',
+  agentPath: '/projects/meeting-notes',
   interaction: {
     type: 'approval',
     id: 'interaction-1',

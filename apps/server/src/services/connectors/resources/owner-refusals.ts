@@ -356,6 +356,12 @@ export const EVENTS_INVALID_TOOL_CODE = 'CONNECTION_EVENTS_INVALID';
 /** The tool code a notification door's unknown failure is thrown with (DOR-4978). */
 export const EVENTS_UNAVAILABLE_TOOL_CODE = 'CONNECTION_EVENTS_UNAVAILABLE';
 
+/** The tool code a mini app that can't read the connection it would get updates from meets. */
+export const MINI_APP_CANNOT_READ_TOOL_CODE = 'CONNECTION_MINI_APP_CANNOT_READ';
+
+/** The tool code a mini app's updates meet with no DorkBot here (spec `send-to-an-agent` §13.1). */
+export const MINI_APP_NEEDS_DORKBOT_TOOL_CODE = 'CONNECTION_MINI_APP_NEEDS_DORKBOT';
+
 /** The tool code a lifecycle refusal is thrown with. */
 export function lifecycleToolCode(code: ConnectorLifecycleError['code']): string {
   return `CONNECTION_LIFECYCLE_${code.toUpperCase()}`;
@@ -431,5 +437,13 @@ export const CONNECTION_OWNER_TOOL_REFUSALS: Readonly<Record<string, ConnectorPr
   [EVENTS_UNAVAILABLE_TOOL_CODE]: {
     code: 'temporarily_unavailable',
     detail: 'Notifications aren’t available right now. Try again later.',
+  },
+  [MINI_APP_CANNOT_READ_TOOL_CODE]: {
+    code: 'destination_unavailable',
+    detail: 'That mini app can’t read this app yet. Give it access first.',
+  },
+  [MINI_APP_NEEDS_DORKBOT_TOOL_CODE]: {
+    code: 'destination_unavailable',
+    detail: 'A mini app’s updates need DorkBot, and this server has no DorkBot.',
   },
 };

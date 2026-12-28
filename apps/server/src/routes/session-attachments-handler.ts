@@ -1,7 +1,7 @@
 /**
  * Handler for `GET /api/sessions/:id/attachments/:file` — stream back one image
  * a turn produced. Extracted from `sessions.ts` to keep that file under the
- * size rule, mirroring `session-devtools.ts`.
+ * size rule, mirroring `session-recording.ts`.
  *
  * **Its security posture is `GET /api/files/raw`'s, deliberately.** The content
  * type is decided by the stored suffix and by nothing else, `nosniff` is set so

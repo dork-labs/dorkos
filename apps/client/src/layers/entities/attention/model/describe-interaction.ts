@@ -18,6 +18,7 @@
  *
  * @module entities/attention/model/describe-interaction
  */
+import type { InteractionPendingEvent } from '@dorkos/shared/interaction-events';
 import type { PendingInteractionDTO } from '@dorkos/shared/types';
 import { getToolLabel } from '@/layers/shared/lib';
 import { basename } from '@/layers/shared/lib/basename';
@@ -42,17 +43,18 @@ function informative(candidate: string | undefined, toolName: string): string | 
 }
 
 /**
- * What to call the agent behind a prompt when nothing has resolved its name.
+ * What to call whoever is behind a prompt when nothing has resolved a name.
  *
- * The last segment of the working directory, which is what the operator calls it
- * anyway. The wire carries no name on purpose — a copied name goes stale the
- * moment an agent is renamed — so this is the honest floor, and a surface that
- * holds the roster passes the real name instead.
+ * The recorded agent's folder name, which is what the operator calls it anyway.
+ * The wire carries no name on purpose — a copied name goes stale the moment an
+ * agent is renamed — so this is the honest floor, and a surface that holds the
+ * roster passes the real name instead. A chat recorded for no agent is named by
+ * where it runs.
  *
- * @param cwd - The session's working directory.
+ * @param ask - The pending prompt.
  */
-export function agentNameFromCwd(cwd: string): string {
-  return basename(cwd);
+export function askerFallbackName(ask: Pick<InteractionPendingEvent, 'agentPath' | 'cwd'>): string {
+  return ask.agentPath ? basename(ask.agentPath) : `A chat in ${basename(ask.cwd)}`;
 }
 
 /** Lower the first letter, so a label reads as the tail of a sentence. */

@@ -77,6 +77,8 @@ const OWNER_BAR_ROWS: ReadonlySet<string> = new Set([
   'POST /api/cloud/credits/undo-filled',
   'POST /api/cloud/credits/notices/dismiss',
   'POST /api/cloud/communities/moves/:moveId/cancel',
+  // Switch now (DOR-4978): the owner's alone, as the hand route refused everyone else.
+  'POST /api/sessions/:id/process/switch',
 ]);
 
 /**
@@ -260,14 +262,16 @@ const moved = rows.filter(([entry]) => movedTo(entry) !== undefined);
 describe('the network reach baseline', () => {
   // The 8 new agent computer rows, the 6 DorkOS account rows whose bar is now `account-owner`, the
   // 4 room control rows behind the room caller and the dead-letter removal behind the account-owner
-  // bar (DOR-4978) are in the digest below, which Security signed at 164 rows. The three
+  // bar (DOR-4978) are in the digest below, which Security signed. The three
   // permission writes' rows name the decision-authority bar they keep (DOR-4978). Row 153 puts a
   // reviewed canvas file back, which the central list still refuses (DOR-4978), row 154 is the
   // settings write, which keeps no-raise for a Files & commands stop (DOR-4978), and row 155 opens
   // a canvas document's discussion behind the room caller (DOR-4978). Rows 156 to 164 (DOR-4978)
   // are opening and changing a room, its members and handles, and talking in one, behind the same
-  // room caller.
-  it('holds its rows: 164, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // room caller. The last five, forking a chat, reloading its plugins, Switch now (behind the
+  // account-owner bar), going on with a chat on another account (which keeps turn-limit) and waiting
+  // for the reset, are signed in the digest below.
+  it('holds its rows: 169, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -278,12 +282,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 164,
+      all: 169,
       list: 9,
       refused: 45,
       observe: 19,
-      handlerRules: 91,
-      barred: 41,
+      handlerRules: 96,
+      barred: 42,
       movesWith: 2,
     });
   });
@@ -311,7 +315,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      'b4e0063f029f06432da6d0d0b1b35e30dac4e5145e34a34e72268406d7463fe8'
+      '397fc23b4f67c2454f38846b217fc6b05b0fa072c5596375d4a600c65ed47985'
     );
   });
 

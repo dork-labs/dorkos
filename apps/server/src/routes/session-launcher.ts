@@ -6,7 +6,7 @@
  * @module routes/session-launcher
  */
 import type { TurnPermissionBound, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
-import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
+import type { RequestFacts } from '../http/request-facts.js';
 import { isPersonTurn } from '../lib/caller-authority.js';
 import { readCallerPrincipal } from '../lib/caller-principal.js';
 import { LOWEST_LEVEL, programTurnOf } from '../lib/program-reach/program-reach.js';
@@ -17,9 +17,6 @@ import { problemBody } from '@dorkos/http-kit';
 import type { Problem } from '@dorkos/shared/problem';
 import { boundaryRefusal } from '../lib/route-utils.js';
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
-import type { Context } from 'hono';
-import type { ApiEnv } from '../http/api-chain.js';
-import { readQuery } from '../http/request-query.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { liveSessionCwd } from '../services/core/agent-identity/session-agent.js';
 import { homeOf, resolveAgentHome } from '../services/core/agent-identity/agent-home.js';
@@ -171,11 +168,10 @@ export function httpLaunchOf(
  * folder, never the server's default, which is often the person's home folder.
  * Anyone else keeps the default, and the place rule then decides.
  *
- * @param facts - The request's facts.
+ * @param launcher - Who is forking.
  * @param fallback - The server's default folder.
  */
-function forkDefaultCwd(facts: RequestFacts, fallback: string): string {
-  const launcher = sessionLauncherOf(facts);
+function forkDefaultCwd(launcher: SessionLauncher, fallback: string): string {
   return launcher.kind === 'agent' ? launcher.agentPath : fallback;
 }
 
@@ -184,14 +180,14 @@ function forkDefaultCwd(facts: RequestFacts, fallback: string): string {
  * `undefined` when it may: outside the boundary, or a place the caller may not
  * run a chat, by the same rule a new chat's folder meets (the fork runs there).
  *
- * @param facts - The request's facts.
+ * @param launcher - Who is forking.
  * @param meshCore - Mesh, which lists the registered homes.
  * @param cwd - Where the fork would run.
  * @param sessionId - The chat being forked, for the audit record.
  * @param defaulted - True when the request named no folder.
  */
 async function forkPlaceRefusal(
-  facts: RequestFacts,
+  launcher: SessionLauncher,
   meshCore: Pick<MeshCore, 'listWithPaths'> | undefined,
   cwd: string,
   sessionId: string,
@@ -199,7 +195,6 @@ async function forkPlaceRefusal(
 ): Promise<Problem | undefined> {
   const outside = await boundaryRefusal(cwd, { allowDorkHome: true });
   if (outside) return outside;
-  const launcher = sessionLauncherOf(facts);
   const place = launchPlaceRefusal(meshCore, launcher, { cwd, defaulted });
   if (!place) return undefined;
   auditRefusedLaunch(sessionId, place, launchedByOf(meshCore, launcher), { cwd }, 'session.fork');
@@ -290,23 +285,22 @@ export async function chatPlaceRefusal(
 }
 
 /**
- * Where a fork runs, and why it may not, as the route answers it: the folder
+ * Where a fork runs, and why it may not, as `sessions.fork` answers it: the folder
  * the request names, else (DOR-4060) a verified agent's own folder, else the
  * server's default, and the place rule's problem document when it refuses.
  *
- * @param c - The request, for its facts and its `cwd` query.
+ * @param launcher - Who is forking ({@link sessionLauncherOf}).
+ * @param named - The folder the request names, if any.
  * @param meshCore - Mesh, which lists the registered homes.
  * @param sessionId - The chat being forked.
  */
 export async function forkPlace(
-  c: Context<ApiEnv>,
+  launcher: SessionLauncher,
+  named: string | undefined,
   meshCore: Pick<MeshCore, 'listWithPaths'> | undefined,
   sessionId: string
 ): Promise<{ cwd: string; refused?: Problem }> {
-  const facts = honoRequestFacts(c);
-  const query = readQuery(c).cwd;
-  const named = typeof query === 'string' && query !== '' ? query : undefined;
-  const cwd = named ?? forkDefaultCwd(facts, DEFAULT_CWD);
-  const refused = await forkPlaceRefusal(facts, meshCore, cwd, sessionId, named === undefined);
+  const cwd = named ?? forkDefaultCwd(launcher, DEFAULT_CWD);
+  const refused = await forkPlaceRefusal(launcher, meshCore, cwd, sessionId, named === undefined);
   return refused ? { cwd, refused } : { cwd };
 }

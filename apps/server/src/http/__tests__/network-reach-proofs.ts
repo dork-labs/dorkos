@@ -96,6 +96,14 @@ export const NETWORK_REACH_PROOFS: Readonly<
       invoke: 'refuses removing an app’s updates from a held device on /invoke',
     },
   },
+  // Going on with a chat keeps the runtime's-default bound on a held caller's turn (DOR-4978).
+  'POST /api/sessions/:id/continue': {
+    'turn-limit': {
+      file: 'routes/__tests__/session-continue.test.ts',
+      rest: 'holds the continuing turn to the runtime default when asked from the network',
+      invoke: 'holds the continuing turn from the network on /invoke',
+    },
+  },
   // Posting and replying keep the caller's own turn bound, and a handle its encrypted line (DOR-4978).
   'POST /api/rooms/:id/entries': {
     'turn-limit': {

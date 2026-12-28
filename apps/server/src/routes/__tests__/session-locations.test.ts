@@ -43,7 +43,7 @@ function app(owner = 'owner-a') {
   return listener.mount(
     honoGroupListener(
       [
-        // Saving a folder is `sessions.save_location` on the capability mount (DOR-4978).
+        // Saving a folder and starting a chat are capabilities on the mount (DOR-4978).
         capabilityGroup(sessionLocationDomain, {
           sessionLocationDeps: { store: sessionLocationStore(db) },
         }),
@@ -183,7 +183,7 @@ describe('opaque session locations', () => {
     const invoke = '/api/capabilities/sessions.save_location/invoke';
     const both = ['/api/session-locations', invoke];
     /** The capability on both doors, over the real store or one that fails. */
-    function doors(store: Pick<SessionLocationStore, 'findByCwd' | 'countFor' | 'save'>) {
+    function doors(store: SessionLocationStore) {
       const registry = composeRegistry([sessionLocationDomain], {
         logger: noopLogger,
         sessionLocationDeps: { store },
@@ -249,11 +249,10 @@ describe('opaque session locations', () => {
     it.each(both)('answers a failure on %s without saying or logging what failed', async (door) => {
       const logged = vi.spyOn(logger, 'error').mockImplementation(() => {});
       const app = doors({
+        ...sessionLocationStore(db),
         findByCwd: () => {
           throw new Error('made-up-raw-marker');
         },
-        countFor: () => 0,
-        save: () => {},
       });
       const failed = await request(app).post(door).send({ cwd: root }).expect(500);
       expect(failed.body.detail).toBe('DorkOS hit an error. It’s in the server log.');

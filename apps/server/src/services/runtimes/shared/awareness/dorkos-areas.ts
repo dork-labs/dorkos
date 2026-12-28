@@ -155,8 +155,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // `connectors.preview_reconciliation`, `connectors.reverse_access_change`,
     // `connectors.list_app_actions`, DOR-4978; a connection's notifications
     // `connectors.list_event_definitions`, `connectors.list_event_subscriptions`,
-    // `connectors.get_event_source`, `connectors.remove_event_subscription`, DOR-5520), behind
-    // the account-decision bar, which refuse agents; let_agent_back_in, answer_agent_request,
+    // `connectors.get_event_source`, `connectors.remove_event_subscription`,
+    // `connectors.add_event_subscription`, DOR-5520), behind the account-decision bar, which refuse agents; let_agent_back_in, answer_agent_request,
     // start_agent_request_sign_in, allow_agent_writes and reverse_access_change also wait for the
     // owner to confirm it's them. A program's own reads by its API key refuse agents too:
     // `connectors.list_accessible_connections`, `connectors.list_accessible_operations`,
@@ -210,7 +210,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // reach the agent; widening one is the person's, an agent's ask going on the owner's card.
       'relay.update_binding',
       'relay.widen_binding',
-      // The claim feed's list, Ignore, Block and Leave (DOR-4978), the same way.
+      // The claim feed's list, claim, Ignore, Block and Leave (DOR-4978), the same way; a claim
+      // that starts looser than a new route's default is the person's.
+      'relay.claim_chat',
       'relay.list_unclaimed_chats',
       'relay.ignore_unclaimed_chat',
       'relay.block_unclaimed_chat',
@@ -220,6 +222,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // counts. A connection's events and seen chats ride `relay.list_connection` above.
       'relay.list_messages',
       'relay.get_message',
+      'relay.get_delivery_status',
       'relay.list_exchanges',
       'relay.list_mailboxes',
       'relay.add_mailbox',
@@ -407,9 +410,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'feedback.list_mine',
       // The app's crash reports (DOR-4978) ride here with no words of their own.
       'errors.report',
-      // Closing a terminal (DOR-4978) rides here with no words of its own: it only narrows,
-      // and an agent could close one before.
-      'terminal.close',
+      // Opening and closing a terminal (DOR-4978) ride here with no words of their own: an agent
+      // already has a shell.
+      'terminal.',
       // The person's profile writes and read cursors (DOR-4978) ride here with no words of their
       // own: each refuses every agent.
       'profile.',
