@@ -375,7 +375,7 @@ One ordered list, by what each step needs and unlocks. No dates. Steps 1 to 19 a
 8. **The contract over the wire**: the wire operations, the computer record and adding a machine; `computer-local` converges (DOR-2935, DOR-2939, DOR-2940, DOR-5167). Built so far: agent sync, status, chat reads, the computer record and a Mac as a home ([the contract](#2-the-contract-between-the-two-sides)); the permission gate is decided (ADR `261207-140706`). Needs 6. Unlocks 13 and 14.
 9. **One wake, and watchers as mini apps**: the author-API gaps, the wake (DOR-3563), then a first-party pull request watcher. Needs 5. Beside 6 to 8.
 10. **Send to an agent**: one capability and its projections (epic DOR-5155; spec `specs/send-to-an-agent/`). D1, a program's own identity and level, is built. Needs 1 and 2. Beside 6 to 9.
-11. **The Community Space opens**, when its checks pass. Its own track, beside 5 to 10. Opening it ends the freeze on the space code.
+11. **The Community Space opens**, in two steps, each when its checks pass: current members by invite, then everyone. Its own track, beside 5 to 10. Opening it to everyone ends the freeze on the space code.
 12. **Member checks replace the Mac's owner checks** (DOR-5150; spec `specs/member-checks/`). Half built: G1 to G8a and G10 are done; G8b, G9, G11 and G12 are left, and G13 waits for the Community Space to open. Needs nothing above. Unlocks 13, 15 and 16.
 13. **Your DorkOS on the web**: your devices, your private space in the cloud, one sidebar grouped by computer (DOR-2949, DOR-2950, DOR-2951, DOR-2961). Needs 8 and DorkOS Cloud's half, contracts first.
 14. **Cloud agent computers**: the headless computer side, started and stopped on demand. Needs 8.

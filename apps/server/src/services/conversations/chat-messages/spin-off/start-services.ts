@@ -10,6 +10,8 @@ export interface StartServices {
   isKept: typeof import('../../../core/permissions/existing-chats-raise.js').isKept;
   carriedHoldOf: typeof import('../../../core/turn-power/turn-levels.js').carriedHoldOf;
   lastTurnLevelOf: typeof import('../../../core/turn-power/turn-levels.js').lastTurnLevelOf;
+  /** The mode a chat about to start runs at. */
+  newChatMode: typeof import('../../../core/turn-power/new-chat-mode.js').newChatMode;
   markedBoundOf: typeof import('../../../core/turn-power/turn-levels.js').markedBoundOf;
   chatReadOutsideWords: typeof import('../../../core/turn-power/chat-outside-words.js').chatReadOutsideWords;
   /** Record a start the calling turn's mark refused (spec `fewer-asks` §5.3); none in a test. */

@@ -16,10 +16,11 @@
 import type { Task, TaskRun } from '@dorkos/shared/types';
 import { formatDuration } from '../../../lib/format-duration.js';
 import { readableToolName } from '@dorkos/shared/run-refusals';
-import { notify } from '../notification-service.js';
+import { notify, type NotifyOptions, type NotifyResult } from '../notification-service.js';
 import {
   ONCE_PER_STREAK_LINE,
   OPEN_TO_FIX_LINE,
+  refusalFix,
   runCompletedTitle,
   runFailureReason,
 } from '../run-completed-copy.js';
@@ -65,20 +66,23 @@ const PUBLISH_TTL_MS = 30_000;
  * @param run - The run that finished.
  * @param task - Its task, when the hook knew it.
  * @param streak - How many finished runs in a row have now failed, this one
- *   included (`Task.health.streak`), when the caller can read it.
+ *   included, when the caller can read it.
+ * @param opts - A write of the caller's own that must commit with the row.
+ * @returns What became of the notice, or `undefined` when none was due.
  */
 export async function notifyRunCompleted(
   run: TaskRun,
   task: Task | null,
-  streak?: number
-): Promise<void> {
+  streak?: number,
+  opts: Pick<NotifyOptions, 'onStored'> = {}
+): Promise<NotifyResult | undefined> {
   // Cancellations are the operator's own action — they already know.
   if (run.status !== 'completed' && run.status !== 'failed' && run.status !== 'needs_attention') {
-    return;
+    return undefined;
   }
   const failing = run.status !== 'completed';
   // Later runs of a streak the person was already told about stay quiet.
-  if (failing && streak !== undefined && streak > 1) return;
+  if (failing && streak !== undefined && streak > 1) return undefined;
   const oncePerStreak = failing && streak !== undefined;
 
   const taskName = task?.displayName?.trim() || task?.name || 'Scheduled task';
@@ -88,7 +92,7 @@ export async function notifyRunCompleted(
       ? firstLine(run.outputSummary)
       : (firstLine(run.error) ?? firstLine(run.outputSummary));
 
-  await notify(
+  return notify(
     'run.completed',
     {
       runId: run.id,
@@ -100,12 +104,14 @@ export async function notifyRunCompleted(
       ...(run.status === 'needs_attention' && run.refusedTools?.length
         ? { refusedTools: [...new Set(run.refusedTools.map(readableToolName))] }
         : {}),
+      ...(run.cappedAt ? { fileChanged: true as const } : {}),
       ...(oncePerStreak ? { oncePerStreak: true as const } : {}),
       ...(duration ? { duration } : {}),
       ...(detail ? { detail } : {}),
       channelMessage: formatCompletionMessage(task, run, oncePerStreak),
     },
     {
+      ...opts,
       relay: {
         fromPrincipal: TASK_NOTIFIER_PRINCIPAL,
         publishBudget: { ...PUBLISH_BUDGET, ttl: Date.now() + PUBLISH_TTL_MS },
@@ -160,7 +166,11 @@ export function formatCompletionMessage(
 
   if (run.status === 'needs_attention') {
     // Only fixed guidance follows the title. Reserve it before shortening the name.
-    const tail = `\n${OPEN_TO_FIX_LINE}${oncePerStreak ? "\nYou won't get another notice about it until it runs cleanly and fails again." : ''}`;
+    const fix = refusalFix({
+      ...(run.cappedAt ? { fileChanged: true as const } : {}),
+      refusedTools: (run.refusedTools ?? []).map(readableToolName),
+    });
+    const tail = `\n${fix}${oncePerStreak ? "\nYou won't get another notice about it until it runs cleanly and fails again." : ''}`;
     const suffix = runCompletedTitle({
       runId: run.id,
       taskId: run.scheduleId,

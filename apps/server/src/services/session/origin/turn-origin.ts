@@ -39,6 +39,7 @@
  *
  * @module services/session/origin/turn-origin
  */
+import type { TurnStarter } from '@dorkos/shared/agent-runtime';
 import type { TurnOrigin } from '@dorkos/shared/turn-port';
 
 /**
@@ -138,6 +139,11 @@ export function permissionSeedForOrigin(origin: TurnOrigin): OriginPermissionSee
     // changed the settings of keeps what they chose.
     case 'heartbeat':
       return 'configured-stop-on-insert';
+    // DorkOS telling an agent its schedule keeps being refused (DOR-4545), in
+    // a chat minted for it: a beat's answer, for a beat's reason. The turn runs
+    // under a named ceiling, the agent's own level.
+    case 'refused-schedule':
+      return 'configured-stop-on-insert';
     // A chat another chat's message opens (spec `spin-off-chats`). The
     // dispatcher holds every message-started turn to its sender's level, so
     // the operator's stop here is a ceiling's partner, never a grant on its
@@ -235,6 +241,7 @@ export function wordsFromOrigin(kind: TurnOrigin['kind']): 'outside' | undefined
     case 'room':
     case 'schedule':
     case 'heartbeat':
+    case 'refused-schedule':
     case 'agent-dm':
     case 'agent-launch':
     case 'chat-message':
@@ -249,6 +256,22 @@ export function wordsFromOrigin(kind: TurnOrigin['kind']): 'outside' | undefined
       throw new Error(`unhandled turn origin: ${String(unhandled)}`);
     }
   }
+}
+
+/**
+ * Who a launched turn shows as started by. Display only: no power follows from it.
+ *
+ * @param kind - What started the turn.
+ * @param opts - Whether a person typed its words, which wins over the origin.
+ */
+export function turnStarterForOrigin(
+  kind: TurnOrigin['kind'],
+  opts: { personTyped: boolean }
+): TurnStarter {
+  if (opts.personTyped) return 'person';
+  if (kind === 'chat-message') return 'agent-message';
+  if (kind === 'refused-schedule') return 'refused-schedule';
+  return 'agent';
 }
 
 /**
@@ -282,6 +305,7 @@ export function sessionVisibilityForOrigin(kind: TurnOrigin['kind']): 'space' | 
     case 'room':
     case 'schedule':
     case 'heartbeat':
+    case 'refused-schedule':
     case 'agent-dm':
     case 'outside-sender':
     case 'connector-event':

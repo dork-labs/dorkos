@@ -16,7 +16,7 @@ describe('the carried-over programs notice', () => {
     expect(entry.title(cleared)).toBe('Every program from before the update is set');
     // The spec's line, word for word (§8.5), and Review only while it stands.
     expect(entry.body?.(raised)).toBe(
-      'These programs run at the lowest level and reach all chats. Change them in Settings.'
+      'They can read every chat and the files DorkOS can open, until you change that.'
     );
     expect(entry.actions?.(raised)).toEqual([{ id: 'open', label: 'Review', style: 'primary' }]);
     expect(entry.actions?.(cleared)).toEqual([]);

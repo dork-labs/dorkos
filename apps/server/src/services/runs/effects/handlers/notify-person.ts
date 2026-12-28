@@ -38,6 +38,7 @@ import type { EffectAnswer, EffectContext, EffectHandler } from '../worker.js';
 import { WorkNotStartedPayloadSchema } from '../work-not-started.js';
 import { RestartNoticePayloadSchema } from '../restart-notices.js';
 import { WakeNotDeliveredPayloadSchema } from '../wake-not-delivered.js';
+import { RefusedScheduleNoticeSchema, type RefusedSchedules } from '../refused-schedule.js';
 
 /** How long a "finished" notice may still be told (§6.2). */
 export const NOTIFY_PERSON_NOT_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -102,6 +103,8 @@ export interface NotifyPersonDeps {
   placeOf?: (sessionId: string) => ChatPlace;
   /** A mini app's manifest name, by its id. Absent, the row names the app by its id. */
   appNameOf?: (extensionId: string) => string | undefined;
+  /** Writes the notice about a schedule that keeps being refused a tool (DOR-4545). */
+  refusedSchedules?: Pick<RefusedSchedules, 'tellPerson'>;
 }
 
 /**
@@ -152,6 +155,19 @@ export function notifyPersonHandler(deps: NotifyPersonDeps = {}): EffectHandler 
           name: deps.appNameOf?.(extensionId) ?? extensionId,
         };
         return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
+      }
+      const refused = RefusedScheduleNoticeSchema.safeParse(effect.payload);
+      if (refused.success) {
+        const { refusedSchedules } = deps;
+        if (!refusedSchedules) throw new Error('Schedules are not wired yet.');
+        const { notice: _notice, ...ref } = refused.data;
+        let gone = false;
+        const answer = await tell(ctx, async (onStored) => {
+          const told = await refusedSchedules.tellPerson(ref, onStored);
+          gone = told === 'gone';
+          return told === 'gone' ? { deduped: true } : told;
+        });
+        return gone ? { kind: 'drop', reason: 'schedule_gone' } : answer;
       }
       const parsed = TurnFinishedPayloadSchema.safeParse(effect.payload);
       if (!parsed.success) return { kind: 'drop', reason: 'unreadable_payload' };

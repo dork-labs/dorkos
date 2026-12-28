@@ -302,6 +302,12 @@ describe('to-dos domain', () => {
       expect(tellRecipient.mock.calls.map(([n]) => n.change)).toEqual(['kept']);
     });
 
+    it('lets the agent that promised keep it from /mcp', async () => {
+      const context = { identity: ana, mcpServer: 'external' } as const;
+      const result = await call(deps, 'todo_promises.update', { id, state: 'kept' }, context);
+      expect(result).toMatchObject({ ok: true, todoPromise: { state: 'kept' } });
+    });
+
     it('lets a person (no agent behind the call) drop it', async () => {
       const result = await call(deps, 'todo_promises.update', { id, state: 'dropped' }, {});
       expect(result).toMatchObject({ ok: true, todoPromise: { state: 'dropped' } });
@@ -310,6 +316,7 @@ describe('to-dos domain', () => {
     it.each([
       ['an identity that did not verify', { agentIdentityPresented: true }],
       ['an in-session chat with no agent', { mcpServer: 'in-session', sessionId: 's1' }],
+      ['a caller on /mcp with no agent', { mcpServer: 'external' }],
       ['a revoked agent', { identity: identityAt('/agents/ana', { inactive: 'revoked' }) }],
     ] as const)('never reads %s as a person', async (_label, context) => {
       const result = await call(

@@ -10,6 +10,9 @@ status: specified
 **Status:** Approved for build (decisions below are final unless Dorian changes one)
 
 > **Note, 2026-12-07.** Dates and "before launch" in this spec are no longer reasons to order work (ADR [`261124-150515`](../../decisions/261124-150515-sequence-work-for-the-best-product-not-toward-dates.md)): the space opens when its opening checks pass. D10's stranger ceiling is replaced by the built teammate rule; see D10.
+>
+> **Note, 2026-12-27.** The owner decided to go ahead and open the space once nothing holds it. It opens in two steps, which follow D14, each when its own checks pass. Step 1 is current members, by invite: the space stays `invite_only`. Step 2 is everyone: D1 to D4 apply in full, after D14's two weeks and every opening check. The checks for both steps are in [`contributing/official-community-operations.md`](../../contributing/official-community-operations.md).
+>
 > **Author:** Claude (SPECIFY for Dorian Collier)
 > **Date:** 2026-10-07
 > **Linear:** DOR-2764 (parent DOR-2735)

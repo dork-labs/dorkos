@@ -79,8 +79,9 @@ export class ScheduleNotices {
   }
 
   private finished(run: TaskRun): void {
-    if (run.status !== 'failed' && run.status !== 'needs_attention' && run.status !== 'completed')
-      return;
+    // A refused run posts no line: the agent or the person is told once instead
+    // (`refused-schedule-teller.ts`, DOR-4545).
+    if (run.status !== 'failed' && run.status !== 'completed') return;
     // A run the computer's sleep broke says nothing about the schedule, and is
     // tried again on wake: it neither counts toward a streak nor ends one, as
     // in `schedule-health.ts` (DOR-3286).
@@ -93,8 +94,7 @@ export class ScheduleNotices {
     const history = this.deps.store
       .listRuns({ taskId: task.id, limit: 1000 })
       .filter(
-        (r) =>
-          r.id <= run.id && ['failed', 'needs_attention', 'completed'].includes(r.status) && told(r)
+        (r) => r.id <= run.id && (r.status === 'failed' || r.status === 'completed') && told(r)
       )
       .sort((a, b) => b.id.localeCompare(a.id));
     const older = history.filter((r) => r.id !== run.id);
@@ -128,7 +128,7 @@ export class ScheduleNotices {
       outcome: run.outcome ?? null,
       refusedTools: run.refusedTools ? JSON.stringify(run.refusedTools) : null,
     });
-    const line = `${scheduleFailureTitle(task, reason.kind === 'tool_refused' || reason.kind === 'tools_refused')}: ${scheduleFailureClause(reason)}.`;
+    const line = `${scheduleFailureTitle(task, false)}: ${scheduleFailureClause(reason)}.`;
     const withNext = `${line}${this.next(task, 'try')}`;
     // A room line stays within fifteen words. A longer cause beside a two-word
     // name can leave no room for the next try, which the Needs you card and

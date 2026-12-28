@@ -51,9 +51,10 @@ export const SessionStartInputShape = {
   model: z.string().min(1).optional().describe('The model the session starts with.'),
   effort: EffortLevelSchema.optional().describe('The reasoning effort the session starts with.'),
   permissionMode: PermissionModeSchema.optional().describe(
-    'The permission mode the session starts in. The session runs at your own permission level ' +
-      'unless you ask for a lower one; a higher one is refused. Absent: your own level, except ' +
-      'Full autonomy (e.g. `bypassPermissions`), which must be named here to be granted.'
+    'The permission mode saved on the new session: your own level or a lower one; a higher one ' +
+      'is refused. The session follows the level set for you as an agent, as your other chats ' +
+      'do, and the `permission` in the result is the level it runs at. Absent: your own level, ' +
+      'except Full autonomy (e.g. `bypassPermissions`), which must be named here to be granted.'
   ),
   seedContext: z
     .string()

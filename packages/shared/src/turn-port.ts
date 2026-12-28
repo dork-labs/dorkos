@@ -440,6 +440,7 @@ const RoomStarterSchema = z.enum([
   'outside-message',
   'agent',
   'room-messages',
+  'refused-schedule',
   'unknown',
 ]);
 
@@ -693,7 +694,10 @@ export type StartTurnResult = z.infer<typeof StartTurnResultSchema>;
  *   its last report began watching the work it held (`held:<chat>:<since>`);
  * - `watcher`: a watcher mini app's fire, by `<registrationId>/<eventId>`. The
  *   wake store saves it with references only (spec `one-wake-and-watchers`
- *   §5.2), never as a {@link WakeRequest}.
+ *   §5.2), never as a {@link WakeRequest};
+ * - `schedule-refused`: a schedule that keeps being refused a tool, by
+ *   `<scheduleId>:<first refused run's id>`, saved with that run's ending and,
+ *   like a watcher's, with references only (DOR-4545).
  *
  * A connection event's turn is not a wake: it is keyed by its private
  * message's receipt, saved with the inbox row it consumes (§4.7).
@@ -706,6 +710,7 @@ export const WakeSourceKindSchema = z.enum([
   'todo',
   'background',
   'watcher',
+  'schedule-refused',
 ]);
 
 /** A wake's source. See {@link WakeSourceKindSchema}. */
@@ -717,7 +722,7 @@ export type WakeSourceKind = z.infer<typeof WakeSourceKindSchema>;
  * copy or the click itself; they ride the wake until its run starts.
  */
 export const WakeRequestSchema = z.strictObject({
-  sourceKind: WakeSourceKindSchema.exclude(['watcher']),
+  sourceKind: WakeSourceKindSchema.exclude(['watcher', 'schedule-refused']),
   /** The event's id at its source: one id, one turn, however often it is saved. */
   eventId: z.string().regex(/^[^\s]{1,120}$/u, { message: 'Not an event id' }),
   /** The turn's words, minus what the wake names itself: its key and where its words wait. */

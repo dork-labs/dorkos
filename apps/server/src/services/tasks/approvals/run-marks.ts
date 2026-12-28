@@ -11,7 +11,12 @@
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { Task } from '@dorkos/shared/types';
 import { noteFlaggedStart, taskReadsOutsideText } from '../../core/turn-power/declared-readers.js';
-import { creatorMarked, withCreatorMarks, type WriterSource } from './cross-agent.js';
+import {
+  creatorMarked,
+  refusalTurnMarks,
+  withCreatorMarks,
+  type WriterSource,
+} from './cross-agent.js';
 
 /**
  * Whether a run of this task must start with marks, so it runs in this process rather than over
@@ -46,4 +51,35 @@ export function withRunMarks<T extends object>(
   const marked = withCreatorMarks(store, task, settings);
   if (!taskReadsOutsideText(task.id)) return marked;
   return { ...marked, carriedMarks: { ...marked.carriedMarks, outsider: true } };
+}
+
+/**
+ * Note the chat a refused schedule's turn opens as no plain start when a marked turn ever made or
+ * edited the schedule. The note is kept in memory, so it is made again when a restart reads the
+ * turn's words back.
+ *
+ * @param task - The schedule.
+ * @param sessionId - The chat the turn opens.
+ */
+export function noteRefusalStart(task: Pick<Task, 'flaggedOrigin'>, sessionId: string): void {
+  if (task.flaggedOrigin === true) noteFlaggedStart(sessionId);
+}
+
+/**
+ * The marks the turn about a refused schedule starts with (`refusalTurnMarks`, DOR-4545), noting
+ * its chat as no plain start when a marked turn ever made or edited the schedule, as its runs are.
+ *
+ * @param store - The task store.
+ * @param task - The schedule.
+ * @param run - The refused run's row, or `undefined` once it is pruned.
+ * @param sessionId - The chat the turn opens.
+ */
+export function notedRefusalMarks(
+  store: WriterSource,
+  task: Pick<Task, 'id' | 'originMarks' | 'flaggedOrigin'>,
+  run: { creatorMarks: string | null } | undefined,
+  sessionId: string
+): Pick<MessageOpts, 'carriedMarks' | 'permissionCeiling'> {
+  noteRefusalStart(task, sessionId);
+  return refusalTurnMarks(store, task, run);
 }

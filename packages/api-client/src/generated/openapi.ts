@@ -52247,7 +52247,7 @@ export interface operations {
                             /** @description Whether its messages count as the owner’s own. */
                             wordsTrusted: boolean;
                             /**
-                             * @description What it may read: `own` its own conversations, `all` every chat.
+                             * @description What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.
                              * @enum {string}
                              */
                             reach: "own" | "all";
@@ -52442,7 +52442,7 @@ export interface operations {
                         /** @description Whether its messages count as the owner’s own. */
                         wordsTrusted: boolean;
                         /**
-                         * @description What it may read: `own` its own conversations, `all` every chat.
+                         * @description What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.
                          * @enum {string}
                          */
                         reach: "own" | "all";
@@ -52720,7 +52720,7 @@ export interface operations {
                     /** @description Whether its messages count as the owner’s own. */
                     wordsTrusted?: boolean;
                     /**
-                     * @description What it may read: `own` its own conversations, `all` every chat.
+                     * @description What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.
                      * @enum {string}
                      */
                     reach?: "own" | "all";
@@ -52764,7 +52764,7 @@ export interface operations {
                         /** @description Whether its messages count as the owner’s own. */
                         wordsTrusted: boolean;
                         /**
-                         * @description What it may read: `own` its own conversations, `all` every chat.
+                         * @description What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.
                          * @enum {string}
                          */
                         reach: "own" | "all";

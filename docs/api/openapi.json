@@ -93043,7 +93043,7 @@
                         "own",
                         "all"
                       ],
-                      "description": "What it may read: `own` its own conversations, `all` every chat."
+                      "description": "What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open."
                     },
                     "carriedOver": {
                       "type": "boolean",
@@ -93391,7 +93391,7 @@
                               "own",
                               "all"
                             ],
-                            "description": "What it may read: `own` its own conversations, `all` every chat."
+                            "description": "What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open."
                           },
                           "carriedOver": {
                             "type": "boolean",
@@ -93702,7 +93702,7 @@
                       "own",
                       "all"
                     ],
-                    "description": "What it may read: `own` its own conversations, `all` every chat."
+                    "description": "What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open."
                   }
                 },
                 "additionalProperties": false
@@ -93838,7 +93838,7 @@
                         "own",
                         "all"
                       ],
-                      "description": "What it may read: `own` its own conversations, `all` every chat."
+                      "description": "What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open."
                     },
                     "carriedOver": {
                       "type": "boolean",

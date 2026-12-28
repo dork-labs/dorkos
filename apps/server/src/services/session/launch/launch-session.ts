@@ -43,7 +43,7 @@ import {
 } from '../message-dispatcher.js';
 import { getOrCreateProjector } from '../session-state-projector.js';
 import { persistenceModeFor } from '../projector-persistence.js';
-import { wordsFromOrigin, type TurnOrigin } from '../origin/turn-origin.js';
+import { turnStarterForOrigin, wordsFromOrigin, type TurnOrigin } from '../origin/turn-origin.js';
 import type {
   AccountNotAllowedError,
   LaunchAccountResolution,
@@ -686,11 +686,7 @@ async function launchSessionMessage(
     birth.assertRetainedTodo(sessionId, runtime.type, forAgent);
   const result = await runInDispatch({ dispatchId, origin: 'session' }, () =>
     dispatchMessage({
-      turnStarter: personTyped
-        ? 'person'
-        : origin.kind === 'chat-message'
-          ? 'agent-message'
-          : 'agent',
+      turnStarter: turnStarterForOrigin(origin.kind, { personTyped }),
       // A mini app, a wake, a connected app or an outside agent: never the owner's words.
       ...(wordsFromOrigin(origin.kind) ? { wordsFrom: 'outside' as const } : {}),
       origin,

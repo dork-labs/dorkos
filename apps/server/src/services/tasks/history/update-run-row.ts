@@ -6,6 +6,8 @@ import { eq } from 'drizzle-orm';
 import { pulseRuns, type Db } from '@dorkos/db';
 import type { TaskRun, TaskRunStatus, TaskRunOutcome } from '@dorkos/shared/types';
 import { RUN_LINE } from '@dorkos/shared/schedule-notice-copy';
+import { logger } from '../../../lib/logger.js';
+import { isTerminalRunStatus } from '../lifecycle/run-statuses.js';
 import { refusedToolsColumnOf, type RunCap, type RunCapFile } from './run-cap-column.js';
 
 /** The status and line a run is ended with when nothing is left to read its turn. */
@@ -43,8 +45,43 @@ export interface RunUpdate {
   outcome?: TaskRunOutcome;
 }
 
-/** Write fields already guarded by TaskStore's terminal-state rule. */
-export function updateRunRow(db: Db, id: string, existing: TaskRun, update: RunUpdate): void {
+/**
+ * Write fields already guarded by TaskStore's terminal-state rule. A write that
+ * ends the run lets `ending` write beside it, in one transaction, so a restart
+ * can't keep one without the other (DOR-4545). An `ending` that throws is undone
+ * and logged alone: it never costs the run its ending.
+ *
+ * @param db - The machine store.
+ * @param id - The run.
+ * @param existing - The run as stored.
+ * @param update - What to write.
+ * @param ending - Writes that belong with the run's ending.
+ */
+export function updateRunRow(
+  db: Db,
+  id: string,
+  existing: TaskRun,
+  update: RunUpdate,
+  ending?: () => void
+): void {
+  if (!ending || !update.status || !isTerminalRunStatus(update.status)) {
+    writeRow(db, id, existing, update);
+    return;
+  }
+  db.transaction(() => {
+    writeRow(db, id, existing, update);
+    try {
+      db.transaction(() => ending());
+    } catch (err) {
+      logger.warn('[tasks] what follows a run’s ending was not saved', {
+        runId: id,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+}
+
+function writeRow(db: Db, id: string, existing: TaskRun, update: RunUpdate): void {
   db.update(pulseRuns)
     .set({
       status: update.status ?? existing.status,

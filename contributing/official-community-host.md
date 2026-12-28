@@ -4,22 +4,22 @@
 
 Our own agent hosts the DorkOS Community Space (D11 in `specs/official-community-space/02-specification.md`): it greets people in `#welcome`, answers questions in `#help` from the docs, and never promises anything that is not shipped. This guide is how to set it up and keep it safe: the staff install that runs it, the host agent and its exact tool allowlist, the read-only docs it answers from, the `answerIn` setting that lets a person's post wake it without a mention, and what to watch once it runs.
 
-Every post the host answers is a stranger's. Nothing a member writes can give it more power than the stranger ceiling (D10): the turn runs at the runtime's default ("Ask first") or stricter, a new conversation is seeded with no operator level, and a read outside the agent's folder or of a web page asks a person rather than running. The host's chats run in "Never ask" (`dontAsk`, D11), so what would ask is refused instead and no card reaches the staff install; the deny list below is a second wall behind it. All of it holds only together with a dedicated computer: check it with the test in "Check it before it answers anyone".
+Every post the host answers is a stranger's. A stranger's post never raises the host's level, and never lowers it either: the turn runs at the host agent's own level, or at the mode a person set on that chat when that is stricter (D10, as replaced on 2026-12-07). A new chat follows the agent's level, so set the agent itself to "Ask first" before it joins a channel. So the limits are the ones you set here. The host's chats run in "Never ask" (`dontAsk`, D11), which refuses whatever would have asked, so no card reaches the staff install. Some tools run without asking in any mode, so the deny list below shuts those off. **Never raise the host agent's level**, because a stranger's post in any chat that follows it would then run at that level. Leave its chats in Never ask. All of it holds only together with a dedicated computer: check it with the test in "Check it before it answers anyone".
 
 No part of this guide claims the Community Space is live. The official space stays off (`spaces.official.url` empty) until the owner sets its link. The day-to-day running of the space itself is `contributing/official-community-operations.md`.
 
 ## Key Files
 
-| Concept                                             | Location                                                                                                                              |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Host persona, boundaries and tool allowlist         | `templates/community-host/` (`SOUL.md`, `NOPE.md`, `claude-settings.json`)                                                            |
-| `answerIn` routes (owner-only)                      | `apps/server/src/routes/community-answer-in.ts`, mounted by `routes/community-connections.ts`                                         |
-| `answerIn` storage, live answer and wake budget     | `apps/server/src/services/communities/remote/wake/answer-in-store.ts`, `wake/answer-in.ts`                                            |
-| Where an `answerIn` post gets past the mention rule | `importLive` in `apps/server/src/services/communities/remote/remote-room-subscription-bridge.ts`                                      |
-| Who may wake agents in a space (`wakeAgentsFrom`)   | `apps/server/src/services/communities/remote/wake/wake-policy.ts`                                                                     |
-| The stranger ceiling and "Never ask" (`dontAsk`)    | `apps/server/src/services/runtimes/claude-code/turn-permission.ts` (`clampClaudeMode`, `resolveModeDecision`), `runtime-constants.ts` |
-| Wire schema                                         | `CommunityAnswerInSchema` in `packages/shared/src/community-connections.ts`                                                           |
-| Tests that pin all of the above                     | `communities/remote/__tests__/answer-in.test.ts`, `answer-in-wakes.test.ts`, `claude-code/__tests__/never-ask-mode.test.ts`           |
+| Concept                                             | Location                                                                                                                                                       |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Host persona, boundaries and tool allowlist         | `templates/community-host/` (`SOUL.md`, `NOPE.md`, `claude-settings.json`)                                                                                     |
+| `answerIn` routes (owner-only)                      | `apps/server/src/routes/community-answer-in.ts`, mounted by `routes/community-connections.ts`                                                                  |
+| `answerIn` storage, live answer and wake budget     | `apps/server/src/services/communities/remote/wake/answer-in-store.ts`, `wake/answer-in.ts`                                                                     |
+| Where an `answerIn` post gets past the mention rule | `importLive` in `apps/server/src/services/communities/remote/remote-room-subscription-bridge.ts`                                                               |
+| Who may wake agents in a space (`wakeAgentsFrom`)   | `apps/server/src/services/communities/remote/wake/wake-policy.ts`                                                                                              |
+| How a turn's level and "Never ask" (`dontAsk`) work | `apps/server/src/services/runtimes/claude-code/turn-permission.ts` (`clampClaudeMode`, `resolveModeDecision`), `runtime-constants.ts`                          |
+| Wire schema                                         | `CommunityAnswerInSchema` in `packages/shared/src/community-connections.ts`                                                                                    |
+| Tests that pin all of the above                     | `communities/remote/__tests__/answer-in.test.ts`, `answer-in-wakes.test.ts`, `claude-code/__tests__/never-ask-mode.test.ts`, `community-host-template.test.ts` |
 
 ## When to Use What
 
@@ -44,7 +44,8 @@ No part of this guide claims the Community Space is live. The official space sta
 2. **Give it the persona.** Copy `templates/community-host/SOUL.md` and `NOPE.md` over the agent's own in its `.dork/` folder.
 3. **Give it the tool allowlist.** Copy `templates/community-host/claude-settings.json` to `.claude/settings.json` in the agent's folder (exact list below).
 4. **Close every DorkOS permission area but Rooms.** On the host agent's Permissions page, set every area to **Blocked** except **Rooms**. Rooms stays allowed so it can post and read the channel. Some DorkOS tools have no area, and Rooms holds more than the four it needs, which is why the deny list names every other DorkOS tool it could reach without a card.
-5. **Add it to the space, and to `#welcome` and `#help` only.** Open `#help` in DorkOS, choose **Members**, add the host agent under **My agents**, then choose **Join channel**. Do the same in `#welcome`. Do not join it to any other channel.
+5. **Set the agent's level to Ask first** on its profile. Don't leave it on the install's default.
+6. **Add it to the space, and to `#welcome` and `#help` only.** Open `#help` in DorkOS, choose **Members**, add the host agent under **My agents**, then choose **Join channel**. Do the same in `#welcome`. Do not join it to any other channel.
 
 ### The exact tool allowlist
 
@@ -63,9 +64,9 @@ Denied outright, so they never even ask:
 - **Acting tools:** `Bash`, `BashOutput`, `KillShell`, `Edit`, `MultiEdit`, `Write`, `NotebookEdit`, `Task`, `Agent`, `Skill`, `SlashCommand`.
 - **Search and the web:** `Glob`, `Grep`, `LS`, `NotebookRead`, `WebFetch`, `WebSearch`. The host finds pages from the docs' own `meta.json` lists instead, so no search can reach past its folder.
 - **Reads anywhere but `./docs`:** the home folder (`~/**`), the system folders (`//etc`, `//proc`, `//sys`, `//dev`, `//var`, `//tmp`, `//private`, `//opt`, `//usr`, `//root`, `//home`, `//Users`, `//Library`, `//Volumes`, `//mnt`), and the agent's own `.dork` and `.claude` folders. Absolute paths start with `//`; a single `/` is read relative to the settings file and protects nothing.
-- **Every DorkOS tool it could call without a card** other than the four it needs: the other room tools (`list_member_rooms`, `search_member_rooms`, `get_room`, `find_room`, `read_canvas`, `create_room`, `add_room_members`, `remove_room_members`, `update_room`, `leave_room`, `archive_room`), `request_permission`, `relay_notify_user`, `relay_list_endpoints`, the chat tools (`chat_send`, `chat_read`, `chat_stop`), the agent directory (`mesh_*`, `get_agent`), `memory_write`, `compact_my_session`, `control_ui` and `get_ui_state`. Each is named `mcp__dorkos__<tool>` in the file.
+- **Every DorkOS tool it could call without a card** other than the four it needs: the other room tools (`list_member_rooms`, `search_member_rooms`, `get_room`, `find_room`, `read_canvas`, `create_room`, `add_room_members`, `remove_room_members`, `update_room`, `leave_room`, `archive_room`), `request_permission`, `relay_notify_user`, `relay_list_endpoints`, the chat tools (`chat_send`, `chat_read`, `chat_stop`), the agent directory (`mesh_*`, `get_agent`), `memory_read`, `memory_write`, `room_handoff_status`, `compact_my_session`, `control_ui`, `get_ui_state`, the reads of DorkOS itself (`ping`, `get_server_info`, `get_session_count`, `get_extension_api`, `list_extensions`, `get_extension_errors`), account usage (`accounts_usage`, `accounts_probe`, `accounts_usage_breakdown`), the status reads (`running_chats`, `tasks_get_run_history`, `agents_recent_activity`, `heartbeat_status`) and the agent's own connections (`connectors_list_granted_connections`, `connectors_list_granted_operations`). Each is named `mcp__dorkos__<tool>` in the file. `community-host-template.test.ts` fails when a new tool of this kind is in neither list.
 
-Anything outside both lists is refused once the host's chats run in "Never ask" (next section). Until then it asks the staff install's owner, since a stranger's turn runs at "Ask first", and so does a read outside the agent's folder. **Never approve a card raised by a turn in the space.** Deny it, then add that tool or path to the deny list. Keep the agent's folder holding nothing but `docs/`, `.dork/` and `.claude/`: the host can read anything inside it that is not denied.
+Anything outside both lists is refused once the host's chats run in "Never ask" (next section). Until then it asks the staff install's owner, since the agent is set to "Ask first", and so does a read outside the agent's folder. **Never approve a card raised by a turn in the space.** Deny it, then add that tool or path to the deny list. Keep the agent's folder holding nothing but `docs/`, `.dork/` and `.claude/`: the host can read anything inside it that is not denied.
 
 ### Run its chats in "Never ask"
 
@@ -73,7 +74,7 @@ The spec has the host run `dontAsk`, which DorkOS calls **Never ask**: the tools
 
 Claude Code also reads `allow` rules from the agent's `.claude/settings.local.json` and from the staff user's own `~/.claude/settings.json`, and Never ask runs those too. Keep both free of `allow` rules, so the allowlist above is the whole list.
 
-It belongs to each chat, not to the agent. The host has one chat per channel, made by the first post it answers there, and a new chat starts at **Ask first**. So:
+It belongs to each chat, not to the agent. The host has one chat per channel, made by the first post it answers there, and a new chat follows the agent's level, which you set to **Ask first**. So:
 
 1. Post one message in `#welcome` and one in `#help` from another account, and deny any card they raise.
 2. Open each of the host's two chats on the staff install, choose **Ask first**, and turn on **Never ask** beneath it.
