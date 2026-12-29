@@ -81,6 +81,7 @@
  */
 import type { HistoryMessage } from '@dorkos/shared/types';
 import type { SessionStatus } from '@dorkos/shared/session-stream';
+import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { logError, logger } from '../../../lib/logger.js';
 import { mergeMarks, NO_MARKS, type TurnMarks } from '../../core/turn-power/turn-marks.js';
 import type { ChatMessageService } from './chat-message-service.js';
@@ -159,6 +160,8 @@ export interface RoomSeatReport {
   text: string;
   /** The marks of the turn it speaks for, read when that turn ended. */
   marks?: TurnMarks;
+  /** The API key's limit on the turn it speaks for, when a key's work was behind it. */
+  keyLimit?: TurnPermissionCeiling;
   /** Server-only: the seat the outbox checked when it saved this. No other seat may take it. */
   seat?: { roomId: string; authorId: string };
 }
@@ -177,6 +180,8 @@ export interface ChatReportBackDeps {
   agentPathOf: (sessionId: string) => Promise<string | null>;
   /** The marks the chat's latest turn carries. Read as a turn ends, before anything can change it. */
   marksOfTurn?: (sessionId: string) => TurnMarks;
+  /** The limit of the API key whose work the chat's latest turn did, or nothing. Read then too. */
+  keyLimitOfTurn?: (sessionId: string) => TurnPermissionCeiling | undefined;
   /** Whether the chat's agent still holds background work. */
   holdsBackgroundWork: (sessionId: string) => Promise<boolean>;
   /** A chat's open asks' ids, oldest first, when known. */
@@ -713,6 +718,7 @@ export class ChatReportBack {
           marks,
           message,
           outsideWords: this.durable.fallbackOutsideWords(),
+          keyLimit: this.durable.fallbackKeyLimit(sessionId),
         });
         return true;
       } catch (err) {

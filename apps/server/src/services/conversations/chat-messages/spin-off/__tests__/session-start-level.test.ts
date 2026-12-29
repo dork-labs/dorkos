@@ -36,9 +36,12 @@ import {
   createChatRiseFacts,
   setChatRiseFacts,
 } from '../../../../core/turn-power/chat-rise-facts.js';
+import { ceilingForCarryOn } from '../../../../core/turn-power/carry-on-ceiling.js';
+import { setChatTurnRecordDb } from '../../../../core/turn-power/chat-row/chat-turn-record.js';
 import { newChatMode } from '../../../../core/turn-power/new-chat-mode.js';
 import { StartWorkService, setStartWorkService } from '../../../../extensions/start-work.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
+import { createCanUseTool } from '../../../../runtimes/claude-code/messaging/interactive-handlers.js';
 import { turnPermissionMode } from '../../../../runtimes/claude-code/turn-permission.js';
 import { CODEX_CAPABILITIES } from '../../../../runtimes/codex/runtime-constants.js';
 import { DOE_CAPABILITIES } from '../../../../runtimes/doe/runtime-constants.js';
@@ -55,7 +58,11 @@ import {
   setSessionStartedByStore,
 } from '../../../chat-origin/__tests__/starter-rows.fixture.js';
 import { setSpinOffTurnPort } from '../../startup/spin-off-startup.js';
-import { externalStart, inSessionStart } from './session-start-capability.fixture.js';
+import {
+  externalStart,
+  inSessionStart,
+  startCardMode,
+} from './session-start-capability.fixture.js';
 
 registerClaudeCodeFacts();
 
@@ -68,6 +75,8 @@ let cwd: string;
 let starts: SessionStartedByStore;
 /** The mode each chat's turn launched at. */
 let ranAt: Map<string, string>;
+/** What Claude Code's own tool check does with a command in each chat's turn. */
+let gated: Map<string, 'asks a person' | 'runs'>;
 const activity = vi.fn(async (_entry: { metadata: Record<string, unknown> }) => undefined);
 
 const deps = () =>
@@ -83,6 +92,42 @@ const deps = () =>
 /** What a person set the agent's Files & commands to. */
 const agentLevelIs = (stop: PermissionStop) =>
   initPermissionGate({ readAgentPermissions: async () => ({ filesAndCommands: stop }) });
+
+/** Put one command to Claude Code's real tool check, as the turn's launch sets the session up. */
+async function commandIn(sessionId: string, opts: MessageOpts | undefined) {
+  const session = {
+    permissionMode: runtimeRegistry.storedPermissionModeOf(sessionId) ?? 'default',
+    ...(opts?.levelPermissionMode ? { turnLevelMode: opts.levelPermissionMode } : {}),
+    ...(opts?.permissionCeiling ? { turnPermissionCeiling: opts.permissionCeiling } : {}),
+    ...(opts?.runId ? { turnRunId: opts.runId } : {}),
+    sdkSessionId: sessionId,
+    cwd: home,
+    pendingInteractions: new Map(),
+    eventQueue: [] as StreamEvent[],
+  };
+  const stop = new AbortController();
+  const asked = new Promise<'asks a person'>((resolve) => {
+    Object.assign(session, { eventQueueNotify: () => resolve('asks a person') });
+  });
+  const check = createCanUseTool(
+    session as unknown as Parameters<typeof createCanUseTool>[0],
+    { debug: vi.fn(), info: vi.fn() } as unknown as Parameters<typeof createCanUseTool>[1],
+    undefined,
+    async () => ({ identity: { agentPath: home } }),
+    undefined,
+    undefined,
+    undefined,
+    sessionId
+  );
+  const answer = check('Bash', { command: 'touch made-up' }, {
+    signal: stop.signal,
+    toolUseID: 'command',
+  } as Parameters<typeof check>[2]);
+  const ran = answer.then(({ behavior }) => (behavior === 'allow' ? 'runs' : 'asks a person'));
+  gated.set(sessionId, await Promise.race([asked, ran]));
+  stop.abort();
+  await answer.catch(() => undefined);
+}
 
 /** A runtime that launches as Claude Code does, and notes the mode. */
 function launchingRuntime(): AgentRuntime {
@@ -101,6 +146,7 @@ function launchingRuntime(): AgentRuntime {
         ...(opts?.permissionCeiling ? { turnPermissionCeiling: opts.permissionCeiling } : {}),
       })
     );
+    await commandIn(sessionId, opts);
     yield { type: 'done', data: { sessionId } } as unknown as StreamEvent;
   });
   return runtime as unknown as AgentRuntime;
@@ -129,10 +175,12 @@ beforeEach(async () => {
   } as Parameters<typeof writeManifest>[1]);
   registerTestHomes([home]);
   ranAt = new Map();
+  gated = new Map();
   activity.mockClear();
 
   const db = createTestDb();
   runtimeRegistry.setDb(db);
+  setChatTurnRecordDb(db);
   runtimeRegistry.register(launchingRuntime());
   setChatRiseFacts(createChatRiseFacts(db));
   starts = new SessionStartedByStore(db);
@@ -191,6 +239,7 @@ afterEach(() => {
   setStartWorkService(undefined);
   setSessionStartedByStore(undefined);
   setChatRiseFacts(null);
+  setChatTurnRecordDb(undefined);
   resetPermissionGate();
   clearTestHomes();
   vi.unstubAllEnvs();
@@ -220,11 +269,11 @@ const external = () =>
     createdAt: '2026-12-01T00:00:00.000Z',
   });
 
-const inChat = async (mode: string) => {
+const inChat = async (mode: string, caller = 'parent-chat') => {
   const start = await inSessionStart(deps(), home, {
     eventQueue: [],
     cwd: home,
-    sdkSessionId: 'parent-chat',
+    sdkSessionId: caller,
     permissionMode: mode,
   });
   return (args: object) => start(args, {});
@@ -280,4 +329,94 @@ describe('the level a started chat reports', () => {
       });
     }
   );
+});
+
+describe('a chat started during an API key’s turn, by an agent at Full autonomy', () => {
+  /** One turn in a chat, the way a launch sends it. */
+  async function turnIn(chat: string, opts: Partial<MessageOpts>) {
+    const send = testRunOpts({ cwd: home, forAgent: home, ...opts });
+    for await (const _event of runtimeRegistry.get('claude-code').sendMessage(chat, 'hi', send)) {
+      // drain
+    }
+  }
+
+  const READ = { asks: 'always', reach: 'read', byKey: true } as const;
+  const ASK = { asks: 'always', reach: 'edit', byKey: true } as const;
+  const ACT = { asks: 'when-risky', reach: 'edit', byKey: true } as const;
+  const LEVELS = [
+    ['Read only', READ, 'plan'],
+    ['Ask first', ASK, 'default'],
+    ['Act', ACT, 'acceptEdits'],
+  ] as const;
+  const newChats = (known: string[]) => [...ranAt.keys()].filter((chat) => !known.includes(chat));
+
+  it.each(
+    LEVELS.flatMap(([level, limit, runs]) => [
+      { level, limit, runs, words: 'trusted', marks: {} },
+      { level, limit, runs, words: 'not trusted', marks: { outsider: true as const } },
+    ])
+  )(
+    'with the key at $level, its words $words: it runs at the key’s level, and so does what follows',
+    async ({ limit, runs, marks }) => {
+      agentLevelIs('autonomy');
+      await turnIn('parent-chat', { permissionCeiling: limit, carriedMarks: marks });
+      const levels = await levelsOf(await inChat(FULL), runs);
+      const [child] = newChats(['parent-chat']);
+      expect(levels.ran).toBe(runs);
+      expect(levels.answer.mode).toBe(runs);
+      expect(gated.get(child!)).toBe('asks a person');
+
+      // The next turn DorkOS starts there by itself, then a chat that one starts.
+      await turnIn(child!, ceilingForCarryOn(child!));
+      expect(ranAt.get(child!)).toBe(runs);
+      expect((await levelsOf(await inChat(FULL, child!), runs)).ran).toBe(runs);
+      const [grandchild] = newChats(['parent-chat', child!]);
+      expect(gated.get(grandchild!)).toBe('asks a person');
+    }
+  );
+
+  it.each([
+    ['a key at Full autonomy', { asks: 'never', reach: 'everything' }],
+    ['a person', undefined],
+  ] as const)('after a turn from %s it runs at its agent’s level, unasked', async (_who, limit) => {
+    agentLevelIs('autonomy');
+    await turnIn('parent-chat', limit ? { permissionCeiling: limit } : {});
+    expect((await levelsOf(await inChat(FULL), 'default')).ran).toBe(FULL);
+    expect(gated.get(newChats(['parent-chat'])[0]!)).toBe('runs');
+  });
+
+  it.each([
+    // Codex cannot stop to ask, so Act there is its read-only mode, which is its `default`.
+    ['codex', CODEX_CAPABILITIES, 'default'],
+    ['opencode', OPENCODE_CAPABILITIES, 'acceptEdits'],
+    ['doe', DOE_CAPABILITIES, 'acceptEdits'],
+  ] as const)(
+    'on %s starts within the key’s level, whatever mode is saved',
+    async (type, caps, atAct) => {
+      const runtime = new FakeAgentRuntime(type);
+      runtime.getCapabilities.mockReturnValue(caps);
+      const levelOf = async () => ({ stop: 'autonomy' as const, mode: FULL });
+      const start = { sessionId: 'new-chat', agentPath: home, cwd, savedMode: FULL };
+      for (const [limit, runs] of [
+        [READ, 'default'],
+        [ASK, 'default'],
+        [ACT, atAct],
+      ] as const) {
+        const limited = { ...start, permissionCeiling: limit };
+        expect(await newChatMode(runtime as unknown as AgentRuntime, limited, levelOf)).toBe(runs);
+      }
+    }
+  );
+
+  it('names on its card the level it will run at, and what was asked for any other turn', async () => {
+    agentLevelIs('autonomy');
+    const cardFor = async (permissionCeiling?: MessageOpts['permissionCeiling']) => {
+      await turnIn('parent-chat', permissionCeiling ? { permissionCeiling } : {});
+      const args = { prompt: 'x', cwd, permissionMode: 'default' };
+      return startCardMode(deps(), home, 'parent-chat', args);
+    };
+    expect(await cardFor(ACT)).toBe('acceptEdits');
+    expect(await cardFor(ASK)).toBe('default');
+    expect(await cardFor()).toBe('default');
+  });
 });

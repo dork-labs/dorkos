@@ -13,7 +13,6 @@ import type { TurnPermissionCeiling, TurnPermissionLevel } from '@dorkos/shared/
 import { mergedHolds, storedLimitOf } from '@dorkos/shared/merged-holds';
 import {
   ceilingIsByKey,
-  KEY_RECORD_LEVEL,
   resolveCeilingLevel,
   stricterLevel,
   withKeyRecord,
@@ -22,11 +21,11 @@ import { TurnPermissionCeilingSchema } from '@dorkos/shared/turn-port';
 import { ceilingForAutomaticMove, ceilingForCarryOn } from '../carry-on-ceiling.js';
 import { setChatTurnRecordDb } from '../chat-row/chat-turn-record.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
+import { handedKeyLimit, markedBoundOf } from '../chat-row/chat-key-limit.js';
 import {
   aliasTurnLevel,
   carryTurnLevel,
   lastTurnLevelOf,
-  markedBoundOf,
   markRunningTurnOutsider,
 } from '../turn-levels.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
@@ -203,14 +202,35 @@ describe('where a key’s chat goes on under another id', () => {
   });
 });
 
-describe('a chat an agent starts during a key’s turn', () => {
-  it('carries the record, beside a teammate’s, and an ordinary turn’s carries none', async () => {
-    const [key, both, plain] = [fresh(), fresh(), fresh()];
+describe('what a turn hands to work it starts', () => {
+  it('is the key’s limit, beside a teammate’s chain and without the turn’s marks', async () => {
+    const [key, both, marked] = [fresh(), fresh(), fresh()];
     await ranUnder(key, KEY_ACT);
     await ranUnder(both, [KEY_ACT, TEAMMATE_LIMIT as TurnPermissionLevel]);
-    await ranUnder(plain, ACT);
-    expect(markedBoundOf(key, undefined)).toEqual(KEY_RECORD_LEVEL);
-    expect(markedBoundOf(both, undefined)).toEqual({ ...(TEAMMATE_LIMIT as object), byKey: true });
-    expect(markedBoundOf(plain, undefined)).toBeUndefined();
+    await ranWith(marked, { permissionCeiling: { ...KEY_ACT, outsider: true } });
+    expect(markedBoundOf(key, undefined)).toEqual(KEY_ACT);
+    expect(markedBoundOf(both, undefined)).toEqual([TEAMMATE_LIMIT, KEY_ACT]);
+    expect(handedKeyLimit(marked)).toEqual(KEY_ACT);
+  });
+
+  it('is the same limit again from the work it started, across a restart at each step', async () => {
+    let chat = fresh();
+    await ranUnder(chat, KEY_ACT);
+    for (const _ of ['a second chat', 'a third']) {
+      const limit = markedBoundOf(restarted(chat), undefined);
+      expect(limit).toEqual(KEY_ACT);
+      chat = fresh();
+      await ranWith(chat, { permissionCeiling: limit });
+    }
+    expect(handedKeyLimit(chat)).toEqual(KEY_ACT);
+  });
+
+  it('is nothing for a person’s turn, an agent’s own or a key’s at Full autonomy', async () => {
+    const [person, agent, full] = [fresh(), fresh(), fresh()];
+    await ranWith(person, {});
+    await ranUnder(agent, ACT);
+    await ranUnder(full, withKeyRecord(FULL));
+    for (const chat of [person, agent, full])
+      expect(markedBoundOf(chat, undefined)).toBeUndefined();
   });
 });

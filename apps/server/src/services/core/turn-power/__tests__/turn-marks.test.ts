@@ -36,7 +36,8 @@ import {
   type TurnMarkKind,
   type TurnMarks,
 } from '../turn-marks.js';
-import { markedBoundOf, marksOf, recordTurnLevels, unknownLevelMarks } from '../turn-levels.js';
+import { markedBoundOf } from '../chat-row/chat-key-limit.js';
+import { marksOf, recordTurnLevels, unknownLevelMarks } from '../turn-levels.js';
 import { countWhileRunning, resetLiveOutsiderTurns } from '../live-outsider-turns.js';
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
 import {

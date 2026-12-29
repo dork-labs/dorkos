@@ -25,13 +25,8 @@ import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
-import {
-  lastTurnLevelOf,
-  noteEntryLevel,
-  markedBoundOf,
-  postLevelFor,
-  recordTurnLevels,
-} from '../turn-levels.js';
+import { markedBoundOf } from '../chat-row/chat-key-limit.js';
+import { lastTurnLevelOf, noteEntryLevel, postLevelFor, recordTurnLevels } from '../turn-levels.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
 import {
   meterTeammateTurns,

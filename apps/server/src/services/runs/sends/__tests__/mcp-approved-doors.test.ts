@@ -19,7 +19,7 @@ import { Hono } from 'hono';
 import { ulid } from 'ulidx';
 import { z } from 'zod';
 import { agentSends, sessionMetadata, type Db } from '@dorkos/db';
-import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
+import type { AgentRuntime, MessageOpts, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { noopLogger } from '@dorkos/shared/logger';
 import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
@@ -53,6 +53,7 @@ import {
 } from '../../../core/turn-power/chat-outside-words.js';
 import { setContinuationHoldDb } from '../../../core/turn-power/continuation-hold.js';
 import { resetChosenTurns } from '../../../core/turn-power/full-autonomy.js';
+import type { TurnMarks } from '../../../core/turn-power/turn-marks.js';
 import { resetLiveOutsiderTurns } from '../../../core/turn-power/live-outsider-turns.js';
 import {
   markRunningTurnOutsider,
@@ -199,7 +200,7 @@ async function approved(from: Client, name: string, args: object): Promise<strin
 const sends = () => world.db.select().from(agentSends).all();
 
 /** A chat born in this process, running one turn at Full autonomy. */
-async function liveChat(holds: Db, name: string): Promise<string> {
+async function liveChat(holds: Db, name: string, opts: Partial<MessageOpts> = {}): Promise<string> {
   const sessionId = `${name}-${ulid()}`;
   holds.insert(sessionMetadata).values({ sessionId, createdAt: new Date().toISOString() }).run();
   const runtime = recordTurnLevels(
@@ -212,7 +213,7 @@ async function liveChat(holds: Db, name: string): Promise<string> {
     } as unknown as AgentRuntime,
     () => 'bypassPermissions'
   );
-  for await (const _event of runtime.sendMessage(sessionId, 'hi')) {
+  for await (const _event of runtime.sendMessage(sessionId, 'hi', opts as MessageOpts)) {
     // drain
   }
   return sessionId;
@@ -382,6 +383,44 @@ describe('a send on /mcp carries what holds its caller', () => {
       marks: { outsider: true },
     });
   });
+});
+
+describe('an agent’s send on /mcp during an API key’s turn', () => {
+  it.each([
+    ...(['Read only', 'Ask first', 'Act'] as const).flatMap((level) => [
+      { who: `a key at ${level}`, limit: { ...PROGRAM_LEVELS[level], byKey: true as const } },
+      {
+        who: `a key at ${level}, its words not trusted`,
+        limit: { ...PROGRAM_LEVELS[level], byKey: true as const },
+        carriedMarks: { outsider: true as const },
+      },
+    ]),
+    { who: 'a key at Full autonomy', limit: PROGRAM_LEVELS['Full autonomy'], want: 'none' },
+    { who: 'a person', limit: undefined, want: 'none' },
+  ] as { who: string; limit?: TurnPermissionLevel; carriedMarks?: TurnMarks; want?: 'none' }[])(
+    'starts its turn under the limit of $who',
+    async ({ limit, carriedMarks, want }) => {
+      messages = 'allowed';
+      resetChosenTurns();
+      resetLiveOutsiderTurns();
+      vi.spyOn(eventFanOut, 'broadcast').mockImplementation(() => {});
+      const holds = createTestDb();
+      setContinuationHoldDb(holds);
+      foxChat = await liveChat(holds, 'fox', {
+        ...(limit ? { permissionCeiling: limit } : {}),
+        ...(carriedMarks ? { carriedMarks } : {}),
+      });
+      const boot = directSendDepsFor(world.db, () => undefined, {} as never).directSendDeps;
+      Object.assign(world.deps, {
+        callingChat: async () => ({ chatId: foxChat, agentPath: FOX_PATH }),
+        agentTurnHold: boot.agentTurnHold,
+      });
+      const sent = (await tool(await fox(), 'agent_send', WORDS)) as { runId: string };
+      const bounds = [ceilingOf(world, sent.runId)].flat();
+      if (want === 'none') expect(bounds).toEqual([undefined]);
+      else expect(bounds).toContainEqual(limit);
+    }
+  );
 });
 
 describe('an agent reading a reply on /mcp (P43)', () => {

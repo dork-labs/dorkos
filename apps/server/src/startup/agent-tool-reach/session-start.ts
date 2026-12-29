@@ -23,11 +23,8 @@ import {
   resolveCallPermission,
 } from '../../services/core/capabilities/permission-enforcement.js';
 import { isKept } from '../../services/core/permissions/existing-chats-raise.js';
-import {
-  carriedHoldOf,
-  lastTurnLevelOf,
-  markedBoundOf,
-} from '../../services/core/turn-power/turn-levels.js';
+import { markedBoundOf } from '../../services/core/turn-power/chat-row/chat-key-limit.js';
+import { carriedHoldOf, lastTurnLevelOf } from '../../services/core/turn-power/turn-levels.js';
 import {
   chatCarriesOutsideWords,
   chatWasCleared,
@@ -91,7 +88,8 @@ export const startServices: StartServices = {
 };
 
 /** Make the same handler with the caller and account check chosen by the existing entry point. */
-export const { createSessionStartHandler, chatlessStartRefusal } = bindSessionStart(startServices);
+export const { createSessionStartHandler, chatlessStartRefusal, limitedStartMode } =
+  bindSessionStart(startServices);
 
 /** Keep the lease on the conversation side and read current computer facts synchronously. */
 export const preparedComputer: PreparedStartOwnerOptions['computer'] = {
