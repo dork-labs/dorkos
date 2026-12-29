@@ -26,7 +26,7 @@ import type {
 } from './agent-runtime.js';
 import type { AgentExecutionDefaults } from './agent-execution-defaults.js';
 import type { AuditActor, AuditOperation, AuditTarget } from './audit-schemas.js';
-import type { ReadMarkSource } from './computer-records.js';
+import type { HeldTurnEvent, ReadMarkSource } from './computer-records.js';
 import type { EarlyFileCaller } from './early-file-checks.js';
 import type { UiCanvasContent, UiCommand } from './schemas.js';
 import type { FailedSeatRecord } from './turn-start-carries.js';
@@ -108,6 +108,12 @@ export interface RuntimeTurnEvent {
   reason: string;
 }
 
+/** What DorkOS did to a turn something held: the row's words, and the event they are written from. */
+export interface HeldTurnReport extends RuntimeTurnEvent {
+  /** What happened. A computer sends this home, and its home writes the words. */
+  held: HeldTurnEvent;
+}
+
 /**
  * The audit log, as a computer reports a runtime's tool calls to it. The space
  * side names who acted, reads the target off the input, sweeps secrets and
@@ -123,8 +129,8 @@ export interface ToolCallReporter {
   targetOf(name: string, input: string): AuditTarget | null | undefined;
   /** Record one tool call. Whether it was written, or handed to its home. */
   record(report: ToolCallReport): boolean;
-  /** Record what DorkOS did to a whole turn. Whether it was written, or handed to its home. */
-  recordTurnEvent(event: RuntimeTurnEvent): boolean;
+  /** Record what DorkOS did to a held turn. Whether it was written, or handed to its home. */
+  recordTurnEvent(event: HeldTurnReport): boolean;
   /**
    * Record that an approved connector read may run. `true` only once the row is
    * WRITTEN: one that was sent and not yet confirmed answers `false`, and the read is refused.
@@ -315,8 +321,11 @@ export interface SpaceTurns {
   shellCheckDownSince(): string | undefined;
   /** Tell the person an agent's folder allow list is too long to show on a card. */
   tellFolderRulesTooLong(notice: { agentId: string; agentName: string; hash: string }): void;
-  /** Write the Activity line for a package whose hooks the Full preset ran or held back. */
-  recordPackageHooks(hooks: PackageHooksAtFull): void;
+  /**
+   * Write the Activity line for a package whose hooks the Full preset ran or held back. Whether
+   * it was written, or saved to go home: a package whose line was not is reported again.
+   */
+  recordPackageHooks(hooks: PackageHooksAtFull): boolean;
 }
 
 /** Thrown in place of a turn the seam cannot bound. */
@@ -416,7 +425,7 @@ export const UNWIRED_SPACE_TURNS: SpaceTurns = Object.freeze({
   shellCheckDownSince: () => undefined,
   tellFolderRulesTooLong: refuse,
   // `dorkos harness sync` projects hooks with no server and no Activity log to write to.
-  recordPackageHooks: () => undefined,
+  recordPackageHooks: () => false,
 });
 
 let filled: SpaceTurns | null = null;
@@ -454,6 +463,26 @@ export function requireSpaceTurns(): void {
   throw new Error(
     `DorkOS cannot start: nothing filled in the space side's half of a turn (${missing.join(', ')}), so it would refuse every turn.`
   );
+}
+
+/** Every answer of `given` that is still `whole`'s own, by its path. */
+function sameAs(whole: object, given: unknown, at = ''): string[] {
+  return Object.entries(whole).flatMap(([name, answer]) => {
+    const has = (given as Record<string, unknown> | null | undefined)?.[name];
+    if (typeof answer !== 'function') return sameAs(answer as object, has, `${at}${name}.`);
+    return has === answer ? [`${at}${name}`] : [];
+  });
+}
+
+/**
+ * The answers in the port that are still the closed ones it starts with. Each
+ * refuses or says no, and some lose what they were told, so a computer that
+ * runs real agents may hold none of them.
+ *
+ * @returns Each one's name, none when every answer was filled in.
+ */
+export function unwiredSpaceTurns(): string[] {
+  return sameAs(UNWIRED_SPACE_TURNS, spaceTurns());
 }
 
 /** The space side's half of a turn now: the closed one until boot fills it. */

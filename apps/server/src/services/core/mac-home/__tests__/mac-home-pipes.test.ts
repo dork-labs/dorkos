@@ -9,10 +9,13 @@
  * far port is its own.
  */
 import { randomBytes } from 'node:crypto';
+import fs from 'node:fs';
 import net from 'node:net';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { RELAY_MAC_LINK_PATH, type RelayLinkRequestV2 } from '@dorkos/shared/wire/link';
 import { readLinkedComputers, relaySecretHash } from '../../hub-relay/computer-store.js';
+import { settleFolderHome } from '../../session-relay/link/folder-home.js';
 import { signRelayLinkRequest } from '../../session-relay/link-signature.js';
 import { linkOverPipe } from '../../session-relay/link/link-over-pipe.js';
 import { computerSigningKey, readRelayPin } from '../../session-relay/pin-store.js';
@@ -270,6 +273,20 @@ describe('both keys are bound out of band (M2)', () => {
     );
     expect(answer).toEqual({ ok: false, reason: 'signature-failed' });
     expect(readRelayPin(far.dorkHome)).toBeNull();
+  });
+});
+
+describe('a data folder another home linked first', () => {
+  it('is refused before the code is sent, and the code links a new folder', async () => {
+    rig = await macHomeRig();
+    const pipe = await rig.sshPipe('forward-a');
+    const far = farComputer();
+    settleFolderHome(far.dorkHome, farComputer().key);
+    const code = rig.mint('forward-a', far.key);
+    expect(await linkThrough(pipe, far, code)).toEqual({ ok: false, reason: 'folder-has-home' });
+    expect(readRelayPin(far.dorkHome)).toBeNull();
+    fs.rmSync(path.join(far.dorkHome, 'session-relay', 'home-key'));
+    expect(await linkThrough(pipe, far, code)).toMatchObject({ ok: true });
   });
 });
 

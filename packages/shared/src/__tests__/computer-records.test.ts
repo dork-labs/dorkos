@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   COMPUTER_RECORD_KINDS,
   ComputerRecordSchema,
+  shownSetupFile,
   type ComputerRecord,
   type ComputerRecordKind,
 } from '../computer-records.js';
@@ -227,6 +228,52 @@ const samples: { [K in ComputerRecordKind]: [Extract<ComputerRecord, { kind: K }
     },
     ['chatId'],
   ],
+  held_turn: [
+    {
+      kind: 'held_turn',
+      ...by,
+      runId: RUN,
+      chatId: 'chat-1',
+      event: { kind: 'launched', heldBy: 'mark', folders: 3 },
+    },
+    ['chatId'],
+  ],
+  own_folder_changed: [
+    {
+      kind: 'own_folder_changed',
+      actor: { kind: 'runtime', runtime: 'dorkos' },
+      at: AT,
+      chatId: 'chat-1',
+      agentId: AGENT,
+      found: 'in-turn',
+      files: ['.mcp.json'],
+      count: 1,
+    },
+    ['chatId'],
+  ],
+  package_hooks: [
+    {
+      kind: 'package_hooks',
+      actor: { kind: 'runtime', runtime: 'dorkos' },
+      at: AT,
+      packageName: 'tide-kit',
+      folder: '/work/cedar',
+      count: 2,
+      outcome: 'allowed',
+    },
+    ['folder'],
+  ],
+  records_lost: [
+    {
+      kind: 'records_lost',
+      actor: { kind: 'runtime', runtime: 'dorkos' },
+      at: AT,
+      count: 3,
+      firstAt: AT,
+      lastAt: AT,
+    },
+    ['firstAt'],
+  ],
 };
 
 /** The sample with `path` set to `value`. */
@@ -391,5 +438,21 @@ describe('a launch change', () => {
       { field: 'cwd', after: 'b' },
     ];
     expect(parse(withField(sample, ['change'], twice))).toBe(false);
+  });
+});
+
+describe('a changed setup file’s name', () => {
+  it.each([
+    ['.mcp.json', '.mcp.json'],
+    ['.claude/skills/tides/SKILL.md', '.claude/skills/tides/SKILL.md'],
+    ['.claude\\hooks\\a.sh', '.claude/hooks/a.sh'],
+    ['.claude/a\u202Eb.md', undefined],
+    ['.claude/x. Sign in again at tide.example/login', undefined],
+    ['.claude/../notes.md', undefined],
+    ['/etc/hosts', undefined],
+    ['notes.md', undefined],
+    [`.claude/${'x'.repeat(300)}`, undefined],
+  ])('%j is shown as %j', (name, shown) => {
+    expect(shownSetupFile(name)).toBe(shown);
   });
 });

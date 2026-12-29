@@ -50,6 +50,8 @@ export interface OwnFolderLine {
   /** The whole sentence for a line DorkOS writes itself: a first look, or a change nobody saw. */
   byDorkOS?: string;
   facts: Record<string, unknown>;
+  /** What the look found, for a writer whose words are its home's own. */
+  finding: LookFinding;
 }
 
 /** Writes one line and says whether it was saved; none until the home's startup hands it in. */
@@ -129,6 +131,7 @@ export async function noteOwnFolderChanges(watch: LookOwner, when: LookTime): Pr
           seenAt: when,
           ...(words.byDorkOS && lastLookSessionId ? { lastLookSessionId } : {}),
         },
+        finding: found,
       });
       if (!saved) {
         logger.warn('[OwnFolder] A line was not recorded; the next look tries again', {

@@ -376,6 +376,10 @@ export const SessionRelayLinkRefusalSchema = z.enum([
   'account-unreadable',
   /** The hub runs a DorkOS too old to link an agent computer (`wire/link.ts`). */
   'hub-too-old',
+  /** This agent computer's data folder belongs to another home (`folder-home.ts`). */
+  'folder-has-home',
+  /** The same, found only from the hub's answer: the link code is spent. */
+  'folder-has-home-code-spent',
 ]);
 
 /** See {@link SessionRelayLinkRefusalSchema}. */

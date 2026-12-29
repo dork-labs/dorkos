@@ -43,6 +43,84 @@ const PIN: RelayPin = {
   paused: false,
 };
 
+describe('an agent computer’s data folder', () => {
+  const OTHER = randomBytes(32).toString('base64url');
+  const pinFile = () => path.join(home, 'session-relay', 'pin.json');
+  beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-relay-pin-'));
+  });
+  afterEach(() => {
+    fs.rmSync(home, { recursive: true, force: true });
+  });
+
+  it('links to its home again after an unlink, at a new address and with a new secret', async () => {
+    await writeRelayPin(PIN, home);
+    clearRelayPin(home);
+    const again = {
+      ...PIN,
+      hubOrigin: 'https://moved.hub.example.test',
+      relaySecret: randomBytes(32).toString('base64url'),
+    };
+    await writeRelayPin(again, home);
+    expect(readRelayPin(home)).toEqual(again);
+  });
+
+  it('takes no other home, whether the link is made or a pin file is put there', async () => {
+    await writeRelayPin(PIN, home);
+    clearRelayPin(home);
+    await expect(writeRelayPin({ ...PIN, hubKey: OTHER }, home)).rejects.toThrow('another DorkOS');
+    expect(fs.existsSync(pinFile())).toBe(false);
+    fs.writeFileSync(pinFile(), JSON.stringify({ ...PIN, hubKey: OTHER }));
+    expect(readRelayPin(home)).toBeNull();
+  });
+
+  it('keeps the home of a pin saved before folders had one', async () => {
+    fs.mkdirSync(path.dirname(pinFile()), { recursive: true });
+    fs.writeFileSync(pinFile(), JSON.stringify(PIN));
+    expect(readRelayPin(home)).toEqual(PIN);
+    clearRelayPin(home);
+    await expect(writeRelayPin({ ...PIN, hubKey: OTHER }, home)).rejects.toThrow('another DorkOS');
+  });
+
+  it.each([
+    ['once its home is saved', true],
+    ['before its home could be saved', false],
+  ])('keeps its link while nothing can be written there, %s', async (_when, settled) => {
+    await writeRelayPin(PIN, home);
+    const folder = path.dirname(pinFile());
+    const homeKey = path.join(folder, 'home-key');
+    if (!settled) fs.rmSync(homeKey);
+    fs.chmodSync(folder, 0o500);
+    try {
+      expect(readRelayPin(home)).toEqual(PIN);
+      expect(fs.existsSync(homeKey)).toBe(settled);
+      if (settled) {
+        fs.writeFileSync(pinFile(), JSON.stringify({ ...PIN, hubKey: OTHER }));
+        expect(readRelayPin(home)).toBeNull();
+        fs.writeFileSync(pinFile(), JSON.stringify(PIN));
+      }
+    } finally {
+      fs.chmodSync(folder, 0o700);
+    }
+    await expect(writeRelayPin({ ...PIN, hubKey: OTHER }, home)).rejects.toThrow('another DorkOS');
+    expect(readRelayPin(home)).toEqual(PIN);
+  });
+
+  it('is linked to no other home as a person’s own computer either', async () => {
+    await writeRelayPin(PIN, home);
+    clearRelayPin(home);
+    const own = { ...PIN, role: 'computer', hubKey: OTHER } as const;
+    await expect(writeRelayPin(own, home)).rejects.toThrow('another DorkOS');
+  });
+
+  it('is tied to nobody on a person’s own computer, which may change hubs', async () => {
+    await writeRelayPin({ ...PIN, role: 'computer' }, home);
+    clearRelayPin(home);
+    await writeRelayPin({ ...PIN, role: 'computer', hubKey: OTHER }, home);
+    expect(readRelayPin(home)?.hubKey).toBe(OTHER);
+  });
+});
+
 describe('the relay pin', () => {
   beforeEach(() => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'dorkos-relay-pin-'));

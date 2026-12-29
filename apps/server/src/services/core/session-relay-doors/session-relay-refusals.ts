@@ -124,6 +124,16 @@ export const SESSION_RELAY_LINK_REFUSALS: Readonly<
     status: 409,
     detail: 'Your hub needs a newer DorkOS for this. Update it, then link again.',
   },
+  'folder-has-home': {
+    code: 'conflict',
+    status: 409,
+    detail: 'This data folder belongs to another DorkOS. Link with a new, empty data folder.',
+  },
+  'folder-has-home-code-spent': {
+    code: 'conflict',
+    status: 409,
+    detail: 'This data folder belongs to another DorkOS. Use a new code and empty data folder.',
+  },
 };
 
 /**

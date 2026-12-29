@@ -20,6 +20,7 @@
 import type { HookCallback, HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
+import { HELD_TURN_WORDS, heldTurnLine, type HeldTurnEvent } from '@dorkos/shared/computer-records';
 import { spaceTurns } from '@dorkos/shared/space-turn-port';
 import { recordRuntimeToolCall } from '../shared/tools/record-tool-use.js';
 import { logger } from '../../../lib/logger.js';
@@ -100,15 +101,6 @@ const SHELL_REFUSAL_REASONS: Record<ShellRefusalVerdict, string> = {
   'no-check': 'Refused: The check couldn’t start.',
 };
 
-/** Why a held turn was held, as a refusal's audit line names it (DOR-5023). */
-const HELD_BY_WORDS: Record<FolderHold, string> = {
-  mark: 'this turn read words from someone other than you',
-  note: 'this turn read words someone passed on from outside your team',
-  stranger: 'this turn was started by someone this chat doesn’t know',
-  background: 'this turn continues work from an earlier turn that had less permission',
-  limit: 'this turn runs with less permission than this chat allows',
-};
-
 /**
  * The audit line for a write a held turn was refused, into a folder whose code runs without a
  * click: one fixed line per hold, so the record shows what was stopped and why (DOR-5023).
@@ -117,7 +109,7 @@ const HELD_BY_WORDS: Record<FolderHold, string> = {
  * @internal Exported for testing.
  */
 export function heldRefusalReason(heldBy: FolderHold): string {
-  return `Refused: It changes a folder whose code runs without asking, and ${HELD_BY_WORDS[heldBy]}.`;
+  return `Refused: It changes a folder whose code runs without asking, and ${HELD_TURN_WORDS[heldBy]}.`;
 }
 
 /**
@@ -127,7 +119,7 @@ export function heldRefusalReason(heldBy: FolderHold): string {
  * @param heldBy - What held the turn.
  */
 export function heldEditNotice(heldBy: FolderHold): string {
-  return `DorkOS declined this edit: it changes a folder whose code runs without asking, and ${HELD_BY_WORDS[heldBy]}.`;
+  return `DorkOS declined this edit: it changes a folder whose code runs without asking, and ${HELD_TURN_WORDS[heldBy]}.`;
 }
 
 /**
@@ -137,7 +129,7 @@ export function heldEditNotice(heldBy: FolderHold): string {
  * @param heldBy - What held the turn.
  */
 export function heldEscalationReason(heldBy: FolderHold): string {
-  return `Refused: It asks to run outside its sandbox, and ${HELD_BY_WORDS[heldBy]}.`;
+  return `Refused: It asks to run outside its sandbox, and ${HELD_TURN_WORDS[heldBy]}.`;
 }
 
 /**
@@ -147,7 +139,7 @@ export function heldEscalationReason(heldBy: FolderHold): string {
  * @param heldBy - What held the turn.
  */
 export function heldEscalationNotice(heldBy: FolderHold): string {
-  return `DorkOS declined this request: it asks to run outside its sandbox, and ${HELD_BY_WORDS[heldBy]}.`;
+  return `DorkOS declined this request: it asks to run outside its sandbox, and ${HELD_TURN_WORDS[heldBy]}.`;
 }
 
 /**
@@ -170,34 +162,17 @@ export const HELD_TURN_STOPPED_NOTICE =
 export function recordHeldTurn(
   runtime: string,
   turn: { sessionId: string } & Pick<MessageOpts, 'cwd' | 'forAgent' | 'roomTurn'>,
-  event:
-    | { kind: 'launched'; heldBy: FolderHold; folders: number }
-    | { kind: 'stopped'; heldBy: FolderHold }
+  event: HeldTurnEvent
 ): void {
   try {
     const actor = spaceTurns().toolCalls.actorOf(runtime, turn);
     if (!actor) return;
-    const why = HELD_BY_WORDS[event.heldBy];
-    const folders = event.kind === 'launched' && event.folders === 1 ? 'folder' : 'folders';
     spaceTurns().toolCalls.recordTurnEvent({
       runtime,
       sessionId: turn.sessionId,
       actor,
-      ...(event.kind === 'launched'
-        ? {
-            action: 'runtime.held_folders',
-            operation: 'modify',
-            outcome: 'ok',
-            summary: `Made ${event.folders} ${folders} read-only for this turn`,
-            reason: `Read-only: ${event.folders} ${folders} whose code runs without asking, because ${why}.`,
-          }
-        : {
-            action: 'runtime.held_turn_stopped',
-            operation: 'execute',
-            outcome: 'refused',
-            summary: 'Stopped this turn',
-            reason: `Stopped: ${why} while it ran. From the next turn, folders whose code runs without asking are read-only.`,
-          }),
+      ...heldTurnLine(event),
+      held: event,
     });
   } catch (err) {
     // What DorkOS did stands whether or not it could be written down.

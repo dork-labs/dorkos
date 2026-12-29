@@ -8,7 +8,7 @@
  *
  * @module services/runs/records/ports
  */
-import type { ComputerRecordOf } from '@dorkos/shared/computer-records';
+import type { ComputerRecordOf, HeldTurnLine } from '@dorkos/shared/computer-records';
 import type { UserConfig } from '@dorkos/shared/config-schema';
 import type { FullAction } from '../../core/turn-power/full-autonomy.js';
 import type { ReadMarkSource } from '../../core/turn-power/live-outsider-turns.js';
@@ -143,6 +143,22 @@ export interface RecordPorts {
    * @returns Whether a row was written.
    */
   computerLaunch?: (row: ComputerLaunchRow, hostId: string, agentPath?: string) => boolean;
+  /**
+   * What DorkOS did to a held turn on another computer, as an audit row: by the
+   * agent at `agentPath`, or an agent DorkOS cannot name; its source names the
+   * computer.
+   *
+   * @returns Whether a row was written.
+   */
+  computerHeldTurn?: (
+    line: HeldTurnLine,
+    turn: { runtime: string; sessionId: string; agentPath?: string },
+    hostId: string
+  ) => boolean;
+  /** Whether this home placed the agent on that computer. */
+  placedOn?: (agentId: string, hostId: string) => boolean;
+  /** What this home calls a linked computer, or `undefined` when it has no name for it. */
+  computerName?: (hostId: string) => string | undefined;
   /**
    * `recordRuntimeToolCall`, its actor the agent at `agentPath`, or an agent
    * DorkOS cannot name when there is none.

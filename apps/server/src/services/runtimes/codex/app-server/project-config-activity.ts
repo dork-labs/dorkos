@@ -67,7 +67,6 @@ export function projectConfigActivityReady(): boolean {
  * record on its chat's live run, for its home to write (`project-config-report.ts`).
  *
  * @param warn - Where a line that cannot be sent is said.
- * @public Staged for W20 (DOR-5163): the computer's entry installs it in this slot.
  */
 export function createProjectConfigHomeWriter(warn: NoticeWarn): ProjectConfigActivityPort {
   const send = computerProjectConfigLines('codex_project_config.loaded', warn);

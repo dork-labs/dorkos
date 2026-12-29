@@ -292,6 +292,27 @@ describe('a turn that ends while nothing can be saved', () => {
     expect(parts.facts.slice(before)).toEqual([delivered, ended]);
   });
 
+  it.each(['refused', 'undone'])(
+    'tells the home first that a turn its runtime opened started, when that write was %s',
+    async (how) => {
+      const parts = takerParts();
+      const own = { ...ended, runId: OTHER };
+      parts.disk.full = how === 'refused';
+      if (how === 'refused') expect(() => parts.started(OTHER, 'runtime')).toThrow(/full/u);
+      else parts.started(OTHER, 'runtime');
+      parts.facts.length = 0;
+      parts.disk.full = false;
+      parts.turns.report(own);
+      parts.taker.status();
+      expect(parts.facts).toMatchObject([{ kind: 'started', runId: OTHER }, own]);
+      // The home answered both: nothing is left to say.
+      for (const body of parts.facts.splice(0))
+        parts.turns.answered({ kind: 'fact', runId: OTHER, body });
+      parts.taker.status();
+      expect(parts.facts).toEqual([]);
+    }
+  );
+
   it('is written again when the commit of its ended fact failed', async () => {
     const parts = await running();
     parts.turns.report(ended);

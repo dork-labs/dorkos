@@ -68,6 +68,7 @@ import { relaySecretHash } from '../hub-relay/computer-store.js';
 export { relaySecretHash };
 import { captureCloudV1Context, resolveCloudIdentity } from '../cloud/v1-client.js';
 import { signRelayLinkRequest, verifyRelayLinkResponse } from './link-signature.js';
+import { FolderHasHomeError } from './link/folder-home.js';
 import {
   RELAY_HUB_COMPUTER_LINK,
   computerSigningKey,
@@ -437,6 +438,8 @@ export async function linkToHub(
   try {
     await writeRelayPin(pin, dorkHome);
   } catch (error) {
+    // Only the answer names the hub's key, so the hub has stored its row: the owner removes it there.
+    if (error instanceof FolderHasHomeError) return refused('folder-has-home-code-spent');
     logger.warn('[SessionRelay] The link could not be saved', { error: (error as Error).name });
     return refused('hub-unreachable');
   }

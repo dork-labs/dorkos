@@ -192,6 +192,18 @@ describe('the computer entry', () => {
       expect(named(message)).toEqual([name]);
       writers[name]!(true);
     }
+    // An answer still the port's own closed one, or no word of the pauses, stops it too.
+    const { UNWIRED_SPACE_TURNS } = await import('@dorkos/shared/space-turn-port');
+    const { ports } = double;
+    const { lastTurnLevel, toolCalls } = UNWIRED_SPACE_TURNS;
+    const calls = { ...ports.spaceTurns.toolCalls, record: toolCalls.record };
+    const closed = { ...ports.spaceTurns, lastTurnLevel, toolCalls: calls };
+    await expect(start({ ...ports, spaceTurns: closed }, [claude])).rejects.toThrow(
+      /its home answers nothing for lastTurnLevel, toolCalls\.record\.$/u
+    );
+    await expect(start({ ...ports, pauses: () => undefined }, [claude])).rejects.toThrow(
+      /: nothing tells it which agents are paused\.$/u
+    );
     expect(runtimeRegistry.listRuntimes()).toEqual([]);
     await (await real()).stop();
     expect(runtimeRegistry.listRuntimes()).toHaveLength(1);
