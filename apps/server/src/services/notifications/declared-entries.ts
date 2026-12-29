@@ -99,7 +99,11 @@ import {
 import {
   PROGRAM_CARRIED_OVER_ENTRIES,
   type ProgramCarriedOverPayloads,
-} from './emitters/program-carried-over.js';
+} from './emitters/programs/program-carried-over.js';
+import {
+  PROGRAM_FILES_ENTRIES,
+  type ProgramFilesPayloads,
+} from './emitters/programs/program-files.js';
 import {
   EXTENSION_STOPPED_ENTRIES,
   type ExtensionStoppedPayloads,
@@ -142,6 +146,7 @@ export interface DeclaredPayloads
     TodoChangePayloads,
     FolderRulesTooLongPayloads,
     ProgramCarriedOverPayloads,
+    ProgramFilesPayloads,
     ExtensionStoppedPayloads,
     WorkNotStartedPayloads,
     RestartNoticePayloads,
@@ -170,6 +175,7 @@ export const DECLARED_ENTRIES = {
   ...TODO_CHANGE_ENTRIES,
   ...FOLDER_RULES_TOO_LONG_ENTRIES,
   ...PROGRAM_CARRIED_OVER_ENTRIES,
+  ...PROGRAM_FILES_ENTRIES,
   ...EXTENSION_STOPPED_ENTRIES,
   ...WORK_NOT_STARTED_ENTRIES,
   ...RESTART_NOTICE_ENTRIES,
@@ -204,6 +210,8 @@ export const DECLARED_WIRED_KINDS = [
   'todo.changed',
   'agent.folder_rules_too_long',
   'program.carried_over',
+  'program.files_unset',
+  'program.own_chats_files',
   'extension.stopped',
   'extension.work_not_started',
   'turn.restarted',
@@ -213,3 +221,6 @@ export const DECLARED_WIRED_KINDS = [
   'marketplace.updates_available',
   ...SPENDING_NOTIFICATION_KINDS,
 ] as const;
+
+/** The notices about programs that stand until their owner sets each one, and record both ends. */
+export type ProgramStandingKind = 'program.carried_over' | 'program.files_unset';

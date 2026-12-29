@@ -26,6 +26,7 @@ export function createMockProgram(overrides: Partial<ProgramView> = {}): Program
     wordsTrusted: false,
     reach: 'own',
     carriedOver: false,
+    files: false,
     savedKey: false,
     enabled: true,
     createdAt: new Date(0).toISOString(),

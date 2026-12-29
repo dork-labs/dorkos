@@ -17,7 +17,7 @@ import {
   type ProgramLevel,
   type ProgramReach,
 } from '@dorkos/shared/program-schemas';
-import { and, apikey, eq, inArray, programCallers, sql, type Db } from '@dorkos/db';
+import { and, apikey, eq, inArray, isNull, programCallers, sql, type Db } from '@dorkos/db';
 
 /** One program as stored, before anything decides what the caller sees. */
 export interface StoredProgram {
@@ -33,6 +33,8 @@ export interface StoredProgram {
   readonly reach: ProgramReach;
   /** True while its reach is still the one an upgrade kept. */
   readonly carriedOver: boolean;
+  /** Whether its owner turned on Files on this computer; null when never asked. */
+  readonly files: boolean | null;
   /** False for a key turned off. */
   readonly enabled: boolean;
   /** When the key was made. ISO 8601. */
@@ -47,6 +49,7 @@ export interface ProgramChange {
   readonly level?: ProgramLevel | null;
   readonly wordsTrusted?: boolean;
   readonly reach?: ProgramReach;
+  readonly files?: boolean;
 }
 
 /** A name for a key that has none: "Program" and its stored first characters (spec §8.5). */
@@ -84,6 +87,7 @@ function selectPrograms(db: Db) {
       wordsTrusted: programCallers.wordsTrusted,
       reach: programCallers.reach,
       carriedOver: programCallers.carriedOver,
+      files: programCallers.files,
     })
     .from(apikey)
     .leftJoin(programCallers, eq(programCallers.keyId, apikey.id));
@@ -100,6 +104,7 @@ function toStored(row: ProgramRow): StoredProgram {
     wordsTrusted: row.wordsTrusted ?? false,
     reach: row.reach ?? 'own',
     carriedOver: row.carriedOver ?? false,
+    files: row.files ?? null,
     enabled: row.enabled !== false,
     createdAt: row.createdAt.toISOString(),
     expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
@@ -132,10 +137,26 @@ export function getProgram(db: Db, ownerId: string, programId: string): StoredPr
 }
 
 /**
+ * The switch a change leaves: off with a reach of its own chats, else what the
+ * change says, else as it was. Null, never asked, is only ever a key from before
+ * the switch: a key set for the first time, or just given all chats, was asked.
+ */
+function filesAfter(
+  row: { reach: ProgramReach; files: boolean | null } | undefined,
+  change: ProgramChange
+): boolean | null {
+  if (change.reach === 'own') return false;
+  if (change.files !== undefined) return change.files;
+  if (row === undefined || (change.reach === 'all' && row.reach === 'own')) return false;
+  return row.files;
+}
+
+/**
  * Write what the owner set for a program, and its name: only the fields the
  * change names, merged onto the row as it stands inside one transaction, so a
  * rename never writes back a level another change just lowered. Setting the
- * reach clears the upgrade's carried-over mark: the reach is now chosen.
+ * reach clears the upgrade's carried-over mark: the reach is now chosen. A key
+ * narrowed to its own chats has its files turned off with it.
  *
  * @param db - The server's database.
  * @param programId - The key's record id, already checked to be the owner's.
@@ -156,10 +177,12 @@ export function writeProgram(
         : change.level === null
           ? null
           : JSON.stringify(change.level);
+    const reach = change.reach ?? row?.reach ?? 'own';
     const values = {
       levelJson: level,
       wordsTrusted: change.wordsTrusted ?? row?.wordsTrusted ?? false,
-      reach: change.reach ?? row?.reach ?? 'own',
+      reach,
+      files: filesAfter(row, change),
       carriedOver: change.reach === undefined ? (row?.carriedOver ?? false) : false,
       setBy,
       updatedAt: new Date().toISOString(),
@@ -224,6 +247,47 @@ export function carriedOverPrograms(
         a.createdAt.getTime() - b.createdAt.getTime() || (a.programId < b.programId ? -1 : 1)
     )
     .map((row) => ({ programId: row.programId, name: nameOf(row.name, row.start) }));
+}
+
+/**
+ * The owner's programs with this reach whose Files on this computer was never
+ * set, oldest key first. A key with no settings row was never one to ask about.
+ *
+ * @param db - The server's database.
+ * @param ownerId - The install owner's account id; none has no programs.
+ * @param reach - Which reach to look at.
+ */
+export function filesUnsetPrograms(
+  db: Db,
+  ownerId: string | undefined,
+  reach: ProgramReach
+): StoredProgram[] {
+  if (ownerId === undefined) return [];
+  return selectPrograms(db)
+    .where(
+      and(
+        eq(apikey.referenceId, ownerId),
+        eq(programCallers.reach, reach),
+        isNull(programCallers.files)
+      )
+    )
+    .all()
+    .map(toStored)
+    .sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0));
+}
+
+/**
+ * Store Files on this computer as off for programs whose switch was never set.
+ *
+ * @param db - The server's database.
+ * @param programIds - The keys' record ids.
+ */
+export function storeFilesOff(db: Db, programIds: string[]): void {
+  if (programIds.length === 0) return;
+  db.update(programCallers)
+    .set({ files: false })
+    .where(and(inArray(programCallers.keyId, programIds), isNull(programCallers.files)))
+    .run();
 }
 
 /**

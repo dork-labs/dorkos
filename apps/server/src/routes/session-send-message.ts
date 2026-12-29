@@ -79,6 +79,8 @@ export function sendMessageControl(
   assertChatBoxTurns(deps.turns);
   return {
     mayReadChat,
+    folderRefusal: ({ folderRefusal }, chatId, folders) =>
+      folderRefusal(deps.meshCore, folders, chatId),
     isUnusedId: async (chatId, cwd) =>
       !sessionIsReserved(chatId) && !(await sessionExists(chatId, cwd).catch(() => true)),
     send: (message) =>

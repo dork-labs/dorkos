@@ -99,7 +99,7 @@ function keyAt(level: ProgramLevelName | 'no level', saved = false): void {
     setting: (id) => {
       keyId = id;
       const set = level === 'no level' ? null : PROGRAM_LEVELS[level];
-      return { reach: 'all', level: set, wordsTrusted: false };
+      return { reach: 'all', level: set, wordsTrusted: false, files: true };
     },
     seated: () => new Set(),
     savedKeyId: () => (saved ? keyId : undefined),

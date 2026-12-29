@@ -11,6 +11,7 @@ import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { installPrograms, keyUser } from '../../lib/program-reach/__tests__/program-fixture.js';
+import { filesRefusal } from '../../lib/program-reach/file-doors.js';
 import { installProgramReach, LOWEST_LEVEL } from '../../lib/program-reach/program-reach.js';
 import {
   setSendMessageControl,
@@ -55,7 +56,7 @@ async function sendAs(
 
 /** Send with a key that has this row, through one door. */
 async function sendWithKey(
-  row: { reach: 'own' | 'all'; levelJson?: string },
+  row: { reach: 'own' | 'all'; levelJson?: string; files?: boolean },
   door: Door,
   body: Record<string, unknown> = {}
 ) {
@@ -80,7 +81,13 @@ beforeEach(() => {
   send.mockReset().mockResolvedValue(RECEIPT);
   mayReadChat.mockReset().mockReturnValue(true);
   isUnusedId.mockReset().mockResolvedValue(false);
-  setSendMessageControl({ send, mayReadChat, isUnusedId });
+  setSendMessageControl({
+    send,
+    mayReadChat,
+    // The caller's own rule, for a chat with no folder yet.
+    folderRefusal: (launch, _chatId, folders) => launch.folderRefusal(undefined, folders),
+    isUnusedId,
+  });
 });
 
 afterEach(() => {
@@ -133,6 +140,21 @@ describe.each([
     const res = await sendWithKey({ reach: 'own' }, door, { create: true });
     expect([res.status, res.body.code]).toEqual([404, 'session_not_found']);
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it('takes a folder no agent has from a key with files only, asked before it looks there', async () => {
+    const elsewhere = { create: true, cwd: '/made-up/elsewhere' };
+    const refused = await sendWithKey({ reach: 'all', files: false }, door, elsewhere);
+    expect([refused.status, refused.body.code, refused.body.detail]).toEqual([
+      403,
+      'forbidden',
+      filesRefusal('folder', 'all').error,
+    ]);
+    expect(isUnusedId).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect((await sendWithKey({ reach: 'all', files: true }, door, elsewhere)).status).toBe(
+      accepted
+    );
   });
 
   it('asks a window with no session for the person first', async () => {

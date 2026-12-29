@@ -13,7 +13,7 @@ import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { apikey, createDb, programCallers, runMigrations, type Db } from '@dorkos/db';
 import { programLevelName } from '@dorkos/shared/program-schemas';
 
-import { syncCarriedOverNotice, type CarriedOverNotice } from '../carried-over-notice.js';
+import { syncCarriedOverNotice, type ProgramsNotice } from '../carried-over-notice.js';
 import { createSavedKeyRef } from '../saved-key.js';
 import { getProgram, sweepOrphanedPrograms, writeProgram } from '../program-store.js';
 
@@ -151,12 +151,12 @@ describe('a program’s write', () => {
 describe('the owner’s carried-over notice', () => {
   /** The Inbox's half, recording what was raised and closed and which one is open. */
   function inbox(openAtStart?: string) {
-    const raised: CarriedOverNotice[] = [];
-    const resolved: CarriedOverNotice[] = [];
+    const raised: ProgramsNotice[] = [];
+    const resolved: ProgramsNotice[] = [];
     let open = openAtStart;
     const port = {
-      raise: (notice: CarriedOverNotice) => void (raised.push(notice), (open = notice.since)),
-      resolve: (notice: CarriedOverNotice) => void (resolved.push(notice), (open = undefined)),
+      raise: (notice: ProgramsNotice) => void (raised.push(notice), (open = notice.since)),
+      resolve: (notice: ProgramsNotice) => void (resolved.push(notice), (open = undefined)),
       openSince: () => open,
     };
     return { port, raised, resolved };

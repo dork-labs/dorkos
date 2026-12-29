@@ -18868,6 +18868,8 @@
           "agent.secret_files",
           "agent.folder_rules_too_long",
           "program.carried_over",
+          "program.files_unset",
+          "program.own_chats_files",
           "account.signin_review",
           "shell.check_down",
           "report.undelivered",
@@ -74482,7 +74484,7 @@
           "Program"
         ],
         "summary": "Make a program",
-        "description": "Make an API key for a program, with a name, a level, whether its messages count as yours, and what it may read. The key is shown once, in `key`, and never again. Held until the owner confirms it’s them, at this computer.",
+        "description": "Make an API key for a program, with a name, a level, whether its messages count as yours, what it may read, and whether it has files. The key is shown once, in `key`, and never again. Held until the owner confirms it’s them, at this computer.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -74606,6 +74608,10 @@
                       "all"
                     ],
                     "description": "What it may read; `own` unless set."
+                  },
+                  "files": {
+                    "type": "boolean",
+                    "description": "Files on this computer: whether it may read files, list folders, add agents, and start chats in any folder DorkOS can open. Needs `all` reach."
                   }
                 },
                 "required": [
@@ -74744,11 +74750,18 @@
                         "own",
                         "all"
                       ],
-                      "description": "What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open."
+                      "description": "Which chats it may read: `own` its own conversations, `all` every chat on this computer."
                     },
                     "carriedOver": {
                       "type": "boolean",
                       "description": "True while its reach is still the `all` an upgrade kept for it, not one chosen."
+                    },
+                    "files": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ],
+                      "description": "Whether its owner turned on Files on this computer; null when never asked, which counts as off. A key at Full autonomy that reads all chats has files either way."
                     },
                     "savedKey": {
                       "type": "boolean",
@@ -74791,6 +74804,7 @@
                     "wordsTrusted",
                     "reach",
                     "carriedOver",
+                    "files",
                     "savedKey",
                     "enabled",
                     "createdAt",
@@ -74931,7 +74945,7 @@
           "Program"
         ],
         "summary": "See your programs",
-        "description": "Your API keys and what each may do: its level, whether its messages count as yours, and what it may read. Never a key. Newest first, a page at a time: pass `nextCursor` back as `cursor` for the next. A key made or revoked while paging can repeat or be missed.",
+        "description": "Your API keys and what each may do: its level, whether its messages count as yours, what it may read, and whether it has files. Never a key. Newest first, a page at a time: pass `nextCursor` back as `cursor` for the next. A key made or revoked while paging can repeat or be missed.",
         "parameters": [
           {
             "schema": {
@@ -75092,11 +75106,18 @@
                               "own",
                               "all"
                             ],
-                            "description": "What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open."
+                            "description": "Which chats it may read: `own` its own conversations, `all` every chat on this computer."
                           },
                           "carriedOver": {
                             "type": "boolean",
                             "description": "True while its reach is still the `all` an upgrade kept for it, not one chosen."
+                          },
+                          "files": {
+                            "type": [
+                              "boolean",
+                              "null"
+                            ],
+                            "description": "Whether its owner turned on Files on this computer; null when never asked, which counts as off. A key at Full autonomy that reads all chats has files either way."
                           },
                           "savedKey": {
                             "type": "boolean",
@@ -75132,6 +75153,7 @@
                           "wordsTrusted",
                           "reach",
                           "carriedOver",
+                          "files",
                           "savedKey",
                           "enabled",
                           "createdAt",
@@ -75266,7 +75288,7 @@
           "Program"
         ],
         "summary": "Change a program",
-        "description": "Rename a program, or change its level, whether its messages count as yours, or what it may read. A change that gives it more is held until the owner confirms it’s them; one that only lowers, narrows or renames runs at once. The command line’s own key is never raised.",
+        "description": "Rename a program, or change its level, whether its messages count as yours, what it may read, or whether it has files. A change that gives it more is held until the owner confirms it’s them; one that only lowers, narrows or renames runs at once. The command line’s own key is never raised.",
         "parameters": [
           {
             "schema": {
@@ -75403,7 +75425,11 @@
                       "own",
                       "all"
                     ],
-                    "description": "What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open."
+                    "description": "Which chats it may read: `own` its own conversations, `all` every chat on this computer."
+                  },
+                  "files": {
+                    "type": "boolean",
+                    "description": "Files on this computer: whether it may read files, list folders, add agents, and start chats in any folder DorkOS can open. Needs `all` reach."
                   }
                 },
                 "additionalProperties": false
@@ -75539,11 +75565,18 @@
                         "own",
                         "all"
                       ],
-                      "description": "What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open."
+                      "description": "Which chats it may read: `own` its own conversations, `all` every chat on this computer."
                     },
                     "carriedOver": {
                       "type": "boolean",
                       "description": "True while its reach is still the `all` an upgrade kept for it, not one chosen."
+                    },
+                    "files": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ],
+                      "description": "Whether its owner turned on Files on this computer; null when never asked, which counts as off. A key at Full autonomy that reads all chats has files either way."
                     },
                     "savedKey": {
                       "type": "boolean",
@@ -75579,6 +75612,7 @@
                     "wordsTrusted",
                     "reach",
                     "carriedOver",
+                    "files",
                     "savedKey",
                     "enabled",
                     "createdAt",

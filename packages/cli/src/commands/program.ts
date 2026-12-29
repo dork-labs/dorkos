@@ -13,6 +13,7 @@
  */
 import { parseArgs } from 'node:util';
 import {
+  fullIncludesFiles,
   programLevelName,
   type ProgramListPage,
   type ProgramView,
@@ -95,6 +96,14 @@ function reachText(program: ProgramView): string {
   return program.carriedOver ? 'all chats (carried over)' : 'all chats';
 }
 
+/** Whether a program has files: its own switch, or Full autonomy with all chats. */
+function filesText(program: ProgramView): string {
+  const level = program.savedKey ? null : program.level;
+  return program.files === true || fullIncludesFiles({ level, reach: program.reach })
+    ? 'yes'
+    : 'no';
+}
+
 /**
  * Implements `dorkos program list`.
  *
@@ -121,9 +130,10 @@ export async function runProgramList(args: ProgramListArgs): Promise<number> {
       levelText(program),
       program.wordsTrusted ? 'yes' : 'no',
       reachText(program),
+      filesText(program),
       program.createdAt,
     ]);
-    console.log(renderTable(['NAME', 'LEVEL', 'TRUSTED', 'READS', 'MADE'], rows));
+    console.log(renderTable(['NAME', 'LEVEL', 'TRUSTED', 'READS', 'FILES', 'MADE'], rows));
     if (page.nextCursor) console.log(`More: --cursor ${page.nextCursor}`);
     return 0;
   } catch (err) {

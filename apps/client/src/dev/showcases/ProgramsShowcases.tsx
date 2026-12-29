@@ -11,7 +11,7 @@ import { ShowcaseLabel } from '../ShowcaseLabel';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Made-up programs: one set to Act, one carried over from before programs, the command line's own. */
+/** Made-up programs: one set to Act, two that read all chats (carried over, Full), the command line's own. */
 function samplePrograms(): ProgramView[] {
   const now = Date.now();
   const base = {
@@ -20,6 +20,7 @@ function samplePrograms(): ProgramView[] {
     savedKey: false,
     enabled: true,
     expiresAt: null,
+    files: false,
   };
   return [
     {
@@ -37,7 +38,16 @@ function samplePrograms(): ProgramView[] {
       level: null,
       reach: 'all',
       carriedOver: true,
+      files: null,
       createdAt: new Date(now - 90 * DAY).toISOString(),
+    },
+    {
+      ...base,
+      programId: 'key-full',
+      name: 'Release helper',
+      level: PROGRAM_LEVELS['Full autonomy'],
+      reach: 'all',
+      createdAt: new Date(now - 100 * DAY).toISOString(),
     },
     {
       ...base,
@@ -95,7 +105,7 @@ export function ProgramsShowcases() {
       description="The owner's API keys in Login & security, each with a level and what it may read. Open one to change it."
     >
       <ShowcaseLabel>
-        Three programs: set to Act, carried over, the command line’s own
+        Four programs: set to Act, carried over, Full autonomy, the command line’s own
       </ShowcaseLabel>
       <ShowcaseDemo>
         <QueryClientProvider client={client}>

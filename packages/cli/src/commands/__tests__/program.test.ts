@@ -61,6 +61,20 @@ describe('dorkos program list', () => {
               wordsTrusted: false,
               reach: 'all',
               carriedOver: true,
+              files: null,
+              savedKey: false,
+              enabled: true,
+              createdAt: '2026-11-28T00:00:00.000Z',
+              expiresAt: null,
+            },
+            {
+              programId: 'key-2',
+              name: 'Release helper',
+              level: { asks: 'never', reach: 'everything' },
+              wordsTrusted: false,
+              reach: 'all',
+              carriedOver: false,
+              files: false,
               savedKey: false,
               enabled: true,
               createdAt: '2026-11-28T00:00:00.000Z',
@@ -77,7 +91,9 @@ describe('dorkos program list', () => {
     const printed = out.join('\n');
     expect(printed).toContain('Nightly report');
     expect(printed).toContain('Read only');
-    expect(printed).toContain('all chats (carried over)');
+    expect(printed).toMatch(/all chats \(carried over\) +no /);
+    // Full autonomy with all chats includes files.
+    expect(printed).toMatch(/Release helper .*all chats +yes /);
     expect(printed).toContain('--cursor c-2');
   });
 

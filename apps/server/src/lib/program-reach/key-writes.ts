@@ -31,8 +31,15 @@
 import { isExtensionCapabilityId, type CapabilityTier } from '@dorkos/shared/capabilities';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { namedInstructionFields } from '../../services/core/operator/agent-file-inputs.js';
+import type { FilesHold } from './file-doors.js';
 import { NO_KEY_REFUSAL } from './no-key-doors.js';
-import { LOWEST_LEVEL, isFullAutonomy, isSavedKey, programTurnOf } from './program-reach.js';
+import {
+  LOWEST_LEVEL,
+  filesHoldOf,
+  isFullAutonomy,
+  isSavedKey,
+  programTurnOf,
+} from './program-reach.js';
 
 /**
  * A capability's answer for a program's key.
@@ -339,6 +346,8 @@ export interface KeyWrites {
    * For a route with no card to ask with (`key-level-gate.ts`).
    */
   runsUnasked(): boolean;
+  /** Why the key has no files on this computer, or `undefined` when it has (`file-doors.ts`). */
+  filesHold(): FilesHold | undefined;
 }
 
 const READ_ONLY: KeyRefusal = {
@@ -431,6 +440,7 @@ function byLevel(level: () => TurnPermissionLevel, keyId: string | undefined): K
     },
     mayAsk: asksByLevel,
     runsUnasked: () => isFullAutonomy(level()),
+    filesHold: () => filesHoldOf(keyId),
   };
 }
 
@@ -446,6 +456,7 @@ const SAVED_KEY_HERE: KeyWrites = {
   asks: () => false,
   mayAsk: () => false,
   runsUnasked: () => true,
+  filesHold: () => undefined,
 };
 
 /**

@@ -12,6 +12,9 @@
  * that does not exist, and a new chat by a name it chose is refused. The list
  * of chats filters itself (`sessions.list`).
  *
+ * Ahead of that, a key of either reach without files is refused the routes that
+ * read files or take a folder (`file-doors.ts`), with `403 forbidden`.
+ *
  * @module middleware/program-reach-gate
  */
 import type { MiddlewareHandler } from 'hono';
@@ -27,6 +30,8 @@ import {
   type ChatDoor,
 } from '../lib/program-reach/chat-doors.js';
 import { ownReachRefusal } from '../lib/program-reach/no-key-doors.js';
+import { fileRouteAsk, filesRefusal } from '../lib/program-reach/file-doors.js';
+import { requestKeyWrites } from '../lib/program-reach/key-level-gate.js';
 import { holdsSeat, seatScopeOf } from '../lib/program-reach/program-reach.js';
 
 /** The refusal a person-only door gives a seat-bound caller. */
@@ -41,6 +46,9 @@ export const programReachGate: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const method = c.req.method;
   const path = c.req.path;
   if (!path.startsWith('/api/')) return next();
+  const ask = fileRouteAsk(method, path, () => readJsonBody(c));
+  const hold = ask && (await requestKeyWrites(honoRequestFacts(c)))?.filesHold();
+  if (ask && hold) return problem(c, 'forbidden', { detail: filesRefusal(ask, hold).error });
   const door = chatDoorOf(method, path);
   if (!door) return next();
   const scope = seatScopeOf(honoRequestFacts(c));

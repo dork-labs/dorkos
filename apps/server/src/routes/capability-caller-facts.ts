@@ -33,6 +33,7 @@ import { commandScopeCallerOf } from '../startup/steps/capability-wiring/command
 import { accountOwnerRefusalCode } from './cloud-owner-bar.js';
 import { feedbackReaderOf } from './feedback-reader.js';
 import { agentSecretWriteOf } from './extension-secret-agent-gate.js';
+import { keyChatFolderRefusal, keyFolderRefusal } from './key-folder.js';
 import { deskGoesOnWithoutSheet } from './step-up-guard.js';
 import { roomPostBound } from './room-post-bound.js';
 import {
@@ -105,6 +106,14 @@ const FACTS: {
         action?: string,
         named?: string
       ) => chatPlaceRefusal(facts, meshCore, sessionId, action, named),
+      folderRefusal: (
+        meshCore: Parameters<typeof keyFolderRefusal>[1],
+        folders: Parameters<typeof keyFolderRefusal>[2],
+        chatId?: string
+      ) =>
+        chatId === undefined
+          ? keyFolderRefusal(facts, meshCore, folders)
+          : keyChatFolderRefusal(facts, meshCore, chatId, folders),
       roomPostBound: (roomKind: string | undefined, callerKind: string) =>
         roomPostBound(facts, roomKind, callerKind),
     }),

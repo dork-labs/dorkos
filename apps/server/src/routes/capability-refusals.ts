@@ -25,6 +25,7 @@ import { PROGRAM_TOOL_REFUSALS } from '../services/core/auth/programs/program-re
 import { SEND_TOOL_REFUSALS } from '../services/runs/sends/send-refusals.js';
 import { NO_KEY_REFUSAL } from '../lib/program-reach/no-key-doors.js';
 import { KEY_WRITE_TOOL_REFUSALS } from '../lib/program-reach/key-writes.js';
+import { KEY_FILES_TOOL_REFUSALS } from '../lib/program-reach/file-doors.js';
 import { PROGRAM_CLAIM_TOOL_REFUSALS } from '../services/conversations/claims/program-claim-refusals.js';
 import { GLOBAL_MCP_TOOL_REFUSALS } from '../services/mesh/global-mcp/global-mcp-refusals.js';
 import { TELEMETRY_DESTINATION_TOOL_REFUSALS } from '../services/telemetry/sink/destination-refusals.js';
@@ -357,6 +358,7 @@ const TOOL_REFUSALS: Readonly<Record<string, Refusal>> = {
   ...SEND_TOOL_REFUSALS,
   ...PROGRAM_CLAIM_TOOL_REFUSALS,
   ...KEY_WRITE_TOOL_REFUSALS,
+  ...KEY_FILES_TOOL_REFUSALS,
   // The permission reads and writes kept the hand routes' codes and sentences (DOR-4978), an
   // Undo's `conflicts` too (`PERMISSIONS_UNKNOWN_AGENT` among them).
   ...PERMISSION_TOOL_REFUSALS,

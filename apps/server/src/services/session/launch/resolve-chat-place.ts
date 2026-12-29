@@ -96,6 +96,45 @@ function chatPlaceDeps(overrides: Partial<ResolveChatPlaceDeps>): ResolveChatPla
 }
 
 /**
+ * The folder a chat something already holds stands in, or `undefined` when none
+ * is known: live runtime binding, native binding, then runtime discovery. It
+ * wins over any folder a caller names.
+ */
+async function boundFolderOf(
+  session: ChatPlaceSessionResolution,
+  sessionId: string,
+  deps: ResolveChatPlaceDeps
+): Promise<string | undefined> {
+  if (!session.bound) return undefined;
+  return (
+    session.runtime.getSessionCwd?.(sessionId) ??
+    deps.nativeSessionCwd(sessionId) ??
+    (await session.runtime.findSession?.(sessionId))?.cwd
+  );
+}
+
+/**
+ * The folder a chat keeps whatever folder a caller names for it, or `undefined`
+ * for a new chat, or one whose folder can't be read.
+ *
+ * @param sessionId - The chat.
+ * @param overrides - Seams for place resolution, for a test.
+ */
+export async function ownChatFolder(
+  sessionId: string,
+  overrides: Partial<ResolveChatPlaceDeps> = {}
+): Promise<string | undefined> {
+  const deps = chatPlaceDeps(overrides);
+  try {
+    return (
+      (await boundFolderOf(await deps.resolveSession(sessionId), sessionId, deps)) || undefined
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Resolve a chat's bound-runtime cwd, then its room-aware agent/default place.
  *
  * The established-session ladder is the same one an incoming message has
@@ -117,14 +156,7 @@ export async function resolveChatPlace(
 ): Promise<ResolvedChatPlace | RefusedChatPlace> {
   const deps = chatPlaceDeps(overrides);
   const session = await deps.resolveSession(input.sessionId);
-  let effectiveCwd = input.cwd;
-  if (session.bound) {
-    const actual =
-      session.runtime.getSessionCwd?.(input.sessionId) ??
-      deps.nativeSessionCwd(input.sessionId) ??
-      (await session.runtime.findSession?.(input.sessionId))?.cwd;
-    if (actual) effectiveCwd = actual;
-  }
+  const effectiveCwd = (await boundFolderOf(session, input.sessionId, deps)) || input.cwd;
 
   if (input.workspaceKeyed && !session.bound) {
     const room = input.expectedRoomId ? input.roomSessionPlace?.roomFor(input.sessionId) : null;

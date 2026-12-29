@@ -9,7 +9,13 @@ import { installProgramReach, programReachStoreFor } from '../program-reach.js';
 /** A key as Better Auth stores it, with the row its owner set, if any. */
 export interface FixtureKey {
   readonly id: string;
-  readonly row?: { reach: 'own' | 'all'; levelJson?: string; wordsTrusted?: boolean };
+  readonly row?: {
+    reach: 'own' | 'all';
+    levelJson?: string;
+    wordsTrusted?: boolean;
+    /** Files on this computer; left out for a key whose owner was never asked. */
+    files?: boolean;
+  };
 }
 
 /**
@@ -30,13 +36,15 @@ export function installPrograms(
      VALUES (?, ?, 'dk_x', 'dk_', 'owner-1', ?, 1, 1)`
   );
   const addRow = db.$client.prepare(
-    `INSERT INTO program_callers (key_id, level_json, words_trusted, reach, updated_at)
-     VALUES (?, ?, ?, ?, 'now')`
+    `INSERT INTO program_callers (key_id, level_json, words_trusted, reach, files, updated_at)
+     VALUES (?, ?, ?, ?, ?, 'now')`
   );
   for (const key of keys) {
     addKey.run(key.id, key.id, `hash-${key.id}`);
     if (key.row) {
-      addRow.run(key.id, key.row.levelJson ?? null, key.row.wordsTrusted ? 1 : 0, key.row.reach);
+      const { levelJson, wordsTrusted, reach, files } = key.row;
+      const stored = files === undefined ? null : Number(files);
+      addRow.run(key.id, levelJson ?? null, wordsTrusted ? 1 : 0, reach, stored);
     }
   }
   // D5's seat table has no numbered migration on this stack yet (the lead numbers it when
@@ -63,15 +71,14 @@ export function keyUser(keyId: string) {
 }
 
 /**
- * Every key reaches all chats at the lowest level, as every key from before
- * the reach did (spec §8.5): for a test of a door's own answer to a key, which
+ * Every key reaches all chats and has files, at the lowest level: for a test of a door's own answer to a key, which
  * the reach would otherwise answer first. Undo with `installProgramReach(null)`.
  *
  * @param level - Every key's level, for a door the level would otherwise answer first.
  */
 export function everyKeyReachesAll(level: TurnPermissionLevel | null = null): void {
   installProgramReach({
-    setting: () => ({ reach: 'all', level, wordsTrusted: false }),
+    setting: () => ({ reach: 'all', level, wordsTrusted: false, files: true }),
     seated: () => new Set(),
     savedKeyId: () => undefined,
   });

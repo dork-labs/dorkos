@@ -120,6 +120,7 @@ import {
 } from '@dorkos/shared/capabilities';
 import type { CapabilityDefinition } from './capability-definition.js';
 import { CapabilityToolError } from './mcp-envelope.js';
+import { fileCapabilityRefusal } from '../../../lib/program-reach/file-doors.js';
 import type { KeyWrites } from '../../../lib/program-reach/key-writes.js';
 import type { SeatScope } from '../../../lib/program-reach/program-reach.js';
 import {
@@ -319,6 +320,9 @@ export interface SuppliedCallerProofs {
  * - A person-only capability (`surfaces.http.audience: 'person'`) runs only
  *   with a {@link PersonCaller} or a trusted marker, whatever door the call
  *   came through (ADR 261123-170830); anything else is refused `PERSON_ONLY`.
+ * - A program's key without files reads none and picks no folder
+ *   (`fileCapabilityRefusal`, by the table in `lib/program-reach/file-doors.ts`).
+ *   Asked first, so a key that reads only its own chats is told about files.
  * - A seat-bound caller reaches only its own chats (`SeatScope.refusal`,
  *   by the table in `lib/program-reach/chat-doors.ts`).
  * - A program's key changes only what its level allows (`KeyWrites.refusal`,
@@ -360,6 +364,10 @@ export function assertCallerProofs(
     const error = capability.surfaces.http?.agentsUse ?? PERSON_ONLY_MESSAGE;
     throw new CapabilityToolError({ error, code: PERSON_ONLY_CODE });
   }
+  // A key without files is told so before its seats or its level answer.
+  const hold = supplied.keyWrites?.filesHold();
+  const filesRefused = hold && fileCapabilityRefusal(hold, id, input);
+  if (filesRefused) throw new CapabilityToolError({ ...filesRefused });
   // A chat past a seat-bound caller's seats answers as missing; a person-only one refuses.
   const seatRefusal = supplied.seatScope?.refusal(id, input);
   if (seatRefusal) throw new CapabilityToolError(seatRefusal);

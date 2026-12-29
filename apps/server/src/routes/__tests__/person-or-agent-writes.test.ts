@@ -436,7 +436,7 @@ describe('a program’s key', () => {
     const saved = as === 'saved';
     const level = saved || as === 'no level' ? null : PROGRAM_LEVELS[as];
     installProgramReach({
-      setting: () => ({ reach: saved ? 'own' : 'all', level, wordsTrusted: false }),
+      setting: () => ({ reach: saved ? 'own' : 'all', level, wordsTrusted: false, files: true }),
       seated: () => new Set(),
       savedKeyId: () => (saved ? asked.id : undefined),
     });
