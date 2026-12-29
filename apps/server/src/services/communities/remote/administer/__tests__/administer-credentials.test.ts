@@ -261,19 +261,19 @@ describe('where the manage credential is kept', () => {
 });
 
 describe('who may load it', () => {
-  it('is reached only by the wiring and person-only routes', async () => {
+  it('is reached only by the wiring and the person-only capabilities', async () => {
     // Purpose: fails if an agent path, tool or adapter starts reaching the manage credential,
-    // through its module or its accessor (security rule 3). Add a file here only if every route
-    // in it is guarded by `resolveCommunityOwner`.
+    // through its module or its accessor (security rule 3). Add a file here only if everything
+    // that reaches it is behind the owner check (`callerBar: 'space-owner'`).
     const root = join(import.meta.dirname, '../../../../..');
     const files = await sourceFiles(root);
     const found = await credentialReach(root, files);
     expect(found.module.sort()).toEqual([
-      'routes/community-administer.ts',
+      'services/communities/doors/space-owner-settings.ts',
       'services/communities/remote/state.ts',
     ]);
     expect(found.accessor.sort()).toEqual([
-      'routes/community-connections.ts',
+      'services/communities/doors/space-owner-settings.ts',
       'services/communities/remote/state.ts',
     ]);
   });

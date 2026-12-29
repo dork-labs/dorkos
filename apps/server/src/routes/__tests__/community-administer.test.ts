@@ -1,49 +1,48 @@
-import { Hono } from 'hono';
-import { describe, expect, it, vi } from 'vitest';
-import type { ApiEnv } from '../../http/api-chain.js';
+/** Whether the app can manage a space: the owner reads two flags, and no agent reaches them. */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { configManager } from '../../services/core/config-manager.js';
+import type { SpaceOwnerSettings } from '../../services/communities/doors/space-owner-settings.js';
+import { spacesDomain } from '../../services/communities/doors/spaces-domain.js';
 import { RemoteConnectionNotFoundError } from '../../services/communities/remote/connection-store.js';
-import { addAdministerRoutes, type AdministerState } from '../community-administer.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
+import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 const REF = 'remote_0123456789abcdef0123456789abcdef';
+const path = (ref: string) => `/api/community-connections/${ref}/administer`;
 
-/** The router with a stand-in owner check: `agent` is refused as `resolveCommunityOwner` does. */
-function router(state: AdministerState['state']) {
-  const app = new Hono<ApiEnv>();
-  addAdministerRoutes(
-    app,
-    (c) =>
-      c.req.header('x-dorkos-agent')
-        ? c.json({ error: 'An agent cannot manage space connections.' }, 403)
-        : 'owner-a',
-    () => ({ state })
-  );
-  return app;
-}
+describe('GET /api/community-connections/:ref/administer', () => {
+  const state = vi.fn<ReturnType<SpaceOwnerSettings['administer']>['state']>();
+  const owner = frontDoorStepUpHarness(() => {
+    configManager.set('spaces', { enabled: true, official: { url: '' } });
+    setRoomService(createRoomSubsystem({ db: owner.db() }).service);
+    return [
+      capabilityGroup(spacesDomain, { spaceOwnerSettings: { administer: () => ({ state }) } }),
+    ];
+  });
+  beforeEach(() => {
+    state.mockReset();
+    state.mockResolvedValue({ canAdminister: false, administerAvailable: true });
+  });
 
-describe('GET /:ref/administer', () => {
   it('answers the owner with the two flags and nothing else', async () => {
-    const state = vi.fn(async () => ({ canAdminister: false, administerAvailable: true }));
-    const response = await router(state).request(`/${REF}/administer`);
+    const response = await owner.call('get', path(REF));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ canAdminister: false, administerAvailable: true });
-    expect(state).toHaveBeenCalledWith(REF, 'owner-a');
+    expect(response.body).toEqual({ canAdminister: false, administerAvailable: true });
+    expect(state).toHaveBeenCalledWith(REF, expect.any(String));
   });
 
   it('refuses an agent before reading anything', async () => {
     // Purpose: fails if an agent's request reaches the manage credentials at all (rule 3).
-    const state = vi.fn();
-    const response = await router(state).request(`/${REF}/administer`, {
-      headers: { 'x-dorkos-agent': 'agent-1' },
-    });
+    const response = await owner.call('get', path(REF)).set('x-dorkos-agent', 'agent-1');
     expect(response.status).toBe(403);
     expect(state).not.toHaveBeenCalled();
   });
 
   it('answers 404 for a bad ref or another owner’s connection', async () => {
-    const state = vi.fn(async () => {
-      throw new RemoteConnectionNotFoundError();
-    });
-    expect((await router(state).request('/not-a-ref/administer')).status).toBe(404);
-    expect((await router(state).request(`/${REF}/administer`)).status).toBe(404);
+    state.mockRejectedValue(new RemoteConnectionNotFoundError());
+    expect((await owner.call('get', path('not.a.ref'))).status).toBe(404);
+    expect(state).not.toHaveBeenCalled();
+    expect((await owner.call('get', path(REF))).status).toBe(404);
   });
 });

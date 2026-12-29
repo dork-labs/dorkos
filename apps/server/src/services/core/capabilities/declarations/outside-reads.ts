@@ -35,6 +35,19 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'spaces.get_standing': 'outside',
   'spaces.accept_rules': 'outside',
   'spaces.set_display_name': 'outside',
+  'spaces.get_settings': 'outside',
+  'spaces.get_membership': 'outside',
+  'spaces.list_members': 'outside',
+  'spaces.get_rules': 'outside',
+  'spaces.list_rooms': 'outside',
+  'spaces.get_room': 'outside',
+  'spaces.list_entries': 'outside',
+  'spaces.post_message': 'outside',
+  'spaces.list_room_members': 'outside',
+  'spaces.join_room': 'outside',
+  'spaces.get_read_cursor': 'outside',
+  // The owner's agents' waiting messages, which can quote what others wrote.
+  'spaces.retry_delivery': 'outside',
   // ── A room, read from the app's own room reads (DOR-4978) ──────────────────
   // An agent's token can reach these over HTTP too. Unlike the room tools, which tell a
   // team-only room from one with a stranger in it (`self`), they cannot, and a room's titles,

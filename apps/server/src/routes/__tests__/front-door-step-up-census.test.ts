@@ -25,8 +25,6 @@ const M3_GROUPS = [
   'runtimes',
   'runtimes-account-eligibility',
   'community-connections',
-  'community-answer-in',
-  'community-teammate-spend',
   'canvas-doc-route-controls',
   'extensions',
   'permissions',
@@ -141,8 +139,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
     'The mount’s mini app bar; no routes. A secret write behind it holds through the mount (`http.stepUp`).',
   'extensions-person-bar.ts': 'Shared extension person bar; its callers are classified here.',
   'remote-community-http.ts': 'Shared space request helper; no write route.',
-  'community-space-settings.ts': 'Reads a space’s settings; no write route.',
-  'community-administer.ts': 'Space administration answers; no lasting grant here.',
   'debug.ts': 'Reads which owner-only views to show; no write route.',
   'team.ts': 'Reads the team; no write route.',
   'session-person-birth.ts':
@@ -153,8 +149,7 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
   'hook-review-routes.ts': 'Asks about a hook again; grants nothing (N).',
   'read-cursors.ts': 'Moves a read marker (N).',
-  'remote-communities.ts':
-    'The person’s own messages and memberships in a space; halts only lower (N).',
+  'remote-communities.ts': 'The person’s own files in a space (N).',
   'session-queue-handler.ts': 'Edits, removes or steers one queued message (N).',
   // Held in DOR-3648 (remote approval step-up), which merges first or in the same release.
   'approvals.ts': 'Card answers are held in DOR-3648.',
@@ -424,8 +419,6 @@ describe('front-door write census', () => {
       'mini-app-access-page': '/api/connectors',
       'runtimes-account-eligibility': '/api/runtimes',
       'community-connections': '/api/community-connections',
-      'community-answer-in': '/api/community-connections',
-      'community-teammate-spend': '/api/community-connections',
       'canvas-doc-route-controls': '/api/canvas/docs',
       permissions: '/api',
       'relay-adapter-setting-routes': '/api/relay',

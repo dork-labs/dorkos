@@ -650,12 +650,12 @@ describe('contract: the space routes, driven by hand (login off)', () => {
     });
     await check(server, {
       method: 'POST',
-      path: `${room}/deliveries/unknown-key/retry`,
+      path: `${room}/deliveries/unknown-key/attempts`,
       expect: { status: 404, schema: DETAIL('That message isn’t waiting to send.') },
     });
     await check(server, {
       method: 'POST',
-      path: `${room}/deliveries/${'k'.repeat(129)}/retry`,
+      path: `${room}/deliveries/${'k'.repeat(129)}/attempts`,
       expect: { status: 400, schema: DETAIL('Use valid space, room and delivery identifiers.') },
     });
     await check(server, {

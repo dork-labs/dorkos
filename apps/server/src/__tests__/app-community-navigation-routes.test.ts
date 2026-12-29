@@ -140,6 +140,7 @@ import { composeRegistry } from '../services/core/capabilities/index.js';
 import { CLOUD_FOLDER_READS } from '../services/core/cloud/cloud-read-capabilities.js';
 import { createCloudDomains } from '../services/core/cloud/doors/cloud-domains.js';
 import { communityMoveUploads } from '../services/core/cloud/community-move-upload.js';
+import { spacesDomain } from '../services/communities/doors/spaces-domain.js';
 import { SPACE_SWITCHES } from '../services/communities/space-switches.js';
 
 const target = swappableServer();
@@ -147,7 +148,7 @@ const target = swappableServer();
 /** A finished app with the production API mounts, routed as the running server routes. */
 function bootApp() {
   const admission = new MainRequestAdmission();
-  // The hosted-space reads and writes are capabilities the mount serves (DOR-4978).
+  // The hosted-space reads and writes, and a space's settings, are capabilities the mount serves (DOR-4978).
   const unused = async () => ({}) as never;
   const cloud = createCloudDomains({
     ...CLOUD_FOLDER_READS,
@@ -159,7 +160,7 @@ function bootApp() {
     checkLink: unused,
     unlink: unused,
   });
-  const capabilities = composeRegistry(cloud, { logger: noopLogger });
+  const capabilities = composeRegistry([...cloud, spacesDomain], { logger: noopLogger });
   return target.mount(composedListener(admission, { capabilities }));
 }
 

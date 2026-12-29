@@ -151,6 +151,8 @@ describe('a hold that reads the owner', () => {
 
   it('refuses to compose a hold that reads the owner behind any other bar', () => {
     const { callerBar: _bar, ownerOnly: _only, audience: _who, ...http } = reading.surfaces.http!;
-    expect(() => compose({ ...reading, surfaces: { http } })).toThrow(/account-decision bar/);
+    expect(() => compose({ ...reading, surfaces: { http } })).toThrow(
+      /account-decision or space-owner bar/
+    );
   });
 });

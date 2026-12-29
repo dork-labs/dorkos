@@ -994,6 +994,64 @@
       "rules": ["none"],
       "bar": "space-owner",
       "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may report a message in a space from another device; no agent may, even with the owner's key."
+    },
+    "PUT /api/community-connections/:ref/wake-agents-from": {
+      "reach": "handler-rules",
+      "rules": ["no-raise"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may stop members of a space waking their agents from another device; the hold's front-door half refuses the network anything more."
+    },
+    "PUT /api/community-connections/:ref/answer-in": {
+      "reach": "handler-rules",
+      "rules": ["no-raise"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may take channels away from where their agents answer from another device; the hold's front-door half refuses the network anything more."
+    },
+    "PUT /api/community-connections/:ref/teammate-spend": {
+      "reach": "list",
+      "reason": "The central network list refuses every change to spending limits."
+    },
+    "POST /api/communities/:ref/rooms/:roomId/entries": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space owner's bar decides; the post goes to the space, as the hand route sent it."
+    },
+    "POST /api/communities/:ref/rooms/:roomId/membership": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may join a room of a space from another device."
+    },
+    "DELETE /api/communities/:ref/rooms/:roomId/membership": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may leave a room of a space from another device."
+    },
+    "PUT /api/communities/:ref/rooms/:roomId/read-cursor": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may save where they last read in a space from another device."
+    },
+    "POST /api/communities/:ref/rooms/:roomId/deliveries/:idempotencyKey/attempts": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may send one of their agents' waiting messages again from another device. The old path was POST /api/communities/:ref/rooms/:roomId/deliveries/:idempotencyKey/retry."
+    },
+    "POST /api/communities/:ref/rooms/:roomId/halt": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may stop their agents' work in a room of a space from another device."
+    },
+    "POST /api/communities/:ref/rooms/:roomId/agents/:localAgentId/halt": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may stop one agent's work in a room of a space from another device."
     }
   }
 }

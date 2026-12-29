@@ -1289,6 +1289,21 @@
       "terms": ["connection"],
       "contains": "That space connection doesn’t exist.",
       "reason": "The owner's stored link to a space (DOR-4978): the resource /api/community-connections names, a Connections-domain noun, not network health."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/space-owner-settings.ts",
+      "terms": ["connection", "community", "session"],
+      "reason": "DOR-4978. The refusals the owner's settings for a space document, for the developer API reference: the owner's link to a space, the X-DorkOS-Community-Owner header by its code name, and a signed-in browser session, which is a sign-in, not a chat."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/space-owner-setting-capabilities.ts",
+      "terms": ["connection"],
+      "reason": "DOR-4978. Descriptions of the owner's settings for a space, for the developer API reference: the connection is the owner's link to a space, the resource /api/community-connections names, never network health."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/space-settings-read-capabilities.ts",
+      "terms": ["session"],
+      "reason": "DOR-4978. A refusal's description, for the developer API reference: a signed-in browser session, which is a sign-in, not a chat."
     }
   ]
 }

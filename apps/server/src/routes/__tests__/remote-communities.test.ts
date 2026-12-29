@@ -440,7 +440,7 @@ describe('qualified remote community writes and live projections', () => {
           .send(Buffer.from('x')),
       () =>
         request(testServer).post(
-          `/api/communities/${fixture.ref}/rooms/room-a/deliveries/blocked/retry`
+          `/api/communities/${fixture.ref}/rooms/room-a/deliveries/blocked/attempts`
         ),
       () => request(testServer).get(`/api/communities/${fixture.ref}/rooms/room-a/events`),
       () => request(testServer).get(`/api/communities/${fixture.ref}/agents`),
@@ -1216,7 +1216,7 @@ describe('qualified remote community writes and live projections', () => {
 
   it('releases only an owner-qualified pending delivery through the worker retry gate', async () => {
     const response = await request(testServer).post(
-      `/api/communities/${fixture.ref}/rooms/room-a/deliveries/delivery-retry-a/retry`
+      `/api/communities/${fixture.ref}/rooms/room-a/deliveries/delivery-retry-a/attempts`
     );
     expect(response.status).toBe(200);
     expect(response.body.deliveries[0]).toMatchObject({
@@ -1225,7 +1225,7 @@ describe('qualified remote community writes and live projections', () => {
       retryable: true,
     });
     const malformed = await request(testServer).post(
-      `/api/communities/bad%21/rooms/room-a/deliveries/delivery-retry-a/retry`
+      `/api/communities/bad%21/rooms/room-a/deliveries/delivery-retry-a/attempts`
     );
     expect(malformed.status).toBe(400);
   });
@@ -1233,7 +1233,7 @@ describe('qualified remote community writes and live projections', () => {
   it('treats an already in-flight or queued delivery as an idempotent accepted retry', async () => {
     fixture.retryResult = 'in-flight';
     const response = await request(testServer).post(
-      `/api/communities/${fixture.ref}/rooms/room-a/deliveries/delivery-retry-a/retry`
+      `/api/communities/${fixture.ref}/rooms/room-a/deliveries/delivery-retry-a/attempts`
     );
     expect(response.status).toBe(202);
     expect(response.body).toMatchObject({
@@ -1258,7 +1258,7 @@ describe('qualified remote community writes and live projections', () => {
 
     fixture.retryResult = 'queued';
     const queued = await request(testServer).post(
-      `/api/communities/${fixture.ref}/rooms/room-a/deliveries/delivery-retry-a/retry`
+      `/api/communities/${fixture.ref}/rooms/room-a/deliveries/delivery-retry-a/attempts`
     );
     expect(queued.status).toBe(202);
     expect(queued.body).toMatchObject({
@@ -1269,7 +1269,7 @@ describe('qualified remote community writes and live projections', () => {
 
     fixture.retryResult = 'terminal';
     const terminal = await request(testServer).post(
-      `/api/communities/${fixture.ref}/rooms/room-a/deliveries/delivery-retry-a/retry`
+      `/api/communities/${fixture.ref}/rooms/room-a/deliveries/delivery-retry-a/attempts`
     );
     expect(terminal.status).toBe(409);
     expect(terminal.body).toMatchObject({

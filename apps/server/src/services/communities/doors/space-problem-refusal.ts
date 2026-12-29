@@ -21,7 +21,7 @@ const SPACE_REFUSED = 'SPACE_REFUSED';
 
 /** The statuses a refusal about a space is documented with, and so may be sent with. */
 const SPACE_REFUSAL_STATUSES = [
-  400, 403, 404, 409, 410, 412, 413, 415, 423, 429, 502,
+  400, 403, 404, 409, 410, 412, 413, 415, 423, 429, 502, 503,
 ] as const satisfies readonly CapabilityHttpErrorStatus[];
 
 type SpaceRefusalStatus = (typeof SPACE_REFUSAL_STATUSES)[number];

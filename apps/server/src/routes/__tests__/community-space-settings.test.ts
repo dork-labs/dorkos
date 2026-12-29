@@ -28,7 +28,9 @@ vi.mock('../../services/core/auth/index.js', () => ({
   getAuth: () => undefined,
 }));
 vi.mock('../../services/core/config-manager.js', () => ({
-  configManager: { get: vi.fn(() => undefined) },
+  configManager: {
+    get: vi.fn((key: string) => (key === 'spaces' ? { enabled: true } : undefined)),
+  },
 }));
 vi.mock('../../lib/caller-authority.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/caller-authority.js')>()),
@@ -36,20 +38,21 @@ vi.mock('../../lib/caller-authority.js', async (importOriginal) => ({
   requireOperatorCookieUnderLogin: () => undefined,
 }));
 vi.mock('../../services/communities/remote/state.js', () => ({
+  getOfficialSpace: () => ({ origin: () => null }),
   getRemoteCommunityAdapter: vi.fn(),
   getRemotePairingService: vi.fn(),
   getRemoteWakePolicy: vi.fn(),
   getRemoteConnectionStore: vi.fn(),
 }));
 
-import { createCommunityConnectionsRoutes } from '../community-connections.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { logger } from '../../lib/logger.js';
+import { spacesDomain } from '../../services/communities/doors/spaces-domain.js';
 import {
   RemoteConnectionAuthorizationError,
   RemoteConnectionStore,
 } from '../../services/communities/remote/connection-store.js';
-import { RemoteCommunityPairingService } from '../../services/communities/remote/pairing-service.js';
 import {
   PinnedHttpError,
   PinnedOriginError,
@@ -118,21 +121,12 @@ function reader(cacheDirectory = directory) {
 }
 
 async function serve(spaceSettings: SpaceSettingsReader): Promise<Server> {
-  const store = new RemoteConnectionStore(directory);
   const listening = createServer(
-    honoGroupListener({
-      path: '/api/community-connections',
-      routes: createCommunityConnectionsRoutes(
-        new RemoteCommunityPairingService(store),
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        spaceSettings
-      ),
-    })
+    honoGroupListener(
+      capabilityGroup(spacesDomain, {
+        spaceOwnerSettings: { spaceSettings: () => spaceSettings },
+      })
+    )
   ).listen(0, '127.0.0.1');
   await once(listening, 'listening');
   return listening;

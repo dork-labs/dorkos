@@ -1,8 +1,10 @@
 /** Raising or removing a space's teammate spending limit needs confirmation; lowering stays free. */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Hono } from 'hono';
-import type { ApiEnv } from '../../http/api-chain.js';
-import { addTeammateSpendRoutes, type TeammateSpendPolicy } from '../community-teammate-spend.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { configManager } from '../../services/core/config-manager.js';
+import { spacesDomain } from '../../services/communities/doors/spaces-domain.js';
+import type { SpaceOwnerSettings } from '../../services/communities/doors/space-owner-settings.js';
+import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 const REF = 'remote_spend_a';
@@ -10,7 +12,7 @@ const PATH = `/api/community-connections/${REF}/teammate-spend`;
 
 describe('teammate spending limit confirmation', () => {
   let limit: number | null = null;
-  const spend: TeammateSpendPolicy = {
+  const spend: ReturnType<SpaceOwnerSettings['teammateSpend']> = {
     summary: async () => ({
       monthlyLimitUsd: limit,
       spentUsd: 0,
@@ -22,14 +24,13 @@ describe('teammate spending limit confirmation', () => {
     },
   };
   const owner = frontDoorStepUpHarness(() => {
-    const routes = new Hono<ApiEnv>();
-    addTeammateSpendRoutes(
-      routes,
-      () => 'northwind-owner',
-      () => spend,
-      () => false
-    );
-    return [{ path: '/api/community-connections', routes }];
+    configManager.set('spaces', { enabled: true, official: { url: '' } });
+    setRoomService(createRoomSubsystem({ db: owner.db() }).service);
+    return [
+      capabilityGroup(spacesDomain, {
+        spaceOwnerSettings: { teammateSpend: () => spend, hasAgentsHere: () => false },
+      }),
+    ];
   });
   beforeEach(() => {
     limit = 5;

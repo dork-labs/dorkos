@@ -71,7 +71,7 @@ const SPACE_SETTINGS_BAR: PersonBarCopy = {
  * @param facts - The real request's facts.
  * @returns The refusal, or `null` when the person at the app is asking.
  */
-export function assessSpaceReader(facts: RequestFacts): Problem | null {
+function assessSpaceReader(facts: RequestFacts): Problem | null {
   const refusal = assessPerson(facts, SPACE_SETTINGS_BAR);
   if (refusal) return refusal.body;
   if (facts.user?.credential === 'api-key' || presentsProgramCredential(facts)) {

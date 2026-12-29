@@ -380,8 +380,39 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'PUT /api/communities/:ref/rules/acceptance',
       'PUT /api/communities/:ref/me/display-name',
       'POST /api/communities/:ref/rooms/:roomId/entries/:entryId/reports',
+      'GET /api/communities/:ref/rooms',
+      'GET /api/communities/:ref/rooms/:roomId',
+      'GET /api/communities/:ref/rooms/:roomId/entries',
+      'POST /api/communities/:ref/rooms/:roomId/entries',
+      'GET /api/communities/:ref/rooms/:roomId/members',
+      'POST /api/communities/:ref/rooms/:roomId/membership',
+      'DELETE /api/communities/:ref/rooms/:roomId/membership',
+      'GET /api/communities/:ref/rooms/:roomId/read-cursor',
+      'PUT /api/communities/:ref/rooms/:roomId/read-cursor',
+      'POST /api/communities/:ref/rooms/:roomId/deliveries/:idempotencyKey/attempts',
+      'POST /api/communities/:ref/rooms/:roomId/halt',
+      'POST /api/communities/:ref/rooms/:roomId/agents/:localAgentId/halt',
     ].map((door) => [
       `${door} skips ALL /api/communities/*`,
+      covers(1, 'Its `spaceGate` answers `spaces_disabled` first while spaces are off.'),
+    ])
+  ),
+  // The same switch on what the owner decided about one connected space.
+  ...Object.fromEntries(
+    [
+      'GET /api/community-connections/:ref/wake-agents-from',
+      'GET /api/community-connections/:ref/answer-in',
+      'GET /api/community-connections/:ref/teammate-spend',
+      'PUT /api/community-connections/:ref/wake-agents-from',
+      'PUT /api/community-connections/:ref/answer-in',
+      'PUT /api/community-connections/:ref/teammate-spend',
+      'GET /api/community-connections/:ref/administer',
+      'GET /api/community-connections/:ref/space/settings',
+      'GET /api/community-connections/:ref/space/me',
+      'GET /api/community-connections/:ref/space/members',
+      'GET /api/community-connections/:ref/space/rules',
+    ].map((door) => [
+      `${door} skips ALL /api/community-connections/*`,
       covers(1, 'Its `spaceGate` answers `spaces_disabled` first while spaces are off.'),
     ])
   ),

@@ -162,8 +162,6 @@ const HELD_OPERATION_IDS: Readonly<Record<string, string>> = {
 /** Bodies for newly documented native writes; auth and the general patch validate flexible JSON. */
 function nativeBody(path: string): z.ZodType {
   if (path === '/api/auth/revoke-session') return z.object({ token: z.string() });
-  if (path.endsWith('/teammate-spend'))
-    return z.object({ monthlyLimitUsd: z.number().positive().nullable() });
   if (path === '/api/config' || path.startsWith('/api/auth/api-key/'))
     return z.record(z.string(), z.unknown());
   return z.object({});
