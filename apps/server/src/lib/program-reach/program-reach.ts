@@ -204,6 +204,15 @@ export function programTurnOf(keyId: string): {
 }
 
 /**
+ * Whether a level is Full autonomy: any other, one added later included, is not.
+ *
+ * @param level - The level.
+ */
+export function isFullAutonomy({ asks, reach }: TurnPermissionLevel): boolean {
+  return asks === 'never' && reach === 'everything';
+}
+
+/**
  * Whether a key is the command line's saved one (§7.4), so a key saved a moment
  * ago counts at once. A store that fails, or none, says no.
  *

@@ -934,6 +934,10 @@
       "types": "./src/process-liveness.ts",
       "default": "./dist/process-liveness.js"
     },
+    "./run-later-places": {
+      "types": "./src/run-later-places.ts",
+      "default": "./dist/run-later-places.js"
+    },
     "./problem": {
       "types": "./src/problem.ts",
       "default": "./dist/problem.js"

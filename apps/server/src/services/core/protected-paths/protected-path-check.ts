@@ -48,8 +48,12 @@ const MAX_NAME_UNITS = 255;
  * Resolve links before parent segments, including destinations not created yet. A name longer
  * than {@link MAX_NAME_UNITS} can't exist, so the rest of the path is taken as written, with no
  * disk read. Every other error but a missing name throws, so the caller refuses.
+ *
+ * @param input - The path as given.
+ * @param cwd - The folder a relative path starts in.
+ * @param hops - How many links were followed so far.
  */
-function canonical(input: string, cwd: string, hops = 0): string {
+export function canonical(input: string, cwd: string, hops = 0): string {
   if (!input || input.includes('\0') || hops > 40)
     throw new Error('This file path cannot be checked. Choose another path.');
   const absolute = path.isAbsolute(input) ? input : `${cwd}${path.sep}${input}`;

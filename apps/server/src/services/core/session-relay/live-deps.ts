@@ -14,6 +14,7 @@ import type { KitRunner } from '../capability-kit/capability-kit.js';
 import type { KitToolIdOf } from './wire-clients/kit-server.js';
 import type { MeshCore } from '@dorkos/mesh';
 import type { Session } from '@dorkos/shared/types';
+import { xdgConfigHome } from '@dorkos/shared/run-later-places';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
 import { boundaryRefusal } from '../../../lib/route-utils.js';
 import { parseResumeCursor } from '../../../lib/stream-cursor.js';
@@ -36,7 +37,7 @@ import { bumpSignCount, readApprovalKeys } from './approval-key-store.js';
 import { readRelayPin } from './pin-store.js';
 import { relayApprovableCard } from './relay-approvable.js';
 import { relayAuditWriter } from './relay-audit.js';
-import { relayHomeDir, relayProtectedRoots, relayXdgConfigHome } from './relay-protected-roots.js';
+import { relayHomeDir, relayProtectedRoots } from './relay-protected-roots.js';
 import type { RelayRequestServerDeps } from './relay-request-server.js';
 import type { RelayAgent, RelaySessionFacts } from './relay-serves.js';
 import type { ComputerReportSource } from './wire-clients/status-reporter.js';
@@ -262,7 +263,7 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
         cwd,
         protectedRoots: relayProtectedRoots(),
         homeDir: relayHomeDir(),
-        xdgConfigHome: relayXdgConfigHome(),
+        xdgConfigHome: xdgConfigHome(),
       }),
     // Only after the passkey checks above it, through the turn port (W9). With no
     // wiring, which the relay never serves under, nothing is answered.
