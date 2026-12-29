@@ -42,7 +42,6 @@ function handWrites(): string[] {
 
 let server: ComposedServer;
 let home: string;
-let agentId: string;
 
 async function send(level: string, method: string, at: string, body: unknown = {}) {
   const res = await fetch(server.baseUrl + at, {
@@ -78,7 +77,7 @@ beforeAll(async () => {
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ slot: 'shared', instance: `hand-${randomUUID().slice(0, 8)}` }),
   });
-  ({ agentDir: home, agentId } = (await seeded.json()) as { agentDir: string; agentId: string });
+  ({ agentDir: home } = (await seeded.json()) as { agentDir: string });
 }, BOOT_HOOK_TIMEOUT_MS);
 afterAll(() => server?.close(), CLOSE_HOOK_TIMEOUT_MS);
 
@@ -87,7 +86,7 @@ describe('a change on a hand-written route', () => {
     'is refused by the gate for a key at this level: %s',
     async (level) => {
       const writes = handWrites();
-      expect(writes.length).toBeGreaterThan(200);
+      expect(writes.length).toBeGreaterThan(170);
       const passed: string[] = [];
       for (const route of writes) {
         const [method, at] = route.split(' ') as [string, string];
@@ -101,15 +100,10 @@ describe('a change on a hand-written route', () => {
   );
 
   it('is open to a key at Full autonomy, on the routes that edit an agent or run a mini app', async () => {
-    const edits = [
-      ['PATCH', `/api/agents/current?path=${encodeURIComponent(home)}`],
-      ['PATCH', `/api/mesh/agents/${agentId}`],
-    ] as const;
-    for (const [method, at] of edits) {
-      const body = { persona: `made-up persona ${randomUUID()}` };
-      expect(isGates(await send('act', method, at, body)), at).toBe(true);
-      expect((await send('full', method, at, body)).status, at).toBe(200);
-    }
+    const at = `/api/agents/current?path=${encodeURIComponent(home)}`;
+    const body = { persona: `made-up persona ${randomUUID()}` };
+    expect(isGates(await send('act', 'PATCH', at, body))).toBe(true);
+    expect((await send('full', 'PATCH', at, body)).status).toBe(200);
     // Past the gate, an app that is not installed is not found.
     const app = '/api/ext/made-up-app/items';
     expect(isGates(await send('act', 'POST', app))).toBe(true);

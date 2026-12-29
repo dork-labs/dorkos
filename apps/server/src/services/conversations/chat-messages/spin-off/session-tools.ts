@@ -59,7 +59,7 @@ import { SEED_CONTEXT_MAX_LENGTH } from '@dorkos/shared/schemas';
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import { chatRefMarkdownLink, sessionPath } from '@dorkos/shared/session-link';
 import { nameStartedChat, startedChatTitle } from '../../../session/launch/started-chat-title.js';
-import { permissionItRunsAt } from './session-start-level.js';
+import { limitedStartMode, permissionItRunsAt } from './session-start-level.js';
 import { reserveChatStart } from './session-start-reserve.js';
 import { getChatMessageService, getRoomSeatReports } from '../chat-message-current.js';
 import { spinOffBriefing } from '../chat-report-back.js';
@@ -419,5 +419,6 @@ export function bindSessionStart(services: StartServices) {
   return {
     createSessionStartHandler: createSessionStartHandler.bind(null, services),
     chatlessStartRefusal: chatlessStartRefusal.bind(null, services),
+    limitedStartMode: limitedStartMode.bind(null, services),
   };
 }

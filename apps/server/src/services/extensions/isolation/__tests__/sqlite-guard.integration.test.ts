@@ -22,6 +22,8 @@ import {
   type Harness,
 } from './isolation-harness.js';
 
+// The two tests that start several Node processes get 30 s: a slow Windows
+// runner has taken more than the default 5 s.
 describe('node:sqlite in an isolated child', () => {
   let h: Harness;
 
@@ -95,7 +97,7 @@ describe('node:sqlite in an isolated child', () => {
       ok: false,
       message: 'No such module: sqlite',
     });
-  });
+  }, 30_000);
 
   // Purpose: the attack itself. The control writes one row into a dork.db in
   // the data directory (proof the file is writable when nothing stops it);
@@ -113,7 +115,7 @@ describe('node:sqlite in an isolated child', () => {
 
     // Still one row: the control's second write is the second row.
     expect(await runControl(h, 'sqliteWrite', db)).toEqual({ ok: true, value: 2 });
-  });
+  }, 30_000);
 
   // Purpose: fail closed. A child started without the flag reports that
   // node:sqlite loads, and the host refuses to run it rather than trusting

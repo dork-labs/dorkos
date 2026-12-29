@@ -48,7 +48,7 @@ import {
 import { sanitizeIdentity } from '@dorkos/shared/untrusted-text';
 
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody, type ProblemStatus } from '@dorkos/http-kit';
+import { problem, readJsonBody, sendProblem, type ProblemStatus } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { raiseRemoteStepUpFailure } from '../services/notifications/emitters/remote-step-up.js';
 import { logger } from '../lib/logger.js';
@@ -84,6 +84,7 @@ import {
   cancelHeldStepUp,
   admitsConfirm,
   peekHeldStepUp,
+  refusedConfirmOf,
   spendStepUpTry,
   takeHeldStepUp,
   type HeldStepUp,
@@ -304,13 +305,15 @@ export function createStepUpRoutes(deps: StepUpRouteDeps = liveDeps): Hono<ApiEn
 
   /**
    * The live held action this caller held, or the refusal. On a confirm, the
-   * held call's own bars run first and a refusal reads as no hold, leaving it
-   * held (DOR-4978). A read of the sheet or a cancel runs nothing and grants
-   * nothing, so it skips them.
+   * held call's own bars run first; a refusal leaves it held and reads as no hold, or as the
+   * call's own words (DOR-4978). A sheet read or a cancel grants nothing, so it skips them.
    */
   function heldOrRefusal(c: Context<ApiEnv>, confirming = false): HeldStepUp | Response {
     const id = c.req.param('heldActionId') ?? '';
-    if (confirming && !admitsConfirm(id, honoRequestFacts(c))) return refuse(c, 'expired');
+    if (confirming && !admitsConfirm(id, honoRequestFacts(c))) {
+      const own = refusedConfirmOf(id, honoRequestFacts(c));
+      return own ? sendProblem(c, own) : refuse(c, 'expired');
+    }
     const entry = peekHeldStepUp(id);
     if (!entry) return refuse(c, 'expired');
     const sessionId = honoRequestFacts(c).user?.sessionId ?? null;

@@ -18,6 +18,8 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import request from '@dorkos/test-utils/supertest';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
 import { initBoundary } from '../../../lib/boundary.js';
+import { chatDoorGroup } from '../../../routes/__tests__/chat-read-routes.js';
+import { sendMessageControl } from '../../../routes/session-send-message.js';
 import { createSessionRoutes } from '../../../routes/sessions.js';
 import { ChatMessageStore } from '../../../services/conversations/chat-messages/chat-message-store.js';
 import type { ChatMessageService } from '../../../services/conversations/chat-messages/chat-message-service.js';
@@ -88,14 +90,14 @@ afterAll(() => {
 });
 
 /** Post a message to a chat over the API. */
-async function post(chat: string, headers = {}) {
+async function post(chat: string, headers = {}, asked = {}) {
   const routes = createSessionRoutes({ turns, staysOn: chatStaysOnNow });
   const { status, body } = await request(
-    target.mount(honoGroupListener({ path: '/api/sessions', routes }))
+    target.mount(honoGroupListener([{ path: '/api/sessions', routes }, chatDoorGroup()]))
   )
     .post(`/api/sessions/${chat}/messages`)
     .set(headers)
-    .send({ content: 'Please review.' });
+    .send({ content: 'Please review.', ...asked });
   return { status, code: body.code, title: body.title, detail: body.detail };
 }
 
@@ -174,11 +176,21 @@ describe.each([
     const missing = await post(randomUUID(), AN_AGENT);
     expect(missing.status).toBe(404);
     expect(await post(chat, AN_AGENT)).toEqual(missing);
+    // Asking to start a chat under this id is checked the same way.
+    expect(await post(chat, AN_AGENT, { create: true })).toEqual(missing);
     const unknown = await refused(randomUUID());
     expect(unknown).toMatchObject({ code: 'NOT_FOUND' });
     expect(await refused(chat)).toEqual(unknown);
     expect(kept()).toEqual(before);
   });
+});
+
+it('never takes the id of a chat that stays elsewhere for an unused one', async () => {
+  const control = (staysOn?: object) =>
+    sendMessageControl({ turns, staysOn: () => staysOn } as never, () => false);
+  const id = randomUUID();
+  expect(await control().isUnusedId(id, undefined)).toBe(true);
+  expect(await control({}).isUnusedId(id, undefined)).toBe(false);
 });
 
 it('opens a new chat where the agent runs now, for a message to the agent itself', async () => {

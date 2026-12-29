@@ -64,7 +64,8 @@ export const sessionMetadata = sqliteTable(
     // The limit a held latest turn started with, as JSON, or `none`: what a turn
     // that picks the chat up on its own runs under, so it is no weaker and no
     // stronger than the turn it carries on. NULL = not known: read as the
-    // runtime's default. Written with `last_turn_held`, never alone.
+    // runtime's default. Written with `last_turn_held`, never alone. A turn that
+    // wasn't held keeps one only when an API key started it, for that record.
     lastTurnLimit: text('last_turn_limit'),
     // Whose words a bridged Telegram or Slack chat holds (DOR-4593): `vouched`
     // once a turn from a sender on the connection's approver list in a

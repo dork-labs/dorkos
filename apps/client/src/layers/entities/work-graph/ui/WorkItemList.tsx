@@ -159,10 +159,15 @@ function WorkItemRow({
           ))}
         </span>
       </span>
-      {/* At the row's end, away from how the chats came to it. */}
-      {look && (
-        <span data-slot="work-item-state" className={cn('shrink-0 text-xs font-medium', look.tone)}>
-          {look.word}
+      {/* At the row's end, away from how the chats came to it. Its room, as wide as
+          "Merged", is kept before the state is known, so no row grows when it arrives. */}
+      {url !== null && (
+        <span className="min-w-[3.75em] shrink-0 text-right text-xs font-medium">
+          {look && (
+            <span data-slot="work-item-state" className={look.tone}>
+              {look.word}
+            </span>
+          )}
         </span>
       )}
     </>

@@ -6,12 +6,14 @@
  * @module routes/session-launcher
  */
 import type { TurnPermissionBound, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import { withKeyRecord } from '@dorkos/shared/permission-semantics';
 import type { RequestFacts } from '../http/request-facts.js';
 import { isPersonTurn } from '../lib/caller-authority.js';
 import { readCallerPrincipal } from '../lib/caller-principal.js';
 import { LOWEST_LEVEL, programTurnOf } from '../lib/program-reach/program-reach.js';
 import { networkTurnCeiling } from '../services/core/auth/sessions/network-turn-ceiling.js';
-import { carriedHoldOf, markedBoundOf } from '../services/core/turn-power/turn-levels.js';
+import { markedBoundOf } from '../services/core/turn-power/chat-row/chat-key-limit.js';
+import { carriedHoldOf } from '../services/core/turn-power/turn-levels.js';
 import type { MeshCore } from '@dorkos/mesh';
 import { problemBody } from '@dorkos/http-kit';
 import type { Problem } from '@dorkos/shared/problem';
@@ -94,7 +96,10 @@ export function launcherTurnCeiling(
 function callerBoundOf(
   launcher: SessionLauncher
 ): { readonly bound: TurnPermissionBound; readonly marked: boolean } | undefined {
-  if (launcher.kind === 'program') return programTurnOf(launcher.keyId);
+  if (launcher.kind === 'program') {
+    const { bound, marked } = programTurnOf(launcher.keyId);
+    return { bound: withKeyRecord(bound), marked };
+  }
   if (launcher.kind === 'unidentified') return { bound: LOWEST_LEVEL, marked: true };
   return undefined;
 }
@@ -198,9 +203,19 @@ async function forkPlaceRefusal(
   const place = launchPlaceRefusal(meshCore, launcher, { cwd, defaulted });
   if (!place) return undefined;
   auditRefusedLaunch(sessionId, place, launchedByOf(meshCore, launcher), { cwd }, 'session.fork');
-  if (place.code === 'PROTECTED_FOLDER')
-    return problemBody('protected_folder', { detail: place.message });
-  return problemBody('desk_not_own', { detail: place.message, status: 403 });
+  return placeProblem(place);
+}
+
+/**
+ * The place rule's refusal as the problem a message answers with: a protected
+ * folder keeps its own code, so a caller can tell it to name another one.
+ *
+ * @param refusal - Why the place rule refused.
+ */
+export function placeProblem(refusal: LaunchPlaceRefusal): Problem {
+  return refusal.code === 'PROTECTED_FOLDER'
+    ? problemBody('protected_folder', { detail: refusal.message })
+    : problemBody('desk_not_own', { detail: refusal.message, status: 403 });
 }
 
 /**
@@ -248,15 +263,25 @@ async function isBoundChat(sessionId: string): Promise<boolean> {
  * @param meshCore - Mesh, which lists the registered homes.
  * @param sessionId - The chat.
  * @param action - What a refusal is recorded as; a queue change unless said otherwise.
+ * @param named - The folder the request itself names, asked first, as a message's is.
  */
 export async function chatPlaceRefusal(
   facts: RequestFacts,
   meshCore: Pick<MeshCore, 'listWithPaths'> | undefined,
   sessionId: string,
-  action = 'session.queue'
+  action = 'session.queue',
+  named?: string
 ): Promise<LaunchPlaceRefusal | null> {
   const launcher = sessionLauncherOf(facts);
   if (launcher.kind === 'person') return null;
+  if (named !== undefined) {
+    const place = { cwd: named };
+    const refusal = launchPlaceRefusal(meshCore, launcher, place);
+    if (refusal) {
+      auditRefusedLaunch(sessionId, refusal, launchedByOf(meshCore, launcher), place, action);
+      return refusal;
+    }
+  }
   // An unreadable record names an agent nobody can be: refuse, never guess.
   const recorded = await runtimeRegistry
     .getSessionAgentPath(sessionId)

@@ -24,12 +24,15 @@
  *   waits for "Confirm it's you", and applies only to the link it was asked about;
  *   lowering it runs at once.
  *
- * The other changes that open access wider (linking, resuming, adding or removing
- * a passkey) stay hand routes in `routes/session-relay.ts`.
+ * - `session-relay.link_hub`: `POST /hub-link`, linking this computer to the hub a code
+ *   names. The owner's only, behind the same bar, and always held for "Confirm it's you".
+ *   The code goes to the hub alone: the held action names it by hash (`link-hub-capability.ts`).
+ *
+ * The other changes that open access wider (resuming, adding or removing a passkey) stay hand routes in `routes/session-relay.ts`.
  *
  * The whole group is the `/api` 404 on a hub and while the `sessionRelay`
  * experiment is off, and every answer carries `Cache-Control: no-store`. The level
- * answers it before anything else (the `session-relay` precheck). For the rest the
+ * and linking answer it before anything else (the `session-relay` precheck). For the rest the
  * mount's own refusals come before that 404, since their handlers answer it: an agent or an API
  * key on a person's door gets `person_only`, and a network sign-in's Pause, End or Unlink
  * `not_from_network`, whether the group is on or not. Neither tells the caller anything the 404
@@ -48,12 +51,8 @@ import {
   SessionRelayPasskeyListSchema,
   SessionRelayPresenceSchema,
   SessionRelayStatusSchema,
-  type SessionRelayDevice,
   type SessionRelayPasskeyList,
-  type SessionRelayPresence,
-  type SessionRelayStatus,
 } from '@dorkos/shared/session-relay-link';
-import type { HttpSurface } from '@dorkos/shared/capabilities';
 import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import {
   CapabilityToolError,
@@ -62,63 +61,21 @@ import {
   type CapabilityDomain,
   sealHeldState,
 } from '../capabilities/capability-definition.js';
-import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import type { RelayPin } from '../session-relay/pin-store.js';
 import type { ApprovalKeys } from '../session-relay/approval-key-store.js';
+import { linkHubCapability } from './link-hub-capability.js';
+import {
+  audit,
+  depsOf,
+  door,
+  PERSON_NOTE,
+  refuse,
+  statusOf,
+  type SessionRelayDoorDeps,
+} from './session-relay-door-parts.js';
 import { SESSION_RELAY_SAYS } from './session-relay-refusals.js';
 
-/** What the session-relay doors read and change, composed at boot (`routes/session-relay.ts`). */
-export interface SessionRelayDoorDeps {
-  /** Whether this server is a hub. */
-  isHub: () => boolean;
-  /** Whether the experiment is on. */
-  enabled: () => boolean;
-  /** Whether an owner account exists. */
-  ownerExists: () => boolean;
-  /** The stored pin, paused or not. */
-  readPin: () => RelayPin | null;
-  /** Change the level or the pause. */
-  updatePin: (patch: Partial<Pick<RelayPin, 'level' | 'paused'>>) => Promise<RelayPin | null>;
-  /** Forget the pin and close the live connection. */
-  clearPin: () => void;
-  /** Close the live connection, keeping the pin. */
-  closeRelay: () => void;
-  /** The dialer: whether its connection is open now, and why its last dial failed. */
-  dial: {
-    connected: () => boolean;
-    homeProblem: () => SessionRelayStatus['homeProblem'] | null;
-  };
-  /** The name to offer when linking. */
-  suggestedName: () => string;
-  /** Whether someone is using this computer from the web now. */
-  presence: () => SessionRelayPresence;
-  /** Every browser seen here, most recent first. */
-  devices: () => SessionRelayDevice[];
-  /** The approvals passkeys. */
-  passkeys: {
-    /** The pinned keys, or `null` when none. */
-    readKeys: () => ApprovalKeys | null;
-    /** Whether the keys file is there but damaged. */
-    keysUnreadable: () => boolean;
-  };
-  /** Run one change to the pin at a time (`withRelayPinLock`). */
-  withPinLock: <T>(change: () => T | Promise<T>) => Promise<T>;
-  /** Record one change in the audit log, as the request's own caller. */
-  recordAudit: (input: RecordAuditInput) => unknown;
-}
-
-declare module '../capabilities/capability-definition.js' {
-  interface CapabilityDeps {
-    /** The session-relay doors on `/api/session-relay` (DOR-4978). */
-    sessionRelayDeps?: SessionRelayDoorDeps;
-  }
-}
-
-/** The deps, or a fault: the domain is composed only with them. */
-function depsOf(deps: CapabilityDeps): SessionRelayDoorDeps {
-  if (!deps.sessionRelayDeps) throw new Error('Chat from the web is unavailable.');
-  return deps.sessionRelayDeps;
-}
+export { statusOf, type SessionRelayDoorDeps };
 
 /** The deps, once the group is on here: the `/api` 404 on a hub or with the experiment off. */
 function liveDepsOf(deps: CapabilityDeps): SessionRelayDoorDeps {
@@ -165,30 +122,6 @@ function assertOwnerAtThisComputer(context: CapabilityHandlerContext): void {
 }
 
 /**
- * Where the link stands now. Never the relay secret. The hand routes answer
- * with it too (`routes/session-relay.ts`).
- *
- * @param relay - The pin, the live connection and the name to offer.
- */
-export function statusOf(
-  relay: Pick<SessionRelayDoorDeps, 'readPin' | 'dial' | 'suggestedName'>
-): SessionRelayStatus {
-  const pin = relay.readPin();
-  const homeProblem = pin === null ? null : relay.dial.homeProblem();
-  return {
-    linked: pin !== null,
-    hubOrigin: pin?.hubOrigin ?? null,
-    computerName: pin?.computerName ?? null,
-    level: pin?.level ?? 'chat',
-    paused: pin?.paused ?? false,
-    connected: pin !== null && !pin.paused && relay.dial.connected(),
-    ...(homeProblem ? { homeProblem } : {}),
-    pinnedAt: pin?.pinnedAt ?? null,
-    suggestedName: relay.suggestedName(),
-  };
-}
-
-/**
  * Names the exact link pinned now, without its secret, so a held change applies to no other.
  * The hand routes hold with it too (`routes/session-relay.ts`).
  *
@@ -200,11 +133,6 @@ export function relayLinkHash(pin: RelayPin | null): string {
       JSON.stringify(pin ? [pin.computerId, pin.hubOrigin, pin.pinnedAt, pin.relaySecret] : null)
     )
     .digest('hex');
-}
-
-/** Refuse with one of this group's fixed sentences. */
-function refuse(code: string, error: string): never {
-  throw new CapabilityToolError({ code, error });
 }
 
 /** The passkeys as Settings lists them: never key material. */
@@ -220,23 +148,6 @@ function passkeyListOf(keys: ApprovalKeys | null, damaged: boolean): SessionRela
       alg,
     })),
   };
-}
-
-/** Record one change, actor taken from the request's own scope. */
-function audit(
-  relay: SessionRelayDoorDeps,
-  action: string,
-  operation: 'modify' | 'remove',
-  summary: string
-): void {
-  relay.recordAudit({
-    action: `session-relay.${action}`,
-    operation,
-    outcome: 'ok',
-    target: { type: 'session-relay', id: 'this-computer' },
-    summary,
-    source: { surface: 'app' },
-  });
 }
 
 /** Pause the link and close the live relay, as one change to the pin. */
@@ -255,19 +166,6 @@ async function pauseLink(relay: SessionRelayDoorDeps): Promise<RelayPin> {
   }
   return pin;
 }
-
-/** One door's path under `/api/session-relay`, with no cache. */
-function door(method: HttpSurface['method'], path: string, person = true): HttpSurface {
-  return {
-    method,
-    path: `/api/session-relay${path}`,
-    noStore: true,
-    ...(person ? { audience: 'person' as const } : {}),
-  };
-}
-
-/** Why a person's door has no permission area: no agent can call it. */
-const PERSON_NOTE = 'a person’s own chat-from-the-web setting; agents are refused';
 
 /** The session-relay doors, on every server; each answers the `/api` 404 where it is off. */
 export const sessionRelayDomain: CapabilityDomain = {
@@ -404,6 +302,7 @@ export const sessionRelayDomain: CapabilityDomain = {
         return statusOf(relay);
       },
     }),
+    linkHubCapability,
     defineCapability({
       id: 'session-relay.pause',
       title: 'Pause chat from the web',

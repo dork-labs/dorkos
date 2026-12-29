@@ -89,6 +89,9 @@ const OWNER = 'acct_made_up_owner';
 const hubKey = generateKeyPairSync('ed25519').privateKey;
 const signer = { sign: (data: Uint8Array) => sign(null, data, hubKey), origin: ORIGIN };
 
+/** Whether Node is still busy with a file: it names a file being closed `CloseReq`, not `FSReq…`. */
+const isFileWork = (kind: string): boolean => kind.startsWith('FSReq') || kind === 'CloseReq';
+
 /** One case's computers and agent: the agent is placed on `a`. */
 export interface TwoComputers {
   readonly a: LinkedBox;
@@ -311,7 +314,7 @@ export class TestHome {
     for (let quiet = 0; quiet < 4;) {
       const moved = this.boxes.map((box) => box.pump()).some(Boolean);
       await realTick();
-      const files = process.getActiveResourcesInfo().some((kind) => kind.startsWith('FSReq'));
+      const files = process.getActiveResourcesInfo().some(isFileWork);
       quiet = moved || files ? 0 : quiet + 1;
     }
   }

@@ -21,6 +21,7 @@ export const MESH_READS: Readonly<Record<string, DorkosToolRead>> = {
   // An agent a package brought marks, as `mesh_list` and `mesh_inspect` do.
   'mesh.list_agents': fromPackage('agents'),
   'mesh.get_agent': fromPackage(),
+  'mesh.update_agent': fromPackage(),
   'mesh.list_reachable_agents': fromPackage('agents'),
   // The rest: ids, names, health, counts, folders and a person's changes.
   'mesh.list_agent_paths': 'local',

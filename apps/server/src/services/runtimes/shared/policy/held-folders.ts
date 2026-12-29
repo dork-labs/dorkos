@@ -8,6 +8,7 @@
  */
 import path from 'node:path';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import { ceilingOnlyKeyRecord } from '@dorkos/shared/permission-semantics';
 import type { ProtectedPathRoots } from '../../../core/protected-paths/protected-path-check.js';
 import {
   isInsideAnyFolder,
@@ -31,10 +32,11 @@ interface HeldTurn {
   permissionCeiling?: TurnPermissionCeiling;
 }
 
-/** The turn's ceiling and run, as the shared hold reads them. */
+/** The turn's ceiling and run, as the shared hold reads them. The key record alone holds nothing. */
 function sessionOf(turn: HeldTurn): Parameters<typeof folderHold>[0] {
+  const ceiling = turn.permissionCeiling;
   return {
-    ...(turn.permissionCeiling ? { turnPermissionCeiling: turn.permissionCeiling } : {}),
+    ...(ceiling && !ceilingOnlyKeyRecord(ceiling) ? { turnPermissionCeiling: ceiling } : {}),
     ...(turn.runId !== undefined ? { turnRunId: turn.runId } : {}),
   };
 }

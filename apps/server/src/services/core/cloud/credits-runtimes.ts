@@ -4,7 +4,7 @@
  *
  * @module services/core/cloud/credits-runtimes
  */
-import { deriveRuntimeSignIn } from '@dorkos/shared/agent-runtime';
+import { deriveRuntimeSignIn, type RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import type { CloudCreditsStatus } from '@dorkos/shared/cloud-schemas';
 import { runtimeRegistry } from '../runtime-registry.js';
 import {
@@ -35,6 +35,19 @@ export function creditsRuntimeViews(): CreditsRuntimeView[] {
       signIn: async () => deriveRuntimeSignIn(runtime.type, await runtime.checkDependencies()),
     };
   });
+}
+
+/**
+ * Whether switching this runtime would land in the middle of its own reply. Only a runtime whose
+ * credits choice moves the whole runtime (OpenCode: one process, restarted on the other side) can
+ * be: that reply would end, or run on what was switched away from.
+ *
+ * @param type - The runtime's type name.
+ */
+export function creditsSwitchWouldInterrupt(type: string): boolean {
+  const live = runtimeRegistry.listRuntimes().find((runtime) => runtime.type === type) as
+    { hasRunningTurns?: () => boolean; getCapabilities(): RuntimeCapabilities } | undefined;
+  return live?.getCapabilities().credits?.scope === 'runtime' && live.hasRunningTurns?.() === true;
 }
 
 /**

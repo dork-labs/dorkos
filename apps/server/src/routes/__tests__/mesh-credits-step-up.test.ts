@@ -4,7 +4,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MeshCore } from '@dorkos/mesh';
-import { createMeshRoutes } from '../mesh.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { meshDomain } from '../../services/mesh/doors/mesh-capabilities.js';
+import { configManager } from '../../services/core/config-manager.js';
+import { meshDoorPorts } from './mesh/mesh-read-views.js';
 import * as modelGate from '../../services/core/cloud/credits-model-gate.js';
 import {
   creditsAllowedForAgent,
@@ -37,7 +40,7 @@ describe('agent credits confirmation', () => {
     update,
   } as unknown as MeshCore;
   const owner = frontDoorStepUpHarness(() => [
-    { path: '/api/mesh', routes: createMeshRoutes({ meshCore }) },
+    capabilityGroup(meshDomain, { meshDeps: { meshCore, ...meshDoorPorts } }),
   ]);
   beforeEach(() => {
     mkdirSync(path.dirname(file), { recursive: true });
@@ -88,6 +91,24 @@ describe('agent credits confirmation', () => {
       status: 412,
       result: { code: 'precondition_failed' },
     });
+    expect(update).not.toHaveBeenCalled();
+    expect(creditsAllowedForAgent(agent.id)).toBe(false);
+  });
+  it('refuses when the account was linked again while the action waited', async () => {
+    const held = await owner
+      .call('patch', '/api/mesh/agents/agent-1', 'own-tunnel')
+      .send({ account: 'dorkos-credits' });
+    expect(held.status).toBe(428);
+    const linked = configManager.get('cloud');
+    configManager.set('cloud', { ...linked, instanceToken: 'made-up-other-link' });
+    try {
+      expect((await owner.confirm(held.body.heldActionId, 'own-tunnel')).body).toMatchObject({
+        status: 412,
+        result: { code: 'precondition_failed' },
+      });
+    } finally {
+      configManager.set('cloud', linked);
+    }
     expect(update).not.toHaveBeenCalled();
     expect(creditsAllowedForAgent(agent.id)).toBe(false);
   });

@@ -163,7 +163,10 @@ export function createCommunityConnectionsRoutes(
   ownerNoticeCache: CommunityOwnerNoticeCache = new CommunityOwnerNoticeCache(),
   announcer: CommunityOwnerNoticeAnnouncer = getOwnerNoticeAnnouncer(resolveDorkHome()),
   // Looked up per request when not injected, so building the routes reads nothing from disk.
-  wakePolicy?: Pick<RemoteWakePolicy, 'get' | 'set' | 'getAnswerIn' | 'setAnswerIn'>,
+  wakePolicy?: Pick<
+    RemoteWakePolicy,
+    'get' | 'set' | 'setByDorkos' | 'getAnswerIn' | 'setAnswerIn'
+  >,
   teammateSpend?: TeammateSpendPolicy,
   spaceSettings?: SpaceSettingsReader,
   administer?: AdministerState

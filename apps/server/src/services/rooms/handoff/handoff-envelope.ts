@@ -22,6 +22,7 @@ const level: z.ZodType<TurnPermissionLevel> = z
     auto: z.literal(true).optional(),
     outsider: z.literal(true).optional(),
     teammate: z.array(teammate).optional(),
+    byKey: z.literal(true).optional(),
   })
   .strict();
 const bound: z.ZodType<TurnPermissionBound> = z.union([z.literal('runtime-default'), level]);

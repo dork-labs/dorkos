@@ -63,6 +63,9 @@ const GATES: Record<string, string> = {
     'services/core/approvals/agent-raise/agent-raise-cards.ts',
   'services/core/operator/agent-config.ts': 'services/core/operator/agent-config.ts',
   'services/core/operator/agent-file-inputs.ts': 'services/core/operator/agent-file-inputs.ts',
+  // A change its card could not show whole writes the row here. The words an agent runs on are
+  // refused, and written, by `agent-file-inputs.ts`. Whatever else it stops, a yes never saves.
+  'routes/mesh-agent-patch-http.ts': 'routes/mesh-agent-patch-http.ts',
   'services/core/operator/agent-tools/account-tools.ts':
     'services/core/operator/agent-tools/account-tools.ts',
   'services/core/operator/agent-chats/max-agent-chats-capability.ts':
@@ -170,6 +173,8 @@ const NOT_GATES: Record<string, string> = {
   'startup/computers/remote-rules-restore.ts':
     'puts a remote run’s stored marks back in its rules copy after a restart',
   'startup/computers/remote-turn-end.ts': 'carries a remote run’s marks into its background copy',
+  'startup/computers/remote-chat-marks.ts':
+    'keeps a remote turn’s marks on its chat’s row, and the key limit beside them',
   'startup/computers/remote-clean-turn.ts':
     'whether a clean start on another computer ends the chat’s read mark',
   'startup/records/task-run-holds.ts':

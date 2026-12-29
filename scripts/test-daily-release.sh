@@ -1127,7 +1127,7 @@ check 'the format error never echoes bad_version' no "$(job plan | grep -E '::er
 # names a workflow that exists; only a trusted wake reaches `plan`, and nothing
 # of the waking run passes `due`.
 listened=$(awk '/^  workflow_run:$/ {on = 1; next} on && /^  [a-z_]+:/ {exit} on && /^      - / {sub(/^      - /, ""); print}' "$wf")
-check 'the release wakes on its own sub-workflows, release-qa and four scheduled ones' 11 "$(grep -c . <<<"$listened")"
+check 'the release wakes on its own sub-workflows, release-qa, four scheduled ones and the slot wait' 12 "$(grep -c . <<<"$listened")"
 check 'release-qa finishing wakes the release' yes "$(grep -qx 'release-qa' <<<"$listened" && echo yes || echo no)"
 # GitHub drops many scheduled ticks (ledger 261221-151944): independent
 # scheduled workflows wake the cut too. None of them runs once per pull request.
@@ -1187,10 +1187,11 @@ while [ -n "$queue" ]; do
     queue=$(printf '%s\n%s' "$queue" "$src" | grep .)
   fi
 done
-# Today: the seven release workflows and the four scheduled wakes; release-watch
+# Today: the seven release workflows, the four scheduled wakes and release-slot
+# (a push to main or a schedule; its fixtures: test-release-slot.sh); release-watch
 # and review-redispatch also wake on Release Publish and CLI Smoke Test, which
-# are already sources. None of the eleven runs for a pull request.
-check 'every wake source, one hop on, was read' 11 "$(grep -c . <<<"$seen")"
+# are already sources. None of the twelve runs for a pull request.
+check 'every wake source, one hop on, was read' 12 "$(grep -c . <<<"$seen")"
 contains 'due goes on only for a schedule or a trusted event' \
   "contains(fromJSON('[\"schedule\",\"workflow_dispatch\",\"workflow_run\",\"push\"]'), github.event.workflow_run.event)" "$(job due)"
 contains 'plan needs a trusted wake, never the slot alone' \
@@ -1514,6 +1515,29 @@ contains "postpub-due: main's copy of the script, without stored credentials" \
   $'          ref: ${{ github.sha }}\n          path: tools\n          persist-credentials: false\n          sparse-checkout: |\n            scripts/release/release-postpub.sh\n' "$pd"
 check 'postpub-due: runs the wake question' '        run: bash tools/scripts/release/release-postpub.sh wake' "$(grep 'run:' <<<"$pd")"
 contains 'postpub-due: hands on the answer' '      wake: ${{ steps.wake.outputs.wake }}' "$pd"
+# cut-wake (ledger 261229-130000): the release PR's merge wakes nothing, so a
+# cut that opened it starts release-wake.yml, outside the job with the App key.
+cw=$(job cut-wake)
+contains 'cut-wake: only after a cut that succeeded' \
+  "    needs: [plan, cut]
+    if: \"!cancelled() && needs.plan.result == 'success' && needs.cut.result == 'success'\"" "$cw"
+check 'cut-wake: actions write and nothing else' '      actions: write' "$(perms <<<"$cw")"
+check 'cut-wake: no secret, environment, checkout, action or script' 0 "$(grep -cE 'secrets\.|environment:|uses:|tools/|bash ' <<<"$cw")"
+check 'cut-wake: with the workflow token' '          GH_TOKEN: ${{ github.token }}' "$(grep 'GH_TOKEN:' <<<"$cw")"
+cwrun=$(awk '/^        run: \|$/ {on = 1; next} on {sub(/^          /, ""); print}' <<<"$cw")
+mkdir -p "$tmp/cwbin"
+printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >>"$CWLOG"' '[ "$(grep -c . "$CWLOG")" -gt "${CW_FAILS:-0}" ]' >"$tmp/cwbin/gh"
+chmod +x "$tmp/cwbin/gh"
+cut_woke() {
+  : >"$tmp/cw.log"
+  PATH="$tmp/cwbin:$PATH" CWLOG=$tmp/cw.log DISPATCH_POLL_SECONDS=0 GH_TOKEN=t REPO=made-up/repo VERSION=$1 bash -c "$cwrun" >"$tmp/cw.out" 2>&1
+  echo "$? $(paste -sd'|' - <"$tmp/cw.log")"
+}
+cwd='workflow run release-wake.yml --repo made-up/repo --ref main -f version=0.142.0 -f wait_pr=true'
+check 'cut-wake: starts one release-wake for the release PR, on main' "0 $cwd" "$(cut_woke 0.142.0)"
+check 'cut-wake: a failed dispatch is tried again' "0 $cwd|$cwd" "$(CW_FAILS=1 cut_woke 0.142.0)"
+check 'cut-wake: three failures end red, out loud' "1 $cwd|$cwd|$cwd 1" "$(CW_FAILS=9 cut_woke 0.142.0) $(grep -c '^::error::' "$tmp/cw.out")"
+check 'cut-wake: a version that is not X.Y.Z starts nothing' '1 ' "$(cut_woke '0.142.0 -f x=1')"
 check "postpub-wake: only when due's answer is wake" \
   "    if: \"!cancelled() && needs.postpub-due.result == 'success' && needs.postpub-due.outputs.wake == 'true'\"" \
   "$(grep '^    if:' <<<"$pw")"

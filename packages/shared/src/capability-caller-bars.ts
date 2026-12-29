@@ -4,6 +4,8 @@
  *
  * @module capability-caller-bars
  */
+import type { ConnectorCallerBar } from './capability-connector-program.js';
+
 export * from './capability-connector-program.js';
 export * from './capability-decision-subjects.js';
 export * from './capability-package-source.js';
@@ -73,13 +75,12 @@ export * from './capability-mini-app-bar.js';
  *   (`HttpSurface.placeSentence`). A person, an agent and a program here all pass, so it proves
  *   nobody's authority: never with an audience, a network mode, a hold or an MCP surface. Not the
  *   `this-computer` bar, which is a person's: this one admits a container-port request with a cookie.
- * - `connector-program`: only a program, by its own verified API key, at the connector doors made
- *   for one (`lib/http/connector-program-bar.ts`): the check their hand routes run, for the declared
- *   door (`HttpSurface.connectorProgramDoor`), in its order and words. Not the `program` bar, which
- *   refuses every other caller with one sentence and never takes an approval token beside a key.
  * - `mini-app`: one of a mini app's own doors, named by `HttpSurface.miniAppDoor` ({@link MiniAppDoor},
  *   `routes/mini-app-bar.ts`, DOR-4978), for the mini app the path names. An agent may pass it, so it
  *   proves nobody's authority: never with an audience or an MCP surface, and on its own path only.
+ * - `connector-program` and `connector-requester`: the connector doors' own ({@link ConnectorCallerBar},
+ *   `lib/http/connector-program-bar.ts`). Not the `program` bar, which refuses every other caller
+ *   with one sentence and never takes an approval token beside a key.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -95,8 +96,8 @@ export type HttpCallerBar =
   | 'decision-authority'
   | 'package-source'
   | 'place'
-  | 'connector-program'
-  | 'mini-app';
+  | 'mini-app'
+  | ConnectorCallerBar;
 
 /** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
 export const DECISION_AUTHORITY_REFUSAL =
@@ -159,8 +160,9 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  *   the front door.
  * - `model settings`: the DorkOS model setup (`PUT /api/runtimes/doe/inference`): this computer,
  *   the `account-owner` bar, then the front door.
- * - `chatting from the web`: what the web may do here (`PATCH /api/session-relay/level`): the
- *   owner in person, `operator_only` in two sentences of its own.
+ * - `chatting from the web`: what the web may do here (`PATCH /api/session-relay/level`), and
+ *   linking to a hub (`POST /api/session-relay/hub-link`): the owner in person, `operator_only`
+ *   in two sentences of its own.
  * - `network access`: opening DorkOS to the network (`POST /api/lan-access`): the cookie bar, the
  *   trusted-caller bar, then the front door. Asked per call (the `frontDoorPerCall` request
  *   fact), since turning it off asks nobody.
@@ -293,6 +295,8 @@ export const ACCOUNT_OWNER_SENTENCES = [
   // Running a message that waits for a chat's background work now (`POST /api/sessions/:id/process/switch`).
   'Only you can switch now, from the DorkOS app.',
   'Only the owner of this DorkOS can switch a chat now.',
+  // Putting an agent on DorkOS credits (`mesh.update_agent`): the confirm's sentence, for both.
+  'Only the owner can change this account.',
   // Clearing the mark on an agent's HEARTBEAT.md (`heartbeat.clear_file_mark`).
   'Only a person can clear a file’s mark, in the DorkOS app.',
   'Only the owner of this DorkOS can clear a file’s mark.',
@@ -315,7 +319,7 @@ export interface AccountOwnerCopy {
  * new one is an edit here.
  */
 export const PERSON_AT_THIS_COMPUTER_PERSON_ONLY = [
-  // Settings → Backups (`config.list_backups`, `config.remove_backup`, DOR-4978).
+  // Settings → Backups (`config.list_backups`, `config.remove_backup`, `config.move_backup`, DOR-4978).
   'Only you can do this, from DorkOS.',
 ] as const;
 
@@ -370,15 +374,18 @@ export interface PersonAtThisComputerCopy {
  * - `which sources DorkOS trusts`: trusting a code source (`extensions.trust_source`, DOR-4978),
  *   as `POST /api/extensions/trusted-sources` held it.
  * - `which code runs here`: a package's code starting to run here: an install, an update, a dev
- *   link and a yes to a held-back package (`routes/marketplace/`).
+ *   link and a yes to a held-back package (`services/marketplace/doors/`).
  * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
- * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`).
+ * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`), and
+ *   linking to a hub (`POST /api/session-relay/hub-link`).
  * - `Network access`: opening DorkOS to the network (`POST /api/lan-access`).
  * - `which setup commands run here`: a person's yes to a workspace's setup or removal commands
  *   (`workspaces.create_workspace`, `workspaces.delete`, DOR-4978), as their hand routes held it.
  * - `connected apps`: sending an app's updates to an agent or mini app
- *   (`connectors.add_event_subscription`, DOR-4978), and the connection routes that stay by hand.
- * - `the keys DorkOS uses to reach apps`: saving one (`routes/connector-providers.ts`).
+ *   (`connectors.add_event_subscription`, DOR-4978), its signing secret
+ *   (`connectors.configure_event_source`), and writing back without asking
+ *   (`connectors.set_writes_back`).
+ * - `the keys DorkOS uses to reach apps`: saving one (`connectors.save_provider_key`).
  * - `the DorkOS account`: what runs on its credits by default (`PUT /api/cloud/credits/default`).
  * - `which document routes are on`: allowing a document's event route
  *   (`canvas.allow_doc_route`, DOR-4978).
@@ -529,8 +536,7 @@ export const INPUT_REFUSAL_SENTENCES = [
   // `sessions.cancel_continue`, DOR-4978).
   'That chat id isn’t valid.',
   'Say which document, by its id.',
-  // The runtime setup screens (`runtimes.list_doe_credits_models`, `runtimes.set_doe_inference`,
-  // `runtimes.start_login`, `runtimes.dismiss_found_folder`, DOR-4978), with the failure's `issues`.
+  // The runtime setup screens (`runtime-doors/runtime-setup/`), with the failure's `issues`.
   'Choose a model protocol.',
   'Check the model, endpoint, and token limits.',
   'Choose an account from Runtimes.',
@@ -542,18 +548,18 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send { project, value }.',
   // Saving a folder to start chats in (`sessions.save_location`).
   'Choose a valid chat folder.',
-  // The first run's one choice (`POST /api/onboarding/first-run`).
-  'Choose how your agents run.',
-  // A runtime's key (`routes/runtimes.ts`, `routes/runtimes-doe-setup.ts`), never with the key.
+  // A runtime's key (`runtimes.save_key`, `runtimes.check_key` and siblings), never with the key.
   'An API key is required.',
   'An OpenRouter key is required.',
   'Send the service name and its API key.',
   'Enter an API key and model settings.',
+  'An API key must be a string.',
+  'Name the service the key is for.',
   // A key DorkOS reaches apps with (`PUT /api/connectors/providers/:provider/credential`).
   'DorkOS doesn’t use a key of this kind. Nothing was saved.',
   // What runs on DorkOS credits by default (`PUT /api/cloud/credits/default`).
   'Name a runtime and whether to use credits.',
-  // Linking this computer to a hub (`POST /api/session-relay/hub-link`).
+  // Linking this computer to a hub (`session-relay.link_hub`).
   'That isn’t a link code. Copy it again from your hub.',
 ] as const;
 
@@ -569,10 +575,7 @@ export type InputRefusalSentence = (typeof INPUT_REFUSAL_SENTENCES)[number];
 export interface HttpInputRefusal {
   /** The sentence for any failure {@link HttpInputRefusal.fields} does not name. */
   readonly detail: InputRefusalSentence;
-  /**
-   * Also send the failure's `issues`, as a hand route that called `validationProblem` with its
-   * own `detail` did. Absent, the answer carries the sentence alone.
-   */
+  /** Also send the failure's `issues`. Absent, the answer carries the sentence alone. */
   readonly issues?: true;
   /** By input field: the sentence when the first failing check is on that field. */
   readonly fields?: Readonly<Record<string, InputRefusalSentence>>;

@@ -54,7 +54,6 @@ import { MAX_CAPABILITY_LIMIT, type CapabilityCatalog } from '@dorkos/shared/cap
 import type { TransportScanOptions, TransportScanEvent } from '@dorkos/shared/mesh-schemas';
 import type { OperationInput } from '@dorkos/api-client';
 import { createTransportApiClient } from './api-client';
-import { fetchJSON } from './http-client';
 import { parseSSEStream } from './sse-parser';
 import { uploadFilesOverHttp } from './upload-methods';
 import { writeFileOverHttp } from './file-write-method';
@@ -399,7 +398,7 @@ export function createSystemMethods(baseUrl: string) {
       secret: string,
       profileId?: string
     ): Promise<{ ok: true; hasKey: boolean }> {
-      return api.call('runtimes.createDoeCredential', {
+      return api.call('runtimes.save_doe_key', {
         body: { inference, secret, ...(profileId !== undefined && { profileId }) },
       }) as Promise<{ ok: true; hasKey: boolean }>;
     },
@@ -411,7 +410,7 @@ export function createSystemMethods(baseUrl: string) {
       })) as DoeCreditsCatalog;
     },
     storeRuntimeCredential(type: string, secret: string): Promise<StoreCredentialResult> {
-      return api.call('runtimes.createCredential', {
+      return api.call('runtimes.save_key', {
         path: { type },
         body: { secret },
       }) as Promise<StoreCredentialResult>;
@@ -422,7 +421,7 @@ export function createSystemMethods(baseUrl: string) {
       secret: string,
       baseURL?: string | null
     ): Promise<StoreCredentialResult> {
-      return api.call('runtimes.createOpencodeProviderCredential', {
+      return api.call('runtimes.save_provider_key', {
         body: { providerId, secret, baseURL: baseURL ?? null },
       }) as Promise<StoreCredentialResult>;
     },
@@ -439,7 +438,7 @@ export function createSystemMethods(baseUrl: string) {
       // A null secret is OMITTED rather than sent as null: the server reads an
       // absent key as "check the one you already have", and its schema takes a
       // non-empty string or nothing at all.
-      return api.call('runtimes.createOpencodeProviderCredentialChecks', {
+      return api.call('runtimes.check_provider_key', {
         body: { providerId, ...(secret === null ? {} : { secret }), baseURL: baseURL ?? null },
       }) as Promise<CredentialCheckResult>;
     },
@@ -451,14 +450,14 @@ export function createSystemMethods(baseUrl: string) {
     },
 
     checkRuntimeCredential(type: string, secret: string | null): Promise<CredentialCheckResult> {
-      return api.call('runtimes.createCredentialChecks', {
+      return api.call('runtimes.check_key', {
         path: { type },
         body: secret === null ? {} : { secret },
       }) as Promise<CredentialCheckResult>;
     },
 
     storeOpenRouterKey(key: string): Promise<OpenRouterKeyResult> {
-      return api.call('runtimes.createOpencodeOpenrouterKey', {
+      return api.call('runtimes.save_openrouter_key', {
         body: { key },
       }) as Promise<OpenRouterKeyResult>;
     },

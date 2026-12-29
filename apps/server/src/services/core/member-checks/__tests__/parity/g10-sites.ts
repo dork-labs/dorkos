@@ -133,13 +133,14 @@ export function g10Routes() {
     '/api/your-browser',
     createYourBrowserRoutes(done as never, () => true)
   );
-  const local = { profiles, agent, mayShare: async () => true };
-  // The modes and stopping a share are on the capability mount (DOR-4978), mounted first as the
+  const local = { agent, mayShare: async () => true };
+  // The modes, sharing and stopping a share are on the capability mount (DOR-4978), mounted first as the
   // app mounts it, behind the same `local-browser` bar.
   const doors = capabilityGroup(localBrowserDoorDomain, {
     localBrowserDoorDeps: {
       modes: () => service.capabilities(),
       profiles,
+      sharing: local,
       controls: service,
       removal: { forget: async () => undefined, delete: async () => undefined },
       refusalOf: (error) => (error instanceof LocalBrowserError ? error : undefined),
@@ -147,7 +148,7 @@ export function g10Routes() {
     },
   });
   app.route(doors.path, doors.routes);
-  app.route(LB, createLocalBrowserRoutes(service, local, viewers));
+  app.route(LB, createLocalBrowserRoutes(service, viewers));
   app.route(
     '/api/browser-viewers',
     createBrowserViewerRoutes(
@@ -242,6 +243,12 @@ export async function askG10(
   const { heldActionId } = (await held.response.json()) as { heldActionId: string };
   enterPosture(world, cell);
   const { facts } = await callerOf(cell, request);
-  const { status, body } = await takeHeldStepUp(heldActionId)!.commit(facts);
+  const hold = takeHeldStepUp(heldActionId)!;
+  // The confirm route asks the hold's own bar first, and says these words when it refuses.
+  if (hold.admit?.(facts)) {
+    const refused = hold.refusedConfirm!;
+    return answerOf(refused.status, 200, { json: async () => refused });
+  }
+  const { status, body } = await hold.commit(facts);
   return answerOf(status, 200, { json: async () => body });
 }

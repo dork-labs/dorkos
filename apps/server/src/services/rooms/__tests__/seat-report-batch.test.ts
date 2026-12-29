@@ -199,6 +199,17 @@ describe('reports waiting for one room seat (DOR-5677)', () => {
     }
   );
 
+  it('hold the turn to the API key’s limit any of them carries, and only then', async () => {
+    const keyLimit = { asks: 'when-risky', reach: 'edit', byKey: true } as const;
+    deliver('plain');
+    await settle();
+    deliver('limited', { keyLimit });
+    await settle();
+    const [plain, limited] = reportTurns();
+    expect(plain!.permissionCeiling).toBeUndefined();
+    expect([limited!.permissionCeiling].flat()).toEqual([keyLimit]);
+  });
+
   it('take another turn when they do not fit in one prompt', async () => {
     const long = 'x'.repeat(SEAT_MESSAGE_BATCH_MAX * 0.4);
     await keepSeatBusy();

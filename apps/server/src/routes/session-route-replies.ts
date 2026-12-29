@@ -1,14 +1,14 @@
 /**
  * Answers the chat routes (`sessions.ts` and its handler files) give, kept
  * here so those files stay small: a chat id that does not parse or names no
- * chat, why a message could not start its chat, an owner-only refusal, and the
+ * chat, why a message could not start its chat, and the
  * refusal for a network sign-in raising a chat's permission mode (DOR-3037).
  * Every one is a problem document (DOR-4979).
  *
  * @module routes/session-route-replies
  */
 import type { Context } from 'hono';
-import { problem, problemBody } from '@dorkos/http-kit';
+import { problem, problemBody, sendProblem } from '@dorkos/http-kit';
 import type { Problem } from '@dorkos/shared/problem';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { ApiEnv } from '../http/api-chain.js';
@@ -43,15 +43,14 @@ export function sessionNotFound(c: Context, detail?: string): Response {
 }
 
 /**
- * The answer to a trigger refused because a reply is still running in the
- * chat: who holds it and since when ride as `lockedBy` and `lockedAt`.
+ * The refusal of a trigger because a reply is still running in the chat: who
+ * holds it and since when ride as `lockedBy` and `lockedAt`.
  *
- * @param c - The request context.
  * @param holder - The window holding the chat, when known.
  * @param since - When it took the chat, in epoch milliseconds.
  */
-export function sessionLocked(c: Context, holder: string | undefined, since: number): Response {
-  return problem(c, 'session_locked', {
+export function sessionLockedBody(holder: string | undefined, since: number): Problem {
+  return problemBody('session_locked', {
     detail: 'Wait for the reply to finish, then try again.',
     extensions: { lockedBy: holder ?? 'unknown', lockedAt: new Date(since).toISOString() },
   });
@@ -62,16 +61,14 @@ export function sessionLocked(c: Context, holder: string | undefined, since: num
  * sentence, with the project and account it is about (spec `flow-multiproject`
  * §8.3).
  *
- * @param c - The request context.
  * @param err - The refusal, or its plain fields as the turn port carries them.
  */
-export function accountNotAllowedReply(
-  c: Context,
+export function accountNotAllowedProblem(
   err: Pick<AccountNotAllowedError, 'message' | 'accountId'> & {
     project?: { name: string } | null;
   }
-): Response {
-  return problem(c, 'account_not_allowed_here', {
+): Problem {
+  return problemBody('account_not_allowed_here', {
     detail: err.message,
     // The project by name only: its root is a path, which a problem never carries.
     extensions: { projectName: err.project?.name ?? null, accountId: err.accountId },
@@ -79,51 +76,48 @@ export function accountNotAllowedReply(
 }
 
 /**
- * The answer to a caller that is not the owner of this DorkOS, from
- * `errorRefusalUnlessOwner` (`cloud-owner-bar.ts`).
- *
- * @param c - The request context.
- * @param refusal - Its `{ error, code }`: `person_only` or `owner_only`.
- */
-export function ownerRefusalReply(c: Context, refusal: { error: string; code: string }): Response {
-  const code = refusal.code === 'person_only' ? 'person_only' : 'owner_only';
-  return problem(c, code, { detail: refusal.error });
-}
-
-/**
  * The answer to a message whose chat could not start.
  *
- * @param c - The request context.
  * @param result - Which check refused the launch, and its sentence.
  */
-export function launchRefusalReply(c: Context<ApiEnv>, result: SessionLaunchRefusal): Response {
-  if (result.accountError) return accountNotAllowedReply(c, result.accountError);
+export function launchRefusalProblem(result: SessionLaunchRefusal): Problem {
+  if (result.accountError) return accountNotAllowedProblem(result.accountError);
   const detail = result.message;
   // A paused agent: the sentence, its code, and which agent, so the app can
   // offer Resume right where the message failed (spec `audit-trail` PR5).
   if (result.refused === 'AGENT_PAUSED') {
     const extensions = result.agentId === undefined ? {} : { agentId: result.agentId };
-    return problem(c, 'agent_paused', { detail, extensions });
+    return problemBody('agent_paused', { detail, extensions });
   }
   // A caller asking for a place that is not theirs to choose (DOR-3644).
   // A protected folder answers with its own code, so a caller can tell it to name one.
   if (result.launcherRefused === 'PROTECTED_FOLDER') {
-    return problem(c, 'protected_folder', { detail });
+    return problemBody('protected_folder', { detail });
   }
-  if (result.launcherRefused) return problem(c, 'desk_not_own', { detail, status: 403 });
+  if (result.launcherRefused) return problemBody('desk_not_own', { detail, status: 403 });
   if (result.refused === 'RESTORED_COMMAND_MISSING')
-    return problem(c, 'queued_message_not_found', { detail });
+    return problemBody('queued_message_not_found', { detail });
   if (result.refused === 'RESTORED_COMMAND_WAITING')
-    return problem(c, 'temporarily_unavailable', { detail });
+    return problemBody('temporarily_unavailable', { detail });
   // The installed command the person picked is gone or changed (DOR-4440).
   if (result.refused === PACKAGE_COMMAND_UNAVAILABLE) {
-    return problem(c, 'package_command_unavailable', { detail });
+    return problemBody('package_command_unavailable', { detail });
   }
   // A turn refused for WHERE it would stand is a conflict with the session.
-  if (result.refused === 'ROOM_SESSION_MOVED') return problem(c, 'room_session_moved', { detail });
-  if (result.refused === 'DESK_NOT_OWN') return problem(c, 'desk_not_own', { detail });
+  if (result.refused === 'ROOM_SESSION_MOVED') return problemBody('room_session_moved', { detail });
+  if (result.refused === 'DESK_NOT_OWN') return problemBody('desk_not_own', { detail });
   // A request naming something that does not exist is the caller's mistake.
-  return problem(c, 'invalid_request', { detail });
+  return problemBody('invalid_request', { detail });
+}
+
+/**
+ * {@link launchRefusalProblem}, sent.
+ *
+ * @param c - The request context.
+ * @param result - Which check refused the launch, and its sentence.
+ */
+export function launchRefusalReply(c: Context<ApiEnv>, result: SessionLaunchRefusal): Response {
+  return sendProblem(c, launchRefusalProblem(result));
 }
 
 /**

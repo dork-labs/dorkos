@@ -6,7 +6,6 @@
  * @module services/core/capabilities/declarations/narrow-declarations
  */
 import {
-  CONNECTOR_PROGRAM_DOORS,
   DECISION_SUBJECTS,
   FRONT_DOOR_SUBJECTS,
   LOCAL_BROWSER_PERSON_ONLY,
@@ -24,6 +23,7 @@ import { assertGateActionId } from './gate-action.js';
 import { assertRequires } from './requires.js';
 import { assertExperiment } from './experiment-gate.js';
 import { assertRoomCaller } from './room-caller.js';
+import { assertConnectorProgramBar, assertConnectorRequesterBar } from './bars/connector-bars.js';
 import { assertMiniAppBar } from './bars/mini-app-bar.js';
 import { assertCallerSplit } from '../caller-split/declaration.js';
 import { UNRECORDED_CAPABILITY_IDS } from '../context/unrecorded-call.js';
@@ -108,6 +108,12 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['connectors.pause_connection', 'handler-rules'],
   // Removing an app's updates (DOR-5520): its handler keeps the `owner-lowers` rule.
   ['connectors.remove_event_subscription', 'handler-rules'],
+  // Writing back to an app: its handler keeps the `owner-lowers` rule, so only Off runs from there.
+  ['connectors.set_writes_back', 'handler-rules'],
+  // Stopping a held action, on its path and as a tool: it never does one (DOR-4978).
+  ['connectors.cancel_held_action', 'lowers-power'],
+  // Asking the owner for a review (DOR-4978): its handler keeps no rule.
+  ['connectors.request_review', 'handler-rules'],
   // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
   ['sessions.report_stream_health', 'handler-rules'],
   // A chat's settings: its handler keeps `no-raise`, so a mode only goes down from the network.
@@ -128,6 +134,18 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['sessions.create_agent_chat', 'handler-rules'],
   // Showing a tool server's app inside a chat (DOR-4978): its signed row keeps no rule.
   ['sessions.read_app_resource', 'handler-rules'],
+  // Sending a chat a message (DOR-4978): its turn is held as a turn from the network is.
+  ['sessions.send_message', 'handler-rules'],
+  // Changing a message that waits on a chat (DOR-4978): new words are held as a turn from the
+  // network is; taking one off or sending it now keeps no rule.
+  ['sessions.update_queued_message', 'handler-rules'],
+  ['sessions.remove_queued_message', 'handler-rules'],
+  ['sessions.send_queued_message', 'handler-rules'],
+  // A runtime's own command runs at the chat's level; a widget click is held as a turn from the
+  // network is; an answer from there is never a yes (DOR-4978).
+  ['sessions.run_command_intent', 'handler-rules'],
+  ['sessions.send_widget_action', 'handler-rules'],
+  ['sessions.answer_ask', 'handler-rules'],
   // Forking a chat, reloading its plugins, Switch now, and what its preview page reported
   // (DOR-4978): their signed rows keep no rule, and Switch now keeps its owner bar.
   ['sessions.fork', 'handler-rules'],
@@ -169,6 +187,7 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['marketplace.prune_cache', 'handler-rules'],
   ['marketplace.review_held_back', 'handler-rules'],
   ['marketplace.check_files', 'handler-rules'],
+  ['marketplace.preview_package', 'handler-rules'],
   ['shapes.fork', 'handler-rules'],
   ['config.set_default_agent', 'handler-rules'],
   ['config.update', 'handler-rules'],
@@ -188,6 +207,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['cloud.cancel_link_flow', 'handler-rules'],
   ['cloud.check_account_link', 'handler-rules'],
   ['cloud.release_seat', 'handler-rules'],
+  // Choosing a credits default keeps `no-raise`: turning credits on is held behind the front door.
+  ['cloud.set_default_credits', 'handler-rules'],
   ['cloud.undo_filled_credits', 'handler-rules'],
   ['cloud.dismiss_credits_notice', 'handler-rules'],
   ['cloud.cancel_move', 'handler-rules'],
@@ -413,7 +434,7 @@ function assertUnrecorded(
  * reach it or the bar would mean less. The `chat-turn` bar is the one an agent
  * passes, so it has its own rules ({@link assertChatTurnBar}), and so does the
  * `program` bar, the one only a program passes ({@link assertProgramBar}), the
- * `connector-program` bar beside it ({@link assertConnectorProgramBar}), the `place` bar,
+ * two connector bars beside it (`bars/connector-bars.ts`), the `place` bar,
  * which anyone at this computer passes ({@link assertPlaceBar}), and the `mini-app` bar, which an
  * agent may pass ({@link assertMiniAppBar}). Every other bar
  * needs `audience: 'person'` (so every list an agent reads shows it closed to
@@ -494,6 +515,7 @@ function assertCallerBar(
   if (bar === 'program') return assertProgramBar(capability, fail);
   if (bar === 'place') return assertPlaceBar(capability, fail);
   if (bar === 'connector-program') return assertConnectorProgramBar(capability, fail);
+  if (bar === 'connector-requester') return assertConnectorRequesterBar(capability, fail);
   if (bar === 'mini-app') return assertMiniAppBar(capability, fail);
   if (http!.audience !== 'person') fail('has a caller bar, so only a person may call it');
   if (bar === 'account-decision' && http!.ownerOnly === undefined) {
@@ -620,32 +642,4 @@ function assertPlaceBar(
   if (capability.confirmFirst !== undefined || http.stepUp !== undefined) {
     fail('has the place bar, so it has no confirm-it’s-you hold');
   }
-}
-
-/**
- * The `connector-program` bar admits only a program by its own verified key, at the connector doors
- * made for one, so like the `program` bar it takes nothing that would let anyone else in or put a
- * second bar beside it: no person-only audience or hint, no MCP surface, no network mode and no
- * hold of either kind. It names its door from the closed list, and only reads declare it: a write a
- * program may make is a decision of its own.
- *
- * @param capability - The capability being composed, declaring the bar.
- * @param fail - Throws naming what the declaration may not have.
- */
-function assertConnectorProgramBar(
-  capability: Pick<CapabilityDefinition, 'tier' | 'network' | 'confirmFirst' | 'surfaces'>,
-  fail: (why: string) => never
-): void {
-  const http = capability.surfaces.http!;
-  const has = 'has the connector-program bar, so it';
-  if (!CONNECTOR_PROGRAM_DOORS.some((door) => door === http.connectorProgramDoor)) {
-    fail(`${has} names its door from the closed list`);
-  }
-  if (http.method !== 'get' || capability.tier !== 'observe') fail(`${has} is a read`);
-  if (http.audience !== undefined) fail(`${has} has no audience`);
-  if (http.agentsUse !== undefined) fail(`${has} names no hint`);
-  if (capability.surfaces.mcp !== undefined) fail(`${has} has no MCP surface`);
-  if (capability.network !== undefined) fail(`${has} has no network mode`);
-  if (capability.confirmFirst !== undefined || http.stepUp !== undefined)
-    fail(`${has} has no hold`);
 }

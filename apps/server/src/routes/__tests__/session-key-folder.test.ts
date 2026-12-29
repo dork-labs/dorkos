@@ -4,7 +4,6 @@
  * one its owner set, and the folder is the one the chat stands in.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Hono } from 'hono';
 import type { RequestFacts } from '../../http/request-facts.js';
 import {
   installProgramReach,
@@ -25,7 +24,8 @@ import {
   sessionAgentFacts,
   setSessionAgentFacts,
 } from '../../services/session/turn-port/agent-facts.js';
-import { handOverChatBox } from '../session-chat-box.js';
+import { callerFactsFor } from '../capability-caller-facts.js';
+import { handOverChatBox, type ChatBoxMessage } from '../session-chat-box.js';
 import { httpLaunchOf } from '../session-launcher.js';
 
 useHandOverNow();
@@ -68,22 +68,21 @@ async function send(sessionId: string, keyId: string) {
     handOver: (input: Parameters<typeof record.handOver>[0]) => record.handOver(input),
     port: () => record.port,
   };
-  const message = {
+  const message: ChatBoxMessage = {
     sessionId,
     request: { content: 'hello' },
     origin: { kind: 'agent-launch' as const },
     launch: httpLaunchOf(facts, sessionId),
     clientId: 'build-bot',
     workspaceCaller: { trusted: false as const, requestedBy: 'Build bot' },
-    facts,
+    sender: callerFactsFor(facts, { callerFacts: ['messageSender'] })!.messageSender!,
     meshCore: { listWithPaths: () => [{ id: AGENT.id, projectPath: AGENT.home }] as never },
   };
-  const app = new Hono();
-  app.post('/m', async (c) => {
-    return (await handOverChatBox(c as never, turns, message as never)) ?? c.body(null, 500);
-  });
-  const res = await app.request('/m', { method: 'POST' });
-  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  const answer = await handOverChatBox(turns, message);
+  if (!answer) throw new Error('The run record is not wired.');
+  return 'refused' in answer
+    ? { status: answer.refused.status, body: answer.refused }
+    : { status: 202, body: answer };
 }
 
 describe('a key’s message to a chat an agent runs', () => {

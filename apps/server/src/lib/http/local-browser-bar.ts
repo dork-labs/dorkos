@@ -51,7 +51,7 @@ export function refuseLocalBrowserCaller(facts: RequestFacts): Problem | undefin
  *
  * @param facts - The request's facts.
  */
-export function isLocalBrowserPerson(facts: RequestFacts): boolean {
+function isLocalBrowserPerson(facts: RequestFacts): boolean {
   if (personHereRefusal(facts) !== undefined) return false;
   return !facts.user || computerOwner().is(facts.user);
 }
@@ -63,7 +63,7 @@ export function isLocalBrowserPerson(facts: RequestFacts): boolean {
  * @param sentence - The control's own `person_only` sentence.
  * @returns The refusal's problem, or `undefined` when the person here is asking.
  */
-export function refuseLocalBrowserNonPerson(
+function refuseLocalBrowserNonPerson(
   facts: RequestFacts,
   sentence: LocalBrowserPersonOnly
 ): Problem | undefined {

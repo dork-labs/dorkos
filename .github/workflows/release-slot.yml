@@ -1,0 +1,58 @@
+name: release-slot
+
+# Makes the daily cut start at its slot on a quiet day (ledger 261229-124500).
+# daily-release.yml's cron and its 20-minute net fire 2 to 6 times a day, not
+# 73, so the cut mostly started when a merge after 12:07 UTC woke it. On Dec 29
+# nothing merged after 11:33, and nothing started it.
+#
+# This run waits for the slot. A push to main, or one of the ticks below, in the
+# hours before the slot starts it; it sleeps until just past 12:07 UTC and ends.
+# daily-release.yml wakes when it ends, as on any other run in its list, and its
+# own `due` job decides whether the day's cut is owed. Outside those hours it
+# ends at once.
+#
+# It decides nothing, reads nothing and dispatches nothing: no permission, no
+# secret, no checkout, no input. It cannot cut twice: `due` allows one a day, and
+# a hold still holds. It never runs for a pull request.
+# Fixtures: scripts/test-release-slot.sh.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Extra chances to start; GitHub drops most ticks. Off minute 0.
+    - cron: '27,47 6-11 * * *'
+
+permissions: {}
+
+# One waits; the newest other one stays pending and ends right after it. Never
+# cancel in progress: that would end the wait early.
+concurrency:
+  group: release-slot
+  cancel-in-progress: false
+
+env:
+  # Test, QA and CI runs never send analytics (DOR-5726; contributing/ci.md).
+  DO_NOT_TRACK: '1'
+
+jobs:
+  slot-wait:
+    runs-on: ubuntu-latest
+    # Longer than the longest wait (5 h 47 min), under GitHub's six-hour limit.
+    timeout-minutes: 355
+    steps:
+      - name: Wait for the slot
+        run: |
+          set -euo pipefail
+          # Seconds since midnight UTC. SLOT is daily-release.yml's 12:07.
+          SLOT=$((12 * 3600 + 7 * 60))
+          OPENS=$((6 * 3600 + 20 * 60))
+          now=$(($(date -u +%s) % 86400))
+          if [ "$now" -lt "$OPENS" ] || [ "$now" -ge "$SLOT" ]; then
+            echo 'Not in the hours before the 12:07 UTC slot; nothing to wait for.'
+            exit 0
+          fi
+          # 20 seconds past it, so `due` never reads a clock just short of it.
+          wait=$((SLOT + 20 - now))
+          echo "Waiting $wait seconds for the 12:07 UTC slot."
+          sleep "$wait"

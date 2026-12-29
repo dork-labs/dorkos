@@ -49,7 +49,10 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   // The two bars moved out of routes/approvals.ts, which runs both (DOR-4355).
   'routes/approvals.ts': ['decisionAuthority', 'requirePersonToDecide'],
   'routes/approval-person-bars.ts': ['requireOperatorCookieUnderLogin', 'readCallerAuthority'],
-  'routes/session-answers.ts': ['requireOperatorCookieUnderLogin', 'readCallerAuthority'],
+  // Answering what a chat waits on: the mount's decision bar (DOR-4978).
+  'services/core/runtime-doors/chat-turns/answer-ask-capability.ts': [
+    "decisionSubject: 'whether a tool runs'",
+  ],
   // The permission writes' two bars, shared by the hand routes and the mount (DOR-4978).
   'routes/permissions.ts': ['assessDecisionAuthority'],
   'lib/http/decision-authority-bar.ts': ['requireOperatorCookieUnderLogin', 'readCallerAuthority'],
@@ -78,7 +81,12 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   'lib/http/connector-program-bar.ts': ['accountDecisionBar(facts, policy)'],
   'routes/extensions-rooms-bar.ts': ['personSessionRequired'],
   'routes/room-caller.ts': ['PERSON_SESSION_REQUIRED'],
-  'routes/session-send-message.ts': ['httpLaunchOf', 'askForPersonBeforeChat'],
+  // Sending a chat a message: its capability asks a person's window for its session first and
+  // reads the launch (DOR-4978).
+  'services/core/runtime-doors/chat-turns/send-message-capability.ts': [
+    "personSession.missing('window')",
+    'turnLaunch.launchOf',
+  ],
   // Only the person changes how much a chat may do: `sessions.update` (DOR-4978).
   'services/core/runtime-doors/chat-writes/chat-settings-capability.ts': [
     'clearsAgentBar',
@@ -90,8 +98,8 @@ const ROUTE_BARS: Record<string, readonly string[]> = {
   // A relay message's sender is the person's only on the chat route's own reading (DOR-5151).
   'routes/relay.ts': ['relayMessageSender'],
   'routes/relay-message-sender.ts': ['sessionLauncherOf', 'launcherTurnCeiling'],
-  // `PATCH /api/mesh/agents/:id` moved out of routes/mesh.ts with its bar (DOR-4355).
-  'routes/mesh-agent-patch-http.ts': ['clearsTheAgentBar'],
+  // The checks behind `mesh.update_agent`, on the request facts the dispatcher works out (DOR-4978).
+  'routes/mesh-agent-patch-http.ts': ['clearsAgentBar', 'accountOwner', 'frontDoorOwner'],
   // A server for every agent runs in every session (DOR-3213, Security's M1).
   // The arguments check, removal, tool check and Undo are person-only capabilities
   // (DOR-4978): the mount's person bar, then the front-door bar as a request fact the

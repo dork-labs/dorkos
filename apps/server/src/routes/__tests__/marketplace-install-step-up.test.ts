@@ -11,7 +11,6 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { initBoundary } from '../../lib/boundary.js';
-import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../marketplace.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
 import {
   initCapabilityTierGate,
@@ -103,12 +102,6 @@ describe('marketplace install and update confirmation', () => {
         onPluginsChanged: vi.fn(),
       } as unknown as MarketplaceMcpDeps,
     }),
-    {
-      path: '/api/marketplace',
-      routes: createMarketplaceRoutes({
-        installer,
-      } as unknown as MarketplaceRouteDeps),
-    },
   ]);
 
   beforeAll(() => {

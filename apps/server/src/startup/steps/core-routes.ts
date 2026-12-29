@@ -84,7 +84,6 @@ import type { WireCoreStoresResult } from './core-stores.js';
 import type { WireConnectorEventsAndApprovalsResult } from './connector-events-approvals.js';
 import type { WireConnectorServicesResult } from './connector-services.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
-import type { WireDocDeliveryResult } from './doc-delivery.js';
 import type { WireMcpTasksAndSkillsResult } from './mcp-tasks-skills.js';
 import type { StartSearchRelayAndMeshResult } from './search-relay-mesh.js';
 import type { WireRoomsResult } from './rooms.js';
@@ -118,7 +117,6 @@ export interface MountCoreRoutesInput {
   connectorProgramPrincipals: WireConnectorServicesResult['connectorProgramPrincipals'];
   db: OpenConfigAndDatabaseResult['db'];
   sessionConnectorAttachmentStore: WireCoreStoresResult['sessionConnectorAttachmentStore'];
-  connectorHolds: WireDocDeliveryResult['connectorHolds'];
   deps: WireMcpTasksAndSkillsResult['deps'];
   mountedRouters: string[];
   relayEnabled: StartSearchRelayAndMeshResult['relayEnabled'];
@@ -163,7 +161,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     connectorProgramPrincipals,
     db,
     sessionConnectorAttachmentStore,
-    connectorHolds,
     deps,
     mountedRouters,
     relayEnabled,
@@ -184,8 +181,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     permissionObserver,
   } = built;
   // Every `/api/connectors` group, served from the Hono `/api` app in the
-  // order `routes/connectors.ts` explains. Saving a vendor key reloads its
-  // provider live (no restart). Program execution joins once the capability
+  // order `routes/connectors.ts` explains. Program execution joins once the capability
   // registry is composed, further down.
   const connectorOwnerBoundary = {
     resolveOwner: () => connectorOwner,
@@ -194,16 +190,16 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
   // The monthly spend limit on paid app actions (DOR-4204 PR 2): one meter for the spending
   // capabilities, the gate and the broker, read through `connectorSpending()`.
   wireConnectorSpending(db, activityService, personActivityActor());
-  // The owner's access doors on the mount (DOR-4978) and the writes-back switch's hand route,
-  // bound here so neither holds db.
-  const switchStore = writesBackStore(db);
+  // The owner's access doors on the mount (DOR-4978), bound here so none holds db.
   // Behind the extensions' ready gate over HTTP; a read that still finds the
   // first extension scan running fails rather than answer "no mini apps".
   const miniAppAccess = () =>
     miniAppAccessFor(() => settledExtensionRecords(refs.extensionManager));
   const connectionAccessDeps = {
     ledger: accessChangeReads(db),
-    writesBack: switchStore,
+    // A person's per-app switch; never reachable by an agent (DOR-4794).
+    writesBack: writesBackStore(db),
+    activity: activityService,
     miniAppAccess,
     sessionAccess: new ConnectorSessionAccessService({
       db,
@@ -213,7 +209,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     audit: recordAudit,
   };
   const connectorRoutes: ConnectorRoutesDeps = {
-    providers: { bootstrapper: connectorBootstrapper, credentialStore },
     events: {
       store: connectorEventSubscriptions,
       subscriptions: connectorEventService,
@@ -234,9 +229,6 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
       lifecycle: connectorLifecycle,
       ...connectorOwnerBoundary,
     },
-    holds: { holds: connectorHolds },
-    // A person's per-app switch; never reachable by an agent (DOR-4794).
-    writesBack: { ...connectorOwnerBoundary, store: switchStore, activity: activityService },
     // Read at request time: the extension manager starts after these routes.
     miniAppAccess: { access: miniAppAccess, ...connectorOwnerBoundary },
   };
@@ -702,6 +694,8 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     connectorOwnerBoundary,
     connectorRoutes,
     connectionAccessDeps,
+    // The keys DorkOS reaches apps with; saving one reloads its provider live (no restart).
+    providerKeyDeps: { bootstrapper: connectorBootstrapper, credentialStore },
     // Who approved an agent's request, for the owner's request doors on the mount (DOR-4978).
     connectorAgentApprovals: (requestId: string) => approvedByField(db, requestId),
     shapeScheduleService,

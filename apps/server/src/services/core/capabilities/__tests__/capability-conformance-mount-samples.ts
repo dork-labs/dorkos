@@ -65,6 +65,7 @@ export function conformanceMountMoveSamples(
     // Installing, updating, linking and removing a package, and applying a Shape: with no pass
     // from the mount each is an agent's call, decided as the older action it stands for.
     'marketplace.install_package': { name: 'nonexistent-conformance-pkg', options: {} },
+    'marketplace.preview_package': { name: 'nonexistent-conformance-pkg', options: {} },
     'marketplace.apply_updates': {
       apply: true,
       targets: [
@@ -95,10 +96,12 @@ export function conformanceMountMoveSamples(
     'cloud.list_org_members': { orgId: 'conformance-org' },
     // Below the mount no request says who asks, so each refuses, structured.
     'lan-access.set': { enabled: false },
+    'session-relay.link_hub': { linkCode: 'made-up@hub.example.test' },
     'session-relay.set_level': { level: 'chat' },
     'feedback.create': { kind: 'bug', message: 'made up' },
     'search.list': { q: 'made-up' },
     'cloud.get_move': { moveId: 'conformance-move' },
+    'cloud.set_default_credits': { runtime: 'conformance-runtime', useCredits: false },
     'cloud.release_seat': { seatId: 'conformance-seat' },
     'cloud.cancel_move': { moveId: 'conformance-move' },
     // A person's room controls: HTTP only, so below the mount each refuses, structured.
@@ -174,6 +177,24 @@ export function conformanceMountMoveSamples(
       contextWindow: 100_000,
       maxOutputTokens: 4096,
     },
+    // Saving and trying a runtime's key: refused before any store or service is reached.
+    'runtimes.save_doe_key': {
+      inference: {
+        source: 'local',
+        provider: 'made-up',
+        protocol: 'openai-responses',
+        endpoint: 'https://inference.example.test/v1',
+        model: 'conformance-model',
+        contextWindow: 100_000,
+        maxOutputTokens: 4096,
+      },
+      secret: 'made-up-conformance-key',
+    },
+    'runtimes.save_key': { runtime: 'codex', secret: 'made-up-conformance-key' },
+    'runtimes.save_openrouter_key': { key: 'made-up-conformance-key' },
+    'runtimes.save_provider_key': { providerId: 'openai', secret: 'made-up-conformance-key' },
+    'runtimes.check_key': { runtime: 'codex', secret: 'made-up-conformance-key' },
+    'runtimes.check_provider_key': { providerId: 'openai', secret: 'made-up-conformance-key' },
     'runtimes.check_account_usage': { id: 'conformance-account' },
     'runtimes.dismiss_found_folder': { path: '/made-up/conformance-account' },
     'sign-in-landings.get': { id: 'conformance-landing' },
@@ -302,11 +323,26 @@ export function conformanceMountMoveSamples(
     'relay.turn_on_connection': { id: 'conformance-connection' },
     // Removing a key DorkOS reaches apps with: HTTP only, behind the owner bar.
     'connectors.remove_provider_key': { provider: 'composio' },
+    'connectors.save_provider_key': {
+      provider: 'composio',
+      key: { apiKey: 'made-up-conformance-key' },
+    },
     'runtimes.keep_credits_out_of_project': { sessionId: 'conformance-session' },
     // A connection's notifications: behind the account-decision bar, refused before any service.
     'connectors.list_event_definitions': { connectionId: 'conformance-connection' },
     'connectors.list_event_subscriptions': { connectionId: 'conformance-connection' },
     'connectors.get_event_source': { connectionId: 'conformance-connection' },
+    'connectors.configure_event_source': {
+      connectionId: 'conformance-connection',
+      source: {
+        webhookSecret: 'made-up-conformance-secret',
+        publicOrigin: 'https://updates.example.test',
+      },
+    },
+    'connectors.set_writes_back': {
+      connectionId: 'conformance-connection',
+      change: { writesBackUnasked: false },
+    },
     'connectors.add_event_subscription': {
       connectionId: 'conformance-connection',
       updates: {
@@ -330,8 +366,23 @@ export function conformanceMountMoveSamples(
     'connectors.list_accessible_subscriptions': { agentId: 'conformance-agent' },
     'connectors.list_agent_usage': { agentId: 'conformance-agent' },
     'connectors.get_program_review': { reviewRequestId: 'conformance-review' },
+    // Asking for a review: behind the connector-requester bar, refused before any service.
+    'connectors.cancel_held_action': { holdId: 'made-up-hold' },
+    'connectors.request_review': {
+      action: { version: 1, kind: 'pause', connectionId: 'conformance-connection' },
+      idempotencyKey: '6be1ef29-aa17-4050-8c29-dcb235c1c372',
+    },
     // A tool server's app: the id is not a chat's, so it refuses, structured.
     'sessions.read_app_resource': { id: 'conformance-not-a-chat-id' },
+    // Changing what waits on a chat: the same, before any chat is touched.
+    'sessions.send_message': { id: 'conformance-not-a-chat-id', content: 'hello' },
+    'sessions.update_queued_message': { id: 'conformance-not-a-chat-id', messageId: 'm-1' },
+    'sessions.remove_queued_message': { id: 'conformance-not-a-chat-id', messageId: 'm-1' },
+    'sessions.send_queued_message': { id: 'conformance-not-a-chat-id', messageId: 'm-1' },
+    'sessions.run_command_intent': { id: 'conformance-not-a-chat-id', intent: 'compact' },
+    'sessions.send_widget_action': { id: 'conformance-not-a-chat-id' },
+    // Answering a chat: behind the decision bar, refused below the mount.
+    'sessions.answer_ask': { id: 'conformance-not-a-chat-id' },
     // The chat's process and DevTools doors: the same.
     'sessions.fork': { id: 'conformance-not-a-chat-id' },
     'sessions.reload_plugins': { id: 'conformance-not-a-chat-id' },
@@ -357,6 +408,7 @@ export function conformanceMountMoveSamples(
     'sessions.cancel_continue': { sessionId: NO_CHAT },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },
+    'mesh.update_agent': { agentId: 'conformance-agent', patch: { displayName: 'Made up' } },
     // What a chat's window sends: not a chat id, so each refuses before any chat is touched.
     'sessions.update': { id: 'conformance-not-a-chat-id', settings: {} },
     'sessions.mark_opened': { id: 'conformance-not-a-chat-id' },
@@ -366,7 +418,10 @@ export function conformanceMountMoveSamples(
     'runs.get': { runId: '01J0000000000000000000000A' },
     'runs.halt': { runId: '01J0000000000000000000000A' },
     // Removing a backup: behind the person bar, refused below the mount. No card has that id.
+    // The first run's pick: behind the owner bar, refused below the mount.
+    'onboarding.apply_first_run': { pick: { path: 'none' } },
     'config.remove_backup': { name: 'dork-20260101-daily.db' },
+    'config.move_backup': { name: 'dork-20260101-daily.db', move: { destination: '/made-up' } },
     'approvals.get_full_detail': { id: 'conformance-approval' },
     'approvals.withdraw': { approvalId: 'conformance-approval' },
     // Testing, adding and saving a chat connection (DOR-4978).

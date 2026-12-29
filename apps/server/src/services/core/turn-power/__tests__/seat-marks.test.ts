@@ -10,13 +10,8 @@ import { sessionMetadata } from '@dorkos/db';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
-import {
-  markedBoundOf,
-  marksOf,
-  passedOnLevelOf,
-  postLevelFor,
-  recordTurnLevels,
-} from '../turn-levels.js';
+import { markedBoundOf } from '../chat-row/chat-key-limit.js';
+import { marksOf, passedOnLevelOf, postLevelFor, recordTurnLevels } from '../turn-levels.js';
 import { noteBridgedSender, setContinuationHoldDb } from '../continuation-hold.js';
 import { carrySessionMarks, movedChatStartsHeld } from '../seat-marks.js';
 

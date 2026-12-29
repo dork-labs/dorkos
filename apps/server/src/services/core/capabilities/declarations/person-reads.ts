@@ -7,7 +7,10 @@
  */
 import type { DorkosToolRead } from '../dorkos-tool-reads.js';
 
-/** The person's own, team, chat window and chat canvas doors (DOR-4978), each with what it returns. */
+/**
+ * The person's own, team, chat window, chat canvas and chat-turn doors (DOR-4978), each with what
+ * it returns.
+ */
 export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The person's profile writes and read cursors: an agent is refused each; each answers a name
   // the person typed, nothing, or a read position.
@@ -32,6 +35,13 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // An agent's send policy: ids and choices its owner made (DOR-5314).
   'agent.get_send_policy': 'local',
   'agent.set_send_policy': 'local',
+  // Starting a chat's turn from the app, and answering what it waits on: receipts, or one of two
+  // fixed words.
+  'sessions.send_message': 'local',
+  'sessions.send_queued_message': 'local',
+  'sessions.run_command_intent': 'local',
+  'sessions.send_widget_action': 'local',
+  'sessions.answer_ask': 'local',
   // A person allowing a document's route: the route's own ids, times and agent name (DOR-4978).
   'canvas.allow_doc_route': 'local',
   // A person's skip answers with nothing (DOR-3069).

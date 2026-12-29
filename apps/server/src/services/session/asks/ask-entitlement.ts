@@ -84,7 +84,7 @@ export type AskEntitlement =
  *
  * The table, in full:
  *
- * - **`agent` → `none`.** An agent may never decide (`requirePersonToAnswer`
+ * - **`agent` → `none`.** An agent may never decide (`sessions.answer_ask`’s bar
  *   refuses every one of them structurally), and reading every other agent's
  *   pending command across the machine is the capability this closes. True even
  *   for the session it is running in.

@@ -116,6 +116,7 @@ import { CLOUD_FOLDER_READS } from '../cloud/cloud-read-capabilities.js';
 import { createCloudDomains } from '../cloud/doors/cloud-domains.js';
 import { communityMoveUploads } from '../cloud/community-move-upload.js';
 import { onboardingDomain } from '../onboarding/welcome-capability.js';
+import { adminDomain } from '../runtime-doors/server/server-restart-capability.js';
 import { spendingDomain } from '../../connectors/spending/spending-read-capability.js';
 import { getCloudLinkManager } from '../auth/cloud-link.js';
 import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
@@ -361,9 +362,9 @@ export function composeDorkOsCapabilityRegistry(
     domains.push(marketplaceDomain, marketplaceReadsDomain, marketplaceDoorsDomain);
   }
   if (deps.connectorDeps) domains.push(connectorDomain);
-  if (deps.connectorExecutionDeps) domains.push(connectorExecutionDomain, connectorHoldDomain);
+  if (deps.connectorExecutionDeps) domains.push(connectorExecutionDomain);
   // On every server, so the document and the routes agree; with no connected apps they say so.
-  domains.push(agentShellDomain);
+  domains.push(connectorHoldDomain, agentShellDomain);
   if (deps.mcpDeps) domains.push(mcpDomain);
   // The MCP servers a person adds for every agent, on `/api/mcp-servers` (DOR-4978).
   if (deps.globalMcpPersonDeps) domains.push(globalMcpPersonDomain);
@@ -499,8 +500,8 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(...createRemoteAccessDomains(readRemoteAccessReport));
   // A person stops a chat or a task, reads its queue, a window's reads and report (starting until
   // the session routes wire them), where a chat out of usage could continue, the DorkOS account's
-  // reads and doors, and DorkBot's welcome, on every server as the hand routes were (DOR-4978).
-  domains.push(turnControlDomain, chatWindowDomain, ...cloudDomains, onboardingDomain);
+  // reads and doors, DorkBot's welcome and a restart, on every server as the hand routes were (DOR-4978).
+  domains.push(turnControlDomain, chatWindowDomain, ...cloudDomains, onboardingDomain, adminDomain);
   if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
   // Unconditional too: the folder picker, the diff review, the workspace reads, the file browser
   // and the docs read what every server has, so their paths answer wherever the hand routes did
@@ -661,6 +662,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     continueOptionsDomain,
     ...cloudDomains,
     onboardingDomain,
+    adminDomain,
     spendingDomain,
     connectionAccessDomain,
     providerKeyDomain,

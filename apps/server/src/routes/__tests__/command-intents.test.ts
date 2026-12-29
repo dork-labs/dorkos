@@ -80,7 +80,7 @@ vi.mock('@dorkos/shared/manifest', () => ({
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import { setProductEventSink } from '../../lib/telemetry-events/product-events.js';
 import {
   getOrCreateProjector,
@@ -102,7 +102,9 @@ const turns = {
 };
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission, { sessions: { turns } }));
+const testServer = listeningServer(
+  composedListener(admission, withTurnControls({ sessions: { turns } }))
+);
 
 /** Base URL for raw SSE collection through the file-scoped listener. */
 function testServerBaseUrl(): string {

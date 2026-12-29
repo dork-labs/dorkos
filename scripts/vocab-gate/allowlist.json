@@ -148,6 +148,22 @@
       "reason": "The chat-connection setup reads' titles and documented refusals (DOR-4978), worded as the hand routes' OpenAPI summaries were: a chat connection is the Connections-domain entity the person set up (Telegram, Slack)."
     },
     {
+      "path": "apps/server/src/services/core/runtime-doors/chat-turns/command-intent-capability.ts",
+      "terms": ["session", "sessions"],
+      "reason": "The chat command's API description, moved from the API document word for word (DOR-4978): a session id, the `/api/sessions` paths and a runtime's own session are API terms a program reads, not words the app shows."
+    },
+    {
+      "path": "apps/server/src/services/core/runtime-doors/chat-turns/send-message-capability.ts",
+      "terms": ["session", "sessions", "conversation"],
+      "reason": "The message endpoint's API description and refusals, moved from the API document word for word (DOR-4978): a session id, the `/api/sessions` paths and a runtime's own session are API terms a program reads, not words the app shows."
+    },
+    {
+      "path": "apps/server/src/routes/session-send-message.ts",
+      "terms": ["session"],
+      "contains": "No session has this id. To start a new one, send create: true.",
+      "reason": "The 404 a program gets for an id nobody started, moved from the message route word for word (DOR-4978). It is about the `sessionId` the caller sent."
+    },
+    {
       "path": "apps/server/src/services/relay/bus-doors/relay-connection-doors.ts",
       "terms": ["connection"],
       "reason": "The chat-connection doors' titles and documented refusals (turn off, event log, recent chats) moved onto the capability mount (DOR-4978), worded as the hand routes' OpenAPI summaries were: a chat connection is the Connections-domain entity the person set up (Telegram, Slack), not network health."

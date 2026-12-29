@@ -1,18 +1,14 @@
 /** Keep domain-owned API registration out of the large legacy path registry. */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { registerDocRouteControlsOpenApi } from '../../canvas/doc-channel/route-controls/openapi.js';
-import { registerConnectorEventOpenApi } from '../../connectors/events/openapi.js';
 import { registerProjectsOpenApi } from '../../projects/projects-openapi.js';
-import { registerOnboardingOpenApi } from '../onboarding/onboarding-openapi.js';
 import { registerBrowserScanOpenApi } from '../../browser/profile-scan-openapi.js';
 import { registerDiscoveryScanOpenApi } from './discovery-scan-openapi.js';
 import { registerLocalBrowserOpenApi } from '../../session/local-browser/openapi.js';
 import { registerBrowserViewerOpenApi } from './browser-viewers-openapi.js';
 import { registerSessionHandRoutesOpenApi } from './host/session-hand-routes-openapi.js';
 import { registerFileBytesOpenApi } from './host/file-bytes-openapi.js';
-import { registerConnectorHoldsOpenApi } from '../../connectors/execution/holds-openapi.js';
 import { registerSignInStepsOpenApi } from './host/sign-in-steps-openapi.js';
-import { registerConnectorExclusionsOpenApi } from '../../connectors/access/exclusions-openapi.js';
 import {
   registerHubComputerStreamOpenApi,
   registerHubComputersOpenApi,
@@ -35,7 +31,6 @@ import { registerServedStreamsOpenApi } from './served-streams-openapi.js';
 import { RelayedSessionStreamFrameSchema } from './stream-frames-openapi.js';
 import { registerAgentsOpenApi } from './agents-openapi.js';
 import { registerMeshAgentsOpenApi } from './mesh-agents-openapi.js';
-import { registerRuntimesOpenApi } from './runtimes-openapi.js';
 import { registerFeedbackOpenApi } from './feedback-openapi.js';
 import { registerOwnerMadeOpenApi } from './owner-made-openapi.js';
 
@@ -45,13 +40,9 @@ export { RoomStreamFrameSchema, SessionStreamFrameSchema } from './stream-frames
 /** Register independent domain paths in their existing order. */
 export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerProblemOpenApi(registry);
-  registerConnectorEventOpenApi(registry);
   registerProjectsOpenApi(registry);
   // The account-rule routes are capabilities on the mount, which document themselves (DOR-4978).
-  registerOnboardingOpenApi(registry);
   registerDocRouteControlsOpenApi(registry);
-  registerConnectorHoldsOpenApi(registry);
-  registerConnectorExclusionsOpenApi(registry);
   registerLocalBrowserOpenApi(registry);
   registerBrowserViewerOpenApi(registry);
   registerSessionHandRoutesOpenApi(registry);
@@ -76,7 +67,6 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   // B12 of DOR-4978: hand routes described as they answer today.
   registerAgentsOpenApi(registry);
   registerMeshAgentsOpenApi(registry);
-  registerRuntimesOpenApi(registry);
   registerFeedbackOpenApi(registry);
   registerOwnerMadeOpenApi(registry);
 }

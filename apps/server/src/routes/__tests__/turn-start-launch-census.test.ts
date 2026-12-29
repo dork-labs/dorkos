@@ -9,7 +9,7 @@
  * TypeScript compiler, and each handler (a callback handed to a router's
  * `get`/`post`/…, or a top-level function or constant) is checked on its own.
  * A handler reaches the port when its body calls `getRunRecord`, `.handOver(`,
- * `port.start(`, `getStartWorkService`, or a helper below that is handed a
+ * `port.start(`, `getStartWorkService`, `wakeChat(`, or a helper below that is handed a
  * launch, or names the `SessionTurns` or `StartTurnInput` types. Each such
  * handler must call `httpLaunchOf(` itself, be a helper handed the launch its
  * caller read, or be a named exception with its reason. A new reach that reads
@@ -38,13 +38,19 @@ const HANDED_A_LAUNCH: Record<string, string> = {
   'session-chat-box.ts#handOverChatBox': 'takes the message, whose `launch` is `httpLaunchOf`’s',
   'session-chat-box.ts#chatBoxStart': 'builds the start from that same `launch`',
   'session-command-intent-handover.ts#handOverIntent': 'takes the start its handler built',
+  'session-send-message.ts#sendMessage':
+    'takes the launch `sessions.send_message` read, which a test below holds it to',
+  'session-command-intent-handler.ts#commandIntent':
+    'takes the launch `sessions.run_command_intent` read, which a test below holds it to',
 };
 
 /** Handlers that reach the port without starting a turn on a caller's trust, each with why. */
 const EXCEPTIONS: Record<string, string> = {
   'session-chat-box.ts#assertChatBoxTurns': 'checks the port is wired at mount; starts nothing',
-  'session-command-intent-handler.ts#sessionCommandIntentHandler':
-    'hands the port to `commandIntent`, which reads the launch',
+  'session-send-message.ts#sendMessageControl':
+    'hands the port to `sendMessage`, with the launch its capability read',
+  'session-command-intent-handler.ts#commandIntentControl':
+    'hands the port to `commandIntent`, with the launch its capability read',
   'session-command-intent-handover.ts#beganWithin': 'watches a run already started; starts nothing',
   'session-interrupt.ts#interruptSessionChat': 'a stop; starts nothing',
   'session-read-control.ts#openingOrMissing': 'reads a run; starts nothing',
@@ -134,7 +140,9 @@ function reachOf(node: ts.Node, source: ts.SourceFile, helpers: Set<string>): st
   if (!ts.isCallExpression(node)) return undefined;
   const callee = node.expression;
   if (ts.isIdentifier(callee)) {
-    if (callee.text === 'getRunRecord' || callee.text === 'getStartWorkService') return callee.text;
+    if (['getRunRecord', 'getStartWorkService', 'wakeChat'].includes(callee.text)) {
+      return callee.text;
+    }
     if (helpers.has(callee.text)) return callee.text;
   }
   if (ts.isPropertyAccessExpression(callee)) {
@@ -222,9 +230,16 @@ describe('every route handler that reaches the turn port reads its caller’s la
   });
 
   it('reads the launch in each handler that starts a turn through a helper', () => {
-    const reaching = reachingHandlers(liveSources());
-    expect(reaching.get('session-send-message.ts#POST /:id/messages')?.readsLaunch).toBe(true);
-    expect(reaching.get('session-command-intent-handler.ts#commandIntent')?.readsLaunch).toBe(true);
+    // The launch is read where the caller is: in the capability, which hands it on.
+    const sources = liveSources();
+    for (const [name, handler] of [
+      ['send-message', 'sendMessageCapability.invoke'],
+      ['command-intent', 'runCommandIntentCapability.invoke'],
+    ] as const) {
+      const file = `services/core/runtime-doors/chat-turns/${name}-capability.ts`;
+      const handlers = handlersOf(file, sources[file]!, new Set());
+      expect(handlers.get(handler)?.readsLaunch, handler).toBe(true);
+    }
   });
 
   it('reads a capability’s handler the same way, by its constant', () => {

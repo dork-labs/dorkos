@@ -28,6 +28,7 @@ import {
   type RawSessionEvent,
 } from '../../services/session/session-state-projector.js';
 import { NOT_FROM_NETWORK } from '../../services/core/auth/sessions/network-level.js';
+import { networkTurnHeld } from '../../services/core/auth/sessions/network-turn-ceiling.js';
 import {
   refuseDenyReason,
   refuseTypedAnswers,
@@ -115,25 +116,31 @@ afterEach(() => {
 describe('a question from the network into a turn above Default', () => {
   it('takes an offered label, and refuses typed words', async () => {
     await session('full');
-    expect(refuseTypedAnswers(NETWORK, runtime, 'full', 'q-1', { '0': 'release' })).toBeUndefined();
-    expect(refuseTypedAnswers(NETWORK, runtime, 'full', 'q-1', { '0': 'rm -rf the repo' })).toEqual(
-      REFUSED
-    );
+    expect(
+      refuseTypedAnswers(networkTurnHeld(NETWORK), runtime, 'full', 'q-1', { '0': 'release' })
+    ).toBeUndefined();
+    expect(
+      refuseTypedAnswers(networkTurnHeld(NETWORK), runtime, 'full', 'q-1', {
+        '0': 'rm -rf the repo',
+      })
+    ).toEqual(REFUSED);
   });
 
   it('takes typed words into a held turn, and at this computer', async () => {
     await session('held', { permissionCeiling: 'runtime-default' });
     expect(
-      refuseTypedAnswers(NETWORK, runtime, 'held', 'q-1', { '0': 'anything' })
+      refuseTypedAnswers(networkTurnHeld(NETWORK), runtime, 'held', 'q-1', { '0': 'anything' })
     ).toBeUndefined();
     await session('full');
-    expect(refuseTypedAnswers(HERE, runtime, 'full', 'q-1', { '0': 'anything' })).toBeUndefined();
+    expect(
+      refuseTypedAnswers(networkTurnHeld(HERE), runtime, 'full', 'q-1', { '0': 'anything' })
+    ).toBeUndefined();
   });
 
   it('refuses typed words when the turn has no record', () => {
-    expect(refuseTypedAnswers(NETWORK, runtime, 'unknown', 'q-1', { '0': 'main' })).toEqual(
-      REFUSED
-    );
+    expect(
+      refuseTypedAnswers(networkTurnHeld(NETWORK), runtime, 'unknown', 'q-1', { '0': 'main' })
+    ).toEqual(REFUSED);
   });
 });
 
@@ -141,22 +148,28 @@ describe('an elicitation from the network into a turn above Default', () => {
   it('takes a listed value or a decline, and refuses free text', async () => {
     await session('full');
     expect(
-      refuseTypedElicitation(NETWORK, runtime, 'full', 'e-1', 'accept', { target: 'staging' })
+      refuseTypedElicitation(networkTurnHeld(NETWORK), runtime, 'full', 'e-1', 'accept', {
+        target: 'staging',
+      })
     ).toBeUndefined();
     expect(
-      refuseTypedElicitation(NETWORK, runtime, 'full', 'e-1', 'decline', undefined)
+      refuseTypedElicitation(networkTurnHeld(NETWORK), runtime, 'full', 'e-1', 'decline', undefined)
     ).toBeUndefined();
     expect(
-      refuseTypedElicitation(NETWORK, runtime, 'full', 'e-1', 'accept', { note: 'also wipe prod' })
+      refuseTypedElicitation(networkTurnHeld(NETWORK), runtime, 'full', 'e-1', 'accept', {
+        note: 'also wipe prod',
+      })
     ).toEqual(REFUSED);
     expect(
-      refuseTypedElicitation(NETWORK, runtime, 'full', 'e-1', 'accept', {
+      refuseTypedElicitation(networkTurnHeld(NETWORK), runtime, 'full', 'e-1', 'accept', {
         region: 'eu',
         tags: ['fast', 'safe'],
       })
     ).toBeUndefined();
     expect(
-      refuseTypedElicitation(NETWORK, runtime, 'full', 'e-1', 'accept', { region: 'mars' })
+      refuseTypedElicitation(networkTurnHeld(NETWORK), runtime, 'full', 'e-1', 'accept', {
+        region: 'mars',
+      })
     ).toEqual(REFUSED);
   });
 });
@@ -164,8 +177,10 @@ describe('an elicitation from the network into a turn above Default', () => {
 describe('a Deny from the network into a turn above Default', () => {
   it('takes no reason, and refuses a typed one', async () => {
     await session('full');
-    expect(refuseDenyReason(NETWORK, runtime, 'full', undefined)).toBeUndefined();
-    expect(refuseDenyReason(NETWORK, runtime, 'full', 'do this instead')).toEqual(REFUSED);
+    expect(refuseDenyReason(networkTurnHeld(NETWORK), runtime, 'full', undefined)).toBeUndefined();
+    expect(refuseDenyReason(networkTurnHeld(NETWORK), runtime, 'full', 'do this instead')).toEqual(
+      REFUSED
+    );
   });
 });
 
@@ -173,19 +188,27 @@ describe("the owner's own sign-in on the network (DOR-3242)", () => {
   it('types any answer, form value or Deny reason, as at this computer', async () => {
     await session('full');
     const owner = OWNER_ON_NETWORK;
-    expect(refuseTypedAnswers(owner, runtime, 'full', 'q-1', { '0': 'anything' })).toBeUndefined();
     expect(
-      refuseTypedElicitation(owner, runtime, 'full', 'e-1', 'accept', { note: 'typed' })
+      refuseTypedAnswers(networkTurnHeld(owner), runtime, 'full', 'q-1', { '0': 'anything' })
     ).toBeUndefined();
-    expect(refuseDenyReason(owner, runtime, 'full', 'do this instead')).toBeUndefined();
+    expect(
+      refuseTypedElicitation(networkTurnHeld(owner), runtime, 'full', 'e-1', 'accept', {
+        note: 'typed',
+      })
+    ).toBeUndefined();
+    expect(
+      refuseDenyReason(networkTurnHeld(owner), runtime, 'full', 'do this instead')
+    ).toBeUndefined();
   });
 
   it('still refuses a teammate’s typed words', async () => {
     await session('full');
     const teammate = TEAMMATE_ON_NETWORK;
-    expect(refuseTypedAnswers(teammate, runtime, 'full', 'q-1', { '0': 'anything' })).toEqual(
+    expect(
+      refuseTypedAnswers(networkTurnHeld(teammate), runtime, 'full', 'q-1', { '0': 'anything' })
+    ).toEqual(REFUSED);
+    expect(refuseDenyReason(networkTurnHeld(teammate), runtime, 'full', 'do this instead')).toEqual(
       REFUSED
     );
-    expect(refuseDenyReason(teammate, runtime, 'full', 'do this instead')).toEqual(REFUSED);
   });
 });

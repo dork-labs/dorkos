@@ -34,15 +34,15 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     // Moving a room agent to another account (re-seat): the room twin of
     // continuing a chat on another account, two lines up, so the same level.
     'POST /api/rooms/:id/members/:authorId/reseat',
-    'POST /api/sessions/:id/command-intents/:intent',
+    'POST /api/sessions/:sessionId/command-intents/:intent',
     'POST /api/sessions/:sessionId/process/switch',
-    'POST /api/sessions/:id/queue/:messageId/steer',
+    'POST /api/sessions/:sessionId/queue/:messageId/steer',
     'POST /api/sessions/:sessionId/reload-plugins',
     'POST /api/sessions/:sessionId/mcp-app/resource',
     'POST /api/sessions/:sessionId/devtools/action',
     'POST /api/sessions/:sessionId/devtools/ingest',
     'POST /api/sessions/:id/devtools/recording',
-    'DELETE /api/sessions/:id/queue/:messageId',
+    'DELETE /api/sessions/:sessionId/queue/:messageId',
     'POST /api/sessions/:sessionId/canvas',
     'POST /api/sessions/:sessionId/canvas/:documentId/editing',
     'PATCH /api/sessions/:sessionId/canvas/:documentId',
@@ -116,7 +116,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'POST /api/approvals/:id/ask-again',
       'POST /api/approvals/:id/dismiss-suggestion',
       // Every kind of answer, one door (DOR-4982); a yes and typed words are refused in the route.
-      'POST /api/sessions/:id/answers',
+      'POST /api/sessions/:sessionId/answers',
       'POST /api/capabilities/:id/invoke',
       'POST /api/connectors/reviews',
       'POST /api/connectors/reviews/:reviewRequestId/decision',
@@ -258,10 +258,10 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   // `networkTurnHeld` (`sessions/network-turn-ceiling.ts`) decides which requests are held.
   'Starts a turn: the owner’s own sign-in runs it at the agent’s level (DOR-3242); anyone else from the network at the runtime’s default at most, Allow once only (DOR-3037)':
     [
-      'POST /api/sessions/:id/messages',
+      'POST /api/sessions/:sessionId/messages',
       'POST /api/sessions/:sessionId/continue',
-      'POST /api/sessions/:id/ui-action',
-      'PATCH /api/sessions/:id/queue/:messageId',
+      'POST /api/sessions/:sessionId/ui-action',
+      'PATCH /api/sessions/:sessionId/queue/:messageId',
       'POST /api/rooms/:id/entries',
       'POST /api/rooms/:id/threads',
       // A mini app's reply as the person, in a room picked at the computer (DOR-3017).
@@ -447,7 +447,6 @@ const MOUNTS: Readonly<Record<string, string>> = {
   'ALL /api/connectors/*': 'Group middleware; connected-app writes are refused by path.',
   'ALL /api/connectors/connections/:connectionId/events': 'An app’s event stream.',
   'ALL /api/connectors/connections/:connectionId/events/*': 'An app’s event stream.',
-  'ALL /api/connectors/providers/*': 'Group middleware; stored keys are refused by path.',
   'ALL /api/devices/*': 'Group middleware; signing out everywhere else is refused by path.',
   'ALL /api/owner-factors/*': 'Group middleware; its writes are refused by path.',
   'ALL /api/docs': 'The API reference, read only.',

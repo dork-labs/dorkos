@@ -111,13 +111,7 @@ const EXECUTION_INVALID = z
     issues: z.object({ formErrors: z.array(z.string()), fieldErrors: z.unknown() }).strict(),
   })
   .loose();
-const RESOURCE_INVALID = z
-  .object({
-    code: z.literal('invalid_request'),
-    detail: z.string(),
-    issues: z.object({ formErrors: z.array(z.string()), fieldErrors: z.unknown() }).strict(),
-  })
-  .loose();
+const RESOURCE_INVALID = EXECUTION_INVALID;
 const GRANT_REQUIRED = problemBody('forbidden', {
   detail: 'This agent isn’t given that action. A person gives it on the Connections page.',
 });
@@ -1710,6 +1704,7 @@ describe('contract: the connector groups with login on', () => {
   });
 
   it('lets an API key ask for an account change, and refuses it from the cookie path', async () => {
+    raiseEveryKeyToFull(server!.dorkHome);
     await check(server, {
       method: 'POST',
       path: '/api/connectors/reviews',

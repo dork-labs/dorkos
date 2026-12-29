@@ -78,9 +78,15 @@ describe('with login off, a key is refused where only the person reads', () => {
   it('GET /api/local-browser/capabilities (the local-browser bar)', async () => {
     const localBrowserDoorDeps = {
       modes: () => ({ browsers: [] }) as never,
-      profiles: { list: () => [], get: () => undefined, unbind: () => undefined },
+      profiles: {
+        list: () => [],
+        get: () => undefined,
+        bind: () => undefined as never,
+        unbind: () => undefined,
+      },
       controls: {} as never,
       removal: {} as never,
+      sharing: {} as never,
       refusalOf: () => undefined,
       audit: () => undefined,
     };

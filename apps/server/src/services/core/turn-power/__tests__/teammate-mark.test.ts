@@ -18,7 +18,8 @@ import type {
 import type { StreamEvent } from '@dorkos/shared/types';
 import { READ_ONLY_LEVEL, stricterLevel } from '@dorkos/shared/permission-semantics';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
-import { lastTurnLevelOf, markedBoundOf, marksOf, recordTurnLevels } from '../turn-levels.js';
+import { markedBoundOf } from '../chat-row/chat-key-limit.js';
+import { lastTurnLevelOf, marksOf, recordTurnLevels } from '../turn-levels.js';
 import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
 import { meterTeammateTurns, setTeammateTurnCostSink } from '../teammate-turn-cost.js';
 import { setTeammateSpaceGate, TEAMMATE_LIMIT_REFUSAL } from '../teammate-mark.js';

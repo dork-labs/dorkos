@@ -6,7 +6,9 @@
  * marketplace's), asked side by side, and lets the same callers past. A capability that names
  * none keeps the permission writes' bars and their one sentence.
  */
+import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
+import { problemBody, sendProblem } from '@dorkos/http-kit';
 import { noopLogger } from '@dorkos/shared/logger';
 import {
   DECISION_AUTHORITY_REFUSAL,
@@ -15,6 +17,13 @@ import {
   type HttpSurface,
 } from '@dorkos/shared/capabilities';
 
+import type { ApiEnv } from '../../http/api-chain.js';
+import { honoRequestFacts } from '../../http/request-facts.js';
+import {
+  readCallerAuthority,
+  requireOperatorCookieUnderLogin,
+} from '../../lib/caller-authority.js';
+import { resolveDecisionAuthority } from '../../services/core/approvals/index.js';
 import {
   decisionOfPass,
   requirePersonDecision,
@@ -32,7 +41,6 @@ import { createApprovalsRoutes } from '../approvals.js';
 import { createCanvasDocRouteControlRoutes } from '../canvas-doc-route-controls.js';
 import type { CapabilityDoorPorts } from '../capability-dispatch.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
-import { createSessionAnswerRoutes } from '../session-answers.js';
 import {
   barParityHarness,
   barredCapability,
@@ -48,6 +56,26 @@ import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 // These routes are capabilities now, so their own checks are written out for this test.
 const AT_MARKETPLACE = { at: '/api/marketplace', routes: retiredMarketplaceBars } as const;
 const AT_RUNTIMES = { at: '/api/runtimes', routes: retiredRuntimeBars } as const;
+
+/**
+ * Whether a tool runs is asked by a capability alone, so its hand route is written out here: the
+ * approval answer's two bars, with the route's own sentence for an API key.
+ */
+function answersAsAsked(): Hono<ApiEnv> {
+  return new Hono<ApiEnv>().post('/:id/answers', (c) => {
+    const facts = honoRequestFacts(c);
+    const authority = resolveDecisionAuthority(readCallerAuthority(facts));
+    if (!authority.allowed) {
+      const code = authority.code === 'AUTH_REQUIRED' ? 'unauthenticated' : 'person_only';
+      return sendProblem(c, problemBody(code, { detail: authority.error }));
+    }
+    if (requireOperatorCookieUnderLogin(facts, 'whether a tool runs')) {
+      const detail = 'A program with an API key can’t answer. Open DorkOS and answer it there.';
+      return sendProblem(c, problemBody('person_only', { detail }));
+    }
+    return c.json({ ok: true });
+  });
+}
 
 /** Each subject's own route, and what it answers an agent and an API key with login on. */
 const SUBJECTS: Record<DecisionSubject, HandRoute & { agent: string; key: string }> = {
@@ -106,10 +134,10 @@ const SUBJECTS: Record<DecisionSubject, HandRoute & { agent: string; key: string
     key: 'person_only',
   },
   'declined hooks': {
-    method: 'GET',
+    // Its list is a capability; asking one again runs the same check by hand.
+    method: 'POST',
     at: '/api/approvals',
-    // A size it does not take, so a person is refused by the query, past the bar.
-    url: '/declined-hooks?limit=none',
+    url: '/made-up/ask-again',
     routes: () => createApprovalsRoutes({} as never),
     agent: 'person_only',
     key: 'person_only',
@@ -118,7 +146,7 @@ const SUBJECTS: Record<DecisionSubject, HandRoute & { agent: string; key: string
     method: 'POST',
     at: '/api/sessions',
     url: '/not-a-chat/answers',
-    routes: () => createSessionAnswerRoutes(),
+    routes: answersAsAsked,
     agent: 'person_only',
     key: 'person_only',
   },

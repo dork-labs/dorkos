@@ -128,7 +128,7 @@ const UNLINK_COPY: AccountOwnerCopy = {
   ownerOnly: 'Only the owner of this DorkOS can unlink this computer from its DorkOS account.',
 };
 
-/** What the owner bar says about the DorkOS model setup (`routes/runtimes-doe-setup.ts`). */
+/** What the owner bar says about the DorkOS model setup (`runtimes.save_doe_key`). */
 const MODEL_COPY: AccountOwnerCopy = {
   personOnly: 'Only the owner can change model settings.',
   ownerOnly: 'Only the owner can change model settings.',

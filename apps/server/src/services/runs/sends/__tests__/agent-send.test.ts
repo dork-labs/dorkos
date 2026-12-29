@@ -65,7 +65,7 @@ describe('the level and the marks, by caller (§7.3)', () => {
       marked: false,
     });
     expect(row.marks).toEqual({ outsider: true });
-    expect(ceilingOf(world, answer.runId)).toEqual(LOWEST_LEVEL);
+    expect(ceilingOf(world, answer.runId)).toEqual({ ...LOWEST_LEVEL, byKey: true });
     const content = world.store.ofRun(answer.runId)!.content;
     expect(content).toMatch(/^This message was sent by a program, not typed by the person\./u);
     expect(content).toContain('--- BEGIN UNTRUSTED PROGRAM MESSAGE');
@@ -81,7 +81,7 @@ describe('the level and the marks, by caller (§7.3)', () => {
     ]);
     const answer = await send(program());
     expect(runRow(world.db, answer.runId).marks).toBeNull();
-    expect(ceilingOf(world, answer.runId)).toEqual(EDIT_WHEN_RISKY);
+    expect(ceilingOf(world, answer.runId)).toEqual({ ...EDIT_WHEN_RISKY, byKey: true });
     expect(world.store.ofRun(answer.runId)!.content).toBe(
       `Sent by Bot ${KEY}, a program.\nDraft the release notes.`
     );
@@ -99,7 +99,7 @@ describe('the level and the marks, by caller (§7.3)', () => {
     );
     const answer = await send(program());
     expect(runRow(world.db, answer.runId).marks).toEqual({ outsider: true });
-    expect(ceilingOf(world, answer.runId)).toEqual(LOWEST_LEVEL);
+    expect(ceilingOf(world, answer.runId)).toEqual({ ...LOWEST_LEVEL, byKey: true });
   });
 
   it('gives the person the agent’s own level, unmarked, the words as typed', async () => {

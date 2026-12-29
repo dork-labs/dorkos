@@ -72,3 +72,31 @@ export async function inSessionStart(
     }
   )._registeredTools.session_start!.handler;
 }
+
+/**
+ * The permission mode the approval card of a start from `sessionId` shows, as the registry asks for
+ * it: what is settled before the gate, then the card's view of the same parsed input.
+ *
+ * @param deps - The tool deps.
+ * @param agentPath - The calling agent.
+ * @param sessionId - The calling chat.
+ * @param args - The call's arguments.
+ */
+export async function startCardMode(
+  deps: AgentToolDeps,
+  agentPath: string,
+  sessionId: string,
+  args: object
+): Promise<unknown> {
+  const { operatorDeps, registry } = spinOffRegistry(deps);
+  const start = registry.get('chat.start_spin_off')!;
+  const input = start.input.parse(args);
+  const context = {
+    identity: { agentPath, displayName: 'Scout' },
+    mcpServer: 'in-session',
+    sessionId,
+    sessionTurnFacts: { runtime: 'claude-code', runningMode: 'bypassPermissions' },
+  };
+  await start.refuseEarly!({ operatorDeps } as never, input as never, context as never);
+  return start.approvalView!(input).permissionMode;
+}

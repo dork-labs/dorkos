@@ -45,8 +45,8 @@ const API_KEY_FILE_NAME = 'api-key';
 
 /**
  * The HTTP error body the API answers with: a problem document (the
- * marketplace routes map service errors through `mapErrorToProblem` in
- * `apps/server/src/routes/marketplace/shared.ts`), so the CLI can detect
+ * marketplace maps service errors through `marketplaceProblemOf` in
+ * `apps/server/src/services/marketplace/lib/error-problem.ts`), so the CLI can detect
  * conflict reports and validation errors without parsing free-form messages.
  */
 export interface ApiErrorBody {

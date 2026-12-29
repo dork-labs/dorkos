@@ -55,6 +55,7 @@ import type { CapabilityHandlerContext } from '../capabilities/index.js';
 import { RUNTIME_READ_SENTENCES as SAYS } from './runtime-read-refusals.js';
 import { signinCapabilities } from './signin-capabilities.js';
 import { runtimeSetupReadCapabilities } from './runtime-setup/runtime-setup-reads.js';
+import { runtimeKeyCapabilities } from './runtime-setup/runtime-key-capabilities.js';
 import { runtimeSetupWriteCapabilities } from './runtime-setup/runtime-setup-writes.js';
 import { accountRuleCapabilities } from './account-rules/account-rule-capabilities.js';
 import { keepCreditsOutOfProjectCapability } from './account-rules/project-credits-capability.js';
@@ -313,6 +314,7 @@ export const runtimeReadsDomain: CapabilityDomain = {
     doeModelSetupCapability,
     ...runtimeSetupReadCapabilities,
     ...runtimeSetupWriteCapabilities,
+    ...runtimeKeyCapabilities,
     ...signinCapabilities,
     ...accountRuleCapabilities,
     keepCreditsOutOfProjectCapability,

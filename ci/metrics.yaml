@@ -333,6 +333,14 @@ tracked:
       none started. Read by hand from queue-flake-rerun.yml's run logs and the
       runs API (`run_attempt`, `run_started_at`); not computed by the daily
       collector. Lower is better.
+  - id: tracked.flake-list-sweep-wait
+    unit: minutes
+    definition: >-
+      For each push to main in the window that changed ci/known-flakes.txt or
+      ci/known-job-flakes.txt, the longest wait in minutes from the push to the
+      next sweep run of queue-flake-rerun.yml (event `push` or `schedule`)
+      starting. Read by hand from the runs API; not computed by the daily
+      collector. Lower is better.
   - id: tracked.job-flake-pr-wait
     unit: minutes
     definition: >-
@@ -629,6 +637,15 @@ tracked:
       verdict reads the worst one. Read by hand from the release PR's
       merged_at and the tag's commit time (ledger 261219-200000); not computed
       by the daily collector.
+  - id: tracked.release-slot-start-minutes
+    unit: minutes
+    definition: >-
+      Per UTC day with no release hold set at 12:07 UTC, the time from 12:07
+      UTC to the start of the first daily-release.yml run at or after it that
+      a person did not start, over the window's days; the verdict reads the
+      worst one. A day whose cut a person dispatched, or with no cut run,
+      counts as 1440. Read by hand from `gh run list -w daily-release.yml`
+      (ledger 261229-124500); not computed by the daily collector.
   - id: tracked.release-step-wake-minutes
     unit: minutes
     definition: >-
@@ -640,6 +657,15 @@ tracked:
       `gh run list -w daily-release.yml`, the dispatched runs' updated_at and
       `npm view dorkos time` (ledger 261227-154500); not computed by the daily
       collector.
+  - id: tracked.release-pr-merge-to-qa-minutes
+    unit: minutes
+    definition: >-
+      Per daily release, the time from its release PR (release-commit/vX.Y.Z)
+      merging to its release-qa.yml run being created, over the window's
+      releases; the verdict reads the worst one. A person's dispatch of
+      daily-release.yml in between counts as 1440. Read by hand from the
+      release PR's merged_at and `gh run list -w release-qa.yml` (ledger
+      261229-130000); not computed by the daily collector.
   - id: tracked.release-postpub-verdict-minutes
     unit: minutes
     definition: >-

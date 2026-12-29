@@ -5,6 +5,7 @@
  * - `connectors.list_owner_access_changes`: `GET /api/connectors/access-changes`
  * - `connectors.get_owner_access_change`: `GET /api/connectors/access-changes/{changeId}`
  * - `connectors.get_writes_back`: `GET /api/connectors/connections/{connectionId}/writes-back`
+ * - `connectors.set_writes_back`: `PUT /api/connectors/connections/{connectionId}/writes-back`
  * - `connectors.list_mini_app_access`: `GET /api/connectors/mini-app-access`
  * - `connectors.revoke_mini_app_access`: `DELETE /api/connectors/mini-app-access/{approvalId}`
  * - `connectors.set_chat_connection`:
@@ -14,17 +15,21 @@
  * (`resources/owner-capabilities.ts`), whose bar and refusals they share:
  * person-only, with no MCP surface, and the connector store's `503` first, as
  * the hand groups answered it. Each answers the codes and sentences its hand
- * route did (the deleted `routes/connector-access-changes.ts`,
- * `routes/connector-writes-back.ts`, the deleted `routes/connector-mini-app-access.ts`,
- * `routes/connector-resources.ts`).
+ * route did (`routes/connector-mini-app-access.ts` and `routes/connector-resources.ts` keep the
+ * ones still served by hand).
  *
  * Taking back a mini app's yes and turning one app on or off for one chat
  * answered a network sign-in on the hand routes, behind the same bar, so each
  * declares `handler-rules` with no rule of its own
  * (`http/hand-routes/network-reach.baseline.json`). Undoing an agent's access
  * change is `connectors.reverse_access_change`
- * (`owner-requests/owner-request-capabilities.ts`); turning writes back on waits for
- * "Confirm it's you" on its own terms, so it stays a hand route.
+ * (`owner-requests/owner-request-capabilities.ts`).
+ *
+ * **Turning writes back on gives agents more power** (DOR-4794), so it waits for the owner to
+ * confirm it's them and never answers the network. Turning it off only narrows: it answers at
+ * once, from the network too for the owner's own sign-in on a device they let run agents
+ * (DOR-4977). No agent or program reaches either: no MCP tool, no management action, and the
+ * owner's bar on the path and by id (`same-source-writes-census.test.ts`).
  *
  * @module services/connectors/owner-access/owner-access-capabilities
  */
@@ -33,6 +38,8 @@ import {
   ConnectorAccessChangeListQuerySchema,
   ConnectorAccessChangeListSchema,
   ConnectorAccessChangeSchema,
+  ConnectorWritesBackChangeRequestSchema,
+  ConnectorWritesBackChangeSchema,
   ConnectorWritesBackSchema,
 } from '@dorkos/shared/connector-exclusion-schemas';
 import {
@@ -51,6 +58,7 @@ import {
   type CapabilityDeps,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
+import type { HoldCall } from '../../core/capabilities/declarations/step-up-hold.js';
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import type { AccessChangeReads } from '../access/access-change-ledger.js';
 import {
@@ -58,6 +66,11 @@ import {
   WritesBackUnsupportedAppError,
   type WritesBackStore,
 } from '../access/writes-back-store.js';
+import {
+  everyAgentActivityLink,
+  serviceName,
+  type EveryAgentActivitySink,
+} from '../every-agent-activity.js';
 import type { MiniAppAccess } from '../extensions/mini-app-access.js';
 import {
   ConnectorSessionAccessError,
@@ -70,7 +83,12 @@ import {
   connectionRefusal,
   ownerOf,
 } from '../resources/owner-capabilities.js';
-import { CONNECTION_GONE, type ConnectorProblem } from '../resources/owner-refusals.js';
+import {
+  CONNECTION_GONE,
+  NOT_FROM_THIS_DEVICE_TOOL_CODE,
+  type ConnectorProblem,
+  RAISE_NOT_FROM_NETWORK,
+} from '../resources/owner-refusals.js';
 import { orUnknownFailure, throwUnknownFailure } from '../unknown-failure.js';
 
 /**
@@ -81,8 +99,10 @@ import { orUnknownFailure, throwUnknownFailure } from '../unknown-failure.js';
 export interface ConnectionAccessDeps {
   /** The owner's reads of the access-change ledger. */
   readonly ledger: AccessChangeReads;
-  /** The writes-back switch, read only here. */
-  readonly writesBack: Pick<WritesBackStore, 'readWritesBack'>;
+  /** The person's writes-back switch. */
+  readonly writesBack: WritesBackStore;
+  /** The Activity trail; absent in a process that has none. */
+  readonly activity?: EveryAgentActivitySink;
   /** Mini apps' access, or `undefined` before the connection services are wired. */
   readonly miniAppAccess: () => Pick<MiniAppAccess, 'list' | 'revoke'> | undefined;
   /** The owner's per-chat app switch. */
@@ -116,6 +136,7 @@ export const CONNECTION_ACCESS_TOOL_REFUSALS: Readonly<Record<string, ConnectorP
     code: 'app_not_supported',
     detail: 'Agents always ask before writing to this app. Its changes reach other people.',
   },
+  CONNECTION_WRITES_BACK_RAISE_FROM_NETWORK: RAISE_NOT_FROM_NETWORK,
   CONNECTION_MINI_APP_ACCESS_GONE: {
     code: 'not_found',
     detail: 'That mini app no longer has this access.',
@@ -129,6 +150,15 @@ export const CONNECTION_ACCESS_TOOL_REFUSALS: Readonly<Record<string, ConnectorP
 /** Throw a tool refusal of {@link CONNECTION_ACCESS_TOOL_REFUSALS}. */
 function refuse(code: keyof typeof CONNECTION_ACCESS_TOOL_REFUSALS & string): never {
   throw new CapabilityToolError({ code, error: code });
+}
+
+/** The writes-back switch's own refusals; anything else is a fault. */
+function writesBackRefusal(id: string, error: unknown): never {
+  if (error instanceof WritesBackConnectionNotFoundError) refuse('CONNECTION_WRITES_BACK_GONE');
+  if (error instanceof WritesBackUnsupportedAppError) {
+    refuse('CONNECTION_WRITES_BACK_NOT_SUPPORTED');
+  }
+  throwUnknownFailure(id, error);
 }
 
 /** `connectors.list_owner_access_changes`: what agents took away, a page at a time. */
@@ -215,11 +245,115 @@ const getWritesBackCapability = defineCapability({
         accessDepsOf(deps).writesBack.readWritesBack(ownerOf(context), connectionId)
       );
     } catch (error) {
-      if (error instanceof WritesBackConnectionNotFoundError) refuse('CONNECTION_WRITES_BACK_GONE');
-      if (error instanceof WritesBackUnsupportedAppError) {
-        refuse('CONNECTION_WRITES_BACK_NOT_SUPPORTED');
+      writesBackRefusal('connectors.get_writes_back', error);
+    }
+  },
+});
+
+const SET_WRITES_BACK_ID = 'connectors.set_writes_back';
+
+/**
+ * Whether turning the switch waits for the owner: on does, off never. From the network nobody
+ * turns it on, and only the owner's own sign-in turns it off.
+ */
+function writesBackWaits(on: boolean, request: HoldCall['request']): boolean {
+  if (request?.fromNetwork) {
+    if (on) refuse('CONNECTION_WRITES_BACK_RAISE_FROM_NETWORK');
+    if (!request.ownerProven) {
+      throw new CapabilityToolError({ code: NOT_FROM_THIS_DEVICE_TOOL_CODE });
+    }
+  }
+  return on;
+}
+
+/** `connectors.set_writes_back`: let agents that only read one app write back to it unasked. */
+const setWritesBackCapability = defineCapability({
+  id: SET_WRITES_BACK_ID,
+  title: 'Let agents write back to an app they only read, or stop it',
+  description:
+    'Turning it on needs `confirmsNoOutsideSync`: DorkOS cannot see whether the app copies what ' +
+    'it holds to another place on its own, so the person confirms it does not, and the time is ' +
+    'kept. It then waits for the owner to confirm it’s them (`428`). Turning it off answers at ' +
+    'once. Only the owner of this DorkOS; no agent or program can set it.',
+  tier: 'act',
+  area: null,
+  areaNote: PERSON_ONLY_NOTE,
+  // The mount lets the network through and the hold's `when` keeps the `owner-lowers` rule
+  // (`http/hand-routes/network-reach.baseline.json`, DOR-4977).
+  network: 'handler-rules',
+  input: z.object({
+    connectionId: ConnectionId,
+    change: ConnectorWritesBackChangeRequestSchema.describe('On or off.'),
+  }),
+  output: ConnectorWritesBackChangeSchema,
+  surfaces: {
+    http: {
+      method: 'put',
+      path: '/api/connectors/connections/{connectionId}/writes-back',
+      stability: 'stable',
+      bodyField: 'change',
+      stepUp: { kind: 'setting', subject: 'connected apps' },
+      ...OWNER_BAR,
+    },
+  },
+  httpErrors: {
+    404: { description: '`not_found`: no such app account here, or it belongs to someone else.' },
+    422: {
+      description:
+        '`app_not_supported`: the switch is not offered for this app, because its changes can ' +
+        'reach other people.',
+    },
+  },
+  stepUpHold: {
+    action: 'connection.grant',
+    readsRequest: true,
+    readsOwner: true,
+    when: ({ change }, _deps, { request }) => writesBackWaits(change.writesBackUnasked, request),
+    statement: (deps, { connectionId }, { ownerAuthority }) => {
+      try {
+        if (!ownerAuthority) throw new Error('A writes-back hold needs its owner.');
+        // An app whose writes can be sends is refused before anyone is asked to confirm (DOR-4794).
+        const store = accessDepsOf(deps).writesBack;
+        if (!store.readWritesBack(ownerAuthority, connectionId).supported) {
+          throw new WritesBackUnsupportedAppError();
+        }
+      } catch (error) {
+        writesBackRefusal(SET_WRITES_BACK_ID, error);
       }
-      throwUnknownFailure('connectors.get_writes_back', error);
+      return {
+        target: connectionId,
+        input: { op: 'writes-back-unasked', connectionId, on: true },
+        reason: 'Let an agent that only read this app write back to it without asking.',
+      };
+    },
+  },
+  invoke: async (deps, { connectionId, change }, context) => {
+    const on = change.writesBackUnasked;
+    const { writesBack, activity } = accessDepsOf(deps);
+    try {
+      const done = writesBack.setWritesBack(ownerOf(context), connectionId, on, new Date());
+      const { connection } = done;
+      if (done.change.changed && activity) {
+        const app = `${serviceName(connection.toolkit)} (${connection.label})`;
+        await activity.emit({
+          // Only a person reaches this door.
+          actorType: 'user',
+          actorLabel: 'You',
+          category: 'permissions',
+          eventType: 'connectors.writes_back_changed',
+          resourceType: 'connection',
+          resourceId: connection.id,
+          resourceLabel: app,
+          summary: on
+            ? `Let agents that only read ${app} write back to it without asking`
+            : `Agents ask again before writing back to ${app}`,
+          linkPath: everyAgentActivityLink(connection.id),
+          metadata: { connectionId: connection.id, writesBackUnasked: on },
+        });
+      }
+      return done.change;
+    } catch (error) {
+      writesBackRefusal(SET_WRITES_BACK_ID, error);
     }
   },
 });
@@ -367,6 +501,7 @@ export const connectionAccessDomain: CapabilityDomain = {
     listAccessChangesCapability,
     getAccessChangeCapability,
     getWritesBackCapability,
+    setWritesBackCapability,
     listMiniAppAccessCapability,
     revokeMiniAppAccessCapability,
     setChatConnectionCapability,

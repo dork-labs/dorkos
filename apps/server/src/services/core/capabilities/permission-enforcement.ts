@@ -100,6 +100,7 @@ import {
   markedTurnAsksInArea,
   markedTurnCardArea,
   mayAskInMarkedTurn,
+  mayReachOutside,
 } from './marked-turn-holds.js';
 import { connectorWriteAnswer, type ConnectorGateFacts } from '../prompts/should-ask.js';
 export { connectorGateFacts } from '../prompts/connector-gate-facts.js';
@@ -462,8 +463,7 @@ export async function resolveCallPermission(
     choseFullAutonomy(request.sessionId) ||
     (principalTurn !== undefined && choseFullAutonomy(principalTurn.sessionId));
   const strangerTurn = marked && !full;
-  // At Full, a call that reaches outside the team or can't be undone (DOR-3683), such as a send.
-  const outwardAtFull = marked && full && request.outward !== false;
+  const outwardAtFull = marked && full && mayReachOutside(action.id, request.outward);
   /**
    * One Activity line when a marked turn in a Full chat runs what a marked turn below Full is
    * asked about (a draft, a label or a standing change; a send still asks, DOR-3683): no card was

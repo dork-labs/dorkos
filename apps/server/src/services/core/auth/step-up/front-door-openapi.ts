@@ -9,7 +9,6 @@ import {
 } from '@dorkos/shared/step-up';
 import { z } from 'zod';
 import { CommunityShortNameSchema } from '@dork-labs/cloud-api';
-import { DoeInferenceConfigSchema } from '@dorkos/shared/config-schema';
 
 import { problemResponse } from '../../openapi/problem-openapi.js';
 
@@ -142,6 +141,8 @@ export const HELD_WRITES = new Set([
   'put /api/community-connections/{ref}/wake-agents-from',
   'put /api/community-connections/{ref}/answer-in',
   'put /api/canvas/docs/{id}/routes/{routeId}/grant',
+  // An Always allow; any other answer goes through at once.
+  'post /api/sessions/{sessionId}/answers',
   'put /api/extensions/{id}/secrets/{key}',
   'post /api/relay/adapters/config-tests',
   'post /api/relay/adapters',
@@ -158,32 +159,8 @@ const HELD_OPERATION_IDS: Readonly<Record<string, string>> = {
   'put /api/cloud/communities/moves/{moveId}/file': 'cloud.send_move_file',
 };
 
-/**
- * The bodies the key routes read (`routes/runtimes.ts`,
- * `routes/runtimes-doe-setup.ts`), documented as they are sent. The key bodies
- * mirror the routes' own schemas, which the routes keep.
- */
-const READ_BODIES: Readonly<Record<string, z.ZodType>> = {
-  '/api/runtimes/opencode/openrouter/key': z.object({ key: z.string().min(1) }),
-  '/api/runtimes/opencode/provider/credential': z.object({
-    providerId: z.string().min(1),
-    secret: z.string().describe('Empty keeps the saved key and changes only the address.'),
-    baseURL: z.string().nullable().optional(),
-  }),
-  '/api/runtimes/{type}/credential': z.object({
-    secret: z.string().min(1),
-    inference: DoeInferenceConfigSchema.optional().describe(
-      'The model settings. `doe` needs them and takes nothing else; other runtimes ignore them.'
-    ),
-  }),
-};
-
 /** Bodies for newly documented native writes; auth and the general patch validate flexible JSON. */
 function nativeBody(path: string): z.ZodType {
-  const read = READ_BODIES[path];
-  if (read) return read;
-  if (path === '/api/cloud/credits/default')
-    return z.object({ runtime: z.string().min(1), useCredits: z.boolean() });
   if (path === '/api/auth/revoke-session') return z.object({ token: z.string() });
   if (path.endsWith('/teammate-spend'))
     return z.object({ monthlyLimitUsd: z.number().positive().nullable() });

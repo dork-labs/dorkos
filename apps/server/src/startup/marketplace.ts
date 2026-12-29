@@ -368,7 +368,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
     askAboutWithheldGlobals();
 
     // The one post-change notifier, handed to BOTH surfaces that mutate installed
-    // packages: the HTTP router below and the marketplace MCP tools
+    // packages: the HTTP routes and the marketplace MCP tools
     // (`marketplaceMcpDeps`). It is required on both deps types, so a surface
     // cannot be wired without it — an agent's `marketplace_install` used to skip
     // it entirely and leave the plugin unprojected (DOR-2057).
@@ -501,7 +501,7 @@ export async function startMarketplace(deps: MarketplaceStartupDeps): Promise<St
     // The marketplace routes (`/api/marketplace`), served from the Hono `/api`
     // app with what this sets on `honoDeps`; never mounted when the marketplace
     // did not start.
-    deps.honoDeps.marketplace = { installer: marketplaceInstaller };
+    deps.honoDeps.marketplace = true;
     mountedRouters.push('marketplace');
 
     // What the Shape doors on the capability mount run with (DOR-355),

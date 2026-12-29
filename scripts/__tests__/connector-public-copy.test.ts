@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const PUBLIC_ERROR_SOURCES = [
   'apps/server/src/routes/connector-resources.ts',
-  'apps/server/src/routes/connector-providers.ts',
+  'apps/server/src/services/connectors/provider-keys/provider-key-capabilities.ts',
   'apps/server/src/routes/connector-execution.ts',
   'apps/server/src/services/connectors/management-review-service.ts',
   'apps/server/src/services/connectors/management-action-service.ts',

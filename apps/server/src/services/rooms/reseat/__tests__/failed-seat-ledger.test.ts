@@ -17,7 +17,12 @@ const RECORD: FailedSeatRecord = {
     externalAuthor: true,
     permissionCeiling: [
       { asks: 'always', reach: 'read', outsider: true },
-      { asks: 'when-risky', reach: 'edit', teammate: [{ roomId: 'r', authorId: 'a' }] },
+      {
+        asks: 'when-risky',
+        reach: 'edit',
+        teammate: [{ roomId: 'r', authorId: 'a' }],
+        byKey: true,
+      },
     ],
     outsider: true,
     outsideWords: true,

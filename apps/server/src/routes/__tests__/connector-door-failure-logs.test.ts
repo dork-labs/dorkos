@@ -81,7 +81,7 @@ const deps = {
   teamReads: { db: { select: fail } },
   pullRequestStates: { read: fail },
   ledger: { page: fail, find: fail },
-  writesBack: { readWritesBack: fail },
+  writesBack: { readWritesBack: fail, setWritesBack: fail },
   miniAppAccess: () => ({ list: fail, revoke: fail }),
   // What the program routes and the smaller hand groups read.
   programPrincipals: {
@@ -97,7 +97,7 @@ const providers = {
     listStatuses: fail,
     appConnections: fail,
   },
-  credentialStore: { delete: fail },
+  credentialStore: { delete: fail, put: fail },
 };
 const groups = () =>
   createConnectorRoutes({
@@ -106,15 +106,14 @@ const groups = () =>
     management: deps,
     resources: deps,
     execution: deps,
-    holds: { holds: { cancel: fail } },
-    writesBack: { ...deps, store: { setWritesBack: fail } },
     miniAppAccess: { ...deps, access: () => ({ describe: fail }) },
   } as unknown as ConnectorRoutesDeps);
 const ports = { accountDecision: deps, prechecks: { 'connector-store': () => undefined } };
+const holds = { connectorExecutionDeps: { holds: { cancel: fail, cancellable: () => ({}) } } };
 const tools = composeRegistry([connectorDomain, connectorHoldDomain], {
   logger: noopLogger,
   connectorDeps: { catalog: fail, registry: { assertAvailable: () => {} } },
-  connectorExecutionDeps: { holds: { cancel: fail } },
+  ...holds,
 } as unknown as Parameters<typeof composeRegistry>[1]);
 const owner = frontDoorStepUpHarness(() => [
   { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(tools) },
@@ -124,6 +123,7 @@ const owner = frontDoorStepUpHarness(() => [
     { providerKeyDeps: providers } as unknown as Partial<CapabilityDeps>,
     ports
   ),
+  capabilityGroup(connectorHoldDomain, holds as unknown as Partial<CapabilityDeps>, ports),
   ...withOwnerDoors(groups, deps),
 ]);
 
@@ -222,7 +222,8 @@ describe('a connection request whose service fails', () => {
     expect(inspect(logs, { depth: null })).not.toContain('made-up');
   });
 
-  it.each<[string, Verb, string, Record<string, string>?]>([
+  it.each<[string, Verb, string, Record<string, string>?, object?]>([
+    ['save_provider_key', 'put', '/providers/composio/credential', {}, { secret: 'made-up-key' }],
     ['remove_provider_key', 'delete', '/providers/composio/credential'],
     ['get_program_review', 'get', '/program/reviews/review-a', PROGRAM],
     ['list_accessible_connections', 'get', '/accessible?agentId=agent-a', PROGRAM],
@@ -236,8 +237,8 @@ describe('a connection request whose service fails', () => {
     ['list_agent_usage', 'get', '/usage/agent?agentId=agent-a', PROGRAM],
   ])(
     'logs only the door and the error’s class, in the server’s words, for %s',
-    async (door, verb, at, headers) => {
-      const { status, body: answer, logs } = await answerAndLogs(verb, at, undefined, headers);
+    async (door, verb, at, headers, body) => {
+      const { status, body: answer, logs } = await answerAndLogs(verb, at, body, headers);
       expect(status).toBe(500);
       expect(answer).toEqual(failed('DorkOS hit an error. It’s in the server log.'));
       expect(logs[0]).toEqual([[LINE, { id: `connectors.${door}`, error: 'TypeError' }]]);
@@ -284,6 +285,9 @@ describe('a connection request whose service fails', () => {
     ['list_owner_access_changes', 'get', '/access-changes'],
     ['get_owner_access_change', 'get', '/access-changes/change-a'],
     ['get_writes_back', 'get', `${ACCOUNT}/writes-back`],
+    ['set_writes_back', 'put', `${ACCOUNT}/writes-back`, { writesBackUnasked: false }],
+    ['request_review', 'post', '/reviews', REVIEW],
+    ['cancel_held_action', 'delete', '/holds/hold-a'],
     ['list_mini_app_access', 'get', '/mini-app-access'],
     ['revoke_mini_app_access', 'delete', '/mini-app-access/approval-a'],
     ['get_spending', 'get', '/spending'],
@@ -399,19 +403,11 @@ describe('a connection request whose service fails', () => {
   );
 
   it.each<[string, Verb, string, object?, Record<string, string>?]>([
-    ['/reviews', 'post', '/reviews', REVIEW],
     [
       '/reviews/:reviewRequestId/decision',
       'post',
       '/reviews/review-a/decision',
       { decision: 'denied' },
-    ],
-    ['/holds/:holdId', 'delete', '/holds/hold-a'],
-    [
-      '/connections/:connectionId/writes-back',
-      'put',
-      `${ACCOUNT}/writes-back`,
-      { writesBackUnasked: false },
     ],
     [
       '/mini-app-access/page',

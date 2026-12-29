@@ -7,8 +7,8 @@
  *
  * Two seams now say "this caller may answer an agent's prompt":
  *
- * - **the six answer routes**, through `requirePersonToAnswer` — which is not a
- *   predicate of its own but a composition of `resolveDecisionAuthority` over
+ * - **`sessions.answer_ask`**, through its `whether a tool runs` bar
+ *   (`lib/http/decision-subject-bar.ts`) — which is not a predicate of its own but a composition of `resolveDecisionAuthority` over
  *   `readCallerAuthority`, then `requireOperatorCookieUnderLogin`;
  * - **`askEntitlement`**, which every surface that SHOWS an Ask reads, and
  *   which returns `'answer'` for exactly the callers that may act.
@@ -28,8 +28,8 @@
  * ## What this does NOT prove
  *
  * It does not prove any particular route calls either seam. A handler that
- * simply stopped calling `requirePersonToAnswer` would leave this green;
- * `routes/__tests__/sessions-pending-interactions.test.ts` drives all six
+ * simply stopped calling the bar would leave this green;
+ * `routes/__tests__/sessions-pending-interactions.test.ts` drives all six kinds
  * through the real router for that half, and the same file drives the list
  * route's filter.
  *
@@ -139,7 +139,7 @@ function factsFor(
 
 const SEAMS: AnswerSeam[] = [
   {
-    name: 'the answer routes’ bar (requirePersonToAnswer’s two composed pieces)',
+    name: 'the answer routes’ bar (its two composed pieces)',
     allows: (caller) => {
       const facts = factsFor(caller);
       const authority = resolveDecisionAuthority({

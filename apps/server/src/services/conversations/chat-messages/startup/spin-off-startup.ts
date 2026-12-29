@@ -28,7 +28,7 @@ import { MAX_START_WAIT_MS } from '@dorkos/shared/run-time-limit';
 import type { RunStatus, StartTurnInput } from '@dorkos/shared/turn-port';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { SpaceTurnPort, TurnRun } from '../../../runs/index.js';
-import { NO_MARKS, type TurnMarks } from '../../../core/turn-power/turn-marks.js';
+import type { TurnMarks } from '../../../core/turn-power/turn-marks.js';
 import { SESSIONS } from '../../../../config/constants.js';
 import { logger, logError } from '../../../../lib/logger.js';
 import { setSpinOffStartupObserver } from '@dorkos/shared/turn-start-hooks';
@@ -103,7 +103,7 @@ export class SpinOffStartup {
   }
 
   /** Arm before awaiting launch, so a launch promise that hangs is covered too. */
-  watch(sessionId: string, agentPath?: string, marks: TurnMarks = NO_MARKS): void {
+  watch(sessionId: string, agentPath?: string, marks: TurnMarks = {}): void {
     if (this.starts.has(sessionId)) return;
     const entry: Startup = {
       sessionId,

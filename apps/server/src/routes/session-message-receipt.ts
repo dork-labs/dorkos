@@ -5,8 +5,8 @@ import type { DispatchSessionMessageResult } from '../services/session/launch/la
 export function sessionMessageReceipt(
   result: Pick<
     Exclude<DispatchSessionMessageResult, { refused: string }>,
-    'canonicalId' | 'outcome' | 'queuePosition' | 'warnings'
-  >
+    'outcome' | 'queuePosition' | 'warnings'
+  > & { canonicalId: string }
 ) {
   return {
     sessionId: result.canonicalId,

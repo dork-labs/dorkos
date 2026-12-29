@@ -161,6 +161,26 @@ async function refuseAboveLevel(
   if (refusal) throw new CapabilityToolError(refusal);
 }
 
+/** The mode a start will run at, by its parsed input, for the card the gate may raise next. */
+const cardModes = new WeakMap<object, string>();
+
+/** What is settled before the gate: a refusal above the level, and the mode the card names. */
+async function beforeTheCard(
+  deps: CapabilityDeps,
+  input: Parameters<CoreToolReach['startSpinOff']>[1],
+  context: CapabilityHandlerContext
+): Promise<void> {
+  await refuseAboveLevel(deps, input, context);
+  const tools = deps.operatorDeps;
+  if (!tools?.coreReach?.limitedStartMode) return;
+  // Only the card's wording rides on this: the start works out and holds its own level. So a turn or
+  // a level that cannot be settled here leaves the card showing what was asked.
+  const caller = (await nativeCaller(deps, context).catch(() => undefined)) ?? callerOf(context);
+  if (!caller) return;
+  const mode = await tools.coreReach.limitedStartMode(tools, input, caller).catch(() => undefined);
+  if (mode !== undefined) cardModes.set(input, mode);
+}
+
 /** Claude Code supplies its own frozen chat facts. An operator has only the verified home. */
 function callerOf(context: CapabilityHandlerContext) {
   const identity = context.identity && !context.identity.inactive ? context.identity : undefined;
@@ -199,6 +219,10 @@ export const chatStartSpinOffToolsDomain: CapabilityDomain = {
       area: 'agents',
       // What the card grants: where, on whose bill, with what power, as whom, and to do what.
       approvalDisplayFields: ['cwd', 'account', 'permissionMode', 'agentPath', 'prompt'],
+      approvalView: (input) => {
+        const mode = cardModes.get(input as object);
+        return { ...(input as object), ...(mode !== undefined ? { permissionMode: mode } : {}) };
+      },
       auditAction: 'mcp.session_start',
       input: z.object(SessionStartInputShape),
       output: z.unknown(),
@@ -210,7 +234,7 @@ export const chatStartSpinOffToolsDomain: CapabilityDomain = {
           searchHintFrom: 'description',
         },
       },
-      refuseEarly: refuseAboveLevel,
+      refuseEarly: beforeTheCard,
       invoke: async (deps, input, context) => {
         const tools = deps.operatorDeps;
         if (!tools) throw new CapabilityToolError({ error: NOTHING_WIRED });

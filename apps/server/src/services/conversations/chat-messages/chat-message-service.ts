@@ -42,12 +42,16 @@ export { CHAT_SUMMARY_MAX, CHAT_STOP_REASON_MAX } from './sending/chat-message-l
 import { answeringRoomTurn, sendChatMessage } from './sending/chat-send-message.js';
 import type { ChatUsagePause } from './sending/chat-usage-recovery.js';
 import type { RoomSeatMessagesPort } from '../../rooms/handoff/seat-message-types.js';
-import { mayChatSteer, rowsCeiling, senderCeilingJson } from './chat-message-ceiling.js';
+import {
+  mayChatSteer,
+  rowsCeiling,
+  senderCeilingJson,
+  type ChatCaller,
+} from './chat-message-ceiling.js';
 import crypto from 'node:crypto';
 import type { MeshCore } from '@dorkos/mesh';
 import type { ChatMessageRow } from '@dorkos/db';
 import type { TurnPermissionCeiling, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
-import type { TurnMarks } from '../../core/turn-power/turn-marks.js';
 import type {
   ChatDelivery,
   ChatMessageKind,
@@ -93,22 +97,7 @@ import { assertChatStoppable } from './stops/chat-stop-target.js';
 export { ChatMessageError } from './chat-message-error.js';
 export { CHAT_SENDABLE_ORIGINS, CHAT_UNATTENDED_ORIGINS } from './chat-target.js';
 
-/** The calling chat, as the verified turn names it. */
-export interface ChatCaller {
-  /** The calling chat's id. */
-  sessionId: string;
-  /** The calling agent's home. */
-  agentPath: string;
-  /** For a report, set by the server alone: the marks of the turn it speaks for, read as it ended. */
-  marksAtTurnEnd?: TurnMarks;
-  /** Server report snapshot: outside words read before a restart remain outside words. */
-  outsideWordsAtTurnEnd?: boolean;
-  /**
-   * Set by the server alone: the words came from a turn whose sources can't be named here (a
-   * heartbeat's lines from a marked beat), so the message holds its receiver with an unknown source.
-   */
-  carriesUnknown?: true;
-}
+export type { ChatCaller };
 
 /** What `chat_send` takes. */
 export interface ChatSendInput {

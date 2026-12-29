@@ -21,7 +21,7 @@ import type { RequestFacts } from '../http/request-facts.js';
 import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { assessPerson } from '../lib/http/person-bar.js';
 import { assessThisComputer } from '../lib/http/this-computer-bar.js';
-import { assessAccountOwner } from '../lib/http/account-owner-bar.js';
+import { assessAccountOwner, assessAccountOwnerPlace } from '../lib/http/account-owner-bar.js';
 import { assessPersonAtThisComputer } from '../lib/http/person-at-this-computer-bar.js';
 import { assessFrontDoor } from '../lib/http/front-door-bar.js';
 import { assessLocalBrowser } from '../lib/http/local-browser-bar.js';
@@ -41,6 +41,7 @@ import {
   type PersonBarPass,
 } from '../services/core/capabilities/context/owner-authority.js';
 import type { ConnectorProgramPass } from '../services/core/capabilities/context/connector-program-pass.js';
+import type { ConnectorRequesterPass } from '../services/core/capabilities/context/connector/connector-requester-pass.js';
 import { decisionAuthorityPassed } from '../services/core/capabilities/context/decision-authority-pass.js';
 import { placePassed, type PlacePass } from '../services/core/capabilities/context/place-pass.js';
 import type { MiniAppPass } from '../services/core/capabilities/context/mini-app-pass.js';
@@ -53,6 +54,7 @@ export interface CallerBarPasses {
   personBar?: PersonBarPass;
   placePass?: PlacePass;
   connectorProgramPass?: ConnectorProgramPass;
+  connectorRequesterPass?: ConnectorRequesterPass;
   miniAppPass?: MiniAppPass;
 }
 
@@ -67,6 +69,7 @@ export function passesOf(call: CallerBarPasses): CallerBarPasses {
     ...(call.personBar ? { personBar: call.personBar } : {}),
     ...(call.placePass ? { placePass: call.placePass } : {}),
     ...(call.connectorProgramPass ? { connectorProgramPass: call.connectorProgramPass } : {}),
+    ...(call.connectorRequesterPass ? { connectorRequesterPass: call.connectorRequesterPass } : {}),
     ...(call.miniAppPass ? { miniAppPass: call.miniAppPass } : {}),
   };
 }
@@ -93,13 +96,16 @@ function callerOf(facts: RequestFacts): 'person' | 'program' {
 
 /**
  * The `account-owner` bar: `refuseUnlessAccountOwner` on the real request, in the surface's own
- * sentences (compose requires them).
+ * sentences (compose requires them), after the place it asks for, if it asks (`http.accountOwnerPlace`).
  *
  * @param http - The capability's HTTP surface.
  */
 function accountOwnerCheck(http: HttpSurface): CallerBarCheck {
+  const place = http.accountOwnerPlace;
   return (facts) => {
-    const refused = assessAccountOwner(facts, http.accountOwnerCopy!);
+    const refused =
+      (place === undefined ? null : assessAccountOwnerPlace(facts, place)) ??
+      assessAccountOwner(facts, http.accountOwnerCopy!);
     if (refused) return { ok: false, problem: refused };
     const caller = callerOf(facts);
     return {

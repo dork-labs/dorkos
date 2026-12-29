@@ -26,6 +26,9 @@ export const RUNS_HERE: ReadonlyMap<string, string> = new Map([
   ['chat.send', 'sends a message to a chat'],
   ['chat.stop', 'stops another chat’s running turn, as its Stop button does'],
   ['session.compact', 'shortens the agent’s own chat'],
+  ['sessions.send_message', 'sends a message, which starts a turn'],
+  ['sessions.update_queued_message', 'edits a message waiting in the agent’s own chat'],
+  ['sessions.remove_queued_message', 'drops a message waiting in the agent’s own chat'],
   ['heartbeat.end_beat', 'ends the agent’s own beat'],
   ['wakes.cancel', 'cancels a watch the agent’s own chat set'],
   ['approvals.withdraw', 'takes back the agent’s own request'],
@@ -103,13 +106,12 @@ export const HAND_ROUTES: ReadonlyMap<string, readonly [route: string, why?: str
   new Map<string, readonly [string, string?] | null>([
     ['memory.write', null],
     ['work-graph.record-pr', null],
-    ['session_start', ['POST /api/sessions/:id/messages']],
-    ['chat.send', ['POST /api/sessions/:id/messages']],
+    ['session_start', ['POST /api/sessions/:sessionId/messages']],
+    ['chat.send', ['POST /api/sessions/:sessionId/messages']],
     ['chat.stop', ['POST /api/sessions/:sessionId/interrupt', APP_PATH]],
-    ['session.compact', ['POST /api/sessions/:id/command-intents/:intent', APP_PATH]],
+    ['session.compact', ['POST /api/sessions/:sessionId/command-intents/:intent', APP_PATH]],
     ['heartbeat.end_beat', null],
     ['approvals.withdraw', null],
-    ['connectors.cancel_held_action', ['DELETE /api/connectors/holds/:holdId', APP_PATH]],
     ['relay_notify_user', null],
     ['rooms.post', ['POST /api/rooms/:id/entries']],
     ['rooms.react', ['POST /api/rooms/:id/entries/:entryId/reactions']],
@@ -160,6 +162,7 @@ export const WRITES_BY_NAME: readonly string[] = [
 /** Writes an agent runs through its tools here, whose own REST path is a person's. */
 export const TOOL_ONLY: ReadonlyMap<string, string> = new Map([
   ['wakes.cancel', 'an agent cancels with its tool, on its own chat; the path is a person’s'],
+  ['connectors.cancel_held_action', 'an agent cancels with its tool; the path is the app’s'],
   ['page.preview', 'an agent previews with its tool; the path is the app’s'],
   ['runtime-control.status', 'the path is the program’s that started the chat'],
 ]);

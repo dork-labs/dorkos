@@ -1,9 +1,22 @@
 /**
- * What a `connector-program` bar guards: a program's own reads of the connected apps, by its API
- * key. `capabilities.ts` re-exports all of it, through `capability-caller-bars.ts`.
+ * The two caller bars a program's API key passes at the connector doors: `connector-program`, a
+ * program's own reads of the connected apps, and `connector-requester`, asking for an account
+ * change. `capabilities.ts` re-exports all of it, through `capability-caller-bars.ts`.
  *
  * @module capability-connector-program
  */
+
+/**
+ * The connector doors' own bars.
+ *
+ * - `connector-program`: only a program, by its own verified API key, at the door the surface names
+ *   ({@link ConnectorProgramDoor}).
+ * - `connector-requester`: who may ask for an account change (`resolveReviewRequester`,
+ *   `lib/http/connector-program-bar.ts`): a program by its verified key, or the owner in the app,
+ *   never an agent or an approval token. The handler reads who asked as
+ *   `context.connectorRequester`. It proves no person's authority, so it takes no audience.
+ */
+export type ConnectorCallerBar = 'connector-program' | 'connector-requester';
 
 /**
  * The door a `connector-program` bar answers for (`HttpSurface.connectorProgramDoor`): a closed

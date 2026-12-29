@@ -360,7 +360,12 @@ contractSuite(
       name: 'PUT /api/cloud/credits/default refuses an empty body',
       method: 'PUT',
       path: '/api/cloud/credits/default',
-      expect: { status: 400, schema: INVALID('Name a runtime and whether to use credits.') },
+      expect: {
+        status: 400,
+        schema: INVALID('Name a runtime and whether to use credits.').extend({
+          issues: z.record(z.string(), z.unknown()),
+        }),
+      },
     },
     {
       name: 'PUT /api/cloud/credits/default refuses credits a runtime cannot run on',

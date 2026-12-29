@@ -160,8 +160,8 @@ export async function steerQueuedChatMessage(
 }
 
 /**
- * The chat messages a queue row carries, read before a person removes it, so
- * {@link noteRemovedByPerson} can name who removed them once it is gone.
+ * The chat messages a queue row carries, read before it is removed, so
+ * {@link noteRemovedBeforeDelivery} can name who removed them once it is gone.
  *
  * @param sessionId - The receiving chat.
  * @param queueRowId - The row about to be removed.
@@ -177,18 +177,22 @@ export function queuedChatRecordsOf(sessionId: string, queueRowId: string): Chat
 }
 
 /**
- * Tell each sender that the person took its message off the queue: its
- * record says so by name, which is what its Sent card and `chat_read` show.
+ * Tell each sender who took its message off the queue: its record says so
+ * by name, which is what its Sent card and `chat_read` show.
  *
  * Called after the removal succeeded, so a row that started running in the
  * meantime is never called undelivered.
  *
  * @param records - What {@link queuedChatRecordsOf} read before the removal.
+ * @param agentName - The agent that removed it; absent when the person did.
  */
-export function noteRemovedByPerson(records: readonly ChatMessageRow[]): void {
+export function noteRemovedBeforeDelivery(
+  records: readonly ChatMessageRow[],
+  agentName?: string
+): void {
   const deps = current;
   if (!deps || records.length === 0) return;
-  const name = deps.operatorName() ?? 'Someone';
+  const name = agentName ?? deps.operatorName() ?? 'Someone';
   for (const record of records) {
     deps.store.update(record.id, {
       status: 'failed',

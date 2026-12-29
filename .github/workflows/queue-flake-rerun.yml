@@ -47,8 +47,10 @@ name: queue-flake-rerun
 # run either re-ran is a second attempt the other skips, so it is still once
 # per head. Scheduled workflows are throttled here (queue-reentry.yml measured
 # a median gap of about 162 minutes against a 10-minute ask), so the sweep is
-# a backstop, not the main path. `workflow_run` and `schedule` run the default
-# branch's copy of this file, and the checkout pins the default branch (a
+# a backstop, not the main path. The same sweep also runs when a push to main
+# changes either list, so a pull request that was red before its flake was
+# listed does not wait hours for the schedule. `workflow_run` and `schedule` run
+# the default branch's copy of this file, a push to main runs main's, and the checkout pins the default branch (a
 # dispatch from a branch too), so the script and the lists are main's: a pull
 # request cannot add its own failure to a list or change the rule that
 # judges it. Nothing from a pull request is checked out or run; its logs are
@@ -72,6 +74,13 @@ on:
   workflow_run:
     workflows: [test]
     types: [completed]
+  # The sweep, at once: a flake was just listed, so a pull request already red on
+  # it can have its one re-run now.
+  push:
+    branches: [main]
+    paths:
+      - ci/known-flakes.txt
+      - ci/known-job-flakes.txt
   # The sweep: the backstop for a pull request no event will wake.
   schedule:
     - cron: '13,43 * * * *'
@@ -97,11 +106,12 @@ env:
 
 jobs:
   rerun:
-    # A sweep, a dispatch, or a failed or cancelled pull-request run from this
+    # A sweep (scheduled, or a list changed on main), a dispatch, or a failed or cancelled pull-request run from this
     # repository; any other run skips without a runner. The script checks all of it again from the API.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       github.event_name == 'schedule' ||
+      github.event_name == 'push' ||
       (github.event.workflow_run.event == 'pull_request' &&
        (github.event.workflow_run.conclusion == 'failure' ||
         github.event.workflow_run.conclusion == 'cancelled') &&

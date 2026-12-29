@@ -17,6 +17,7 @@ import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { stopWithRecord } from './sending/recorded-stop.js';
 import { sessionAgentById, sessionAgentNow } from '../../core/agent-identity/session-agent.js';
 import { marksOf, passedOnLevelOf } from '../../core/turn-power/turn-levels.js';
+import { handedKeyLimit } from '../../core/turn-power/chat-row/chat-key-limit.js';
 import {
   describeSessionFor,
   isSessionBusy,
@@ -487,6 +488,7 @@ export function wireChatReportBack(
       getSpinOffStartup()?.agentPathOf(sessionId) ??
       null,
     marksOfTurn: (sessionId) => marksOf(sessionId, undefined),
+    keyLimitOfTurn: handedKeyLimit,
     holdsBackgroundWork: async (sessionId) => {
       const runtime = await runtimeRegistry.resolveForSession(sessionId);
       return runtime.holdsBackgroundWork?.(sessionId) === true;

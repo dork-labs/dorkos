@@ -32,7 +32,8 @@ import { InstallCardSchema } from './marketplace-package-schemas.js';
 import { marketplaceOf } from './marketplace-read-capabilities.js';
 import { orWriteRefusal, WRITE_REFUSALS } from './marketplace-write-refusals.js';
 
-const InstallInputSchema = packageWriteInput({
+/** What an install takes; a preview takes the same (`marketplace-preview-capability.ts`). */
+export const InstallInputSchema = packageWriteInput({
   marketplace: z.string().optional(),
   source: z.string().optional(),
   force: z.boolean().optional(),

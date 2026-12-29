@@ -1,8 +1,8 @@
 /**
  * Marketplace built-in extension — server entry.
  *
- * The marketplace HTTP API is registered globally in
- * `apps/server/src/routes/marketplace.ts` (spec marketplace-02-install),
+ * The marketplace HTTP API is capabilities the server's own mount serves
+ * (`apps/server/src/services/marketplace/doors/`, spec marketplace-02-install),
  * so this entry exists only to satisfy the extension server lifecycle
  * contract. It performs no additional registration.
  *

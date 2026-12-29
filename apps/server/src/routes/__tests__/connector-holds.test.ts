@@ -33,9 +33,11 @@ vi.mock('../../services/core/config-manager.js', () => ({
 
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import { createConnectorHoldRoutes } from '../connector-holds.js';
+import { connectorHoldDomain } from '../../services/connectors/execution/hold-capabilities.js';
 import { DestructiveHoldService } from '../../services/connectors/execution/destructive-hold.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import type { CapabilityDeps } from '../../services/core/capabilities/index.js';
 
 const target = swappableServer();
 
@@ -56,7 +58,11 @@ beforeEach(async () => {
   if (!started) throw new Error('The hold did not start.');
   ({ holdId, ended } = started);
   target.mount(
-    honoGroupListener({ path: '/api/connectors', routes: createConnectorHoldRoutes({ holds }) })
+    honoGroupListener(
+      capabilityGroup(connectorHoldDomain, {
+        connectorExecutionDeps: { holds },
+      } as unknown as Partial<CapabilityDeps>)
+    )
   );
 });
 

@@ -159,7 +159,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import request from '@dorkos/test-utils/supertest';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import type { SessionRouteDeps } from '../../routes/sessions.js';
 import { disposeProjector } from '../../services/session/session-state-projector.js';
 import { resetMessageDispatcher } from '../../services/session/message-dispatcher.js';
@@ -178,7 +178,7 @@ const admission = new MainRequestAdmission();
 /** What the session routes read; the tests change it between requests. */
 const sessionLocals: Record<string, unknown> = {};
 const server = createServer(
-  composedListener(admission, { sessions: sessionLocals as SessionRouteDeps })
+  composedListener(admission, withTurnControls({ sessions: sessionLocals as SessionRouteDeps }))
 );
 
 const S1 = '00000000-0000-4000-8000-0000000000c1';

@@ -23,7 +23,7 @@ vi.mock('../../../lib/boundary.js', async (importOriginal) =>
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import request from '@dorkos/test-utils/supertest';
 import { MainRequestAdmission } from '../../../services/core/lifecycle/main-request-admission.js';
-import { composedListener } from '../../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../../http/__tests__/composed-listener.js';
 import type { SessionRouteDeps } from '../../../routes/sessions.js';
 import { BoundaryError, initBoundary, validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
 import { initConfigManager } from '../../../services/core/config-manager.js';
@@ -34,7 +34,10 @@ import { S1, runtimeHolder, useSessionsApp } from './sessions.fixtures.js';
 /** What the session routes read; the tests change it between requests. */
 const sessionLocals: Record<string, unknown> = {};
 const server = listeningServer(
-  composedListener(new MainRequestAdmission(), { sessions: sessionLocals as SessionRouteDeps })
+  composedListener(
+    new MainRequestAdmission(),
+    withTurnControls({ sessions: sessionLocals as SessionRouteDeps })
+  )
 );
 
 useSessionsApp({ runtimeRegistry, disposeProjector, initBoundary, initConfigManager });

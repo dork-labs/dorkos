@@ -36,6 +36,7 @@ import {
 } from '../model/use-remote-community-conduct';
 import { RemoteCommunityMessage } from './RemoteCommunityMessage';
 import { RemoteCommunityRoster } from './RemoteCommunityRoster';
+import { RemoteCommunityChannelNotices } from './teammates/RemoteCommunityChannelNotices';
 import {
   RemoteCommunityConductNotice,
   RemoteCommunityNameDialog,
@@ -181,7 +182,8 @@ export function RemoteCommunitySurface({
     heldReceipts.current = receipts;
   }, [receipts]);
   const [receiptRevision, setReceiptRevision] = useState(0);
-  const [showMembers, setShowMembers] = useState(false);
+  // `null` while Members is closed; open, how often it was asked to show who can wake their agents.
+  const [members, setMembers] = useState<number | null>(null);
   const [dialog, setDialog] = useState<'rules' | 'name' | null>(null);
   const [reporting, setReporting] = useState<RemoteCommunityEntry | null>(null);
   const conduct = useRemoteCommunityConduct({
@@ -418,9 +420,9 @@ export function RemoteCommunitySurface({
               variant="ghost"
               size="sm"
               disabled={removed}
-              onClick={() => setShowMembers(!showMembers)}
+              onClick={() => setMembers(members === null ? 0 : null)}
             >
-              {showMembers ? 'Hide members' : 'Members'}
+              {members === null ? 'Members' : 'Hide members'}
             </Button>
           )}
           {conduct.standing?.rules.text && (
@@ -475,21 +477,18 @@ export function RemoteCommunitySurface({
           </p>
         ) : (
           <>
-            {stream.status !== 'live' && (
-              <p role="status" className="text-muted-foreground px-4 py-2 text-sm">
-                {stream.status === 'connecting'
-                  ? 'Connecting to the space…'
-                  : 'Space unavailable. Showing saved messages.'}
-              </p>
-            )}
-            {roomQuery.isError && (
-              <p role="alert" className="px-4 py-2 text-sm">
-                Couldn’t load this channel.
-              </p>
-            )}
-            {showMembers && (
+            <RemoteCommunityChannelNotices
+              community={community}
+              status={stream.status}
+              loadFailed={roomQuery.isError}
+              canEnroll={access.capabilities.enrollAgent}
+              onChangeWake={() => setMembers((times) => (times ?? 0) + 1)}
+              onWakeKept={() => composer.current?.focusUnlessTouch()}
+            />
+            {members !== null && (
               <RemoteCommunityRoster
                 roster={roster.data}
+                showWake={members}
                 failed={roster.isError}
                 canMention={canPost}
                 onMention={(handle) => {

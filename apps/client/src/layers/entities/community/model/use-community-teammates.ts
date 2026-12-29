@@ -35,7 +35,7 @@ export function useCommunityTeammates(ref: string, enabled = true) {
           transport.getCommunityWakeAgentsFrom(ref),
           transport.getCommunityTeammateSpend(ref),
         ]);
-        return { wakeAgentsFrom: wake.wakeAgentsFrom, spend };
+        return { ...wake, spend };
       }),
     enabled: enabled && authority !== null,
   });

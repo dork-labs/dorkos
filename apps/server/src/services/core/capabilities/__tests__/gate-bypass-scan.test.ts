@@ -869,7 +869,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/core/operator/agent-execution/agent-execution-tool.ts': 'a person said yes',
       'services/core/operator/agent-updater.ts': 'the definition itself',
       'routes/onboarding.ts':
-        "`POST /api/onboarding/first-run` writes DorkBot's `runtime` and nothing else, to the runtime the person picked on the Welcome screen or back to the one before it, after the loopback and refuseUnlessAccountOwner bars, which refuse an agent in every posture (spec `one-minute-onboarding` §4.1)",
+        "`POST /api/onboarding/first-run` writes DorkBot's `runtime` and nothing else, to the runtime the person picked on the Welcome screen or back to the one before it, behind the account-owner bar and its place check, which refuse an agent in every posture (spec `one-minute-onboarding` §4.1)",
     },
   },
   // `meshCore.update(` and its spellings. A mesh handle is named `mesh` or
@@ -880,7 +880,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     call: 'meshCore.update(',
     allowed: {
       'routes/mesh-agent-patch-http.ts':
-        '`PATCH /api/mesh/agents/:id`, moved out of routes/mesh.ts (DOR-4355) and still mounted behind `refuseAgentExecutionWrites` (DOR-2328), refusing permission fields by name (spec `agent-permissions` D10); putting an agent on credits is also held for the owner to confirm',
+        'the write behind `mesh.update_agent` (DOR-4978), after its own check that only a person names a runtime, model, effort or account (DOR-2328), refusing permission fields by name (spec `agent-permissions` D10); putting an agent on credits is also held for the owner to confirm',
     },
   },
   {

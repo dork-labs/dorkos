@@ -27,7 +27,11 @@ import type {
   LocalBrowserPersonOnly,
   PersonBarCopy,
 } from './capability-caller-bars.js';
-import type { HttpAnswerSurface, HttpSuccessStatus } from './capability-http-answers.js';
+import type {
+  HttpAnswerSurface,
+  HttpPrecheck,
+  HttpSuccessStatus,
+} from './capability-http-answers.js';
 import type { HttpExperiment } from './capability-experiments.js';
 import type { HttpRequestFact } from './capability-request-facts.js';
 
@@ -225,37 +229,6 @@ export * from './capability-http-answers.js';
 export * from './capability-request-facts.js';
 
 /**
- * A check the mount runs before anything else on a path, before any bar
- * ({@link HttpSurface.precheck}): the answer a hand group's middleware gave
- * first, kept first once its routes moved onto the mount.
- *
- * - `connector-store`: `503` when the connected-apps store's migration failed.
- * - `hosted-spaces`: `spaces_disabled` while spaces are off, as the hosted-space gate answered.
- * - `official-space`: the same, but a `GET` answers while an official space is configured.
- * - `hub-account-link`: `hub_linked_by_cloud` on a hub, whose account link is DorkOS Cloud's.
- * - `marketplace`: the marketplace-off `503` (`marketplace_needs_relay` or
- *   `marketplace_not_started`, with its one sentence) while the marketplace did
- *   not start or its first extension scan failed, as every `/api/marketplace`
- *   path answered.
- * - `relay`: the bare `/api` 404 while Relay is off or did not start, as a
- *   path under `/api/relay` answered with its routes unmounted.
- * - `relay-connections`: the same 404 while Relay or its chat-connection
- *   manager is not running, as the connection routes answered unmounted.
- * - `computers`: the same 404 while this server holds no agent computer.
- * - `session-relay`: the same 404 on a hub, or with chatting from the web off.
- */
-export type HttpPrecheck =
-  | 'connector-store'
-  | 'hosted-spaces'
-  | 'official-space'
-  | 'hub-account-link'
-  | 'marketplace'
-  | 'relay'
-  | 'relay-connections'
-  | 'computers'
-  | 'session-relay';
-
-/**
  * The HTTP projection of a capability: a route the server serves (the generic
  * capability mount, `routes/capability-http.ts`) and the OpenAPI document
  * describes, both from this one declaration (ADR 261123-170830).
@@ -330,7 +303,7 @@ export interface HttpSurface extends HttpAnswerSurface {
    *   person's authority: the handler reads only the bar's own pass, `context.personBar`.
    * - `chat-turn` (never with an audience): the handler reads `context.chatTurn`.
    * - `program` (never with an audience): the handler reads `context.caller`, a program.
-   * - `connector-program` (never with an audience): the handler reads `context.connectorProgram`.
+   * - `connector-program`, `connector-requester` (no audience): `context.connectorProgram`, `.connectorRequester`.
    * - `account-owner`, `front-door` (`audience: 'person'`): `accountOwnerCopy`, `frontDoorSubject`.
    * - `person-at-this-computer` (with `audience: 'person'`): a person here or on an encrypted
    *   connection (`personAtThisComputerCopy`).

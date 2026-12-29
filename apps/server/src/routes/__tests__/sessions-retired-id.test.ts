@@ -77,7 +77,7 @@ vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn(async () => null
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import {
   getOrCreateProjector,
   peekProjector,
@@ -92,7 +92,7 @@ import { getRunRecord, installRunRecord, uninstallRunRecord } from '../../servic
 const admission = new MainRequestAdmission();
 
 /** One listener for the whole file — see {@link attachEventStream} (DOR-483). */
-const server = listeningServer(composedListener(admission));
+const server = listeningServer(composedListener(admission, withTurnControls()));
 
 /** The id the client sends the first message under, and keeps. */
 const REQUEST_ID = '00000000-0000-4000-8000-0000000012e2';

@@ -9,7 +9,7 @@ import { CHAT_MESSAGE_LEAD, renderChatMessage } from '../../chat-message-fence.j
 import { ChatMessageStore } from '../../chat-message-store.js';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import {
-  noteRemovedByPerson,
+  noteRemovedBeforeDelivery,
   queuedChatRecordsOf,
   setQueuedChatActionsDeps,
   steerQueuedChatMessage,
@@ -296,7 +296,7 @@ describe('a person removing another chat’s queued message', () => {
 
     const records = queuedChatRecordsOf(TARGET, seeded.rowId);
     expect(cancelQueuedMessage(TARGET, seeded.rowId)).toBeDefined();
-    noteRemovedByPerson(records);
+    noteRemovedBeforeDelivery(records);
 
     for (const id of [seeded.recordId, 'second']) {
       expect(store.get(id)).toMatchObject({
@@ -305,6 +305,16 @@ describe('a person removing another chat’s queued message', () => {
       });
     }
     expect(emitActivity).toHaveBeenCalledWith(SENDER);
+  });
+
+  it('names the agent when an agent removed it', () => {
+    const seeded = seedChatMessage();
+
+    noteRemovedBeforeDelivery(queuedChatRecordsOf(TARGET, seeded.rowId), 'Scout');
+
+    expect(store.get(seeded.recordId)?.failureReason).toBe(
+      'Scout removed it before it was delivered.'
+    );
   });
 
   it('reads no records for the person’s own row or one already starting', () => {
@@ -327,7 +337,7 @@ describe('a person removing another chat’s queued message', () => {
       operatorName: () => null,
     });
 
-    noteRemovedByPerson(queuedChatRecordsOf(TARGET, seeded.rowId));
+    noteRemovedBeforeDelivery(queuedChatRecordsOf(TARGET, seeded.rowId));
 
     expect(store.get(seeded.recordId)?.failureReason).toBe(
       'Someone removed it before it was delivered.'

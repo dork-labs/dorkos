@@ -594,6 +594,8 @@ describe('UI-action person stamp', () => {
     ['agent tool', AS_A, 'agent-launch'],
   ] as const)('names the %s caller on the click’s wake', async (_label, caller, kind) => {
     fakeRuntime.hasSession.mockReturnValue(true);
+    // The chat is A's own, so both callers may start its turn.
+    vi.mocked(runtimeRegistry.getSessionAgentPath).mockResolvedValue(homeA);
     const wake = await wakeSavedBy(() => post('/ui-action', { actionId: 'sample-action' }, caller));
     expect(wake?.start.origin.kind).toBe(kind);
   });

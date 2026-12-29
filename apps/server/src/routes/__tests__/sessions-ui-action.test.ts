@@ -73,11 +73,16 @@ vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn(async () => null
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import { installRunRecord, uninstallRunRecord } from '../../services/runs/index.js';
+import {
+  RuntimeNotRegisteredError,
+  runtimeRegistry,
+} from '../../services/core/runtime-registry.js';
+import { AmbiguousSessionError } from '../../services/session/resolution/session-lookup-error.js';
 
 const admission = new MainRequestAdmission();
-const testServer = listeningServer(composedListener(admission));
+const testServer = listeningServer(composedListener(admission, withTurnControls()));
 
 const SESSION_ID = '00000000-0000-4000-8000-000000000abc';
 
@@ -183,6 +188,18 @@ describe('POST /api/sessions/:id/ui-action', () => {
     expect(res.body.code).toBe('session_not_found');
     // Storage was consulted before rejecting.
     expect(fakeRuntime.getSession).toHaveBeenCalledWith(expect.any(String), SESSION_ID);
+    expect(wakes()).toEqual([]);
+  });
+
+  it.each([
+    [503, 'runtime_not_available', new RuntimeNotRegisteredError('made-up-runtime', SESSION_ID)],
+    [409, 'conflict', new AmbiguousSessionError()],
+  ])('answers %i %s when the chat’s runtime can’t be found', async (status, code, failure) => {
+    vi.mocked(runtimeRegistry.resolveForSession).mockRejectedValueOnce(failure);
+
+    const res = await post({ actionId: 'refresh' });
+
+    expect([res.status, res.body.code]).toEqual([status, code]);
     expect(wakes()).toEqual([]);
   });
 

@@ -93,7 +93,9 @@ const NO_LIMIT = problemBody('conflict', {
   detail: 'This chat has not run out of usage, so there is nothing to continue.',
 });
 /** A queued message id this queue does not hold. */
-const NOT_QUEUED = problemBody('queued_message_not_found');
+const NOT_QUEUED = problemBody('queued_message_not_found', {
+  detail: 'That message isn’t waiting anymore.',
+});
 /** The 202 every accepted message answers with. */
 const ACCEPTED = z
   .object({
@@ -471,21 +473,13 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'PATCH',
     path: `${S}/${UNKNOWN}/queue/m1`,
     body: { content: 'x' },
-    expect: {
-      status: 404,
-      headers: PROBLEM_TYPE,
-      body: NOT_QUEUED,
-    },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: NOT_QUEUED },
   },
   {
     name: 'DELETE /api/sessions/:id/queue/:messageId nobody queued is a 404',
     method: 'DELETE',
     path: `${S}/${UNKNOWN}/queue/m1`,
-    expect: {
-      status: 404,
-      headers: PROBLEM_TYPE,
-      body: NOT_QUEUED,
-    },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: NOT_QUEUED },
   },
 
   // ---- answering a prompt ----------------------------------------------------
@@ -575,7 +569,7 @@ contractSuite('the session routes, login off, nothing started', [
     method: 'POST',
     path: `${S}/${fresh()}/ui-action`,
     body: { actionId: 'a', widgetId: 'w', toolCallId: 't' },
-    expect: { status: 404, headers: PROBLEM_TYPE, body: SESSION_NOT_FOUND },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: MOUNT_SESSION_NOT_FOUND },
   },
   {
     name: 'POST /api/sessions/:id/command-intents/:intent that is not one is a 422',
@@ -605,7 +599,7 @@ contractSuite('the session routes, login off, nothing started', [
     name: 'POST /api/sessions/:id/command-intents/compact on a session that exists nowhere is a 404',
     method: 'POST',
     path: `${S}/${fresh()}/command-intents/compact`,
-    expect: { status: 404, headers: PROBLEM_TYPE, body: SESSION_NOT_FOUND },
+    expect: { status: 404, headers: PROBLEM_TYPE, body: MOUNT_SESSION_NOT_FOUND },
   },
 
   // ---- the session canvas ----------------------------------------------------
@@ -1319,9 +1313,11 @@ describe('contract: the session routes, driven by hand (login off)', { timeout: 
     for (const route of ['answers', 'opened']) {
       const body = { toolCallId: 't' };
       const answer = await call(server, 'POST', `${S}/${person}/${route}`, body, AGENT);
-      expect(answer.status, route).toBe(404);
-      const told = route === 'opened' ? MOUNT_SESSION_NOT_FOUND : SESSION_NOT_FOUND;
-      expect(answer.json, route).toEqual(told);
+      // Answering is a person's alone: refused before the chat is looked up.
+      const refused = { code: 'person_only', status: 403 };
+      expect(answer.json, route).toMatchObject(
+        route === 'answers' ? refused : MOUNT_SESSION_NOT_FOUND
+      );
     }
     // A message to a person's chat is refused like a read; starting a new one is not.
     const intoPerson = await call(
