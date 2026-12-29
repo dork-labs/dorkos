@@ -24,7 +24,7 @@ import type {
   TurnPermissionBound,
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
-import { parseTeammates, remember, storedLimitOf } from '@dorkos/shared/merged-holds';
+import { parseTeammates, remember, storedLimitOf, WRITTEN_MAX } from '@dorkos/shared/merged-holds';
 import { levelOfMode, mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../../lib/logger.js';
 import {
@@ -44,8 +44,23 @@ let db: Db | undefined;
 /** What this process last wrote per chat, so an unchanged answer writes nothing. */
 const written = new Map<string, string | null>();
 
-/** Chats whose row a turn on another computer gave teammates since the last turn here. */
+/**
+ * Chats whose row a turn on another computer gave teammates since the last turn here, the oldest
+ * dropped first: a chat that only runs elsewhere is never cleared by a turn here.
+ */
 const raisedElsewhere = new Set<string>();
+
+/** Whether one was dropped, so a chat not among them may still be one. */
+let raisedDropped = false;
+
+/** Note one chat id in {@link raisedElsewhere}. */
+function noteRaisedElsewhere(id: string): void {
+  raisedElsewhere.delete(id);
+  raisedElsewhere.add(id);
+  if (raisedElsewhere.size <= WRITTEN_MAX) return;
+  raisedElsewhere.delete(raisedElsewhere.values().next().value!);
+  raisedDropped = true;
+}
 
 /**
  * Hand over (or clear) the database a chat's turn record is kept in: the hold's too.
@@ -57,6 +72,7 @@ export function setChatTurnRecordDb(handle: Db | undefined): void {
   db = handle;
   written.clear();
   raisedElsewhere.clear();
+  raisedDropped = false;
 }
 
 /**
@@ -164,7 +180,7 @@ export function raiseChatRow(sessionId: string, marks: TurnMarks): boolean {
   if (marks.teammate !== undefined && kept !== TEAMMATES_UNREADABLE) {
     for (const id of chatKeys(sessionId)) {
       written.delete(id);
-      raisedElsewhere.add(id);
+      noteRaisedElsewhere(id);
     }
     set.lastTurnTeammates = JSON.stringify(mergeTeammateOrigins(kept, marks.teammate));
   }
@@ -189,12 +205,14 @@ export function raiseChatRow(sessionId: string, marks: TurnMarks): boolean {
 
 /**
  * Whether a chat's row holds teammates a turn on another computer brought since the last turn
- * here, which this process's own record of the chat's turns does not know of (W18).
+ * here, which this process's own record of the chat's turns does not know of (W18). `'unknown'`
+ * once this process has dropped the note of some chat: this one may be it.
  *
  * @param sessionId - The chat, by any id it answers to.
  */
-export function teammatesRaisedElsewhere(sessionId: string): boolean {
-  return chatKeys(sessionId).some((id) => raisedElsewhere.has(id));
+export function teammatesRaisedElsewhere(sessionId: string): boolean | 'unknown' {
+  if (chatKeys(sessionId).some((id) => raisedElsewhere.has(id))) return true;
+  return raisedDropped ? 'unknown' : false;
 }
 
 /**
