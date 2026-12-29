@@ -253,7 +253,9 @@ test.describe('Rooms — the @ mention picker @smoke', () => {
     await expect(composer).toBeVisible({ timeout: SERVER_ROUND_TRIP_MS });
     await composer.click();
     // A price, not a mention — and the panel that opens has nothing to pick.
-    await composer.pressSequentially('refunded @99');
+    // It ends in letters no hex run id has: the picker matches anywhere in a name,
+    // so a bare `@99` found the agent above whenever its random id held a 99.
+    await composer.pressSequentially('refunded @99usd');
     // Scoped to the listbox: the same sentence also lives in the composer's
     // screen-reader announcer, so a bare text match resolves to two elements.
     await expect(page.getByRole('listbox').getByText('No one by that name.')).toBeVisible({
@@ -269,10 +271,10 @@ test.describe('Rooms — the @ mention picker @smoke', () => {
       .poll(async () => (await roomsApi.listEntries(room.id)).map((e) => e.body.text), {
         timeout: SERVER_ROUND_TRIP_MS,
       })
-      .toContain('refunded @99');
+      .toContain('refunded @99usd');
 
     // Stored exactly as typed, addressing nobody.
     const entries = await roomsApi.listEntries(room.id);
-    expect(entries.find((e) => e.body.text === 'refunded @99')!.mentions).toEqual([]);
+    expect(entries.find((e) => e.body.text === 'refunded @99usd')!.mentions).toEqual([]);
   });
 });

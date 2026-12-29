@@ -63,6 +63,8 @@ describe('readNpmDependencies: what npm fetches', () => {
       installPath: '/data/plugins/peers-only',
       logger: noopLogger,
       run,
+      // Without this the real `npm audit` runs, over the network.
+      audit: async () => ({ ok: false, detail: 'not what this test measures' }),
     });
 
     expect(run).toHaveBeenCalledTimes(1);
