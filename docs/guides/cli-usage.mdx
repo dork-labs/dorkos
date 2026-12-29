@@ -182,6 +182,8 @@ A FILES entry like `as installed, 2 kept` means an update couldn't get the versi
 
 For each package, `update` tells you one of three things: a newer version is available, the package is up to date, or it couldn't be checked (with the reason, for example when you're offline). On its own it only checks. Add `--apply` to install the updates it finds. It first prints everything each new version runs on its own and asks you, and then installs exactly that. Each package is updated where it's installed. A package installed for one agent is shown with that agent's name, like `flow [Alpha]`.
 
+When an agent or a script's API key runs `install` or `update --apply`, DorkOS may need your yes first. Nothing is installed or updated yet, and the command exits with code `1`. It says where to answer and prints the line to run again once you have. You may be asked more than once: whether it may install packages, and whether what they run is fine. Each yes works once, so run the newest line it printed.
+
 `outdated` asks the same question but only prints the packages that are behind, plus any it couldn't check. It never changes anything. Its exit code tells a script or a scheduled job what it found:
 
 | Exit code | Meaning                                                                                                                                 |

@@ -105,13 +105,17 @@ Usage: dorkos marketplace install <name> [options]
 Install a marketplace package on the running DorkOS server. It shows what the
 package will be allowed to do and asks before installing.
 
+An agent, or a script's API key, may need a person's yes first. The command then
+says where to answer and prints the line to run once they have.
+
 Options:
       --marketplace <name>  Marketplace identifier (e.g. dorkos-community)
       --source <url>        Explicit Git URL or marketplace.json URL
       --force               Override warning-level conflicts
   -y, --yes                 Skip the interactive confirmation prompt
       --project <path>      Project path for project-local installs
-      --approval <token>    Retry an install a person approved in DorkOS
+      --permission <token>  Retry once a person allowed the install in DorkOS
+      --approval <token>    Retry once a person approved what the package runs
 
 Examples:
   dorkos marketplace install flow
@@ -129,11 +133,15 @@ servers, programs) and asks. Each package is updated where it is installed,
 exactly as printed: if a new version changes what it runs in the meantime,
 nothing is updated.
 
+An agent, or a script's API key, may need a person's yes first. The command then
+says where to answer and prints the line to run once they have.
+
 Options:
-      --apply             Apply the updates (default: advisory only)
-  -y, --yes               Do not ask before applying (it still prints what runs)
-      --approval <token>  Retry an update a person approved in DorkOS
-      --project <path>    Check what this project sees (global installs plus its own)
+      --apply               Apply the updates (default: advisory only)
+  -y, --yes                 Do not ask before applying (it still prints what runs)
+      --permission <token>  Retry once a person allowed the update in DorkOS
+      --approval <token>    Retry once a person approved what the update runs
+      --project <path>      Check what this project sees (global installs plus its own)
 
 Examples:
   dorkos marketplace update                       # check every installed package
