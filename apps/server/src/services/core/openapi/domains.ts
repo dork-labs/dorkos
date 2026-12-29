@@ -27,9 +27,7 @@ import { registerOwnerFactorsOpenApi } from '../auth/factors/owner-factors-opena
 import { registerCommunityRoomsOpenApi } from './communities/rooms-openapi.js';
 import { registerCommunityAgentsOpenApi } from './communities/agents-openapi.js';
 import { registerCommunityConnectionsOpenApi } from './communities/connections-openapi.js';
-import { registerExtensionForwardOpenApi } from './extensions/forward-openapi.js';
 import { registerExtensionAppOpenApi } from './extensions/extension-app-openapi.js';
-import { registerExtensionRoomsOpenApi } from './extensions/extension-rooms-openapi.js';
 import { registerAdminSystemOpenApi } from './host/admin-system-openapi.js';
 import { registerProblemOpenApi } from './problem-openapi.js';
 import { registerEventsOpenApi, registerRunStreamOpenApi } from './events-openapi.js';
@@ -72,9 +70,7 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerCommunityRoomsOpenApi(registry);
   registerCommunityAgentsOpenApi(registry);
   registerCommunityConnectionsOpenApi(registry);
-  registerExtensionForwardOpenApi(registry);
   registerExtensionAppOpenApi(registry);
-  registerExtensionRoomsOpenApi(registry);
   registerAdminSystemOpenApi(registry);
   registerEventsOpenApi(registry);
   registerRunStreamOpenApi(registry);

@@ -32,7 +32,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import { createRunRecord, type RunRecord } from '../../runs/index.js';
 import type { ProjectInfo } from '@dorkos/extension-api/server';
-import { createExtensionsRoutes } from '../../../routes/extensions.js';
+import { extensionDoorRoutes } from '../http-capabilities/__tests__/extension-doors-fixture.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
 import { SessionStartedByStore } from '../../conversations/chat-origin/session-started-by-store.js';
 import { StartWorkService, setStartWorkService } from '../start-work.js';
@@ -103,10 +103,8 @@ beforeEach(() => {
   };
   target.mount(
     honoGroupListener({
-      path: '/api/extensions',
-      routes: createExtensionsRoutes({
-        manager: manager as never,
-      }),
+      path: '/',
+      routes: extensionDoorRoutes(manager as never),
     })
   );
 });

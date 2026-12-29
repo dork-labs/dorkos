@@ -125,6 +125,7 @@ import {
 import { connectorProgramCheck } from './capability-connector-program-bar.js';
 import type { ConnectorProgramPolicy } from '../lib/http/connector-program-bar.js';
 import { callerOfRequest } from './capability-caller.js';
+import type { FindMiniApp } from './mini-app-caller-doors.js';
 import {
   requestFactValues,
   withLazyRequestFacts,
@@ -219,6 +220,8 @@ export interface CapabilityDoorPorts {
   agentCards?: Readonly<Partial<Record<string, AgentCardPort>>>;
   /** The document channel's actor for a request (`http.documentActor`). Absent, every such call is refused. */
   documentActor?: (facts: RequestFacts, access: 'read' | 'write') => DocChannelActor;
+  /** Finds an installed mini app, for the `mini-app` bar. Absent, none is installed. */
+  miniApp?: FindMiniApp;
 }
 
 /**
@@ -345,7 +348,7 @@ export async function dispatchCapability(
  * connector-program bar was not handed over (the registry then refuses it).
  *
  * @param http - The capability's HTTP surface.
- * @param ports - What the doors were given, for the two bars that need a policy.
+ * @param ports - What the doors were handed: the two policies a bar needs, and the mini apps.
  * @param input - The call's raw input, for the `mini-app` bar.
  */
 function callerBarOf(
@@ -377,7 +380,7 @@ function callerBarOf(
     };
   }
   // `person`, `this-computer` (and the place) and `account-owner` (`capability-person-bars.ts`).
-  return personBarCheck(http, input);
+  return personBarCheck(http, input, ports?.miniApp);
 }
 
 /**

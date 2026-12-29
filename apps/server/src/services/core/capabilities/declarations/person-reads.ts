@@ -90,4 +90,21 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.answer_decision': 'local',
   'extensions.answer_offer': 'local',
   'extensions.answer_own_decision': 'local',
+  // A mini app's calls for the person (DOR-4978): agents are refused. A thread and an agent's
+  // answers are other people's words.
+  'extensions.forward': 'local',
+  'extensions.allow_forward': 'local',
+  'extensions.drop_forward': 'local',
+  'extensions.list_forward_stamps': 'local',
+  'extensions.list_forward_replies': 'outside',
+  'extensions.get_forward_agents': 'local',
+  'extensions.set_forward_agents': 'local',
+  'extensions.list_rooms': 'local',
+  'extensions.get_room_thread': 'outside',
+  'extensions.get_room_unread': 'local',
+  'extensions.reply_in_room': 'local',
+  'extensions.mark_room_read': 'local',
+  'extensions.get_room_access': 'local',
+  'extensions.set_room_access': 'local',
+  'extensions.start_work': 'local',
 };

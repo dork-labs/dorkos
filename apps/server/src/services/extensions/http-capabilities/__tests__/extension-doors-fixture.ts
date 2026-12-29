@@ -12,6 +12,7 @@ import { Hono } from 'hono';
 import type { ApiEnv } from '../../../../http/api-chain.js';
 import { createCapabilitiesInvokeRoutes } from '../../../../routes/capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../../../../routes/capability-http.js';
+import { extensionCallDoorDeps } from '../../../../routes/extension-call-doors.js';
 import {
   composeRegistry,
   type CapabilityInvocationObserver,
@@ -22,6 +23,8 @@ import {
   personActivityActor,
 } from '../../../record/activity/activity-actor.js';
 import type { ExtensionManager } from '../../extension-manager.js';
+import type { PersonForwardDeps } from '../../forward/person-forward.js';
+import type { ExtensionCallDeps } from '../extension-call-deps.js';
 import {
   extensionPersonDomain,
   type ExtensionPersonDeps,
@@ -37,13 +40,16 @@ const DOMAINS = [extensionPersonDomain, extensionListDomain, extensionDecisionLi
  *
  * @param manager - The manager the doors act on (a narrow fake is fine).
  * @param extra - The broadcast, the Activity feed, the waiting list's request code, the data
- *   directory and the trusted sources, when the test reads them.
+ *   directory, the trusted sources Mesh, and stand-ins for the forward and room services, when the test reads them.
  * @param log - The registry's log, for a test that reads what a failure writes.
  * @param observer - What each call is reported to, for a test that reads the audit log.
  */
 export function extensionDoorRoutes(
   manager: Partial<ExtensionManager>,
-  extra: Partial<Omit<ExtensionPersonDeps, 'manager'>> = {},
+  extra: Partial<Omit<ExtensionPersonDeps, 'manager'>> & {
+    mesh?: PersonForwardDeps['mesh'];
+    calls?: ExtensionCallDeps;
+  } = {},
   log: Logger = noopLogger,
   observer?: CapabilityInvocationObserver
 ): Hono<ApiEnv> {
@@ -51,6 +57,8 @@ export function extensionDoorRoutes(
     DOMAINS,
     {
       logger: log,
+      ...extensionCallDoorDeps(extra.mesh ?? (() => undefined)),
+      ...(extra.calls ? { extensionCallDeps: extra.calls } : {}),
       extensionDecisionListDeps: {
         manager,
         personActor: personActivityActor,
@@ -79,6 +87,7 @@ export function extensionDoorRoutes(
   const rest = createCapabilityHttpRoutes({
     registry: () => registry,
     capabilities: DOMAINS.flatMap((domain) => domain.capabilities),
+    ports: { miniApp: (id) => manager.get?.(id) },
   });
   return new Hono<ApiEnv>()
     .route('/api/capabilities', createCapabilitiesInvokeRoutes(registry))

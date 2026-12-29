@@ -11463,808 +11463,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/extensions/{id}/forward": {
-      "post": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Forward what the person typed in a mini app to an agent",
-        "description": "What `api.forward.send` calls. Posts the person’s words, as their own message, in their Direct chat with an agent they allowed for this mini app. The body may name an agent, but it reaches only one on the person’s list. The first time it names a registered agent that is not on the list, DorkOS keeps the words and answers `409 no_agent` with a `consent` block; the app’s host then asks the person, and allows or drops what was kept. The mini app must be installed, turned on, and ask to forward (`\"capabilities\": { \"forward\": true }` in its manifest). Behind the forward bar: only the signed-in owner of this DorkOS, from their own window of the app (a trusted `Origin` and the window’s `X-Client-Id`), with a browser session the login gate checked and a JSON body. A relayed request, an agent, another site, or a request the gate let through without a session is refused. Every forward, and every refused one, writes an audit row naming the mini app.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The mini app’s id."
-            },
-            "required": true,
-            "description": "The mini app’s id.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The id of the app window making the call. A held comment answers only to it."
-            },
-            "required": true,
-            "description": "The id of the app window making the call. A held comment answers only to it.",
-            "name": "x-client-id",
-            "in": "header"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ExtensionForwardRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Posted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionForwardReceipt"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id, the mini app does not ask to forward, or the body failed its checks",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: not the signed-in owner in their own window, an agent, or not a JSON body",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app, or no agent with that id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`not_running`: the mini app is turned off. `no_agent`: the person has not allowed that agent, or any. When the body named a registered agent, `consent` holds what DorkOS kept for the person to allow",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "allOf": [
-                    {
-                      "$ref": "#/components/schemas/Problem"
-                    },
-                    {
-                      "type": "object",
-                      "properties": {
-                        "consent": {
-                          "type": "object",
-                          "properties": {
-                            "id": {
-                              "type": "string",
-                              "description": "The kept comment. Single use; lapses after 10 minutes."
-                            },
-                            "agent": {
-                              "$ref": "#/components/schemas/ExtensionForwardNamedAgent"
-                            },
-                            "appName": {
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "id",
-                            "agent",
-                            "appName"
-                          ]
-                        }
-                      }
-                    }
-                  ],
-                  "description": "The error document every failed API request is answered with (RFC 9457)."
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: rooms or agents are not running yet; nothing was sent",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.createForward",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/forward/pending/{pendingId}/allow": {
-      "post": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Allow an agent and send the comment DorkOS kept",
-        "description": "Called by the app’s host, never the mini app, when the person allows the agent. Takes no body: DorkOS adds that one agent to the mini app’s list and sends the words it kept, so nothing the page says afterwards reaches the message. Only the window that sent the comment may allow it. Adding an agent is a lasting grant: it waits for the person to confirm it is them. The mini app must be installed, turned on, and ask to forward (`\"capabilities\": { \"forward\": true }` in its manifest). Behind the forward bar: only the signed-in owner of this DorkOS, from their own window of the app (a trusted `Origin` and the window’s `X-Client-Id`), with a browser session the login gate checked and a JSON body. A relayed request, an agent, another site, or a request the gate let through without a session is refused. Every forward, and every refused one, writes an audit row naming the mini app.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The mini app’s id."
-            },
-            "required": true,
-            "description": "The mini app’s id.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The `consent.id` the forward answered."
-            },
-            "required": true,
-            "description": "The `consent.id` the forward answered.",
-            "name": "pendingId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The id of the app window making the call. A held comment answers only to it."
-            },
-            "required": true,
-            "description": "The id of the app window making the call. A held comment answers only to it.",
-            "name": "x-client-id",
-            "in": "header"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {},
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Allowed and posted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionForwardReceipt"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id, the mini app does not ask to forward, or a body was sent",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: not the signed-in owner in their own window, an agent, or not a JSON body; `not_from_network`: sent from another device on the network",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app, nothing kept under that id for this mini app, person and window (or it lapsed), or the agent is gone",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`not_running`: the mini app is turned off",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Allowing a new agent waits until the person confirms it is them. Nothing has changed yet. Not a problem document: read `heldActionId` from the body.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: rooms or agents are not running yet; nothing was sent",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.createForwardPendingAllow",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/forward/pending/{pendingId}": {
-      "delete": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Drop a comment DorkOS kept",
-        "description": "Called by the app’s host when the person says no. Drops the kept words; nothing is sent. Answers 204 whether or not anything was still kept for this mini app, person and window. The mini app must be installed, turned on, and ask to forward (`\"capabilities\": { \"forward\": true }` in its manifest). Behind the forward bar: only the signed-in owner of this DorkOS, from their own window of the app (a trusted `Origin` and the window’s `X-Client-Id`), with a browser session the login gate checked and a JSON body. A relayed request, an agent, another site, or a request the gate let through without a session is refused. Every forward, and every refused one, writes an audit row naming the mini app.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The mini app’s id."
-            },
-            "required": true,
-            "description": "The mini app’s id.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The `consent.id` the forward answered."
-            },
-            "required": true,
-            "description": "The `consent.id` the forward answered.",
-            "name": "pendingId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The id of the app window making the call. A held comment answers only to it."
-            },
-            "required": true,
-            "description": "The id of the app window making the call. A held comment answers only to it.",
-            "name": "x-client-id",
-            "in": "header"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Dropped, or nothing was kept"
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id, the mini app does not ask to forward, or the body failed its checks",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: not the signed-in owner in their own window, an agent, or not a JSON body; `not_from_network`: sent from another device on the network",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`not_running`: the mini app is turned off",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.deleteForwardPending",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/forward-agents": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "List the agents a mini app may forward to",
-        "description": "What `api.forward.agents` and Settings → Extensions read. Kept from agents, and from any caller not signed in as the owner in a browser. Only the signed-in owner, from their own window of the app (the window’s `X-Client-Id`, and a same-origin request): never a relayed request, an agent or another site.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The mini app’s id."
-            },
-            "required": true,
-            "description": "The mini app’s id.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The id of the app window making the call. A held comment answers only to it."
-            },
-            "required": true,
-            "description": "The id of the app window making the call. A held comment answers only to it.",
-            "name": "x-client-id",
-            "in": "header"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The allowed agents",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionForwardAgents"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: not the signed-in owner in their own window, or an agent",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: agents are not loaded yet",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.getForwardAgents",
-        "x-stability": "internal"
-      },
-      "put": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Choose the agents a mini app may forward to",
-        "description": "Replaces the list, by agent id; `[]` removes every agent. Only agents Mesh knows. Adding an agent is a lasting grant: it waits for the person to confirm it is them; removing only goes on at once. Recorded as a settings change. Behind the forward bar: only the signed-in owner of this DorkOS, from their own window of the app (a trusted `Origin` and the window’s `X-Client-Id`), with a browser session the login gate checked and a JSON body. A relayed request, an agent, another site, or a request the gate let through without a session is refused. Every forward, and every refused one, writes an audit row naming the mini app.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The mini app’s id."
-            },
-            "required": true,
-            "description": "The mini app’s id.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The id of the app window making the call. A held comment answers only to it."
-            },
-            "required": true,
-            "description": "The id of the app window making the call. A held comment answers only to it.",
-            "name": "x-client-id",
-            "in": "header"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "agentIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
-                    },
-                    "maxItems": 20
-                  }
-                },
-                "required": [
-                  "agentIds"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The list now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionForwardAgents"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id, the mini app does not ask to forward, or not `{ agentIds }` with at most 20 ids",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: not the signed-in owner in their own window, an agent, or not a JSON body; `not_from_network`: sent from another device on the network",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app, or no agent with one of those ids",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Allowing a new agent waits until the person confirms it is them. Nothing has changed yet. Not a problem document: read `heldActionId` from the body.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: agents were not loaded yet when the ids were checked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: agents are not loaded yet",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.updateForwardAgents",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/forward/stamps": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Read who wrote each of a mini app’s forwards",
-        "description": "What `api.forward.stamps` calls: DorkOS’s own record of each forward’s author, by id. Only a comment this mini app forwarded for the person asking gets a stamp; an id the app made up gets none. The mini app must be installed, turned on, and ask to forward (`\"capabilities\": { \"forward\": true }` in its manifest). Only the signed-in owner, from their own window of the app (the window’s `X-Client-Id`, and a same-origin request): never a relayed request, an agent or another site.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The mini app’s id."
-            },
-            "required": true,
-            "description": "The mini app’s id.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "Forward ids, comma-separated, at most 50."
-            },
-            "required": false,
-            "description": "Forward ids, comma-separated, at most 50.",
-            "name": "ids",
-            "in": "query"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The id of the app window making the call. A held comment answers only to it."
-            },
-            "required": true,
-            "description": "The id of the app window making the call. A held comment answers only to it.",
-            "name": "x-client-id",
-            "in": "header"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The stamps, keyed by forward id. Unknown ids are left out",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "stamps": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "$ref": "#/components/schemas/ExtensionForwardStamp"
-                      }
-                    }
-                  },
-                  "required": [
-                    "stamps"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id, the mini app does not ask to forward, or more than 50 ids",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: not the signed-in owner in their own window, or an agent",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`not_running`: the mini app is turned off",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: rooms or agents are not running yet",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.getForwardStamps",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/forward/{forwardId}/replies": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Read an agent’s answers to one forward",
-        "description": "What `api.forward.replies` calls: the agent’s answers, oldest first, at most 20. Empty until it answers. The mini app must be installed, turned on, and ask to forward (`\"capabilities\": { \"forward\": true }` in its manifest). Only the signed-in owner, from their own window of the app (the window’s `X-Client-Id`, and a same-origin request): never a relayed request, an agent or another site.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The mini app’s id."
-            },
-            "required": true,
-            "description": "The mini app’s id.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The receipt’s `id`."
-            },
-            "required": true,
-            "description": "The receipt’s `id`.",
-            "name": "forwardId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The id of the app window making the call. A held comment answers only to it."
-            },
-            "required": true,
-            "description": "The id of the app window making the call. A held comment answers only to it.",
-            "name": "x-client-id",
-            "in": "header"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The answers",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "replies": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/ExtensionForwardReply"
-                      },
-                      "maxItems": 20
-                    }
-                  },
-                  "required": [
-                    "replies"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id, or the mini app does not ask to forward",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: not the signed-in owner in their own window, or an agent",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app, or no such forward from it to an agent on its list",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`not_running`: the mini app is turned off",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: rooms or agents are not running yet",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.getForwardReplies",
-        "x-stability": "internal"
-      }
-    },
     "/api/extensions/{id}/bundle": {
       "get": {
         "tags": [
@@ -12338,748 +11536,6 @@
           }
         },
         "operationId": "extensions.getBundle",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/rooms": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "List the rooms a mini app may use",
-        "description": "What `api.rooms.listRooms()` calls: the rooms the person picked for this mini app that they can still read. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The calling mini app’s id, filled in by the app’s host code."
-            },
-            "required": true,
-            "description": "The calling mini app’s id, filled in by the app’s host code.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The rooms",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "rooms": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/ExtensionRoomRef"
-                      }
-                    }
-                  },
-                  "required": [
-                    "rooms"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id, or the input broke a rule",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (an agent, or not the person) or `room_not_allowed` (the mini app does not ask for rooms, or the person has not picked this room for it)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app, room or thread, or the person cannot read it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`not_running`: the mini app is turned off",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: DorkOS could not answer; try again",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.getRooms",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/rooms/{roomId}/threads/{entryId}": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Read one room thread, for a mini app’s page",
-        "description": "What `api.rooms.readThread()` calls: the root message, its newest replies oldest first, and how many the person has not read. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The calling mini app’s id, filled in by the app’s host code."
-            },
-            "required": true,
-            "description": "The calling mini app’s id, filled in by the app’s host code.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "roomId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The thread’s root entry."
-            },
-            "required": true,
-            "description": "The thread’s root entry.",
-            "name": "entryId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The thread",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionRoomThread"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id, or the input broke a rule",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (an agent, or not the person) or `room_not_allowed` (the mini app does not ask for rooms, or the person has not picked this room for it)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app, room or thread, or the person cannot read it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`not_running`: the mini app is turned off",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: DorkOS could not answer; try again",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.getRoomsThreads",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/rooms/{roomId}/unread": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Count unread replies per thread, for a mini app’s page",
-        "description": "What `api.rooms.unreadCounts()` calls. A thread the person cannot read, or that does not exist, is left out of `counts`. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The calling mini app’s id, filled in by the app’s host code."
-            },
-            "required": true,
-            "description": "The calling mini app’s id, filled in by the app’s host code.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "roomId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The threads' root entry ids, comma-separated (at most 100)."
-            },
-            "required": false,
-            "description": "The threads' root entry ids, comma-separated (at most 100).",
-            "name": "threads",
-            "in": "query"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The unread count of each thread asked about",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "counts": {
-                      "type": "object",
-                      "additionalProperties": {
-                        "type": "integer"
-                      }
-                    }
-                  },
-                  "required": [
-                    "counts"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id, or more than 100 threads",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (an agent, or not the person) or `room_not_allowed` (the mini app does not ask for rooms, or the person has not picked this room for it)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app, room or thread, or the person cannot read it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`not_running`: the mini app is turned off",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: DorkOS could not answer; try again",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.getRoomsUnread",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/rooms/{roomId}/threads/{entryId}/replies": {
-      "post": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Reply in a room thread as the person, from a mini app’s page",
-        "description": "What `api.rooms.reply()` calls. The reply is the person’s, in their own name, and only in a room on this computer: never a bridged room or one mirrored to another server. Every reply, and every refused one, is in the audit trail with the mini app named. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox. A write must come from the person’s own window of DorkOS: an `Origin` DorkOS serves and the window’s `X-Client-Id`, with the person’s browser session once an owner exists. Nothing relayed, and no agent or approval token.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The calling mini app’s id, filled in by the app’s host code."
-            },
-            "required": true,
-            "description": "The calling mini app’s id, filled in by the app’s host code.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "roomId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The thread’s root entry."
-            },
-            "required": true,
-            "description": "The thread’s root entry.",
-            "name": "entryId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "text": {
-                    "type": "string",
-                    "minLength": 1,
-                    "maxLength": 20000
-                  }
-                },
-                "required": [
-                  "text"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The reply as posted",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "seq": {
-                      "type": "integer"
-                    },
-                    "author": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string"
-                        },
-                        "name": {
-                          "type": "string"
-                        },
-                        "kind": {
-                          "type": "string",
-                          "enum": [
-                            "person",
-                            "agent",
-                            "system"
-                          ]
-                        },
-                        "isYou": {
-                          "type": "boolean"
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "name",
-                        "kind",
-                        "isYou"
-                      ]
-                    },
-                    "createdAt": {
-                      "type": "string"
-                    },
-                    "text": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "seq",
-                    "author",
-                    "createdAt",
-                    "text"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id, or the reply is empty or over 20,000 characters",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not from the person’s own window, or an agent) or `room_not_allowed` (the room is not picked for the mini app, or is bridged or mirrored)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app, room or thread, or the person cannot read it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`not_running`: the mini app is turned off",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: DorkOS could not answer; try again",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.createRoomsThreadsReplies",
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/rooms/{roomId}/threads/{entryId}/read-cursor": {
-      "put": {
-        "operationId": "extensions.updateRoomsThreadsReadCursor",
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Mark a room thread read, from a mini app’s page",
-        "description": "What `api.rooms.markRead()` calls: moves the person’s read position in the thread to its newest reply. Sends no body. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox. A write must come from the person’s own window of DorkOS: an `Origin` DorkOS serves and the window’s `X-Client-Id`, with the person’s browser session once an owner exists. Nothing relayed, and no agent or approval token.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The calling mini app’s id, filled in by the app’s host code."
-            },
-            "required": true,
-            "description": "The calling mini app’s id, filled in by the app’s host code.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "roomId",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The thread’s root entry."
-            },
-            "required": true,
-            "description": "The thread’s root entry.",
-            "name": "entryId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Marked read"
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id, or the input broke a rule",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (an agent, or not the person) or `room_not_allowed` (the mini app does not ask for rooms, or the person has not picked this room for it)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app, room or thread, or the person cannot read it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`not_running`: the mini app is turned off",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: DorkOS could not answer; try again",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "internal"
-      }
-    },
-    "/api/extensions/{id}/room-access": {
-      "get": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Read which rooms a mini app may use",
-        "description": "The rooms the person picked for this mini app in Settings. Withheld from agents: the ids can name private rooms an agent is not in.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The calling mini app’s id, filled in by the app’s host code."
-            },
-            "required": true,
-            "description": "The calling mini app’s id, filled in by the app’s host code.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The rooms picked",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionRoomAccess"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: an agent asked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.getRoomAccess",
-        "x-stability": "internal"
-      },
-      "put": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Pick the rooms a mini app may use",
-        "description": "Replaces the list. Only rooms the person is in, and only for a mini app that asks for rooms. Behind the person bar, and refused from another device on your network. Giving the mini app a room it did not have waits for \"Confirm it’s you\" once an owner account exists; taking rooms away answers at once. Recorded in the audit trail as a settings change.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The calling mini app’s id, filled in by the app’s host code."
-            },
-            "required": true,
-            "description": "The calling mini app’s id, filled in by the app’s host code.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "roomIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "minLength": 1
-                    },
-                    "maxItems": 50
-                  }
-                },
-                "required": [
-                  "roomIds"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The rooms now picked",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ExtensionRoomAccess"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: not a valid mini app id, the mini app does not ask for rooms, more than 50 rooms, or a room the person is not in",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (an agent, a page from another site, or not signed in while login is on) or `not_from_network` (sent from another device on your network)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such mini app",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm it’s you first. Nothing has changed yet. This answer is the step-up body as `application/json`; read `heldActionId` and `requestCode` from it.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.updateRoomAccess",
         "x-stability": "internal"
       }
     },
@@ -21681,6 +20137,2459 @@
           },
           "503": {
             "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/forward": {
+      "post": {
+        "operationId": "extensions.forward",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Forward what the person typed in a mini app to an agent",
+        "description": "What `api.forward.send` calls. Posts the person’s words, as their own message, in their Direct chat with an agent they allowed for this mini app. The body may name an agent, but it reaches only one on the person’s list. The first time it names a registered agent that is not on the list, DorkOS keeps the words and answers `409 no_agent` with a `consent` block; the app’s host then asks the person, and allows or drops what was kept. The mini app must be installed, turned on, and ask to forward (`\"capabilities\": { \"forward\": true }` in its manifest). Behind the forward bar: only the signed-in owner of this DorkOS, from their own window of the app (a trusted `Origin` and the window’s `X-Client-Id`), with a browser session the login gate checked and a JSON body. A relayed request, an agent, another site, or a request the gate let through without a session is refused. Every forward, and every refused one, writes an audit row naming the mini app.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The mini app’s id."
+            },
+            "required": true,
+            "description": "The mini app’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "maxLength": 8000,
+                    "description": "Exactly what the person typed. Not only spaces."
+                  },
+                  "itemId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "pattern": "^[A-Za-z0-9._:/-]+$",
+                    "description": "The app’s own id for the item it was typed on."
+                  },
+                  "itemTitle": {
+                    "type": "string",
+                    "maxLength": 200,
+                    "description": "Shown to the person above the message as text quoted from the app."
+                  },
+                  "agentId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The agent to send it to. Optional when the person allowed exactly one."
+                  }
+                },
+                "required": [
+                  "text",
+                  "itemId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Forward what the person typed in a mini app to an agent result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionForwardReceipt"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: what was sent broke a rule. `invalid_request`: more than 50 ids.\n\nSays:\n\n- `invalid_request` (`SDK_INVALID_INPUT`): “Check what was sent, then try again.”\n- `invalid_request` (`FORWARD_TOO_MANY_STAMPS`): “Ask about at most 50 forwards at once.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: what was asked for is not here, or the person cannot read it. `not_found`: nothing is kept under that id for this mini app, person and window, or it lapsed. `not_found`: no agent has one of those ids.\n\nSays:\n\n- `not_found` (`SDK_NOT_FOUND`): “That isn’t here any more.”\n- `not_found` (`FORWARD_NOT_WAITING`): “That comment is no longer waiting. Send it again.”\n- `not_found` (`FORWARD_NO_SUCH_AGENT`): “There is no agent with that id here.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`not_running`: the mini app is turned off. `no_agent`: the person has not allowed that agent, or any. When the body named a registered agent, `consent` holds what DorkOS kept for the person to allow.\n\nSays:\n\n- `no_agent` (`SDK_NO_AGENT`): “Pick an agent for this mini app first.”\n- `not_running` (`SDK_EXTENSION_OFF`): “Turn on this mini app in Settings first.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "consent": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "description": "The kept comment. Single use; lapses after 10 minutes."
+                            },
+                            "agent": {
+                              "$ref": "#/components/schemas/ExtensionForwardNamedAgent"
+                            },
+                            "appName": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "agent",
+                            "appName"
+                          ]
+                        }
+                      }
+                    }
+                  ],
+                  "description": "The error document every failed API request is answered with (RFC 9457)."
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: rooms or agents are not running yet; try again. `temporarily_unavailable`: the comment could not be sent; try again. `temporarily_unavailable`: DorkOS could not do that; try again.\n\nSays:\n\n- `temporarily_unavailable` (`SDK_UNAVAILABLE`): “DorkOS couldn’t do that. Try again.”\n- `temporarily_unavailable` (`FORWARD_NOT_SENT`): “The comment was not sent. Try again.”\n- `temporarily_unavailable` (`FORWARD_FAILED`): “DorkOS could not do that. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/forward/pending/{pendingId}/allow": {
+      "post": {
+        "operationId": "extensions.allow_forward",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Allow an agent and send the comment DorkOS kept",
+        "description": "Called by the app’s host, never the mini app, when the person allows the agent. Takes no body: DorkOS adds that one agent to the mini app’s list and sends the words it kept, so nothing the page says afterwards reaches the message. Only the window that sent the comment may allow it. Adding an agent is a lasting grant: it waits for the person to confirm it is them (`428`). The mini app must be installed, turned on, and ask to forward (`\"capabilities\": { \"forward\": true }` in its manifest). Behind the forward bar: only the signed-in owner of this DorkOS, from their own window of the app (a trusted `Origin` and the window’s `X-Client-Id`), with a browser session the login gate checked and a JSON body. A relayed request, an agent, another site, or a request the gate let through without a session is refused. Every forward, and every refused one, writes an audit row naming the mini app.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The mini app’s id."
+            },
+            "required": true,
+            "description": "The mini app’s id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The `consent.id` the forward answered."
+            },
+            "required": true,
+            "description": "The `consent.id` the forward answered.",
+            "name": "pendingId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Allow an agent and send the comment DorkOS kept result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionForwardReceipt"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: what was sent broke a rule. `invalid_request`: more than 50 ids.\n\nSays:\n\n- `invalid_request` (`SDK_INVALID_INPUT`): “Check what was sent, then try again.”\n- `invalid_request` (`FORWARD_TOO_MANY_STAMPS`): “Ask about at most 50 forwards at once.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: what was asked for is not here, or the person cannot read it. `not_found`: nothing is kept under that id for this mini app, person and window, or it lapsed. `not_found`: no agent has one of those ids.\n\nSays:\n\n- `not_found` (`SDK_NOT_FOUND`): “That isn’t here any more.”\n- `not_found` (`FORWARD_NOT_WAITING`): “That comment is no longer waiting. Send it again.”\n- `not_found` (`FORWARD_NO_SUCH_AGENT`): “There is no agent with that id here.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`no_agent`: the person has not allowed that agent, or any. `not_running`: the mini app is turned off.\n\nSays:\n\n- `no_agent` (`SDK_NO_AGENT`): “Pick an agent for this mini app first.”\n- `not_running` (`SDK_EXTENSION_OFF`): “Turn on this mini app in Settings first.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: rooms or agents are not running yet; try again. `temporarily_unavailable`: the comment could not be sent; try again. `temporarily_unavailable`: DorkOS could not do that; try again.\n\nSays:\n\n- `temporarily_unavailable` (`SDK_UNAVAILABLE`): “DorkOS couldn’t do that. Try again.”\n- `temporarily_unavailable` (`FORWARD_NOT_SENT`): “The comment was not sent. Try again.”\n- `temporarily_unavailable` (`FORWARD_FAILED`): “DorkOS could not do that. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/forward/pending/{pendingId}": {
+      "delete": {
+        "operationId": "extensions.drop_forward",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Drop a comment DorkOS kept",
+        "description": "Called by the app’s host when the person says no. Drops the kept words; nothing is sent. Answers 204 whether or not anything was still kept for this mini app, person and window. The mini app must be installed, turned on, and ask to forward (`\"capabilities\": { \"forward\": true }` in its manifest). Behind the forward bar: only the signed-in owner of this DorkOS, from their own window of the app (a trusted `Origin` and the window’s `X-Client-Id`), with a browser session the login gate checked and a JSON body. A relayed request, an agent, another site, or a request the gate let through without a session is refused. Every forward, and every refused one, writes an audit row naming the mini app.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The mini app’s id."
+            },
+            "required": true,
+            "description": "The mini app’s id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The `consent.id` the forward answered."
+            },
+            "required": true,
+            "description": "The `consent.id` the forward answered.",
+            "name": "pendingId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Drop a comment DorkOS kept result"
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/forward/stamps": {
+      "get": {
+        "operationId": "extensions.list_forward_stamps",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Read who wrote each of a mini app’s forwards",
+        "description": "What `api.forward.stamps` calls: DorkOS’s own record of each forward’s author, by id. Only a comment this mini app forwarded for the person asking gets a stamp; an id the app made up gets none. The mini app must be installed, turned on, and ask to forward (`\"capabilities\": { \"forward\": true }` in its manifest). Only the signed-in owner, from their own window of the app (the window’s `X-Client-Id`, and a same-origin request): never a relayed request, an agent or another site.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The mini app’s id."
+            },
+            "required": true,
+            "description": "The mini app’s id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ],
+              "description": "Forward ids, comma-separated, at most 50."
+            },
+            "required": false,
+            "description": "Forward ids, comma-separated, at most 50.",
+            "name": "ids",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read who wrote each of a mini app’s forwards result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "stamps": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "$ref": "#/components/schemas/ExtensionForwardStamp"
+                      }
+                    }
+                  },
+                  "required": [
+                    "stamps"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: what was sent broke a rule. `invalid_request`: more than 50 ids.\n\nSays:\n\n- `invalid_request` (`SDK_INVALID_INPUT`): “Check what was sent, then try again.”\n- `invalid_request` (`FORWARD_TOO_MANY_STAMPS`): “Ask about at most 50 forwards at once.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: what was asked for is not here, or the person cannot read it. `not_found`: nothing is kept under that id for this mini app, person and window, or it lapsed. `not_found`: no agent has one of those ids.\n\nSays:\n\n- `not_found` (`SDK_NOT_FOUND`): “That isn’t here any more.”\n- `not_found` (`FORWARD_NOT_WAITING`): “That comment is no longer waiting. Send it again.”\n- `not_found` (`FORWARD_NO_SUCH_AGENT`): “There is no agent with that id here.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`no_agent`: the person has not allowed that agent, or any. `not_running`: the mini app is turned off.\n\nSays:\n\n- `no_agent` (`SDK_NO_AGENT`): “Pick an agent for this mini app first.”\n- `not_running` (`SDK_EXTENSION_OFF`): “Turn on this mini app in Settings first.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: rooms or agents are not running yet; try again. `temporarily_unavailable`: the comment could not be sent; try again. `temporarily_unavailable`: DorkOS could not do that; try again.\n\nSays:\n\n- `temporarily_unavailable` (`SDK_UNAVAILABLE`): “DorkOS couldn’t do that. Try again.”\n- `temporarily_unavailable` (`FORWARD_NOT_SENT`): “The comment was not sent. Try again.”\n- `temporarily_unavailable` (`FORWARD_FAILED`): “DorkOS could not do that. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/forward/{forwardId}/replies": {
+      "get": {
+        "operationId": "extensions.list_forward_replies",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Read an agent’s answers to one forward",
+        "description": "What `api.forward.replies` calls: the agent’s answers, oldest first, at most 20. Empty until it answers. The mini app must be installed, turned on, and ask to forward (`\"capabilities\": { \"forward\": true }` in its manifest). Only the signed-in owner, from their own window of the app (the window’s `X-Client-Id`, and a same-origin request): never a relayed request, an agent or another site.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The mini app’s id."
+            },
+            "required": true,
+            "description": "The mini app’s id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The receipt’s `id`."
+            },
+            "required": true,
+            "description": "The receipt’s `id`.",
+            "name": "forwardId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read an agent’s answers to one forward result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "replies": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ExtensionForwardReply"
+                      },
+                      "maxItems": 20
+                    }
+                  },
+                  "required": [
+                    "replies"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: what was sent broke a rule. `invalid_request`: more than 50 ids.\n\nSays:\n\n- `invalid_request` (`SDK_INVALID_INPUT`): “Check what was sent, then try again.”\n- `invalid_request` (`FORWARD_TOO_MANY_STAMPS`): “Ask about at most 50 forwards at once.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: what was asked for is not here, or the person cannot read it. `not_found`: nothing is kept under that id for this mini app, person and window, or it lapsed. `not_found`: no agent has one of those ids.\n\nSays:\n\n- `not_found` (`SDK_NOT_FOUND`): “That isn’t here any more.”\n- `not_found` (`FORWARD_NOT_WAITING`): “That comment is no longer waiting. Send it again.”\n- `not_found` (`FORWARD_NO_SUCH_AGENT`): “There is no agent with that id here.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`no_agent`: the person has not allowed that agent, or any. `not_running`: the mini app is turned off.\n\nSays:\n\n- `no_agent` (`SDK_NO_AGENT`): “Pick an agent for this mini app first.”\n- `not_running` (`SDK_EXTENSION_OFF`): “Turn on this mini app in Settings first.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: rooms or agents are not running yet; try again. `temporarily_unavailable`: the comment could not be sent; try again. `temporarily_unavailable`: DorkOS could not do that; try again.\n\nSays:\n\n- `temporarily_unavailable` (`SDK_UNAVAILABLE`): “DorkOS couldn’t do that. Try again.”\n- `temporarily_unavailable` (`FORWARD_NOT_SENT`): “The comment was not sent. Try again.”\n- `temporarily_unavailable` (`FORWARD_FAILED`): “DorkOS could not do that. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/forward-agents": {
+      "get": {
+        "operationId": "extensions.get_forward_agents",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "List the agents a mini app may forward to",
+        "description": "What `api.forward.agents` and Settings → Extensions read. Kept from agents, and from any caller not signed in as the owner in a browser. Only the signed-in owner, from their own window of the app (the window’s `X-Client-Id`, and a same-origin request): never a relayed request, an agent or another site.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The mini app’s id."
+            },
+            "required": true,
+            "description": "The mini app’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the agents a mini app may forward to result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionForwardAgents"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: what was sent broke a rule. `invalid_request`: more than 50 ids.\n\nSays:\n\n- `invalid_request` (`SDK_INVALID_INPUT`): “Check what was sent, then try again.”\n- `invalid_request` (`FORWARD_TOO_MANY_STAMPS`): “Ask about at most 50 forwards at once.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: what was asked for is not here, or the person cannot read it. `not_found`: nothing is kept under that id for this mini app, person and window, or it lapsed. `not_found`: no agent has one of those ids.\n\nSays:\n\n- `not_found` (`SDK_NOT_FOUND`): “That isn’t here any more.”\n- `not_found` (`FORWARD_NOT_WAITING`): “That comment is no longer waiting. Send it again.”\n- `not_found` (`FORWARD_NO_SUCH_AGENT`): “There is no agent with that id here.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`no_agent`: the person has not allowed that agent, or any. `not_running`: the mini app is turned off.\n\nSays:\n\n- `no_agent` (`SDK_NO_AGENT`): “Pick an agent for this mini app first.”\n- `not_running` (`SDK_EXTENSION_OFF`): “Turn on this mini app in Settings first.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: rooms or agents are not running yet; try again. `temporarily_unavailable`: the comment could not be sent; try again. `temporarily_unavailable`: DorkOS could not do that; try again.\n\nSays:\n\n- `temporarily_unavailable` (`SDK_UNAVAILABLE`): “DorkOS couldn’t do that. Try again.”\n- `temporarily_unavailable` (`FORWARD_NOT_SENT`): “The comment was not sent. Try again.”\n- `temporarily_unavailable` (`FORWARD_FAILED`): “DorkOS could not do that. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      },
+      "put": {
+        "operationId": "extensions.set_forward_agents",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Choose the agents a mini app may forward to",
+        "description": "Replaces the list, by agent id; `[]` removes every agent. Only agents Mesh knows. Adding an agent is a lasting grant: it waits for the person to confirm it is them (`428`); removing only goes on at once. Recorded as a settings change. Behind the forward bar: only the signed-in owner of this DorkOS, from their own window of the app (a trusted `Origin` and the window’s `X-Client-Id`), with a browser session the login gate checked and a JSON body. A relayed request, an agent, another site, or a request the gate let through without a session is refused. Every forward, and every refused one, writes an audit row naming the mini app.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The mini app’s id."
+            },
+            "required": true,
+            "description": "The mini app’s id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "agentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "maxItems": 20
+                  }
+                },
+                "required": [
+                  "agentIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Choose the agents a mini app may forward to result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionForwardAgents"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: what was sent broke a rule. `invalid_request`: more than 50 ids.\n\nSays:\n\n- `invalid_request` (`SDK_INVALID_INPUT`): “Check what was sent, then try again.”\n- `invalid_request` (`FORWARD_TOO_MANY_STAMPS`): “Ask about at most 50 forwards at once.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window. `not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: what was asked for is not here, or the person cannot read it. `not_found`: nothing is kept under that id for this mini app, person and window, or it lapsed. `not_found`: no agent has one of those ids.\n\nSays:\n\n- `not_found` (`SDK_NOT_FOUND`): “That isn’t here any more.”\n- `not_found` (`FORWARD_NOT_WAITING`): “That comment is no longer waiting. Send it again.”\n- `not_found` (`FORWARD_NO_SUCH_AGENT`): “There is no agent with that id here.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`no_agent`: the person has not allowed that agent, or any. `not_running`: the mini app is turned off.\n\nSays:\n\n- `no_agent` (`SDK_NO_AGENT`): “Pick an agent for this mini app first.”\n- `not_running` (`SDK_EXTENSION_OFF`): “Turn on this mini app in Settings first.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: rooms or agents are not running yet; try again. `temporarily_unavailable`: the comment could not be sent; try again. `temporarily_unavailable`: DorkOS could not do that; try again.\n\nSays:\n\n- `temporarily_unavailable` (`SDK_UNAVAILABLE`): “DorkOS couldn’t do that. Try again.”\n- `temporarily_unavailable` (`FORWARD_NOT_SENT`): “The comment was not sent. Try again.”\n- `temporarily_unavailable` (`FORWARD_FAILED`): “DorkOS could not do that. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/rooms": {
+      "get": {
+        "operationId": "extensions.list_rooms",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "List the rooms a mini app may use",
+        "description": "What `api.rooms.listRooms()` calls: the rooms the person picked for this mini app that they can still read. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The calling mini app’s id, filled in by the app’s host code."
+            },
+            "required": true,
+            "description": "The calling mini app’s id, filled in by the app’s host code.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List the rooms a mini app may use result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rooms": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ExtensionRoomRef"
+                      }
+                    }
+                  },
+                  "required": [
+                    "rooms"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: what was sent broke a rule. `invalid_request`: more than 100 threads.\n\nSays:\n\n- `invalid_request` (`SDK_INVALID_INPUT`): “Check what was sent, then try again.”\n- `invalid_request` (`ROOM_TOO_MANY_THREADS`): “Ask about at most 100 threads at once.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: what was asked for is not here, or the person cannot read it.\n\nSays:\n\n- `not_found` (`SDK_NOT_FOUND`): “That isn’t here any more.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`no_agent`: the person has not allowed that agent, or any. `not_running`: the mini app is turned off.\n\nSays:\n\n- `no_agent` (`SDK_NO_AGENT`): “Pick an agent for this mini app first.”\n- `not_running` (`SDK_EXTENSION_OFF`): “Turn on this mini app in Settings first.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: rooms or agents are not running yet; try again. `temporarily_unavailable`: DorkOS could not do that; try again. `temporarily_unavailable`: the reply could not be posted; try again.\n\nSays:\n\n- `temporarily_unavailable` (`SDK_UNAVAILABLE`): “DorkOS couldn’t do that. Try again.”\n- `temporarily_unavailable` (`ROOM_CALL_FAILED`): “DorkOS could not do that. Try again.”\n- `temporarily_unavailable` (`ROOM_REPLY_NOT_POSTED`): “The reply was not posted. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/rooms/{roomId}/threads/{entryId}": {
+      "get": {
+        "operationId": "extensions.get_room_thread",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Read one room thread, for a mini app’s page",
+        "description": "What `api.rooms.readThread()` calls: the root message, its newest replies oldest first, and how many the person has not read. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The calling mini app’s id, filled in by the app’s host code."
+            },
+            "required": true,
+            "description": "The calling mini app’s id, filled in by the app’s host code.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The room’s id."
+            },
+            "required": true,
+            "description": "The room’s id.",
+            "name": "roomId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The thread’s root entry."
+            },
+            "required": true,
+            "description": "The thread’s root entry.",
+            "name": "entryId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one room thread, for a mini app’s page result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionRoomThread"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: what was sent broke a rule. `invalid_request`: more than 100 threads.\n\nSays:\n\n- `invalid_request` (`SDK_INVALID_INPUT`): “Check what was sent, then try again.”\n- `invalid_request` (`ROOM_TOO_MANY_THREADS`): “Ask about at most 100 threads at once.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: what was asked for is not here, or the person cannot read it.\n\nSays:\n\n- `not_found` (`SDK_NOT_FOUND`): “That isn’t here any more.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`no_agent`: the person has not allowed that agent, or any. `not_running`: the mini app is turned off.\n\nSays:\n\n- `no_agent` (`SDK_NO_AGENT`): “Pick an agent for this mini app first.”\n- `not_running` (`SDK_EXTENSION_OFF`): “Turn on this mini app in Settings first.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: rooms or agents are not running yet; try again. `temporarily_unavailable`: DorkOS could not do that; try again. `temporarily_unavailable`: the reply could not be posted; try again.\n\nSays:\n\n- `temporarily_unavailable` (`SDK_UNAVAILABLE`): “DorkOS couldn’t do that. Try again.”\n- `temporarily_unavailable` (`ROOM_CALL_FAILED`): “DorkOS could not do that. Try again.”\n- `temporarily_unavailable` (`ROOM_REPLY_NOT_POSTED`): “The reply was not posted. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/rooms/{roomId}/unread": {
+      "get": {
+        "operationId": "extensions.get_room_unread",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Count unread replies per thread, for a mini app’s page",
+        "description": "What `api.rooms.unreadCounts()` calls. A thread the person cannot read, or that does not exist, is left out of `counts`. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The calling mini app’s id, filled in by the app’s host code."
+            },
+            "required": true,
+            "description": "The calling mini app’s id, filled in by the app’s host code.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The room’s id."
+            },
+            "required": true,
+            "description": "The room’s id.",
+            "name": "roomId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ],
+              "description": "The threads’ root entry ids, comma-separated (at most 100)."
+            },
+            "required": false,
+            "description": "The threads’ root entry ids, comma-separated (at most 100).",
+            "name": "threads",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Count unread replies per thread, for a mini app’s page result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "required": [
+                    "counts"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: what was sent broke a rule. `invalid_request`: more than 100 threads.\n\nSays:\n\n- `invalid_request` (`SDK_INVALID_INPUT`): “Check what was sent, then try again.”\n- `invalid_request` (`ROOM_TOO_MANY_THREADS`): “Ask about at most 100 threads at once.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: what was asked for is not here, or the person cannot read it.\n\nSays:\n\n- `not_found` (`SDK_NOT_FOUND`): “That isn’t here any more.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`no_agent`: the person has not allowed that agent, or any. `not_running`: the mini app is turned off.\n\nSays:\n\n- `no_agent` (`SDK_NO_AGENT`): “Pick an agent for this mini app first.”\n- `not_running` (`SDK_EXTENSION_OFF`): “Turn on this mini app in Settings first.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: rooms or agents are not running yet; try again. `temporarily_unavailable`: DorkOS could not do that; try again. `temporarily_unavailable`: the reply could not be posted; try again.\n\nSays:\n\n- `temporarily_unavailable` (`SDK_UNAVAILABLE`): “DorkOS couldn’t do that. Try again.”\n- `temporarily_unavailable` (`ROOM_CALL_FAILED`): “DorkOS could not do that. Try again.”\n- `temporarily_unavailable` (`ROOM_REPLY_NOT_POSTED`): “The reply was not posted. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/rooms/{roomId}/threads/{entryId}/replies": {
+      "post": {
+        "operationId": "extensions.reply_in_room",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Reply in a room thread as the person, from a mini app’s page",
+        "description": "What `api.rooms.reply()` calls. The reply is the person’s, in their own name, and only in a room on this computer: never a bridged room or one mirrored to another server. Every reply, and every refused one, is in the audit trail with the mini app named. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox. A write must come from the person’s own window of DorkOS: an `Origin` DorkOS serves and the window’s `X-Client-Id`, with the person’s browser session once an owner exists. Nothing relayed, and no agent or approval token.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The calling mini app’s id, filled in by the app’s host code."
+            },
+            "required": true,
+            "description": "The calling mini app’s id, filled in by the app’s host code.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The room’s id."
+            },
+            "required": true,
+            "description": "The room’s id.",
+            "name": "roomId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The thread’s root entry."
+            },
+            "required": true,
+            "description": "The thread’s root entry.",
+            "name": "entryId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Reply in a room thread as the person, from a mini app’s page result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "seq": {
+                      "type": "integer"
+                    },
+                    "author": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "person",
+                            "agent",
+                            "system"
+                          ]
+                        },
+                        "isYou": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "kind",
+                        "isYou"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "seq",
+                    "author",
+                    "createdAt",
+                    "text"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: what was sent broke a rule. `invalid_request`: more than 100 threads.\n\nSays:\n\n- `invalid_request` (`SDK_INVALID_INPUT`): “Check what was sent, then try again.”\n- `invalid_request` (`ROOM_TOO_MANY_THREADS`): “Ask about at most 100 threads at once.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: what was asked for is not here, or the person cannot read it.\n\nSays:\n\n- `not_found` (`SDK_NOT_FOUND`): “That isn’t here any more.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`no_agent`: the person has not allowed that agent, or any. `not_running`: the mini app is turned off.\n\nSays:\n\n- `no_agent` (`SDK_NO_AGENT`): “Pick an agent for this mini app first.”\n- `not_running` (`SDK_EXTENSION_OFF`): “Turn on this mini app in Settings first.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: rooms or agents are not running yet; try again. `temporarily_unavailable`: DorkOS could not do that; try again. `temporarily_unavailable`: the reply could not be posted; try again.\n\nSays:\n\n- `temporarily_unavailable` (`SDK_UNAVAILABLE`): “DorkOS couldn’t do that. Try again.”\n- `temporarily_unavailable` (`ROOM_CALL_FAILED`): “DorkOS could not do that. Try again.”\n- `temporarily_unavailable` (`ROOM_REPLY_NOT_POSTED`): “The reply was not posted. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/rooms/{roomId}/threads/{entryId}/read-cursor": {
+      "put": {
+        "operationId": "extensions.mark_room_read",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Mark a room thread read, from a mini app’s page",
+        "description": "What `api.rooms.markRead()` calls: moves the person’s read position in the thread to its newest reply. Sends no body. The mini app must be turned on, ask for rooms in its manifest (`capabilities.rooms`) and have the room picked for it. Only the person may call it: a caller that presents an agent identity is refused. The `id` is the one the request carries, so the room choice bounds a well-behaved mini app; it is not a sandbox. A write must come from the person’s own window of DorkOS: an `Origin` DorkOS serves and the window’s `X-Client-Id`, with the person’s browser session once an owner exists. Nothing relayed, and no agent or approval token.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The calling mini app’s id, filled in by the app’s host code."
+            },
+            "required": true,
+            "description": "The calling mini app’s id, filled in by the app’s host code.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The room’s id."
+            },
+            "required": true,
+            "description": "The room’s id.",
+            "name": "roomId",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "The thread’s root entry."
+            },
+            "required": true,
+            "description": "The thread’s root entry.",
+            "name": "entryId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Mark a room thread read, from a mini app’s page result"
+          },
+          "400": {
+            "description": "`invalid_request`: what was sent broke a rule. `invalid_request`: more than 100 threads.\n\nSays:\n\n- `invalid_request` (`SDK_INVALID_INPUT`): “Check what was sent, then try again.”\n- `invalid_request` (`ROOM_TOO_MANY_THREADS`): “Ask about at most 100 threads at once.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`room_not_allowed`: the room is not picked for the mini app, or it may not post there. `person_only`: not the person in their own window.\n\nSays:\n\n- `room_not_allowed` (`SDK_ROOM_NOT_ALLOWED`): “This mini app may not use that room. Pick it in Settings.”\n- `person_only` (`SDK_PERSON_REQUIRED`): “Only the person can do this, in their own DorkOS window.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: what was asked for is not here, or the person cannot read it.\n\nSays:\n\n- `not_found` (`SDK_NOT_FOUND`): “That isn’t here any more.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`no_agent`: the person has not allowed that agent, or any. `not_running`: the mini app is turned off.\n\nSays:\n\n- `no_agent` (`SDK_NO_AGENT`): “Pick an agent for this mini app first.”\n- `not_running` (`SDK_EXTENSION_OFF`): “Turn on this mini app in Settings first.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: rooms or agents are not running yet; try again. `temporarily_unavailable`: DorkOS could not do that; try again. `temporarily_unavailable`: the reply could not be posted; try again.\n\nSays:\n\n- `temporarily_unavailable` (`SDK_UNAVAILABLE`): “DorkOS couldn’t do that. Try again.”\n- `temporarily_unavailable` (`ROOM_CALL_FAILED`): “DorkOS could not do that. Try again.”\n- `temporarily_unavailable` (`ROOM_REPLY_NOT_POSTED`): “The reply was not posted. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/room-access": {
+      "get": {
+        "operationId": "extensions.get_room_access",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Read which rooms a mini app may use",
+        "description": "The rooms the person picked for this mini app in Settings. Withheld from agents: the ids can name private rooms an agent is not in.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The calling mini app’s id, filled in by the app’s host code."
+            },
+            "required": true,
+            "description": "The calling mini app’s id, filled in by the app’s host code.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read which rooms a mini app may use result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionRoomAccess"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: an agent asked.\n\nSays:\n\n- `person_only` (`ROOM_ACCESS_PERSON_ONLY`): “Only the person can see which rooms a mini app uses.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such mini app.\n\nSays (each `{field}` is that request field, cut to 64 characters):\n\n- `not_found` (`ROOM_ACCESS_NO_MINI_APP`): “No mini app named {id}.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      },
+      "put": {
+        "operationId": "extensions.set_room_access",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Pick the rooms a mini app may use",
+        "description": "Replaces the list. Only rooms the person is in, and only for a mini app that asks for rooms. Behind the person bar, and refused from another device on your network. Giving the mini app a room it did not have waits for \"Confirm it’s you\" (`428`) once an owner account exists; taking rooms away answers at once. Recorded in the audit trail as a settings change.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The calling mini app’s id, filled in by the app’s host code."
+            },
+            "required": true,
+            "description": "The calling mini app’s id, filled in by the app’s host code.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "roomIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "maxItems": 50
+                  }
+                },
+                "required": [
+                  "roomIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Pick the rooms a mini app may use result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionRoomAccess"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the mini app does not ask for rooms. `invalid_request`: a room the person is not in.\n\nSays:\n\n- `invalid_request` (`ROOM_ACCESS_NOT_ASKED`): “This mini app doesn’t ask for rooms. Add \"capabilities\": { \"rooms\": true }.”\n- `invalid_request` (`ROOM_ACCESS_NOT_IN_ROOM`): “Pick only rooms you are in.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`not_from_network`: a yes sent over your network. `person_only`: a yes from another device with no signed-in session.\n\nSays:\n\n- `not_from_network` (`EXTENSION_YES_FROM_NETWORK`): “Answer at your computer or over Remote Access.”\n- `person_only` (`EXTENSION_YES_NEEDS_SIGN_IN`): “Sign in to DorkOS to decide an approval.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such mini app.\n\nSays (each `{field}` is that request field, cut to 64 characters):\n\n- `not_found` (`ROOM_ACCESS_NO_MINI_APP`): “No mini app named {id}.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/extensions/{id}/start-work": {
+      "post": {
+        "operationId": "extensions.start_work",
+        "tags": [
+          "Extensions"
+        ],
+        "summary": "Start work in a new chat for an extension",
+        "description": "What an extension’s outcome button calls (`api.startWork`). Starts one NEW chat in the project’s root on the default runtime: the prompt is sent at once as its first message, the title is set, and the chat says \"Started by the <extension> extension: <reason>\" as its first line. The current chat is never touched and nothing navigates. The project must hold a copy of the extension, have been reported by it, or be one the person works in. At most 10 starts per rolling hour and 3 running chats per extension, counted with the chats its chats started; the hourly count survives a restart. Recorded as started by the extension, whether or not a person clicked. Behind the person bar: an agent that names itself is refused, and with Require login on so is anything without the person’s cookie. With login off a local caller that does not name itself an agent passes, and in any posture an approved extension’s own page code can call it; that is the trust a person grants when they turn an extension on.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9-]*$",
+              "description": "The extension id."
+            },
+            "required": true,
+            "description": "The extension id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "project": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "prompt": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "project",
+                  "prompt",
+                  "title",
+                  "reason"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Start work in a new chat for an extension result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartWorkResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body breaks a length rule.\n\nSays:\n\n- `invalid_request` (`START_WORK_TOO_LONG`): “Keep the prompt, title and reason within their length limits.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: the folder is not inside a project.\n\nSays:\n\n- `not_found` (`START_WORK_NOT_A_PROJECT`): “Choose a folder inside one of your projects.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`not_running`: no such extension, or it is off. `account_not_allowed_here`: that account can’t work there. `agent_paused`: the agent is paused, and nothing was kept.\n\nSays (each `{field}` is that request field, cut to 64 characters):\n\n- `not_running` (`START_WORK_NO_EXTENSION`): “No extension named {id} runs here.”\n- `account_not_allowed_here` (`START_WORK_ACCOUNT`): “That account can’t be used in this project. Pick another.”\n- `agent_paused` (`START_WORK_PAUSED`): “The agent is paused. Resume it, then try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`rate_limited`: too many starts or working chats.\n\nSays:\n\n- `rate_limited` (`START_WORK_LIMIT`): “Too many chats started or working. Try again later.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the chat could not be started; try again.\n\nSays:\n\n- `internal_error` (`START_WORK_FAILED`): “The chat couldn’t be started. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: chats cannot be started yet.\n\nSays:\n\n- `temporarily_unavailable` (`START_WORK_NOT_READY`): “DorkOS can’t start chats yet. Try again in a moment.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -47408,110 +48317,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/extensions/{id}/start-work": {
-      "post": {
-        "tags": [
-          "Extensions"
-        ],
-        "summary": "Start work in a new chat for an extension",
-        "description": "What an extension’s outcome button calls (`api.startWork`). Starts one NEW chat in the project’s root on the default runtime: the prompt is sent at once as its first message, the title is set, and the chat says \"Started by the <extension> extension: <reason>\" as its first line. The current chat is never touched and nothing navigates. The project must hold a copy of the extension, have been reported by it, or be one the person works in. At most 10 starts per rolling hour and 3 running chats per extension, counted with the chats its chats started; the hourly count survives a restart. Recorded as started by the extension, whether or not a person clicked. Behind the person bar: an agent that names itself is refused, and with Require login on so is anything without the person’s cookie. With login off a local caller that does not name itself an agent passes, and in any posture an approved extension’s own page code can call it; that is the trust a person grants when they turn an extension on.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The extension id."
-            },
-            "required": true,
-            "description": "The extension id.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/StartWorkRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Started",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StartWorkResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the body breaks a length rule",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only`: not a person",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: the folder is not inside a project",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`not_running`: no such extension, or it is off; `account_not_allowed_here`: that account can’t work there; `agent_paused`: the agent is paused, and nothing was kept",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "`rate_limited`: too many starts or working chats",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: chats cannot be started yet",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "extensions.startWork",
-        "x-stability": "internal"
-      }
-    },
     "/api/extensions/media/{ticket}": {
       "get": {
         "tags": [
@@ -51027,360 +51832,6 @@
           "code"
         ]
       },
-      "ExtensionForwardReceipt": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The forward’s id. Read its answers with it."
-          },
-          "agent": {
-            "$ref": "#/components/schemas/ExtensionForwardAgent"
-          },
-          "sentAt": {
-            "type": "string",
-            "description": "ISO-8601 time it was posted."
-          }
-        },
-        "required": [
-          "id",
-          "agent",
-          "sentAt"
-        ]
-      },
-      "ExtensionForwardAgent": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string",
-            "description": "Its name, as DorkOS shows it."
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ]
-      },
-      "ExtensionForwardNamedAgent": {
-        "allOf": [
-          {
-            "$ref": "#/components/schemas/ExtensionForwardAgent"
-          },
-          {
-            "type": "object",
-            "properties": {
-              "handle": {
-                "type": "string",
-                "description": "The name it was registered under, which it cannot change itself."
-              }
-            },
-            "required": [
-              "handle"
-            ]
-          }
-        ]
-      },
-      "ExtensionForwardRequest": {
-        "type": "object",
-        "properties": {
-          "text": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 8000,
-            "description": "Exactly what the person typed. Not only spaces."
-          },
-          "itemId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "pattern": "^[A-Za-z0-9._:/-]+$",
-            "description": "The app’s own id for the item it was typed on."
-          },
-          "itemTitle": {
-            "type": "string",
-            "maxLength": 200,
-            "description": "Shown to the person above the message as text quoted from the app."
-          },
-          "agentId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200,
-            "description": "The agent to send it to. Optional when the person allowed exactly one."
-          }
-        },
-        "required": [
-          "text",
-          "itemId"
-        ],
-        "additionalProperties": false
-      },
-      "ExtensionForwardAgents": {
-        "type": "object",
-        "properties": {
-          "agents": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExtensionForwardNamedAgent"
-            },
-            "maxItems": 20,
-            "description": "The allowed agents Mesh knows, in the order the person allowed them."
-          },
-          "missing": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "Ids on the list that Mesh no longer knows, so the person can remove them."
-          }
-        },
-        "required": [
-          "agents",
-          "missing"
-        ]
-      },
-      "ExtensionForwardStamp": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "author": {
-            "type": "object",
-            "properties": {
-              "kind": {
-                "type": "string",
-                "enum": [
-                  "person"
-                ]
-              },
-              "name": {
-                "type": "string"
-              },
-              "isYou": {
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              }
-            },
-            "required": [
-              "kind",
-              "name",
-              "isYou"
-            ]
-          },
-          "agent": {
-            "$ref": "#/components/schemas/ExtensionForwardAgent"
-          },
-          "itemId": {
-            "type": "string"
-          },
-          "sentAt": {
-            "type": "string",
-            "description": "ISO-8601 time it was sent."
-          }
-        },
-        "required": [
-          "id",
-          "author",
-          "agent",
-          "itemId",
-          "sentAt"
-        ]
-      },
-      "ExtensionForwardReply": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "agent": {
-            "$ref": "#/components/schemas/ExtensionForwardAgent"
-          },
-          "markdown": {
-            "type": "string",
-            "description": "What the agent wrote, as markdown with every `&` and `<` escaped and unsafe link targets replaced with `#`. Render it as markdown, not HTML."
-          },
-          "createdAt": {
-            "type": "string",
-            "description": "ISO-8601 time it was posted."
-          }
-        },
-        "required": [
-          "id",
-          "agent",
-          "markdown",
-          "createdAt"
-        ]
-      },
-      "ExtensionRoomRef": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "The room’s id."
-          },
-          "title": {
-            "type": "string",
-            "description": "Its name, such as `#marketing`."
-          }
-        },
-        "required": [
-          "id",
-          "title"
-        ]
-      },
-      "ExtensionRoomThread": {
-        "type": "object",
-        "properties": {
-          "roomId": {
-            "type": "string"
-          },
-          "roomTitle": {
-            "type": "string",
-            "description": "The room’s name, such as `#marketing`."
-          },
-          "root": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string"
-              },
-              "seq": {
-                "type": "integer"
-              },
-              "author": {
-                "type": "object",
-                "properties": {
-                  "id": {
-                    "type": "string"
-                  },
-                  "name": {
-                    "type": "string"
-                  },
-                  "kind": {
-                    "type": "string",
-                    "enum": [
-                      "person",
-                      "agent",
-                      "system"
-                    ]
-                  },
-                  "isYou": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "id",
-                  "name",
-                  "kind",
-                  "isYou"
-                ]
-              },
-              "createdAt": {
-                "type": "string"
-              },
-              "text": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "id",
-              "seq",
-              "author",
-              "createdAt",
-              "text"
-            ],
-            "description": "The message the thread hangs off."
-          },
-          "replies": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "seq": {
-                  "type": "integer"
-                },
-                "author": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string"
-                    },
-                    "name": {
-                      "type": "string"
-                    },
-                    "kind": {
-                      "type": "string",
-                      "enum": [
-                        "person",
-                        "agent",
-                        "system"
-                      ]
-                    },
-                    "isYou": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "name",
-                    "kind",
-                    "isYou"
-                  ]
-                },
-                "createdAt": {
-                  "type": "string"
-                },
-                "text": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "id",
-                "seq",
-                "author",
-                "createdAt",
-                "text"
-              ]
-            },
-            "description": "The newest replies, oldest first (at most 200)."
-          },
-          "unreadCount": {
-            "type": "integer",
-            "description": "Replies from anyone but the person that they have not read."
-          }
-        },
-        "required": [
-          "roomId",
-          "roomTitle",
-          "root",
-          "replies",
-          "unreadCount"
-        ]
-      },
-      "ExtensionRoomAccess": {
-        "type": "object",
-        "properties": {
-          "roomIds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 50,
-            "description": "The rooms the person picked for this mini app (at most 50)."
-          }
-        },
-        "required": [
-          "roomIds"
-        ]
-      },
       "CredentialCheckResult": {
         "oneOf": [
           {
@@ -54244,6 +54695,337 @@
         },
         "required": [
           "sources"
+        ]
+      },
+      "ExtensionForwardReceipt": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The forward’s id. Read its answers with it."
+          },
+          "agent": {
+            "$ref": "#/components/schemas/ExtensionForwardAgent"
+          },
+          "sentAt": {
+            "type": "string",
+            "description": "ISO-8601 time it was posted."
+          }
+        },
+        "required": [
+          "id",
+          "agent",
+          "sentAt"
+        ]
+      },
+      "ExtensionForwardAgent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name, as DorkOS shows it."
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ExtensionForwardNamedAgent": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ExtensionForwardAgent"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "handle": {
+                "type": "string",
+                "description": "The name it was registered under, which it cannot change itself."
+              }
+            },
+            "required": [
+              "handle"
+            ]
+          }
+        ]
+      },
+      "ExtensionForwardStamp": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "author": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "person"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "isYou": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "isYou"
+            ]
+          },
+          "agent": {
+            "$ref": "#/components/schemas/ExtensionForwardAgent"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "sentAt": {
+            "type": "string",
+            "description": "ISO-8601 time it was sent."
+          }
+        },
+        "required": [
+          "id",
+          "author",
+          "agent",
+          "itemId",
+          "sentAt"
+        ]
+      },
+      "ExtensionForwardReply": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "agent": {
+            "$ref": "#/components/schemas/ExtensionForwardAgent"
+          },
+          "markdown": {
+            "type": "string",
+            "description": "What the agent wrote, as markdown with every `&` and `<` escaped and unsafe link targets replaced with `#`. Render it as markdown, not HTML."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "ISO-8601 time it was posted."
+          }
+        },
+        "required": [
+          "id",
+          "agent",
+          "markdown",
+          "createdAt"
+        ]
+      },
+      "ExtensionForwardAgents": {
+        "type": "object",
+        "properties": {
+          "agents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionForwardNamedAgent"
+            },
+            "maxItems": 20,
+            "description": "The allowed agents Mesh knows, in the order the person allowed them."
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ids on the list that Mesh no longer knows, so the person can remove them."
+          }
+        },
+        "required": [
+          "agents",
+          "missing"
+        ]
+      },
+      "ExtensionRoomRef": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The room’s id."
+          },
+          "title": {
+            "type": "string",
+            "description": "Its name, such as `#marketing`."
+          }
+        },
+        "required": [
+          "id",
+          "title"
+        ]
+      },
+      "ExtensionRoomThread": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string"
+          },
+          "roomTitle": {
+            "type": "string",
+            "description": "The room’s name, such as `#marketing`."
+          },
+          "root": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "seq": {
+                "type": "integer"
+              },
+              "author": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "person",
+                      "agent",
+                      "system"
+                    ]
+                  },
+                  "isYou": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "kind",
+                  "isYou"
+                ]
+              },
+              "createdAt": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "id",
+              "seq",
+              "author",
+              "createdAt",
+              "text"
+            ],
+            "description": "The message the thread hangs off."
+          },
+          "replies": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "seq": {
+                  "type": "integer"
+                },
+                "author": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "agent",
+                        "system"
+                      ]
+                    },
+                    "isYou": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "kind",
+                    "isYou"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "seq",
+                "author",
+                "createdAt",
+                "text"
+              ]
+            },
+            "description": "The newest replies, oldest first (at most 200)."
+          },
+          "unreadCount": {
+            "type": "integer",
+            "description": "Replies from anyone but the person that they have not read."
+          }
+        },
+        "required": [
+          "roomId",
+          "roomTitle",
+          "root",
+          "replies",
+          "unreadCount"
+        ]
+      },
+      "ExtensionRoomAccess": {
+        "type": "object",
+        "properties": {
+          "roomIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "description": "The rooms the person picked for this mini app (at most 50)."
+          }
+        },
+        "required": [
+          "roomIds"
+        ]
+      },
+      "StartWorkResponse": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
         ]
       },
       "DecisionOfferResponse": {
@@ -58042,47 +58824,6 @@
           "no-head",
           "markup",
           "fixed-source"
-        ]
-      },
-      "StartWorkResponse": {
-        "type": "object",
-        "properties": {
-          "sessionId": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "sessionId"
-        ]
-      },
-      "StartWorkRequest": {
-        "type": "object",
-        "properties": {
-          "project": {
-            "type": "string",
-            "minLength": 1
-          },
-          "prompt": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 20000
-          },
-          "title": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80
-          },
-          "reason": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 200
-          }
-        },
-        "required": [
-          "project",
-          "prompt",
-          "title",
-          "reason"
         ]
       }
     }

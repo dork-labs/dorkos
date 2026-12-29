@@ -30,7 +30,10 @@ const CALLERS: readonly (readonly [string, string, string, string, readonly [str
     'post',
     'seen',
     'request.viewer.id',
-    ['routes/extensions-forward.ts', 'viewer: owner.author, seen: owner.viewer'],
+    [
+      'services/extensions/http-capabilities/extension-forward-capabilities.ts',
+      'forwards.forward(request, viewer())',
+    ],
   ],
   [
     'services/extensions/rooms/extension-room-threads.ts',

@@ -123,7 +123,7 @@ import { assertProgramCaller } from './program-bar.js';
 import { DecisionAuthorityPassMarker } from './decision-authority-pass.js';
 import { assertDocumentActor } from './document-actor.js';
 import { assertAtPlace } from './place-pass.js';
-import { assertMiniAppPassed } from './mini-app-pass.js';
+import { assertMiniAppPassed, type MiniAppCaller } from './mini-app-pass.js';
 import { assertChatGuardRan } from './room-caller.js';
 
 declare module '../registry.js' {
@@ -315,6 +315,7 @@ export interface CallerBarContext {
   readonly ownerAuthority?: Readonly<ConnectorOwnerAuthority>;
   readonly personBar?: PersonBarPass;
   readonly chatTurn?: ChatTurn;
+  readonly miniApp?: MiniAppCaller;
   readonly connectorProgram?: ConnectorProgramCaller;
 }
 
@@ -375,8 +376,7 @@ export async function callerBarContext(
     return { connectorProgram: connectorProgramFor(http, supplied.connectorProgramPass) };
   }
   if (bar === 'mini-app') {
-    assertMiniAppPassed(capability.surfaces.http!, supplied, input);
-    return {};
+    return assertMiniAppPassed(capability.surfaces.http!, supplied, input);
   }
   if (
     bar === 'person' ||

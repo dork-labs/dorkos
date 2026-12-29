@@ -103,7 +103,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // sign-in addresses (DOR-4978).
 // 112 -> 102: a mini app's data, screen data, secrets, settings and video links, and the answers to
 // what it asks (DOR-4978).
-const PENDING_CEILING = 102;
+// 102 -> 87: what a mini app forwards, its rooms, and the work it starts (DOR-4978).
+const PENDING_CEILING = 87;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

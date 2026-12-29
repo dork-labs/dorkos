@@ -505,6 +505,11 @@ export const INPUT_REFUSAL_SENTENCES = [
   // Answering what a mini app asks (`extensions.answer_decision` and siblings), with `issues`.
   'Send an action, and keep notes under 2000 characters.',
   'Send { accept: true | false }.',
+  // The rooms a mini app may use (`extensions.get_room_access`, `extensions.set_room_access`).
+  'Use a valid mini app ID.',
+  'Pick at most 50 rooms.',
+  // Starting work in a new chat for a mini app (`extensions.start_work`).
+  'Keep the prompt, title and reason within their length limits.',
   // Confirming a chat connection's settings (`relay.confirm_connection_settings`).
   'Say which settings you confirmed.',
   // What the web may do here (`session-relay.set_level`, DOR-4978), with the failure's `issues`.

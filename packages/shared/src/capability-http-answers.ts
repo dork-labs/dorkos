@@ -38,9 +38,15 @@ export type HttpRateLimitSentence = (typeof HTTP_RATE_LIMIT_SENTENCES)[number];
  *
  * - `session-canvas`: a chat's own canvas.
  * - `session-continue`: a chat continued on another account.
+ * - `extension-rooms`: the person picking a mini app's rooms.
  * - `search`: a search over every room and chat the caller may read.
  */
-export const HTTP_ROOM_CALLER_DOORS = ['session-canvas', 'session-continue', 'search'] as const;
+export const HTTP_ROOM_CALLER_DOORS = [
+  'session-canvas',
+  'session-continue',
+  'extension-rooms',
+  'search',
+] as const;
 
 /** One of {@link HTTP_ROOM_CALLER_DOORS}. */
 export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];

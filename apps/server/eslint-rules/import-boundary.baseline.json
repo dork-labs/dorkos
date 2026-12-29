@@ -66,7 +66,7 @@
     "core -> core/runtime-seam": 7,
     "core -> core/self-description": 2,
     "core -> core/server-role": 1,
-    "core -> extensions": 2,
+    "core -> extensions": 1,
     "core -> harness": 1,
     "core -> health": 1,
     "core -> heartbeats": 2,

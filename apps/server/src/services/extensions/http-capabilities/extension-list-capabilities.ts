@@ -70,6 +70,9 @@ import { extensionApproveCapabilities } from './extension-approve-capabilities.j
 import { setProjectSettingsCapability } from './extension-project-settings-capability.js';
 import { extensionSavedDataCapabilities } from './extension-saved-data-capabilities.js';
 import { extensionSwitchCapabilities } from './extension-switch-capabilities.js';
+import { extensionForwardCapabilities } from './extension-forward-capabilities.js';
+import { extensionRoomCapabilities } from './extension-room-capabilities.js';
+import { extensionStartWorkCapabilities } from './extension-start-work-capability.js';
 import { extensionTrustCapabilities } from './extension-trust-capabilities.js';
 
 /** Why these reads need no permission area. */
@@ -221,5 +224,8 @@ export const extensionListDomain: CapabilityDomain = {
     setProjectSettingsCapability,
     ...extensionSwitchCapabilities,
     ...extensionTrustCapabilities,
+    ...extensionForwardCapabilities,
+    ...extensionRoomCapabilities,
+    ...extensionStartWorkCapabilities,
   ],
 };

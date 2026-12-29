@@ -313,6 +313,30 @@
       "bar": "mini-app",
       "reason": "A read-ish mark, preview or report that changes no power."
     },
+    "POST /api/extensions/:id/forward": {
+      "reach": "handler-rules",
+      "rules": ["turn-limit"],
+      "bar": "mini-app",
+      "reason": "The person's words to an agent they allowed: the turn is held from the network."
+    },
+    "POST /api/extensions/:id/rooms/:roomId/threads/:entryId/replies": {
+      "reach": "handler-rules",
+      "rules": ["turn-limit"],
+      "bar": "mini-app",
+      "reason": "The person's reply through a mini app: any turn it starts is held from the network."
+    },
+    "PUT /api/extensions/:id/rooms/:roomId/threads/:entryId/read-cursor": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "mini-app",
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/extensions/:id/start-work": {
+      "reach": "handler-rules",
+      "rules": ["turn-limit"],
+      "bar": "person",
+      "reason": "Starts one chat for the person: its turn is held from the network."
+    },
     "GET /api/extensions/:id/project-settings": {
       "reach": "observe",
       "reason": "A read: allowed from the network."

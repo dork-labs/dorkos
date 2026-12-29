@@ -221,6 +221,33 @@ export function conformanceMountMoveSamples(
       action: 'approve',
       revision: 1,
     },
+    // A mini app's calls for the person in their own window: refused before the handler.
+    'extensions.forward': { id: 'conformance-ext', comment: { text: 'Hi', itemId: 'item-1' } },
+    'extensions.allow_forward': { id: 'conformance-ext', pendingId: 'made-up', nothing: {} },
+    'extensions.drop_forward': { id: 'conformance-ext', pendingId: 'made-up' },
+    'extensions.list_forward_stamps': { id: 'conformance-ext', ids: 'made-up' },
+    'extensions.list_forward_replies': { id: 'conformance-ext', forwardId: 'made-up' },
+    'extensions.get_forward_agents': { id: 'conformance-ext' },
+    'extensions.set_forward_agents': { id: 'conformance-ext', list: { agentIds: [] } },
+    'extensions.list_rooms': { id: 'conformance-ext' },
+    'extensions.get_room_thread': { id: 'conformance-ext', roomId: 'r', entryId: 'e' },
+    'extensions.get_room_unread': { id: 'conformance-ext', roomId: 'r' },
+    'extensions.reply_in_room': {
+      id: 'conformance-ext',
+      roomId: 'r',
+      entryId: 'e',
+      reply: { text: 'Hi' },
+    },
+    'extensions.mark_room_read': { id: 'conformance-ext', roomId: 'r', entryId: 'e' },
+    'extensions.get_room_access': { id: 'conformance-ext' },
+    'extensions.set_room_access': { id: 'conformance-ext', roomIds: [] },
+    'extensions.start_work': {
+      id: 'conformance-ext',
+      project: '/made-up',
+      prompt: 'Hi',
+      title: 'Hi',
+      reason: 'Hi',
+    },
     // A person's yes and their project settings: behind the person bar, refused before the handler.
     'extensions.approve_run': {
       id: 'conformance-ext',
