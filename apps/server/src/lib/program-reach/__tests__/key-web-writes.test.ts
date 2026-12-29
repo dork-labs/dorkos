@@ -16,6 +16,8 @@ const LOOSER_ON_PURPOSE: Readonly<Record<string, readonly string[]>> = {
     'agent.resume',
     'config.set_default_agent',
     'config.update',
+    // Cancelling only stops an action.
+    'connectors.cancel_held_action',
     'diff.revert',
     'extensions.follow_folder',
     'extensions.init_server',

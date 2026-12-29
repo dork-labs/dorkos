@@ -211,7 +211,7 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
 
 /**
  * Refuse to start when the registry holds a capability behind the account-decision
- * or the connector-program bar (`http.callerBar`) and the doors were given no policy to
+ * or a connector bar (`http.callerBar`) and the doors were given no policy to
  * run it with (the person bar needs none: the mount runs `assessPerson` itself).
  * Without one the mount mints no proof and the registry refuses every such call:
  * a wiring fault, said at boot rather than as a refusal on each request.
@@ -227,6 +227,7 @@ export function assertCallerBarWired(
   const policies = [
     ['account-decision', 'accountDecision'],
     ['connector-program', 'connectorProgram'],
+    ['connector-requester', 'connectorProgram'],
   ] as const;
   for (const [bar, port] of policies) {
     if (ports?.[port]) continue;

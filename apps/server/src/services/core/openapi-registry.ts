@@ -77,14 +77,10 @@ import { DeepHealthResponseSchema } from '@dorkos/shared/health-schemas';
 import { registerApprovalsOpenApi } from './approvals/approval-openapi.js';
 import { registerCapabilitiesInOpenApi } from './capabilities/index.js';
 import { composeCapabilityRegistryForDocs } from './self-description/dorkos-registry.js';
-import { ConnectorProviderStatusSchema } from '@dorkos/shared/connector-provider';
 import {
   ConnectorExecutionResponseSchema,
-  ConnectorManagementReviewCreateRequestSchema,
   ConnectorManagementReviewDecisionResultSchema,
   ConnectorManagementReviewDecisionSchema,
-  ConnectorManagementReviewItemSchema,
-  ConnectorProgramReviewStatusSchema,
 } from '@dorkos/shared/connector-schemas';
 import {
   ConnectorAuthenticationFlowCreateRequestSchema,
@@ -763,32 +759,6 @@ const LocalConnectorProgramExecutionRequestSchema = z
   })
   .strict();
 
-registry.registerPath({
-  method: 'put',
-  path: '/api/connectors/providers/{provider}/credential',
-  tags: ['Connectors'],
-  summary: 'Store a provider vendor key and register the provider live',
-  description:
-    'Stores the key in the encrypted credential store and reloads the provider — no restart. ' +
-    'Spaces and line breaks around the key are removed. ' +
-    'The secret is never echoed; the response is the fresh provider status.',
-  request: {
-    params: z.object({ provider: z.string() }),
-    body: {
-      content: { 'application/json': { schema: z.object({ secret: z.string().min(1) }) } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The provider status after the reload',
-      content: { 'application/json': { schema: ConnectorProviderStatusSchema } },
-    },
-    400: problemResponse(
-      'Unknown provider, or a secret that is empty or has a control character inside it'
-    ),
-  },
-});
-
 // --- Canonical connector resources and reviewed authority ---
 
 registry.registerPath({
@@ -873,33 +843,6 @@ registry.registerPath({
       content: { 'application/json': { schema: ConnectorLifecycleResultSchema } },
     },
     404: problemResponse('Connection absent or owned by someone else'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/connectors/reviews',
-  tags: ['Connectors'],
-  summary: 'Create an owner-reviewed connector management request',
-  request: {
-    body: {
-      content: { 'application/json': { schema: ConnectorManagementReviewCreateRequestSchema } },
-    },
-  },
-  responses: {
-    201: {
-      description: 'Owner review or requester-safe review status',
-      content: {
-        'application/json': {
-          schema: z.union([
-            ConnectorManagementReviewItemSchema,
-            ConnectorProgramReviewStatusSchema,
-          ]),
-        },
-      },
-    },
-    401: problemResponse('A verified program credential is required'),
-    403: problemResponse('Agent identity or an unverified operator is refused'),
   },
 });
 

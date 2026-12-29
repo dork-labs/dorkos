@@ -11027,302 +11027,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/runtimes/doe/credential": {
-      "post": {
-        "tags": [
-          "Runtimes"
-        ],
-        "summary": "Save the DorkOS model’s API key and settings",
-        "description": "Only at this computer. Only the owner. Saves the key, bound to the endpoint in `inference`, and the settings with it. The answer never carries the key. An Anthropic subscription token is refused: it cannot run DorkOS agents.",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "inference": {
-                    "type": "object",
-                    "properties": {
-                      "source": {
-                        "type": "string",
-                        "enum": [
-                          "api-key",
-                          "local",
-                          "dorkos-credits"
-                        ]
-                      },
-                      "provider": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "protocol": {
-                        "type": "string",
-                        "enum": [
-                          "anthropic-messages",
-                          "openai-chat-completions",
-                          "openai-responses"
-                        ]
-                      },
-                      "endpoint": {
-                        "type": "string",
-                        "format": "uri"
-                      },
-                      "model": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "contextWindow": {
-                        "type": "integer",
-                        "exclusiveMinimum": 0
-                      },
-                      "maxOutputTokens": {
-                        "type": "integer",
-                        "exclusiveMinimum": 0
-                      },
-                      "credentialRef": {
-                        "type": "string",
-                        "pattern": "^(?:keychain|env|file):.+"
-                      },
-                      "credentialEndpoint": {
-                        "type": "string",
-                        "format": "uri"
-                      }
-                    },
-                    "required": [
-                      "source",
-                      "provider",
-                      "protocol",
-                      "endpoint",
-                      "model",
-                      "contextWindow",
-                      "maxOutputTokens"
-                    ],
-                    "additionalProperties": false
-                  },
-                  "secret": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "profileId": {
-                    "type": "string",
-                    "maxLength": 64,
-                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
-                  }
-                },
-                "required": [
-                  "inference",
-                  "secret"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Saved",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "hasKey": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "hasKey"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: no key, a subscription token, a source other than an API key, or settings that fail their checks",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`operator_only`: not at this computer, or a caller the front-door bar turns away (an agent, an API key, a program); `owner_only`: signed in, but not the owner; `person_only`: no person; `not_from_network`: a network sign-in, refused before the route",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "runtimes.createDoeCredential",
-        "x-stability": "internal"
-      }
-    },
-    "/api/runtimes/opencode/provider/credential/checks": {
-      "post": {
-        "tags": [
-          "Runtimes"
-        ],
-        "summary": "Try a key for OpenCode’s service",
-        "description": "Only at this computer. Tries the key against the service it is for, the same check a save runs, and saves nothing. Leave `secret` out to try the saved key, which is only ever sent to the address it was saved for. A key that is not accepted is a `200` with `ok: false`. The answer never carries the key.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "providerId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "secret": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "baseURL": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "providerId"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Whether the service accepted the key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CredentialCheckResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: no service named, a service DorkOS can’t pass a key to, or no key sent and none saved",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`operator_only`: not at this computer; `not_from_network`: a network sign-in, refused before the route",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "runtimes.createOpencodeProviderCredentialChecks",
-        "x-stability": "internal"
-      }
-    },
-    "/api/runtimes/{type}/credential/checks": {
-      "post": {
-        "tags": [
-          "Runtimes"
-        ],
-        "summary": "Try a runtime’s own key",
-        "description": "Only at this computer. Tries Claude Code’s key against Anthropic, or Codex’s against OpenAI, and saves nothing. Leave `secret` out to try the saved key; only Claude Code has one DorkOS can try. A key that is not accepted is a `200` with `ok: false`.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The runtime: `claude-code` or `codex`."
-            },
-            "required": true,
-            "description": "The runtime: `claude-code` or `codex`.",
-            "name": "type",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "secret": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                }
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Whether the service accepted the key",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CredentialCheckResult"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the key is not a string, the runtime has no key of its own, or no key sent and none saved",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`operator_only`: not at this computer; `not_from_network`: a network sign-in, refused before the route",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalErrorProblem"
-          }
-        },
-        "operationId": "runtimes.createCredentialChecks",
-        "x-stability": "internal"
-      }
-    },
     "/api/feedback/room-transcript": {
       "get": {
         "tags": [
@@ -26443,17 +26147,20 @@
         "x-stability": "internal"
       },
       "post": {
+        "operationId": "runtimes.save_key",
         "tags": [
-          "Access"
+          "Runtimes"
         ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
+        "summary": "Save a runtime’s own API key",
+        "description": "The person at this computer only. Tries the key against the service that issues it, then saves it encrypted (Codex keeps its own, so its `ref` is null). The answer never carries the key. Waits for the owner to confirm it’s them (`428`).",
         "parameters": [
           {
             "schema": {
-              "type": "string"
+              "type": "string",
+              "description": "The runtime: `claude-code` or `codex`."
             },
             "required": true,
+            "description": "The runtime: `claude-code` or `codex`.",
             "name": "type",
             "in": "path"
           }
@@ -26466,67 +26173,8 @@
                 "properties": {
                   "secret": {
                     "type": "string",
-                    "minLength": 1
-                  },
-                  "inference": {
-                    "type": "object",
-                    "properties": {
-                      "source": {
-                        "type": "string",
-                        "enum": [
-                          "api-key",
-                          "local",
-                          "dorkos-credits"
-                        ]
-                      },
-                      "provider": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "protocol": {
-                        "type": "string",
-                        "enum": [
-                          "anthropic-messages",
-                          "openai-chat-completions",
-                          "openai-responses"
-                        ]
-                      },
-                      "endpoint": {
-                        "type": "string",
-                        "format": "uri"
-                      },
-                      "model": {
-                        "type": "string",
-                        "minLength": 1
-                      },
-                      "contextWindow": {
-                        "type": "integer",
-                        "exclusiveMinimum": 0
-                      },
-                      "maxOutputTokens": {
-                        "type": "integer",
-                        "exclusiveMinimum": 0
-                      },
-                      "credentialRef": {
-                        "type": "string",
-                        "pattern": "^(?:keychain|env|file):.+"
-                      },
-                      "credentialEndpoint": {
-                        "type": "string",
-                        "format": "uri"
-                      }
-                    },
-                    "required": [
-                      "source",
-                      "provider",
-                      "protocol",
-                      "endpoint",
-                      "model",
-                      "contextWindow",
-                      "maxOutputTokens"
-                    ],
-                    "additionalProperties": false,
-                    "description": "The model settings. `doe` needs them and takes nothing else; other runtimes ignore them."
+                    "minLength": 1,
+                    "description": "The API key."
                   }
                 },
                 "required": [
@@ -26538,15 +26186,89 @@
         },
         "responses": {
           "200": {
-            "description": "The action completed",
+            "description": "Save a runtime’s own API key result",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ref": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Where the key is kept, never the key."
+                    }
+                  },
+                  "required": [
+                    "ref"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body fails its checks, or the key can’t be used, and why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           },
           "403": {
-            "description": "This caller cannot change access here",
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -26575,9 +26297,38 @@
                 }
               }
             }
+          },
+          "500": {
+            "description": "`internal_error`: the key could not be saved.\n\nSays:\n\n- `internal_error` (`RUNTIME_KEY_NOT_SAVED`): “Could not save the API key.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`internal_error`: Codex did not take the key, and why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
-        "operationId": "runtimes.createCredential",
         "x-stability": "internal"
       }
     },
@@ -27953,6 +27704,898 @@
           },
           "500": {
             "description": "`internal_error`: the folder could not be hidden.\n\nSays:\n\n- `internal_error` (`FOUND_FOLDER_NOT_HIDDEN`): “Could not hide that folder. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/doe/credential": {
+      "post": {
+        "operationId": "runtimes.save_doe_key",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Save the DorkOS model’s API key and settings",
+        "description": "The owner at this computer only. Saves the key, bound to the endpoint in `inference`, and the settings with it. The answer never carries the key. An Anthropic subscription token is refused: it cannot run DorkOS agents.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "inference": {
+                    "type": "object",
+                    "properties": {
+                      "source": {
+                        "type": "string",
+                        "enum": [
+                          "api-key",
+                          "local",
+                          "dorkos-credits"
+                        ]
+                      },
+                      "provider": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "protocol": {
+                        "type": "string",
+                        "enum": [
+                          "anthropic-messages",
+                          "openai-chat-completions",
+                          "openai-responses"
+                        ]
+                      },
+                      "endpoint": {
+                        "type": "string",
+                        "format": "uri"
+                      },
+                      "model": {
+                        "type": "string",
+                        "minLength": 1
+                      },
+                      "contextWindow": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "maxOutputTokens": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0
+                      },
+                      "credentialRef": {
+                        "type": "string",
+                        "pattern": "^(?:keychain|env|file):.+"
+                      },
+                      "credentialEndpoint": {
+                        "type": "string",
+                        "format": "uri"
+                      }
+                    },
+                    "required": [
+                      "source",
+                      "provider",
+                      "protocol",
+                      "endpoint",
+                      "model",
+                      "contextWindow",
+                      "maxOutputTokens"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "profileId": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+                  }
+                },
+                "required": [
+                  "inference",
+                  "secret"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Save the DorkOS model’s API key and settings result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "hasKey": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "hasKey"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body fails its checks, or the key can’t be used, and why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`invalid_request`: that account name is already in use.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the key or the settings could not be saved.\n\nSays:\n\n- `internal_error` (`DOE_KEY_NOT_SAVED`): “Could not save the API key.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/opencode/openrouter/key": {
+      "post": {
+        "operationId": "runtimes.save_openrouter_key",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Save an OpenRouter key for OpenCode",
+        "description": "The person at this computer only. Tries the key with OpenRouter, saves it and makes OpenRouter OpenCode’s service. A key OpenRouter does not take answers `200` with `ok: false` and why. Waits for the owner to confirm it’s them (`428`).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The OpenRouter key."
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Save an OpenRouter key for OpenCode result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "error": {
+                      "type": "string",
+                      "description": "Why the key was not saved. Never the key."
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the key could not be saved.\n\nSays:\n\n- `internal_error` (`OPENROUTER_KEY_NOT_SAVED`): “Could not save the OpenRouter key.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/opencode/provider/credential": {
+      "post": {
+        "operationId": "runtimes.save_provider_key",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Save the key for OpenCode’s own service",
+        "description": "The person at this computer only. Tries the key, saves it and makes this service OpenCode’s. An empty `secret` keeps the saved key and changes only the address. Waits for the owner to confirm it’s them (`428`), and the sheet names the address.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "providerId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The service, by its id."
+                  },
+                  "secret": {
+                    "type": "string",
+                    "description": "The key, or empty to keep the saved one."
+                  },
+                  "baseURL": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The service’s address, when it has one."
+                  }
+                },
+                "required": [
+                  "providerId",
+                  "secret"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Save the key for OpenCode’s own service result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ref": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Where the key is kept, never the key."
+                    }
+                  },
+                  "required": [
+                    "ref"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body fails its checks, or the key can’t be used, and why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the key could not be saved.\n\nSays:\n\n- `internal_error` (`PROVIDER_KEY_NOT_SAVED`): “Could not save the key. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/{type}/credential/checks": {
+      "post": {
+        "operationId": "runtimes.check_key",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Try a runtime’s own key",
+        "description": "Only at this computer, and an API key needs Full autonomy. Tries Claude Code’s key against Anthropic, or Codex’s against OpenAI, and saves nothing. Leave `secret` out to try the saved key; only Claude Code has one DorkOS can try. A key that is not accepted is a `200` with `ok: false`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The runtime: `claude-code` or `codex`."
+            },
+            "required": true,
+            "description": "The runtime: `claude-code` or `codex`.",
+            "name": "type",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The key to try. Absent, the saved one."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Try a runtime’s own key result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body fails its checks, or the key can’t be used, and why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the key could not be tried.\n\nSays:\n\n- `internal_error` (`RUNTIME_KEY_NOT_CHECKED`): “Could not check the API key.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "internal"
+      }
+    },
+    "/api/runtimes/opencode/provider/credential/checks": {
+      "post": {
+        "operationId": "runtimes.check_provider_key",
+        "tags": [
+          "Runtimes"
+        ],
+        "summary": "Try a key for OpenCode’s service",
+        "description": "Only at this computer, and an API key needs Full autonomy. Tries the key against the service it is for, the same check a save runs, and saves nothing. Leave `secret` out to try the saved key, which is only ever sent to the address it was saved for. A key that is not accepted is a `200` with `ok: false`.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "providerId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The service, by its id."
+                  },
+                  "secret": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The key to try. Absent, the saved one."
+                  },
+                  "baseURL": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The service’s address, when it has one."
+                  }
+                },
+                "required": [
+                  "providerId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Try a key for OpenCode’s service result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CredentialCheckResult"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the body fails its checks, or the key can’t be used, and why.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the key could not be tried.\n\nSays:\n\n- `internal_error` (`PROVIDER_KEY_NOT_CHECKED`): “Could not check the key.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -51604,76 +52247,6 @@
         "x-stability": "internal"
       }
     },
-    "/api/runtimes/opencode/openrouter/key": {
-      "post": {
-        "tags": [
-          "Access"
-        ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "key": {
-                    "type": "string",
-                    "minLength": 1
-                  }
-                },
-                "required": [
-                  "key"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The action completed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "This caller cannot change access here",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "runtimes.createOpencodeOpenrouterKey",
-        "x-stability": "internal"
-      }
-    },
     "/api/runtimes/opencode/openrouter/oauth-flows": {
       "post": {
         "operationId": "runtimes.start_openrouter_sign_in",
@@ -51733,87 +52306,6 @@
             }
           }
         },
-        "x-stability": "internal"
-      }
-    },
-    "/api/runtimes/opencode/provider/credential": {
-      "post": {
-        "tags": [
-          "Access"
-        ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "The owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "providerId": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "secret": {
-                    "type": "string",
-                    "description": "Empty keeps the saved key and changes only the address."
-                  },
-                  "baseURL": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
-                  }
-                },
-                "required": [
-                  "providerId",
-                  "secret"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The action completed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "This caller cannot change access here",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "runtimes.createOpencodeProviderCredential",
         "x-stability": "internal"
       }
     }
@@ -52372,52 +52864,6 @@
         },
         "required": [
           "code"
-        ]
-      },
-      "CredentialCheckResult": {
-        "oneOf": [
-          {
-            "type": "object",
-            "properties": {
-              "ok": {
-                "type": "boolean",
-                "enum": [
-                  true
-                ]
-              }
-            },
-            "required": [
-              "ok"
-            ]
-          },
-          {
-            "type": "object",
-            "properties": {
-              "ok": {
-                "type": "boolean",
-                "enum": [
-                  false
-                ]
-              },
-              "reason": {
-                "type": "string",
-                "enum": [
-                  "rejected",
-                  "unreachable",
-                  "unexpected"
-                ]
-              },
-              "message": {
-                "type": "string",
-                "description": "One line a person can act on. It never holds the key."
-              }
-            },
-            "required": [
-              "ok",
-              "reason",
-              "message"
-            ]
-          }
         ]
       },
       "AnswerOwnerMadePromptBody": {
@@ -57976,6 +58422,52 @@
         },
         "required": [
           "path"
+        ]
+      },
+      "CredentialCheckResult": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              }
+            },
+            "required": [
+              "ok"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "rejected",
+                  "unreachable",
+                  "unexpected"
+                ]
+              },
+              "message": {
+                "type": "string",
+                "description": "One line a person can act on. It never holds the key."
+              }
+            },
+            "required": [
+              "ok",
+              "reason",
+              "message"
+            ]
+          }
         ]
       },
       "OnlyProjectsResponse": {

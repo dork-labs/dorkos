@@ -2,12 +2,12 @@
  * Only a person can change what a prompt kind answers (DOR-4794, Security's case 5). A switch is
  * an agent raising its own power if anything an agent reaches can set it, so:
  *
- * - no capability in the whole composed registry, and no hand-registered MCP tool, takes an input
- *   that names the writes-back switch;
- * - its one writer, `setWritesBack`, is called from the operator-only route alone, and only the
+ * - one capability in the whole composed registry takes an input that names the writes-back
+ *   switch, `connectors.set_writes_back`, and it is the person's alone: the account-decision bar
+ *   refuses agents, programs and approval tokens on every door, it has no tool, and turning the
+ *   switch on waits for the owner to confirm it's them;
+ * - its one writer, `setWritesBack`, is called from that capability alone, and only the
  *   files listed here name the column at all, each with why;
- * - every route in that file asks `resolveConnectorOperator` first, which refuses agents,
- *   programs and approval tokens;
  * - every switch in the prompt-kind registry is one of those: a connection field with an
  *   operator-only writer listed here, or an operator-only config path;
  * - no floor kind (one that always asks) is a key in the config schema, where a setting could
@@ -33,11 +33,11 @@ import { OPERATOR_ONLY_CONFIG_PATHS } from '../../core/operator/config-write-pol
 
 const SERVER_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
-/** The one route file, and the one store, that may call the writer. */
+/** The one capability file, and the one store, that may call the writer. */
 const WRITER_FILES: Record<string, string> = {
   'services/connectors/access/writes-back-store.ts': 'defines setWritesBack',
-  'routes/connector-writes-back.ts':
-    'the operator-only route: resolveConnectorOperator, then a step-up to turn it on',
+  'services/connectors/owner-access/owner-access-capabilities.ts':
+    'the person-only capability: the account-decision bar, then a step-up to turn it on',
 };
 
 /** Files allowed to name the switch, each with why an agent can't set it through them. */
@@ -107,15 +107,15 @@ function configPaths(schema: z.ZodType, prefix = '', depth = 0): string[] {
 }
 
 describe('the writes-back switch is a person’s alone (DOR-4794)', () => {
-  it('calls its writer only from the operator-only route', () => {
+  it('calls its writer only from the person-only capability', () => {
     expect(filesMatching(WRITER_CALL)).toEqual(Object.keys(WRITER_FILES).sort());
   });
 
-  it('is named only in files that read it or are the operator-only route', () => {
+  it('is named only in files that read it or hold the person-only capability', () => {
     expect(filesMatching(NAMES_THE_SWITCH)).toEqual(Object.keys(NAMING_FILES).sort());
   });
 
-  it('is in no capability input, in the whole composed registry', () => {
+  it('is in one capability’s input, in the whole composed registry', () => {
     const registry = composeCapabilityRegistryForDocs();
     expect(registry.capabilities.length).toBeGreaterThan(50);
     const carrying = registry.capabilities
@@ -123,15 +123,26 @@ describe('the writes-back switch is a person’s alone (DOR-4794)', () => {
         SWITCH_INPUT_KEY.test(JSON.stringify(serializeCapability(capability).inputSchema))
       )
       .map((capability) => capability.id);
-    expect(carrying).toEqual([]);
+    expect(carrying).toEqual(['connectors.set_writes_back']);
   });
 
-  it('asks resolveConnectorOperator first on every route of the operator-only file', () => {
-    const text = fs.readFileSync(path.join(SERVER_SRC, 'routes/connector-writes-back.ts'), 'utf8');
-    const routes = text.match(/router\.(get|put|post|patch|delete)\(/g) ?? [];
-    const owners = text.match(/const owner = resolveConnectorOperator\(c, deps\);/g) ?? [];
-    expect(routes.length).toBeGreaterThan(0);
-    expect(owners.length).toBe(routes.length);
+  it('lets only the person at that capability, and holds turning it on', () => {
+    const { surfaces, stepUpHold } = composeCapabilityRegistryForDocs().get(
+      'connectors.set_writes_back'
+    )!;
+    expect(Object.keys(surfaces)).toEqual(['http']);
+    expect(surfaces.http).toMatchObject({
+      audience: 'person',
+      callerBar: 'account-decision',
+      stepUp: { kind: 'setting' },
+    });
+    const waits = (writesBackUnasked: boolean) =>
+      (stepUpHold!.when as (input: unknown, deps: unknown, call: object) => boolean)(
+        { change: { writesBackUnasked } },
+        {},
+        {}
+      );
+    expect([waits(true), waits(false)]).toEqual([true, false]);
   });
 });
 

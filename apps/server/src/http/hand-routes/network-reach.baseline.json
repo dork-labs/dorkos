@@ -254,6 +254,12 @@
       "reach": "list",
       "reason": "The central network list refuses it before routing."
     },
+    "POST /api/connectors/reviews": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "connector-requester",
+      "reason": "Asks the owner to review an account change; it changes nothing, on the hand route's own terms."
+    },
     "POST /api/connectors/reviews/:reviewRequestId/decision": {
       "reach": "handler-rules",
       "rules": ["no-yes"],

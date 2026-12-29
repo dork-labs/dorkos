@@ -72,6 +72,13 @@ export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
   'runtimes.list_ollama_models': 'local',
   'runtimes.start_login': 'local',
   'runtimes.set_doe_inference': 'local',
+  // Saving and trying a runtime's key: this server's own words, never the key.
+  'runtimes.save_doe_key': 'local',
+  'runtimes.save_key': 'local',
+  'runtimes.save_openrouter_key': 'local',
+  'runtimes.save_provider_key': 'local',
+  'runtimes.check_key': 'local',
+  'runtimes.check_provider_key': 'local',
   'runtimes.check_account_usage': 'local',
   'runtimes.dismiss_found_folder': 'local',
   'sign-in-landings.get': 'local',

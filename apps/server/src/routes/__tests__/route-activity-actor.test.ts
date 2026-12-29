@@ -299,11 +299,13 @@ describe('no route names the Activity feed actor by hand', () => {
     // `services/extensions/inbox/settings-change-record.ts` (DOR-4978).
     // 27 -> 23: a mini app's secret and setting writes are recorded in
     // `services/extensions/http-capabilities/extension-store-write-capabilities.ts` (DOR-4978).
+    // 23 -> 22: turning write-back on or off is recorded in
+    // `services/connectors/owner-access/owner-access-capabilities.ts` (DOR-4978).
     const total = files.reduce(
       (sum, file) => sum + emitCallSites(readFileSync(path.join(ROUTES_DIR, file), 'utf-8')).length,
       0
     );
-    expect(total).toBeGreaterThanOrEqual(23);
+    expect(total).toBeGreaterThanOrEqual(22);
   });
 
   it('spreads readActivityActor into every emit that follows its caller', () => {

@@ -233,6 +233,12 @@ export interface HttpAnswerSurface {
    */
   refuseUnknownQuery?: true;
   /**
+   * The body carries a secret (a key, a signing secret), so the mount drops the body from the
+   * request once the input is read: nothing later in the request, and no hold that keeps it, can
+   * read it there. Only on a surface that reads a body.
+   */
+  secretBody?: true;
+  /**
    * Its own rate limit, counted right after its prechecks and before any bar. The path and
    * `/invoke` share one count per caller.
    */

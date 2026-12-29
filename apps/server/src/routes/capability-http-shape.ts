@@ -45,6 +45,7 @@ export function assertHttpShape(id: CapabilityDefinition['id'], http: HttpSurfac
     if (http.bodyMustMatchPath)
       fail('takes its body as a field or matches it to the path: not both');
   }
+  if (http.secretBody && !httpReadsBody(http)) fail('carries a secret, so it reads a body');
   if (http.refuseUnknownQuery && !httpReadsBody(http)) {
     fail('refuses a query field it does not read, so it is a write');
   }

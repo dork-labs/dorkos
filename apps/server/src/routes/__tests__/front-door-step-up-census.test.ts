@@ -18,8 +18,6 @@ const M3_GROUPS = [
   'connector-management',
   'connector-resources',
   'connector-events',
-  'connector-providers',
-  'connector-writes-back',
   'mini-app-access-page',
   'task-file-approve',
   'task-connector-reads',
@@ -69,7 +67,6 @@ const EXCEPTIONS: Record<string, string> = {
   'owner-factors POST /authenticators':
     'Confirms the secret the confirmed /authenticator-setups made; needs its code.',
   // DOR-4355 M3, route by route: each of these only narrows, reads or answers once.
-  'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
   'runtimes POST /codex/provision':
@@ -78,8 +75,6 @@ const EXCEPTIONS: Record<string, string> = {
     'Installs Claude Code at this computer only; grants no account or key.',
   'runtimes POST /opencode/ollama/pull': 'Downloads a local model at this computer only.',
   'runtimes POST /opencode/ollama/provision': 'Points OpenCode at a local model on this computer.',
-  'runtimes POST /opencode/provider/credential/checks': 'Tries a key; saves nothing.',
-  'runtimes POST /:type/credential/checks': 'Tries a key; saves nothing.',
   'community-connections POST /navigation/move': 'Moves a space in the sidebar.',
   'community-connections PUT /navigation/installation': 'Chooses where a space shows.',
   'community-connections PUT /navigation/destination': 'Chooses where a space opens.',
@@ -101,7 +96,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'mcp-servers.ts': 'Holds widen; add and replace are confirm-first capabilities, checked below.',
   'runtimes-http.ts':
     'Shared runtime bars and the key-save hold (HOLD_HELPERS); runtimes.ts routes are checked.',
-  'runtimes-doe-setup.ts': 'Runtime sign-in and model settings are N.',
   'cloud-owner-bar.ts': 'Shared account owner bar; writes are classified in its callers.',
   'config-write-authority.ts':
     "The settings write's bars; `config.update` holds front-door settings (checked below).",
@@ -229,8 +223,6 @@ function callsFrom(
 const NARROWING: Record<string, string[]> = {
   'session-relay POST /resume': ['paused'],
   'devices DELETE /sessions/:id': ['own'],
-  // DOR-4794: turning writes back off only narrows, so it answers at once.
-  'connector-writes-back PUT /connections/:connectionId/writes-back': ['!on'],
 };
 const DELEGATES = new Map([
   [
@@ -429,9 +421,7 @@ describe('front-door write census', () => {
       'connector-management': '/api/connectors',
       'connector-resources': '/api/connectors',
       'connector-events': '/api/connectors',
-      'connector-writes-back': '/api/connectors',
       'mini-app-access-page': '/api/connectors',
-      'connector-providers': '/api/connectors/providers',
       'runtimes-account-eligibility': '/api/runtimes',
       'community-connections': '/api/community-connections',
       'community-answer-in': '/api/community-connections',

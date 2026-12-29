@@ -10,7 +10,6 @@
     "ALL /api/connectors/connections/:connectionId/events/*",
     "ALL /api/connectors/mini-app-access",
     "ALL /api/connectors/mini-app-access/*",
-    "ALL /api/connectors/providers/*",
     "ALL /api/devices/*",
     "ALL /api/docs",
     "ALL /api/docs/*",

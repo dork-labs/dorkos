@@ -57,6 +57,9 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   'connectors.set_chat_connection': 'local',
   'connectors.list_providers': 'local',
   'connectors.remove_provider_key': 'local',
+  'connectors.save_provider_key': 'local',
+  'connectors.set_writes_back': 'local',
+  'connectors.configure_event_source': 'outside',
   // The app catalog carries names and descriptions from the services themselves.
   'connectors.list_catalog': 'outside',
   // A program's own reads, by its API key: agents are refused. An operation carries the app's own
@@ -66,6 +69,7 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   'connectors.list_accessible_subscriptions': 'outside',
   'connectors.list_agent_usage': 'local',
   'connectors.get_program_review': 'outside',
+  'connectors.request_review': 'outside',
   // Which agents change an app without asking (DOR-5645): agent ids, names and team ids.
   'connectors.list_agent_allowances': 'local',
   'connectors.allow_agent_writes': 'local',

@@ -11,9 +11,8 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { streamToNodeResponse } from '../http/raw-node-stream.js';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { logger } from '../lib/logger.js';
-import { problem, type ProblemStatus } from '@dorkos/http-kit';
+import { problem } from '@dorkos/http-kit';
 import { refuseFrontDoorChange } from '../lib/caller-authority.js';
-import type { ConnectError } from '../services/runtimes/connect/connect-error.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import { frontDoorProblem, runFrontDoorWrite } from './front-door-step-up.js';
 
@@ -55,28 +54,6 @@ export function refuseCredentialChange(c: Context<ApiEnv>): Response | undefined
   if (notLocal) return notLocal;
   const refusal = refuseFrontDoorChange(honoRequestFacts(c), RUNTIME_SIGN_IN);
   return refusal ? frontDoorProblem(c, refusal) : undefined;
-}
-
-/**
- * A {@link ConnectError} as a problem document: its status kept, its honest,
- * secret-free message as the detail. A 4xx is the request's fault
- * (`invalid_request`); a 5xx is the server's or the service's (`internal_error`).
- *
- * @param c - The request's context.
- * @param err - The connect failure.
- * @returns The response.
- */
-export function connectErrorProblem(c: Context, err: ConnectError): Response {
-  if (err.status >= 500) {
-    return problem(c, 'internal_error', {
-      detail: err.message,
-      status: err.status as ProblemStatus,
-    });
-  }
-  return problem(c, 'invalid_request', {
-    detail: err.message,
-    status: err.status as ProblemStatus,
-  });
 }
 
 /**

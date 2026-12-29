@@ -242,6 +242,13 @@ const ACCOUNT_OWNER_PLACE_ROWS: ReadonlySet<string> = new Set(['POST /api/onboar
  */
 const PLACE_ROWS: ReadonlySet<string> = new Set(['POST /api/sign-in-landings/:id/retries']);
 
+/**
+ * The only `handler-rules` row whose capability declares `lowers-power`, by row key: cancelling a
+ * held action is an agent's tool too, and `handler-rules` takes no MCP surface. It has no caller
+ * bar and its row keeps no rule, so the mount lets the same callers through (DOR-4978).
+ */
+const LOWERS_POWER_ROWS: ReadonlySet<string> = new Set(['DELETE /api/connectors/holds/:holdId']);
+
 /** A route with every parameter filled in, as a request would name it. */
 function samplePath(route: string): string {
   return route.replace(/:[A-Za-z]+(?:\{[^}]*\})?/g, 'x');
@@ -294,8 +301,9 @@ describe('the network reach baseline', () => {
   // (DOR-4978). Eight more are following somebody's browser in a room and changing its canvas,
   // and allowing a document's route now names its person bar (DOR-4978). The last four change a
   // message that waits on a chat, and send one (DOR-4978), and one more chooses what runs on DorkOS
-  // credits by default, which keeps no-raise (DOR-4978).
-  it('holds its rows: 189, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // credits by default, which keeps no-raise (DOR-4978). Row 190 asks the owner to review an account
+  // change, behind the connector-requester bar (DOR-4978).
+  it('holds its rows: 190, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -306,12 +314,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 189,
+      all: 190,
       list: 9,
       refused: 45,
       observe: 20,
-      handlerRules: 115,
-      barred: 63,
+      handlerRules: 116,
+      barred: 64,
       movesWith: 0,
     });
   });
@@ -341,7 +349,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      'e26b2ddb92623717a2b67f9401fe3a2aebfb1be44af16931e17ac062ac97c943'
+      'd1d1d74ce7f617cbc5301c4cc6eaa9b660c94fb0b4ab33e1f8f0583456d733c9'
     );
   });
 
@@ -388,7 +396,11 @@ describe('a moved route keeps its network reach', () => {
     const capability = movedTo(entry)!;
     expect(reachOf(entry, capability)).toBe(row.reach);
     // The pass-through is declared, never inferred: a reachable act route says so.
-    if (row.reach === 'handler-rules') expect(capability.network).toBe('handler-rules');
+    if (LOWERS_POWER_ROWS.has(entry)) {
+      expect([row.reach, row.rules, row.bar]).toEqual(['handler-rules', ['none'], undefined]);
+      expect(capability.network).toBe('lowers-power');
+      expect(capability.surfaces.http?.callerBar).toBeUndefined();
+    } else if (row.reach === 'handler-rules') expect(capability.network).toBe('handler-rules');
     else if (row.reach !== 'observe') expect(capability.network).toBeUndefined();
     // Nothing may answer before the network line on a refused row: it must say not_from_network.
     // Except the `this-computer` bar on the rows pinned by key in THIS_COMPUTER_ROWS, whose handler

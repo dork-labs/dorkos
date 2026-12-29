@@ -300,6 +300,9 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'session-relay.link_hub',
   'session-relay.set_level',
   'feedback.create',
+  'runtimes.check_key',
+  'runtimes.check_provider_key',
+  'connectors.request_review',
 ]);
 
 /** What the home does with one call from an agent computer. */

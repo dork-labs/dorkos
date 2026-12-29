@@ -15,6 +15,7 @@ const KIND_LABEL: Record<ApprovalSubjectValue['kind'], string> = {
   page: 'Published page',
   wake: 'Watch',
   chat: 'Chat',
+  held_action: 'Waiting action',
 };
 
 export interface ApprovalSubjectProps {
@@ -54,6 +55,7 @@ export interface ApprovalSubjectProps {
  */
 export function ApprovalSubject({ subject, className }: ApprovalSubjectProps) {
   const isRequest = subject.kind === 'agent_request';
+  const isHeld = subject.kind === 'held_action';
   const idBehindInfo = isRequest || subject.kind === 'chat';
   const [showId, setShowId] = useState(false);
   const idSlot = useId();
@@ -85,11 +87,16 @@ export function ApprovalSubject({ subject, className }: ApprovalSubjectProps) {
           </span>
         )}
         {/* A request's label is who asked and the app, so on a phone it wraps
-            rather than cutting off the app; other names keep one line. */}
+            rather than cutting off the app, and so does a waiting action's, which
+            ends in who asked for it; other names keep one line. */}
         <span
           className={cn(
             'text-foreground min-w-0 text-sm font-medium',
-            isRequest ? 'break-words max-sm:flex-1 max-sm:basis-0' : 'truncate'
+            isRequest
+              ? 'break-words max-sm:flex-1 max-sm:basis-0'
+              : isHeld
+                ? 'break-words'
+                : 'truncate'
           )}
         >
           {subject.label}
@@ -108,6 +115,7 @@ export function ApprovalSubject({ subject, className }: ApprovalSubjectProps) {
           </button>
         )}
       </div>
+      {isHeld && <HeldActionNote />}
       {/* `break-all` rather than `truncate`: an id is checked character by
           character or not at all, so wrapping one is right where hiding its tail
           behind an ellipsis is not. */}
@@ -122,6 +130,23 @@ export function ApprovalSubject({ subject, className }: ApprovalSubjectProps) {
           {subject.place ?? subject.id}
         </span>
       )}
+    </div>
+  );
+}
+
+/**
+ * What a person needs in the minute before a waiting action runs. The deadline and the way to stop
+ * it come first, unmuted and above the id. A yes only lets the key send its cancel again, so what
+ * Allow does comes last.
+ */
+function HeldActionNote() {
+  return (
+    <div data-slot="held-action-note" className="text-foreground my-1 space-y-0.5 text-xs">
+      <p>It runs 60 seconds after it was asked for, unless someone cancels it.</p>
+      <p>To stop it now, press Cancel next to it in the Inbox.</p>
+      <p className="text-muted-foreground">
+        Allow only lets this key cancel it. It doesn’t stop it by itself.
+      </p>
     </div>
   );
 }

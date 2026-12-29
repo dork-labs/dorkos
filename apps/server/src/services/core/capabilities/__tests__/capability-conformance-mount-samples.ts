@@ -177,6 +177,24 @@ export function conformanceMountMoveSamples(
       contextWindow: 100_000,
       maxOutputTokens: 4096,
     },
+    // Saving and trying a runtime's key: refused before any store or service is reached.
+    'runtimes.save_doe_key': {
+      inference: {
+        source: 'local',
+        provider: 'made-up',
+        protocol: 'openai-responses',
+        endpoint: 'https://inference.example.test/v1',
+        model: 'conformance-model',
+        contextWindow: 100_000,
+        maxOutputTokens: 4096,
+      },
+      secret: 'made-up-conformance-key',
+    },
+    'runtimes.save_key': { runtime: 'codex', secret: 'made-up-conformance-key' },
+    'runtimes.save_openrouter_key': { key: 'made-up-conformance-key' },
+    'runtimes.save_provider_key': { providerId: 'openai', secret: 'made-up-conformance-key' },
+    'runtimes.check_key': { runtime: 'codex', secret: 'made-up-conformance-key' },
+    'runtimes.check_provider_key': { providerId: 'openai', secret: 'made-up-conformance-key' },
     'runtimes.check_account_usage': { id: 'conformance-account' },
     'runtimes.dismiss_found_folder': { path: '/made-up/conformance-account' },
     'sign-in-landings.get': { id: 'conformance-landing' },
@@ -305,11 +323,26 @@ export function conformanceMountMoveSamples(
     'relay.turn_on_connection': { id: 'conformance-connection' },
     // Removing a key DorkOS reaches apps with: HTTP only, behind the owner bar.
     'connectors.remove_provider_key': { provider: 'composio' },
+    'connectors.save_provider_key': {
+      provider: 'composio',
+      key: { apiKey: 'made-up-conformance-key' },
+    },
     'runtimes.keep_credits_out_of_project': { sessionId: 'conformance-session' },
     // A connection's notifications: behind the account-decision bar, refused before any service.
     'connectors.list_event_definitions': { connectionId: 'conformance-connection' },
     'connectors.list_event_subscriptions': { connectionId: 'conformance-connection' },
     'connectors.get_event_source': { connectionId: 'conformance-connection' },
+    'connectors.configure_event_source': {
+      connectionId: 'conformance-connection',
+      source: {
+        webhookSecret: 'made-up-conformance-secret',
+        publicOrigin: 'https://updates.example.test',
+      },
+    },
+    'connectors.set_writes_back': {
+      connectionId: 'conformance-connection',
+      change: { writesBackUnasked: false },
+    },
     'connectors.add_event_subscription': {
       connectionId: 'conformance-connection',
       updates: {
@@ -333,6 +366,12 @@ export function conformanceMountMoveSamples(
     'connectors.list_accessible_subscriptions': { agentId: 'conformance-agent' },
     'connectors.list_agent_usage': { agentId: 'conformance-agent' },
     'connectors.get_program_review': { reviewRequestId: 'conformance-review' },
+    // Asking for a review: behind the connector-requester bar, refused before any service.
+    'connectors.cancel_held_action': { holdId: 'made-up-hold' },
+    'connectors.request_review': {
+      action: { version: 1, kind: 'pause', connectionId: 'conformance-connection' },
+      idempotencyKey: '6be1ef29-aa17-4050-8c29-dcb235c1c372',
+    },
     // A tool server's app: the id is not a chat's, so it refuses, structured.
     'sessions.read_app_resource': { id: 'conformance-not-a-chat-id' },
     // Changing what waits on a chat: the same, before any chat is touched.

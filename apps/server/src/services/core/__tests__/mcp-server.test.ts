@@ -131,7 +131,7 @@ describe('createExternalMcpServer', () => {
     expect(server.version).toBe('1.0.0');
   });
 
-  it('registers all 61 tools', () => {
+  it('registers all 62 tools', () => {
     // Purpose: regression guard against accidental tool omissions or additions.
     // This count changes intentionally when new MCP tools are added: 40 legacy
     // hand-registered + 10 operator capabilities + `list_capabilities` from the
@@ -187,7 +187,8 @@ describe('createExternalMcpServer', () => {
     // `runs_get` and `runs_halt` (spec `send-to-an-agent` D11); `agent_send` joins
     // only with the send's deps, which these do not carry.
     createExternalMcpServer(createMinimalDeps());
-    expect(registeredTools).toHaveLength(63);
+    // 63 -> 64 for `connectors_cancel_held_action`: on every server, connected apps or not (DOR-4978).
+    expect(registeredTools).toHaveLength(64);
   });
 
   it('registers all expected tool names', () => {

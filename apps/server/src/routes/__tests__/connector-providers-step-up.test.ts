@@ -3,9 +3,6 @@
  * them (DOR-4355). Removing one stays immediate.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ConnectorProviderBootstrapper } from '../../services/connectors/bootstrap.js';
-import type { CredentialStore } from '../../services/core/credential-provider.js';
-import { createConnectorProvidersRoutes } from '../connector-providers.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { providerKeyDomain } from '../../services/connectors/provider-keys/provider-key-capabilities.js';
@@ -35,7 +32,7 @@ describe('provider key confirmation', () => {
   } as unknown as Partial<CapabilityDeps>;
   const ports = { prechecks: { 'connector-store': () => undefined } };
   const owner = frontDoorStepUpHarness(() => [
-    // Removing a key is on the capability mount and `/invoke` (DOR-4978).
+    // Both doors of each: its own path and `/invoke` (DOR-4978).
     capabilityGroup(providerKeyDomain, deps, ports),
     {
       path: '/api/capabilities',
@@ -43,13 +40,6 @@ describe('provider key confirmation', () => {
         composeRegistry([providerKeyDomain], { logger: noopLogger, ...deps }),
         ports
       ),
-    },
-    {
-      path: '/api/connectors/providers',
-      routes: createConnectorProvidersRoutes({
-        bootstrapper: bootstrapper as unknown as ConnectorProviderBootstrapper,
-        credentialStore: store as unknown as CredentialStore,
-      }),
     },
   ]);
   beforeEach(() => {

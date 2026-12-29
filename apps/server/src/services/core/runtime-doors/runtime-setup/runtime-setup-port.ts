@@ -1,7 +1,7 @@
 /**
- * What the runtime setup capabilities (`runtime-setup-reads.ts`, `runtime-setup-writes.ts`) ask
- * the computer that runs the runtimes. The composition layer wires it in
- * ({@link setRuntimeSetupPort}, from `routes/runtime-settings-reader.ts`), so these front-door
+ * What the runtime setup capabilities (`runtime-setup-reads.ts`, `runtime-setup-writes.ts`,
+ * `runtime-key-capabilities.ts`) ask the computer that runs the runtimes. The composition layer
+ * wires it in ({@link setRuntimeSetupPort}, from `routes/runtime-settings-reader.ts`), so these front-door
  * modules import no runtime code.
  *
  * @module services/core/runtime-doors/runtime-setup/runtime-setup-port
@@ -10,6 +10,7 @@ import type { AccountUsage } from '@dorkos/shared/account-usage';
 import type { LOGIN_RUNTIME_TYPES } from '@dorkos/shared/agent-runtime';
 import type { DoeInferenceConfig } from '@dorkos/shared/config-schema';
 import type {
+  CredentialCheckResult,
   DelegatedLoginResult,
   DoeCreditsCatalog,
   OllamaInstalledModel,
@@ -49,6 +50,24 @@ type AccountUsageOutcome =
   | { readonly kind: 'unknown-account' }
   /** The usage store is not running yet. */
   | { readonly kind: 'not-ready' };
+
+/** What saving or trying a key came to. Anything unexpected throws. */
+export type RuntimeKeyOutcome<T> =
+  | { readonly kind: 'done'; readonly result: T }
+  /** The service's own no: the status it answers and its sentence, which never holds the key. */
+  | { readonly kind: 'refused'; readonly status: number; readonly said: string };
+
+/** Where a saved key is kept, never the key; `null` when the runtime keeps its own. */
+interface SavedKey {
+  readonly ref: string | null;
+}
+
+/** A key for one of OpenCode's services. With no `secret`, the saved one. */
+interface ProviderKey<Secret> {
+  readonly providerId: string;
+  readonly secret: Secret;
+  readonly baseURL: string | null;
+}
 
 /** The runtime setup work, as the running server does it. A failure throws. */
 export interface RuntimeSetupPort {
@@ -91,6 +110,53 @@ export interface RuntimeSetupPort {
    * @returns `not-found` when the list does not offer that folder.
    */
   hideFoundFolder(folder: string): 'hidden' | 'not-found';
+  /**
+   * Save the DorkOS model's key with its settings, under an account name when one is given.
+   *
+   * @param inference - The setup the key is for.
+   * @param secret - The key.
+   * @param profileId - The account to save it as.
+   */
+  saveDoeKey(
+    inference: DoeInferenceConfig,
+    secret: string,
+    profileId?: string
+  ): Promise<RuntimeKeyOutcome<void>>;
+  /**
+   * Try, then save, the key one runtime runs on.
+   *
+   * @param type - The runtime, as the caller named it.
+   * @param secret - The key.
+   */
+  saveKey(type: string, secret: string): Promise<RuntimeKeyOutcome<SavedKey>>;
+  /**
+   * Try, then save, an OpenRouter key and send OpenCode through it.
+   *
+   * @param key - The key.
+   * @returns `ok: false` with why, when OpenRouter did not take it.
+   */
+  saveOpenRouterKey(key: string): Promise<{ ok: boolean; error?: string }>;
+  /**
+   * Try, then save, the key for one of OpenCode's services and choose that service.
+   *
+   * @param key - The service, its key (empty keeps the saved one) and its address.
+   */
+  saveProviderKey(key: ProviderKey<string>): Promise<RuntimeKeyOutcome<SavedKey>>;
+  /**
+   * Try a runtime's key and save nothing.
+   *
+   * @param type - The runtime, as the caller named it.
+   * @param secret - The key, or `null` for the saved one.
+   */
+  checkKey(type: string, secret: string | null): Promise<RuntimeKeyOutcome<CredentialCheckResult>>;
+  /**
+   * Try a key for one of OpenCode's services and save nothing.
+   *
+   * @param key - The service, the key (`null` for the saved one) and the address.
+   */
+  checkProviderKey(
+    key: ProviderKey<string | null>
+  ): Promise<RuntimeKeyOutcome<CredentialCheckResult>>;
 }
 
 /** Set by the running server; absent, every call says the runtimes are still starting. */

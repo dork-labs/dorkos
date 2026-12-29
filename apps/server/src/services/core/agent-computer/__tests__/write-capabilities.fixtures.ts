@@ -112,7 +112,6 @@ export const HAND_ROUTES: ReadonlyMap<string, readonly [route: string, why?: str
     ['session.compact', ['POST /api/sessions/:sessionId/command-intents/:intent', APP_PATH]],
     ['heartbeat.end_beat', null],
     ['approvals.withdraw', null],
-    ['connectors.cancel_held_action', ['DELETE /api/connectors/holds/:holdId', APP_PATH]],
     ['relay_notify_user', null],
     ['rooms.post', ['POST /api/rooms/:id/entries']],
     ['rooms.react', ['POST /api/rooms/:id/entries/:entryId/reactions']],
@@ -163,6 +162,7 @@ export const WRITES_BY_NAME: readonly string[] = [
 /** Writes an agent runs through its tools here, whose own REST path is a person's. */
 export const TOOL_ONLY: ReadonlyMap<string, string> = new Map([
   ['wakes.cancel', 'an agent cancels with its tool, on its own chat; the path is a person’s'],
+  ['connectors.cancel_held_action', 'an agent cancels with its tool; the path is the app’s'],
   ['page.preview', 'an agent previews with its tool; the path is the app’s'],
   ['runtime-control.status', 'the path is the program’s that started the chat'],
 ]);

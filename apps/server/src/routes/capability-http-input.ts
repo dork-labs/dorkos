@@ -61,6 +61,18 @@ export function requestInput(c: Context<ApiEnv>, surface: HttpSurface): unknown 
 }
 
 /**
+ * Drop a request's body once its input was read, for a surface whose body carries a secret
+ * (`http.secretBody`): a held call keeps the request it answers, so the input it holds is then
+ * the only copy, and goes when the hold does.
+ *
+ * @param c - The request, on the capability's own path or on `/invoke`.
+ */
+export function dropRequestBody(c: Context<ApiEnv>): void {
+  c.set('body', undefined);
+  (c.env.incoming as { body?: unknown }).body = undefined;
+}
+
+/**
  * The failure a query field the surface does not read is refused with (`http.refuseUnknownQuery`),
  * or `undefined` when there is none or the surface ignores them.
  *

@@ -182,6 +182,7 @@ const BY_LEVEL = [
 /** The capabilities only a key at Full autonomy runs. An id is here or in {@link BY_LEVEL}, never both. */
 const FULL_ONLY = [
   'admin.restart',
+  'connectors.request_review',
   'lan-access.set',
   'marketplace.apply_updates',
   'marketplace.create_dev_link',
@@ -191,6 +192,8 @@ const FULL_ONLY = [
   // An agent's setup, the words it runs on included.
   'mesh.update_agent',
   'relay.claim_chat',
+  'runtimes.check_key',
+  'runtimes.check_provider_key',
   'sessions.fork',
   'sessions.mark_opened',
   'sessions.reload_plugins',

@@ -163,7 +163,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // owner to confirm it's them. A program's own reads by its API key refuse agents too:
     // `connectors.list_accessible_connections`, `connectors.list_accessible_operations`,
     // `connectors.list_accessible_subscriptions`, `connectors.list_agent_usage` and
-    // `connectors.get_program_review`. `connectors.list_catalog` is the app catalog.
+    // `connectors.get_program_review`; `connectors.request_review` takes a program or the owner.
+    // `connectors.list_catalog` is the app catalog.
     covers: ['connector.', 'connectors.'],
     areas: ['permissions'],
     gate: 'per-app grant',
@@ -442,6 +443,12 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'runtimes.list_ollama_models',
       'runtimes.start_login',
       'runtimes.set_doe_inference',
+      'runtimes.save_doe_key',
+      'runtimes.save_key',
+      'runtimes.save_openrouter_key',
+      'runtimes.save_provider_key',
+      'runtimes.check_key',
+      'runtimes.check_provider_key',
       'runtimes.check_account_usage',
       'runtimes.dismiss_found_folder',
       'sign-in-landings.',

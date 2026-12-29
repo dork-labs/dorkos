@@ -108,7 +108,7 @@ export function createConnectorMethods(baseUrl: string) {
       provider: string,
       secret: string
     ): Promise<ConnectorProviderStatus> {
-      return (await api.call('connectors.updateProvidersCredential', {
+      return (await api.call('connectors.save_provider_key', {
         path: { provider },
         body: { secret },
       })) as ConnectorProviderStatus;
@@ -197,7 +197,7 @@ export function createConnectorMethods(baseUrl: string) {
       connectionId: string,
       input: ConfigureConnectionEventSource
     ): Promise<ConnectionEventSourceStatus> {
-      return (await api.call('connectors.updateConnectionsEventsSource', {
+      return (await api.call('connectors.configure_event_source', {
         path: { connectionId },
         body: input,
       })) as ConnectionEventSourceStatus;
@@ -379,7 +379,7 @@ export function createConnectorMethods(baseUrl: string) {
     async createConnectorManagementReview(
       input: ConnectorManagementReviewCreateRequest
     ): Promise<ConnectorManagementReviewItem> {
-      return (await api.call('connectors.createReviews', {
+      return (await api.call('connectors.request_review', {
         body: input,
       })) as ConnectorManagementReviewItem;
     },
@@ -470,7 +470,7 @@ export function createConnectorMethods(baseUrl: string) {
     },
 
     async cancelHeldConnectorAction(holdId: string): Promise<CancelHeldActionResponse> {
-      return (await api.call('connectors.cancel_hold', {
+      return (await api.call('connectors.cancel_held_action', {
         path: { holdId },
       })) as CancelHeldActionResponse;
     },

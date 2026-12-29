@@ -19,7 +19,6 @@ import {
 } from '@dorkos/db';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { createConnectorWritesBackRoutes } from '../connector-writes-back.js';
 import { writesBackStore } from '../../services/connectors/access/writes-back-store.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import {
@@ -78,7 +77,7 @@ describe('writes-back routes', () => {
     }
   });
 
-  // Reading the switch is `connectors.get_writes_back` on the mount (DOR-4978), behind the same bar.
+  // Reading and changing the switch are on the mount (DOR-4978), behind one bar.
   function app() {
     const bar = {
       resolveOwner: () => OWNER,
@@ -87,21 +86,13 @@ describe('writes-back routes', () => {
     };
     const doors = { writesBack: writesBackStore(db) } as unknown as ConnectionAccessDeps;
     return fixtureTarget.mount(
-      honoGroupListener([
+      honoGroupListener(
         capabilityGroup(
           connectionAccessDomain,
           { connectionAccessDeps: doors },
           { accountDecision: bar }
-        ),
-        {
-          path: '/api/connectors',
-          routes: createConnectorWritesBackRoutes({
-            store: writesBackStore(db),
-            ...bar,
-            now: () => new Date(NOW),
-          }),
-        },
-      ])
+        )
+      )
     );
   }
 

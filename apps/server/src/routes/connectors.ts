@@ -1,25 +1,22 @@
 /**
  * Every `/api/connectors` group, in the one order they answer in.
  *
- * Eight groups share the prefix, and the order is part of what they answer:
+ * Five groups share the prefix, and the order is part of what they answer:
  *
- * 1. **Provider keys** (`/providers`), behind their own migration gate.
- * 2. **Notifications** (`/connections/:id/events/*`): any path under one
- *    connection's notifications asks for the owner before anything else, and
- *    these routes answer their own errors.
- * 3. **Owner reviews and grant changes**, whose migration gate has no path:
+ * 1. **Notifications** (`/connections/:id/events/*`): any path under one
+ *    connection's notifications asks for the owner before anything else.
+ * 2. **Answering an owner review**, whose migration gate has no path:
  *    it stands in front of every group after it as well.
- * 4. **Connections resources** (the catalog, accounts, sign-in flows).
- * 5. **Program execution and usage**, added once the capability registry
+ * 3. **Connections resources** (the catalog, accounts, sign-in flows).
+ * 4. **Program execution and usage**, added once the capability registry
  *    exists.
- * 6. **Held actions** (`DELETE /holds/:id`): cancelling an agent's action in
- *    a connected app while it waits out its cancel window.
- * 7. **Mini app access**: the one page outside the app where a person
+ * 5. **Mini app access**: the one page outside the app where a person
  *    gives a mini app a yes (`routes/mini-app-access-page.ts`). The list and
  *    taking a yes back are capabilities the mount serves
  *    (`services/connectors/owner-access/`, DOR-4978).
- * 8. **Writes back** (`/connections/:id/writes-back`): the person's switch that lets an agent
- *    that only read an app write back to it without asking (DOR-4794).
+ *
+ * Provider keys, asking for a review, cancelling a held action and the
+ * writes-back switch are capabilities the mount serves too (DOR-4978).
  *
  * No route in one group shares a method and path with a route in another, so
  * a `:param` in one never claims a literal path another group answers. The
@@ -43,27 +40,16 @@ import {
   type ConnectorManagementRouterDeps,
 } from './connector-management.js';
 import {
-  createConnectorProvidersRoutes,
-  type ConnectorProvidersRouterDeps,
-} from './connector-providers.js';
-import {
   createConnectorResourcesRoutes,
   type ConnectorResourcesRouterDeps,
 } from './connector-resources.js';
-import { createConnectorHoldRoutes, type ConnectorHoldRouterDeps } from './connector-holds.js';
 import {
   createMiniAppAccessPageRoutes,
   type MiniAppAccessPageRouterDeps,
 } from './mini-app-access-page.js';
-import {
-  createConnectorWritesBackRoutes,
-  type ConnectorWritesBackRouterDeps,
-} from './connector-writes-back.js';
 
 /** What the connector groups read, one entry per group. */
 export interface ConnectorRoutesDeps {
-  /** Provider keys and their status (`/providers`). */
-  providers: ConnectorProvidersRouterDeps;
   /** The owner's notification setup (`/connections/:id/events/*`). */
   events: ConnectorEventsRouterDeps;
   /** Owner reviews, agent requests and grant changes. */
@@ -72,12 +58,8 @@ export interface ConnectorRoutesDeps {
   resources: ConnectorResourcesRouterDeps;
   /** Program execution and usage; set once the capability registry is composed. */
   execution?: ConnectorExecutionRouterDeps;
-  /** Cancelling an agent's action while it waits out its cancel window (`/holds`). */
-  holds?: ConnectorHoldRouterDeps;
   /** The page outside the app where a person gives a mini app a yes (`/mini-app-access`). */
   miniAppAccess?: MiniAppAccessPageRouterDeps;
-  /** Whether an agent that only read an app may write back to it unasked (DOR-4794). */
-  writesBack?: ConnectorWritesBackRouterDeps;
 }
 
 /**
@@ -100,14 +82,11 @@ function passOnFailure(error: Error, c: Context<ApiEnv>): never {
 export function createConnectorRoutes(deps: ConnectorRoutesDeps): Hono<ApiEnv> {
   const app = new Hono<ApiEnv>();
   app.onError(passOnFailure);
-  app.route('/providers', createConnectorProvidersRoutes(deps.providers));
   app.route('/', createConnectorEventsRoutes(deps.events));
   app.route('/', createConnectorManagementRoutes(deps.management));
   app.route('/', createConnectorResourcesRoutes(deps.resources));
   if (deps.execution) app.route('/', createConnectorExecutionRoutes(deps.execution));
-  if (deps.holds) app.route('/', createConnectorHoldRoutes(deps.holds));
   // The spending writes are `connectors.set_spending_*` on the capability mount (DOR-4978).
-  if (deps.writesBack) app.route('/', createConnectorWritesBackRoutes(deps.writesBack));
   if (deps.miniAppAccess) app.route('/', createMiniAppAccessPageRoutes(deps.miniAppAccess));
   return app;
 }
