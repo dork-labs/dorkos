@@ -8,6 +8,7 @@ export { heartbeatDomain, withBeatBypassCount, END_BEAT_TOOL } from './heartbeat
 export { isBeatTurn } from './beat-turns.js';
 export {
   startHeartbeats,
+  stopBeats,
   stopHeartbeats,
   type HeartbeatsHandle,
   type HeartbeatsWiringDeps,

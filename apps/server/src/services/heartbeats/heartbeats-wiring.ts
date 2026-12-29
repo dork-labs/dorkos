@@ -487,6 +487,14 @@ export function runningHeartbeats(): HeartbeatsHandle | undefined {
   return running;
 }
 
+/**
+ * Start no more beats, as DorkOS begins to shut down. What a turn still draining needs to end its
+ * beat stays until {@link stopHeartbeats}.
+ */
+export function stopBeats(): void {
+  running?.runner.stop();
+}
+
 /** Stop the heartbeats {@link startHeartbeats} started, at shutdown. */
 export function stopHeartbeats(): void {
   running?.stop();

@@ -17,7 +17,7 @@ import { HeartbeatStore } from '../../heartbeat-store.js';
 import { RaiseStore } from '../raise-store.js';
 import { BeatOutbox } from '../../outbox.js';
 import { BeatRunner, type BeatAgent } from '../../beat-runner.js';
-import type { BeatTurnLauncher } from '../../beat-launch.js';
+import type { BeatTurnEnd, BeatTurnLauncher } from '../../beat-launch.js';
 import { endBeatTurn, registerBeatTurn, resetBeatTurns } from '../../beat-turns.js';
 import { queueManagerChange } from '../report-beat.js';
 import { nextReportSlot } from '../report-clock.js';
@@ -49,6 +49,11 @@ let manager: string;
 let away: { until: string | null } | null;
 let currentSession = '';
 let dmFails = false;
+/** Leave each launched turn working until {@link endTurn} ends it. */
+let turnsHang = false;
+/** Keep each launch waiting for a slot until heartbeats stop. */
+let waitsForSlot = false;
+let endTurn: ((outcome: BeatTurnEnd) => void) | undefined;
 let box: BeatOutbox;
 let ids = 0;
 
@@ -62,8 +67,16 @@ const clock = {
 function launcher(): BeatTurnLauncher {
   return {
     async launch(request) {
+      if (waitsForSlot) {
+        await new Promise((resolve) => request.signal?.addEventListener('abort', resolve));
+        return { status: 'refused', message: 'Heartbeats stopped before it began.' };
+      }
       launches.push(request.content);
       currentSession = request.sessionId;
+      if (turnsHang) {
+        endTurn = request.onSettled;
+        return { status: 'started', sessionId: request.sessionId };
+      }
       void (async () => {
         for await (const _event of runtime.sendMessage(request.sessionId, request.content)) {
           // Drain the turn.
@@ -173,6 +186,9 @@ beforeEach(() => {
   manager = 'acct-owner';
   away = null;
   dmFails = false;
+  turnsHang = false;
+  waitsForSlot = false;
+  endTurn = undefined;
   ids = 0;
   initAuditTrail({
     log: new AuditLog(db),
@@ -249,6 +265,131 @@ describe('delivering a report', () => {
     // Owed, so it runs when they are back.
     expect(r.nextReportAt(juno.id)?.toISOString()).toBe('2026-10-14T13:00:00.000Z');
     r.stop();
+  });
+});
+
+describe('a report a restart cuts short', () => {
+  /** Start the day's report turn and leave it working. */
+  async function cutMidReport(): Promise<BeatRunner> {
+    queue('Two invoices are overdue.');
+    const r = runner();
+    await r.start();
+    await vi.advanceTimersByTimeAsync(MONDAY_9AM - MONDAY_8AM);
+    await settle();
+    expect(launches).toHaveLength(1);
+    return r;
+  }
+
+  /** The next process: a new runner over the same database, whose report turn answers. */
+  async function restart(): Promise<BeatRunner> {
+    resetBeatTurns();
+    endTurn = undefined;
+    turnsHang = false;
+    runtime.withScenarios([endsWith({ summary: 'Reported.', report: 'At risk: two invoices.' })]);
+    const r = runner();
+    await r.start();
+    return r;
+  }
+
+  it.each([
+    ['DorkOS shut down under it', 'cut'],
+    ['its runtime stopped it as DorkOS shut down', 'ok'],
+    ['its runtime failed as DorkOS shut down', 'failed'],
+    ['DorkOS was killed under it', undefined],
+  ] as const)('runs again and arrives once: %s', async (_name, ending) => {
+    turnsHang = true;
+    const before = await cutMidReport();
+    before.stop();
+    if (ending) endTurn?.(ending);
+    await settle();
+    expect(dms).toEqual([]);
+
+    const after = await restart();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await settle();
+    expect(launches).toHaveLength(2);
+    expect(launches[1]).toContain('Two invoices are overdue.');
+    expect(dms).toEqual([{ to: 'acct-owner', text: 'At risk: two invoices.' }]);
+    expect(reportBeats().map((beat) => beat.outcome)).toEqual(['skipped', 'worked']);
+    expect(store.getState(juno.id)?.consecutiveFailures ?? 0).toBe(0);
+
+    // Nothing more is owed until tomorrow.
+    await vi.advanceTimersByTimeAsync(6 * 60 * 60_000);
+    expect(dms).toHaveLength(1);
+    after.stop();
+  });
+
+  it('runs again when DorkOS shut down before its turn could start', async () => {
+    queue('Two invoices are overdue.');
+    waitsForSlot = true;
+    const before = runner();
+    await before.start();
+    await vi.advanceTimersByTimeAsync(MONDAY_9AM - MONDAY_8AM);
+    await settle();
+    before.stop();
+    await settle();
+    expect(reportBeats()).toMatchObject([{ outcome: 'skipped' }]);
+
+    waitsForSlot = false;
+    const after = await restart();
+    await vi.advanceTimersByTimeAsync(5 * 60_000);
+    await settle();
+    expect(dms).toEqual([{ to: 'acct-owner', text: 'At risk: two invoices.' }]);
+    after.stop();
+  });
+
+  it('stays stopped when a person stopped it just before the shutdown', async () => {
+    turnsHang = true;
+    const before = await cutMidReport();
+    before.stop();
+    endTurn?.('stopped');
+    await settle();
+    const after = await restart();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(launches).toHaveLength(1);
+    expect(dms).toEqual([]);
+    after.stop();
+  });
+
+  it('is not written again once it was handed over', async () => {
+    turnsHang = true;
+    const before = await cutMidReport();
+    before.stop();
+    // Killed after the report reached the outbox, before its beat was recorded as done.
+    await box.deliverReport({
+      agent: juno,
+      beatId: reportBeats()[0]!.id,
+      chatSessionId: 'chat',
+      to: 'acct-owner',
+      text: 'At risk: two invoices.',
+      lineIds: [],
+    });
+    expect(dms).toHaveLength(1);
+
+    const after = await restart();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(launches).toHaveLength(1);
+    expect(dms).toHaveLength(1);
+    expect(reportBeats()).toMatchObject([{ outcome: 'worked' }]);
+    after.stop();
+  });
+
+  it('waits for the next regular report after three restarts cut it in a day', async () => {
+    turnsHang = true;
+    let r = await cutMidReport();
+    for (let i = 0; i < 2; i += 1) {
+      r.stop();
+      resetBeatTurns();
+      r = runner();
+      await r.start();
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      await settle();
+    }
+    expect(launches).toHaveLength(3);
+    r.stop();
+    const after = await restart();
+    expect(after.nextReportAt(juno.id)?.getTime()).toBe(MONDAY_9AM + 24 * 60 * 60_000);
+    after.stop();
   });
 });
 

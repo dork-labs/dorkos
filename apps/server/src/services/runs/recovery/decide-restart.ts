@@ -24,6 +24,11 @@ export interface RestartFacts {
    */
   settledElsewhere: (run: TurnRun) => boolean;
   /**
+   * Whether whoever started the run starts its work again after a restart (a
+   * report heartbeat): carrying the run on too would do it twice. Absent is no.
+   */
+  startsAgain?: (run: TurnRun) => boolean;
+  /**
    * Whether a room chain already **answered** in the room. "Answered" is
    * exactly one of the three stamps saved under the chain in
    * `room_turn_answers` (`rooms/turn-answers/turn-answers.ts`): a post the
@@ -92,6 +97,7 @@ export function decideRestart(run: TurnRun, facts: RestartFacts): RestartDecisio
   // answer, so a restart that caught the run before its end was saved starts no
   // second turn (the packaged Community proof, #4833). Its chain writes no line.
   if (run.origin?.kind === 'room' && facts.chainAnswered?.(run.chainId)) return 'quiet';
+  if (facts.startsAgain?.(run)) return 'quiet';
   if (run.waitingOnPerson) return 'waited_on_you';
   // A turn nobody asked for: a lost-work wake covers what died with it.
   if (run.openedBy === 'runtime') return 'quiet';

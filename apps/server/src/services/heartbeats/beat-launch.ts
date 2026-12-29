@@ -34,6 +34,12 @@ import type { FileVersionPort, HeartbeatFileVersion } from './marked-file/file-v
 export type BeatLaunchResult =
   { status: 'started'; sessionId: string } | { status: 'refused'; message: string };
 
+/**
+ * How a beat turn ended: `stopped` when someone stopped it, `cut` when DorkOS stopped under it.
+ * Neither is the agent failing.
+ */
+export type BeatTurnEnd = 'ok' | 'failed' | 'stopped' | 'cut';
+
 /** What a beat turn is started with. */
 export interface BeatLaunchRequest {
   /** The beat chat. */
@@ -74,7 +80,7 @@ export interface BeatLaunchRequest {
   /** Heartbeats stopped: a turn still waiting to start is taken back. */
   signal?: AbortSignal;
   /** Called once when the turn ends; `refusal` when it never reached the agent. */
-  onSettled: (outcome: 'ok' | 'failed', refusal?: string) => void;
+  onSettled: (outcome: BeatTurnEnd, refusal?: string) => void;
 }
 
 /** The seams the runner reaches a chat through. */
@@ -127,11 +133,16 @@ function notStartedLine(run: TurnRun): string {
 /**
  * How a beat's turn settled, as the runner reads it: a turn the runtime
  * refused before the agent saw it (DOR-2994) carries the refusal, and a turn
- * a person stopped is not the agent failing.
+ * a person stopped is not the agent failing. Nor is one DorkOS's own shutdown cut.
  */
-function settledAs(run: TurnRun): [outcome: 'ok' | 'failed', refusal?: string] {
+function settledAs(run: TurnRun): [outcome: BeatTurnEnd, refusal?: string] {
   if (run.ending === 'refused') {
     return ['failed', run.endingDetail.refusal ?? 'The runtime refused the turn.'];
+  }
+  if (run.ending === 'shutdown' || run.ending === 'stopped') {
+    const asked = run.endingDetail.stopRequests?.some((request) => request.via === 'stop');
+    if (asked) return ['stopped'];
+    if (run.ending === 'shutdown') return ['cut'];
   }
   return run.ending === 'completed' || run.ending === 'stopped' ? ['ok'] : ['failed'];
 }

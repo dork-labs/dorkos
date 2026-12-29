@@ -23,6 +23,7 @@ import { reserveBeatChat, type CheckFreshBeatChat } from './beat-birth.js';
 import type { BeatChat } from './beat-chat.js';
 import { storedSpellings, storedSpellingsOf } from './renamed-keys.js';
 import { beatsMark, markBeat, type BeatsMark } from './raises/beat-marks.js';
+import { cutBeatEnd } from './raises/cut-beat.js';
 
 /** A patch to one agent's state row. */
 export type HeartbeatStatePatch = Partial<Omit<HeartbeatStateRow, 'agentId'>>;
@@ -197,6 +198,11 @@ export class HeartbeatStore {
   /** Beats still open: a restart found them mid-beat (spec §3.2). */
   openBeats(): HeartbeatBeatRow[] {
     return this.db.select().from(heartbeatBeats).where(isNull(heartbeatBeats.endedAt)).all();
+  }
+
+  /** How a beat a restart cut short is recorded (`raises/cut-beat.ts`). */
+  cutBeatEnd(beat: Parameters<typeof cutBeatEnd>[1]): ReturnType<typeof cutBeatEnd> {
+    return cutBeatEnd(this.db, beat);
   }
 
   /**
