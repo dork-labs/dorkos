@@ -1127,7 +1127,7 @@ check 'the format error never echoes bad_version' no "$(job plan | grep -E '::er
 # names a workflow that exists; only a trusted wake reaches `plan`, and nothing
 # of the waking run passes `due`.
 listened=$(awk '/^  workflow_run:$/ {on = 1; next} on && /^  [a-z_]+:/ {exit} on && /^      - / {sub(/^      - /, ""); print}' "$wf")
-check 'the release wakes on its own sub-workflows, release-qa and four scheduled ones' 11 "$(grep -c . <<<"$listened")"
+check 'the release wakes on its own sub-workflows, release-qa, four scheduled ones and the slot wait' 12 "$(grep -c . <<<"$listened")"
 check 'release-qa finishing wakes the release' yes "$(grep -qx 'release-qa' <<<"$listened" && echo yes || echo no)"
 # GitHub drops many scheduled ticks (ledger 261221-151944): independent
 # scheduled workflows wake the cut too. None of them runs once per pull request.
@@ -1187,10 +1187,11 @@ while [ -n "$queue" ]; do
     queue=$(printf '%s\n%s' "$queue" "$src" | grep .)
   fi
 done
-# Today: the seven release workflows and the four scheduled wakes; release-watch
+# Today: the seven release workflows, the four scheduled wakes and release-slot
+# (a push to main or a schedule; its fixtures: test-release-slot.sh); release-watch
 # and review-redispatch also wake on Release Publish and CLI Smoke Test, which
-# are already sources. None of the eleven runs for a pull request.
-check 'every wake source, one hop on, was read' 11 "$(grep -c . <<<"$seen")"
+# are already sources. None of the twelve runs for a pull request.
+check 'every wake source, one hop on, was read' 12 "$(grep -c . <<<"$seen")"
 contains 'due goes on only for a schedule or a trusted event' \
   "contains(fromJSON('[\"schedule\",\"workflow_dispatch\",\"workflow_run\",\"push\"]'), github.event.workflow_run.event)" "$(job due)"
 contains 'plan needs a trusted wake, never the slot alone' \

@@ -99,6 +99,8 @@ name: daily-release
 #     one of those still runs dispatches nothing: `decide` waits on a running
 #     artifact build or publish, and counts a running surface or Homebrew run
 #     as a run;
+#   - release-slot.yml, which waits for the slot and ends just past it, so a
+#     day with no merge after 12:07 still cuts (ledger 261229-124500);
 #   - release-wake.yml, for a run this file dispatched: an action=advance
 #     dispatch, which never starts a cut;
 #   - a finished run of a few other scheduled workflows (ledger
@@ -154,6 +156,8 @@ on:
       - release-watch
       - review-redispatch
       - ci-steward
+      # Waits for 12:07Z and ends just past it (ledger 261229-124500).
+      - release-slot
     types: [completed]
   workflow_dispatch:
     inputs:

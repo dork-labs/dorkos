@@ -629,6 +629,15 @@ tracked:
       verdict reads the worst one. Read by hand from the release PR's
       merged_at and the tag's commit time (ledger 261219-200000); not computed
       by the daily collector.
+  - id: tracked.release-slot-start-minutes
+    unit: minutes
+    definition: >-
+      Per UTC day with no release hold set at 12:07 UTC, the time from 12:07
+      UTC to the start of the first daily-release.yml run at or after it that
+      a person did not start, over the window's days; the verdict reads the
+      worst one. A day whose cut a person dispatched, or with no cut run,
+      counts as 1440. Read by hand from `gh run list -w daily-release.yml`
+      (ledger 261229-124500); not computed by the daily collector.
   - id: tracked.release-step-wake-minutes
     unit: minutes
     definition: >-

@@ -218,7 +218,7 @@ A daily release runs on GitHub from the first check to the post-publish verdict.
 | `homebrew`  | Release published with its `.dmg`: dispatch Update Homebrew Formula.                                                                                                       |
 | `backmerge` | Pick the tagged release commit onto main and open its PR with auto-merge. A conflicting back-merge PR is closed and rebuilt (`rebackmerge`) twice, then it opens an issue. |
 
-**What wakes it.** The 12:07 UTC cron, a net at :17, :37 and :57 every hour, and `workflow_run` on the workflows that matter: CLI Smoke Test, Browser Native Release Artifact, Release Publish, Desktop Release, Publish Docker Image, Update Homebrew Formula and release-qa. Four more scheduled workflows are wakes too, because they run on their own clock and never once per pull request: red-budget, release-watch, review-redispatch and ci-steward. And `release-wake.yml`, below. A wake while a sub-workflow still runs dispatches nothing. A failed Release Publish is refused, never re-dispatched.
+**What wakes it.** The 12:07 UTC cron, a net at :17, :37 and :57 every hour, and `workflow_run` on the workflows that matter: CLI Smoke Test, Browser Native Release Artifact, Release Publish, Desktop Release, Publish Docker Image, Update Homebrew Formula and release-qa. Four more scheduled workflows are wakes too, because they run on their own clock and never once per pull request: red-budget, release-watch, review-redispatch and ci-steward. So is `release-slot.yml`: a push to `main` or a schedule from 06:20 UTC starts it, and it ends just past 12:07 UTC, so the cut starts on a day with no merge after the slot. And `release-wake.yml`, below. A wake while a sub-workflow still runs dispatches nothing. A failed Release Publish is refused, never re-dispatched.
 
 **Trust rule.** A wake is only a wake. `due` goes on only for a finished run that a `schedule`, `workflow_dispatch`, `workflow_run` or `push` started, from this repository, on `main` or an exact `vX.Y.Z` tag. A pull request's, comment's, issue's or fork's run never reaches `plan`. Nothing else of the waking run is read. The CI fixtures in `scripts/test-daily-release.sh` fail if a workflow in the wake list can start from anything else.
 
@@ -265,12 +265,13 @@ If you find a step that needs a Mac, that is a bug in this section: file it.
 
 Others see the same: [GitHub community discussion #201738](https://github.com/orgs/community/discussions/201738) reports a daily cron starting 8 to 14 hours late, with a day dropped.
 
-So a once-a-day workflow here does four things (ledger `261124-161126`, `261217-220709`):
+So a once-a-day workflow here does these things (ledger `261124-161126`, `261217-220709`):
 
 1. **Its cron sits off minute 0**, the busiest minute: `daily-release.yml` at 12:07 UTC (06:07 Chicago in winter, 07:07 in summer), `review-daily-sweep.yml` at 17:13 UTC. The release slot is early so a late start usually still leaves the working day to tag and publish.
 2. **Backstops** run the same file after every `CLI Smoke Test` on `main`, after the release's own workflows, and after four other scheduled workflows (see "The daily release, end to end"), so any one of them starts the day's slot when the cron did not.
-3. **A `due` job** (`scripts/timed-slot.sh`) lets a run go on only once today's slot has passed and no run has done it yet. So the cron and the backstop never do the slot twice.
-4. **A hand dispatch** still works at any time. A dispatched cut takes the day's slot. The day is the UTC day, so a cut by hand after 00:00 UTC (18:00 Chicago in winter) uses up the next day's slot.
+3. **A waiting run**, for the release only: `release-slot.yml` starts on a merge in the hours before the slot and ends just past it, which wakes `daily-release.yml` (ledger `261229-124500`).
+4. **A `due` job** (`scripts/timed-slot.sh`) lets a run go on only once today's slot has passed and no run has done it yet. So the cron and the backstop never do the slot twice.
+5. **A hand dispatch** still works at any time. A dispatched cut takes the day's slot. The day is the UTC day, so a cut by hand after 00:00 UTC (18:00 Chicago in winter) uses up the next day's slot.
 
 ## Merging: auto-merge at open, the PR-side gates, and the door
 
