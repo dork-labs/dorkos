@@ -111,8 +111,9 @@ Not "usually not" — never, under `auto`, regardless of how safe it looks:
 
 ## Reading a red Dependabot PR
 
-Dependabot never diagnoses. The next weekly run force-pushes a larger version
-of the same failure, so a red group PR stays red until someone reads it.
+Dependabot never diagnoses, so a red PR stays red until someone reads it. (Its
+npm version updates are off; expect security updates and the monthly Actions
+bump.)
 Read the signature before the diff — in this repo the cause is almost always
 one of these, and the fix is different for each:
 
