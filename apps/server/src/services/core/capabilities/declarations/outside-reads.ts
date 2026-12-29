@@ -38,6 +38,8 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.read_file': 'outside',
   'rooms.list_canvas': 'outside',
   'rooms.read_canvas_document': 'outside',
+  // A change answers the document as the room now has it.
+  'rooms.change_canvas_document': 'outside',
   // A person's alone (an agent gets 403): the file changes an agent made, for a person's review.
   'rooms.read_canvas_diff': 'outside',
   // A person's too: on a conflict it answers the file as an agent left it.

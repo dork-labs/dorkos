@@ -27,6 +27,7 @@ import {
 } from '@dorkos/shared/heartbeat-schemas';
 import type { BeatAgent, BeatRunner } from './beat-runner.js';
 import { frontmatterInForce } from './beat-plan.js';
+import type { FileVersionPort } from './marked-file/file-version.js';
 import type { HeartbeatStore } from './heartbeat-store.js';
 import type { RaiseStore } from './raises/raise-store.js';
 import { reportMaterial } from './raises/report-material.js';
@@ -47,6 +48,8 @@ export interface HeartbeatStatusInput {
   raises: Pick<RaiseStore, 'queuedItems' | 'turnSummariesSince'>;
   /** Who the agent reports to. */
   managerOf(agentId: string): string;
+  /** Which version of its file a text is, and what it carries; absent, the page says neither. */
+  fileVersions?: Pick<FileVersionPort, 'versionOf'>;
   /** `heartbeats.enabled`. */
   enabled: boolean;
   /** Whether a runtime id is one this server runs. */
@@ -81,6 +84,10 @@ export async function heartbeatStatus(
       : settings.wake === 'off'
         ? 'Heartbeat off.'
         : null;
+  const file =
+    read.kind === 'absent' || read.text === undefined
+      ? undefined
+      : input.fileVersions?.versionOf(agent.id, read.text);
   const next = input.runner.nextBeatAt(agent.id);
   const nextReport = input.runner.nextReportAt(agent.id);
   const lastReportAt = store.getState(agent.id)?.lastReportAt ?? null;
@@ -90,6 +97,13 @@ export async function heartbeatStatus(
     nextBeatAt: next ? next.toISOString() : null,
     skippedReason,
     fileError: read.kind === 'invalid' ? read.error : null,
+    fileMark: file?.marked
+      ? {
+          version: file.contentHash,
+          since: file.since,
+          sessionId: viewerIsOwner ? file.sessionId : null,
+        }
+      : null,
     lastBeats: store.lastBeats(agent.id, STATUS_BEATS).map((beat) => ({
       id: beat.id,
       startedAt: beat.startedAt,

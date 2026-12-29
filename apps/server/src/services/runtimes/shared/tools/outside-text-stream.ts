@@ -35,6 +35,7 @@ import type { CallPlace } from './outside-file-places.js';
 import {
   clearedInstructionSources,
   clearedReadSources,
+  noteMarkedFileRead,
   openMcpCaptureTurn,
   outsideTextSourceOf,
   toolReadsOutsideText,
@@ -64,6 +65,23 @@ export function markChatTurnOutsideText(sessionId: string, source: ReadMarkSourc
   const mark = turnMarkers.get(sessionId);
   if (mark) mark(source);
   else spaceTurns().markOutsideText(sessionId, undefined, source);
+}
+
+/** What follows one turn's events to notice changes to agents' own files (`record/agent-files`). */
+export type AgentFileTurns = (
+  sessionId: string,
+  place: { home: string | undefined; runtime: string; cwd: string | undefined }
+) => { event(event: StreamEvent): void; end(): void };
+let agentFileTurns: AgentFileTurns | undefined;
+
+/**
+ * Hand over what follows each turn to notice changes to agents' own files (startup), or
+ * `undefined` for none. A port, so the computer side's import closure holds.
+ *
+ * @param next - Called as each turn's stream starts.
+ */
+export function setAgentFileTurns(next: AgentFileTurns | undefined): void {
+  agentFileTurns = next;
 }
 
 /** A turn's watcher: hand it each event, and end it when the turn's stream ends. */
@@ -154,6 +172,12 @@ export function outsideTextMarker(
     runtime === 'claude-code'
       ? []
       : clearedReadSources(runtime, sessionId, name, input === '' ? undefined : input, opts?.cwd);
+  /** Claude Code's hook asks this before the tool runs, so not again here. */
+  const readMarkedFile = (name: string, input: string | undefined): void => {
+    if (runtime === 'claude-code') return;
+    const place = { ...placeOf(), ...(unplaced ? { mayTrust: false as const } : {}) };
+    noteMarkedFileRead(runtime, sessionId, name, input === '' ? undefined : input, place);
+  };
   const reads = (name: string, input: string | undefined): boolean => {
     try {
       const callPlace = placeOf();
@@ -165,6 +189,11 @@ export function outsideTextMarker(
     }
   };
 
+  const files = agentFileTurns?.(sessionId, {
+    home: placeOf().agentHome,
+    runtime,
+    cwd: opts?.cwd,
+  });
   /** Whether this turn's start was checked against the files a runtime loads on its own. */
   let startChecked = false;
   const watch = (event: StreamEvent): void => {
@@ -174,6 +203,7 @@ export function outsideTextMarker(
       startChecked = true;
       clearedInstructionSources(sessionId, opts?.cwd, placeOf().agentHome).forEach(mark);
     }
+    files?.event(event);
     if (event.type === 'background_task_started') {
       if (runtime === 'claude-code') return;
       if ((event.data as { taskType?: unknown } | undefined)?.taskType === 'agent') {
@@ -194,7 +224,10 @@ export function outsideTextMarker(
       if (event.type === 'tool_call_start' && reads(fields.name, fields.input)) {
         mark(sourceOf(fields.name, fields.input));
       }
-      if (event.type === 'tool_call_start') owedBy(fields.name, fields.input).forEach(mark);
+      if (event.type === 'tool_call_start') {
+        owedBy(fields.name, fields.input).forEach(mark);
+        readMarkedFile(fields.name, fields.input);
+      }
       return;
     }
     if (settled.has(fields.id)) return;
@@ -220,6 +253,7 @@ export function outsideTextMarker(
       settled.add(fields.id);
       open.delete(fields.id);
       owedBy(call.name, call.input).forEach(mark);
+      readMarkedFile(call.name, call.input);
     }
     if (readsOutside) mark(sourceOf(call.name, call.input));
   };
@@ -227,6 +261,7 @@ export function outsideTextMarker(
     end: () => {
       if (turnMarkers.get(sessionId) === mark) turnMarkers.delete(sessionId);
       closeMcpCapture();
+      files?.end();
     },
   });
 }

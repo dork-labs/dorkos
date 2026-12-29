@@ -6,8 +6,6 @@
     "DELETE /api/communities/:ref/rooms/:roomId/membership",
     "DELETE /api/community-connections/:ref",
     "DELETE /api/connectors/holds/:holdId",
-    "DELETE /api/rooms/:id/canvas/:documentId",
-    "DELETE /api/rooms/:id/follow",
     "DELETE /api/sessions/:id/queue/:messageId",
     "GET /api/approvals/declined-hooks",
     "GET /api/communities/:ref/agents",
@@ -32,10 +30,8 @@
     "GET /api/community-connections/:ref/wake-agents-from",
     "GET /api/community-connections/navigation",
     "GET /api/community-connections/navigation/:ref/destination",
-    "GET /api/session-locations/:id",
     "PATCH /api/config/backups/:name",
     "PATCH /api/mesh/agents/:id",
-    "PATCH /api/rooms/:id/canvas/:documentId",
     "PATCH /api/sessions/:id/queue/:messageId",
     "POST /api/admin/restart",
     "POST /api/communities/:ref/agents/:localAgentId/enroll",
@@ -57,11 +53,6 @@
     "POST /api/marketplace/packages/:name/previews",
     "POST /api/onboarding/first-run",
     "POST /api/relay/messages",
-    "POST /api/rooms/:id/canvas",
-    "POST /api/rooms/:id/canvas/:documentId/editing",
-    "POST /api/rooms/:id/canvas/viewing",
-    "POST /api/rooms/:id/follow/view",
-    "POST /api/rooms/:id/repo",
     "POST /api/runtimes/:type/credential",
     "POST /api/runtimes/:type/credential/checks",
     "POST /api/runtimes/doe/credential",
@@ -74,7 +65,6 @@
     "POST /api/sessions/:id/messages",
     "POST /api/sessions/:id/queue/:messageId/steer",
     "POST /api/sessions/:id/ui-action",
-    "PUT /api/canvas/docs/:id/routes/:routeId/grant",
     "PUT /api/cloud/credits/default",
     "PUT /api/communities/:ref/agents/:localAgentId/dms",
     "PUT /api/communities/:ref/me/display-name",
@@ -86,7 +76,6 @@
     "PUT /api/community-connections/navigation/installation",
     "PUT /api/connectors/connections/:connectionId/events/source",
     "PUT /api/connectors/connections/:connectionId/writes-back",
-    "PUT /api/connectors/providers/:provider/credential",
-    "PUT /api/rooms/:id/follow"
+    "PUT /api/connectors/providers/:provider/credential"
   ]
 }

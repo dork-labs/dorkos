@@ -63,6 +63,7 @@ import {
 import type { ConnectionManagementDeps } from './owner-door-types.js';
 import type { SignInRefresher } from './sign-in-refresh.js';
 import type { AllowanceTeamReadDeps } from '../access/allowance-teams.js';
+import type { PullRequestStateReader } from '../pull-request-states/pull-request-states.js';
 import { ConnectorGrantExclusionError } from '../access/grant-exclusions.js';
 import { ConnectorAgentRequestError } from '../agent-request-service.js';
 import { ConnectorSubscriptionError } from '../events/subscription-store.js';
@@ -99,6 +100,8 @@ export interface ConnectionOwnerDeps extends ConnectionManagementDeps {
   readonly cloudRefusalCode: (error: unknown) => string | undefined;
   /** What the person's team picker reads an agent's teams through; absent, none are listed. */
   readonly teamReads?: AllowanceTeamReadDeps;
+  /** Pull requests' states for the app's lists (DOR-5458); absent, none are told. */
+  readonly pullRequestStates?: Pick<PullRequestStateReader, 'read'>;
   /** A connection's notifications (`events/owner-event-capabilities.ts`); absent, a fault. */
   readonly events?: ConnectionEventDoorDeps;
 }

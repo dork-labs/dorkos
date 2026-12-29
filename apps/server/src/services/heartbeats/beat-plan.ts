@@ -27,6 +27,7 @@ import {
 import { HEARTBEAT_MAX_CHARS } from '@dorkos/shared/convention-files';
 import type { CadenceFacts } from './beat-scheduler.js';
 import { readHeartbeatFile, type HeartbeatFileRead } from './heartbeat-file.js';
+import type { FileVersionPort, HeartbeatFileVersion } from './marked-file/file-version.js';
 import type { HeartbeatStore } from './heartbeat-store.js';
 import { recordHeartbeatEvent } from './record.js';
 
@@ -50,6 +51,8 @@ export interface BeatPlan<A extends PlanAgent = PlanAgent> {
   checklist: string | null;
   /** When the file last changed (epoch ms), or 0 with no file. */
   mtimeMs: number;
+  /** Which version of the file this is, and what it carries; absent with no file. */
+  file?: HeartbeatFileVersion;
 }
 
 /** What a plan reads. */
@@ -58,6 +61,8 @@ export interface PlanDeps {
   store: HeartbeatStore;
   /** Reads `HEARTBEAT.md`; tests pass a fake. */
   readHeartbeat?(agentPath: string): Promise<HeartbeatFileRead>;
+  /** Which version of the file a text is, and what it carries; absent, none is looked up. */
+  fileVersions?: Pick<FileVersionPort, 'versionOf'>;
 }
 
 /**
@@ -151,11 +156,14 @@ export async function planBeat<A extends PlanAgent>(
       });
     }
   }
+  const file =
+    read.text === undefined ? undefined : deps.fileVersions?.versionOf(agent.id, read.text);
   return {
     agent,
     settings: resolveHeartbeatSettings(frontmatterInForce(read, state?.lastValidFrontmatter)),
     checklist: checklistOf(agent, read.body),
     mtimeMs: read.mtimeMs,
+    ...(file ? { file } : {}),
   };
 }
 

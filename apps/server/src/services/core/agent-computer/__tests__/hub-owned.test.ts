@@ -148,6 +148,7 @@ const HOME_OWNED: HomeOwnedRow[] = [
   ['sessions.hand_in_page_captures', { id: 'made-up-chat' }, 'window reports'],
   ['sessions.hand_in_browser_result', { id: 'made-up-chat' }, 'window reports'],
   ['rooms.merge_work', { roomId: 'made-up-room', summary: 'Made up work' }, 'rooms'],
+  ['rooms.start_files', { roomId: 'made-up-room' }, 'rooms'],
 ];
 
 beforeEach(() => {

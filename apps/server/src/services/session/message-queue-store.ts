@@ -139,6 +139,8 @@ export interface QueuedMessageRecord extends QueuedMessage {
    * see it. Sending it uses the row up; removing it discards the draft.
    */
   restored: boolean;
+  /** The draft came back because every agent program stayed busy, not because of a restart. */
+  unsent?: true;
 }
 
 /**
@@ -246,6 +248,7 @@ export function toQueuedMessage(record: QueuedMessageRecord): QueuedMessage {
   return {
     ...base,
     ...(record.restored ? { restored: true } : {}),
+    ...(record.unsent ? { restoredFrom: { why: 'computer_busy' as const } } : {}),
     ...(record.restored &&
       packageCommand &&
       packageCommand !== 'invalid' &&
@@ -359,6 +362,9 @@ function readContext(
   return { context: null };
 }
 
+/** The states of a row whose words came back as a draft. */
+const DRAFT_STATES: ReadonlySet<SessionMessageQueueRow['state']> = new Set(['restored', 'unsent']);
+
 /** Present a stored row as the record every caller reads. */
 function toRecord(row: SessionMessageQueueRow): QueuedMessageRecord {
   return {
@@ -373,7 +379,8 @@ function toRecord(row: SessionMessageQueueRow): QueuedMessageRecord {
     carriedLimits: parseQueuedLimits(row.carriedLimitsJson, row.id),
     originKind: (row.originKind as TurnOrigin['kind'] | null) ?? null,
     inTurn: row.state === 'in_turn',
-    restored: row.state === 'restored',
+    restored: DRAFT_STATES.has(row.state),
+    ...(row.state === 'unsent' ? { unsent: true as const } : {}),
   };
 }
 
@@ -445,7 +452,7 @@ export class MessageQueueStore {
    * @param sessionId - The session whose queue to read
    */
   listShown(sessionId: string): QueuedMessageRecord[] {
-    return this.rows(sessionId, this.db, ['waiting', 'restored']).map(toRecord);
+    return this.rows(sessionId, this.db, ['waiting', 'restored', 'unsent']).map(toRecord);
   }
 
   /** Read one restored explicit command by both its chat key and its original queue id. */
@@ -454,7 +461,7 @@ export class MessageQueueStore {
     messageId: string
   ): (QueuedMessageRecord & { packageCommand: PackageCommandChoice }) | undefined {
     const row = this.row(messageId);
-    if (row?.sessionId !== sessionId || row.state !== 'restored') return;
+    if (row?.sessionId !== sessionId || !DRAFT_STATES.has(row.state)) return;
     const record = toRecord(row);
     const choice = record.packageCommand;
     if (choice && choice !== 'invalid' && choice.explicitlySelected === true)
@@ -556,6 +563,24 @@ export class MessageQueueStore {
         .update(sessionMessageQueue)
         .set({ state: 'restored' })
         .where(and(eq(sessionMessageQueue.id, messageId), eq(sessionMessageQueue.state, 'in_turn')))
+        .run().changes > 0
+    );
+  }
+
+  /**
+   * No agent program came free for this waiting row in time: its words come
+   * back to the person who typed them as a draft, out of line for good.
+   *
+   * @param messageId - The row
+   * @returns Whether a waiting row was marked
+   */
+  markUnsent(messageId: string): boolean {
+    heldFor.delete(messageId);
+    return (
+      this.db
+        .update(sessionMessageQueue)
+        .set({ state: 'unsent' })
+        .where(and(eq(sessionMessageQueue.id, messageId), eq(sessionMessageQueue.state, 'waiting')))
         .run().changes > 0
     );
   }

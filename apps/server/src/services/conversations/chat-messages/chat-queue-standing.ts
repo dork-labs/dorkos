@@ -9,9 +9,11 @@
  */
 import type { ChatMessageRow } from '@dorkos/db';
 import type { ChatMessageStatus } from '@dorkos/shared/chat-messages';
+import { SESSIONS } from '../../../config/constants.js';
 import { getMessageQueueStore } from '../../session/message-queue-store.js';
 import { emitQueueUpdate } from '../../session/queue-stream-events.js';
 import { queueKeyOf } from '../../session/resolution/session-key-registry.js';
+import { slotWaitOf } from '../../session/message-dispatcher.js';
 import type { ChatMessageStore } from './chat-message-store.js';
 import { TURN_NO_ANSWER, type TurnRefusal } from '../../session/launch/turn-not-started.js';
 
@@ -35,7 +37,39 @@ export interface YourMessage extends Partial<QueueStanding> {
   status: ChatMessageStatus;
   sentAt: string;
   summary?: string;
+  /** Set once it has waited a minute for a free agent: why, and for how long. */
+  stillWaiting?: string;
   failureReason?: string;
+}
+
+/**
+ * Since when a message has waited for a free agent on its computer, once that
+ * is a minute or more; empty for any other message.
+ *
+ * @param row - The sent message's row.
+ * @param now - The time now, epoch ms.
+ */
+export function waitingForAgent(
+  row: Pick<ChatMessageRow, 'queueMessageId'>,
+  now: number
+): { waitingForAgentSince?: string } {
+  const wait = row.queueMessageId ? slotWaitOf(row.queueMessageId) : undefined;
+  if (!wait || now - wait.since < SESSIONS.STILL_WAITING_MS) return {};
+  return { waitingForAgentSince: new Date(wait.since).toISOString() };
+}
+
+/** The same, as the sending agent reads it. */
+function stillWaiting(row: ChatMessageRow): { stillWaiting?: string } {
+  const now = Date.now();
+  const { waitingForAgentSince: since } = waitingForAgent(row, now);
+  if (since === undefined) return {};
+  const minutes = Math.round((now - Date.parse(since)) / 60_000);
+  const long = minutes < 120 ? `${minutes} min` : `${Math.round(minutes / 60)} hours`;
+  return {
+    stillWaiting:
+      `Waiting ${long} so far: every agent on that computer is busy. ` +
+      'It starts on its own when one is free, so don’t send it again.',
+  };
 }
 
 /**
@@ -89,6 +123,10 @@ export function waitingPlace(
   return standing ?? (position !== undefined ? { position } : {});
 }
 
+/** What a sender is told when its message was given up: no agent program came free in time. */
+export const COMPUTER_BUSY_FAILURE =
+  'Not delivered: every agent on that computer was busy. Send it again if it still matters.';
+
 /**
  * What a sender is told when the chat it wrote to refused the turn before its
  * agent saw the message. Written for the sender: the refusing chat's own error
@@ -99,7 +137,7 @@ const NOT_DELIVERED: Record<TurnRefusal | typeof TURN_NO_ANSWER, string> = {
   [TURN_NO_ANSWER]:
     'Not answered: that chat’s agent stopped on an error first, often a usage limit. ' +
     'It reads this on its next turn.',
-  'warm-ceiling': 'Not delivered: that computer has too many chats open. Send it again later.',
+  'warm-ceiling': 'Not delivered: every agent on that computer was busy. Send it again later.',
   'pending-interaction': 'Not delivered: that chat is waiting on its person. Send it again later.',
   'crash-loop': 'Not delivered: that chat’s agent keeps stopping. Its person needs to look.',
   'account-pin':
@@ -169,6 +207,7 @@ function yourMessage(row: ChatMessageRow, chatId: string): YourMessage {
     sentAt: row.createdAt,
     ...(row.summary ? { summary: row.summary } : {}),
     ...queue,
+    ...stillWaiting(row),
     ...(row.failureReason ? { failureReason: row.failureReason } : {}),
   };
 }

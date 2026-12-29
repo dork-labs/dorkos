@@ -1,7 +1,9 @@
-import type { Hono } from 'hono';
+import type { Context, Hono } from 'hono';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import {
+  COMMUNITY_WAKE_CHOICE_HEADER,
+  COMMUNITY_WAKE_CHOICE_SET,
   CommunityWireAgentEnrollRequestSchema,
   CommunityWireAgentListResponseSchema,
   CommunityWireAgentChannelMembershipRequestSchema,
@@ -70,6 +72,33 @@ async function adoptAgent(
   ]);
 }
 
+/**
+ * An open space asks that who can wake the person's agents has been set for this connection
+ * before it adds, recovers or rotates an agent. The app says so with
+ * {@link COMMUNITY_WAKE_CHOICE_HEADER}. Call it straight after `assertConnectionGrantCurrent`, in
+ * the same transaction: that holds the community row in share mode, so the policy read here
+ * cannot change before the transaction ends, and a refusal comes before any credential changes.
+ *
+ * @throws {ApiError} `403 AGENT_WAKE_CHOICE_REQUIRED` in an open space, without the header.
+ */
+async function assertWakeChoice(
+  c: Context,
+  client: PoolClient,
+  communityId: string
+): Promise<void> {
+  if (c.req.header(COMMUNITY_WAKE_CHOICE_HEADER) === COMMUNITY_WAKE_CHOICE_SET) return;
+  const community = await client.query<{ admission_policy: string }>(
+    'SELECT admission_policy FROM communities WHERE id=$1',
+    [communityId]
+  );
+  if (community.rows[0]?.admission_policy === 'open')
+    throw new ApiError(
+      403,
+      'AGENT_WAKE_CHOICE_REQUIRED',
+      'Update DorkOS, then choose who can wake your agents in this space.'
+    );
+}
+
 const SCOPED_COLUMNS =
   'id,display_name,handle,owner_member_id,active,enrolled_by_grant_id,local_agent_id';
 
@@ -99,6 +128,7 @@ export function registerAgentRoutes(
         member.community_id,
         'enroll-agent'
       );
+      await assertWakeChoice(c, client, member.community_id);
       // Every row for this local id, whichever installation enrolled it. Two installations of
       // one person share local ids (they are committed with the agent), and each gets its own
       // agent here, so only a row in this grant's scope counts as already enrolled.
@@ -219,6 +249,7 @@ export function registerAgentRoutes(
         member.community_id,
         'enroll-agent'
       );
+      await assertWakeChoice(c, client, member.community_id);
       // Only an agent in this grant's scope: recovering one another live installation runs would
       // revoke the credential it is running on. That installation's agent is simply not found,
       // and the caller enrolls one of its own. An orphaned one (its grant revoked, as when an
@@ -264,6 +295,7 @@ export function registerAgentRoutes(
         member.community_id,
         'enroll-agent'
       );
+      await assertWakeChoice(c, client, member.community_id);
       const agent = await client.query<ScopedAgentRow>(
         `SELECT ${SCOPED_COLUMNS},true AS in_scope FROM agents
          WHERE id=$1 AND owner_member_id=$2 AND community_id=$3 AND active

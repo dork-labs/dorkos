@@ -103,19 +103,19 @@ describe('teamBoardFigures', () => {
     expect(figures.map((f) => f.text)).toEqual(['2 chats running']);
   });
 
-  it('shows Claude programs against their ceiling and says why it is that size', () => {
+  it('shows Claude agents against their ceiling and says why it is that size', () => {
     const programs = (used: number, sizedBy: 'setting' | 'memory') =>
       teamBoardFigures(1, { ...under, warmProcesses: { used, size: 24, sizedBy } })[1];
     expect(programs(3, 'memory')).toMatchObject({
       key: 'programs',
-      text: '3 of 24 Claude programs',
+      text: '3 of 24 Claude agents',
       over: false,
-      hint: "Sized to this computer's memory",
+      hint: "Sized to this computer's memory. Change it under Claude agents at once",
     });
     expect(programs(24, 'setting')).toMatchObject({
-      text: '24 of 24 Claude programs, at the limit',
+      text: '24 of 24 Claude agents, at the limit',
       over: true,
-      hint: 'Set in your config file (maxWarmProcesses)',
+      hint: 'Set under Claude agents at once',
     });
   });
 });

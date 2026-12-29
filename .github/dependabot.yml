@@ -1,11 +1,16 @@
 # Dependabot: routine dependency freshness, tamed for a monorepo with a
 # 40-minute merge pipeline and a deliberate upgrade process for the risky part.
 #
-# WHAT THIS COVERS: weekly patch+minor bumps for the whole pnpm workspace,
-# grouped into ONE pull request, and a monthly grouped bump of GitHub Actions
-# versions. Each PR rides the normal pipeline (cheap PR checks -> merge queue
-# runs the full suites). It needs Security's sign-off for pr-gates (Dependabot
-# PRs get no automatic review), then a maintainer turns on auto-merge.
+# WHAT THIS COVERS: a monthly grouped bump of GitHub Actions versions, and the
+# settings npm SECURITY updates use. Each PR rides the normal pipeline (cheap PR
+# checks -> merge queue runs the full suites). It needs Security's sign-off for
+# pr-gates (Dependabot PRs get no automatic review), then a maintainer turns on
+# auto-merge.
+#
+# NPM VERSION UPDATES ARE OFF (`open-pull-requests-limit: 0` below). QA's weekly
+# dependency run (the `deps-weekly` skill, Mondays) owns patch and minor bumps.
+# Dependabot checks one package at a time, and every run since Nov 2 2026 was
+# cancelled at about 55 minutes, before it opened a PR (ledger 261229-072928).
 #
 # WHAT THIS DELIBERATELY DOES NOT COVER:
 #
@@ -55,6 +60,9 @@ updates:
     # there yet. Security advisories are not delayed by this.
     cooldown:
       default-days: 1
+    # Unused while version updates are off (the limit below is 0). Kept so that
+    # turning them back on cannot split a family.
+    #
     # One PR for everything, or it's 30 PRs x one queue build each.
     #
     # This single catch-all group is also what keeps the OTHER two lockstep
@@ -137,9 +145,11 @@ updates:
         versions: ['2.11.x'] # DOR-2645 (seen in #2429): 2.11 writes a turborepo-agent-rules block into AGENTS.md
       - dependency-name: 'grammy'
         versions: ['1.47.x', '1.48.x'] # DOR-5770 (seen in #6131): User.username is optional, two relay call sites stop compiling
-    # The queue merges it; nobody needs a review ping for a patch bump that
-    # 13,000 tests are about to vet anyway.
-    open-pull-requests-limit: 5
+    # 0 turns npm VERSION updates off; the `deps-weekly` skill owns those bumps
+    # (see the top of this file). Security updates still run: GitHub gives them
+    # their own limit, which this setting cannot change. Keep this entry rather
+    # than deleting it: security PRs take their labels from it.
+    open-pull-requests-limit: 0
     labels:
       - skip-changelog
       - review:light

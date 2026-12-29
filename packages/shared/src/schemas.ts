@@ -1287,8 +1287,12 @@ export function worthRetrying(receipt: InterruptReceipt): boolean {
  */
 export const QueuedWaitingOnSchema = z
   .object({
-    /** The only reason today: background work the switch would end. */
-    reason: z.literal('background-work'),
+    /**
+     * `background-work`: the agent's own work, which running it now would end.
+     * `computer-busy`: every agent program on the computer is in use. It starts
+     * once one is free, and is given up at `releaseAt`; `holding` is all zeros.
+     */
+    reason: z.enum(['background-work', 'computer-busy']),
     /** What is still running, by kind. */
     holding: z.object({
       /** Helper agents. */
@@ -1370,11 +1374,12 @@ export const QueuedMessageSchema = z
     /**
      * A restored draft of a chat on another computer: why its words came back
      * (the home lost touch with that computer, or it restarted) and the name
-     * the home gave it (spec `space-computer-contract` §5.2, W17).
+     * the home gave it (spec `space-computer-contract` §5.2, W17). `computer_busy`:
+     * any chat, when no agent program came free for the words in a day.
      */
     restoredFrom: z
       .object({
-        why: z.enum(['lost_contact', 'computer_restarted']),
+        why: z.enum(['lost_contact', 'computer_restarted', 'computer_busy']),
         /** Absent when the home keeps no record of that computer. */
         computerName: z.string().optional(),
       })

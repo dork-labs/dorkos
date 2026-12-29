@@ -82,6 +82,7 @@
  *
  * @module services/session/trigger-turn
  */
+import { isWaitingToStart } from '@dorkos/shared/run-time-limit';
 import type {
   DispatchHoldHandshake,
   MessageOpts,
@@ -130,7 +131,7 @@ import { startSpan, SPAN, ATTR } from '../telemetry/index.js';
 import { logError, logger } from '../../lib/logger.js';
 import { watchSpinOffTurn } from './launch/spin-off-turn-watch.js';
 import { tapEachEvent, warnOnRuntimeError } from './turn-stream/tap-each-event.js';
-import { pausedErrorEvent } from './launch/paused-error-event.js';
+import { pausedErrorEvent } from './turn-port/pause/turn-held.js';
 
 /**
  * The `seq`-less shape of a single {@link SessionEvent} member, selected by its
@@ -491,6 +492,8 @@ export interface TriggerTurnOpts extends DispatchSendChecks {
    * neutral bag as a `seed_context` entry; `content` is untouched.
    */
   seedContext?: string;
+  /** When a person sent words that waited long, for the note the agent reads. */
+  sentAt?: string;
   /**
    * How an approval this session asked for ended, when a person answered it late
    * (spec `approval-verdict-delivery`). Passed straight to the assembler, which
@@ -865,6 +868,7 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
           clientContext: context,
           ...(roomContext ? { roomContext } : {}),
           ...(seedContext ? { seedContext } : {}),
+          ...(opts.sentAt ? { sentAt: opts.sentAt } : {}),
           ...(opts.approvalVerdict ? { approvalVerdict: opts.approvalVerdict } : {}),
           // A turn on an agent's Direct chat takes what reached it elsewhere (rule S12). A to-do's
           // turn takes none: it runs unattended, and a held post still waiting there must not be read
@@ -1006,6 +1010,8 @@ export async function triggerTurn(opts: TriggerTurnOpts): Promise<TriggerTurnRes
       // events must never be declared abandoned and stolen mid-flight (DOR-782).
       lifecycle.touch();
       const unsent = event !== undefined && dispatchContext.putBackIfUnsent(event);
+      // Waiting for a free agent is not delivery: nothing has the words yet.
+      if (event && isWaitingToStart(event)) return;
       if (eventCount++ === 0 && event && !unsent) opts.onDelivered?.();
     });
 

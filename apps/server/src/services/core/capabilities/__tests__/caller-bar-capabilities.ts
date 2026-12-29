@@ -40,6 +40,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // Which agents change an app without asking (DOR-5645): the person's yes, never an agent's.
   'connectors.list_agent_allowances': 'account-decision',
   'connectors.list_allowance_teams': 'account-decision',
+  // Whether the app's pull requests are open, merged or closed (DOR-5458).
+  'connectors.pull_request_states': 'account-decision',
   'connectors.allow_agent_writes': 'account-decision',
   'connectors.stop_agent_allowance': 'account-decision',
   // Agents' requests, the preview, Undo of an access change and an app's actions (DOR-4978).
@@ -148,6 +150,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'onboarding.post_welcome': 'account-owner',
   // Running a held message now, which ends the agent's background work (DOR-4978).
   'sessions.switch_now': 'account-owner',
+  // The install's owner, clearing the mark on an agent's HEARTBEAT.md after reading it.
+  'heartbeat.clear_file_mark': 'account-owner',
   // The install's owner, in the hand guard's words: the agent computer's reads (DOR-4978).
   'computers.get_status': 'account-owner',
   'computers.get_frame': 'account-owner',
@@ -192,6 +196,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'permissions.set_preset': 'decision-authority',
   'permissions.set_defaults': 'decision-authority',
   'permissions.undo_change': 'decision-authority',
+  'canvas.allow_doc_route': 'decision-authority',
   // What agents are told, and a project's two agent-file writes, by their subjects (DOR-4978).
   'instructions.view_template': 'decision-authority',
   'instructions.view_agent': 'decision-authority',

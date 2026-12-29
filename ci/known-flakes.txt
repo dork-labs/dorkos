@@ -26,10 +26,9 @@ apps/server/src/services/runtimes/opencode/__tests__/custody/stock-native-exit.t
 # attempt 1), which touched only a test file, and passed on the re-run. 2026-12-24.
 apps/server/src/services/core/auth/__tests__/live-connections.integration.test.ts  # owner=dorkos-code ticket=DOR-5098 since=2026-12-24
 
-# Hook approval card: the card focuses its title a frame after it opens, and the
-# test's Enter could land there instead of on the answer. Failed #6313 (run
-# 51931321920), a queue build (51920848527) and main twice (51926218492,
-# 51933832685). Fixed in the same change that added this line; it stays only so
-# the sweep can re-run pull requests that went red before the fix. Remove it
-# after 2026-12-28.
-apps/client/src/layers/features/approvals/__tests__/HookApprovalCard.test.tsx  # owner=ci-steward ticket=DOR-5098 since=2026-12-26
+# Agent request card: the card hides "Connect another account" one render after
+# the text the test waits for, and the test checked at once. Failed alone on #6451
+# (job 162244799900), which does not touch that code. Fixed in the same change
+# that added this line; it stays only so the sweep can re-run pull requests that
+# went red before the fix. Remove it after 2027-01-01.
+apps/client/src/layers/features/connections/__tests__/AgentRequestCard.test.tsx  # owner=ci-steward ticket=DOR-5098 since=2026-12-29

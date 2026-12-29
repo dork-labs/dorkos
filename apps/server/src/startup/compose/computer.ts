@@ -38,6 +38,34 @@ import { setSessionAgentFacts } from '../../services/session/turn-port/agent-fac
 import { setWorkspaceFacts } from '../../services/workspace/agent-facts.js';
 import { setHarnessPackageFacts } from '../../services/harness/agent-facts.js';
 import type { ServerRefs } from '../server-refs.js';
+import type { ComputerAsks } from '@dorkos/shared/computer-asks';
+import type { TurnRules } from '@dorkos/shared/turn-rules';
+import {
+  setTurnRulesAttach,
+  type TurnRulesAttach,
+} from '../../services/core/runtime-seam/attach-turn-rules.js';
+import { setTurnRulesReader } from '../../services/runtimes/shared/policy/turn-chosen-mode.js';
+import { onDurableSessionRekey } from '../../services/session/turn-identity/durable-rekey.js';
+import {
+  aliasTurnRules,
+  holdTurnRulesForRun,
+  turnRulesOf,
+} from '../../services/session/turn-port/turn-rules/holder.js';
+import { setRuntimeAsks } from '../../services/runtimes/computer-asks.js';
+import { setHarnessAsks } from '../../services/harness/computer-asks.js';
+import { setWorkspaceAsks } from '../../services/workspace/computer-asks.js';
+
+/** P2 as the computer reads it (spec §5.2): the space side builds each send's rules object. */
+export interface ComputerRulesPort {
+  /**
+   * Build one send's rules object. A throw refuses the turn (Security C2).
+   *
+   * @param request - The send: its computer, run, chat, bound and whether it is unattended.
+   */
+  build(request: Parameters<TurnRulesAttach>[0]): TurnRules;
+  /** How long a held object lasts before the holder renews it. */
+  leaseMs: number;
+}
 
 /**
  * Register Claude Code's folder facts. First, before any step that could check
@@ -149,4 +177,39 @@ export async function startWorkspaces(
     lifecycle.start(workspaceReconciler);
     logger.info('[Workspace] WorkspaceManager registered');
   }
+}
+
+let stopAliasing: (() => void) | undefined;
+
+/**
+ * Hold each turn's rules object as the space side builds it (spec §5.2): the
+ * seam's build-and-hold, the runtimes' reader, and the rename carry, as
+ * `startup/runtimes/turn-rules-wiring.ts` does for a full server. `null`
+ * takes them away, after which every turn is refused and every read finds no object.
+ *
+ * @param rules - P2, or `null`.
+ */
+export function holdTurnRules(rules: ComputerRulesPort | null): void {
+  stopAliasing?.();
+  stopAliasing = undefined;
+  if (!rules) {
+    setTurnRulesAttach(null);
+    setTurnRulesReader(null);
+    return;
+  }
+  setTurnRulesAttach((request) => holdTurnRulesForRun(rules.build(request), rules.leaseMs));
+  setTurnRulesReader(turnRulesOf);
+  stopAliasing = onDurableSessionRekey(aliasTurnRules);
+}
+
+/**
+ * Fill every computer-side asks slot with one port (spec §5.7). The consent
+ * writes behind a full server's port are space work and are not wired here.
+ *
+ * @param asks - The asks port, or `undefined` to empty the slots.
+ */
+export function fillAsks(asks: ComputerAsks | undefined): void {
+  setRuntimeAsks(asks);
+  setHarnessAsks(asks);
+  setWorkspaceAsks(asks);
 }

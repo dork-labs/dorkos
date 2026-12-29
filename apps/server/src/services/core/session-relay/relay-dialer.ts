@@ -43,7 +43,7 @@ import {
   type ComputerHandshake,
   type RelayChannel,
 } from './channel.js';
-import type { RelayPin } from './pin-store.js';
+import { homeKeyOf, type RelayPin } from './pin-store.js';
 import type { RelayHomeProblem } from './dialer/relay-backoff.js';
 import type { RelayDialerDeps, RelaySocket } from './dialer/relay-dialer-types.js';
 import { drained } from './dialer/relay-drain.js';
@@ -60,7 +60,7 @@ import {
   RELAY_HUB_OFFLINE,
   type RelayCallOutcome,
 } from './wire-clients/hub-features.js';
-import { dialerHelloFeatures } from './dialer/dialer-hello.js';
+import { dialerHelloFeatures, dialerLinkOptions } from './dialer/dialer-hello.js';
 
 /** How long the hub has to answer `hello` before the dial is dropped. */
 export const RELAY_HANDSHAKE_TIMEOUT_MS = 15_000;
@@ -296,6 +296,13 @@ export class RelayDialer {
       this.drop(socket);
       return;
     }
+    // A backstop for "removing the pin turns the relay off": recheck the pin
+    // (none while paused or switched off) and the owner on every frame, not
+    // only at the dial, so nothing is taken or served once either is gone. A
+    // pin that names another home now ends this one's connection, and the redial finds the new one.
+    const pinNow = this.deps.readPin();
+    if (!pinNow || !this.deps.ownerExists()) return this.close();
+    if (homeKeyOf(pinNow) !== homeKeyOf(pin)) return this.drop(socket);
     const text =
       typeof data === 'string' ? data : Buffer.isBuffer(data) ? data.toString('utf8') : '';
 
@@ -317,14 +324,11 @@ export class RelayDialer {
         state: 'open',
         socket,
         channel: finished.channel,
-        link: new HubFeatureLink(features, pin.role, {
-          send: (text) => this.sendText(socket, text),
-          report: this.deps.report?.() ?? null,
-          onAccepted: () => this.keep.accepted(),
-          onRenewals: (renewals) => this.deps.rules?.renew(renewals),
-          leases: this.deps.leases ?? null,
-          kit: this.deps.kit ?? null,
-        }),
+        link: new HubFeatureLink(
+          features,
+          pin.role,
+          dialerLinkOptions(this.deps, (text) => this.sendText(socket, text), this.keep)
+        ),
         role: pin.role,
       };
       this.redialAfter = 0;
@@ -345,13 +349,6 @@ export class RelayDialer {
       return;
     }
     this.heardFromHub(socket);
-    // A backstop for "removing the pin turns the relay off": recheck the pin
-    // (none while paused or switched off) and the owner on every frame, not
-    // only at the dial, so no request is served once either is gone.
-    if (!this.deps.readPin() || !this.deps.ownerExists()) {
-      this.close();
-      return;
-    }
     if (read.kind === 'handled') return;
     if (read.kind === 'reply') {
       this.emit(socket, read.frame);

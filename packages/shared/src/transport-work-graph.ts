@@ -5,6 +5,7 @@
  *
  * @module shared/transport-work-graph
  */
+import type { PullRequestStates } from './pull-request-states.js';
 import type { ChatTree, WorkKind, WorkPage } from './work-graph-reads.js';
 
 /** Which page of a chat's tree. */
@@ -25,6 +26,14 @@ export interface WorkQuery {
 export interface ChatWorkQuery extends WorkQuery {
   /** Include the chats below it (the default) or not. */
   children?: boolean;
+}
+
+/** What a list of pull requests is about: whose GitHub access to try first. */
+export interface PullRequestListSubject {
+  /** The agent the list is about, by its registry id. */
+  agentId?: string;
+  /** The chat the list is about. */
+  chatId?: string;
 }
 
 /** Read the work graph: chats that started each other, and the work they did. */
@@ -53,4 +62,15 @@ export interface WorkGraphTransport {
    * @param query - Which kind, whether to include its children, and which page.
    */
   getChatWork(chatId: string, query?: ChatWorkQuery): Promise<WorkPage>;
+  /**
+   * Whether each pull request is open, merged or closed, read through the owner's GitHub
+   * connection (`GET /api/connectors/pull-request-states`). One it can't tell is left out.
+   *
+   * @param refs - Up to 50 pull requests, each `owner/repo#number`.
+   * @param about - What the list is about.
+   */
+  getPullRequestStates(
+    refs: readonly string[],
+    about?: PullRequestListSubject
+  ): Promise<PullRequestStates>;
 }

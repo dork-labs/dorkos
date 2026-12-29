@@ -374,6 +374,7 @@
           "space_muted",
           "space_slow_mode",
           "space_rules_not_accepted",
+          "space_wake_choice_required",
           "space_limit_reached",
           "space_unsupported",
           "spaces_disabled",
@@ -720,7 +721,8 @@
                 "type": "string",
                 "enum": [
                   "lost_contact",
-                  "computer_restarted"
+                  "computer_restarted",
+                  "computer_busy"
                 ]
               },
               "computerName": {
@@ -752,7 +754,8 @@
           "reason": {
             "type": "string",
             "enum": [
-              "background-work"
+              "background-work",
+              "computer-busy"
             ]
           },
           "holding": {
@@ -16085,343 +16088,6 @@
           "attachments"
         ]
       },
-      "RoomRepo": {
-        "type": "object",
-        "properties": {
-          "roomId": {
-            "type": "string"
-          },
-          "mode": {
-            "type": "string",
-            "enum": [
-              "owned"
-            ],
-            "description": "Always 'owned'; linked repos are reserved and refused."
-          },
-          "createdAt": {
-            "type": "string"
-          },
-          "createdBy": {
-            "type": "string",
-            "description": "The author id of the operator who enabled it."
-          },
-          "defaultBranch": {
-            "type": "string",
-            "enum": [
-              "main"
-            ]
-          },
-          "caps": {
-            "type": "object",
-            "properties": {
-              "maxFileBytes": {
-                "type": "integer"
-              },
-              "maxRepoBytes": {
-                "type": "integer"
-              },
-              "maxRoomMdBytes": {
-                "type": "integer"
-              }
-            },
-            "required": [
-              "maxFileBytes",
-              "maxRepoBytes",
-              "maxRoomMdBytes"
-            ]
-          },
-          "lastMergeSeq": {
-            "type": [
-              "integer",
-              "null"
-            ],
-            "description": "The room entry seq of the last merge, or null when nothing has merged yet."
-          }
-        },
-        "required": [
-          "roomId",
-          "mode",
-          "createdAt",
-          "createdBy",
-          "defaultBranch",
-          "caps",
-          "lastMergeSeq"
-        ]
-      },
-      "OpenCanvasDocumentRequest": {
-        "type": "object",
-        "properties": {
-          "content": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UiCanvasContent"
-              },
-              {
-                "description": "What to show. One of the fourteen canvas shapes."
-              }
-            ]
-          },
-          "channel": {
-            "type": "object",
-            "properties": {
-              "routes": {
-                "type": "array",
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "id": {
-                      "type": "string",
-                      "minLength": 1,
-                      "maxLength": 200
-                    },
-                    "on": {
-                      "type": "string",
-                      "maxLength": 128,
-                      "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*(?:\\.\\*)?$/u"
-                    },
-                    "to": {
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "enum": [
-                            "log"
-                          ]
-                        },
-                        {
-                          "type": "string",
-                          "enum": [
-                            "agent:owner"
-                          ]
-                        },
-                        {
-                          "type": "string",
-                          "enum": [
-                            "room:self"
-                          ]
-                        },
-                        {
-                          "type": "string",
-                          "maxLength": 206,
-                          "pattern": "^agent:[A-Za-z0-9_-]+$/u"
-                        }
-                      ]
-                    },
-                    "turn": {
-                      "oneOf": [
-                        {
-                          "type": "object",
-                          "properties": {
-                            "mode": {
-                              "type": "string",
-                              "enum": [
-                                "none"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "mode"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "mode": {
-                              "type": "string",
-                              "enum": [
-                                "immediate"
-                              ]
-                            },
-                            "maxBatch": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 100
-                            }
-                          },
-                          "required": [
-                            "mode",
-                            "maxBatch"
-                          ],
-                          "additionalProperties": false
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "mode": {
-                              "type": "string",
-                              "enum": [
-                                "coalesce"
-                              ]
-                            },
-                            "windowMs": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 9007199254740991
-                            },
-                            "maxBatch": {
-                              "type": "integer",
-                              "minimum": 1,
-                              "maximum": 100
-                            }
-                          },
-                          "required": [
-                            "mode",
-                            "windowMs",
-                            "maxBatch"
-                          ],
-                          "additionalProperties": false
-                        }
-                      ]
-                    },
-                    "coalescibleTypes": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "maxLength": 128,
-                        "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*$/u"
-                      },
-                      "maxItems": 128
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "on",
-                    "to",
-                    "turn"
-                  ],
-                  "additionalProperties": false
-                },
-                "maxItems": 16
-              }
-            },
-            "required": [
-              "routes"
-            ],
-            "additionalProperties": false
-          },
-          "pinned": {
-            "type": "boolean",
-            "description": "Pin it, so it sorts first and is never dropped to make room."
-          }
-        },
-        "required": [
-          "content"
-        ]
-      },
-      "UpdateCanvasDocumentRequest": {
-        "type": "object",
-        "properties": {
-          "content": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/UiCanvasContent"
-              },
-              {
-                "description": "Replace what the document shows."
-              }
-            ]
-          },
-          "pinned": {
-            "type": "boolean",
-            "description": "Pin it, or unpin it."
-          },
-          "activate": {
-            "type": "boolean",
-            "description": "Move it to the front of the list. It changes the ORDER and nobody’s open tab — a shared canvas does not steal anyone’s view."
-          }
-        }
-      },
-      "CanvasEditingResponse": {
-        "type": "object",
-        "properties": {
-          "editingBy": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "expiresAt": {
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "editingBy",
-          "expiresAt"
-        ]
-      },
-      "CanvasEditingRequest": {
-        "type": "object",
-        "properties": {
-          "editing": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "editing"
-        ]
-      },
-      "FollowRoomMemberRequest": {
-        "type": "object",
-        "properties": {
-          "memberId": {
-            "type": "string",
-            "minLength": 1,
-            "description": "The person to follow. People only — an agent has no view to share."
-          }
-        },
-        "required": [
-          "memberId"
-        ]
-      },
-      "PublishRoomViewResponse": {
-        "type": "object",
-        "properties": {
-          "followed": {
-            "type": "boolean",
-            "description": "True when somebody is following you and the position went out. False means stop sending."
-          }
-        },
-        "required": [
-          "followed"
-        ]
-      },
-      "PublishRoomViewRequest": {
-        "type": "object",
-        "properties": {
-          "documentId": {
-            "type": "string",
-            "minLength": 1
-          },
-          "url": {
-            "type": "string"
-          },
-          "scrollY": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "documentId"
-        ]
-      },
-      "CanvasViewingRequest": {
-        "type": "object",
-        "properties": {
-          "documentId": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "minLength": 1
-          }
-        },
-        "required": [
-          "documentId"
-        ]
-      },
       "RoomSnapshot": {
         "type": "object",
         "properties": {
@@ -19461,6 +19127,44 @@
         ],
         "additionalProperties": false
       },
+      "PullRequestStates": {
+        "type": "object",
+        "properties": {
+          "states": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PullRequestStateItem"
+            }
+          }
+        },
+        "required": [
+          "states"
+        ]
+      },
+      "PullRequestStateItem": {
+        "type": "object",
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "The pull request, `owner/repo#number` in lower case."
+          },
+          "state": {
+            "$ref": "#/components/schemas/PullRequestState"
+          }
+        },
+        "required": [
+          "ref",
+          "state"
+        ]
+      },
+      "PullRequestState": {
+        "type": "string",
+        "enum": [
+          "open",
+          "merged",
+          "closed"
+        ]
+      },
       "ExtensionListPage": {
         "type": "object",
         "properties": {
@@ -21468,6 +21172,18 @@
           "frequents"
         ]
       },
+      "PublishRoomViewResponse": {
+        "type": "object",
+        "properties": {
+          "followed": {
+            "type": "boolean",
+            "description": "True when somebody is following you and the position went out. False means stop sending."
+          }
+        },
+        "required": [
+          "followed"
+        ]
+      },
       "RoomListResponse": {
         "type": "object",
         "properties": {
@@ -21719,6 +21435,27 @@
           "documents"
         ]
       },
+      "CanvasEditingResponse": {
+        "type": "object",
+        "properties": {
+          "editingBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "editingBy",
+          "expiresAt"
+        ]
+      },
       "CanvasThreadResponse": {
         "type": "object",
         "properties": {
@@ -21735,6 +21472,69 @@
         "required": [
           "threadRootEntryId",
           "created"
+        ]
+      },
+      "RoomRepo": {
+        "type": "object",
+        "properties": {
+          "roomId": {
+            "type": "string"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "owned"
+            ],
+            "description": "Always 'owned'; linked repos are reserved and refused."
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "createdBy": {
+            "type": "string",
+            "description": "The author id of whoever set the files up."
+          },
+          "defaultBranch": {
+            "type": "string",
+            "enum": [
+              "main"
+            ]
+          },
+          "caps": {
+            "type": "object",
+            "properties": {
+              "maxFileBytes": {
+                "type": "integer"
+              },
+              "maxRepoBytes": {
+                "type": "integer"
+              },
+              "maxRoomMdBytes": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "maxFileBytes",
+              "maxRepoBytes",
+              "maxRoomMdBytes"
+            ]
+          },
+          "lastMergeSeq": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The room entry seq of the last merge, or null when nothing has merged yet."
+          }
+        },
+        "required": [
+          "roomId",
+          "mode",
+          "createdAt",
+          "createdBy",
+          "defaultBranch",
+          "caps",
+          "lastMergeSeq"
         ]
       },
       "TodoPromiseListItem": {
@@ -23279,6 +23079,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "fileChange": {
+            "type": "string"
           }
         }
       },
@@ -23910,6 +23713,34 @@
               "null"
             ]
           },
+          "fileMark": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "version": {
+                "type": "string"
+              },
+              "since": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sessionId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "version",
+              "since",
+              "sessionId"
+            ]
+          },
           "lastBeats": {
             "type": "array",
             "items": {
@@ -23938,6 +23769,7 @@
           "nextBeatAt",
           "skippedReason",
           "fileError",
+          "fileMark",
           "lastBeats",
           "held",
           "report",
@@ -25792,6 +25624,9 @@
           "position": {
             "type": "integer",
             "exclusiveMinimum": 0
+          },
+          "waitingForAgentSince": {
+            "type": "string"
           },
           "failureReason": {
             "type": "string"
@@ -30367,7 +30202,7 @@
             }
           },
           "403": {
-            "description": "`person_only` (not a person), `not_from_network` (allowing a route from your network), or `forbidden` (the document is out of reach; `detail` says why)",
+            "description": "`person_only` (not a person) or `forbidden` (the document is out of reach; `detail` says why)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -30402,466 +30237,6 @@
       }
     },
     "/api/canvas/docs/{id}/routes/{routeId}/grant": {
-      "put": {
-        "operationId": "canvas.grant_doc_route",
-        "tags": [
-          "Canvas"
-        ],
-        "summary": "Allow a reviewed route",
-        "description": "**Preview.** This operation may change in any release.\n\nOperator only. Writes also refuse an agent identity or approval token in every posture, and with login on accept only a signed-in session cookie, as approval decisions do. Records a person's approval through the approval service and grants it only while the current binding still matches reviewHash; otherwise 412 precondition_failed.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 200
-            },
-            "required": true,
-            "name": "routeId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "expiresAt": {
-                    "type": "string",
-                    "maxLength": 64,
-                    "format": "date-time"
-                  },
-                  "reviewHash": {
-                    "type": "string",
-                    "pattern": "^[a-f0-9]{64}$/u"
-                  }
-                },
-                "required": [
-                  "expiresAt",
-                  "reviewHash"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The route as it now stands",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "route": {
-                      "type": "object",
-                      "properties": {
-                        "id": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 200
-                        },
-                        "on": {
-                          "type": "string",
-                          "maxLength": 128,
-                          "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*(?:\\.\\*)?$/u"
-                        },
-                        "to": {
-                          "anyOf": [
-                            {
-                              "type": "string",
-                              "enum": [
-                                "log"
-                              ]
-                            },
-                            {
-                              "type": "string",
-                              "enum": [
-                                "agent:owner"
-                              ]
-                            },
-                            {
-                              "type": "string",
-                              "enum": [
-                                "room:self"
-                              ]
-                            },
-                            {
-                              "type": "string",
-                              "maxLength": 206,
-                              "pattern": "^agent:[A-Za-z0-9_-]+$/u"
-                            }
-                          ]
-                        },
-                        "turn": {
-                          "type": "string",
-                          "enum": [
-                            "none",
-                            "immediate",
-                            "coalesce"
-                          ]
-                        },
-                        "destination": {
-                          "oneOf": [
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "log"
-                                  ]
-                                }
-                              },
-                              "required": [
-                                "kind"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "owner"
-                                  ]
-                                },
-                                "agentId": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ],
-                                  "minLength": 1,
-                                  "maxLength": 200
-                                },
-                                "agentName": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ],
-                                  "maxLength": 200
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "agentId",
-                                "agentName"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "agent"
-                                  ]
-                                },
-                                "agentId": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 200
-                                },
-                                "agentName": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ],
-                                  "maxLength": 200
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "agentId",
-                                "agentName"
-                              ],
-                              "additionalProperties": false
-                            },
-                            {
-                              "type": "object",
-                              "properties": {
-                                "kind": {
-                                  "type": "string",
-                                  "enum": [
-                                    "room"
-                                  ]
-                                },
-                                "agentId": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ],
-                                  "minLength": 1,
-                                  "maxLength": 200
-                                },
-                                "agentName": {
-                                  "type": [
-                                    "string",
-                                    "null"
-                                  ],
-                                  "maxLength": 200
-                                }
-                              },
-                              "required": [
-                                "kind",
-                                "agentId",
-                                "agentName"
-                              ],
-                              "additionalProperties": false
-                            }
-                          ]
-                        },
-                        "needsPerson": {
-                          "type": "boolean"
-                        },
-                        "state": {
-                          "type": "string",
-                          "enum": [
-                            "no_grant",
-                            "granted",
-                            "waiting",
-                            "suspended",
-                            "revoked",
-                            "expired"
-                          ]
-                        },
-                        "grant": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "grantId": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 200
-                            },
-                            "allowedTypes": {
-                              "type": "array",
-                              "items": {
-                                "type": "string",
-                                "maxLength": 128,
-                                "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*(?:\\.\\*)?$/u"
-                              },
-                              "minItems": 1,
-                              "maxItems": 128
-                            },
-                            "limits": {
-                              "type": "object",
-                              "properties": {
-                                "envelopeBytes": {
-                                  "type": "integer",
-                                  "minimum": 1
-                                },
-                                "eventsPerMinute": {
-                                  "type": "integer",
-                                  "minimum": 1
-                                },
-                                "turnsPerHour": {
-                                  "type": "integer",
-                                  "minimum": 1
-                                }
-                              },
-                              "required": [
-                                "envelopeBytes",
-                                "eventsPerMinute",
-                                "turnsPerHour"
-                              ],
-                              "additionalProperties": false
-                            },
-                            "createdAt": {
-                              "type": "string",
-                              "maxLength": 64,
-                              "format": "date-time"
-                            },
-                            "expiresAt": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "maxLength": 64,
-                              "format": "date-time"
-                            },
-                            "revokedAt": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "maxLength": 64,
-                              "format": "date-time"
-                            },
-                            "approvedBy": {
-                              "type": "string",
-                              "enum": [
-                                "person",
-                                "agent"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "grantId",
-                            "allowedTypes",
-                            "limits",
-                            "createdAt",
-                            "expiresAt",
-                            "revokedAt",
-                            "approvedBy"
-                          ],
-                          "additionalProperties": false
-                        },
-                        "waiting": {
-                          "type": [
-                            "object",
-                            "null"
-                          ],
-                          "properties": {
-                            "approvalId": {
-                              "type": "string",
-                              "minLength": 1,
-                              "maxLength": 200
-                            },
-                            "expiresAt": {
-                              "type": "string",
-                              "maxLength": 64,
-                              "format": "date-time"
-                            }
-                          },
-                          "required": [
-                            "approvalId",
-                            "expiresAt"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "id",
-                        "on",
-                        "to",
-                        "turn",
-                        "destination",
-                        "needsPerson",
-                        "state",
-                        "grant",
-                        "waiting"
-                      ],
-                      "additionalProperties": false
-                    }
-                  },
-                  "required": [
-                    "route"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: invalid path, query or body",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`unauthenticated` or `agent_identity_unverified`: sign-in required",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not a person), `not_from_network` (allowing a route from your network), or `forbidden` (the document is out of reach; `detail` says why)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: document, route or grant unavailable (`detail` says which)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: the route is already on",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: the route changed since it was reviewed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: document routes are not composed on this server",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      },
       "delete": {
         "operationId": "canvas.revoke_doc_route",
         "tags": [
@@ -31234,7 +30609,7 @@
             }
           },
           "403": {
-            "description": "`person_only` (not a person), `not_from_network` (allowing a route from your network), or `forbidden` (the document is out of reach; `detail` says why)",
+            "description": "`person_only` (not a person) or `forbidden` (the document is out of reach; `detail` says why)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31255,6 +30630,500 @@
           },
           "503": {
             "description": "`temporarily_unavailable`: document routes are not composed on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "put": {
+        "operationId": "canvas.allow_doc_route",
+        "tags": [
+          "Canvas"
+        ],
+        "summary": "Allow one of a document’s routes",
+        "description": "**Preview.** This operation may change in any release.\n\nLets a document’s events go where one of its routes says, until `expiresAt`. Takes the `reviewHash` a review answered, and allows only what that review showed. Waits for the owner to confirm it’s them. A person’s only, at this computer or over remote access.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The document’s id."
+            },
+            "required": true,
+            "description": "The document’s id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The route’s id, as the document declares it."
+            },
+            "required": true,
+            "description": "The route’s id, as the document declares it.",
+            "name": "routeId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expiresAt": {
+                    "type": "string",
+                    "maxLength": 64,
+                    "format": "date-time"
+                  },
+                  "reviewHash": {
+                    "type": "string",
+                    "pattern": "^[a-f0-9]{64}$/u"
+                  }
+                },
+                "required": [
+                  "expiresAt",
+                  "reviewHash"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Allow one of a document’s routes result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "route": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 200
+                        },
+                        "on": {
+                          "type": "string",
+                          "maxLength": 128,
+                          "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*(?:\\.\\*)?$/u"
+                        },
+                        "to": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "log"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "agent:owner"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "enum": [
+                                "room:self"
+                              ]
+                            },
+                            {
+                              "type": "string",
+                              "maxLength": 206,
+                              "pattern": "^agent:[A-Za-z0-9_-]+$/u"
+                            }
+                          ]
+                        },
+                        "turn": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "immediate",
+                            "coalesce"
+                          ]
+                        },
+                        "destination": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "log"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "owner"
+                                  ]
+                                },
+                                "agentId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "agentName": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "agentId",
+                                "agentName"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "agent"
+                                  ]
+                                },
+                                "agentId": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "agentName": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "agentId",
+                                "agentName"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "room"
+                                  ]
+                                },
+                                "agentId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "minLength": 1,
+                                  "maxLength": 200
+                                },
+                                "agentName": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "maxLength": 200
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "agentId",
+                                "agentName"
+                              ],
+                              "additionalProperties": false
+                            }
+                          ]
+                        },
+                        "needsPerson": {
+                          "type": "boolean"
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "no_grant",
+                            "granted",
+                            "waiting",
+                            "suspended",
+                            "revoked",
+                            "expired"
+                          ]
+                        },
+                        "grant": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "grantId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "allowedTypes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 128,
+                                "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*(?:\\.\\*)?$/u"
+                              },
+                              "minItems": 1,
+                              "maxItems": 128
+                            },
+                            "limits": {
+                              "type": "object",
+                              "properties": {
+                                "envelopeBytes": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "eventsPerMinute": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                },
+                                "turnsPerHour": {
+                                  "type": "integer",
+                                  "minimum": 1
+                                }
+                              },
+                              "required": [
+                                "envelopeBytes",
+                                "eventsPerMinute",
+                                "turnsPerHour"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "createdAt": {
+                              "type": "string",
+                              "maxLength": 64,
+                              "format": "date-time"
+                            },
+                            "expiresAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 64,
+                              "format": "date-time"
+                            },
+                            "revokedAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "maxLength": 64,
+                              "format": "date-time"
+                            },
+                            "approvedBy": {
+                              "type": "string",
+                              "enum": [
+                                "person",
+                                "agent"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "grantId",
+                            "allowedTypes",
+                            "limits",
+                            "createdAt",
+                            "expiresAt",
+                            "revokedAt",
+                            "approvedBy"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "waiting": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "approvalId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "expiresAt": {
+                              "type": "string",
+                              "maxLength": 64,
+                              "format": "date-time"
+                            }
+                          },
+                          "required": [
+                            "approvalId",
+                            "expiresAt"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "on",
+                        "to",
+                        "turn",
+                        "destination",
+                        "needsPerson",
+                        "state",
+                        "grant",
+                        "waiting"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "route"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: a query was sent, or the request is not valid.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only`: not a person; `operator_only`: not the owner; `not_from_network`: from your network; `forbidden`: the route cannot be allowed (`detail` says why).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such document or route (`detail` says which).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: the route is already on.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: the route changed since it was reviewed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: document routes are not up yet.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31389,7 +31258,7 @@
             }
           },
           "403": {
-            "description": "`person_only` (not a person), `not_from_network` (allowing a route from your network), or `forbidden` (the document is out of reach; `detail` says why)",
+            "description": "`person_only` (not a person) or `forbidden` (the document is out of reach; `detail` says why)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -31569,7 +31438,7 @@
             }
           },
           "403": {
-            "description": "`person_only` (not a person), `not_from_network` (allowing a route from your network), or `forbidden` (the document is out of reach; `detail` says why)",
+            "description": "`person_only` (not a person) or `forbidden` (the document is out of reach; `detail` says why)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -66990,88 +66859,6 @@
         "x-stability": "preview"
       }
     },
-    "/api/rooms/{id}/repo": {
-      "post": {
-        "tags": [
-          "Rooms"
-        ],
-        "summary": "Give a room files of its own",
-        "description": "**Preview.** This operation may change in any release.\n\nCreates the room’s own git repo — a home directory under the DorkOS data directory, an empty checkout whose branch is `main`, and a first `ROOM.md` committed as whoever asked. Takes no body: there is nothing to configure. **Any member of the room may call it, an agent included.** A caller presenting a token this machine cannot verify is refused 401. A room the caller cannot see answers 404, the same way reading it does. An archived room answers 409 `room_archived`; bring it back before giving it files. Calling it twice is safe: the second call answers 409 `room_repo_exists` carrying the binding that is already there, and makes no second commit. With room files switched off in settings, 409 `room_repos_disabled` — and nothing on disk is touched, so switching them back on returns everything.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "201": {
-            "description": "The room now has files of its own",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "repo": {
-                      "$ref": "#/components/schemas/RoomRepo"
-                    }
-                  },
-                  "required": [
-                    "repo"
-                  ]
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is not the person who owns this install (`operator_only`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such room, or the caller may not see it (an agent sees only its own rooms)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The room already has files (`room_repo_exists`, with the existing binding as `repo`), is archived (`room_archived`), or room files are switched off on this install (`room_repos_disabled`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "rooms.createRepo",
-        "x-stability": "preview"
-      }
-    },
     "/api/rooms/{id}/files/raw": {
       "get": {
         "tags": [
@@ -68222,904 +68009,6 @@
           }
         },
         "operationId": "rooms.getCanvasMedia",
-        "x-stability": "preview"
-      }
-    },
-    "/api/rooms/{id}/canvas": {
-      "post": {
-        "tags": [
-          "Rooms"
-        ],
-        "summary": "Put something on a room's canvas",
-        "description": "**Preview.** This operation may change in any release.\n\nOpens a document as YOU — the author is resolved from the request and never sent. Content with a natural identity (a file path, a URL) DEDUPES: opening something that is already on the table refreshes that document rather than adding a second tab beside it, which is what makes the canvas a table rather than a pile. `json` and `widget` have no such identity, so every open of one is a fresh document. Past twelve unpinned documents the least recently active is dropped to make room, and every viewer is told. Refused on an archived room.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OpenCanvasDocumentRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "The document, as every viewer now has it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CanvasDocument"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such room, or the caller may not see it (an agent sees only its own rooms)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The room is archived, or somebody else is editing the document this would have refreshed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "rooms.createCanvas",
-        "x-stability": "preview"
-      },
-      "get": {
-        "operationId": "rooms.list_canvas",
-        "tags": [
-          "Rooms"
-        ],
-        "summary": "Read everything on a room's shared canvas",
-        "description": "**Preview.** This operation may change in any release.\n\nThe room's own table: the documents its members, people and agents alike, have put in front of each other. Pinned first, then most recently active. Content travels with each document; a file's contents do not, and each viewer reads them through the file route it already uses. **The stream is how an app stays current, not this read**: a cold `GET /api/rooms/{id}/events` carries the whole table in its snapshot and every later change arrives as a `canvas` frame. It still answers for an archived room: reads always do; it is writes that stop.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The room, by its id."
-            },
-            "required": true,
-            "description": "The room, by its id.",
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Read everything on a room's shared canvas result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CanvasDocumentListResponse"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`room_not_found`: no such room, or the caller may not see it.",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      }
-    },
-    "/api/rooms/{id}/canvas/{documentId}": {
-      "patch": {
-        "tags": [
-          "Rooms"
-        ],
-        "summary": "Change one document on a room’s canvas",
-        "description": "**Preview.** This operation may change in any release.\n\nThree independent changes, any of which may be omitted: replace what the document shows, pin or unpin it, and move it to the front of the list. **`activate` changes the ORDER and nobody's open tab.** A shared canvas that yanked everyone's view when somebody clicked would be the pixel version of interrupting, so ordering on the server is not a remote-control verb. Refused on an archived room, and refused while another member is editing the document.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "documentId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpdateCanvasDocumentRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The document, as every viewer now has it",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CanvasDocument"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such room, the caller may not see it, or no such document on its canvas",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The room is archived, or somebody else is editing this document",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "rooms.updateCanvas",
-        "x-stability": "preview"
-      },
-      "delete": {
-        "tags": [
-          "Rooms"
-        ],
-        "summary": "Take a document off a room’s canvas",
-        "description": "**Preview.** This operation may change in any release.\n\nThe row is deleted rather than marked closed, and every viewer is told to drop it. Nothing needs a tombstone: a viewer that reconnects hydrates the whole table from the room snapshot, so a close it missed corrects itself. Refused on an archived room.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "documentId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Closed"
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such room, the caller may not see it, or no such document on its canvas",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The room is archived",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "rooms.deleteCanvas",
-        "x-stability": "preview"
-      },
-      "get": {
-        "operationId": "rooms.read_canvas_document",
-        "tags": [
-          "Rooms"
-        ],
-        "summary": "Read one document on a room’s canvas",
-        "description": "**Preview.** This operation may change in any release.\n\nOne row, content included. A document id from another room answers exactly as one that never existed, so an id is never a way to read across rooms.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "description": "The room, by its id."
-            },
-            "required": true,
-            "description": "The room, by its id.",
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "description": "The document on that room’s canvas, by its id."
-            },
-            "required": true,
-            "description": "The document on that room’s canvas, by its id.",
-            "name": "documentId",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Read one document on a room’s canvas result",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CanvasDocument"
-                }
-              }
-            }
-          },
-          "202": {
-            "description": "A person must allow the call first; nothing ran",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no such document on the room’s canvas, or one from another room.\n\nSays:\n\n- `not_found` (`DOCUMENT_NOT_FOUND`): “No such document on this room’s canvas.”",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`precondition_failed`: something changed since the caller looked",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: something went wrong running it",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`signin_unreachable`: the remote server did not answer",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "x-stability": "preview"
-      }
-    },
-    "/api/rooms/{id}/canvas/{documentId}/editing": {
-      "post": {
-        "tags": [
-          "Rooms"
-        ],
-        "summary": "Say you are editing a canvas document, or that you have stopped",
-        "description": "**Preview.** This operation may change in any release.\n\nWhile you hold this, an agent's change to the same document is HELD rather than applied, and the agent is told it was held instead of being told it succeeded. Refresh it about every fifteen seconds while an editor is focused; it lapses on its own about forty-five seconds after the last refresh, so a browser that crashed mid-edit cannot leave a document nobody can touch. Send `{\"editing\": false}` on save, on close, and when you look away without changing anything.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "documentId",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CanvasEditingRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Who holds the lock now, and when it lapses",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CanvasEditingResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such room, the caller may not see it, or no such document on its canvas",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The room is archived, or somebody else already holds this lock",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "rooms.createCanvasEditing",
-        "x-stability": "preview"
-      }
-    },
-    "/api/rooms/{id}/follow": {
-      "put": {
-        "tags": [
-          "Rooms"
-        ],
-        "summary": "Follow somebody’s browser in this room, or say you still are",
-        "description": "**Preview.** This operation may change in any release.\n\nWhile you follow somebody, your Browser tab goes where theirs goes. Call this again about every ten seconds to say you are still there: a claim nobody restates lapses after thirty, which is what makes a closed tab, a crashed browser and a lost connection the same event. Following somebody new replaces whoever you were following — a panel can only be in one place. The person you follow is told, and starts sharing their position only then, so a room where nobody follows anybody carries nothing extra at all.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/FollowRoomMemberRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Following"
-          },
-          "400": {
-            "description": "The request named you (`invalid_request`), or was malformed",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is an agent, which cannot follow or be followed (`person_only`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such room, or the caller may not see it (an agent sees only its own rooms)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "This machine is already holding as many claims as it will (`rate_limited`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "rooms.updateFollow",
-        "x-stability": "preview"
-      },
-      "delete": {
-        "tags": [
-          "Rooms"
-        ],
-        "summary": "Stop following whoever you were following here",
-        "description": "**Preview.** This operation may change in any release.\n\nAnswers the same way whether or not there was anything to stop, so pressing the toggle off twice — or a page closing after its claim already lapsed — is not an error. The person you were following is told, and goes quiet unless somebody else is still following them.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Stopped"
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is an agent, which cannot follow or be followed (`person_only`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such room, or the caller may not see it (an agent sees only its own rooms)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "rooms.deleteFollow",
-        "x-stability": "preview"
-      }
-    },
-    "/api/rooms/{id}/follow/view": {
-      "post": {
-        "tags": [
-          "Rooms"
-        ],
-        "summary": "Say where you are looking, for whoever is following you",
-        "description": "**Preview.** This operation may change in any release.\n\nSend at most once every 250 ms, and only while somebody is following you. It carries which document you are on, the page your browser is showing and how far down you have scrolled — never anything that is IN the page. The answer says whether anybody was following: `false` means stop sending, which is how a tab that missed the \"nobody is following you any more\" message goes quiet on its own.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PublishRoomViewRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Whether anybody was following, and the position therefore passed on",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PublishRoomViewResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The caller is an agent, which cannot follow or be followed (`person_only`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such room, or the caller may not see it (an agent sees only its own rooms)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "rooms.createFollowView",
-        "x-stability": "preview"
-      }
-    },
-    "/api/rooms/{id}/canvas/viewing": {
-      "post": {
-        "tags": [
-          "Rooms"
-        ],
-        "summary": "Say which canvas document you are looking at",
-        "description": "**Preview.** This operation may change in any release.\n\nPuts a small face on that document’s tab for everybody else looking at this room, and takes it off again when you send `{\"documentId\": null}`. **Nothing is written down.** The whole effect is one live-only frame on the room’s stream, so a reader who connects afterwards never learns it and a reconnect forgets it — a face left on a document somebody walked away from ten minutes ago would be worse than no face. Send it when the document you are looking at changes, and once with `null` on the way out. It answers for an archived room, because looking at one is allowed.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "minLength": 1
-            },
-            "required": true,
-            "name": "id",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CanvasViewingRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Told the room"
-          },
-          "400": {
-            "description": "Validation error",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "The caller presented an `X-DorkOS-Agent` token this machine could not verify — revoked, expired, or never minted here (`agent_identity_unverified`)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "No such room, the caller may not see it, or no such document on its canvas",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "rooms.createCanvasViewing",
         "x-stability": "preview"
       }
     },
@@ -106853,6 +105742,165 @@
         }
       }
     },
+    "/api/connectors/pull-request-states": {
+      "get": {
+        "operationId": "connectors.pull_request_states",
+        "tags": [
+          "Connectors"
+        ],
+        "summary": "See whether pull requests are open, merged or closed",
+        "description": "**Preview.** This operation may change in any release.\n\nWhether each pull request is open, merged or closed, read through the owner’s connected GitHub account. Only pull requests a chat here is linked to. One it can’t tell is left out, so with no GitHub account the list is empty. Only the owner of this DorkOS.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000,
+              "description": "Up to 50 pull requests, each `owner/repo#number`, with commas between."
+            },
+            "required": true,
+            "description": "Up to 50 pull requests, each `owner/repo#number`, with commas between.",
+            "name": "refs",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The agent the list is about. Its GitHub access is tried first."
+            },
+            "required": false,
+            "description": "The agent the list is about. Its GitHub access is tried first.",
+            "name": "agentId",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The chat the list is about. Its agent’s GitHub access is tried first."
+            },
+            "required": false,
+            "description": "The chat the list is about. Its agent’s GitHub access is tried first.",
+            "name": "chatId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "See whether pull requests are open, merged or closed result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullRequestStates"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/api/connectors/connections/{connectionId}/events/definitions": {
       "get": {
         "operationId": "connectors.list_event_definitions",
@@ -122773,6 +121821,452 @@
         "x-stability": "preview"
       }
     },
+    "/api/rooms/{id}/follow": {
+      "put": {
+        "operationId": "rooms.follow",
+        "tags": [
+          "Rooms"
+        ],
+        "summary": "Follow somebody’s browser in this room, or say you still are",
+        "description": "**Preview.** This operation may change in any release.\n\nWhile you follow somebody, your Browser tab goes where theirs goes. Call this again about every ten seconds to say you are still there: a claim nobody restates lapses after thirty, which is what makes a closed tab, a crashed browser and a lost network the same event. Following somebody new replaces whoever you were following, because a panel can only be in one place. The person you follow is told, and starts sharing their position only then, so a room where nobody follows anybody carries nothing extra at all.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The room, by its id."
+            },
+            "required": true,
+            "description": "The room, by its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "memberId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "The person to follow. People only — an agent has no view to share."
+                  }
+                },
+                "required": [
+                  "memberId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Follow somebody’s browser in this room, or say you still are result"
+          },
+          "400": {
+            "description": "The request named you (`invalid_request`), or was malformed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is an agent, which cannot follow or be followed (`person_only`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`room_not_found`: no such room, or the caller isn’t on its roster.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "This machine is already holding as many claims as it will.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "delete": {
+        "operationId": "rooms.unfollow",
+        "tags": [
+          "Rooms"
+        ],
+        "summary": "Stop following whoever you were following here",
+        "description": "**Preview.** This operation may change in any release.\n\nAnswers the same way whether or not there was anything to stop, so pressing the toggle off twice, or a page closing after its claim already lapsed, is not an error. The person you were following is told, and goes quiet unless somebody else is still following them.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The room, by its id."
+            },
+            "required": true,
+            "description": "The room, by its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Stop following whoever you were following here result"
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is an agent, which cannot follow or be followed (`person_only`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/rooms/{id}/follow/view": {
+      "post": {
+        "operationId": "rooms.share_view",
+        "tags": [
+          "Rooms"
+        ],
+        "summary": "Say where you are looking, for whoever is following you",
+        "description": "**Preview.** This operation may change in any release.\n\nSend at most once every 250 ms, and only while somebody is following you. It carries which document you are on, the page your browser is showing and how far down you have scrolled, never anything that is IN the page. The answer says whether anybody was following: `false` means stop sending, which is how a tab that missed the \"nobody is following you any more\" message goes quiet on its own.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The room, by its id."
+            },
+            "required": true,
+            "description": "The room, by its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "documentId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "scrollY": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "documentId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Say where you are looking, for whoever is following you result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishRoomViewResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not one this accepts (`invalid_request`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is an agent, which cannot follow or be followed (`person_only`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`room_not_found`: no such room, or the caller isn’t on its roster.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/api/rooms/threads": {
       "get": {
         "operationId": "rooms.list_threads",
@@ -124058,6 +123552,899 @@
         "x-stability": "preview"
       }
     },
+    "/api/rooms/{id}/canvas": {
+      "get": {
+        "operationId": "rooms.list_canvas",
+        "tags": [
+          "Rooms"
+        ],
+        "summary": "Read everything on a room's shared canvas",
+        "description": "**Preview.** This operation may change in any release.\n\nThe room's own table: the documents its members, people and agents alike, have put in front of each other. Pinned first, then most recently active. Content travels with each document; a file's contents do not, and each viewer reads them through the file route it already uses. **The stream is how an app stays current, not this read**: a cold `GET /api/rooms/{id}/events` carries the whole table in its snapshot and every later change arrives as a `canvas` frame. It still answers for an archived room: reads always do; it is writes that stop.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The room, by its id."
+            },
+            "required": true,
+            "description": "The room, by its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read everything on a room's shared canvas result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasDocumentListResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`room_not_found`: no such room, or the caller may not see it.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "post": {
+        "operationId": "rooms.open_canvas_document",
+        "tags": [
+          "Rooms"
+        ],
+        "summary": "Put something on a room's canvas",
+        "description": "**Preview.** This operation may change in any release.\n\nOpens a document as YOU: the author is resolved from the request and never sent. Content with a natural identity (a file path, a URL) DEDUPES: opening something that is already on the table refreshes that document rather than adding a second tab beside it, which is what makes the canvas a table rather than a pile. `json` and `widget` have no such identity, so every open of one is a fresh document. Past twelve unpinned documents the least recently active is dropped to make room, and every viewer is told. Refused on an archived room.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The room, by its id."
+            },
+            "required": true,
+            "description": "The room, by its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/UiCanvasContent"
+                      },
+                      {
+                        "description": "What to show. One of the fourteen canvas shapes."
+                      }
+                    ]
+                  },
+                  "channel": {
+                    "type": "object",
+                    "properties": {
+                      "routes": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "on": {
+                              "type": "string",
+                              "maxLength": 128,
+                              "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*(?:\\.\\*)?$/u"
+                            },
+                            "to": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "log"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "agent:owner"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "enum": [
+                                    "room:self"
+                                  ]
+                                },
+                                {
+                                  "type": "string",
+                                  "maxLength": 206,
+                                  "pattern": "^agent:[A-Za-z0-9_-]+$/u"
+                                }
+                              ]
+                            },
+                            "turn": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "mode": {
+                                      "type": "string",
+                                      "enum": [
+                                        "none"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "mode"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "mode": {
+                                      "type": "string",
+                                      "enum": [
+                                        "immediate"
+                                      ]
+                                    },
+                                    "maxBatch": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100
+                                    }
+                                  },
+                                  "required": [
+                                    "mode",
+                                    "maxBatch"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "mode": {
+                                      "type": "string",
+                                      "enum": [
+                                        "coalesce"
+                                      ]
+                                    },
+                                    "windowMs": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991
+                                    },
+                                    "maxBatch": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 100
+                                    }
+                                  },
+                                  "required": [
+                                    "mode",
+                                    "windowMs",
+                                    "maxBatch"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            },
+                            "coalescibleTypes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 128,
+                                "pattern": "^[A-Za-z0-9_-]+(?:\\.[A-Za-z0-9_-]+)*$/u"
+                              },
+                              "maxItems": 128
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "on",
+                            "to",
+                            "turn"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "maxItems": 16
+                      }
+                    },
+                    "required": [
+                      "routes"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "pinned": {
+                    "type": "boolean",
+                    "description": "Pin it, so it sorts first and is never dropped to make room."
+                  }
+                },
+                "required": [
+                  "content"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Put something on a room's canvas result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasDocument"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a valid request (`invalid_request`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such room, or the caller is not a member of it (`room_not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The room is archived, or somebody else is editing the document this would have refreshed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/rooms/{id}/canvas/{documentId}": {
+      "get": {
+        "operationId": "rooms.read_canvas_document",
+        "tags": [
+          "Rooms"
+        ],
+        "summary": "Read one document on a room’s canvas",
+        "description": "**Preview.** This operation may change in any release.\n\nOne row, content included. A document id from another room answers exactly as one that never existed, so an id is never a way to read across rooms.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The room, by its id."
+            },
+            "required": true,
+            "description": "The room, by its id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The document on that room’s canvas, by its id."
+            },
+            "required": true,
+            "description": "The document on that room’s canvas, by its id.",
+            "name": "documentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read one document on a room’s canvas result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasDocument"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`not_found`: no such document on the room’s canvas, or one from another room.\n\nSays:\n\n- `not_found` (`DOCUMENT_NOT_FOUND`): “No such document on this room’s canvas.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "patch": {
+        "operationId": "rooms.change_canvas_document",
+        "tags": [
+          "Rooms"
+        ],
+        "summary": "Change one document on a room’s canvas",
+        "description": "**Preview.** This operation may change in any release.\n\nThree independent changes, any of which may be omitted: replace what the document shows, pin or unpin it, and move it to the front of the list. **`activate` changes the ORDER and nobody's open tab.** A shared canvas that yanked everyone's view when somebody clicked would be the pixel version of interrupting, so ordering on the server is not a remote-control verb. Refused on an archived room, and refused while another member is editing the document.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The room, by its id."
+            },
+            "required": true,
+            "description": "The room, by its id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The document on that room’s canvas, by its id."
+            },
+            "required": true,
+            "description": "The document on that room’s canvas, by its id.",
+            "name": "documentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "content": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/UiCanvasContent"
+                      },
+                      {
+                        "description": "Replace what the document shows."
+                      }
+                    ]
+                  },
+                  "pinned": {
+                    "type": "boolean",
+                    "description": "Pin it, or unpin it."
+                  },
+                  "activate": {
+                    "type": "boolean",
+                    "description": "Move it to the front of the list. It changes the ORDER and nobody’s open tab — a shared canvas does not steal anyone’s view."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Change one document on a room’s canvas result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasDocument"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a valid request (`invalid_request`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such room, or the caller is not a member of it (`room_not_found`); or no such document on this room’s canvas (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The room is archived, or somebody else is editing this document.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "delete": {
+        "operationId": "rooms.close_canvas_document",
+        "tags": [
+          "Rooms"
+        ],
+        "summary": "Take a document off a room’s canvas",
+        "description": "**Preview.** This operation may change in any release.\n\nThe row is deleted rather than marked closed, and every viewer is told to drop it. Nothing needs a tombstone: a viewer that reconnects hydrates the whole table from the room snapshot, so a close it missed corrects itself. Refused on an archived room.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The room, by its id."
+            },
+            "required": true,
+            "description": "The room, by its id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The document on that room’s canvas, by its id."
+            },
+            "required": true,
+            "description": "The document on that room’s canvas, by its id.",
+            "name": "documentId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Take a document off a room’s canvas result"
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such room, or the caller is not a member of it (`room_not_found`); or no such document on this room’s canvas (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The room is archived, or a file on it has not been saved yet.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/api/rooms/{id}/canvas/documents/{documentId}/diff": {
       "get": {
         "operationId": "rooms.read_canvas_diff",
@@ -124443,6 +124830,320 @@
         "x-stability": "preview"
       }
     },
+    "/api/rooms/{id}/canvas/{documentId}/editing": {
+      "post": {
+        "operationId": "rooms.mark_canvas_editing",
+        "tags": [
+          "Rooms"
+        ],
+        "summary": "Say you are editing a canvas document, or that you have stopped",
+        "description": "**Preview.** This operation may change in any release.\n\nWhile you hold this, an agent's change to the same document is HELD rather than applied, and the agent is told it was held instead of being told it succeeded. Refresh it about every fifteen seconds while an editor is focused; it lapses on its own about forty-five seconds after the last refresh, so a browser that crashed mid-edit cannot leave a document nobody can touch. Send `{\"editing\": false}` on save, on close, and when you look away without changing anything.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The room, by its id."
+            },
+            "required": true,
+            "description": "The room, by its id.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The document on that room’s canvas, by its id."
+            },
+            "required": true,
+            "description": "The document on that room’s canvas, by its id.",
+            "name": "documentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "editing": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "editing"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Say you are editing a canvas document, or that you have stopped result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CanvasEditingResponse"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The body is not a valid request (`invalid_request`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such room, or the caller is not a member of it (`room_not_found`); or no such document on this room’s canvas (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The room is archived, or somebody else already holds this lock.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/rooms/{id}/canvas/viewing": {
+      "post": {
+        "operationId": "rooms.mark_canvas_viewing",
+        "tags": [
+          "Rooms"
+        ],
+        "summary": "Say which canvas document you are looking at",
+        "description": "**Preview.** This operation may change in any release.\n\nPuts a small face on that document’s tab for everybody else looking at this room, and takes it off again when you send `{\"documentId\": null}`. **Nothing is written down.** The whole effect is one live-only frame on the room’s stream, so a reader who connects afterwards never learns it and a reconnect forgets it: a face left on a document somebody walked away from ten minutes ago would be worse than no face. Send it when the document you are looking at changes, and once with `null` on the way out. It answers for an archived room, because looking at one is allowed.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The room, by its id."
+            },
+            "required": true,
+            "description": "The room, by its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "documentId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "documentId"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Say which canvas document you are looking at result"
+          },
+          "400": {
+            "description": "The body is not a valid request (`invalid_request`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller is an agent (`person_only`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such room, or the caller is not a member of it (`room_not_found`); or no such document on this room’s canvas (`not_found`).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
     "/api/rooms/{id}/canvas/{documentId}/thread": {
       "post": {
         "operationId": "rooms.discuss_canvas_document",
@@ -124736,6 +125437,149 @@
           },
           "409": {
             "description": "The merge was refused, and `code` says why: `conflict` (the working copy has changes nobody committed, the room has moved on, or a shortcut points outside the room’s files), `file_too_large`, `repo_cap_exceeded` or `main_checkout_dirty` (something outside DorkOS wrote in the room’s own copy). Nothing was changed.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/rooms/{id}/repo": {
+      "post": {
+        "operationId": "rooms.start_files",
+        "tags": [
+          "Rooms"
+        ],
+        "summary": "Give a room files of its own",
+        "description": "**Preview.** This operation may change in any release.\n\nCreates the room’s own git repo — a home directory under the DorkOS data directory, an empty checkout whose branch is `main`, and a first `ROOM.md` committed as whoever asked. There is nothing to configure. **Any member of the room may call it, an agent included.** A room the caller cannot see answers 404, the same way reading it does. An archived room answers 409 `room_archived`; bring it back before giving it files. Calling it twice is safe: the second call answers 409 `room_repo_exists` carrying the binding that is already there, and makes no second commit. With room files switched off in settings, 409 `room_repos_disabled` — and nothing on disk is touched, so switching them back on returns everything.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The room, by its id."
+            },
+            "required": true,
+            "description": "The room, by its id.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Give a room files of its own result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "repo": {
+                      "$ref": "#/components/schemas/RoomRepo"
+                    }
+                  },
+                  "required": [
+                    "repo"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`room_not_found`: no such room, or the caller isn’t on its roster.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The room already has files (`room_repo_exists`, with the existing binding as `repo`), is archived (`room_archived`), or room files are switched off on this install (`room_repos_disabled`).",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -135709,6 +136553,174 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/agents/{agentId}/heartbeat/clear-mark": {
+      "post": {
+        "operationId": "heartbeat.clear_file_mark",
+        "tags": [
+          "Heartbeat"
+        ],
+        "summary": "Clear the mark on an agent’s HEARTBEAT.md",
+        "description": "**Preview.** This operation may change in any release.\n\nThe owner clears the mark an agent’s HEARTBEAT.md carries, after reading the file, so its next heartbeat starts unmarked. Refused when the file changed since the version named.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The agent’s id."
+            },
+            "required": true,
+            "description": "The agent’s id.",
+            "name": "agentId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "The version the page showed (`fileMark`)."
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Clear the mark on an agent’s HEARTBEAT.md result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "cleared": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "cleared"
+                  ]
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`unknown_capability`: not available on this computer; `not_found`: the thing it names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`precondition_failed`: something changed since the caller looked",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
                 }
               }
             }

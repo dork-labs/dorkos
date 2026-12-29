@@ -171,6 +171,8 @@ export const AuditLinksSchema = z
      * turn was held by something no read names.
      */
     markEvents: z.array(z.string()).optional(),
+    /** The `agent.file_changed` row of the file version a beat ran from. */
+    fileChange: z.string().optional(),
   })
   .openapi('AuditLinks');
 

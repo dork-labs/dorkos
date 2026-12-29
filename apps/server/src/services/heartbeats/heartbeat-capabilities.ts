@@ -41,6 +41,7 @@ import { endBeatTurn, liveBeatTurn, noteBeatBypass, noteBeatChatSend } from './b
 import { heartbeatStatusCapability } from './measures/status-capability.js';
 import { heartbeatPageCapability } from './measures/page-capability.js';
 import { wakersOffCapability } from './wakers-off/wakers-off-capability.js';
+import { clearHeartbeatMarkCapability } from './marked-file/file-mark-capability.js';
 import { chooseTriageCreditsCapability } from './triage/triage-credits-capability.js';
 import { holdMarkedRoomRaises, type MarkedRaisePort } from './raises/marked-room-raises.js';
 
@@ -168,6 +169,7 @@ export const heartbeatDomain: CapabilityDomain = {
     heartbeatPageCapability,
     wakersOffCapability,
     chooseTriageCreditsCapability,
+    clearHeartbeatMarkCapability,
   ],
 };
 

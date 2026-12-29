@@ -93,7 +93,7 @@ export function createCanvasDocMethods(baseUrl: string): Pick<
     ): Promise<CanvasDocRouteChange> {
       return sameRoute(
         CanvasDocRouteChangeSchema.parse(
-          await api.call('canvas.grant_doc_route', {
+          await api.call('canvas.allow_doc_route', {
             path: { id: documentId, routeId },
             body: request,
           })

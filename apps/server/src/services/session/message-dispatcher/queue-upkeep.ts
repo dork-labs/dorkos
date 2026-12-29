@@ -37,6 +37,7 @@ import {
   sweptWhileLaunching,
 } from './state.js';
 import { dropCompaction } from './agent-compaction.js';
+import { forgetSlotWait } from './slot-hold.js';
 
 /**
  * How many session ids the orphan sweep hands to one `DELETE ... IN (...)`.
@@ -235,6 +236,7 @@ export function cancelPendingDispatch(messageId: string): boolean {
   if (!entry) return false;
   clearTimeout(entry.timer);
   pending.delete(messageId);
+  forgetSlotWait(messageId);
   entry.abandon();
   return true;
 }

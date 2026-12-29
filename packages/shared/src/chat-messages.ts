@@ -347,6 +347,8 @@ export const SentChatMessageSchema = z
     status: ChatMessageStatusSchema,
     /** Its place in the receiving chat's queue while it waits (1 is next). */
     position: z.number().int().positive().optional(),
+    /** Since when it has waited for a free agent on its computer, once that is a minute (ISO 8601). */
+    waitingForAgentSince: z.string().optional(),
     /** Why it failed, in plain words. */
     failureReason: z.string().optional(),
     /** The receiving chat's reply to it, when one came back. */

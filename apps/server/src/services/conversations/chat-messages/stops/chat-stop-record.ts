@@ -38,6 +38,26 @@ export function chatStopByLine(agentName: string, chatTitle: string | null): str
   return `Stopped by ${agentName}${chatTitle ? ` · ${chatTitle}` : ''}`;
 }
 
+/**
+ * What `chat_stop` tells the agent that asked.
+ *
+ * @param stop - Whether a turn was stopped, or a message still waiting for a free
+ *   agent was taken back; the words the stopped chat shows; and the reason given.
+ */
+export function chatStopNote(stop: {
+  stopped: boolean;
+  tookBackWaiting: boolean;
+  byLine: string;
+  reason?: string | null;
+}): string {
+  if (stop.stopped) {
+    return `Stopped. The chat shows "${stop.byLine}${stop.reason ? `: ${stop.reason}` : ''}".`;
+  }
+  return stop.tookBackWaiting
+    ? 'It had not started yet: it was waiting for a free agent. It won’t start now.'
+    : 'Nothing was running there.';
+}
+
 /** Who is stopping the turn, as the sending chat's rows already name it. */
 export type ChatStopSender = Pick<
   ChatMessageRow,

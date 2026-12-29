@@ -21,12 +21,19 @@ import { parseArgs } from 'node:util';
 import { ApiError, apiCall } from '../lib/api-client.js';
 import { confirm } from '../lib/confirm-prompt.js';
 import { hasBlockingConflicts, renderPreview, type PreviewPayload } from '../lib/preview-render.js';
-import { resolveProjectFlag } from '../lib/package-commands.js';
+import {
+  isWaitingForPerson,
+  permissionHeader,
+  reportWaitingForPerson,
+  type PackageApprovalTokens,
+  type WaitingForPerson,
+} from '../lib/package-approval.js';
+import { resolveProjectFlag, shellWord } from '../lib/package-commands.js';
 import { rethrowUnknownOption } from '../lib/parse-args-error.js';
 import type { DisclosedEffects } from '@dorkos/shared/marketplace-schemas';
 
 /** Parsed CLI arguments accepted by {@link runInstall}. */
-export interface InstallArgs {
+export interface InstallArgs extends PackageApprovalTokens {
   /** Package name (may include `@<marketplace>` or `@<source>` qualifier). */
   name: string;
   /** Marketplace identifier (e.g. `dorkos-community`). */
@@ -39,8 +46,6 @@ export interface InstallArgs {
   yes?: boolean;
   /** Absolute project path for project-local installs, resolved against the caller's cwd. */
   projectPath?: string;
-  /** Approval token from an earlier run that came back waiting for a person. */
-  approvalToken?: string;
 }
 
 /** Install API response shape. Mirrors {@link InstallResult} on the server. */
@@ -64,17 +69,10 @@ interface PreviewResponseBody {
   contentHash?: string;
 }
 
-/** The answer an agent's global install gets while it waits for a person. */
-interface AwaitingApprovalBody {
-  status: 'requires_confirmation';
-  confirmationToken: string;
-  message: string;
-}
-
 /** One-line usage string surfaced in error messages. */
 const USAGE_LINE =
   'Usage: dorkos marketplace install <name> [--marketplace <name>] [--source <url>] ' +
-  '[--force] [--yes] [--project <path>] [--approval <token>]';
+  '[--force] [--yes] [--project <path>] [--permission <token>] [--approval <token>]';
 
 /**
  * Parse the raw argv slice that follows `dorkos marketplace install`. Splits the
@@ -95,6 +93,7 @@ export function parseInstallArgs(rawArgs: string[]): InstallArgs {
         force: { type: 'boolean', default: false },
         yes: { type: 'boolean', short: 'y', default: false },
         project: { type: 'string' },
+        permission: { type: 'string' },
         approval: { type: 'string' },
       },
       allowPositionals: true,
@@ -129,6 +128,7 @@ export function parseInstallArgs(rawArgs: string[]): InstallArgs {
     force: Boolean(values.force),
     yes: Boolean(values.yes),
     projectPath: resolveProjectFlag(values.project),
+    permissionToken: typeof values.permission === 'string' ? values.permission : undefined,
     approvalToken: typeof values.approval === 'string' ? values.approval : undefined,
   };
 }
@@ -166,7 +166,7 @@ export async function runInstall(args: InstallArgs): Promise<number> {
     // Held to what was just printed: the server installs only a package that
     // still runs exactly this, and refuses anything else before writing
     // (DOR-2306). An older server that sent no disclosure gets none back.
-    const result = await apiCall<InstallResultBody | AwaitingApprovalBody>(
+    const result = await apiCall<InstallResultBody | WaitingForPerson>(
       'POST',
       `/api/marketplace/packages/${encodeURIComponent(args.name)}/install`,
       {
@@ -176,25 +176,19 @@ export async function runInstall(args: InstallArgs): Promise<number> {
           ...(preview.contentHash && { approvedContentHash: preview.contentHash }),
         }),
         ...(args.approvalToken && { confirmationToken: args.approvalToken }),
-      }
+      },
+      permissionHeader(args)
     );
 
-    // From an agent's session, a global package that runs things waits for a
-    // person to approve it in DorkOS (DOR-2306). Nothing was installed.
-    if ('status' in result && result.status === 'requires_confirmation') {
-      console.error(result.message);
-      console.error(
-        `Retry with: dorkos marketplace install ${args.name} --yes --approval ${result.confirmationToken}`
-      );
+    // For an agent or a script's key a person says yes first. Nothing was installed.
+    if (isWaitingForPerson(result)) {
+      reportWaitingForPerson(result, 'Nothing was installed yet.', retryCommand(args), args);
       return 1;
     }
 
-    const installed = result as InstallResultBody;
-    console.log(
-      `Installed ${installed.packageName}@${installed.version} to ${installed.installPath}`
-    );
-    if (installed.warnings && installed.warnings.length > 0) {
-      for (const warning of installed.warnings) {
+    console.log(`Installed ${result.packageName}@${result.version} to ${result.installPath}`);
+    if (result.warnings && result.warnings.length > 0) {
+      for (const warning of result.warnings) {
         console.log(`  warning: ${warning}`);
       }
     }
@@ -203,6 +197,19 @@ export async function runInstall(args: InstallArgs): Promise<number> {
     printApiError(err);
     return 1;
   }
+}
+
+/** The same install again, shell-quoted, without either approval token. */
+function retryCommand(args: InstallArgs): string {
+  return [
+    'dorkos marketplace install',
+    shellWord(args.name),
+    ...(args.marketplace ? ['--marketplace', shellWord(args.marketplace)] : []),
+    ...(args.source ? ['--source', shellWord(args.source)] : []),
+    ...(args.force ? ['--force'] : []),
+    '--yes',
+    ...(args.projectPath ? ['--project', shellWord(args.projectPath)] : []),
+  ].join(' ');
 }
 
 /**

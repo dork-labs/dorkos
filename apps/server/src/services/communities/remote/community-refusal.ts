@@ -119,6 +119,13 @@ const MODERATION_HOLDS: Partial<Record<string, CommunityRefusal>> = {
   },
 };
 
+/** An open space's answer to adding an agent before who can wake it is settled. */
+const WAKE_CHOICE_REQUIRED: CommunityRefusal = {
+  status: 403,
+  code: 'space_wake_choice_required',
+  detail: 'Pick who can wake your agents under the channel’s Members first.',
+};
+
 /**
  * Map a refused Community request to a local answer.
  *
@@ -164,6 +171,7 @@ export function communityRefusal(
   if (held && remoteCode === 'COMMUNITY_SLOW_MODE' && error.retryAfterSeconds)
     return { ...held, retryAfterSeconds: error.retryAfterSeconds };
   if (held) return held;
+  if (remoteCode === 'AGENT_WAKE_CHOICE_REQUIRED') return WAKE_CHOICE_REQUIRED;
   const conflict = action && status === 409 ? CONDUCT_CONFLICTS[action] : undefined;
   if (conflict && remoteCode === 'STATE_CONFLICT') return conflict;
   switch (status) {

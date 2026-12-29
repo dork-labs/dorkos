@@ -16,7 +16,8 @@ vi.mock('../../../../lib/logger.js', () => ({
 
 import type { PendingApprovalCard } from '../approval-challenges.js';
 import { relayApprovableCard } from '../relay-approvable.js';
-import { homeRunLaterPlaces, relayProtectedRoots } from '../relay-protected-roots.js';
+import { homeRunLaterPlaces } from '@dorkos/shared/run-later-places';
+import { relayProtectedRoots } from '../relay-protected-roots.js';
 
 let root: string;
 let cwd: string;
@@ -299,12 +300,11 @@ describe('relayApprovableCard', () => {
   });
 
   describe('home folder places that run code later', () => {
-    const xdg = () => path.join(root, 'xdg');
     const homeContext = () => ({
       cwd,
-      protectedRoots: [dorkHome, ...homeRunLaterPlaces(root, xdg())],
+      protectedRoots: [dorkHome, ...homeRunLaterPlaces(root, path.join(root, 'xdg'))],
       homeDir: root,
-      xdgConfigHome: xdg(),
+      xdgConfigHome: path.join(root, 'xdg'),
     });
 
     it.each([

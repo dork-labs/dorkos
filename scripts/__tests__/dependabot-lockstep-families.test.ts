@@ -281,6 +281,19 @@ describe('dependabot lockstep families', () => {
     expect(blanketIgnores.length).toBeGreaterThan(0);
   });
 
+  it('keeps npm version updates off, in an entry security updates can still use', () => {
+    // The weekly npm job never finished (ledger 261229-072928), so the
+    // deps-weekly skill owns those bumps. The entry stays because security PRs
+    // take their labels from it, and a `target-branch` would stop that.
+    const config = readFileSync(dependabotConfigPath, 'utf8');
+    const npmEntries = config
+      .split(/^ {2}- (?=package-ecosystem:)/m)
+      .filter((entry) => /^package-ecosystem:\s*npm\s*$/m.test(entry));
+    expect(npmEntries).toHaveLength(1);
+    expect(npmEntries[0]).toMatch(/^ {4}open-pull-requests-limit: 0$/m);
+    expect(npmEntries[0]).not.toMatch(/^ {4}target-branch:/m);
+  });
+
   it('assumes the workspace globs this scanner was written for', () => {
     // manifestPaths() hard-codes apps/* + packages/*. If a third glob is added,
     // fail here rather than silently checking a subset of the workspace.

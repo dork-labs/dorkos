@@ -149,52 +149,55 @@ describe('what a card may offer', () => {
   });
 });
 
-describe.each(['rooms.post', 'rooms.post_message', 'rooms.reply_in_thread'])(
-  'the words of a held message (%s)',
-  (capabilityId) => {
-    const WORDS = 'The offer letter goes out on Friday.';
-    let id: string;
-    beforeEach(() => {
-      broadcast.mockClear();
-      id = approvals.request({
-        capabilityId,
-        inputHash: capabilityId,
-        summary: 'Post to a room',
-        detail: WORDS,
-      }).approvalId;
-    });
-    /** The card as the list gives it, on its path and by its id. */
-    const read = async (agent: boolean) => {
-      const reads = [
-        request(app).get('/api/approvals/pending'),
-        request(app).post('/api/capabilities/approvals.list_pending/invoke').send({}),
-      ];
-      const answers = await Promise.all(
-        reads.map((each) => (agent ? each.set(AGENT_IDENTITY_HEADER, 'any-token') : each))
-      );
-      return answers.map(({ body }) =>
-        (body.approvals ?? body.result.approvals).find(
-          (card: { approvalId: string }) => card.approvalId === id
-        )
-      );
-    };
+describe.each([
+  'rooms.post',
+  'rooms.post_message',
+  'rooms.reply_in_thread',
+  'rooms.open_canvas_document',
+  'rooms.change_canvas_document',
+])('the words of a held message (%s)', (capabilityId) => {
+  const WORDS = 'The offer letter goes out on Friday.';
+  let id: string;
+  beforeEach(() => {
+    broadcast.mockClear();
+    id = approvals.request({
+      capabilityId,
+      inputHash: capabilityId,
+      summary: 'Post to a room',
+      detail: WORDS,
+    }).approvalId;
+  });
+  /** The card as the list gives it, on its path and by its id. */
+  const read = async (agent: boolean) => {
+    const reads = [
+      request(app).get('/api/approvals/pending'),
+      request(app).post('/api/capabilities/approvals.list_pending/invoke').send({}),
+    ];
+    const answers = await Promise.all(
+      reads.map((each) => (agent ? each.set(AGENT_IDENTITY_HEADER, 'any-token') : each))
+    );
+    return answers.map(({ body }) =>
+      (body.approvals ?? body.result.approvals).find(
+        (card: { approvalId: string }) => card.approvalId === id
+      )
+    );
+  };
 
-    it('reach the person, on their read and the live event', async () => {
-      for (const card of await read(false)) expect(card).toMatchObject({ detail: WORDS });
-      expect(broadcast.mock.calls[0]!.slice(1)).toEqual([
-        expect.objectContaining({ approvalId: id, detail: WORDS }),
-        operatorAudience,
-      ]);
-    });
+  it('reach the person, on their read and the live event', async () => {
+    for (const card of await read(false)) expect(card).toMatchObject({ detail: WORDS });
+    expect(broadcast.mock.calls[0]!.slice(1)).toEqual([
+      expect.objectContaining({ approvalId: id, detail: WORDS }),
+      operatorAudience,
+    ]);
+  });
 
-    it('never reach an agent or a chat’s stream, which are told they were left out', async () => {
-      for (const card of [...(await read(true)), approvals.getPending(id)]) {
-        expect(card).toMatchObject({ approvalId: id, detailWithheld: true });
-        expect(JSON.stringify(card)).not.toContain('offer letter');
-      }
-    });
-  }
-);
+  it('never reach an agent or a chat’s stream, which are told they were left out', async () => {
+    for (const card of [...(await read(true)), approvals.getPending(id)]) {
+      expect(card).toMatchObject({ approvalId: id, detailWithheld: true });
+      expect(JSON.stringify(card)).not.toContain('offer letter');
+    }
+  });
+});
 
 it('any other action’s detail still reaches every reader', async () => {
   const id = approvals.request({

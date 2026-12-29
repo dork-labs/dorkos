@@ -17,6 +17,14 @@ export interface HeartbeatTransport {
    */
   getAgentHeartbeat(agentId: string): Promise<HeartbeatStatus>;
   /**
+   * Clear the mark an agent's `HEARTBEAT.md` carries. Owner only; refused when the file changed
+   * since `version` was shown.
+   *
+   * @param agentId - The agent's Mesh id.
+   * @param version - The version the page showed (`fileMark.version`).
+   */
+  clearHeartbeatMark(agentId: string, version: string): Promise<{ cleared: true }>;
+  /**
    * Answer the one-time offer to run cheap checks on DorkOS credits (spec
    * `heartbeats` §6.3). Owner only; nothing is spent until the answer is yes.
    *

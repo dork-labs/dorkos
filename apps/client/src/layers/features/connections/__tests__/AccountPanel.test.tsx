@@ -15,6 +15,7 @@ import type {
   ConnectorUsageItem,
 } from '@dorkos/shared/connector-schemas';
 import { CONNECTION_READINESS_COPY } from '@dorkos/shared/connector-schemas';
+import { CONNECTOR_USAGE_LIMIT_MAX } from '@dorkos/shared/paging';
 import type { Transport } from '@dorkos/shared/transport';
 import {
   createMockTransport,
@@ -142,13 +143,11 @@ function usage(index: number, operationSlug: string): ConnectorUsageItem {
 function transportFor(connection: ConnectorConnectionSummary): Transport {
   return createMockTransport({
     getConnectorConnection: vi.fn().mockResolvedValue(detail(connection)),
-    getOperatorConnectorUsage: vi.fn().mockResolvedValue({
-      items: [
-        usage(1, 'GMAIL_FETCH_EMAILS'),
-        usage(2, 'GMAIL_SEND_EMAIL'),
-        usage(3, 'GMAIL_FETCH_EMAILS'),
-        usage(4, 'GMAIL_CREATE_EMAIL_DRAFT'),
-      ],
+    // Refuses more than the door gives, as the door does.
+    getOperatorConnectorUsage: vi.fn(async ({ limit = 0 }: { limit?: number }) => {
+      if (limit > CONNECTOR_USAGE_LIMIT_MAX) throw new Error('limit too high');
+      const verbs = ['FETCH_EMAILS', 'SEND_EMAIL', 'FETCH_EMAILS', 'CREATE_EMAIL_DRAFT'];
+      return { items: verbs.map((verb, index) => usage(index + 1, `GMAIL_${verb}`)) };
     }),
     listMeshAgents: vi.fn().mockResolvedValue({
       agents: [

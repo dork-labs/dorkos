@@ -140,7 +140,9 @@ beforeEach(async () => {
   turnRunning = false;
   connected = true;
   space = createSpaceDouble({ id: AGENT, name: 'tide-reader', home });
-  computer = await startComputer(space.ports, {
+  computer = await startComputer({
+    home: 'in-process',
+    ports: space.ports,
     dorkHome: join(root, 'dork'),
     port: 0,
     runtimes: [longTurn()],

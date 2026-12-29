@@ -1,7 +1,8 @@
 /**
  * Recovering queue rows this process did not accept, so they run: rows a
  * previous process left behind, each wrapped in a pending entry by its
- * existing id.
+ * existing id. Here too: which rows it must leave alone, and how often one may
+ * fail to start before it is given up (DOR-3287).
  *
  * @module services/session/message-dispatcher/adopt
  */
@@ -9,7 +10,7 @@ import { isExtensionClientId } from '@dorkos/shared/extension-id';
 import crypto from 'node:crypto';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import { newDispatchId } from '../../../lib/identity/dispatch-id.js';
-import { getMessageQueueStore } from '../message-queue-store.js';
+import { getMessageQueueStore, setQueuedWaitingOn } from '../message-queue-store.js';
 import type { SessionStateProjector } from '../session-state-projector.js';
 import { primaryOf, queueKeyOf } from '../resolution/session-key-registry.js';
 import { emitQueueUpdate } from '../queue-stream-events.js';
@@ -18,8 +19,7 @@ import { logger } from '../../../lib/logger.js';
 import { runInDispatch } from '../../../lib/dispatch-context.js';
 import { recordDispatchEnd, recordDispatchStart } from '../../telemetry/dispatch-buffers.js';
 import { isChatClientId } from '@dorkos/shared/chat-client-id';
-import { isPrivateSourceRow } from './private-source-row.js';
-import { launching, pending } from './state.js';
+import { emitLifecycle, launching, pending } from './state.js';
 import { parkDispatch, unwatchedSettle } from './park.js';
 import { schedulePump } from './pump.js';
 import { awaitsPersonSend } from './pause-hold.js';
@@ -233,4 +233,110 @@ export function adoptQueuedMessages(opts: AdoptQueuedMessagesOpts): number {
   // `turns-survive-restarts` §7.5): its clearing wakes the pump.
   if (adopted > 0 && !launchGateHolds(sessionKey)) schedulePump(sessionKey);
   return adopted;
+}
+
+// A protected source's row is named as plain data (`enqueued_by`), so recovery can
+// leave it alone without reading the receipts table (spec `turns-survive-restarts`
+// §4.7, T11b, F85). Since T11b no version writes one: a row left is an earlier
+// version's, waiting for the boot upgrade to move it to a run. Its text is only a
+// placeholder, so it must never run as an ordinary turn.
+
+/** The four protected source kinds, as a queue row's lock identity names them. */
+const PRIVATE_SOURCE_ROW_KINDS = [
+  'connector_event',
+  'connector_agent_request',
+  'room_handoff_terminal',
+  'document_event_batch',
+] as const;
+
+/** One of {@link PRIVATE_SOURCE_ROW_KINDS}. */
+export type PrivateSourceRowKind = (typeof PRIVATE_SOURCE_ROW_KINDS)[number];
+
+const ROW_IDS = new Set(PRIVATE_SOURCE_ROW_KINDS.map((kind) => privateSourceRowId(kind)));
+
+/**
+ * The lock identity a protected source's queue row is written under.
+ *
+ * @param kind - The source's kind.
+ */
+export function privateSourceRowId(kind: PrivateSourceRowKind): `system:${PrivateSourceRowKind}` {
+  return `system:${kind}`;
+}
+
+/**
+ * Whether a queue row is a protected source's placeholder, by who queued it.
+ *
+ * @param enqueuedBy - The row's lock identity.
+ */
+function isPrivateSourceRow(enqueuedBy: string): boolean {
+  return ROW_IDS.has(enqueuedBy as `system:${PrivateSourceRowKind}`);
+}
+
+/**
+ * How many times a recovered row may fail to start before it is given up (DOR-3287).
+ *
+ * @internal Exported for testing.
+ */
+export const RECOVERED_START_TRIES = 3;
+
+/** Failed starts of recovered rows, by row id; kept across adoptions, cleared once one runs. */
+const recoveryFailures = new Map<string, number>();
+
+/**
+ * Count one failed start of a recovered row. Rows this process accepted itself
+ * are never counted: their sender is still here to see the failure.
+ *
+ * @param plan - The message whose start failed
+ */
+export function countRecoveredFailure(plan: DispatchPlan): void {
+  if (!plan.recovered) return;
+  recoveryFailures.set(plan.messageId, (recoveryFailures.get(plan.messageId) ?? 0) + 1);
+}
+
+/**
+ * Forget a row's failed starts: its turn began.
+ *
+ * @param messageId - The row
+ */
+export function clearRecoveredFailures(messageId: string): void {
+  recoveryFailures.delete(messageId);
+}
+
+/**
+ * Forget every row's failed starts.
+ *
+ * @internal Exported for testing only, through `resetMessageDispatcher`.
+ */
+export function forgetRecoveredFailures(): void {
+  recoveryFailures.clear();
+}
+
+/**
+ * Give up on a recovered row that has failed to start {@link RECOVERED_START_TRIES}
+ * times: take it off the queue and tell its sender it will not run. Without this
+ * a row whose chat was deleted while the server was down retries, and warns, on
+ * every health tick for the life of the process.
+ *
+ * @param plan - The message about to start, or whose start just failed
+ * @returns True when it was given up, so the caller neither launches nor re-parks it
+ */
+export function giveUpIfSpent(plan: DispatchPlan): boolean {
+  if (!plan.recovered || (recoveryFailures.get(plan.messageId) ?? 0) < RECOVERED_START_TRIES) {
+    return false;
+  }
+  recoveryFailures.delete(plan.messageId);
+  pending.delete(plan.messageId);
+  setQueuedWaitingOn(plan.messageId, undefined);
+  // Its run is cancelled with the row: from `queued` before a launch, from `starting` after one.
+  if (getMessageQueueStore()?.remove(plan.messageId, undefined, 'cancelled')) {
+    emitQueueUpdate(plan.sessionKey);
+  }
+  logger.warn('[MessageDispatcher] gave up on a recovered message that kept failing to start', {
+    sessionId: plan.sessionKey,
+    messageId: plan.messageId,
+    tries: RECOVERED_START_TRIES,
+  });
+  emitLifecycle({ phase: 'dropped', messageId: plan.messageId, reason: 'session_gone' });
+  plan.turn.onSettled?.('failed');
+  return true;
 }

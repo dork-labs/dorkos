@@ -63,7 +63,7 @@ Per agent with `wake: timed`, one `setTimeout` (not croner: the interval changes
 | Inside its working hours (§3.5)                                                                  | 30 minutes                                                |
 | Outside them                                                                                     | 2 hours                                                   |
 
-Each interval gets ±10% jitter. Timers live in memory; the facts behind them (last beat, pace, wake-again, failures) live in `heartbeat_state` (§11), so on startup each agent's next beat is `max(now + a 1–5 minute stagger, lastBeatAt + interval)`: a restart neither skips a beat for long nor fires a burst. A beat interrupted by a restart is recorded `failed` at startup from its open `heartbeat_beats` row and does not retry; the next beat sees the same changes.
+Each interval gets ±10% jitter. Timers live in memory; the facts behind them (last beat, pace, wake-again, failures) live in `heartbeat_state` (§11), so on startup each agent's next beat is `max(now + a 1–5 minute stagger, lastBeatAt + interval)`: a restart neither skips a beat for long nor fires a burst. A beat interrupted by a restart is recorded `failed` at startup from its open `heartbeat_beats` row and does not retry; the next beat sees the same changes. A report beat is the exception: it stays owed and runs again a few minutes after the restart, its cut turn is not carried on, and a report already in the outbox is not written again. After three cuts in a row in a day it waits for the next regular report.
 
 ### 3.3 Event wakes
 

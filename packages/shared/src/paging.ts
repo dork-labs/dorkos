@@ -14,6 +14,9 @@ export const PAGE_LIMIT_DEFAULT = 50;
 /** The most one page of an ordinary list holds. */
 export const PAGE_LIMIT_MAX = 200;
 
+/** The most rows one read of connected-app usage returns: the door's limit, and what the app asks for. */
+export const CONNECTOR_USAGE_LIMIT_MAX = 100;
+
 /** The page cursor field: the `nextCursor` of the page before. */
 export const pageCursorInput = z
   .string()

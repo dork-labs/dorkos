@@ -283,6 +283,8 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'POST /api/connectors/reconciliation/previews',
       'POST /api/connectors/access-changes/:changeId/reversal',
       'GET /api/connectors/apps/:toolkit/actions',
+      // The state word on a pull request list (DOR-5458).
+      'GET /api/connectors/pull-request-states',
       // The app catalog, and a program’s own reads (`program-door-capabilities.ts`).
       'GET /api/connectors/catalog',
       'GET /api/connectors/accessible',
@@ -434,10 +436,11 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       ),
     ])
   ),
-  // Saving a chat folder and starting a chat (`runtime-doors/session-locations/`).
+  // Saving a chat folder, reading it back and starting a chat (`runtime-doors/session-locations/`).
   ...Object.fromEntries(
     [
       'POST /api/session-locations',
+      'GET /api/session-locations/:id',
       'POST /api/session-locations/:id/chats',
       'POST /api/session-locations/chats',
     ].map((door) => [
@@ -459,6 +462,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'GET /api/canvas/docs/:id/file-saves',
       'POST /api/canvas/docs/:id/events',
       'POST /api/canvas/docs/:id/file-saves/:eventId/recover',
+      'PUT /api/canvas/docs/:id/routes/:routeId/grant',
     ].map((door) => [`${door} skips ALL /api/canvas/docs/*`, covers(1, CANVAS_DOCS_CATCH_ALL)])
   ),
   // Sending a report, and a person's own (DOR-4978): the feedback group's catch-all answers only a

@@ -173,7 +173,7 @@ export function createRoomMethods(baseUrl: string) {
     },
 
     async enableRoomRepo(id: string): Promise<EnableRoomRepoResponse> {
-      return (await api.call('rooms.createRepo', { path: { id } })) as EnableRoomRepoResponse;
+      return (await api.call('rooms.start_files', { path: { id } })) as EnableRoomRepoResponse;
     },
 
     async updateRoom(id: string, req: UpdateRoomRequest): Promise<RoomWithRoster> {
@@ -537,7 +537,7 @@ export function createRoomMethods(baseUrl: string) {
 
     /** Take a document off the room's canvas, for everybody. */
     async closeRoomCanvasDocument(id: string, documentId: string): Promise<void> {
-      await api.call('rooms.deleteCanvas', { path: { id, documentId } });
+      await api.call('rooms.close_canvas_document', { path: { id, documentId } });
     },
 
     /** The two copies of the file behind a room's worktree diff. */
@@ -561,7 +561,7 @@ export function createRoomMethods(baseUrl: string) {
 
     /** Say which canvas document you are looking at, or that you have looked away. */
     async setRoomCanvasViewing(id: string, documentId: string | null): Promise<void> {
-      await api.call('rooms.createCanvasViewing', { path: { id }, body: { documentId } });
+      await api.call('rooms.mark_canvas_viewing', { path: { id }, body: { documentId } });
     },
 
     /** Take, refresh or release the edit lock on one canvas document. */
@@ -570,7 +570,7 @@ export function createRoomMethods(baseUrl: string) {
       documentId: string,
       editing: boolean
     ): Promise<CanvasEditingResponse> {
-      return (await api.call('rooms.createCanvasEditing', {
+      return (await api.call('rooms.mark_canvas_editing', {
         path: { id, documentId },
         body: { editing },
       })) as CanvasEditingResponse;
@@ -585,17 +585,17 @@ export function createRoomMethods(baseUrl: string) {
 
     /** Follow somebody's browser here, or say you are still following them. */
     async followRoomMember(id: string, memberId: string): Promise<void> {
-      await api.call('rooms.updateFollow', { path: { id }, body: { memberId } });
+      await api.call('rooms.follow', { path: { id }, body: { memberId } });
     },
 
     /** Stop following whoever you were following here. */
     async unfollowRoomMember(id: string): Promise<void> {
-      await api.call('rooms.deleteFollow', { path: { id } });
+      await api.call('rooms.unfollow', { path: { id } });
     },
 
     /** Say where you are looking, for whoever is following you. */
     async publishRoomView(id: string, view: RoomSignalView): Promise<PublishRoomViewResponse> {
-      return (await api.call('rooms.createFollowView', {
+      return (await api.call('rooms.share_view', {
         path: { id },
         body: view,
       })) as PublishRoomViewResponse;

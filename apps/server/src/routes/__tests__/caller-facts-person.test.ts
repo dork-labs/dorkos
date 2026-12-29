@@ -55,12 +55,12 @@ describe('http.callerFacts, the person at the app', () => {
     }
   );
 
-  it('refuses to build a mount for the first-Send bar on a read, which it answers another way', () => {
-    const http = { method: 'get', path: '/api/probe-bad', callerFacts: ['personChat'] } as const;
-    const capabilities = [probe('probe.bad', http)];
-    expect(() => createCapabilityHttpRoutes({ registry: () => undefined, capabilities })).toThrow(
-      /so it is a write/
-    );
+  it('builds a read behind the first-Send bar only for an id that answers on its path alone', () => {
+    const http = { method: 'get', path: '/api/probe-read', callerFacts: ['personChat'] } as const;
+    const build = (id: `${string}.${string}`) => () =>
+      createCapabilityHttpRoutes({ registry: () => undefined, capabilities: [probe(id, http)] });
+    expect(build('probe.read')).toThrow(/so it is a write or answers only on its own path/);
+    expect(build('sessions.read_location')).not.toThrow();
   });
 
   it('never calls an agent, a key or an unverified token the person', async () => {

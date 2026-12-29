@@ -93,7 +93,9 @@ describe('a boot runs a turn', () => {
       },
     ]);
     inner.getInternalSessionId.mockReturnValue(undefined);
-    const entry = await startComputer(double.ports, {
+    const entry = await startComputer({
+      home: 'in-process',
+      ports: double.ports,
       dorkHome: path.join(root, 'dork'),
       port: 0,
       runtimes: [inner],

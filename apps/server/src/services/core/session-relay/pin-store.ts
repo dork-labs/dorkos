@@ -159,6 +159,16 @@ export const RelayPinSchema = RelayPinV2Schema.extend({
 /** See {@link RelayPinSchema}. */
 export type RelayPin = z.infer<typeof RelayPinSchema>;
 
+/**
+ * Which home a pin names, and which of its computers this is, as one key: a
+ * re-key changes only the pin's secret, so it keeps this the same (C12).
+ *
+ * @param pin - The pin.
+ */
+export function homeKeyOf(pin: Pick<RelayPin, 'hubOrigin' | 'hubKey' | 'computerId'>): string {
+  return `${pin.hubOrigin}\n${pin.hubKey}\n${pin.computerId}`;
+}
+
 /** A stored pin of either format, read as format 3. */
 const StoredPinSchema = z.union([
   RelayPinSchema,

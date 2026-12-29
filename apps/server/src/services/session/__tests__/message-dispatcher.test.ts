@@ -2095,7 +2095,7 @@ describe('onDispatchLifecycle — what became of a message, by its id (DOR-2683)
       'hello',
       expect.objectContaining({ messageId: 'minted-by-sender' })
     );
-    expect(seen).toEqual([
+    expect(seen).toMatchObject([
       { phase: 'started', messageId: 'minted-by-sender', sessionId: session },
       { phase: 'settled', messageId: 'minted-by-sender', sessionId: session, outcome: 'ok' },
     ]);

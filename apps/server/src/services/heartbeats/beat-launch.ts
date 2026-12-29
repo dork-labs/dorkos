@@ -28,10 +28,17 @@ import type { SpaceTurnPort, TurnRun, WordSource } from '../runs/index.js';
 import { runtimeRegistry } from '../core/runtime-registry.js';
 import { resolveSessionCwd } from '../workspace/resolve-session-cwd.js';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
+import type { FileVersionPort, HeartbeatFileVersion } from './marked-file/file-version.js';
 
 /** What starting a beat turn answered: its turn began, or it never will. */
 export type BeatLaunchResult =
   { status: 'started'; sessionId: string } | { status: 'refused'; message: string };
+
+/**
+ * How a beat turn ended: `stopped` when someone stopped it, `cut` when DorkOS stopped under it.
+ * Neither is the agent failing.
+ */
+export type BeatTurnEnd = 'ok' | 'failed' | 'stopped' | 'cut';
 
 /** What a beat turn is started with. */
 export interface BeatLaunchRequest {
@@ -68,10 +75,12 @@ export interface BeatLaunchRequest {
   permissionCeiling?: TurnPermissionCeiling;
   /** A network hold the beat carries on from what it reads, as a mark (DOR-3561). */
   carriedMarks?: { outsider: true };
+  /** The version of `HEARTBEAT.md` the prompt carries, whose marks go with it. */
+  file?: HeartbeatFileVersion;
   /** Heartbeats stopped: a turn still waiting to start is taken back. */
   signal?: AbortSignal;
   /** Called once when the turn ends; `refusal` when it never reached the agent. */
-  onSettled: (outcome: 'ok' | 'failed', refusal?: string) => void;
+  onSettled: (outcome: BeatTurnEnd, refusal?: string) => void;
 }
 
 /** The seams the runner reaches a chat through. */
@@ -124,11 +133,16 @@ function notStartedLine(run: TurnRun): string {
 /**
  * How a beat's turn settled, as the runner reads it: a turn the runtime
  * refused before the agent saw it (DOR-2994) carries the refusal, and a turn
- * a person stopped is not the agent failing.
+ * a person stopped is not the agent failing. Nor is one DorkOS's own shutdown cut.
  */
-function settledAs(run: TurnRun): [outcome: 'ok' | 'failed', refusal?: string] {
+function settledAs(run: TurnRun): [outcome: BeatTurnEnd, refusal?: string] {
   if (run.ending === 'refused') {
     return ['failed', run.endingDetail.refusal ?? 'The runtime refused the turn.'];
+  }
+  if (run.ending === 'shutdown' || run.ending === 'stopped') {
+    const asked = run.endingDetail.stopRequests?.some((request) => request.via === 'stop');
+    if (asked) return ['stopped'];
+    if (run.ending === 'shutdown') return ['cut'];
   }
   return run.ending === 'completed' || run.ending === 'stopped' ? ['ok'] : ['failed'];
 }
@@ -254,16 +268,34 @@ function launchOnPort(
  */
 export function createBeatTurnLauncher(
   port: () => SpaceTurnPort | undefined,
-  noteStartSources?: (sessionId: string, sources: readonly ReadMarkSource[]) => void
+  noteStartSources?: (sessionId: string, sources: readonly ReadMarkSource[]) => void,
+  fileVersions?: Pick<FileVersionPort, 'carry'>
 ): BeatTurnLauncher {
   // Registered now when it can be, so a run a restart left waiting is cancelled at once.
   const now = port();
   if (now) registerBeatPromptSource(now);
   return {
-    launch: (request) => {
+    launch: async (request) => {
       // Why the turn starts marked, for the mark record; every launch, so none is left stale.
       noteStartSources?.(request.sessionId, request.startSources ?? []);
-      return launchOnPort(port(), request);
+      // What the file carries, read by the launch itself as a chat message's is; kept until the
+      // turn is over, however long it waits to start.
+      const over = request.file && fileVersions?.carry(request, request.file);
+      if (!over) return launchOnPort(port(), request);
+      try {
+        const launched = await launchOnPort(port(), {
+          ...request,
+          onSettled: (...how) => {
+            over();
+            request.onSettled(...how);
+          },
+        });
+        if (launched.status !== 'started') over();
+        return launched;
+      } catch (err) {
+        over();
+        throw err;
+      }
     },
     // Both read the run record (spec `turns-survive-restarts` §3.4.1).
     isBusy(sessionId) {

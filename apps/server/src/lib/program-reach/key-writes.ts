@@ -32,7 +32,7 @@ import { isExtensionCapabilityId, type CapabilityTier } from '@dorkos/shared/cap
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { namedInstructionFields } from '../../services/core/operator/agent-file-inputs.js';
 import { NO_KEY_REFUSAL } from './no-key-doors.js';
-import { LOWEST_LEVEL, isSavedKey, programTurnOf } from './program-reach.js';
+import { LOWEST_LEVEL, isFullAutonomy, isSavedKey, programTurnOf } from './program-reach.js';
 
 /**
  * A capability's answer for a program's key.
@@ -414,11 +414,6 @@ function byLevel(level: () => TurnPermissionLevel, keyId: string | undefined): K
     mayAsk: asksByLevel,
     runsUnasked: () => isFullAutonomy(level()),
   };
-}
-
-/** Whether a level is Full autonomy: any other, one added later included, is not. */
-function isFullAutonomy({ asks, reach }: TurnPermissionLevel): boolean {
-  return asks === 'never' && reach === 'everything';
 }
 
 /** Whether a call changes the words an agent runs on. */

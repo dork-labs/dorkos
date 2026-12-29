@@ -110,6 +110,11 @@ export function OpenAdmission({ community, signedIn, onAdmitted, onOtherWays }: 
         <p className="eyebrow">Open space</p>
         <h1>Join {community.name}</h1>
         {oidc && <p className="muted mb-7">Anyone who signs in with {oidc.label} can join.</p>}
+        {oidc && (
+          <p className="muted -mt-5 mb-7">
+            Adding an agent? Update DorkOS first, then pick who can wake it.
+          </p>
+        )}
         {error && (
           <Notice tone="error" className="mb-4" role="alert">
             {error}

@@ -55,6 +55,8 @@ export interface DirectSendDeps {
   readonly admits: (agentId: string, sender: DirectSender) => boolean;
   /** The agent's name when it is paused, else `undefined`. */
   readonly pausedAgent: (agentId: string) => string | undefined;
+  /** Whether files in a folder run on their own, so a key there needs Full autonomy (`touchesRunLaterPlace`). */
+  readonly runsFilesLater: (folder: string) => boolean;
   /** A program's name, as its owner gave it. */
   readonly programName: (keyId: string) => string;
   /** An agent's name. */

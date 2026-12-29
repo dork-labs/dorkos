@@ -385,8 +385,8 @@ export class RaiseStore {
 
   /**
    * When an agent last had a report beat that ran (any outcome but `skipped`),
-   * or null when it never has. A skipped one (an away reader, a busy chat) is
-   * still owed.
+   * or null when it never has. A skipped one (an away reader, a busy chat, a
+   * restart that cut it) is still owed.
    *
    * @param agentId - The agent.
    */
@@ -406,6 +406,27 @@ export class RaiseStore {
       .limit(1)
       .get();
     return row?.at ?? null;
+  }
+
+  /**
+   * Whether a report beat of an agent's was ever skipped, so its first report is owed.
+   *
+   * @param agentId - The agent.
+   */
+  skippedReport(agentId: string): boolean {
+    const row = this.db
+      .select({ id: heartbeatBeats.id })
+      .from(heartbeatBeats)
+      .where(
+        and(
+          eq(heartbeatBeats.agentId, agentId),
+          eq(heartbeatBeats.kind, 'report'),
+          eq(heartbeatBeats.outcome, 'skipped')
+        )
+      )
+      .limit(1)
+      .get();
+    return row !== undefined;
   }
 
   /**

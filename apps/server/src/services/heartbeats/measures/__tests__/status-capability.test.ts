@@ -43,6 +43,7 @@ function statusOf(beats: number): HeartbeatStatus {
     nextBeatAt: '2026-10-12T15:00:00Z',
     skippedReason: null,
     fileError: null,
+    fileMark: null,
     lastBeats: Array.from({ length: beats }, (_, i) => ({
       id: `b${i}`,
       startedAt: `2026-10-12T14:${String(i).padStart(2, '0')}:00Z`,

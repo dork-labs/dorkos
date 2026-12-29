@@ -18,7 +18,7 @@
 import { randomUUID } from 'node:crypto';
 import { ulid } from 'ulidx';
 import type { TodoPromise } from '@dorkos/shared/todo-promise-schemas';
-import type { TurnPermissionBound, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import {
   BEAT_PACE_MAX_MS,
   type BeatKind,
@@ -28,7 +28,7 @@ import {
 import { isWithinWorkingHours, type ResolvedWorkingHours } from '@dorkos/shared/working-hours';
 import { FAILURE_STORM_AT, type BeatClock } from './beat-scheduler.js';
 import { resolveBeatChat, type BeatChat } from './beat-chat.js';
-import type { BeatTurnLauncher } from './beat-launch.js';
+import type { BeatTurnEnd, BeatTurnLauncher } from './beat-launch.js';
 import type { AccountPreview } from '../runs/index.js';
 import type { BeatAccounts } from './accounts/beat-accounts.js';
 import { MAIN_SIGN_IN_KEPT_LINE } from '@dorkos/shared/turn-account';
@@ -36,7 +36,7 @@ import type { BeatPlan } from './beat-plan.js';
 import { buildBeatPrompt, type ReportMaterial } from './beat-prompt.js';
 import { liveBeatTurn, registerBeatTurn, settleBeatTurn, type BeatTurn } from './beat-turns.js';
 import type { HeartbeatStore } from './heartbeat-store.js';
-import { startSourcesFor } from './raises/beat-marks.js';
+import { combineCeilings, startSourcesFor } from './raises/beat-marks.js';
 import {
   runGatherers,
   type Change,
@@ -59,26 +59,6 @@ import {
 
 /** The longest a failing gatherer holds `gathered_through` back. */
 export const GATHER_HOLD_MAX_MS = 24 * 60 * 60_000;
-
-/**
- * Every bound of two ceilings together, so each still holds. Undefined when neither has any.
- *
- * @param a - One ceiling.
- * @param b - The other.
- */
-function combineCeilings(
-  a: TurnPermissionCeiling | undefined,
-  b: TurnPermissionCeiling | undefined
-): TurnPermissionCeiling | undefined {
-  const all = [a, b].flatMap((c): TurnPermissionBound[] =>
-    c === undefined
-      ? []
-      : Array.isArray(c)
-        ? [...(c as TurnPermissionBound[])]
-        : [c as TurnPermissionBound]
-  );
-  return all.length === 0 ? undefined : all.length === 1 ? all[0] : all;
-}
 
 /** Outcomes after which what the beat gathered counts as dealt with. */
 const DEALT_WITH: ReadonlySet<BeatOutcome> = new Set(['quiet', 'queued', 'worked', 'no-end-beat']);
@@ -156,7 +136,7 @@ export interface BeatEnd {
 export type FinishContext = Pick<
   BeatContext,
   'agent' | 'wake' | 'beatId' | 'startedAt' | 'counts' | 'triage'
-> & { changeKeys?: string; gatheredThrough?: string };
+> & { changeKeys?: string; gatheredThrough?: string; plan?: Pick<BeatPlan, 'file'> };
 
 /** What a report beat adds to its context (`report-beat.ts`). */
 export interface ReportTurn {
@@ -377,7 +357,7 @@ export async function runTurn(
   registerBeatTurn(chat.sessionId, beatTurn);
   track.chatSessionId = chat.sessionId;
   track.settled = false;
-  type Settled = [outcome: 'ok' | 'failed', refusal?: string];
+  type Settled = [outcome: BeatTurnEnd, refusal?: string];
   let settle: (...result: Settled) => void = () => undefined;
   const settled = new Promise<Settled>((resolve) => {
     settle = (...result) => resolve(result);
@@ -411,6 +391,7 @@ export async function runTurn(
     ...(carried !== undefined ? { permissionCeiling: carried } : {}),
     ...(marksHold(read) ? { carriedMarks: { outsider: true as const } } : {}),
     ...(earlier === 'clean' ? {} : { startSources: startSourcesFor(earlier) }),
+    ...(ctx.plan.file ? { file: ctx.plan.file } : {}),
     onSettled: (outcome, refusal) => settle(outcome, refusal),
   });
   if (launched.status !== 'started') return refused(deps, ctx, track, launched.message);
@@ -442,7 +423,10 @@ export async function runTurn(
   if (!afterLimit && !turn?.ended && deps.accounts?.hitLimit(sessionId)) {
     return runTurn(deps, ctx, track, true);
   }
-  return afterTurn(deps, ctx, sessionId, outcome, turn);
+  // A report not handed over as DorkOS stops was cut, however its runtime ended the turn.
+  const unsent = outcome === 'failed' || (outcome === 'ok' && !turn?.ended);
+  const cut = unsent && stoppedReport(ctx, track);
+  return afterTurn(deps, ctx, sessionId, cut ? 'cut' : outcome, turn);
 }
 
 /**
@@ -480,6 +464,19 @@ function busy(deps: BeatCycleDeps, ctx: BeatContext): BeatResult {
   return { outcome: 'skipped' };
 }
 
+/** Whether this is a report beat heartbeats stopped under: it is still owed. */
+function stoppedReport(ctx: BeatContext, track: BeatTrack): boolean {
+  return ctx.kind === 'report' && track.signal?.aborted === true;
+}
+
+/** DorkOS is stopping: nothing is handed over now, and a report beat runs again. */
+function cutShort(deps: BeatCycleDeps, ctx: BeatContext, base: Partial<BeatEnd> = {}): BeatResult {
+  const { kind, startedAt } = ctx;
+  const end = deps.store.cutBeatEnd({ id: ctx.beatId, agentId: ctx.agent.id, startedAt, kind });
+  finish(deps, ctx, { ...base, ...end, reason: 'restart' });
+  return { outcome: end.outcome };
+}
+
 /**
  * The turn did not start: the launch refused it. A full launch cap is never
  * this: the beat waits for a slot (`beat-launch.ts`).
@@ -494,6 +491,7 @@ function refused(
   track.settled = true;
   // The agent never saw this beat, so it ran no turn in that chat.
   deps.store.setBeatChat(ctx.beatId, null);
+  if (stoppedReport(ctx, track)) return cutShort(deps, ctx);
   finish(deps, ctx, {
     outcome: 'refused',
     summary: 'Its beat turn could not start.',
@@ -507,11 +505,14 @@ async function afterTurn(
   deps: BeatCycleDeps,
   ctx: BeatContext,
   sessionId: string,
-  outcome: 'ok' | 'failed',
+  outcome: BeatTurnEnd,
   turn: BeatTurn | undefined
 ): Promise<BeatResult> {
   const { agent } = ctx;
   const base = { sessionId, bypass: turn?.bypass ?? 0, chatSends: turn?.chatSends ?? 0 };
+  if (outcome === 'cut') {
+    return cutShort(deps, ctx, base);
+  }
   if (outcome === 'failed') {
     const failures = (deps.store.getState(agent.id)?.consecutiveFailures ?? 0) + 1;
     deps.store.patchState(agent.id, { consecutiveFailures: failures });
@@ -592,6 +593,8 @@ export function finish(deps: BeatCycleDeps, ctx: FinishContext, end: BeatEnd): v
         ...(end.sessionId ? { sessionId: end.sessionId } : {}),
         ...(wake.causedBy ? { causedBy: wake.causedBy } : {}),
         ...(end.reason ? { reason: end.reason } : {}),
+        // Only a beat that ran a turn ran from its file.
+        ...(end.sessionId && ctx.plan?.file ? { file: ctx.plan.file } : {}),
       });
   deps.store.finishBeat(ctx.beatId, {
     endedAt: new Date(deps.clock.now()).toISOString(),

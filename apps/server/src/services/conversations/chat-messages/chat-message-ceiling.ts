@@ -92,7 +92,10 @@ function carriedTrustedOf(sessionId: string): object | undefined {
  * @param caller - The sending chat and its agent, and for a report the marks of its turn.
  */
 export function senderCeilingJson(
-  deps: { turnLevelOf: (sessionId: string) => TurnPermissionLevel | undefined },
+  deps: {
+    turnLevelOf: (sessionId: string) => TurnPermissionLevel | undefined;
+    scheduledOriginOf?: (sessionId: string) => ScheduledOrigin | null;
+  },
   caller: {
     sessionId: string;
     agentPath: string;
@@ -127,8 +130,58 @@ export function senderCeilingJson(
       : caller.outsideWordsAtTurnEnd === true || chatReadOutsideWords(caller.sessionId)
         ? CARRIED_WORDS
         : carriedTrustedOf(caller.sessionId);
-  if (flag === undefined) return JSON.stringify(carried ?? NO_BOUND);
-  return JSON.stringify(carried === undefined ? [flag] : [carried, flag]);
+  const scheduledOrigin = deps.scheduledOriginOf?.(caller.sessionId) ?? undefined;
+  const bounds = [carried, flag, scheduledOrigin && { scheduledOrigin }].filter(Boolean);
+  if (flag === undefined && !scheduledOrigin) return JSON.stringify(carried ?? NO_BOUND);
+  return JSON.stringify(bounds);
+}
+
+/** The scheduled thing behind the turn that sent a message: a task's run, or a heartbeat. */
+type ScheduledOrigin = 'run' | 'heartbeat';
+
+/** The scheduled thing a row's sender was working for when it sent, as {@link senderCeilingJson} saved it. */
+function rowScheduledOrigin(json: string): ScheduledOrigin | undefined {
+  try {
+    const value = JSON.parse(json) as unknown;
+    const saved = (Array.isArray(value) ? (value as unknown[]) : [])
+      .map((bound) => (bound as { scheduledOrigin?: unknown } | null)?.scheduledOrigin)
+      .find((origin) => origin !== undefined);
+    if (saved === undefined) return undefined;
+    // A word this build does not know still counts as a run, the stricter answer.
+    return saved === 'heartbeat' ? 'heartbeat' : 'run';
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * What a turn telling the sender about its own message carries from that message: its marks, its
+ * teammate's chain, and the scheduled run it was sent for. Read from the row, so a later turn of
+ * either chat changes none of it.
+ *
+ * @param row - The message's row.
+ */
+export function carriedBackToSender(row: SentRow & { fromSessionId: string }): {
+  outsider: boolean;
+  permissionCeiling?: TurnPermissionCeiling;
+  scheduledOrigin?: ScheduledOrigin;
+} {
+  // Its own agent and chat read it back, so trust is judged for that agent alone.
+  const own = { ceilingJson: row.ceilingJson, fromAgentPath: row.fromAgentPath };
+  const sources = boundSources(row.ceilingJson, 'carriedTrusted');
+  const passes =
+    parseCarriedTrusted(own.ceilingJson) &&
+    sources !== undefined &&
+    everySourcePasses(sources, own.fromAgentPath);
+  if (passes) noteTrustedCarry(primaryOf(row.fromSessionId), sources);
+  const permissionCeiling = parseCeiling(row.ceilingJson);
+  const scheduledOrigin = rowScheduledOrigin(row.ceilingJson);
+  return {
+    outsider:
+      parseCarriedWords(row.ceilingJson) || (parseCarriedTrusted(row.ceilingJson) && !passes),
+    ...(permissionCeiling !== undefined ? { permissionCeiling } : {}),
+    ...(scheduledOrigin ? { scheduledOrigin } : {}),
+  };
 }
 
 /** Whether one stored bound (or list of them) holds an object with `key` set to `true`. */
@@ -170,8 +223,16 @@ function boundSources(
   }
 }
 
-/** A stored row, and the sending agent and receiving chat it names, when it has them. */
-type SentRow = { ceilingJson: string; fromAgentPath?: string; toSessionId?: string };
+/**
+ * A stored row, and the sending agent and receiving chat it names, when it has them. The server
+ * names `toAgentPath` itself for a receiving chat with no record yet (a new heartbeat chat).
+ */
+export type SentRow = {
+  ceilingJson: string;
+  fromAgentPath?: string;
+  toSessionId?: string;
+  toAgentPath?: string;
+};
 
 /** The agent a chat belongs to, as the server holds it; wired with the launch note. */
 type ChatAgentLookup = (sessionId: string) => string | undefined;
@@ -181,6 +242,7 @@ let agentOfChat: ChatAgentLookup | undefined;
 
 /** The agent of a row's receiving chat, from the server's record, or `undefined`. */
 function receiverOf(row: SentRow): string | undefined {
+  if (row.toAgentPath !== undefined) return row.toAgentPath;
   try {
     return row.toSessionId ? agentOfChat?.(row.toSessionId) : undefined;
   } catch {

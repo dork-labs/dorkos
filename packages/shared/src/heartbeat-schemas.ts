@@ -485,6 +485,18 @@ export const HeartbeatStatusSchema = z
      * no file. The last good settings stay in force (spec §2).
      */
     fileError: z.string().nullable(),
+    /**
+     * Set when `HEARTBEAT.md` carries a mark: a marked chat changed it, so its next beat
+     * starts marked. `version` names the text, for clearing it; `since` is when the
+     * oldest mark came in, and `sessionId` its chat (for the owner; null for anyone else).
+     */
+    fileMark: z
+      .object({
+        version: z.string(),
+        since: z.string().nullable(),
+        sessionId: z.string().nullable(),
+      })
+      .nullable(),
     /** Its last beats, newest first. */
     lastBeats: z.array(BeatSummarySchema),
     /** Raises to people still held for their hours. */
@@ -497,6 +509,13 @@ export const HeartbeatStatusSchema = z
     measures: HeartbeatMeasuresSchema,
   })
   .openapi('HeartbeatStatus');
+
+/** What clearing a `HEARTBEAT.md`'s mark sends: the version the person saw. */
+export const ClearHeartbeatMarkSchema = z
+  .object({
+    version: z.string().min(1).max(200).describe('The version the page showed (`fileMark`).'),
+  })
+  .openapi('ClearHeartbeatMark');
 
 /** The answer to GET /api/agents/:agentId/heartbeat. */
 export type HeartbeatStatus = z.infer<typeof HeartbeatStatusSchema>;

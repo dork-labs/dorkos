@@ -5,8 +5,8 @@
  * wait gained a way out (DOR-3441). When every slot under the agent-chat limit
  * is taken, the server marks the wait `reason: 'machine_full'`, and the line
  * offers that limit: the Control Center opens with "Agent chats at once" in
- * view and focused. The warm-agent ceiling sends the same words with no
- * reason, and has no control a person can change, so it offers nothing.
+ * view and focused. The Claude agents limit sends the same words with no
+ * reason, so the line offers nothing for it; its row is right below that one.
  *
  * @module features/conversation/ui/SystemLine
  */

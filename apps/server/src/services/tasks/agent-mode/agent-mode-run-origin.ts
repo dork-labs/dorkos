@@ -8,7 +8,8 @@
  * found by its row, which holds its chat from before the first turn and moves
  * with the chat's rekey, so a restart keeps the lineage (MB1). A spin-off carries
  * the answer on its own started-by row, stamped when it starts, because retention
- * prunes the run rows (ME).
+ * prunes the run rows (ME). A turn telling a chat its message was given up brings
+ * its own answer, saved when that message was sent.
  *
  * The `chat_send` hop is kept in memory, from the turn's start, and a restart
  * mid-turn loses it. That turn also loses its recorded level, which is kept
@@ -22,6 +23,7 @@ import { activeTurnStarterOf } from '../../session/origin/active-turn-starter.js
 import type { TaskStore } from '../task-store.js';
 import { getSessionStartedByStore } from '../../conversations/chat-origin/session-started-by-store.js';
 import {
+  carriedScheduledOriginOf,
   chatTurnSendersOf,
   steeredTurnSendersOf,
 } from '../../conversations/chat-messages/chat-started-turns.js';
@@ -113,7 +115,7 @@ export function liveRunOriginSources(
     turnStarter: activeTurnStarterOf,
     steeredSenders: steeredTurnSendersOf,
     beatSessions: (ids) => beatChatsAmong(ids),
-    stampOf: stampedOriginOf,
+    stampOf: (id) => carriedScheduledOriginOf(id) ?? stampedOriginOf(id),
   };
 }
 

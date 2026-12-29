@@ -49,7 +49,7 @@ function app(owner = 'owner-a') {
         }),
         {
           path: '/api/session-locations',
-          routes: createSessionLocationsRoutes(sessionLocationStore(db)),
+          routes: createSessionLocationsRoutes(),
         },
       ],
       {

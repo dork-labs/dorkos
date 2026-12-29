@@ -40,8 +40,8 @@ import { AgentComputerReadServer } from './agent-computer-server.js';
 import { AgentSyncServer } from './agent-sync/agent-sync-server.js';
 import { ComputerRules } from './rules-copy/computer-rules.js';
 import { RulesDisk } from './rules-copy/rules-disk.js';
-import { chatEnder } from './runner-lease/end-chats.js';
-import { RunnerLeases } from './runner-lease/runner-leases.js';
+import { composeRunnerLeases, leasesFollowPin } from './runner-lease/compose-leases.js';
+import type { RunnerLeases } from './runner-lease/runner-leases.js';
 import { recordRelayAudit, recordRelayHomeRefusal, relayAuditWriter } from './relay-audit.js';
 import { RelayDeviceStore, announceNewDevice } from './relay-devices.js';
 import { RelayPresence } from './relay-presence.js';
@@ -50,7 +50,12 @@ import { RelayDialer } from './relay-dialer.js';
 import type { RelayDialerDeps } from './dialer/relay-dialer-types.js';
 import { connectRelaySocket } from './dialer/relay-socket.js';
 import { HomeRefusalRun } from './dialer/home-refusals.js';
-import { attachedToHome, relayDialGate, type RelayDialFacts } from './dialer/relay-dial-gate.js';
+import {
+  attachedToHome,
+  gatedDial,
+  relayDialGate,
+  type RelayDialFacts,
+} from './dialer/relay-dial-gate.js';
 import { linkOverPipe, type PipeLinkTicket } from './link/link-over-pipe.js';
 import type { LinkToHubResult } from './relay-link.js';
 import { currentServerRole } from '../../../lib/server-role.js';
@@ -118,14 +123,6 @@ function liveDialFacts(read: () => RelayPin | null = () => readRelayPin()): Rela
  */
 export function dialablePin(read: () => RelayPin | null = () => readRelayPin()): RelayPin | null {
   return relayDialGate(liveDialFacts(read)).pin;
-}
-
-/**
- * Whether the dial may go on past the pin: an owner account exists, or this
- * is an agent computer's own link to its home, which has no owner of its own.
- */
-function dialOwnerFact(): boolean {
-  return relayDialGate(liveDialFacts()).ownerOk;
 }
 
 let devices: RelayDeviceStore | null = null;
@@ -241,48 +238,18 @@ let runnerLeases: RunnerLeases | null = null;
 
 /**
  * This computer's runner leases (W18): which agents it may run now, by its own
- * clock. Made on first use. When one ends here, in the same tick, every copy
- * of that agent is dropped and every chat under its folder is ended on each
- * runtime here (`endChatsUnder`); why is logged, and told to the home when this
- * computer decided it (`lease-ends.ts`). A remove gives a lease up only when no copy
- * of the agent is held, and says so only once those chats have ended.
+ * clock, and what their end stops (`runner-lease/compose-leases.ts`). Made on
+ * first use.
  *
  * @internal Exported for testing.
  */
 export function computerRunnerLeases(): RunnerLeases {
-  if (!runnerLeases) {
-    const leases = new RunnerLeases();
-    const endChats = chatEnder(async (agentId, why) => {
-      const asked = why === 'released' || why === 'cleared';
-      const tellHome = asked ? undefined : leases.stopped.counter(why);
-      const stopped = (chats: number): void => {
-        if (chats < 1) return;
-        logger.info('[SessionRelay] Ended an agent’s chats with its runner lease', { why, chats });
-        tellHome?.(chats);
-      };
-      const root = agentSyncServer().agentRootOf(agentId);
-      return (root && (await wiring?.endChatsUnder?.(root, stopped))) || false;
-    });
-    leases.onLapse((agentId, why) => {
-      computerRules().dropAgent(agentId);
-      void endChats(agentId, why);
-    });
-    agentSyncServer().useLeases({
-      releaseIfIdle: async (agentId) => {
-        if (computerRules().holdsCopyOf(agentId)) return false;
-        leases.release(agentId);
-        return endChats(agentId, 'released');
-      },
-    });
-    runnerLeases = leases;
-  }
+  runnerLeases ??= composeRunnerLeases({
+    agents: agentSyncServer,
+    rules: computerRules,
+    endChatsUnder: (folder, stopped) => wiring?.endChatsUnder?.(folder, stopped),
+  });
   return runnerLeases;
-}
-
-/** The pin's home, as one key the leases follow: a new one, or none, ends them (C12). */
-function leasesFollowPin(pin: RelayPin | null): RelayPin | null {
-  computerRunnerLeases().homeIs(pin ? `${pin.hubOrigin}\n${pin.hubKey}\n${pin.computerId}` : null);
-  return pin;
 }
 
 /**
@@ -323,10 +290,12 @@ function recordHomeRefusal(refusal: RelayHomeRefusal): void {
 export function createSessionRelayDialer(
   connect: RelayDialerDeps['connect'] = connectRelaySocket
 ): RelayDialer {
+  const gate = gatedDial(() => liveDialFacts());
   return new RelayDialer({
-    // Every way in reads the one gate (`dialer/relay-dial-gate.ts`).
-    readPin: () => leasesFollowPin(dialablePin()),
-    ownerExists: () => dialOwnerFact(),
+    // Every way in reads the one gate (`dialer/relay-dial-gate.ts`): the pin,
+    // and an owner account or an agent computer's own link to its home.
+    ...gate,
+    readPin: () => leasesFollowPin(computerRunnerLeases(), gate.readPin()),
     computerKey: () => computerSigningKey(),
     appVersion: SERVER_VERSION,
     server: new SessionRelayRequestServer(liveRelayDeps(() => wiring)),

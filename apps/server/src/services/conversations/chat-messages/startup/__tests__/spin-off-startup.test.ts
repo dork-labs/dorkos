@@ -48,6 +48,21 @@ describe('spin-off first-turn deadline', () => {
     startup.stop();
   });
 
+  it('reports nothing while its first message waits in line for hours, then counts again', async () => {
+    const { startup, send } = harness();
+    const DAY = 24 * 60 * 60_000;
+    startup.watch('child');
+    for (let minute = 0; minute < 3 * 60; minute += 1) {
+      startup.waitingToStart('child', DAY);
+      await vi.advanceTimersByTimeAsync(60_000);
+    }
+    expect(send).not.toHaveBeenCalled();
+    startup.doneWaiting('child');
+    await vi.advanceTimersByTimeAsync(SPIN_OFF_START_TIMEOUT_MS);
+    expect(send).toHaveBeenCalledTimes(1);
+    startup.stop();
+  });
+
   it('chat_read reports never-started instead of idle, with its reason', async () => {
     const { startup } = harness('The runtime could not open this chat.');
     startup.watch('child');

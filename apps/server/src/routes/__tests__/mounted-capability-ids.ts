@@ -6,6 +6,7 @@
  * @module routes/__tests__/mounted-capability-ids
  */
 import { MOUNTED_CHAT_CAPABILITY_IDS } from './mounted-ids/chats.js';
+import { MOUNTED_RELAY_CAPABILITY_IDS } from './mounted-ids/relay.js';
 import { MOUNTED_TEAM_CAPABILITY_IDS } from './mounted-team-capability-ids.js';
 
 /** Every capability the mount serves, in the order it mounts them. */
@@ -128,6 +129,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'connectors.preview_reconciliation',
   'connectors.reverse_access_change',
   'connectors.list_app_actions',
+  'connectors.pull_request_states',
   'connectors.list_event_definitions',
   'connectors.list_event_subscriptions',
   'connectors.add_event_subscription',
@@ -219,6 +221,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   // Its writes (DOR-4978).
   'canvas.send_doc_event',
   'canvas.recover_doc_file_save',
+  'canvas.allow_doc_route',
   'session-relay.status',
   'session-relay.presence',
   'session-relay.devices',
@@ -227,49 +230,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'session-relay.pause',
   'session-relay.end_presence',
   'session-relay.unlink',
-  'relay.list_connections',
-  'relay.list_connection_kinds',
-  'relay.get_connection',
-  'relay.list_chat_routes',
-  'relay.get_chat_route',
-  'relay.remove_connection',
-  // Changing and widening a chat route (A1 ruling R6).
-  'relay.update_binding',
-  'relay.widen_binding',
-  // The claim feed, right after the setup reads (DOR-4978).
-  'relay.list_unclaimed_chats',
-  'relay.ignore_unclaimed_chat',
-  'relay.block_unclaimed_chat',
-  'relay.leave_unclaimed_chat',
-  // Relay's message doors, then its connection doors, after the claim feed (DOR-4978).
-  'relay.list_messages',
-  'relay.get_message',
-  'relay.get_message_trace',
-  'relay.get_delivery_status',
-  'relay.list_exchanges',
-  'relay.list_mailboxes',
-  'relay.add_mailbox',
-  'relay.list_dead_letters',
-  'relay.group_dead_letters',
-  'relay.remove_dead_letters',
-  'relay.get_bus_metrics',
-  'relay.get_delivery_metrics',
-  // One mailbox and testing a chat route (`relay-address-doors.ts`).
-  'relay.read_mailbox',
-  'relay.remove_mailbox',
-  'relay.test_binding',
-  'relay.reload_connections',
-  'relay.turn_off_connection',
-  'relay.turn_on_connection',
-  'relay.list_connection_events',
-  'relay.list_connection_chats',
-  // Testing, adding and saving a connection, and confirming its settings (DOR-4978).
-  'relay.test_connection',
-  'relay.add_connection',
-  'relay.save_connection',
-  'relay.confirm_connection_settings',
-  'relay.unconfirm_connection_settings',
-  'relay.claim_chat',
+  ...MOUNTED_RELAY_CAPABILITY_IDS,
   // Rooms, to-dos, the work queue, agents, work claims, audit and the work graph.
   ...MOUNTED_TEAM_CAPABILITY_IDS,
   'agent.pause',
@@ -302,6 +263,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'heartbeat.view_page',
   'heartbeat.wakers_off',
   'heartbeat.choose_triage_credits',
+  'heartbeat.clear_file_mark',
   'runs.chat_runs',
   'runs.account_waits',
   'runs.clear_turn_usage',
@@ -515,6 +477,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'terminal.create',
   'terminal.close',
   'sessions.save_location',
+  'sessions.read_location',
   'sessions.create_location_chat',
   'sessions.create_agent_chat',
 ];
