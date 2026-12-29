@@ -112,7 +112,7 @@ export type CapabilityNetworkMode = 'lowers-power' | 'person-held' | 'handler-ru
  * that failed, a row that is gone or locked, a limit that is spent (`429`), a full disk.
  */
 export type CapabilityHttpErrorStatus =
-  | (400 | 403 | 404 | 409 | 410 | 412 | 413 | 415 | 422 | 423 | 429)
+  | (400 | 403 | 404 | 409 | 410 | 412 | 413 | 415 | 422 | 423 | 426 | 429)
   | (500 | 501 | 502 | 503 | 504 | 507);
 
 /**

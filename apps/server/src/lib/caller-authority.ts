@@ -292,7 +292,7 @@ export type AccountOwnerRefusal = 'not-a-person' | 'not-the-owner';
  * - **The owner bar, with login on.** A signed-in account that is not this
  *   install's owner (`readOwnerAccount`, ADR 260727-184933 D6) is refused. The
  *   registration policy allows only one account today, so this is the same
- *   invariant `routes/profile.ts` and `routes/community-connections.ts` check
+ *   invariant `routes/profile.ts` and `routes/space-owner-bar.ts` check
  *   rather than assume: an invited person must never be able to buy, export or
  *   delete with the owner's account. With no owner yet there is no signed-in
  *   account to compare, so the person bar alone decides.

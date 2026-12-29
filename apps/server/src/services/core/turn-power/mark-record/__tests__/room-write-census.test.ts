@@ -128,6 +128,7 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.create_file_from_attachment': { out: 'a person’s route; an agent is refused' },
   'rooms.repair_files': { out: 'the owner’s route; an agent is refused' },
   // The owner's own doors into a space: an agent is refused each, reads included (DOR-4978).
+  'space-connections.save_last_room': { out: 'the owner’s route; an agent is refused' },
   'spaces.add_agent_to_room': { out: 'the owner’s route; an agent is refused' },
   'spaces.remove_agent_from_room': { out: 'the owner’s route; an agent is refused' },
   'spaces.read_agent_direct_message': { out: 'the owner’s route; an agent is refused' },

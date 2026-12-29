@@ -236,8 +236,8 @@ describe('contract: the space routes, driven by hand (login off)', () => {
       ['DELETE', '/api/community-connections'],
       ['POST', '/api/community-connections/navigation'],
       ['GET', '/api/community-connections/navigation/installation'],
-      ['POST', '/api/community-connections/navigation/move', { ref: 'remote_x', direction: 'up' }],
-      ['POST', '/api/community-connections/navigation/move'],
+      ['PATCH', '/api/community-connections/navigation/order', { ref: 'r_x', direction: 'up' }],
+      ['PATCH', '/api/community-connections/navigation/order'],
       ['PUT', '/api/community-connections/navigation/destination', { ref: 'remote_x' }],
       ['GET', '/api/community-connections/navigation/remote_x/destination'],
       ['GET', '/api/community-connections/navigation/remote_x/other'],
@@ -373,8 +373,8 @@ describe('contract: the space routes, driven by hand (login off)', () => {
       },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/community-connections/navigation/move',
+      method: 'PATCH',
+      path: '/api/community-connections/navigation/order',
       body: { ref: officialRef, direction: 'up' },
       expect: { status: 200, schema: NAVIGATION_STATE },
     });
@@ -484,8 +484,8 @@ describe('contract: the space routes, driven by hand (login off)', () => {
       expect: { status: 400, schema: DETAIL('Choose a valid space to open.') },
     });
     await check(server, {
-      method: 'POST',
-      path: '/api/community-connections/navigation/move',
+      method: 'PATCH',
+      path: '/api/community-connections/navigation/order',
       body: { ref: otherRef, direction: 'sideways' },
       expect: { status: 400, schema: DETAIL('Choose a connected space and move direction.') },
     });
@@ -503,7 +503,7 @@ describe('contract: the space routes, driven by hand (login off)', () => {
       for (const [method, suffix] of [
         ['GET', ''],
         ['POST', '/poll'],
-        ['POST', '/cancel'],
+        ['DELETE', '/pairing'],
         ['GET', '/disconnect-impact'],
         ['GET', '/wake-agents-from'],
         ['GET', '/answer-in'],
@@ -852,7 +852,7 @@ describe('contract: the space routes, driven by hand (login off)', () => {
       ['GET', `/api/community-connections/${otherRef}`],
       ['GET', `/api/community-connections/${otherRef}/wake-agents-from`],
       ['GET', `/api/community-connections/navigation/${otherRef}/destination`],
-      ['POST', '/api/community-connections/navigation/move', { ref: otherRef, direction: 'up' }],
+      ['PATCH', '/api/community-connections/navigation/order', { ref: otherRef, direction: 'up' }],
       ['GET', `/api/communities/${otherRef}/rooms`],
       ['GET', `/api/communities/${otherRef}/rooms/${FAKE_CHANNEL_ID}/events`],
     ] as const) {

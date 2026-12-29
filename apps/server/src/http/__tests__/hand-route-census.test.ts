@@ -115,7 +115,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 49 -> 36: the owner's agents, direct messages and conduct in a space (DOR-4978).
 // 36 -> 13: a space's rooms, their messages, members and read marker, stopping agents there, and
 // what its owner decides about it, behind the space owner's bar (DOR-4978).
-const PENDING_CEILING = 13;
+// 13 -> 1: the owner's space connections (DOR-4978).
+const PENDING_CEILING = 1;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

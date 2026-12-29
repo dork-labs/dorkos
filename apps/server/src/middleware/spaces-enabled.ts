@@ -12,7 +12,6 @@
  *
  * @module middleware/spaces-enabled
  */
-import type { IncomingMessage } from 'node:http';
 import type { HttpBindings } from '@hono/node-server';
 import type { MiddlewareHandler } from 'hono';
 import type { CommunityRef } from '@dorkos/shared/community-adapter';
@@ -56,13 +55,6 @@ export interface SpaceAccess {
   origin(): string | null;
 }
 
-/** What a space gate decided about one request. */
-type GateDecision =
-  /** Refuse it: 404 {@link SPACES_DISABLED_CODE}. */
-  | { pass: false }
-  /** Let it through; `officialOrigin` is set when only the official space may be answered. */
-  | { pass: true; officialOrigin?: string };
-
 /**
  * Names the connection a request is about (its `:ref`), `'official-only'` for a request the
  * router itself narrows to the official space, or `null` for one that stays off.
@@ -86,30 +78,23 @@ type GateRule = (
  * @param path - The request path below the router's mount.
  * @param body - The parsed request body, for a rule that reads one.
  * @param access - The official-space answer.
+ * @returns Whether the request goes on; `false` is the 404 {@link SPACES_DISABLED_CODE}.
  */
-function decideSpaceGate(
+function passesSpaceGate(
   rule: GateRule,
   method: string,
   path: string,
   body: unknown,
   access: SpaceAccess
-): GateDecision {
-  if (spacesEnabled()) return { pass: true };
+): boolean {
+  if (spacesEnabled()) return true;
   // No official space configured: the exception is dormant and every request refuses, exactly
   // as DOR-2740 shipped it.
-  const origin = access.origin();
-  if (origin === null) return { pass: false };
+  if (access.origin() === null) return false;
   const decision = rule(method, path.split('/').filter(Boolean), body, access);
-  if (decision === 'official-only') return { pass: true, officialOrigin: origin };
-  if (decision !== null && access.reachable(decision as CommunityRef)) return { pass: true };
-  return { pass: false };
+  if (decision === 'official-only') return true;
+  return decision !== null && access.reachable(decision as CommunityRef);
 }
-
-/**
- * The official space's origin, for a request a gate let through for the official space alone.
- * Keyed by the raw request, so nothing outlives it.
- */
-const officialOrigins = new WeakMap<IncomingMessage, string>();
 
 /**
  * What a space gate reads: the raw Node request, and the body the chain parsed (`c.var.body`,
@@ -118,7 +103,7 @@ const officialOrigins = new WeakMap<IncomingMessage, string>();
 type SpaceGateEnv = { Bindings: HttpBindings; Variables: { body?: unknown } };
 
 /**
- * One space router's gate on the Hono chain; see {@link decideSpaceGate}. Mount it with
+ * One space router's gate on the Hono chain; see {@link passesSpaceGate}. Mount it with
  * `use('<mount>/*', …)`: it reads the path below that mount, so it covers the mount itself and
  * every path under it, a route there or not.
  */
@@ -129,11 +114,8 @@ function spaceGate<E extends SpaceGateEnv>(
   return async (c, next) => {
     const mount = c.req.routePath.replace(/\/\*$/, '');
     const below = c.req.path.slice(mount.length);
-    const decision = decideSpaceGate(rule, c.req.method, below, c.get('body'), access());
-    if (!decision.pass) return problem(c, SPACES_DISABLED_CODE, { detail: SPACES_DISABLED_DETAIL });
-    if (decision.officialOrigin !== undefined) {
-      officialOrigins.set(c.env.incoming, decision.officialOrigin);
-    }
+    if (!passesSpaceGate(rule, c.req.method, below, c.get('body'), access()))
+      return problem(c, SPACES_DISABLED_CODE, { detail: SPACES_DISABLED_DETAIL });
     await next();
   };
 }
@@ -168,8 +150,7 @@ export function gateCommunityConnections<E extends SpaceGateEnv>(
       if (segments.length === 1) return method === 'GET' ? 'official-only' : null;
       if (segments.length === 2 && second === 'installation')
         return method === 'PUT' ? 'official-only' : null;
-      if (segments.length === 2 && (second === 'move' || second === 'destination'))
-        return bodyRef(body);
+      if (segments.length === 2 && second === 'destination') return bodyRef(body);
       if (segments.length === 3 && third === 'destination') return second ?? null;
       return null;
     }
@@ -257,16 +238,4 @@ export function spaceGateRefusal(
     'official-only': () => call.method !== 'HEAD',
   }[gate]();
   return passes ? undefined : spacesOffProblem();
-}
-
-/**
- * The official space's origin when a space gate let this request through for it alone, or
- * `null` when spaces are on. A route that answers with a list narrows it to the official space
- * when this is set, so the gate and the route agree on one rule without the route reading config
- * itself.
- *
- * @param c - The request's context.
- */
-export function officialOnlyOrigin(c: { env: HttpBindings }): string | null {
-  return officialOrigins.get(c.env.incoming) ?? null;
 }

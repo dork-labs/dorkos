@@ -30,9 +30,6 @@ export const VERB_PATH_EXCEPTIONS: ReadonlyMap<string, string> = new Map([
     '/api/hub/link',
     'A cloud-api contract path between computers and hubs, which can run different versions.',
   ],
-  // B4 (DOR-4978): two community routes, added 2026-12-02.
-  ['/api/community-connections/{ref}/cancel', UNTIL_IT_MOVES],
-  ['/api/community-connections/navigation/move', UNTIL_IT_MOVES],
   // B8 (DOR-4978): the hosted-space move cancel, added 2026-12-02.
   ['/api/cloud/communities/moves/{moveId}/cancel', UNTIL_IT_MOVES],
 ]);

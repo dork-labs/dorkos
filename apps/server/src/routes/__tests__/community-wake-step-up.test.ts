@@ -4,15 +4,13 @@
  * it's them (DOR-4355). Narrowing who wakes them, or where, stays immediate.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createCommunityConnectionsRoutes } from '../community-connections.js';
+import { communityConnectionGroups } from './community-connection-groups.js';
+import { configManager } from '../../services/core/config-manager.js';
 import { createRoomSubsystem, setRoomService } from '../../services/rooms/index.js';
-import { CommunityAttentionCache } from '../../services/communities/remote/community-attention-cache.js';
-import { CommunityOwnerNoticeCache } from '../../services/communities/remote/community-owner-notice-cache.js';
 import type { RemoteCommunityPairingService } from '../../services/communities/remote/pairing-service.js';
 import type { CommunityNavigationPreferenceService } from '../../services/communities/community-navigation-preferences.js';
 import type { CommunityOwnerNoticeAnnouncer } from '../../services/notifications/emitters/community-owner-replacement.js';
 import { spacesDomain } from '../../services/communities/doors/spaces-domain.js';
-import { configManager } from '../../services/core/config-manager.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { AnswerInChangedError } from '../../services/communities/remote/wake/answer-in-store.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
@@ -63,20 +61,16 @@ describe('who can reach and wake your agents in a space waits for the owner', ()
     setRoomService(createRoomSubsystem({ db: owner.db() }).service);
     return [
       capabilityGroup(spacesDomain, { spaceOwnerSettings: { wakePolicy: () => policy } }),
-      {
-        path: '/api/community-connections',
-        routes: createCommunityConnectionsRoutes(
-          pairing as unknown as RemoteCommunityPairingService,
-          {} as unknown as CommunityNavigationPreferenceService,
-          new CommunityAttentionCache(),
-          new CommunityOwnerNoticeCache(),
-          { announce: vi.fn() } as unknown as CommunityOwnerNoticeAnnouncer
-        ),
-      },
+      ...communityConnectionGroups({
+        connections: pairing as unknown as RemoteCommunityPairingService,
+        navigation: {} as unknown as CommunityNavigationPreferenceService,
+        announcer: { announce: vi.fn() } as unknown as CommunityOwnerNoticeAnnouncer,
+      }),
     ];
   });
   beforeEach(() => {
     resetHeldStepUpsForTests();
+    configManager.set('spaces', { ...configManager.get('spaces'), enabled: true });
     wake.from = 'me';
     wake.answerIn = [];
     pairing.start.mockClear();

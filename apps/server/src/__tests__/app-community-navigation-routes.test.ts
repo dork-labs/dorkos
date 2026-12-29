@@ -140,6 +140,8 @@ import { composeRegistry } from '../services/core/capabilities/index.js';
 import { CLOUD_FOLDER_READS } from '../services/core/cloud/cloud-read-capabilities.js';
 import { createCloudDomains } from '../services/core/cloud/doors/cloud-domains.js';
 import { communityMoveUploads } from '../services/core/cloud/community-move-upload.js';
+import { spaceConnectionsDomain } from '../services/communities/doors/space-connection-capabilities.js';
+import { spaceConnectionDeps } from '../startup/steps/capability-wiring/doors/space-connections.js';
 import { spacesDomain } from '../services/communities/doors/spaces-domain.js';
 import { SPACE_SWITCHES } from '../services/communities/space-switches.js';
 
@@ -148,7 +150,8 @@ const target = swappableServer();
 /** A finished app with the production API mounts, routed as the running server routes. */
 function bootApp() {
   const admission = new MainRequestAdmission();
-  // The hosted-space reads and writes, and a space's settings, are capabilities the mount serves (DOR-4978).
+  // The hosted spaces, the space connections and the owner's side of a space are capabilities the
+  // mount serves (DOR-4978).
   const unused = async () => ({}) as never;
   const cloud = createCloudDomains({
     ...CLOUD_FOLDER_READS,
@@ -160,7 +163,10 @@ function bootApp() {
     checkLink: unused,
     unlink: unused,
   });
-  const capabilities = composeRegistry([...cloud, spacesDomain], { logger: noopLogger });
+  const capabilities = composeRegistry([...cloud, spaceConnectionsDomain, spacesDomain], {
+    logger: noopLogger,
+    ...spaceConnectionDeps(),
+  });
   return target.mount(composedListener(admission, { capabilities }));
 }
 
@@ -192,7 +198,7 @@ describe('Community navigation routes in the booted app', () => {
     expect(destination.status).toBe(200);
 
     const move = await request(app)
-      .post('/api/community-connections/navigation/move')
+      .patch('/api/community-connections/navigation/order')
       .send({ ref: 'community-a', direction: 'down' });
     expect(move.status).toBe(200);
 
@@ -254,6 +260,22 @@ describe('Space routes while the spaces experiment is off (DOR-2740)', () => {
 // Spec `official-community-space` D5. Each case fails if the exception is dropped (the official
 // space refused) or widened (another space, Start or hosting let through) while spaces are off.
 describe('the official space while the spaces experiment is off', () => {
+  type App = ReturnType<typeof bootApp>;
+  /** Both ways to ask for one of the owner's reads. */
+  const DOORS = [
+    ['by path', (app: App, path: string, _id: string) => request(app).get(path)],
+    [
+      'by id',
+      (app: App, _path: string, id: string) =>
+        request(app).post(`/api/capabilities/${id}/invoke`).send({}),
+    ],
+  ] as const;
+  const LIST = ['/api/community-connections', 'space-connections.list'] as const;
+  const NAVIGATION = [
+    '/api/community-connections/navigation',
+    'space-connections.get_navigation',
+  ] as const;
+
   async function offWithOfficial<T>(run: (app: ReturnType<typeof bootApp>) => Promise<T>) {
     config.values.spaces = { enabled: false };
     spaces.link = spaces.OFFICIAL_URL;
@@ -273,18 +295,18 @@ describe('the official space while the spaces experiment is off', () => {
     expect(SPACE_SWITCHES.officialOnlyOrigin()).toBeNull();
   });
 
-  it('lists only the official row', async () => {
+  it.each(DOORS)('lists only the official space while spaces are off, %s', async (_door, ask) => {
     await offWithOfficial(async (app) => {
-      const res = await request(app).get('/api/community-connections');
+      const res = await ask(app, ...LIST);
       expect(res.status).toBe(200);
       expect(res.body.connections.map((c: { ref: string }) => c.ref)).toEqual(['remote_official']);
     });
   });
 
-  it('lists every row with spaces on', async () => {
+  it.each(DOORS)('lists every space with spaces on, %s', async (_door, ask) => {
     spaces.link = spaces.OFFICIAL_URL;
     try {
-      const res = await request(bootApp()).get('/api/community-connections');
+      const res = await ask(bootApp(), ...LIST);
       expect(res.body.connections).toHaveLength(2);
     } finally {
       spaces.link = '';
@@ -326,22 +348,22 @@ describe('the official space while the spaces experiment is off', () => {
       );
       expect(otherDestination.body.code).toBe('spaces_disabled');
       const otherMove = await request(app)
-        .post('/api/community-connections/navigation/move')
+        .patch('/api/community-connections/navigation/order')
         .send({ ref: 'remote_other', direction: 'down' });
       expect(otherMove.body.code).toBe('spaces_disabled');
     });
   });
 
-  it('names no other space in the saved navigation', async () => {
+  it.each(DOORS)('names no other space in the saved navigation, %s', async (_door, ask) => {
     // Saved navigation keeps connected spaces only.
     const saved = spaces.connections.map((connection) => ({ ...connection }));
     for (const connection of spaces.connections)
       (connection as { status: string }).status = 'connected';
     try {
-      const on = await request(bootApp()).get('/api/community-connections/navigation');
+      const on = await ask(bootApp(), ...NAVIGATION);
       expect(on.body.order).toEqual(expect.arrayContaining(['remote_official', 'remote_other']));
       await offWithOfficial(async (app) => {
-        const res = await request(app).get('/api/community-connections/navigation');
+        const res = await ask(app, ...NAVIGATION);
         expect(res.status).toBe(200);
         expect(res.body.order).toEqual(['remote_official']);
         expect(

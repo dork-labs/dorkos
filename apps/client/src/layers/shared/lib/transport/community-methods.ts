@@ -20,7 +20,6 @@ import {
   CommunityNavigationStateSchema,
 } from '@dorkos/shared/community-navigation';
 import { createTransportApiClient } from './api-client';
-import { fetchJSON } from './http-client';
 
 /** The operation behind each space read, fixed names only. */
 const SPACE_READS = {
@@ -36,16 +35,12 @@ export function createCommunityMethods(baseUrl: string): CommunityConnectionTran
   return {
     async listCommunityConnections() {
       return CommunityConnectionListResponseSchema.parse(
-        await api.call('communityConnections.list', {})
+        await api.call('space-connections.list', {})
       ).connections;
     },
-    // Stays hand-written: the API document leaves out its body (DOR-5473).
     async startCommunityConnection(input) {
       const result = CommunityConnectionStartResponseSchema.parse(
-        await fetchJSON(baseUrl, '/community-connections', {
-          method: 'POST',
-          body: JSON.stringify(input),
-        })
+        await api.call('space-connections.connect', { body: input })
       );
       const approval = new URL(result.approvalUrl);
       if (
@@ -60,25 +55,25 @@ export function createCommunityMethods(baseUrl: string): CommunityConnectionTran
     },
     async getCommunityConnection(ref) {
       return CommunityConnectionStatusResponseSchema.parse(
-        await api.call('communityConnections.get', { path: { ref } })
+        await api.call('space-connections.get', { path: { ref } })
       ).connection;
     },
     async pollCommunityConnection(ref) {
       return CommunityConnectionPollResponseSchema.parse(
-        await api.call('communityConnections.poll', { path: { ref } })
+        await api.call('space-connections.poll', { path: { ref } })
       );
     },
     async cancelCommunityConnection(ref) {
-      await api.call('communityConnections.cancel', { path: { ref } });
+      await api.call('space-connections.cancel_pairing', { path: { ref } });
     },
     async disconnectCommunity(ref) {
       return CommunityDisconnectResponseSchema.parse(
-        await api.call('communityConnections.delete', { path: { ref } })
+        await api.call('space-connections.disconnect', { path: { ref } })
       );
     },
     async getCommunityDisconnectImpact(ref) {
       return CommunityDisconnectImpactSchema.parse(
-        await api.call('communityConnections.getDisconnectImpact', { path: { ref } })
+        await api.call('space-connections.get_disconnect_impact', { path: { ref } })
       );
     },
     async getCommunityWakeAgentsFrom(ref) {
@@ -113,29 +108,29 @@ export function createCommunityMethods(baseUrl: string): CommunityConnectionTran
     },
     async getCommunityNavigation() {
       return CommunityNavigationStateSchema.parse(
-        await api.call('communityConnections.getNavigation', {})
+        await api.call('space-connections.get_navigation', {})
       );
     },
     async moveCommunityNavigation(input) {
       return CommunityNavigationStateSchema.parse(
-        await api.call('communityConnections.moveNavigation', { body: input })
+        await api.call('space-connections.move_in_navigation', { body: input })
       );
     },
     async rememberCommunityNavigation(destination) {
       return CommunityNavigationStateSchema.parse(
-        await api.call('communityConnections.updateNavigationDestination', { body: destination })
+        await api.call('space-connections.save_last_room', { body: destination })
       );
     },
     async rememberCommunityInstallationDestination(destination) {
       return CommunityNavigationStateSchema.parse(
-        await api.call('communityConnections.updateNavigationInstallation', {
+        await api.call('space-connections.save_last_page', {
           body: { destination },
         })
       );
     },
     async resolveCommunityNavigation(ref) {
       return CommunityNavigationResolveResponseSchema.parse(
-        await api.call('communityConnections.getNavigationDestination', { path: { ref } })
+        await api.call('space-connections.get_last_room', { path: { ref } })
       ).destination;
     },
   };

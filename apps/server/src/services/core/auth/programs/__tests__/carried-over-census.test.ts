@@ -83,6 +83,7 @@ import { assessSpaceOwner } from '../../../../../routes/space-owner-bar.js';
 import { createRoomSubsystem, setRoomService } from '../../../../rooms/index.js';
 import { refuseForwardRead } from '../../../../../routes/extensions-forward-bar.js';
 import { keyWritesOf } from '../../../../../lib/program-reach/key-writes.js';
+import '../../../../../__tests__/wire-member-directory.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
 import { harnessWriteDomain } from '../../../runtime-doors/settings/harness-write-capabilities.js';
 import { thisComputerSwitches } from '../../../runtime-doors/this-computer-switches.js';
@@ -252,6 +253,7 @@ type Verdict =
   | 'chat-turn'
   | 'agent-shell'
   | 'key-rule'
+  | 'space-owner'
   | 'held'
   | 'person-bar'
   | 'handler'
@@ -342,7 +344,7 @@ async function verdictOf(
     const refused = refuseUntrustedSourceWrite(keyFacts(http.method), http.packageSourceWrite!);
     return refused ? 'package-source' : 'reached';
   }
-  // The owner's spaces (DOR-4978): the bar itself, on a read as on a write.
+  // The owner's spaces (DOR-4978): the owner check asks for a writer even on a read, never a key.
   if (http.callerBar === 'space-owner') {
     return assessSpaceOwner(keyFacts(http.method)).ok ? 'reached' : 'space-owner';
   }

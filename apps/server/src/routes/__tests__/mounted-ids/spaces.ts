@@ -5,6 +5,22 @@
  * @module routes/__tests__/mounted-ids/spaces
  */
 
+/** The owner's space connections, and where the app was in each (DOR-4978). */
+export const SPACE_CONNECTION_IDS = [
+  'space-connections.list',
+  'space-connections.connect',
+  'space-connections.get',
+  'space-connections.poll',
+  'space-connections.cancel_pairing',
+  'space-connections.get_disconnect_impact',
+  'space-connections.disconnect',
+  'space-connections.get_navigation',
+  'space-connections.move_in_navigation',
+  'space-connections.save_last_page',
+  'space-connections.save_last_room',
+  'space-connections.get_last_room',
+] as const;
+
 /** The owner's agents, direct messages, conduct and decisions in a space (DOR-4978). */
 export const SPACE_IDS = [
   'spaces.list_agents',

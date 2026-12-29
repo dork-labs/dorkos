@@ -1,12 +1,55 @@
 /**
- * The surfaces of a space that declare a network mode: one run of `network-mode-surfaces.ts`,
+ * The surfaces of the owner's space connections and of a space that declare a network mode: one run of `network-mode-surfaces.ts`,
  * sorted by id, kept here so that list stays under its line budget.
  *
  * @module services/core/capabilities/__tests__/registry/network-mode-space-surfaces
  */
 
-/** The pinned surfaces of a space, sorted by capability id. */
+/** The pinned surfaces of space connections and spaces, sorted by capability id. */
 export const SPACE_NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[] = [
+  // The owner's space connections (DOR-4978): the owner on another device, as the hand routes let them.
+  [
+    'space-connections.cancel_pairing',
+    'handler-rules',
+    'delete',
+    '/api/community-connections/{ref}/pairing',
+    'person',
+  ],
+  [
+    'space-connections.disconnect',
+    'handler-rules',
+    'delete',
+    '/api/community-connections/{ref}',
+    'person',
+  ],
+  [
+    'space-connections.move_in_navigation',
+    'handler-rules',
+    'patch',
+    '/api/community-connections/navigation/order',
+    'person',
+  ],
+  [
+    'space-connections.poll',
+    'handler-rules',
+    'post',
+    '/api/community-connections/{ref}/poll',
+    'person',
+  ],
+  [
+    'space-connections.save_last_page',
+    'handler-rules',
+    'put',
+    '/api/community-connections/navigation/installation',
+    'person',
+  ],
+  [
+    'space-connections.save_last_room',
+    'handler-rules',
+    'put',
+    '/api/community-connections/navigation/destination',
+    'person',
+  ],
   // The owner's side of a space (DOR-4978): the owner on another device, as the hand routes let them.
   [
     'spaces.accept_rules',

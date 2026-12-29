@@ -9,6 +9,12 @@ import type { CapabilityNetworkMode } from '../../capability-definition.js';
 
 /** Each write, with the one mode it may declare. */
 export const SPACE_NETWORK_MODES: readonly (readonly [string, CapabilityNetworkMode])[] = [
+  ['space-connections.poll', 'handler-rules'],
+  ['space-connections.cancel_pairing', 'handler-rules'],
+  ['space-connections.disconnect', 'handler-rules'],
+  ['space-connections.move_in_navigation', 'handler-rules'],
+  ['space-connections.save_last_page', 'handler-rules'],
+  ['space-connections.save_last_room', 'handler-rules'],
   ['spaces.add_agent', 'handler-rules'],
   ['spaces.remove_agent', 'handler-rules'],
   ['spaces.add_agent_to_room', 'handler-rules'],

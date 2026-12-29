@@ -1291,6 +1291,33 @@
       "reason": "The owner's stored link to a space (DOR-4978): the resource /api/community-connections names, a Connections-domain noun, not network health."
     },
     {
+      "path": "apps/server/src/services/communities/doors/space-connection-capabilities.ts",
+      "terms": ["connection"],
+      "reason": "DOR-4978. API descriptions of /api/community-connections for the developer reference: the connection is the owner's link to a space, the resource the route names, never network health."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/space-navigation-capabilities.ts",
+      "terms": ["connection"],
+      "reason": "DOR-4978. API descriptions of /api/community-connections for the developer reference: the connection is the owner's link to a space, the resource the route names, never network health."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/space-connections.ts",
+      "terms": ["connection"],
+      "reason": "DOR-4978. API descriptions of /api/community-connections for the developer reference: the connection is the owner's link to a space, the resource the route names, never network health."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/space-connections.ts",
+      "terms": ["community"],
+      "contains": "X-DorkOS-Community-Owner",
+      "reason": "DOR-4978. The API reference names the request header a caller sends, by its real name."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/space-connections.ts",
+      "terms": ["session"],
+      "contains": "no signed-in browser session",
+      "reason": "DOR-4978. The API reference says which sign-in the route needs: the browser sign-in, never a chat."
+    },
+    {
       "path": "apps/server/src/services/communities/doors/space-owner-settings.ts",
       "terms": ["connection", "community", "session"],
       "reason": "DOR-4978. The refusals the owner's settings for a space document, for the developer API reference: the owner's link to a space, the X-DorkOS-Community-Owner header by its code name, and a signed-in browser session, which is a sign-in, not a chat."

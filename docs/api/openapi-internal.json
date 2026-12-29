@@ -18254,6 +18254,16 @@
               }
             }
           },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait",
             "content": {
@@ -18524,6 +18534,16 @@
               }
             }
           },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait",
             "content": {
@@ -18735,6 +18755,16 @@
               }
             }
           },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait",
             "content": {
@@ -18925,6 +18955,16 @@
           },
           "423": {
             "description": "`space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19144,6 +19184,16 @@
           },
           "423": {
             "description": "`space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -19445,6 +19495,16 @@
               }
             }
           },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait",
             "content": {
@@ -19737,6 +19797,16 @@
               }
             }
           },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait",
             "content": {
@@ -19956,6 +20026,16 @@
           },
           "423": {
             "description": "`space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -20369,6 +20449,16 @@
               }
             }
           },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait",
             "content": {
@@ -20618,6 +20708,16 @@
               }
             }
           },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait",
             "content": {
@@ -20858,6 +20958,16 @@
               }
             }
           },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait",
             "content": {
@@ -21070,6 +21180,16 @@
           },
           "423": {
             "description": "`space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21298,6 +21418,16 @@
           },
           "423": {
             "description": "`space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -21712,6 +21842,16 @@
               }
             }
           },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait",
             "content": {
@@ -22108,6 +22248,16 @@
           },
           "423": {
             "description": "`space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -22533,6 +22683,16 @@
               }
             }
           },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait",
             "content": {
@@ -22929,6 +23089,16 @@
               }
             }
           },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait",
             "content": {
@@ -23248,6 +23418,16 @@
           },
           "423": {
             "description": "`space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -23660,6 +23840,16 @@
               }
             }
           },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait",
             "content": {
@@ -23838,6 +24028,16 @@
           },
           "423": {
             "description": "`space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24051,6 +24251,16 @@
           },
           "423": {
             "description": "`space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24281,6 +24491,16 @@
           },
           "423": {
             "description": "`space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -24929,6 +25149,16 @@
               }
             }
           },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "description": "`rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait",
             "content": {
@@ -25116,6 +25346,16 @@
           },
           "423": {
             "description": "`space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -25321,6 +25561,16 @@
           },
           "423": {
             "description": "`space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "426": {
+            "description": "`invalid_request`: the space did not accept the request",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -53532,6 +53782,18 @@
     }
   },
   "components": {
+    "responses": {
+      "ValidationProblem": {
+        "description": "400 `invalid_request`: the input failed its schema. `detail` names the first field; `issues` lists them all.",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    },
     "schemas": {
       "ProjectResolveResponse": {
         "type": "object",

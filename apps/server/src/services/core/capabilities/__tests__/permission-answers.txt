@@ -311,6 +311,7 @@ runtimes: account_eligibility, account_usage, add_never_use_folder, add_never_us
 session-relay: devices, end_presence, link_hub, passkeys, pause, presence, set_level, unlink
 sessions: answer_ask, continue_on_runtime, get_continue_options, interrupt, links, queue, runtime_move_targets, stop_task, switch_now
 space-computers: rename
+space-connections: cancel_pairing, connect, disconnect, get, get_disconnect_impact, get_last_room, get_navigation, list, move_in_navigation, poll, save_last_page, save_last_room
 spaces: accept_rules, add_agent, add_agent_to_room, get_administer, get_answer_in, get_membership, get_read_cursor, get_room, get_rules, get_settings, get_standing, get_teammate_spend, get_wake_agents_from, halt_agent, halt_room, join_room, leave_room, list_agents, list_direct_messages, list_entries, list_members, list_room_members, list_rooms, post_message, read_agent_direct_message, remove_agent, remove_agent_from_room, report_message, retry_delivery, set_agent_direct_messages, set_answer_in, set_display_name, set_read_cursor, set_teammate_spend, set_wake_agents_from, start_direct_message
 system: continue_without_shell_check, let_load_gate_job_through, load_gate_waiting, mark_load_gate_job_urgent, move_load_gate_job_to_front
 tasks: view_connector_reads

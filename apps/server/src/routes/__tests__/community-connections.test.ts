@@ -45,13 +45,13 @@ const attentionMock = vi.hoisted(() => ({
   adapter: vi.fn(),
 }));
 vi.mock('../../services/communities/remote/state.js', () => ({
-  getOfficialSpace: () => ({ origin: () => null }),
   getRemoteCommunityAdapter: attentionMock.adapter,
+  getOfficialSpace: vi.fn(),
   getRemotePairingService: vi.fn(),
   getRemoteWakePolicy: vi.fn(),
 }));
 
-import { createCommunityConnectionsRoutes } from '../community-connections.js';
+import { communityConnectionGroups } from './community-connection-groups.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { spacesDomain } from '../../services/communities/doors/spaces-domain.js';
@@ -109,7 +109,7 @@ beforeAll(async () => {
         },
         'private-verifier'
       ),
-    () => [navigation as never]
+    () => ({ navigation: navigation as never })
   );
   server = main.server;
 });
@@ -144,11 +144,8 @@ function verifiedConnection(target = ref): CommunityConnectionDescriptor {
   };
 }
 
-/** The route factory's dependencies after the pairing service. */
-type RouteDepsAfterService =
-  Parameters<typeof createCommunityConnectionsRoutes> extends [unknown?, ...infer Rest]
-    ? Rest
-    : never;
+/** What the routes are served with, beside the pairing service. */
+type RouteParts = Omit<Parameters<typeof communityConnectionGroups>[0], 'connections'>;
 
 /** A served copy of the routes, and how to take it down. */
 interface ServedRoutes {
@@ -166,7 +163,7 @@ async function serveRoutes(
     service: RemoteCommunityPairingService,
     store: RemoteConnectionStore
   ) => unknown | Promise<unknown>,
-  deps: (store: RemoteConnectionStore, folder: string) => RouteDepsAfterService = () => [],
+  deps: (store: RemoteConnectionStore, folder: string) => RouteParts = () => ({}),
   settings: Partial<SpaceOwnerSettings> = {}
 ): Promise<ServedRoutes> {
   const folder = await mkdtemp(join(tmpdir(), 'community-route-case-'));
@@ -176,10 +173,7 @@ async function serveRoutes(
   const caseServer = createServer(
     honoGroupListener([
       capabilityGroup(spacesDomain, { spaceOwnerSettings: settings }),
-      {
-        path: '/api/community-connections',
-        routes: createCommunityConnectionsRoutes(service, ...deps(store, folder)),
-      },
+      ...communityConnectionGroups({ connections: service, ...deps(store, folder) }),
     ])
   ).listen(0, '127.0.0.1');
   await once(caseServer, 'listening');
@@ -471,7 +465,7 @@ describe('local connection route authority and public projection', () => {
     expect(
       (
         await request(server)
-          .post('/api/community-connections/navigation/move')
+          .patch('/api/community-connections/navigation/order')
           .set('x-test-author', 'author-a')
           .send({ ref, direction: 'sideways' })
       ).status
@@ -670,7 +664,10 @@ describe('attention within a budget, with last confirmed counts as the fallback'
           return { remoteRevoked: true, agentsNotRemoved: [] };
         });
       },
-      () => [navigation as never, new CommunityAttentionCache(budgetMs)]
+      () => ({
+        navigation: navigation as never,
+        attention: new CommunityAttentionCache(budgetMs),
+      })
     );
     testServer = routes.server;
     close = routes.close;
@@ -997,7 +994,7 @@ describe('who may wake agents in a space is the owner’s call', () => {
       (_service, store) => seedConnected(store, wakeRef),
       (store) => {
         policy = new RemoteWakePolicy(store);
-        return [];
+        return {};
       },
       { wakePolicy: () => policy }
     );
@@ -1065,7 +1062,7 @@ describe('where agents answer without a mention is the owner’s call', () => {
       (store, folder) => {
         const answerIn = new RemoteAnswerIn(new AnswerInStore(folder, store), store);
         policy = new RemoteWakePolicy(store, [], undefined, answerIn);
-        return [];
+        return {};
       },
       { wakePolicy: () => policy }
     );
@@ -1158,7 +1155,7 @@ describe('the teammates’ monthly limit is the owner’s call', () => {
       (_service, store) => seedConnected(store, spendRef),
       (store, folder) => {
         spend = new TeammateSpend(folder, store);
-        return [];
+        return {};
       },
       { teammateSpend: () => spend, hasAgentsHere: () => false }
     );

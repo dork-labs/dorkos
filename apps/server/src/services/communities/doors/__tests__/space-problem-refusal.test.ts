@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import type { Problem } from '@dorkos/shared/problem';
 
 import { CapabilityToolError } from '../../../core/capabilities/capability-definition.js';
 import { declaredRefusal } from '../../../core/capabilities/declarations/refusal-sentences.js';
 import { RemoteCommunityRateLimitedError } from '../../remote/pairing-service.js';
 import { PinnedHttpError } from '../../remote/pinned-origin.js';
-import { connectionProblem } from '../connection-problem.js';
+import { connectionNotFoundProblem, connectionProblem } from '../connection-problem.js';
 import { spaceProblem } from '../space-access.js';
+import { SPACE_ERRORS } from '../space-doors.js';
 import { SPACE_PROBLEM_REBUILDS, spaceProblemError } from '../space-problem-refusal.js';
 
 /** A capability that documents every status these tests refuse with. */
@@ -47,6 +49,17 @@ describe('a refusal about a space, through a capability', () => {
       code: 'invalid_request',
       detail: 'The space didn’t accept that request.',
     });
+  });
+
+  it('has every status it may use declared on the routes inside a space', () => {
+    // A space's own 503 goes out as a 423 (suspended) or a 502, so those routes never send one.
+    const neverSent = [503];
+    const kept = Array.from({ length: 200 }, (_, index) => 400 + index).filter((status) => {
+      const refusal = spaceProblemError({ ...connectionNotFoundProblem(), status });
+      return (refusal.payload as { problem: Problem }).problem.status === status;
+    });
+    expect(kept).toContain(426);
+    expect(kept.filter((status) => !(status in SPACE_ERRORS))).toEqual(neverSent);
   });
 
   it('sends nothing its schema does not read', () => {

@@ -13,9 +13,7 @@
     "session-canvas-methods.ts#openSessionCanvasDocument": "sessions.open_canvas_document: the API document cannot describe a widget's definition",
     "session-canvas-methods.ts#updateSessionCanvasDocument": "sessions.update_canvas_document: the API document cannot describe a widget's definition"
   },
-  "waits-for-community-space": {
-    "community-methods.ts#startCommunityConnection": "communityConnections.create: the API document leaves out its body, and it waits for the Community Space to open: architecture work leaves the space server's code and the community wire alone until then"
-  },
+  "waits-for-community-space": {},
   "multipart-or-stream": {
     "browser-viewer-controls.ts#uploadBrowserViewerFiles": "uploads files as a multipart body",
     "browser-viewer-methods.ts#nextBrowserViewerFrame": "reads a frame as raw bytes",

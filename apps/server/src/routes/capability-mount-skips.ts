@@ -359,6 +359,38 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       [`${door} skips ALL /api/connectors/*`, covers(2, CONNECTOR_GATE_FOLDED_IN)],
     ])
   ),
+  // The spaces switch on the space connections' routes, folded in as each capability's `spaceGate`.
+  ...Object.fromEntries(
+    [
+      'GET /api/community-connections',
+      'POST /api/community-connections',
+      'GET /api/community-connections/:ref',
+      'POST /api/community-connections/:ref/poll',
+      'DELETE /api/community-connections/:ref/pairing',
+      'GET /api/community-connections/:ref/disconnect-impact',
+      'DELETE /api/community-connections/:ref',
+      'GET /api/community-connections/navigation',
+      'PATCH /api/community-connections/navigation/order',
+      'PUT /api/community-connections/navigation/installation',
+      'PUT /api/community-connections/navigation/destination',
+      'GET /api/community-connections/navigation/:ref/destination',
+      // What the owner decided about one connected space.
+      'GET /api/community-connections/:ref/wake-agents-from',
+      'GET /api/community-connections/:ref/answer-in',
+      'GET /api/community-connections/:ref/teammate-spend',
+      'PUT /api/community-connections/:ref/wake-agents-from',
+      'PUT /api/community-connections/:ref/answer-in',
+      'PUT /api/community-connections/:ref/teammate-spend',
+      'GET /api/community-connections/:ref/administer',
+      'GET /api/community-connections/:ref/space/settings',
+      'GET /api/community-connections/:ref/space/me',
+      'GET /api/community-connections/:ref/space/members',
+      'GET /api/community-connections/:ref/space/rules',
+    ].map((door) => [
+      `${door} skips ALL /api/community-connections/*`,
+      covers(1, 'Its `spaceGate` answers `spaces_disabled` first while spaces are off.'),
+    ])
+  ),
   // The hosted-space gate and the no-store header are folded in (`cloud-read-capabilities.ts`).
   'GET /api/cloud/communities/name-check skips ALL /api/cloud/communities/*': covers(
     2,
@@ -394,25 +426,6 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'POST /api/communities/:ref/rooms/:roomId/agents/:localAgentId/halt',
     ].map((door) => [
       `${door} skips ALL /api/communities/*`,
-      covers(1, 'Its `spaceGate` answers `spaces_disabled` first while spaces are off.'),
-    ])
-  ),
-  // The same switch on what the owner decided about one connected space.
-  ...Object.fromEntries(
-    [
-      'GET /api/community-connections/:ref/wake-agents-from',
-      'GET /api/community-connections/:ref/answer-in',
-      'GET /api/community-connections/:ref/teammate-spend',
-      'PUT /api/community-connections/:ref/wake-agents-from',
-      'PUT /api/community-connections/:ref/answer-in',
-      'PUT /api/community-connections/:ref/teammate-spend',
-      'GET /api/community-connections/:ref/administer',
-      'GET /api/community-connections/:ref/space/settings',
-      'GET /api/community-connections/:ref/space/me',
-      'GET /api/community-connections/:ref/space/members',
-      'GET /api/community-connections/:ref/space/rules',
-    ].map((door) => [
-      `${door} skips ALL /api/community-connections/*`,
       covers(1, 'Its `spaceGate` answers `spaces_disabled` first while spaces are off.'),
     ])
   ),

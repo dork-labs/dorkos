@@ -88,8 +88,8 @@ describe('community connection transport', () => {
     });
     expect(fetch).toHaveBeenNthCalledWith(
       1,
-      '/api/community-connections/a%2Fb/cancel',
-      expect.objectContaining({ method: 'POST' })
+      '/api/community-connections/a%2Fb/pairing',
+      expect.objectContaining({ method: 'DELETE' })
     );
     expect(fetch).toHaveBeenNthCalledWith(
       2,
@@ -170,7 +170,7 @@ describe('community connection transport', () => {
     await methods.resolveCommunityNavigation('community-a');
     expect(fetch.mock.calls.map((call) => [call[0], call[1]?.method ?? 'GET'])).toEqual([
       ['/api/community-connections/navigation', 'GET'],
-      ['/api/community-connections/navigation/move', 'POST'],
+      ['/api/community-connections/navigation/order', 'PATCH'],
       ['/api/community-connections/navigation/destination', 'PUT'],
       ['/api/community-connections/navigation/installation', 'PUT'],
       ['/api/community-connections/navigation/community-a/destination', 'GET'],

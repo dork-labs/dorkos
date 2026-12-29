@@ -369,8 +369,10 @@ describe('main HTTP admission through the real app', () => {
     // for by hand.
     // 59 -> 56: first run, moving a backup and previewing a package moved there too, so all three
     // are asked for by hand.
-    expect(mounts).toHaveLength(56);
+    // 56 -> 55: the owner's space connections moved there too, so they are asked for by hand.
+    expect(mounts).toHaveLength(55);
     const byHand = [
+      '/api/community-connections',
       '/api/onboarding',
       '/api/config/backups',
       '/api/marketplace',
