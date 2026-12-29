@@ -41,6 +41,7 @@ import {
   forgetRoomTurnWords,
   noteRoomTurnWords,
 } from '../../../services/core/turn-power/outside-words.js';
+import { initManagerNames } from '../../../services/mesh/doors/agent-update-capability.js';
 import { meshDomain } from '../../../services/mesh/doors/mesh-capabilities.js';
 import { meshDoorPorts } from './mesh-read-views.js';
 
@@ -71,6 +72,25 @@ const VALUES: Record<string, unknown> = {
   readsOutsideText: true,
 };
 const FIELDS = Object.keys(UpdateAgentRequestSchema.shape);
+/** What the card calls each field an agent may send. */
+const WORDS: Record<string, string> = {
+  name: 'Handle',
+  displayName: 'Display name',
+  description: 'Description',
+  capabilities: 'Capabilities',
+  behavior: 'Reply settings',
+  namespace: 'Messaging group',
+  persona: 'Persona',
+  personaEnabled: 'Uses its persona',
+  traits: 'Personality',
+  conventions: 'Instruction files',
+  color: 'Color',
+  icon: 'Icon',
+  reportsTo: 'Reports to',
+  readsOutsideText: 'Reads outside text',
+};
+const CODES_NOTE = ' (hidden characters are shown as codes like \\u{200b})';
+const GROUPS_NOTE = ' (DorkOS split the long code into groups of 8. Those spaces won’t be saved.)';
 /** What an agent never changes here: `update_agent_execution` asks a person. */
 const RUNS_ON = ['runtime', 'model', 'effort', 'account'];
 /** What an agent is told. A marked turn below Full never changes it. */
@@ -128,7 +148,7 @@ beforeEach(() => {
     readAgentPermissions: async () => undefined,
   });
   const meshCore = {
-    get: () => ({ id: AGENT_ID, name: 'juno', runtime: 'claude-code' }),
+    get: (id: string) => ({ id, name: 'juno', runtime: 'claude-code' }),
     getProjectPath: () => HOME,
     update,
   } as unknown as MeshCore;
@@ -139,6 +159,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   setMarkOutcomeSink(undefined);
+  initManagerNames(undefined);
   forgetRoomTurnWords(CHAT);
   resetChosenTurns();
   resetLiveOutsiderTurns();
@@ -200,16 +221,48 @@ describe('in a room turn that answered outside words', () => {
       expect(agent[0]).not.toHaveProperty('detail');
       const shown = person[0]!.detail!;
       const saved = (UpdateAgentRequestSchema.parse({ [field]: VALUES[field] }) as never)[field];
-      expect(shown).toBe(`${field}: ${saved === null ? 'cleared' : JSON.stringify(saved)}`);
+      const said = saved === null ? 'its default manager again' : JSON.stringify(saved);
+      expect(shown).toBe(`${WORDS[field]}: ${said}`);
+      expect(person[0]!.summary).toContain(`changes: "${WORDS[field]}"`);
     }
   );
+
+  it.each([
+    ['an agent by its name', 'made-up-wren', '"Wren" (id "made-up-wren")'],
+    ['the owner', 'made-up-owner', 'the owner of this DorkOS (id "made-up-owner")'],
+    ['an id nobody has', 'made-up-nobody', '"made-up-nobody" (DorkOS couldn’t look up the name)'],
+    ['an id when the lookup fails', 'down', '"down" (DorkOS couldn’t look up the name)'],
+    [
+      'a name with a hidden character in it',
+      'made-up-sly',
+      `"Wr\\u{200b}en"${CODES_NOTE} (id "made-up-sly")`,
+    ],
+  ])('names who the agent would report to: %s', async (_what, reportsTo, shown) => {
+    initManagerNames((id) => {
+      if (id === 'down') throw new Error('made-up failure');
+      if (id === 'made-up-owner') return 'owner';
+      if (id === 'made-up-wren') return { agent: 'Wren' };
+      return id === 'made-up-sly' ? { agent: 'Wr\u200ben' } : undefined;
+    });
+    noteRoomTurnWords(CHAT, true);
+    expect(await send({ reportsTo }, CHAT)).toBe('waits');
+    expect(cards().person[0]!.detail).toBe(`Reports to: ${shown}`);
+  });
+
+  it('puts the hidden-character note first when a value needs both notes', async () => {
+    noteRoomTurnWords(CHAT, true);
+    expect(await send({ description: `\u200b${'0a1b2c3d'.repeat(4)}` }, CHAT)).toBe('waits');
+    const groups = Array.from({ length: 4 }, () => '0a1b2c3d').join(' ');
+    expect(cards().person[0]!.detail).toBe(
+      `Description: "\\u{200b}${groups}"${CODES_NOTE}${GROUPS_NOTE}`
+    );
+  });
 
   it.each([
     ['a zero-width character', 'a\u200bb', 'a\\u{200b}b'],
     ['a direction override', 'a\u202eb', 'a\\u{202e}b'],
     ['a Unicode tag', 'a\u{e0041}b', 'a\\u{e0041}b'],
     ['a control character', 'a\u0085b', 'a\\u{85}b'],
-    ['a line break', 'a\nb', 'a\\nb'],
     ['a variation selector', 'a\u{e0101}b', 'a\\u{e0101}b'],
     ['a Hangul filler', 'a\u3164b', 'a\\u{3164}b'],
     ['a blank braille cell', 'a\u2800b', 'a\\u{2800}b'],
@@ -217,13 +270,19 @@ describe('in a room turn that answered outside words', () => {
   ])('writes %s as its code', async (_what, value, shown) => {
     noteRoomTurnWords(CHAT, true);
     expect(await send({ description: value }, CHAT)).toBe('waits');
-    expect(cards().person[0]!.detail).toBe(`description: "${shown}"`);
+    expect(cards().person[0]!.detail).toBe(`Description: "${shown}"${CODES_NOTE}`);
+  });
+
+  it('writes a line break as its code, with no note', async () => {
+    noteRoomTurnWords(CHAT, true);
+    expect(await send({ description: 'a\nb' }, CHAT)).toBe('waits');
+    expect(cards().person[0]!.detail).toBe('Description: "a\\nb"');
   });
 
   it('leaves an emoji as it is', async () => {
     noteRoomTurnWords(CHAT, true);
     expect(await send({ description: 'a\u2764\ufe0fb' }, CHAT)).toBe('waits');
-    expect(cards().person[0]!.detail).toBe('description: "a\u2764\ufe0fb"');
+    expect(cards().person[0]!.detail).toBe('Description: "a\u2764\ufe0fb"');
   });
 
   it('shows the person a long code whole, in groups, and nobody else any of it', async () => {
@@ -235,9 +294,7 @@ describe('in a room turn that answered outside words', () => {
     expect(await send({ description: `Uses ${code}.` }, CHAT)).toBe('waits');
     const { person, agent } = cards();
     const groups = Array.from({ length: 5 }, () => '0a1b2c3d').join(' ');
-    expect(person[0]!.detail).toBe(
-      `description: "Uses ${groups}." (long code is shown in groups of 8; the spaces are not part of it)`
-    );
+    expect(person[0]!.detail).toBe(`Description: "Uses ${groups}."${GROUPS_NOTE}`);
     const elsewhere = JSON.stringify([
       person[0]!.summary,
       agent,

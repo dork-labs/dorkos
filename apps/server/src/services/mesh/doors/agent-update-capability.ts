@@ -33,6 +33,7 @@ import {
   AgentManifestSchema,
   UpdateAgentRequestSchema,
   type AgentManifest,
+  type UpdateAgentRequest,
 } from '@dorkos/shared/mesh-schemas';
 
 import {
@@ -156,10 +157,35 @@ function namedFields(input: unknown): [string, unknown][] {
     .map((field) => [field, saved[field]]);
 }
 
+/** What the card calls each field: the words on the agent's profile, or a plain label. */
+const FIELD_WORDS: Record<keyof UpdateAgentRequest, string> = {
+  name: 'Handle',
+  displayName: 'Display name',
+  description: 'Description',
+  runtime: 'Runs on',
+  capabilities: 'Capabilities',
+  behavior: 'Reply settings',
+  namespace: 'Messaging group',
+  persona: 'Persona',
+  personaEnabled: 'Uses its persona',
+  traits: 'Personality',
+  conventions: 'Instruction files',
+  color: 'Color',
+  icon: 'Icon',
+  model: 'Model',
+  effort: 'Effort',
+  account: 'Account',
+  reportsTo: 'Reports to',
+  readsOutsideText: 'Reads outside text',
+};
+
+/** The card's words for a field the update takes. */
+const wordsFor = (field: string): string => FIELD_WORDS[field as keyof UpdateAgentRequest];
+
 /** What the card's sentence reads: the agent, and which fields change. */
 function cardView(input: unknown): Record<string, unknown> {
   const { agentId } = input as { agentId?: unknown };
-  const fields = namedFields(input).map(([field]) => field);
+  const fields = namedFields(input).map(([field]) => wordsFor(field));
   return { agentId, changes: fields.join(', ') || 'nothing' };
 }
 
@@ -175,27 +201,59 @@ const UNSEEN =
 const LONG_CODE = /[0-9a-f]{32,}/gi;
 
 /** What a line says after a value whose long code is shown in groups. */
-const IN_GROUPS = ' (long code is shown in groups of 8; the spaces are not part of it)';
+const IN_GROUPS = ' (DorkOS split the long code into groups of 8. Those spaces won’t be saved.)';
+
+/** What a line says after a value with an {@link UNSEEN} character in it. */
+const AS_CODES = ' (hidden characters are shown as codes like \\u{200b})';
 
 /**
  * A new value as the card shows it, every character of it: an {@link UNSEEN} one is written as
- * its code, such as `\u{200b}`, and a long code is split into groups of 8.
+ * its code, such as `\u{200b}`, and a long code is split into groups of 8. DorkOS's notes on
+ * both come after the closing quote, where no value can write.
  */
 function shownValue(value: unknown): string {
   if (value === null) return 'cleared';
-  const written = (JSON.stringify(value) ?? 'not set').replace(
-    UNSEEN,
-    (char) => `\\u{${char.codePointAt(0)!.toString(16)}}`
-  );
+  const quoted = JSON.stringify(value) ?? 'not set';
+  const written = quoted.replace(UNSEEN, (char) => `\\u{${char.codePointAt(0)!.toString(16)}}`);
   const grouped = written.replace(LONG_CODE, (code) => code.match(/.{1,8}/g)!.join(' '));
-  return grouped === written ? written : grouped + IN_GROUPS;
+  return grouped + (written === quoted ? '' : AS_CODES) + (grouped === written ? '' : IN_GROUPS);
+}
+
+/** Who an account id names right now: an agent by its own name, or this DorkOS's owner. */
+export type ManagerNames = (id: string) => { agent: string } | 'owner' | undefined;
+
+let managerNames: ManagerNames | undefined;
+
+/**
+ * Wire the lookup that puts a name on the card's "Reports to" line. Until it runs the line shows
+ * the id and says DorkOS couldn't look up the name.
+ *
+ * @param names - The lookup, or `undefined` to drop it (tests).
+ */
+export function initManagerNames(names: ManagerNames | undefined): void {
+  managerNames = names;
+}
+
+/** The new manager as the card shows it: the name first, and the id to check it by. */
+function shownManager(value: unknown): string {
+  if (value === null) return 'its default manager again';
+  const id = shownValue(value);
+  let named: ReturnType<ManagerNames>;
+  try {
+    named = typeof value === 'string' ? managerNames?.(value) : undefined;
+  } catch {
+    // A lookup that is down never costs the person their card.
+    named = undefined;
+  }
+  if (!named) return `${id} (DorkOS couldn’t look up the name)`;
+  return `${named === 'owner' ? 'the owner of this DorkOS' : shownValue(named.agent)} (id ${id})`;
 }
 
 /** The card's lines: each field, and its new value. */
 function cardLines(input: unknown): { field: string; line: string }[] {
   return namedFields(input).map(([field, value]) => ({
     field,
-    line: `${field}: ${shownValue(value)}`,
+    line: `${wordsFor(field)}: ${field === 'reportsTo' ? shownManager(value) : shownValue(value)}`,
   }));
 }
 

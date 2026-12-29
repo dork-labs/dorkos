@@ -16,16 +16,16 @@ describe('the card for changing an agent', () => {
       color: null,
     });
     expect(meshUpdateAgentCapability.approvalSubject).toEqual({ field: 'agentId', kind: 'agent' });
-    expect(view).toEqual({ agentId: 'agent-1', changes: 'description, color' });
-    expect(detail).toBe('description: "Checks\\nstock."\ncolor: cleared');
+    expect(view).toEqual({ agentId: 'agent-1', changes: 'Description, Color' });
+    expect(detail).toBe('Description: "Checks\\nstock."\nColor: cleared');
   });
 
   it('shows the words an agent runs on in the detail alone, and a switch as it would be saved', () => {
     const { view, detail } = card({ persona: 'made-up words', conventions: { soul: false } });
     expect(JSON.stringify(view)).not.toContain('made-up words');
     expect(detail).toBe(
-      'persona: "made-up words"\n' +
-        'conventions: {"soul":false,"nope":true,"memory":true,"dorkosKnowledge":true}'
+      'Persona: "made-up words"\n' +
+        'Instruction files: {"soul":false,"nope":true,"memory":true,"dorkosKnowledge":true}'
     );
   });
 });
