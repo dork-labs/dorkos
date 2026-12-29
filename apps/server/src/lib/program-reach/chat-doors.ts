@@ -266,6 +266,7 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'connectors.get_agent_request': 'person',
   'connectors.answer_agent_request': 'person',
   'connectors.get_connection': 'person',
+  'connectors.pull_request_states': 'person',
   // Starts a chat by a lease outside `agent.send`, which a key's seats never hold.
   'runtime-control.prepare': 'person',
   // Views across chats and rooms, in domains that are otherwise no chat door.

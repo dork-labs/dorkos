@@ -78,6 +78,8 @@ export const CONNECTOR_OWNER_DOOR_READS: Readonly<Record<string, DorkosToolRead>
   'connectors.list_app_actions': 'outside',
   // The team picker's read: team names as the app (Linear) holds them.
   'connectors.list_allowance_teams': 'outside',
+  // Pull requests' states (DOR-5458): a reference the caller sent, and one of three words.
+  'connectors.pull_request_states': 'local',
   // The agent-shell doors (DOR-5645) run the real list, read and write, and those decide: the read
   // and write mark with the connection's own source, the list never marks. The door adds no text.
   'connectors.shell_list_granted_operations': 'self',

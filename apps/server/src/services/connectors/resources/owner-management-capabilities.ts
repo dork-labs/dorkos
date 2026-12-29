@@ -37,6 +37,7 @@ import {
   ConnectorAgentRequestAuthenticationInputSchema,
   ConnectorAgentRequestDecisionSchema,
 } from '@dorkos/shared/connector-agent-request-schemas';
+import { CONNECTOR_USAGE_LIMIT_MAX } from '@dorkos/shared/paging';
 
 import {
   CapabilityToolError,
@@ -206,7 +207,13 @@ const operatorUsageCapability = defineCapability({
     .object({
       connectionId: z.string().min(1).optional().describe('Only this connected account.'),
       cursor: z.string().min(1).optional().describe('Where the last page ended.'),
-      limit: z.coerce.number().int().min(1).max(100).optional().describe('How many to return.'),
+      limit: z.coerce
+        .number()
+        .int()
+        .min(1)
+        .max(CONNECTOR_USAGE_LIMIT_MAX)
+        .optional()
+        .describe('How many to return.'),
     })
     .strict(),
   output: ConnectorUsagePageSchema,

@@ -14,6 +14,7 @@ import { connectionManagementDomain } from '../resources/owner-management-capabi
 import { connectionRequestDomain } from '../owner-requests/owner-request-capabilities.js';
 import { connectionAllowanceDomain } from './agent-allowance-capabilities.js';
 import { connectionEventDomain } from '../events/owner-event-capabilities.js';
+import { connectionPullRequestDomain } from '../pull-request-states/pull-request-state-capability.js';
 import { connectionProgramDomain } from '../program-doors/program-door-capabilities.js';
 
 /**
@@ -29,6 +30,8 @@ export const CONNECTION_OWNER_DOOR_DOMAINS: readonly CapabilityDomain[] = [
   connectionAllowanceDomain,
   // Agents' requests, the preview, Undo of an access change and an app's actions (DOR-4978).
   connectionRequestDomain,
+  // Whether the pull requests on the app's lists are open, merged or closed (DOR-5458).
+  connectionPullRequestDomain,
   // A connection's notifications: its updates, the ones set up, the source and removing one.
   connectionEventDomain,
   // Which apps DorkOS can connect.

@@ -58,7 +58,7 @@ export function createConnectorExecution(parts: ConnectorExecutionParts): {
         if (principal.claims.kind === 'program') {
           return parts.programPrincipals.revalidate(principal);
         }
-        // Only the person-only teams door mints one; any other operator principal fails (DOR-5645).
+        // Only the owner's named reads mint one (`OWNER_READS`); any other operator principal fails.
         if (principal.claims.kind === 'operator') return isOwnerReadPrincipal(principal);
         return false;
       },

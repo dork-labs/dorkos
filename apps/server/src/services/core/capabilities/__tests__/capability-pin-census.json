@@ -131,6 +131,7 @@
   "connectors.narrow_own_access tier=act area=- audience=- mcp=-",
   "connectors.pause_connection tier=act area=- audience=person mcp=-",
   "connectors.preview_reconciliation tier=act area=- audience=person mcp=-",
+  "connectors.pull_request_states tier=observe area=- audience=person mcp=-",
   "connectors.remove_connection tier=act area=- audience=person mcp=-",
   "connectors.remove_event_subscription tier=act area=- audience=person mcp=-",
   "connectors.remove_provider_key tier=act area=- audience=person mcp=-",

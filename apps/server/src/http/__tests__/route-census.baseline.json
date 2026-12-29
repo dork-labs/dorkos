@@ -242,6 +242,7 @@
     "GET /api/connectors/mini-app-access/page.js",
     "GET /api/connectors/program/reviews/:reviewRequestId",
     "GET /api/connectors/providers",
+    "GET /api/connectors/pull-request-states",
     "GET /api/connectors/reviews",
     "GET /api/connectors/reviews/:reviewRequestId",
     "GET /api/connectors/sessions/:sessionId/connections",

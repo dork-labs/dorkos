@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { ConnectorUsageItem } from '@dorkos/shared/connector-schemas';
-import { eventNoticeLabel, retryLine, tryItPrompts, usageLine } from '../lib/app-panel-copy';
+import {
+  eventNoticeLabel,
+  recentUsage,
+  retryLine,
+  tryItPrompts,
+  usageLine,
+} from '../lib/app-panel-copy';
 import { disconnectImpactLine } from '../ui/panel/AccountPanelMore';
 
 function usage(over: Partial<ConnectorUsageItem> = {}): ConnectorUsageItem {
@@ -51,9 +57,39 @@ describe('usageLine', () => {
     expect(usageLine(usage({ agentId: 'gone' }), 'gmail', {})).toMatch(/^An agent · /);
   });
 
-  // DOR-5645: the person's team picker reads under an agent's access; the person did it.
-  it('names the person for their own read, even when it ran under an agent', () => {
-    expect(usageLine(usage({ actorKind: 'operator' }), 'gmail', names)).toMatch(/^You · /);
+  // DOR-5645, DOR-5458: the person did it, under an agent's access DorkOS may have picked.
+  it('names the person and the agent whose access their own read used', () => {
+    expect(usageLine(usage({ actorKind: 'operator' }), 'gmail', names)).toBe(
+      'You, using DorkBot’s access · Send email'
+    );
+  });
+});
+
+describe('recentUsage', () => {
+  it('folds the reads behind the pull request lists into one line per agent', () => {
+    const read = (id: string, over: Partial<ConnectorUsageItem> = {}) =>
+      usage({
+        logicalOperationId: id,
+        actorKind: 'operator',
+        operationSlug: 'GITHUB_GET_A_PULL_REQUEST',
+        ...over,
+      });
+    const items = [
+      read('newest'),
+      read('list', { operationSlug: 'GITHUB_LIST_PULL_REQUESTS' }),
+      // An agent's own read of a pull request is what that agent did, so it stays.
+      read('agent', { actorKind: 'agent' }),
+      read('older'),
+      read('other', { agentId: 'wren' }),
+    ];
+    expect(recentUsage(items).map((item) => item.logicalOperationId)).toEqual([
+      'newest',
+      'agent',
+      'other',
+    ]);
+    expect(usageLine(items[0]!, 'github', { dorkbot: 'DorkBot' })).toBe(
+      'You, using DorkBot’s access · Check pull requests'
+    );
   });
 });
 

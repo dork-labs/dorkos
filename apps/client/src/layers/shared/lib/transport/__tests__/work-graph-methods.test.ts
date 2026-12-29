@@ -57,6 +57,18 @@ describe('the work graph methods', () => {
     expect(pathOf(chat)).toBe('/api/sessions/c1/work?kind=pr&children=false&cursor=x');
   });
 
+  it('asks pull requests’ states in one address, with whose list it is', async () => {
+    const answer = { states: [{ ref: 'example-org/northwind#1', state: 'merged' }] };
+    const states = serverAnswers(answer);
+    const refs = ['example-org/northwind#1', 'example-org/northwind#2'];
+    await expect(
+      createWorkGraphMethods('/api').getPullRequestStates(refs, { chatId: 'c1' })
+    ).resolves.toEqual(answer);
+    const url = new URL(pathOf(states), 'http://localhost');
+    expect(url.pathname).toBe('/api/connectors/pull-request-states');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ refs: refs.join(','), chatId: 'c1' });
+  });
+
   it('refuses an answer that is not the read’s shape', async () => {
     serverAnswers({ items: 'not a list' });
     await expect(createWorkGraphMethods('/api').getAgentWork('agent-1')).rejects.toThrow();

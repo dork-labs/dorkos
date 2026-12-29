@@ -226,14 +226,14 @@ describe('the teams an agent can see, for the person’s picker (DOR-5645)', () 
       run(createServerPrincipal({ kind: 'operator', owner: OWNER }))
     ).rejects.toMatchObject({ payload: { code: 'CONNECTOR_PRINCIPAL_CHANGED' } });
     expect(providerExecute).not.toHaveBeenCalled();
-    await expect(run(mintOwnerReadPrincipal(OWNER))).resolves.toMatchObject({
+    await expect(run(mintOwnerReadPrincipal(OWNER, 'linear-teams'))).resolves.toMatchObject({
       result: { status: 'success' },
     });
     expect(providerExecute).toHaveBeenCalledTimes(1);
   });
 
   it('the broker refuses a minted owner principal on anything but a read', async () => {
-    const principal = mintOwnerReadPrincipal(OWNER);
+    const principal = mintOwnerReadPrincipal(OWNER, 'linear-teams');
     const target = ConnectorExecutionTargetSchema.parse({
       connectionId: TRACKER,
       operationRevisionId: REV_TEAMS,

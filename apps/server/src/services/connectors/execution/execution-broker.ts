@@ -31,6 +31,7 @@ import {
   isCheckedQueryPreparer,
   type CheckedQueryPreparer,
 } from './linear-query/linear-query-authorization.js';
+import { ownerReadCovers } from '../principal/owner-read-principals.js';
 import { releaseSpend, reserveSpend } from '../spending/spend-gate.js';
 
 /** One fully parsed invocation reaching the execution broker after tier enforcement. */
@@ -119,6 +120,14 @@ function safeThrownProviderResult(): ConnectorProviderExecuteResult {
   };
 }
 
+/** A person's principal runs only the operations it was minted for; any other caller's own checks hold. */
+function coversOperation(
+  { principal }: Pick<ConnectorBrokerExecutionInput, 'principal'>,
+  { operation }: Pick<AuthorizedConnectorExecution, 'operation'>
+): boolean {
+  return principal.claims.kind !== 'operator' || ownerReadCovers(principal, operation);
+}
+
 /** Execute connector operations only after live authority and immutable intent. */
 export class ConnectorExecutionBroker {
   /** Construct the broker over live authorization and append-only usage storage. */
@@ -171,7 +180,7 @@ export class ConnectorExecutionBroker {
         code: 'CONNECTOR_PREFLIGHT_REQUIRED',
       });
     }
-    // A person's own call only reads (the allowance team picker, DOR-5645): never a change.
+    // A person's own call only reads, and only what its principal names (`OWNER_READS`): never a change.
     if (
       input.principal.claims.kind === 'operator' &&
       input.capabilityId !== 'connectors.execute_read'
@@ -217,6 +226,12 @@ export class ConnectorExecutionBroker {
         throw new CapabilityToolError({
           error: 'Access changed before the operation was sent.',
           code: 'CONNECTOR_AUTHORITY_CHANGED',
+        });
+      }
+      if (!coversOperation(input, authorized)) {
+        throw new CapabilityToolError({
+          error: 'DorkOS can’t run this action for a person.',
+          code: 'CONNECTOR_CALLER_UNSUPPORTED',
         });
       }
       this.assertApprovalBinding(input.capabilityId, input.approval, expectedDigest);
@@ -440,6 +455,7 @@ export class ConnectorExecutionBroker {
         current
       );
       if (finalCurrent.authorityBinding.approvalScope.digest !== expectedDigest) return false;
+      if (!coversOperation(input, finalCurrent)) return false;
       this.assertApprovalBinding(input.capabilityId, input.approval, expectedDigest);
       return true;
     } catch {
