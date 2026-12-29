@@ -72,11 +72,20 @@ const SAFE_GIT_URL_RE = /^(https:\/\/|git:\/\/|ssh:\/\/|git@[\w.-]+:)/;
 /** Characters a git remote never needs: a query, a fragment, a backslash, or whitespace. */
 const MALFORMED_GIT_URL_RE = /[?#\\\s]/;
 
+/** The part of an `ssh://` or `git://` address before its path: `git@host:22`. */
+const SSH_OR_GIT_AUTHORITY_RE = /^(?:ssh|git):\/\/([^/]*)/;
+
 /**
- * An encoded character or a bracket in the sign-in part of an `ssh://` or
- * `git://` address. A bracketed IPv6 host, `ssh://git@[::1]/x`, does not match.
+ * True when the sign-in part of an `ssh://` or `git://` address holds an
+ * encoded character or a bracket. A bracketed IPv6 host, `ssh://git@[::1]/x`,
+ * is fine. Two linear steps, not one regex: the address comes from a stranger's
+ * `marketplace.json` with no length cap, and a single pattern backtracks on it.
  */
-const MALFORMED_SIGN_IN_RE = /^(?:ssh|git):\/\/[^/]*[%[\]][^/]*@/;
+function hasMalformedSignIn(url: string): boolean {
+  const authority = SSH_OR_GIT_AUTHORITY_RE.exec(url)?.[1] ?? '';
+  const signIn = authority.slice(0, Math.max(0, authority.lastIndexOf('@')));
+  return /[%[\]]/.test(signIn);
+}
 
 /**
  * True when `url` is a git remote we are willing to hand to `git`. Rejects any
@@ -95,7 +104,7 @@ const MALFORMED_SIGN_IN_RE = /^(?:ssh|git):\/\/[^/]*[%[\]][^/]*@/;
  */
 export function isSafeGitUrl(url: string): boolean {
   if (url.startsWith('-') || !SAFE_GIT_URL_RE.test(url)) return false;
-  return !MALFORMED_GIT_URL_RE.test(url) && !MALFORMED_SIGN_IN_RE.test(url);
+  return !MALFORMED_GIT_URL_RE.test(url) && !hasMalformedSignIn(url);
 }
 
 /** Shared refinement message for the safe-git-URL check. */
