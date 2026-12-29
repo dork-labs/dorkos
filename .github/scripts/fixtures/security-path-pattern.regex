@@ -89,8 +89,8 @@
 ^apps/server/src/env\.ts$
 ^apps/server/src/index\.ts$
 ^apps/server/src/computer-entry\.ts$
-^apps/server/src/__tests__/computer-entry(-imports\.test\.ts|-imports-baseline\.json|-graph\.ts|-wire\.test\.ts|\.test\.ts)$
-^apps/server/src/__tests__/fixtures/computer-entry-graph/
+^apps/server/src/__tests__/computer-entry(-imports\.test\.ts|-imports-baseline\.json|-graph\.ts|-(wire|turns|crash)\.test\.ts|\.test\.ts)$
+^apps/server/src/__tests__/fixtures/computer-entry-(graph|wire)/
 ^apps/server/eslint-rules/(sides\.json|computer-wall\.js)$
 ^scripts/lib/code-only\.mjs$
 ^apps/server/src/lib/process/
@@ -238,6 +238,8 @@
 ^apps/server/src/startup/publishing/publishing-copy\.ts$
 ^packages/shared/src/config-schema/publishing\.ts$
 ^apps/server/src/services/runtimes/claude-code/(warm-ceiling|sessions/persistent-dispatch|sessions/dispatch/asks-between-turns|sessions/dispatch/per-turn-state|sessions/session-turn-windows)\.ts$
+^apps/server/src/services/runtimes/claude-code/(end-sessions|sessions/tracked-spawn|sessions/warm-process-ledger)\.ts$
+^apps/server/src/services/runtimes/claude-code/sessions/processes/
 ^apps/server/src/services/runtimes/(__tests__/words-after-start|claude-code/__tests__/words-wait-for-start)\.test\.ts$
 ^apps/server/src/services/session/__tests__/turn-start-gate\.test\.ts$
 ^packages/shared/src/dispatch-hold\.ts$

@@ -13,7 +13,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 // Before any server module loads: this process is a person's own computer.
 vi.stubEnv('DORKOS_SERVER_ROLE', 'computer');
-const { auditAfterRefusal, dialsWith } = await import('./keep-up-live-rig.js');
+const { auditAfterRefusal, dialsWith, helloFeaturesWith, isTurnRequest } =
+  await import('./keep-up-live-rig.js');
 
 describe('the facts every dial reads', () => {
   it('with every fact allowing it, keepUp and viewer_open each dial', async () => {
@@ -33,6 +34,14 @@ describe('the facts every dial reads', () => {
 
   it('a computer pin: keepUp does not dial; viewer_open still does', async () => {
     expect(await dialsWith('computer pin')).toEqual({ keepUp: 0, viewerOpen: 1 });
+  });
+});
+
+describe('the full server’s hello', () => {
+  it.each([[[]], [['computer pin']]] as const)('lists no turn requests (%j)', async (facts) => {
+    const features = await helloFeaturesWith(facts);
+    expect(features).toContain('chats.list');
+    expect(features.filter(isTurnRequest)).toEqual([]);
   });
 });
 

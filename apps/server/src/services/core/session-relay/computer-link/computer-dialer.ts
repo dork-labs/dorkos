@@ -19,6 +19,9 @@
  *   feature, and a request the home sends anyway is answered not found.
  * - **Every copy on disk from an earlier boot is deleted first, unread**
  *   (§5.6, §14), before the rules copies exist.
+ * - **Its turns** come from the home only (W20 S2): the turn taker serves the
+ *   home's turn requests, the held runs see every fact before the outbox does,
+ *   and the home's answer to a run's `ended` lets that run go.
  * - A run of refusals from the home's address is counted for the next status
  *   only: no audit row is written on the computer (the plan's ruling 3).
  *
@@ -48,6 +51,14 @@ import { composeRunnerLeases, leasesFollowPin } from '../runner-lease/compose-le
 import type { LeaseHolders } from '../runner-lease/compose-leases.js';
 import { wireComputerAsks } from '../wire-clients/asks-client.js';
 import { computerReport } from '../wire-clients/computer-report.js';
+import { HeldTurns } from '../wire-clients/held-turns.js';
+import { rulesHolderFeed, type RulesHolderFeed } from '../wire-clients/rules-holder-feed.js';
+import { TurnTaker, type TurnTakerDeps } from '../wire-clients/turn-taker.js';
+import {
+  wireDispatcherFeed,
+  type WireDispatcherFeed,
+} from '../wire-clients/wire-dispatcher-feed.js';
+import { outboxReports, type OutboxReports } from '../wire-clients/outbox/outbox-sink.js';
 import { ComputerOutbox } from '../wire-clients/outbox/outbox-store.js';
 import { OutboxSender } from '../wire-clients/outbox/outbox-sender.js';
 import type { ComputerReportSource } from '../wire-clients/status-reporter.js';
@@ -62,12 +73,16 @@ export interface ComputerDialerOptions {
   runtimes: ComputerRuntimes;
   /** The runtime registry the reads find a chat's runtime in. */
   registry: ChatRuntimes;
+  /** This computer's face, runtimes and chats, as the turn taker reads them. */
+  turns: TurnTakerDeps;
   /** Ends every chat under an agent's folder when its runner lease ends (W18). */
   endChatsUnder: LeaseHolders['endChatsUnder'];
   /** Opens the socket; the real WebSocket by default. */
   connect?: RelayDialerDeps['connect'];
   /** The steady clock the rules copies run on; `performance.now` by default. */
   steady?: () => number;
+  /** The wall clock the rules copies run on; `Date.now` by default. */
+  wall?: () => number;
 }
 
 /** An agent computer's link to its home, and the stores it serves from. */
@@ -78,8 +93,14 @@ export interface ComputerLink {
   rules: ComputerRules;
   /** The copies of its agents' facts (W11). */
   agents: AgentSyncServer;
-  /** Every fact and record not yet answered by the home (W14). */
-  outbox: ComputerOutbox;
+  /** Where its facts and records go: the held runs, then the outbox (W14, W20 S2). */
+  reports: OutboxReports;
+  /** The dispatcher's moments, over the held runs. */
+  dispatcher: WireDispatcherFeed;
+  /** Builds and checks each turn's rules object (P2). */
+  turnRules: RulesHolderFeed;
+  /** The runs held for the home; `changed` sends the status now. */
+  turns: HeldTurns;
   /** The asks port over the wire (W14). */
   asks: ComputerAsks;
   /** What its status reports. */
@@ -144,6 +165,7 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     leases: { holds: (agentId) => leases.holds(agentId) },
     disk,
     ...(options.steady ? { steady: options.steady } : {}),
+    ...(options.wall ? { wall: options.wall } : {}),
   });
   const leases = composeRunnerLeases({
     agents: () => agents,
@@ -158,13 +180,28 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     refusals,
     facts: () => agents.facts(),
     outbox: () => outbox.owed(),
+    turns: { status: () => taker.status(), onChange: (listener) => turns.onChange(listener) },
   });
   const outbox = new ComputerOutbox(
     db,
     () => report.bootId(),
     () => sender.kick()
   );
-  const sender = new OutboxSender(outbox);
+  const sender = new OutboxSender(outbox, undefined, (entry) => turns.answered(entry));
+  const intoOutbox = outboxReports(outbox);
+  const { chatKeyOf } = options.turns;
+  const turns = new HeldTurns({
+    rules,
+    report: (fact) => intoOutbox.report(fact),
+    saved: (runId, kind) => outbox.holdsFact(runId, kind),
+    chatKeyOf,
+  });
+  const dispatcher = wireDispatcherFeed(turns);
+  const taker = new TurnTaker(options.turns, {
+    rules,
+    turns,
+    askStop: (runId) => dispatcher.askStop(runId),
+  });
   // Whether the home answered this connection's first status. Before that the
   // two have agreed nothing, so an ask would be refused for good, not sent again.
   let answered = false;
@@ -179,6 +216,7 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     reads: new AgentComputerReadServer(computerReadDeps(options.registry)),
     agents,
     rules,
+    turns: taker,
     leases,
     // Attached on the first status answer, detached when the connection ends.
     outbox: {
@@ -211,7 +249,10 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     dialer,
     rules,
     agents,
-    outbox,
+    reports: { ...intoOutbox, report: (fact) => turns.report(fact) },
+    dispatcher,
+    turnRules: rulesHolderFeed(rules, turns, chatKeyOf),
+    turns,
     asks,
     report,
     keepUp: () => dialer.keepUp(),

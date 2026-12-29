@@ -17,7 +17,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 // Before any server module loads: this process is an agent computer, with no owner of its own.
 vi.stubEnv('DORKOS_SERVER_ROLE', 'agent-computer');
-const { auditAfterRefusal, dialsWith } = await import('./keep-up-live-rig.js');
+const { auditAfterRefusal, dialsWith, helloFeaturesWith, isTurnRequest } =
+  await import('./keep-up-live-rig.js');
 const { pinAs } = await import('./keep-up-rig.js');
 const { watchSessionRelaySwitch } = await import('../index.js');
 const { readRelayPin, withRelayPinLock, writeRelayPin } = await import('../pin-store.js');
@@ -31,6 +32,12 @@ describe('an agent computer with no owner of its own', () => {
   it('dials nothing for a paused pin, or a pin that is not its own link to its home', async () => {
     expect(await dialsWith(['paused pin', 'no owner'])).toEqual({ keepUp: 0, viewerOpen: 0 });
     expect(await dialsWith(['computer pin', 'no owner'])).toEqual({ keepUp: 0, viewerOpen: 0 });
+  });
+
+  it('the full server’s hello lists no turn requests', async () => {
+    const features = await helloFeaturesWith(['no owner']);
+    expect(features).toContain('rules.copy');
+    expect(features.filter(isTurnRequest)).toEqual([]);
   });
 
   it('writes its refusal run for whoever runs the machine, with no owner to read it there', async () => {

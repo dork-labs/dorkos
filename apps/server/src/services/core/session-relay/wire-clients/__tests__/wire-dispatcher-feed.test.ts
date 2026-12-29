@@ -41,4 +41,18 @@ describe('the wire dispatcher feed', () => {
     expect(feed.liveRunOf(CHAT)).toBeUndefined();
     expect(feed.stopAsked(RUN)).toBe(false);
   });
+
+  it('remembers a stop only for a run held here, and only so many', () => {
+    const feed = wireDispatcherFeed({
+      holds: (runId) => runId !== OTHER,
+      chatOf: () => CHAT,
+    });
+    feed.askStop(OTHER);
+    expect(feed.stopAsked(OTHER)).toBe(false);
+    feed.askStop(RUN);
+    for (let n = 0; n < 1_023; n++) feed.askStop(`run-${n}`);
+    expect(feed.stopAsked(RUN)).toBe(true);
+    feed.askStop('one-more');
+    expect([feed.stopAsked(RUN), feed.stopAsked('one-more')]).toEqual([false, true]);
+  });
 });

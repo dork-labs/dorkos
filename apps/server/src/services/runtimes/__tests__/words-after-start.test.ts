@@ -32,3 +32,8 @@ describe('no runtime starts on a turn before its start is recorded', () => {
     expect(runtime.switchWhenReady !== undefined).toBe(handshake);
   });
 });
+
+it('only Claude Code gives a chat a process of its own, which a stop may end', () => {
+  const own = RUNTIMES.filter(([, runtime]) => runtime.processesOf !== undefined);
+  expect(own.map(([type]) => type)).toEqual(['claude-code']);
+});

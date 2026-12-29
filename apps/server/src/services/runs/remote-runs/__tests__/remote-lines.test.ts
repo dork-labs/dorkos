@@ -134,6 +134,23 @@ describe('a restored draft of a chat on another computer (O13, D15)', () => {
     ]);
   });
 
+  it('says its computer could not start it, once the home gave up sending it (W20)', () => {
+    const run = (count: number) =>
+      remoteRun({
+        status: 'cancelled',
+        ownerEpoch: null,
+        endingDetail: JSON.stringify({
+          cancelledBecause: 'start_failed',
+          unsavedStarts: { hostId: HOST, count, nextAt: 0 },
+        }),
+      });
+    const lines = withDraftLines(store.frozen, [draft(run(8)), draft(run(2))], () => 'Studio box');
+    expect(lines.map((row) => row.restoredFrom)).toEqual([
+      { why: 'start_failed', computerName: 'Studio box' },
+      undefined,
+    ]);
+  });
+
   it('is marked answered once a late fact says the turn did complete, and is never sent by itself', () => {
     const lost = remoteRun({
       status: 'ended',

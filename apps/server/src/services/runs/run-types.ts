@@ -58,6 +58,11 @@ export interface RunEndingDetail {
   /** Why a run that never started was cancelled. */
   cancelledBecause?: string;
   /**
+   * How often the computer it was sent to let the run go without a word, in
+   * contact, and when it may be sent there again (`remote-runs/unsaved-starts.ts`, W20).
+   */
+  unsavedStarts?: { hostId: string; count: number; nextAt: number };
+  /**
    * The account a run is held to, when it could not start there (DOR-5190):
    * its name, why, and when it is usable again, for the line its caller shows.
    */

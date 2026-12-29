@@ -214,9 +214,12 @@ export class TestHome {
     );
   }
 
-  /** Two computers up and linked, and a new agent placed on the first, whose lease it holds. */
-  async twoComputers(): Promise<TwoComputers> {
-    const a = await this.link('Garage box');
+  /**
+   * Two computers up and linked, and a new agent placed on the first, whose lease it holds.
+   * With `realTaker` the first takes turns with the real turn taker.
+   */
+  async twoComputers(realTaker = false): Promise<TwoComputers> {
+    const a = await this.link('Garage box', realTaker);
     const b = await this.link('Rented box');
     const agentId = ulid();
     const agentPath = mkdtempSync(path.join(this.folder, 'agent-'));
@@ -243,7 +246,7 @@ export class TestHome {
     return { a, b, agentId };
   }
 
-  private async link(name: string): Promise<LinkedBox> {
+  private async link(name: string, realTaker = false): Promise<LinkedBox> {
     const box = new Box(
       (one) => ({
         ...RELAY_HUB_COMPUTER_LINK,
@@ -257,7 +260,8 @@ export class TestHome {
         level: 'chat',
         paused: false,
       }),
-      (_one, socket) => acceptLive(socket, linked, signer)
+      (_one, socket) => acceptLive(socket, linked, signer),
+      realTaker
     ) as LinkedBox;
     box.hostId = spaceComputerStore()!.createLinked({
       channelComputerId: box.channelId,

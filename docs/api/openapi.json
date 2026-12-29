@@ -621,6 +621,7 @@
                 "enum": [
                   "lost_contact",
                   "computer_restarted",
+                  "start_failed",
                   "computer_busy"
                 ]
               },

@@ -11,7 +11,14 @@
 import type { QueuedMessage } from '@dorkos/shared/schemas';
 import type { RunStore } from '../run-store.js';
 import { hostOfRemoteOwner } from '../wire-receipts/remote-owner.js';
+import type { RunEndingDetail } from '../run-types.js';
 import type { LateFact } from './remote-facts.js';
+import { givenUpOn } from './unsaved-starts.js';
+
+/** What a draft's line reads of its run's ending. */
+type DraftDetail = Pick<RunEndingDetail, 'unsavedStarts' | 'cancelledBecause'> & {
+  late?: readonly LateFact[];
+};
 
 /** The run store's own column reads and writes (`RunStore.frozen`). */
 type FrozenRunQueries = RunStore['frozen'];
@@ -31,30 +38,39 @@ export function withDraftLines(
   return rows.map((row) => {
     if (row.restored !== true) return row;
     const run = columns.remoteOf(row.id);
-    const host = hostOfRemoteOwner(run?.ownerEpoch ?? null);
+    const detail = detailOf(run?.endingDetail ?? null);
+    // A run given up on has no owner any more: its detail names the computer.
+    const gaveUp = givenUpOn(detail);
+    const host = gaveUp ?? hostOfRemoteOwner(run?.ownerEpoch ?? null);
     const why =
-      run?.ending === 'lost_contact'
-        ? 'lost_contact'
-        : run?.ending === 'process_died'
-          ? 'computer_restarted'
-          : null;
+      gaveUp !== null
+        ? 'start_failed'
+        : run?.ending === 'lost_contact'
+          ? 'lost_contact'
+          : run?.ending === 'process_died'
+            ? 'computer_restarted'
+            : null;
     if (!run || host === null || why === null) return row;
     const name = nameOf(host);
     return {
       ...row,
       restoredFrom: { why, ...(name !== undefined ? { computerName: name } : {}) },
-      ...(answeredLate(run.endingDetail) ? { answeredLate: true as const } : {}),
+      ...(answeredLate(detail) ? { answeredLate: true as const } : {}),
     };
   });
 }
 
 /** Whether the run's late facts say its turn did end with an answer. */
-function answeredLate(detail: string | null): boolean {
-  if (detail === null) return false;
+function answeredLate({ late }: DraftDetail): boolean {
+  return Array.isArray(late) && late.some((f) => f.kind === 'ended' && f.ending === 'completed');
+}
+
+/** A run's ending detail, read raw; empty when it cannot be read. */
+function detailOf(detail: string | null): DraftDetail {
+  if (detail === null) return {};
   try {
-    const late = (JSON.parse(detail) as { late?: readonly LateFact[] }).late;
-    return Array.isArray(late) && late.some((f) => f.kind === 'ended' && f.ending === 'completed');
+    return JSON.parse(detail) as DraftDetail;
   } catch {
-    return false;
+    return {};
   }
 }

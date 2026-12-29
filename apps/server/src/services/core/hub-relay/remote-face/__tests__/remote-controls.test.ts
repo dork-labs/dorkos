@@ -146,6 +146,43 @@ describe('the per-run stop (D7, D13)', () => {
     expect(up.got).toEqual(both);
   });
 
+  it.each(['the stop', 'the stop sent again'])(
+    'O9: renews nothing and drops the copy once the computer can’t confirm %s',
+    async (which) => {
+      const unconfirmed = { outcome: 'unconfirmed', runtime: 'claude-code' };
+      const { channel, got } = computerEnd(acking(unconfirmed) as never);
+      let drop = which !== 'the stop';
+      const { face, rules } = faceOn({
+        channel: {
+          computerId: channel.computerId,
+          sendControl: (features, encode, parse) =>
+            drop
+              ? Promise.resolve({ ok: false, error: DROPPED })
+              : channel.sendControl(features, encode, parse),
+        },
+        latest: status(),
+      });
+      await rules.putRules(channel, COPY);
+      await expect(face.stop(RUN, 'task-1')).resolves.toMatchObject({ outcome: 'unconfirmed' });
+      expect(rules.renewalsFor('computer-1')).toHaveLength(1);
+      await expect(face.stop(RUN)).resolves.toMatchObject({ outcome: 'unconfirmed' });
+      if (drop) {
+        drop = false;
+        await face.statusApplied();
+      }
+      expect(rules.renewalsFor('computer-1')).toEqual([]);
+      await face.statusApplied();
+      // Its rules go, then the stop once more (W18); a second one it can't confirm owes nothing.
+      expect(got.slice(-2)).toEqual([
+        { op: 'rules.drop', runId: RUN },
+        { op: 'turn.stop', runId: RUN },
+      ]);
+      const sent = got.length;
+      await face.statusApplied();
+      expect(got).toHaveLength(sent);
+    }
+  );
+
   it('D7: a stop lost to a drop is unconfirmed, and sent again once the computer is back', async () => {
     let drop = true;
     const { channel, got } = computerEnd(

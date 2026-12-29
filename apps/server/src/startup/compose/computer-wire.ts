@@ -4,25 +4,29 @@
  * when its home is another computer, built from this computer's own data
  * folder and its link to that home, with no space file behind them.
  *
+ * Its turns come from the home: the link's turn taker starts, stops, answers
+ * and ends them (S2) through the parts of this computer handed in here.
+ *
+ * No real runtime runs here yet, whatever the ports hold: `real-runtime-gate.ts`.
+ *
  * What each port is in this slice, and what fills it later:
  *
  * - P1 tools: every bearer is refused and no tool server is built, until the
  *   run's tokens and the tools client (S3).
- * - P2 rules: every send is refused (Security C2), until the rules holder feed
- *   builds each turn's object from the copy the home signed (S4). So no turn
- *   runs on a copy that is not there.
+ * - P2 rules: each send's object is built from the copy the home signed for its
+ *   run, and read only while that copy is good (S2); with none, the send is
+ *   refused. A changed copy refuses every read until S4.
  * - P3 agent facts: no agent, no home, the unwired facts, until the synced
- *   copies answer them (S4).
+ *   copies answer them (S4). So a start is refused `invalid_agent_path` until
+ *   then, outside a test that hands these ports in.
  * - P4 config: this computer's own settings file, the writer held to
  *   `runtimes` and `providers`.
  * - P5 facts and records: into the outbox, which sends them to the home; the
  *   dispatcher half is the in-memory feed (ruling 4).
  * - P6 pauses: none at boot; the home's pushes fill the set (S4, W19).
  * - Asks: `asks.raise` to the home; refused at once while it is away.
- * - Space turns: the unwired answers, each a refusal or a no, until the turn
- *   taker and the rules feed fill them (S4).
- * - Turn-start hooks: every read a chat's birth or launch makes throws, until
- *   the start request carries them (S4).
+ * - Space turns: the unwired answers, each a refusal or a no, until S4.
+ * - Turn-start hooks: every read a chat's birth or launch makes throws, until S4.
  *
  * @module startup/compose/computer-wire
  */
@@ -37,9 +41,18 @@ import {
   type ComputerDialerOptions,
   type ComputerLink,
 } from '../../services/core/session-relay/computer-link/computer-dialer.js';
+import { queueKeyOf } from '../../services/session/resolution/session-key-registry.js';
+import {
+  onProjectorInteractionChange,
+  peekProjector,
+} from '../../services/session/session-state-projector.js';
+import {
+  endChatProcesses,
+  listChatProcesses,
+} from '../../services/runtimes/claude-code/sessions/processes/chat-processes.js';
+import { getComputerTurnPort } from '../../services/session/turn-port/computer-face.js';
+import { gateRuntimeTurns, realRuntimeRefusal } from './real-runtime-gate.js';
 import { endChatsUnder } from '../../services/core/session-relay/runner-lease/end-chats.js';
-import { outboxReports } from '../../services/core/session-relay/wire-clients/outbox/outbox-sink.js';
-import { wireDispatcherFeed } from '../../services/core/session-relay/wire-clients/wire-dispatcher-feed.js';
 
 /** What the wire home is built from. */
 export interface ComputerWireOptions {
@@ -56,6 +69,10 @@ export interface ComputerWireOptions {
   connect?: ComputerDialerOptions['connect'];
   /** The steady clock the rules copies run on. */
   steady?: ComputerDialerOptions['steady'];
+  /** The wall clock the rules copies run on. */
+  wall?: ComputerDialerOptions['wall'];
+  /** Test seam: what S4 fills from the synced copies and the home's answers. */
+  agentPorts?: Pick<ComputerSpacePorts, 'agents' | 'agentFacts' | 'spaceTurns' | 'turnStartHooks'>;
 }
 
 /** The wire home: the ports, and the link that carries them. */
@@ -64,6 +81,10 @@ export interface ComputerWire {
   ports: ComputerSpacePorts;
   /** The link to the home. */
   link: ComputerLink;
+  /** The chat a held run is in, for a stop of one of its items after its turn. */
+  chatOfRun(runId: string): string | undefined;
+  /** Close the link and stop watching the chats' asks. */
+  close(): void;
 }
 
 /** The answer to every tool turn until the run's tokens (S3): no bearer is made here yet. */
@@ -74,15 +95,7 @@ class NoToolTurnError extends Error {
   }
 }
 
-/** The answer to every turn until the rules holder feed (S4): no copy decides it yet. */
-class NoRulesCopyError extends Error {
-  constructor() {
-    super('No rules copy from this computer’s home decides this turn yet.');
-    this.name = 'NoRulesCopyError';
-  }
-}
-
-/** The answer to every space read a chat's birth or launch makes, until a start carries them (S4). */
+/** The answer to every space read a chat's birth or launch makes, until the home's answers fill them (S4). */
 class NoTurnStartError extends Error {
   constructor() {
     super('No turn starts on this computer yet.');
@@ -131,11 +144,28 @@ export function composeComputerWire(options: ComputerWireOptions): ComputerWire 
       registered: () => registry.listRuntimes().map((runtime) => runtime.type),
       defaultType: () => registry.getDefaultType(),
     },
+    turns: {
+      face: getComputerTurnPort,
+      runtimes: () => registry.listRuntimes(),
+      refusal: () => realRuntimeRefusal(registry.listRuntimes()),
+      listProcesses: listChatProcesses,
+      endProcesses: endChatProcesses,
+      // The chat's own record of its open approvals, with the input as the runtime sent it.
+      asksOf: (chat) =>
+        (peekProjector(chat)?.getPendingInteractions() ?? []).flatMap((ask) =>
+          ask.type === 'approval' ? [{ id: ask.id, input: ask.input }] : []
+        ),
+      cwdOf: (chat) => peekProjector(chat)?.cwd,
+      chatKeyOf: queueKeyOf,
+    },
     endChatsUnder: (folder, stopped) => endChatsUnder(registry.listRuntimes(), folder, stopped),
     ...(options.connect ? { connect: options.connect } : {}),
     ...(options.steady ? { steady: options.steady } : {}),
+    ...(options.wall ? { wall: options.wall } : {}),
   });
-  const reports = outboxReports(link.outbox);
+  // An ask opening or closing goes to the home at once (§5.9).
+  const unwatchAsks = onProjectorInteractionChange(() => link.turns.changed());
+  const { reports } = link;
   const ports: ComputerSpacePorts = {
     tools: {
       principals: {
@@ -158,19 +188,27 @@ export function composeComputerWire(options: ComputerWireOptions): ComputerWire 
       report: (fact) => reports.report(fact),
       record: (record) => reports.record(record),
       takes: (kind) => reports.takes(kind),
-      dispatcher: wireDispatcherFeed(),
+      dispatcher: link.dispatcher,
     },
     pauses: () => [],
-    rules: {
-      build: () => {
-        throw new NoRulesCopyError();
-      },
-      leaseMs: 0,
-    },
+    rules: link.turnRules,
     config: ownConfigPort(),
     asks: link.asks,
     spaceTurns: UNWIRED_SPACE_TURNS,
     turnStartHooks: NO_TURN_STARTS,
+    ...options.agentPorts,
   };
-  return { ports, link };
+  Object.assign(
+    ports,
+    gateRuntimeTurns(ports, () => registry.listRuntimes(), queueKeyOf)
+  );
+  return {
+    ports,
+    link,
+    chatOfRun: (runId) => link.turns.chatRanIn(runId),
+    close: () => {
+      unwatchAsks();
+      link.close();
+    },
+  };
 }

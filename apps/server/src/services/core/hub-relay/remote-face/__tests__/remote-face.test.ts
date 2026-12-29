@@ -12,6 +12,7 @@ import { HomeRules, type RulesChannel } from '../../rules-copy/home-rules.js';
 import { AGENT, RULES } from '../../../session-relay/rules-copy/__tests__/rules-fixture.js';
 import { ComputerFaces } from '../computer-faces.js';
 import { RemoteComputerFace, type RemoteStart } from '../remote-face.js';
+import { RELAY_TIMED_OUT } from '../../relay-call-errors.js';
 import { NO_CARDS, ackedRules } from './face-deps.js';
 
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
@@ -115,7 +116,12 @@ describe('RemoteComputerFace.start', () => {
   it('answers no answer, never not sent, once the start may have reached the computer', async () => {
     const { channel } = channelAnswering({ start: OFFLINE });
     const face = faceOver(channel);
-    await expect(face.start(START)).resolves.toEqual({ kind: 'no_answer', error: OFFLINE });
+    // The connection ended with it, so it is not still on its way (W20).
+    const over = { kind: 'no_answer', error: OFFLINE, settled: true };
+    await expect(face.start(START)).resolves.toEqual(over);
+    // One that got no answer in time may arrive yet.
+    const slow = faceOver(channelAnswering({ start: RELAY_TIMED_OUT }).channel);
+    await expect(slow.start(START)).resolves.toEqual({ kind: 'no_answer', error: RELAY_TIMED_OUT });
     expect(face.holds(RUN)).toBe(true);
     face.release(RUN);
     expect(face.holds(RUN)).toBe(false);

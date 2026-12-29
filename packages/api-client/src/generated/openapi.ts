@@ -14967,7 +14967,7 @@ export interface components {
             packageCommandRestored?: true;
             restoredFrom?: {
                 /** @enum {string} */
-                why: "lost_contact" | "computer_restarted" | "computer_busy";
+                why: "lost_contact" | "computer_restarted" | "start_failed" | "computer_busy";
                 computerName?: string;
             };
             /** @enum {boolean} */

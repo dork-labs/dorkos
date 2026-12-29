@@ -24,7 +24,7 @@ import type { AdditionalContext, ContextKind } from './additional-context.js';
 import type { SessionSnapshot, SessionEvent, SessionListEvent } from './session-stream.js';
 import type { RuntimeCommandIntentId } from './command-intents.js';
 import type { InterruptReceipt } from './types.js';
-import type { ProcessCapacity } from './running-chats.js';
+import type { ChatProcessOwner, ProcessCapacity } from './running-chats.js';
 import type { DispatchHoldHandshake, TurnSlotAnswer, TurnSlotAsk } from './dispatch-hold.js';
 import type { SessionFolders } from './session-folders.js';
 import type { PackageCommandAttachment, PackageCommandRetryInput } from './schemas.js';
@@ -1597,7 +1597,7 @@ export interface SessionUpdateResult {
  * are expressed through this interface. Routes and services depend only on
  * `AgentRuntime`, never on a specific implementation like `ClaudeCodeRuntime`.
  */
-export interface AgentRuntime extends SessionFolders {
+export interface AgentRuntime extends SessionFolders, ChatProcessOwner {
   /** Present only when this runtime can carry an installed command through its normal turn. */
   resolvePackageCommand?(cwd: string | undefined, name: string): Promise<string | undefined>;
   /** Read an explicit command's original input for an exact, accepted native user message. */

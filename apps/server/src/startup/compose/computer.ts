@@ -65,6 +65,14 @@ export interface ComputerRulesPort {
   build(request: Parameters<TurnRulesAttach>[0]): TurnRules;
   /** How long a held object lasts before the holder renews it. */
   leaseMs: number;
+  /**
+   * The held object as it decides now, checked at every read, or `undefined`
+   * when it no longer decides. Absent where the holder's own renewal is the
+   * whole rule (a space side in this process).
+   *
+   * @param held - The object the holder keeps for the run.
+   */
+  current?(held: TurnRules): TurnRules | undefined;
 }
 
 /**
@@ -188,18 +196,25 @@ let stopAliasing: (() => void) | undefined;
  * takes them away, after which every turn is refused and every read finds no object.
  *
  * @param rules - P2, or `null`.
+ * @returns The read every check of a held object goes through: an object that no longer decides
+ *   reads as none.
  */
-export function holdTurnRules(rules: ComputerRulesPort | null): void {
+export function holdTurnRules(rules: ComputerRulesPort | null): typeof turnRulesOf {
   stopAliasing?.();
   stopAliasing = undefined;
   if (!rules) {
     setTurnRulesAttach(null);
     setTurnRulesReader(null);
-    return;
+    return () => undefined;
   }
   setTurnRulesAttach((request) => holdTurnRulesForRun(rules.build(request), rules.leaseMs));
-  setTurnRulesReader(turnRulesOf);
+  const read: typeof turnRulesOf = (sessionId, runId) => {
+    const held = turnRulesOf(sessionId, runId);
+    return held && rules.current ? rules.current(held) : held;
+  };
+  setTurnRulesReader(read);
   stopAliasing = onDurableSessionRekey(aliasTurnRules);
+  return read;
 }
 
 /**

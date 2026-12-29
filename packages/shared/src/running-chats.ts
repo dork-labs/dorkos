@@ -135,3 +135,27 @@ export const RunningChatsResponseSchema = z.object({
 
 /** The whole read. */
 export type RunningChatsResponse = z.infer<typeof RunningChatsResponseSchema>;
+
+/** One process, and the proof of which one it is: a pid alone is reused. */
+export interface OwnedProcess {
+  /** Its process id. */
+  readonly pid: number;
+  /** When it started, as `ps -o lstart=` said it the moment it was spawned. */
+  readonly startedAt: string;
+}
+
+/** The part of an agent runtime that names a chat's processes. */
+export interface ChatProcessOwner {
+  /**
+   * The processes started for this chat alone and not yet seen to exit; `[]`
+   * for a chat with none, and `undefined` when one may run that cannot be named.
+   *
+   * Only a runtime that gives a chat a process of its own has this. One whose
+   * process serves several chats (Codex, OpenCode) or that runs inside DorkOS
+   * omits it: ending that process would end other chats, so only the runtime's
+   * own `endSessionsWhere` can say that a chat of it ended.
+   *
+   * @param sessionId - The session, in any id it answers to
+   */
+  processesOf?(sessionId: string): readonly OwnedProcess[] | undefined;
+}

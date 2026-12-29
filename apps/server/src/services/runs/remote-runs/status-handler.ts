@@ -12,12 +12,15 @@
  *   (`late-stops.ts`): its start got no answer, so nothing else sends it.
  *   So does an `unconfirmed` one after a restart of the home, which forgot it;
  * - **resend:** a `starting` run neither held nor owed never reached the
- *   computer, so it goes back in line (transition 8) with no wait, which
+ *   computer, or was let go there unsaved, so it goes back in line
+ *   (transition 8), counted and with its next try's time (`unsaved-starts.ts`), which
  *   reopens its `start_turn`; that sends `rules.put` and `turn.start` again,
  *   and the computer's `already_held` rule makes a repeat safe. It is a new
  *   attempt: its sent start is let go, so the next one renders its prompt
  *   blocks fresh. Its start may still have been on its way, so that boot may
  *   report it until another goes out (`RemoteLeases.keepHeld`);
+ *   A run whose start this home is still building is left alone: its computer
+ *   was never asked (`RemoteLeases.building`);
  * - **owed, not live, unknown:** nothing is written.
  *
  * **Only runs this home sent** (Security's condition for W15): a run the
@@ -46,6 +49,7 @@ import {
 import { isOwnedBy, isOwnedByHost, remoteRunOwner } from '../wire-receipts/remote-owner.js';
 import { sendLateStop } from './late-stops.js';
 import type { RemoteLeases } from './remote-lease.js';
+import { countUnsavedStart } from './unsaved-starts.js';
 import { reconcileSameBoot, type SameBootReconciliation } from './same-boot.js';
 
 /** What the handler reads and writes. */
@@ -127,14 +131,24 @@ export function applyRemoteStatus(
     });
   }
   for (const decision of result.decisions) {
-    if (decision.kind !== 'resend') continue;
+    if (decision.kind !== 'resend' || deps.leases.isBuilding(decision.runId)) continue;
     const requeued = deps.runs.transaction(() => {
       const run = deps.runs.get(decision.runId);
       // Read again in the write: only a run still `starting` for this very boot.
       if (run?.status !== 'starting' || !isOwnedBy(run.ownerEpoch, hostId, status.bootId)) {
         return false;
       }
-      deps.runs.move(run, 'queued', { ownerEpoch: null, leaseUntil: null, waitReason: null });
+      const unsavedStarts = countUnsavedStart(
+        run.endingDetail,
+        hostId,
+        Date.parse(deps.runs.stamp())
+      );
+      deps.runs.move(run, 'queued', {
+        ownerEpoch: null,
+        leaseUntil: null,
+        waitReason: null,
+        endingDetail: { ...run.endingDetail, unsavedStarts },
+      });
       return true;
     });
     // Held in memory, so let go only once the requeue has committed.

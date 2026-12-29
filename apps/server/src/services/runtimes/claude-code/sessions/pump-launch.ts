@@ -58,6 +58,7 @@ import type {
   Quietness,
 } from './session-pump-contract.js';
 import { createTrackedSpawn } from './tracked-spawn.js';
+import { holdChatProcess } from './processes/chat-processes.js';
 import { sharedWarmProcessLedger } from './warm-process-ledger.js';
 import { validatedRecoveryRoute } from '../messaging/launch/required-launch.js';
 import { isCreditsClaudeRoot } from '../credits-root.js';
@@ -228,9 +229,14 @@ export function createPumpLauncher(
       prompt,
       options: {
         ...plan.sdkOptions,
-        spawnClaudeCodeProcess: createTrackedSpawn(sharedWarmProcessLedger(), () =>
-          startLaunchedProcess(plan.sdkOptions, sessionId)
-        ),
+        spawnClaudeCodeProcess: createTrackedSpawn(sharedWarmProcessLedger(), (pid) => {
+          const ended = startLaunchedProcess(plan.sdkOptions, sessionId);
+          const gone = holdChatProcess(session, pid);
+          return () => {
+            gone();
+            ended();
+          };
+        }),
       },
       session,
       // What this subprocess supports, asked once per PROCESS, once its servers

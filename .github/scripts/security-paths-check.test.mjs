@@ -100,6 +100,18 @@ const pairs = [
   ],
   ['packages/shared/src/dispatch-hold.ts', 'packages/shared/src/dispatch-holdx.ts'],
   [
+    'apps/server/src/services/runtimes/claude-code/end-sessions.ts',
+    'apps/server/src/services/runtimes/claude-code/end-sessionsx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/sessions/tracked-spawn.ts',
+    'apps/server/src/services/runtimes/claude-code/sessions/tracked-spawnx.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/sessions/warm-process-ledger.ts',
+    'apps/server/src/services/runtimes/claude-code/sessions/warm-process-ledgerx.ts',
+  ],
+  [
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launch.ts',
     'apps/server/src/services/runtimes/claude-code/messaging/launch/required-launchx.ts',
   ],
@@ -333,6 +345,22 @@ const pairs = [
   [
     'apps/server/src/__tests__/computer-entry-wire.test.ts',
     'apps/server/src/__tests__/computer-entry-wirex.test.ts',
+  ],
+  [
+    'apps/server/src/__tests__/computer-entry-turns.test.ts',
+    'apps/server/src/__tests__/computer-entry-turnsx.test.ts',
+  ],
+  [
+    'apps/server/src/__tests__/computer-entry-crash.test.ts',
+    'apps/server/src/__tests__/computer-entry-crashx.test.ts',
+  ],
+  [
+    'apps/server/src/__tests__/fixtures/computer-entry-wire/crash.ts',
+    'apps/server/src/__tests__/fixtures/computer-entry-wirex/crash.ts',
+  ],
+  [
+    'apps/server/src/services/runtimes/claude-code/sessions/processes/chat-processes.ts',
+    'apps/server/src/services/runtimes/claude-code/sessions/processesx/chat-processes.ts',
   ],
   [
     'apps/server/src/__tests__/computer-entry-graph.ts',

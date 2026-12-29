@@ -47,6 +47,7 @@ import { initBoundary } from './lib/boundary.js';
 import { claimDataHome, openSettings } from './startup/compose/infra.js';
 import * as computer from './startup/compose/computer.js';
 import { composeComputerWire, type ComputerWireOptions } from './startup/compose/computer-wire.js';
+import { realRuntimeRefusal } from './startup/compose/real-runtime-gate.js';
 import type { ComputerAsks } from '@dorkos/shared/computer-asks';
 import { setConfigPort, type ConfigPort } from './services/core/config-port.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
@@ -67,7 +68,6 @@ import {
   type TurnFactsSink,
 } from './services/session/turn-port/facts.js';
 import { fullLoadWriterReady } from './services/runtimes/claude-code/folder-settings/full-load-line.js';
-import { turnRulesOf } from './services/session/turn-port/turn-rules/holder.js';
 import { runlessRefusalWriterReady } from './services/runtimes/shared/policy/mark-refusal-report.js';
 import {
   liveRunReadReady,
@@ -174,8 +174,8 @@ export type StartComputerOptions = StartComputerBase &
     | { home: 'in-process'; ports: ComputerSpacePorts }
     | {
         home: 'wire';
-        /** Test seams: the socket to the home, and the steady clock. */
-        wire?: Pick<ComputerWireOptions, 'connect' | 'steady'>;
+        /** Test seams: the socket to the home, the clocks, and the agent ports S4 fills. */
+        wire?: Pick<ComputerWireOptions, 'connect' | 'steady' | 'wall' | 'agentPorts'>;
       }
   );
 
@@ -354,7 +354,8 @@ async function closeServer(server: Server): Promise<void> {
  * @throws ComputerStartRefusedError When `onRefused` is `throw` and the start is refused.
  */
 export async function startComputer(options: StartComputerOptions): Promise<ComputerEntry> {
-  const refused = bindRefusal();
+  const refused =
+    bindRefusal() ?? (options.home === 'wire' ? realRuntimeRefusal(options.runtimes) : undefined);
   if (refused) {
     if (options.onRefused === 'throw') throw new ComputerStartRefusedError(refused);
     console.error(`\n${refused}\n`);
@@ -374,7 +375,7 @@ export async function startComputer(options: StartComputerOptions): Promise<Comp
   let listener: ConnectorRuntimeMcpListener | undefined;
   let wire: ReturnType<typeof composeComputerWire> | undefined;
   const stop = async () => {
-    wire?.link.close();
+    wire?.close();
     await listener?.close();
     for (const server of opened.splice(0)) await closeServer(server);
     setComputerTurnPort(undefined);
@@ -407,13 +408,13 @@ export async function startComputer(options: StartComputerOptions): Promise<Comp
     requireRecordSink();
     computer.fillAgentFacts(ports.agentFacts);
     computer.holdPausesHere(ports.pauses());
-    computer.holdTurnRules(ports.rules);
+    const heldRules = computer.holdTurnRules(ports.rules);
     computer.fillAsks(ports.asks);
     setMessageQueueStore(new MessageQueueStore(db));
     // Each chat's own log is kept here, over this computer's database, as a full server keeps it.
     setSessionEventStore(new SessionEventStore(db));
     fillTurnStartHooks(ports.turnStartHooks);
-    setSpaceTurns(computerSpaceTurns(ports.spaceTurns, turnRulesOf));
+    setSpaceTurns(computerSpaceTurns(ports.spaceTurns, heldRules));
     requireSpaceTurns();
     runtimeRegistry.setDb(db);
     requireHomeWriters(options.runtimes);
@@ -423,6 +424,13 @@ export async function startComputer(options: StartComputerOptions): Promise<Comp
       meshCore: () => ports.agents,
       roomSessionPlace: () => undefined,
       registry: runtimeRegistry,
+      // Over the wire the home answers asks and stops single items through this face (W20 S2).
+      ...(wire
+        ? {
+            runtimeOf: (sessionId: string) => runtimeRegistry.resolveForSession(sessionId),
+            chatOfRun: wire.chatOfRun,
+          }
+        : {}),
     });
     setComputerTurnPort(turns);
 

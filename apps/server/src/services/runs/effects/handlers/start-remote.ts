@@ -42,6 +42,7 @@ import {
 import type { sendLateStop } from '../../remote-runs/late-stops.js';
 import type { RemoteLeases } from '../../remote-runs/remote-lease.js';
 import { remoteHandOverStep, type RemoteHandOverStep } from '../../remote-runs/remote-outcome.js';
+import { START_GIVEN_UP, nextStartAt, startsSpent } from '../../remote-runs/unsaved-starts.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import type { ChatComputerBindings } from '../../remote-runs/chat-bindings.js';
 import { remoteTargetOf } from '../../remote-runs/remote-target.js';
@@ -110,14 +111,14 @@ export async function remoteHandTo(
   const remote = deps.remote;
   if (!remote) return null;
   // A wait names its reason on the effect, so its release wakes it at once (§6.4).
-  const retry = (waiting: WaitReason): EffectAnswer => ({
-    kind: 'wait',
+  const retry = (waiting: WaitReason) => ({
+    kind: 'wait' as const,
     // A chat never follows its agent: nothing but a move changes this wait (§9).
     retryAt:
       waiting === 'bound_elsewhere' ? PARKED_UNTIL : ctx.now() + retryDelayMs(effect.attempts),
     outcome: { waiting, failures: failuresOf(effect) },
   });
-  const waitFor = (reason: WaitReason): EffectAnswer => {
+  const waitFor = (reason: WaitReason) => {
     deps.starts.waiting(request.runId, reason);
     return retry(reason);
   };
@@ -140,10 +141,22 @@ export async function remoteHandTo(
   // No runtime or home there for the agent yet: the computer is not ready for it.
   if (runtimeType === null || cwd === null) return waitFor('computer_not_ready');
   const bootId = state.bootId;
+  // Let go of there before (`unsaved-starts.ts`): given up on once that is too often and no start
+  // of it can still arrive, else it waits its turn out, whatever woke it.
+  const detail = deps.runs.get(request.runId)?.endingDetail ?? {};
+  if (startsSpent(detail, placement.hostId) && remote.leases.isSettled(request.runId)) {
+    deps.starts.cancel(request.runId, START_GIVEN_UP);
+    return { kind: 'done' };
+  }
+  const nextAt = nextStartAt(detail, placement.hostId, ctx.now());
+  if (nextAt !== null) return { ...waitFor('computer_not_ready'), retryAt: nextAt };
   // Asked in the transaction that writes `starting`: a move asked since the read above sends nothing.
   const goesNow = (): WaitReason | null => {
     const now = remoteTargetOf(remote, request.sessionId, agentId);
     if (now.kind === 'wait') return now.wait;
+    // Admission lets a person's words by, since a Mac's own queue holds them; no queue holds these.
+    const { open } = deps.runs.shownRunsOf(request.sessionId);
+    if (open.some((one) => one.status !== 'queued')) return 'chat_busy';
     if (now.kind === 'here' || now.placement.hostId !== placement.hostId) return 'moving';
     return remote.leaseNamed(placement.hostId, agentId!, bootId) ? null : 'moving';
   };
@@ -186,6 +199,7 @@ export async function remoteHandTo(
   if ('waits' in written) return waitFor(written.waits);
   const run = written;
   const send = remote.leases.lease(run.id);
+  remote.leases.building(run.id, send);
 
   try {
     const face = remote.faceFor(placement.computerId);
@@ -194,6 +208,7 @@ export async function remoteHandTo(
     const start = {
       ...remote.startOf(run, sent, placement.computerId),
       stopped: () => stoppedOnHome(deps, run.id) || !remote.leases.isCurrentSend(run.id, send),
+      onLeaving: () => remote.leases.left(run.id, send),
     };
     let outcome = await sendOnce(face, start);
     let step = remoteHandOverStep(outcome, false);
@@ -201,11 +216,15 @@ export async function remoteHandTo(
       outcome = await sendOnce(face, start);
       step = remoteHandOverStep(outcome, true);
     }
+    if (outcome.kind === 'answered' || (outcome.kind === 'no_answer' && outcome.settled)) {
+      remote.leases.settle(run.id, send);
+    }
     // A stop recorded while the start was on its way reaches the computer now (W16).
     if (heldThere(outcome)) await stopLateStops(deps, remote, face, { run, send });
     return applyStep(deps, remote, face, { run, send, agentId }, step, retry);
   } catch {
     // Past `starting` the start may have left: the computer's status decides, never a cancel.
+    remote.leases.left(run.id, send);
     return { kind: 'await' };
   }
 }

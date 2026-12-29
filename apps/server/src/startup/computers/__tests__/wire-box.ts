@@ -2,8 +2,8 @@
  * One made-up agent computer for the runner lease's wire cases (spec
  * `space-computer-contract` §9, step W18): the real dialer, runner leases,
  * rules copies and agents' copies, wired as the computer's entry wires them,
- * on clocks of its own. Only what takes turns is a stand-in, until the
- * computer entry takes them (W20).
+ * on clocks of its own. What takes turns is a stand-in, or the real turn taker
+ * (`wire-box-taker.ts`) for a case that asks for it.
  */
 import { generateKeyPairSync, randomBytes, type KeyObject } from 'node:crypto';
 import { mkdtempSync } from 'node:fs';
@@ -25,9 +25,13 @@ import { ComputerRules } from '../../../services/core/session-relay/rules-copy/c
 import { leaseClock } from '../../../services/core/session-relay/runner-lease/lease-clock.js';
 import { RunnerLeases } from '../../../services/core/session-relay/runner-lease/runner-leases.js';
 import { EMPTY_REPORT } from '../../../services/core/session-relay/wire-clients/status-reporter.js';
+import { BoxTaker } from './wire-box-taker.js';
 
 /** The stand-in for what takes turns, with the pause and config answers a home waits for. */
 class BoxTurns extends FakeTurnComputer {
+  /** The real turn taker, when it serves the turns instead. */
+  real?: BoxTaker;
+
   override features(): readonly string[] {
     return [...super.features(), 'agent.pause'];
   }
@@ -41,7 +45,10 @@ class BoxTurns extends FakeTurnComputer {
     if (request.op === 'agent.pause' || request.op === 'agent.resume') {
       const body = { agentId: request.agentId, paused: request.op === 'agent.pause' };
       emit({ type: 'result', id: frame.id, ok: true, body });
-    } else if (request.op !== 'config.changed') this.handle(frame as TurnRequestFrame, emit);
+    } else if (request.op !== 'config.changed') {
+      if (this.real) this.real.take(frame as TurnRequestFrame, emit);
+      else this.handle(frame as TurnRequestFrame, emit);
+    }
   }
 }
 
@@ -79,10 +86,12 @@ export class Box {
    *
    * @param pin - What it pinned of its home.
    * @param accept - The home takes its socket.
+   * @param realTaker - Take turns with the real turn taker.
    */
   constructor(
     pin: (box: Box) => RelayPin,
-    private readonly accept: (box: Box, socket: Wire['hub']) => void
+    private readonly accept: (box: Box, socket: Wire['hub']) => void,
+    realTaker = false
   ) {
     const folder = mkdtempSync(path.join(tmpdir(), 'dorkos-w18-box-'));
     const steady = () => this.steady();
@@ -115,6 +124,8 @@ export class Box {
     this.leases = leases;
     this.rules = rules;
     this.turns = new BoxTurns(rules);
+    if (realTaker) this.turns.real = new BoxTaker(rules, (fact) => this.fact(fact));
+    const taker = this.turns.real;
     this.dialer = new RelayDialer({
       readPin: () => pinned,
       ownerExists: () => true,
@@ -138,6 +149,7 @@ export class Box {
       now: wall,
       random: () => 0,
       report: () => ({
+        ...(taker ? { onChange: (listener) => taker.turns.onChange(listener) } : {}),
         bootId: () => this.bootId,
         bootKey: () => this.bootKey,
         runs: () => ({
@@ -147,6 +159,7 @@ export class Box {
           held: this.starts()
             .filter(({ run }) => !this.over.has(run.runId))
             .map(({ run }) => ({ runId: run.runId, rulesVersion: 1 })),
+          ...taker?.taker.status(),
         }),
       }),
     });

@@ -11,6 +11,9 @@
  *   `turn.stop`: a dropped copy only refuses the turn's next call, so the
  *   agent could go on writing (W18). The stop request already written on the
  *   run means recovery continues nothing.
+ * - **The computer could not confirm it** (O9): its receipt says so, and the
+ *   run is treated as D13's: no copy of it is renewed, and `rules.drop`, then
+ *   `turn.stop` once more, go with the computer's next status.
  * - **Sent, but no answer** (a drop, D7): the receipt is `unconfirmed`, and
  *   `turn.stop` is sent again when the computer is back. The receipt that
  *   answers the resend is not recorded: one receipt per stop.
@@ -76,11 +79,8 @@ export class RemoteStops {
   ): Promise<InterruptReceipt> {
     if (backgroundWorkId === undefined) this.asked.add(runId);
     if (channel === null) {
-      if (backgroundWorkId === undefined) {
-        // No renewal for it from now: its copy ends with its life, or with the drop on return.
-        this.rules.views.drop(runId);
-        this.owed.set(runId, 'drop');
-      } else await this.rules.itemStopped(null, runId, backgroundWorkId);
+      if (backgroundWorkId === undefined) this.takeRulesAway(runId);
+      else await this.rules.itemStopped(null, runId, backgroundWorkId);
       return UNCONFIRMED;
     }
     if (backgroundWorkId !== undefined) return this.send(channel, runId, backgroundWorkId);
@@ -110,7 +110,11 @@ export class RemoteStops {
       (id) => encodeTurnControlFrame(id, request),
       parseTurnControlAnswer(request)
     );
-    if (answer.ok) return answer.body as InterruptReceipt;
+    if (answer.ok) {
+      const receipt = answer.body as InterruptReceipt;
+      if (whole && receipt.outcome === 'unconfirmed') this.takeRulesAway(runId);
+      return receipt;
+    }
     // Sent, or about to be, with no answer: send it again once the computer is back.
     if (whole && answer.error.code !== 'needs_update') this.owe(runId, 'stop');
     return UNCONFIRMED;
@@ -156,9 +160,10 @@ export class RemoteStops {
       }
       this.owed.delete(runId);
       let left = owed;
+      const dropped = owed === 'drop';
       try {
         if (left === 'drop' && (await this.rules.dropRules(channel, runId)).ok) left = 'stop';
-        if (left === 'drop' || !(await this.resend(channel, runId))) this.owe(runId, left);
+        if (left === 'drop' || !(await this.resend(channel, runId, dropped))) this.owe(runId, left);
       } catch (error) {
         this.owe(runId, left);
         logger.warn('[HubRelay] A stop owed to a computer could not be sent', {
@@ -183,14 +188,25 @@ export class RemoteStops {
     if (this.asked.has(runId)) this.owed.set(runId, owed);
   }
 
-  /** Send a stop again; its receipt is not recorded (one receipt per stop). */
-  private async resend(channel: RulesChannel, runId: string): Promise<boolean> {
+  /** No renewal for the run from now: its copy ends with its life, or with the drop owed. */
+  private takeRulesAway(runId: string): void {
+    this.rules.views.drop(runId);
+    this.owed.set(runId, 'drop');
+  }
+
+  /**
+   * Send a stop again; its receipt is not recorded (one receipt per stop). With
+   * its copy already `dropped`, one the computer still can't confirm owes nothing more.
+   */
+  private async resend(channel: RulesChannel, runId: string, dropped: boolean): Promise<boolean> {
     const request: TurnStopRequest = { op: 'turn.stop', runId };
     const answer = await channel.sendControl(
       ['turn.stop'],
       (id) => encodeTurnControlFrame(id, request),
       parseTurnControlAnswer(request)
     );
+    if (!dropped && answer.ok && (answer.body as InterruptReceipt).outcome === 'unconfirmed')
+      this.takeRulesAway(runId);
     // A computer that does not serve the stop is never owed one.
     return answer.ok || answer.error.code === 'needs_update';
   }

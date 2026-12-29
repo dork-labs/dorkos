@@ -48,3 +48,22 @@ export function isTurnPastLimit(session: AgentSession): boolean {
   if (session.activeQuery === undefined || session.turnStartedAwake === undefined) return false;
   return performance.now() - session.turnStartedAwake >= SESSIONS.TURN_HARD_CEILING_MS;
 }
+
+/**
+ * Whether a resumed turn's helper is still at work, by that turn's own tracker.
+ * Its ceiling is measured from the turn's start, the one moment that path
+ * records; a warm process's is measured from its busy spell.
+ *
+ * @param session - The session's record, if it has one.
+ */
+export function hasWorkingHelper(
+  session: Pick<AgentSession, 'liveHelperCount' | 'turnStartedAwake'> | undefined
+): boolean {
+  if (session?.liveHelperCount === undefined) return false;
+  return (
+    session.liveHelperCount() > 0 &&
+    // Awake time, so a laptop asleep mid-turn does not end the wait on waking (DOR-2717).
+    performance.now() - (session.turnStartedAwake ?? performance.now()) <
+      SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS
+  );
+}

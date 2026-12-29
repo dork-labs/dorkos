@@ -18,8 +18,11 @@ import { AccountsAccessContext } from '../shared/accounts-access-context.js';
 import { childEnvironment } from '../shared/runtime-environment-config.js';
 import { setAccountProbeBinaryResolver } from './accounts/account-probe.js';
 import path from 'path';
-import { renameSession as sdkRenameSession, query } from '@anthropic-ai/claude-agent-sdk';
-import type { Query } from '@anthropic-ai/claude-agent-sdk';
+import {
+  renameSession as sdkRenameSession,
+  query,
+  type Query,
+} from '@anthropic-ai/claude-agent-sdk';
 import type { McpServerEntry } from '@dorkos/shared/transport';
 import type {
   StreamEvent,
@@ -88,6 +91,7 @@ import {
 import { coldSdkTurn } from './sessions/slot-wait/cold-turn-slots.js';
 import {
   endSessionsWhere,
+  processesOf,
   stopCreditsSessions,
   sweepEvictedSessions,
   sessionCapacityPolicy,
@@ -103,7 +107,7 @@ import {
 } from './messaging/credits-launch.js';
 import { withClaudeConfigDir } from './claude-config-env-lock.js';
 import { logger } from '../../../lib/logger.js';
-import { SESSIONS } from '../../../config/constants.js';
+import { hasWorkingHelper } from './sessions/records/running-turn.js';
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 import { TranscriptReader } from './sessions/transcript-reader.js';
 import { attachTranscriptImages } from './media-capture.js';
@@ -118,8 +122,10 @@ import { watchSessionList } from './sessions/session-list-watcher.js';
 import { homeOf, readHomeManifest, turnAgentOf } from '@dorkos/shared/agent-facts';
 import type { RelayConnectionsSource as RelayFacts } from '@dorkos/shared/agent-facts';
 import { runtimeFacts } from '../agent-facts.js';
-import { projectOfFolder } from '../../core/usage/account-eligibility.js';
-import type { LaunchAccountResolution } from '../../core/usage/account-eligibility.js';
+import {
+  projectOfFolder,
+  type LaunchAccountResolution,
+} from '../../core/usage/account-eligibility.js';
 import { accountUnlessHeld, checkClaudeLaunchAccount } from './launch-account-check.js';
 import { getOrCreateProjector, streamGenerationOf } from '../../session/index.js';
 import { peekLiveProjector } from './live-projector.js';
@@ -134,7 +140,6 @@ import type { McpAuthEvidencePort } from '@dorkos/shared/mcp-auth-evidence';
  * a feed that cannot be written is not a reason for a reload to fail.
  */
 export type PluginReloadActivityPort = (entry: PaidPluginReload) => void;
-import type { SessionStateProjector } from '../../session/index.js';
 import type { ConnectorRuntimeTools } from '../connector-tools.js';
 import type { RevokeConnectorTurnReason } from '../../core/connections-lease/index.js';
 import { claudeConnectorAgentFor, claudeConnectorTurn } from './connector-turn-context.js';
@@ -1268,7 +1273,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    * rekey lands). Returns `undefined` when neither key has a projector, and
    * reports one that belongs to another chat (DOR-4552, `live-projector.ts`).
    */
-  private resolveLiveProjector(sessionId: string): SessionStateProjector | undefined {
+  private resolveLiveProjector(sessionId: string) {
     return peekLiveProjector(sessionId, this.getInternalSessionId(sessionId), this.sessionStore);
   }
 
@@ -1311,8 +1316,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
     // (spec `warm-process-lifecycle` D6, the Stop rule). Without this, Stop on a
     // turn the person can plainly see answers "nothing is running".
     const runtimeQuery = this.persistent.runtimeTurnQuery(sessionId);
-    if (runtimeQuery === undefined) return receipt;
-    return this.sessionStore.interruptGivenQuery(sessionId, runtimeQuery);
+    return runtimeQuery ? this.sessionStore.interruptGivenQuery(sessionId, runtimeQuery) : receipt;
   }
 
   /** @inheritdoc */
@@ -1449,17 +1453,8 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   /** @inheritdoc */
   isHelperWorking(sessionId: string): boolean {
     if (this.persistent.isHelperWorking(sessionId)) return true;
-    // The resume path: the running turn's own tracker. Its ceiling is measured
-    // from the turn's start, the one moment this path records; the pump's is
-    // measured from its busy spell.
-    const session = this.sessionStore.findSession(sessionId);
-    if (session?.liveHelperCount === undefined) return false;
-    return (
-      session.liveHelperCount() > 0 &&
-      // Awake time, so a laptop asleep mid-turn does not end the wait on waking (DOR-2717).
-      performance.now() - (session.turnStartedAwake ?? performance.now()) <
-        SESSIONS.BACKGROUND_WORK_PARK_CEILING_MS
-    );
+    // The resume path: the running turn's own tracker.
+    return hasWorkingHelper(this.sessionStore.findSession(sessionId));
   }
 
   /** @inheritdoc */
@@ -1474,13 +1469,13 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    */
   stopCreditsSessions = (): Promise<void> => stopCreditsSessions(this.ending);
 
-  /**
-   * @inheritdoc
-   *
-   * Each live one is ended, all at once: its turn interrupted, its process evicted (`end-sessions.ts`).
-   */
-  async endSessionsWhere(...args: Parameters<AgentRuntime['endSessionsWhere']>) {
-    return endSessionsWhere(this.ending, ...args);
+  /** @inheritdoc Each live one is ended, all at once: turn interrupted, process evicted (`end-sessions.ts`). */
+  endSessionsWhere = (...args: Parameters<AgentRuntime['endSessionsWhere']>) =>
+    endSessionsWhere(this.ending, ...args);
+
+  /** @inheritdoc */
+  processesOf(sessionId: string) {
+    return processesOf(this.ending, sessionId);
   }
 
   /** @inheritdoc */
@@ -1675,7 +1670,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    * @param ctx - Session context; supplies the cwd a freshly minted projector takes.
    * @param sessionId - Target session ID, canonical or retired.
    */
-  private streamProjector(ctx: SessionOpts, sessionId: string): SessionStateProjector {
+  private streamProjector(ctx: SessionOpts, sessionId: string) {
     const cwd = ctx.cwd ?? this.cwd;
     return this.resolveLiveProjector(sessionId) ?? getOrCreateProjector(sessionId, cwd);
   }

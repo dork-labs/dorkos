@@ -83,6 +83,14 @@ describe('a remote chat’s words on the home (O3)', () => {
     expect(queue.get(run.id)).toBeUndefined();
   });
 
+  it('hands a run’s words over again once it is back in line before its turn started (W20)', () => {
+    const run = record.store.get(say('one more time').runId)!;
+    expect(record.effects.leaseNext('home-boot', 60_000)?.runId).toBe(run.id);
+    record.store.move(record.store.move(run, 'starting'), 'queued');
+    expect(record.effects.openStartOf(run.id)?.state).toBe('pending');
+    expect(queue.list(CHAT)).toHaveLength(1);
+  });
+
   it('brings the words back as a restored draft when the run ends before delivery', () => {
     const run = record.store.get(say('are you there?').runId)!;
     const started = record.store.move(record.store.move(run, 'starting'), 'started', {

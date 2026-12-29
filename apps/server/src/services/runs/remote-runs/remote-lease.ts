@@ -44,6 +44,11 @@ export class RemoteLeases {
   private readonly sends = new Map<string, number>();
   /** Runs put back in line while a computer's boot held them, by that owner (W17). */
   private readonly held = new Map<string, string>();
+  /** Each run's last send, and how far it is (W20). Kept while the run waits in line. */
+  private readonly lastSends = new Map<
+    string,
+    { send: number; at: 'built_here' | 'on_its_way' | 'over'; since: number }
+  >();
   private lastSend = 0;
 
   /**
@@ -65,7 +70,66 @@ export class RemoteLeases {
     this.ends.set(runId, this.steady() + REMOTE_RUN_LEASE_MS);
     const send = ++this.lastSend;
     this.sends.set(runId, send);
+    this.lastSends.set(runId, { send, at: 'on_its_way', since: this.steady() });
     return send;
+  }
+
+  /**
+   * This home still builds what a send carries: until {@link left}, its
+   * computer has not been asked, so a status that does not name the run says
+   * nothing about it (W20).
+   *
+   * @param runId - The run.
+   * @param send - What {@link lease} returned for it.
+   */
+  building(runId: string, send: number): void {
+    this.sendIs(runId, send, 'built_here');
+  }
+
+  /**
+   * The send's start leaves the home now.
+   *
+   * @param runId - The run.
+   * @param send - What {@link lease} returned for it.
+   */
+  left(runId: string, send: number): void {
+    this.sendIs(runId, send, 'on_its_way');
+  }
+
+  /**
+   * Whether this process is still building the run's current send.
+   *
+   * @param runId - The run.
+   */
+  isBuilding(runId: string): boolean {
+    const last = this.lastSends.get(runId);
+    return last?.at === 'built_here' && this.isCurrentSend(runId, last.send);
+  }
+
+  /**
+   * The computer answered this send, or its connection ended: nothing of it is
+   * still on its way (W20). The computer's status may put the run back in line
+   * first, so this holds after its lease is dropped too.
+   *
+   * @param runId - The run.
+   * @param send - What {@link lease} returned for it.
+   */
+  settle(runId: string, send: number): void {
+    this.sendIs(runId, send, 'over');
+  }
+
+  /**
+   * Whether the run's last send is known to be over: it was answered, or its
+   * rules copy has run out since the run last counted as sent, and no start is
+   * taken without one. False when this process does not know: an earlier
+   * start could still arrive.
+   *
+   * @param runId - The run.
+   */
+  isSettled(runId: string): boolean {
+    const last = this.lastSends.get(runId);
+    if (last?.at !== 'on_its_way') return last?.at === 'over';
+    return !this.sends.has(runId) && this.steady() - last.since >= REMOTE_RUN_LEASE_MS;
   }
 
   /**
@@ -169,8 +233,27 @@ export class RemoteLeases {
    * @param runId - The run.
    */
   drop(runId: string): void {
+    // Its copy was renewed until now at the latest, so its life is counted from here.
+    const last = this.lastSends.get(runId);
+    if (last && this.sends.has(runId)) last.since = this.steady();
     this.ends.delete(runId);
     this.sends.delete(runId);
+  }
+
+  /**
+   * The run will never be sent again: nothing of it is kept.
+   *
+   * @param runId - The run.
+   */
+  forget(runId: string): void {
+    this.drop(runId);
+    this.lastSends.delete(runId);
+  }
+
+  /** Note how far a send is, unless a later one replaced it. */
+  private sendIs(runId: string, send: number, at: 'built_here' | 'on_its_way' | 'over'): void {
+    const last = this.lastSends.get(runId);
+    if (last?.send === send) last.at = at;
   }
 }
 
