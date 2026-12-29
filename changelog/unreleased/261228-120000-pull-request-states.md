@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(client): pull request lists say Open, Merged or Closed (DOR-5458)'
+  - 'fix(client): pull request rows hold still when their state arrives'
 ---
 
 ### Added
