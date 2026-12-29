@@ -19,7 +19,6 @@ import {
   ceilingBounds,
   ceilingHoldsForOutsider,
   ceilingIsByKey,
-  KEY_RECORD_LEVEL,
   mergeTeammateOrigins,
 } from './permission-semantics.js';
 import { TurnPermissionCeilingSchema } from './turn-port.js';
@@ -27,8 +26,8 @@ import { TurnPermissionCeilingSchema } from './turn-port.js';
 /**
  * What a merged chat row keeps of the holds (DOR-4593): held if either row was, and a stranger's
  * if either was, or if either is not known. Only two vouched rows stay vouched. A held row's limit
- * is kept only when no other held row says something else. A row that isn't held keeps a limit only
- * for its key record ({@link limitIsByKey}), which the merged row keeps too.
+ * is kept only when no other held row says something else. The limits of the keys that started
+ * either row's turn ({@link keyLimitOf}) are kept beside it.
  *
  * @param a - One row's holds.
  * @param b - The other row's holds.
@@ -36,11 +35,11 @@ import { TurnPermissionCeilingSchema } from './turn-port.js';
 export function mergedHolds(a: RowHolds, b: RowHolds): RowHolds {
   const held = [a, b].filter((row) => row.lastTurnHeld === true);
   const limits = new Set(held.map((row) => row.lastTurnLimit));
-  const byKey = [a, b].find((row) => limitIsByKey(row.lastTurnLimit))?.lastTurnLimit ?? null;
+  const byKey = joinCeilings(keyLimitOf(a.lastTurnLimit), keyLimitOf(b.lastTurnLimit));
   const limit = limits.size === 1 ? [...limits][0]! : null;
   return {
     lastTurnHeld: held.length > 0 ? true : (a.lastTurnHeld ?? b.lastTurnHeld),
-    lastTurnLimit: held.length === 0 ? byKey : withKeyRecordKept(limit, byKey !== null),
+    lastTurnLimit: held.length === 0 ? storedOrNone(byKey) : withKeyLimitKept(limit, byKey),
     bridgedSender: mergedSender(a.bridgedSender, b.bridgedSender),
   };
 }
@@ -121,16 +120,39 @@ export function limitToCarryOn(stored: string | null): {
  * @param stored - The row's `last_turn_limit`.
  */
 export function limitIsByKey(stored: string | null): boolean {
-  return stored !== null && ceilingIsByKey(limitToCarryOn(stored).permissionCeiling);
+  return keyLimitOf(stored) !== undefined;
 }
 
-/** A held row's limit with the key record added when the other row had it; unknown stays unknown. */
-function withKeyRecordKept(limit: string | null, byKey: boolean): string | null {
-  if (!byKey || limit === null || limitIsByKey(limit)) return limit;
-  if (limit === NO_LIMIT) return JSON.stringify(KEY_RECORD_LEVEL);
+/**
+ * The limit of the key that started a chat's latest turn, from its row's `last_turn_limit`: the
+ * bounds that carry the key record. `undefined` when no key below Full autonomy did.
+ *
+ * @param stored - The row's `last_turn_limit`.
+ */
+export function keyLimitOf(stored: string | null): TurnPermissionCeiling | undefined {
+  if (stored === null) return undefined;
+  const limit = limitToCarryOn(stored).permissionCeiling;
+  if (limit === undefined || !ceilingIsByKey(limit)) return undefined;
+  return ceilingBounds(limit)
+    .filter((bound) => bound !== 'runtime-default' && bound.byKey === true)
+    .reduce<TurnPermissionCeiling | undefined>(joinCeilings, undefined);
+}
+
+/** A ceiling as a row keeps it, or `null` for none. */
+function storedOrNone(ceiling: TurnPermissionCeiling | undefined): string | null {
+  return ceiling === undefined ? null : JSON.stringify(ceiling);
+}
+
+/** A held row's limit with the keys' own limits beside it; one that is not known stays so. */
+function withKeyLimitKept(
+  limit: string | null,
+  byKey: TurnPermissionCeiling | undefined
+): string | null {
+  if (byKey === undefined || limit === null) return limit;
+  if (limit === NO_LIMIT) return JSON.stringify(byKey);
   try {
     const parsed = TurnPermissionCeilingSchema.safeParse(JSON.parse(limit));
-    return parsed.success ? JSON.stringify(joinCeilings(parsed.data, KEY_RECORD_LEVEL)) : limit;
+    return parsed.success ? JSON.stringify(joinCeilings(parsed.data, byKey)) : limit;
   } catch {
     return limit;
   }
