@@ -1267,6 +1267,28 @@
       "terms": ["connection"],
       "contains": "A chat route keeps its connection and chat kind.",
       "reason": "The chat route writes (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/space-agent-capabilities.ts",
+      "terms": ["connection"],
+      "reason": "DOR-4978. Descriptions of the owner's agents in a space, for the developer API reference: the connection is the owner's link to a space, the resource /api/community-connections names, never network health."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/space-doors.ts",
+      "terms": ["connection", "community", "session"],
+      "reason": "DOR-4978. The refusals every /api/communities door documents, for the developer API reference: the owner's link to a space, the X-DorkOS-Community-Owner header by its code name, and a signed-in browser session, which is a sign-in, not a chat."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/space-conduct-capabilities.ts",
+      "terms": ["community"],
+      "contains": "X-DorkOS-Community-Owner",
+      "reason": "DOR-4978. The request header's own code name, for the developer API reference."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/connection-problem.ts",
+      "terms": ["connection"],
+      "contains": "That space connection doesn’t exist.",
+      "reason": "The owner's stored link to a space (DOR-4978): the resource /api/community-connections names, a Connections-domain noun, not network health."
     }
   ]
 }

@@ -166,12 +166,9 @@ const fixture = vi.hoisted(() => {
 
 // The `/api` chain these routes run behind reads login and the host allowlist from config.
 vi.mock('../../services/core/config-manager.js', () => ({
-  configManager: { get: vi.fn(() => undefined) },
+  configManager: { get: (key: string) => (key === 'spaces' ? { enabled: true } : undefined) },
 }));
-vi.mock('../community-problems.js', async (original) => ({
-  ...(await original<typeof import('../community-problems.js')>()),
-  resolveCommunityOwner: () => fixture.currentOwner,
-}));
+vi.mock('../room-caller.js', () => ({ resolveCaller: () => ({ id: fixture.currentOwner }) }));
 const dmsStore = vi.hoisted(() => ({
   get: vi.fn(async () => [] as string[]),
   set: vi.fn(async () => undefined),
@@ -180,6 +177,7 @@ vi.mock('../../services/communities/remote/dms/agent-dms-store.js', () => ({
   getAgentDmsStore: () => dmsStore,
 }));
 vi.mock('../../services/communities/remote/state.js', () => ({
+  getOfficialSpace: () => ({ origin: () => null }),
   getRemoteCommunityAdapter: (_ref: string, owner: string) => {
     fixture.adapterOwners.push(owner);
     return fixture.adapter;
@@ -273,6 +271,7 @@ vi.mock('../../services/communities/remote/native-redaction-follower.js', async 
 vi.mock('../../services/rooms/index.js', () => ({
   getRoomService: () => ({
     authorRegistry: {
+      isOwner: () => true,
       getById: (id: string) =>
         id === 'local-agent-a'
           ? { id, kind: 'agent', displayName: 'Build Agent' }
@@ -281,7 +280,7 @@ vi.mock('../../services/rooms/index.js', () => ({
   }),
 }));
 
-import { createRemoteCommunitiesRoutes } from '../remote-communities.js';
+import { remoteCommunityGroups } from './remote-community-groups.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { RemoteConnectionAuthorizationError } from '../../services/communities/remote/connection-store.js';
 import {
@@ -291,9 +290,7 @@ import {
 import { CommunityRoomNotFoundError } from '@dorkos/shared/community-adapter';
 import { SSE } from '../../config/constants.js';
 
-const testServer = listeningServer(
-  honoGroupListener({ path: '/api/communities', routes: createRemoteCommunitiesRoutes() })
-);
+const testServer = listeningServer(honoGroupListener(remoteCommunityGroups()));
 
 async function* failingRoomStream(error: Error): AsyncGenerator<never, void, unknown> {
   throw error;

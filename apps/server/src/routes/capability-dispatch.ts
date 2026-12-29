@@ -34,9 +34,7 @@
  * | The capability refused (`CapabilityToolError`) | problem, {@link toolRefusalProblem} |
  * | The caller's room author refused when the handler read it (`context.roomAuthor`) | the room routes' own problem, whatever the handler did next |
  * | The room routes' caller refused (`http.roomCaller`), or its handler threw what no row above answers | the room routes' own problem |
- * | Unknown id | `404` problem, `unknown_capability` |
- * | A stopped extension's tool, or the server still starting | `503` problem, `temporarily_unavailable` |
- * | Anything else | `500` problem, `internal_error` |
+ * | Unknown id; a stopped extension's tool, or still starting; anything else | `404`, `503`, `500` problem |
  *
  * Every refusal is a problem document (ADR 261123-170831) whose `detail` is a
  * fixed sentence: never an exception's text, a path or a handler's own words.
@@ -108,6 +106,7 @@ import { problemRefusalUnlessOwner } from './cloud-owner-bar.js';
 import { rateLimitAnswer } from './capability-rate-limit.js';
 import { doorPrecheck, signInFirstAnswer } from './capability-prechecks.js';
 import { heldSessionGuardAnswer, sessionGuardAnswer } from './capability-session-guard.js';
+import { spaceGateAnswer } from './capability-space-gate.js';
 import { frontDoorProblem } from './front-door-step-up.js';
 import {
   accountDecisionBar,
@@ -260,8 +259,9 @@ export async function dispatchCapability(
   if (unavailable) return sendProblem(c, unavailable);
 
   const facts = honoRequestFacts(c);
-  // A chat the caller may not read answers first of all, as the chat routes' guard did.
+  // Spaces switched off, then a chat the caller may not read, answer first of all.
   const first =
+    spaceGateAnswer(c, capability, input) ??
     sessionGuardAnswer(c, capability, dispatch, facts) ??
     rateLimitAnswer(c, registry, capability, facts) ??
     signInFirstAnswer(c, http, facts);
@@ -406,9 +406,10 @@ async function invokeAs(
 ): Promise<Response> {
   const { id, input, documentActor: makeActor } = call;
   const capability = registry.get(id);
-  // A held call runs as whoever confirmed it, so the chat it names is asked of them too, first.
+  // A held call runs as whoever confirmed it, so what it names is asked again, first.
   if (confirmed !== undefined && capability) {
-    const withheld = heldSessionGuardAnswer(c, capability, call, facts);
+    const withheld =
+      spaceGateAnswer(c, capability, input) ?? heldSessionGuardAnswer(c, capability, call, facts);
     if (withheld) return withheld;
   }
   // The call is attributed when the caller presented a resolved agent token;

@@ -20,6 +20,12 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   'profile.unlink_identity': 'local',
   'read-cursors.get': 'local',
   'read-cursors.advance': 'local',
+  // The owner's writes in a space that answer nothing, or yes and no.
+  'spaces.remove_agent': 'local',
+  'spaces.add_agent_to_room': 'local',
+  'spaces.remove_agent_from_room': 'local',
+  'spaces.set_agent_direct_messages': 'local',
+  'spaces.report_message': 'local',
   // The team roster and the rooms one member is in: names and statuses on this install.
   'team.list': 'local',
   'team.member_rooms': 'local',

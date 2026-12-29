@@ -359,8 +359,9 @@ A release is the natural checkpoint for the decision/docs/research records. Land
 GO at the exact P plus the gate's SHIP. A green `release-qa.yml` run counts as
 QA's GO by itself, and QA doesn't hold it for the PM.
 
-**The PM's GO** is a comment on the pull request, naming its merged head
-(`contributing/ci.md`, "The PM's GO"). It counts for the release too, unless it
+**The PM's GO** is a comment on the pull request, naming its merged head, from an
+account with OWNER, MEMBER or COLLABORATOR standing and carrying the PM agent's
+provenance line (`contributing/ci.md`, "The PM's GO"). It counts for the release too, unless it
 says otherwise. There is no separate PM GO naming P. It is needed for:
 
 - a permission, trust or auth change;
@@ -372,6 +373,27 @@ says otherwise. There is no separate PM GO naming P. It is needed for:
 
 No code checks this. The release lead looks through the range before each cut,
 and holds the cut if one of those merges has no PM GO.
+
+**The second look, right after the cut.** The daily cut picks P itself, so a merge
+can land between the first look and P. Look at every merge since the first look, up
+to P. If one needs the PM's GO and has none:
+
+1. **Stop the tag at once**, before you ask anyone:
+   `gh variable set DAILY_RELEASE_LIVE -R dork-labs/dorkos --body off`.
+   `DAILY_RELEASE_HOLD` doesn't help here: it stops only new cuts.
+2. **Let any `daily-release` run in progress finish, then check for the tag.** A run
+   reads the switch while it plans, so one already past its plan can still tag.
+   With the tag made, the switch still stops npm: the publish starts in a later run.
+   It doesn't stop the Community image, which builds as soon as the tag is pushed,
+   or a Release Publish run that has already started.
+3. **Tell the PM.** The PM answers with a GO on the pull request, or with what has
+   to change first.
+4. **Only after that answer allows it**, turn the switch back on (`--body on`) and
+   run `action=advance` once (6.3).
+
+While the switch is off, never dispatch `release-publish.yml` by hand: it doesn't
+read the switch. This is the only case where the release lead turns the switch off
+without asking the PM first.
 
 **Every release needs QA and Security to have passed P itself** (DOR-5689).
 However few commits the release holds, the gate refuses without both:
@@ -464,7 +486,7 @@ A run that stops part way is safe: the next run resumes it (`RESUME`, or `ROLLBA
 gh run view <run-id> -R dork-labs/dorkos --log | grep -E "Decision: |Pick: "
 ```
 
-Right after the cut, send QA the version and the full P and ask for its GO; never paste the GO line itself when you ask (on a line of its own it counts). The look for merges that need the PM's GO comes before the cut, not here (6.1). Once the release PR has merged and the tag waits for QA's GO alone, the next run opens (or finds) a `release-ok` issue titled `QA GO needed: vX.Y.Z at <P>` and links it from its summary: QA posts the GO there.
+Right after the cut, send QA the version and the full P and ask for its GO; never paste the GO line itself when you ask (on a line of its own it counts). Then take the second look for merges that need the PM's GO (6.1). Once the release PR has merged and the tag waits for QA's GO alone, the next run opens (or finds) a `release-ok` issue titled `QA GO needed: vX.Y.Z at <P>` and links it from its summary: QA posts the GO there.
 
 ### 6.3: Move it along
 

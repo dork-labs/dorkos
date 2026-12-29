@@ -90,7 +90,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
   {
     name: 'Rooms',
     can: 'post, react, read, search; open rooms, set members, merge files.',
-    covers: ['rooms.'],
+    // Also what the owner does in a space (`spaces.*`, DOR-4978), person-only: no agent can call it.
+    covers: ['rooms.', 'spaces.'],
     areas: ['rooms'],
   },
   {

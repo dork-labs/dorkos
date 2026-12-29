@@ -940,6 +940,60 @@
       "rules": ["none"],
       "bar": "room-caller",
       "reason": "Chat level: opening a canvas document's discussion in a room the caller is in. The room routes' own caller (http.roomCaller) decides, room first, so a non-member gets the hand route's 404 before anything else; it posts one line that addresses nobody and starts no turn."
+    },
+    "POST /api/communities/:ref/agents/:localAgentId/enroll": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may add one of their agents to a space from another device."
+    },
+    "DELETE /api/communities/:ref/agents/:localAgentId": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may remove one of their agents from a space from another device."
+    },
+    "POST /api/communities/:ref/rooms/:roomId/agents/:localAgentId/membership": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may put one of their agents in a room of a space from another device."
+    },
+    "DELETE /api/communities/:ref/rooms/:roomId/agents/:localAgentId/membership": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may take one of their agents out of a room of a space from another device."
+    },
+    "POST /api/communities/:ref/dms": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may start a direct message in a space from another device."
+    },
+    "PUT /api/communities/:ref/agents/:localAgentId/dms": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may turn an agent's direct messages in a space on or off from another device."
+    },
+    "PUT /api/communities/:ref/rules/acceptance": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may accept a space's rules from another device; no agent may, even with the owner's key. The old path was POST /api/communities/:ref/rules/accept."
+    },
+    "PUT /api/communities/:ref/me/display-name": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may change their name in a space from another device; no agent may, even with the owner's key."
+    },
+    "POST /api/communities/:ref/rooms/:roomId/entries/:entryId/reports": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may report a message in a space from another device; no agent may, even with the owner's key."
     }
   }
 }

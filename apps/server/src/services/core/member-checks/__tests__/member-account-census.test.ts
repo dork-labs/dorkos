@@ -40,7 +40,6 @@ const NOT_A_CALLER: Readonly<Record<string, string>> = {
 
 /** Which door each route that asks the room ladder names (`routes/room-caller.ts`). */
 const LADDER_DOORS: Readonly<Record<string, readonly string[]>> = {
-  'routes/community-problems.ts': ['space-connections'],
   'routes/feedback-reader.ts': ['feedback'],
   'routes/mini-app-caller-doors.ts': ['extension-forward', 'extension-rooms'],
   'routes/room-author-pass.ts': ['room-author'],
@@ -48,6 +47,7 @@ const LADDER_DOORS: Readonly<Record<string, readonly string[]>> = {
   'routes/room-events-handler.ts': ['room-route'],
   'routes/room-events-socket.ts': ['room-route'],
   'routes/room-route.ts': ['room-route'],
+  'routes/space-owner-bar.ts': ['space-connections'],
   'startup/steps/connector-events-approvals.ts': ['doc-channel'],
   'startup/steps/late-routes.ts': ['profile'],
 };

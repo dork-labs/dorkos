@@ -316,17 +316,17 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e(
     '/api/communities/{ref}/agents',
     'waits-later-item',
-    "The owner's agents in one space; DOR-5518 moves it once the Community Space opens."
+    "The owner's agents in one space, a handful of rows; paging it is later work."
   ),
   e(
     '/api/communities/{ref}/dms',
     'waits-later-item',
-    "A space's direct messages; DOR-5518 moves it once the Community Space opens."
+    "A space's direct messages, gathered from several reads; paging it is later work."
   ),
   e(
     '/api/communities/{ref}/dms/{roomId}/entries',
     'waits-later-item',
-    "One direct message's newest 100 entries, read on from `after`; DOR-5518 moves it."
+    "One direct message's newest 100 entries, read on from `after`; cursor paging is later work."
   ),
   // B2 (DOR-4978): a remote space's channels and one channel's roster, read live from the space.
   e(

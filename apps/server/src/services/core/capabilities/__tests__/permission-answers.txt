@@ -311,6 +311,7 @@ runtimes: account_eligibility, account_usage, add_never_use_folder, add_never_us
 session-relay: devices, end_presence, link_hub, passkeys, pause, presence, set_level, unlink
 sessions: answer_ask, continue_on_runtime, get_continue_options, interrupt, links, queue, runtime_move_targets, stop_task, switch_now
 space-computers: rename
+spaces: accept_rules, add_agent, add_agent_to_room, get_standing, list_agents, list_direct_messages, read_agent_direct_message, remove_agent, remove_agent_from_room, report_message, set_agent_direct_messages, set_display_name, start_direct_message
 system: continue_without_shell_check, let_load_gate_job_through, load_gate_waiting, mark_load_gate_job_urgent, move_load_gate_job_to_front
 tasks: view_connector_reads
 telemetry: account_link, add_destination, forget_install, forget_status, list_destinations, remove_destination, set_account_link, set_built_in_destination, test_destination, update_destination

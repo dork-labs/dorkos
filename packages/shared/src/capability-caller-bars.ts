@@ -11,6 +11,8 @@ export * from './capability-decision-subjects.js';
 export * from './capability-package-source.js';
 export * from './capability-place-bar.js';
 export * from './capability-mini-app-bar.js';
+export * from './capability-person-here-bar.js';
+export * from './capability-space-bar.js';
 
 /**
  * The caller bars a capability may declare on its HTTP surface
@@ -81,6 +83,9 @@ export * from './capability-mini-app-bar.js';
  * - `connector-program` and `connector-requester`: the connector doors' own ({@link ConnectorCallerBar},
  *   `lib/http/connector-program-bar.ts`). Not the `program` bar, which refuses every other caller
  *   with one sentence and never takes an approval token beside a key.
+ * - `space-owner`: the owner of this DorkOS, for its own connections to spaces
+ *   (`routes/space-owner-bar.ts`, DOR-4978), in that check's own words. Its pass carries the owner's
+ *   author id, which the handler acts for. Always with a spaces gate (`HttpSurface.spaceGate`).
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -97,6 +102,7 @@ export type HttpCallerBar =
   | 'package-source'
   | 'place'
   | 'mini-app'
+  | 'space-owner'
   | ConnectorCallerBar;
 
 /** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
@@ -132,7 +138,8 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
     bar === 'front-door' ||
     bar === 'local-browser' ||
     bar === 'decision-authority' ||
-    bar === 'package-source'
+    bar === 'package-source' ||
+    bar === 'space-owner'
   );
 }
 
@@ -314,39 +321,6 @@ export interface AccountOwnerCopy {
 }
 
 /**
- * The whole sentences a `person-at-this-computer` bar may refuse a caller that is not a person
- * with (`person_only`, {@link PersonAtThisComputerCopy.personOnly}). Only these are ever sent, so a
- * new one is an edit here.
- */
-export const PERSON_AT_THIS_COMPUTER_PERSON_ONLY = [
-  // Settings → Backups (`config.list_backups`, `config.remove_backup`, `config.move_backup`, DOR-4978).
-  'Only you can do this, from DorkOS.',
-] as const;
-
-/** One of {@link PERSON_AT_THIS_COMPUTER_PERSON_ONLY}. */
-export type PersonAtThisComputerPersonOnly = (typeof PERSON_AT_THIS_COMPUTER_PERSON_ONLY)[number];
-
-/**
- * The whole sentences a `person-at-this-computer` bar may refuse a caller elsewhere with
- * (`operator_only`, {@link PersonAtThisComputerCopy.notHere}). Only these are ever sent.
- */
-export const PERSON_AT_THIS_COMPUTER_NOT_HERE = [
-  // Settings → Backups (DOR-4978).
-  'Do this on the computer DorkOS runs on.',
-] as const;
-
-/** One of {@link PERSON_AT_THIS_COMPUTER_NOT_HERE}. */
-export type PersonAtThisComputerNotHere = (typeof PERSON_AT_THIS_COMPUTER_NOT_HERE)[number];
-
-/** What one surface behind the `person-at-this-computer` bar says, as two whole sentences. */
-export interface PersonAtThisComputerCopy {
-  /** The `person_only` refusal: an agent, an approval token, a key, or a member who is not the owner. */
-  readonly personOnly: PersonAtThisComputerPersonOnly;
-  /** The `operator_only` refusal: another computer on plain `http` (the LAN, a forwarding header). */
-  readonly notHere: PersonAtThisComputerNotHere;
-}
-
-/**
  * What a capability's "Confirm it's you" hold (`HttpSurface.stepUp`) names as the thing only the
  * owner may change: a closed list, each one the subject its hand routes pass to the front-door
  * bar (`refuseFrontDoorChange`), so the mount's hold and theirs refuse in the same words. A new
@@ -391,6 +365,7 @@ export interface PersonAtThisComputerCopy {
  *   (`canvas.allow_doc_route`, DOR-4978).
  * - `the secrets extensions hold`: a person saving a mini app's secret (`extensions.set_secret`,
  *   DOR-4978), as `PUT /api/extensions/:id/secrets/:key` held it.
+ * - `which spaces this DorkOS is connected to`: connecting one (`POST /api/community-connections`).
  */
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
@@ -415,6 +390,7 @@ export const STEP_UP_SUBJECTS = [
   'the DorkOS account',
   'which document routes are on',
   'the secrets extensions hold',
+  'which spaces this DorkOS is connected to',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
@@ -561,6 +537,13 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Name a runtime and whether to use credits.',
   // Linking this computer to a hub (`session-relay.link_hub`).
   'That isn’t a link code. Copy it again from your hub.',
+  // The owner's side of a space (`spaces.*`, DOR-4978), with the failure's `issues`.
+  'Use a valid space handle.',
+  'Say whether it takes direct messages.',
+  'Name the agent to message.',
+  'Use letters, numbers and spaces, up to 128.',
+  'Pick a reason. Notes are up to 1,000 characters.',
+  'Read the rules first.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */
