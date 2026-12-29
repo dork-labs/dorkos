@@ -93,6 +93,14 @@ const CASES: Record<string, Case> = {
     capability: 'rooms.post',
     outside: ({ room }) => ({ roomId: room.id, text: 'The plan is ready.', confirm: true }),
   },
+  'rooms.post_message': {
+    capability: 'rooms.post_message',
+    outside: ({ room }) => ({ roomId: room.id, text: 'The plan is ready.' }),
+  },
+  'rooms.reply_in_thread': {
+    capability: 'rooms.reply_in_thread',
+    outside: ({ room }) => ({ roomId: room.id, rootEntryId: 'entry-1', text: 'Agreed.' }),
+  },
   'rooms.merge': {
     capability: 'rooms.merge',
     outside: ({ room }) => ({ roomId: room.id, summary: 'Add the launch plan' }),
@@ -137,6 +145,16 @@ const CASES: Record<string, Case> = {
       operations: [{ op: 'set', path: '/plan', value: 'ship' }],
     }),
   },
+};
+
+/** Actions with an input rule that no other computer may ask for at all, whoever linked it. */
+const HOME_ONLY: Record<string, (world: World) => Record<string, unknown>> = {
+  'rooms.open': ({ boId }) => ({
+    kind: 'channel',
+    title: 'launch-2',
+    members: [boId],
+    agentPaths: [],
+  }),
 };
 
 /** Bo's two chats: a Telegram group, and the owner's own one-to-one chat on another connection. */
@@ -385,7 +403,20 @@ describe('an action’s own input rule over the wire', () => {
         (match) => match[1] ?? `an id that is not a plain string in ${path.relative(SRC, file)}`
       );
     });
-    expect(registered.sort()).toEqual(Object.keys(CASES).sort());
+    expect(registered.sort()).toEqual([...Object.keys(CASES), ...Object.keys(HOME_ONLY)].sort());
+  });
+
+  it.each(
+    Object.keys(HOME_ONLY).flatMap((id) => [
+      [id, 'owner-linked'] as const,
+      [id, 'someone-elses'] as const,
+    ])
+  )('%s is refused from another computer, even inside the team: %s', async (id, from) => {
+    expect(await gateAnswer(id, HOME_ONLY[id]!(world), from)).toMatchObject({
+      status: 'denied',
+      approvable: false,
+    });
+    expect(approvals.listPending()).toEqual([]);
   });
 
   for (const [id, { capability, outside, inside }] of Object.entries(CASES)) {

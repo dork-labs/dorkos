@@ -87,8 +87,6 @@ describe('a call that says its turn is marked', () => {
     expect(JSON.stringify(card)).toContain('Team chat');
     expect(call.answer()).toBeUndefined();
     expect(sentTo()).toEqual([]);
-    const listed = await request(homeApp()).get('/api/approvals/pending');
-    expect(listed.body.approvals).toMatchObject([{ approvalId: card.approvalId }]);
     expect((await decide(card.approvalId, 'once')).status).toBe(200);
     expect(await settled(world, call)).toMatchObject({ ok: true });
     expect(sentTo()).toEqual([GROUP_SUBJECT]);

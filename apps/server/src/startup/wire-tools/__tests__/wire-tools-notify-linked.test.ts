@@ -77,6 +77,19 @@ describe('a message to a group from a computer someone else linked', () => {
     expect(sentTo()).toEqual([]);
   });
 
+  it('goes to the owner’s own DorkOS message when no chat resolves, as a marked turn’s', async () => {
+    world = await openNotifyWireWorld({ linkedBy: SOMEONE_ELSE, quiet: true });
+    const read: object[] = [];
+    world.dmPost.mockImplementation(() => {
+      read.push(marksOf(world.chat, undefined));
+      return { id: 'entry-made-up' };
+    });
+    const answer = await settled(world, world.notify(NONE_RAISED));
+    expect(JSON.stringify(answer)).toContain('dorkos-dm');
+    expect(read).toEqual([expect.objectContaining({ outsider: true })]);
+    expect(sentTo()).toEqual([]);
+  });
+
   it('holds nothing for the same agent’s unmarked turn on the home', async () => {
     world = await openNotifyWireWorld({ linkedBy: SOMEONE_ELSE });
     const call = world.notify(NONE_RAISED);

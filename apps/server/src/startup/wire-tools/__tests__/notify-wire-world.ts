@@ -103,6 +103,8 @@ export interface NotifyWireWorld {
   newerGroupSpeaks(): void;
   /** Every message that left for a chat app. */
   publish: ReturnType<typeof vi.fn>;
+  /** Every message posted in Juno's own direct message with the owner inside DorkOS. */
+  dmPost: ReturnType<typeof vi.fn>;
   /** The computer says something, so the home keeps its connection: a cancel of no call. */
   speak(): void;
   /** Move frames and let the home work, once. */
@@ -115,7 +117,10 @@ export interface NotifyWireWorld {
 type GroupClock = Map<string, number>;
 
 /** Juno's tools: relay runs, and the Telegram groups she may start conversations in. */
-function toolDeps(publish: NotifyWireWorld['publish'], groups: GroupClock): AgentToolDeps {
+function toolDeps(
+  { publish, dmPost }: Pick<NotifyWireWorld, 'publish' | 'dmPost'>,
+  groups: GroupClock
+): AgentToolDeps {
   const bindings = [
     { id: '00000000-0000-4000-8000-00000000000b', chatId: '-900', label: 'Team chat' },
     { id: '00000000-0000-4000-8000-00000000000c', chatId: '-901', label: 'Newer chat' },
@@ -129,6 +134,17 @@ function toolDeps(publish: NotifyWireWorld['publish'], groups: GroupClock): Agen
   }));
   return {
     relayCore: { publish },
+    notifyDm: {
+      rooms: {
+        createRoom: () => ({ id: 'room-made-up' }),
+        post: dmPost,
+        workSpace: () => ({ private: true }),
+      },
+      authors: { resolveAgent: () => ({ id: 'author-juno' }) },
+      mesh: { getProjectPath: () => AGENT_PATH, get: () => ({ name: 'juno' }) },
+      operatorAuthorId: () => 'author-owner',
+      logger: noopLogger,
+    },
     meshCore: {
       getSubjectByPath: () => ({ subject: 'relay.agent.juno', agentId: AGENT }),
       get: () => undefined,
@@ -179,16 +195,17 @@ function relayRegistry(operatorDeps: AgentToolDeps): CapabilityRegistry {
  * and her run live there.
  *
  * @param options - `without`: features the computer does not name; `linkedBy`: the account that
- *   linked it, the space's owner by default.
+ *   linked it, the space's owner by default; `quiet`: no group ever spoke, so no chat resolves.
  */
 export async function openNotifyWireWorld(
-  options: { without?: readonly string[]; linkedBy?: string } = {}
+  options: { without?: readonly string[]; linkedBy?: string; quiet?: true } = {}
 ): Promise<NotifyWireWorld> {
   const db = createTestDb();
   const approvals = new ApprovalService(db);
   const publish = vi.fn(async () => ({ deliveredTo: 1 }));
-  const groups: GroupClock = new Map([['-900', 1]]);
-  const deps = toolDeps(publish, groups);
+  const dmPost = vi.fn(() => ({ id: 'entry-made-up' }));
+  const groups: GroupClock = new Map(options.quiet ? [] : [['-900', 1]]);
+  const deps = toolDeps({ publish, dmPost }, groups);
   const registry = relayRegistry(deps);
   initCapabilityTierGate({ approvals });
   // Juno's own level allows messages, so nothing but the mark can hold one.
@@ -274,6 +291,7 @@ export async function openNotifyWireWorld(
     runIsMarked: () => runCarriesOutsiderMark(runs, run.id),
     newerGroupSpeaks: () => void groups.set('-901', 2),
     publish,
+    dmPost,
     speak: () => {
       raw.send({ type: 'cancel', id: ulid(Date.now()) });
       wire.pump();

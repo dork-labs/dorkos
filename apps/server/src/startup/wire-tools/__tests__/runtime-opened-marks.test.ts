@@ -114,7 +114,13 @@ const server = () =>
     approvals,
   });
 
-const caller = () => ({ hostId, bootId: BOOT, callId: ulid(), agreed: [], hold: () => true });
+const caller = () => ({
+  hostId,
+  bootId: BOOT,
+  callId: ulid(),
+  agreed: ['tools.call.marks' as const],
+  hold: () => true,
+});
 
 /** A computer the owner linked, the agent placed there, and a chat bound to it. */
 function linkAndBind(): void {
@@ -212,7 +218,7 @@ const markRaised = (runId: string, mark = 'outsider', source?: object) => ({
   },
 });
 
-/** The agent's call of `mcp.add` in a run. */
+/** The agent's call of `mcp.add` in a run, which says the computer raised no mark. */
 const mcpAddCall = (runId: string, over: { backgroundWorkId?: string } = {}) =>
   ({
     op: 'tools.call',
@@ -221,6 +227,7 @@ const mcpAddCall = (runId: string, over: { backgroundWorkId?: string } = {}) =>
     runId,
     tool: 'probe_mcp_add',
     input: { name: 'ledger' },
+    marks: {},
     ...over,
   }) as WireToolsCall;
 

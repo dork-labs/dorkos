@@ -2,7 +2,7 @@
  * Where the home's one gate applies the wire table (spec `space-computer-contract`
  * §5.3, step W12, DOR-5291) to a call an agent computer made.
  *
- * Three places in the gate read it, both through this file so `registry.ts`, which
+ * Three places in the gate read it, all through this file so `registry.ts`, which
  * may not grow, gains no code line:
  *
  * - {@link wireRefusal}, first in `registry.invoke` right after the
