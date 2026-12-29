@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261228-201847",
+ "file": "ci/ledger/261228-201847-api-lint-renamed-operation-id.md",
+ "pr": 6460,
+ "merged_at": "2026-12-28T21:53:31Z",
+ "sha": "ed338488ce07096e319605e8143ec4386e6c09b5",
+ "resolved_at": "2026-12-29T00:51:43.986Z"
+}
