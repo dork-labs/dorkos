@@ -5,7 +5,7 @@
  * child. Every refusal is paired with a control that shows the same probe
  * succeeding where nothing stops it, so none of these can pass vacuously.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { isolatedFilesDir, isolatedRunDir } from '../grants.js';
@@ -18,6 +18,9 @@ import {
   startOk,
   type Harness,
 } from './isolation-harness.js';
+
+// On a slow Windows runner, setup has passed the default 10 s hook limit and a test the 5 s one.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const ACCESS_DENIED = 'ERR_ACCESS_DENIED';
 
