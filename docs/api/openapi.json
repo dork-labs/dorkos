@@ -37920,7 +37920,7 @@
             }
           },
           "409": {
-            "description": "Refused before anything started, for where the turn would run (`desk_not_own`: inside a room's files, or a room's agent outside its own folder; `room_session_moved`: a room conversation its runtime keeps inside the room's files), because the account may not work in this project (`account_not_allowed_here`, whose body also names `projectName` and `accountId`), because the agent is paused (`agent_paused`, whose body also names `agentId`), because the installed command the message runs is gone or changed (`package_command_unavailable`), or because the account an open chat runs on is out of usage (`conflict`; the chat then holds a usage limit that offers continuing on another account, or waiting). The body says what to do instead.",
+            "description": "Refused before anything started, for where the turn would run (`desk_not_own`: inside a room's files, or a room's agent outside its own folder; `room_session_moved`: a room conversation its runtime keeps inside the room's files), because the account may not work in this project (`account_not_allowed_here`, whose body also names `projectName` and `accountId`), because the agent is paused (`agent_paused`, whose body also names `agentId`), because the installed command the message runs is gone or changed (`package_command_unavailable`), because the account an open chat runs on is out of usage (`conflict`; the chat then holds a usage limit that offers continuing on another account, or waiting), or because the chat stays on a computer its agent has left (`conflict`). The body says what to do instead.",
             "content": {
               "application/problem+json": {
                 "schema": {
