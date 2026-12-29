@@ -16,7 +16,9 @@ DorkOS is where you build and run your business with an agent team. It opens in 
   later, the JavaScript runtime DorkOS runs on. (The desktop app and Docker bring their own, so you
   don't have to install anything else.) If your agents use git, use git 2.38 or later: older git can
   be tricked into running a program when an agent looks inside a folder, and `dorkos doctor` tells
-  you which you have.
+  you which you have. On Linux without Docker, you need glibc 2.34 or newer (the system's core
+  library). Ubuntu 22.04, Debian 12 and Red Hat 9 or later have it. To check yours, run `ldd
+  --version`.
 </Callout>
 
 ## Try it without installing
@@ -386,6 +388,8 @@ docker pull ghcr.io/dork-labs/dorkos:0.11.0
 ```
 
 Replace `0.11.0` with the version you want. Available versions are listed on [npm](https://www.npmjs.com/package/dorkos?activeTab=versions) and [GitHub Releases](https://github.com/dork-labs/dorkos/releases).
+
+On Ubuntu 20.04 or Debian 11, `0.167.0` is the last version that runs without Docker. Install it with `npm install -g dorkos@0.167.0`, then start DorkOS again.
 
 </Callout>
 

@@ -3,7 +3,7 @@ name: CLI Smoke Test
 on:
   push:
     branches: [main]
-  # Not on pull requests since DOR-5130 (the owner, Nov 24): on PRs these five jobs
+  # Not on pull requests since DOR-5130 (the owner, Nov 24): on PRs these jobs
   # caught nothing in ~550 runs a week (~5,000 runner-minutes), so they run only
   # after merge, and ci-after-merge-alert.yml tells the author of a merge that
   # breaks them.
@@ -201,6 +201,39 @@ jobs:
 
       - name: Run integration tests
         run: docker run --rm dorkos-integration
+
+  # A Linux older than our SQLite binary supports (DOR-5786): DorkOS says so
+  # plainly before it touches any data, and going back a version works.
+  # Alpine has no glibc at all, and must keep starting.
+  # node-pty compiles on both: the full Debian image has the tools, Alpine adds them.
+  old-linux:
+    needs: build-tarball
+    runs-on: ubuntu-latest
+    # Up to three npm installs, about a minute each.
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: node:24-bullseye
+            prepare: 'true'
+          - image: node:24-alpine
+            prepare: apk add --no-cache bash curl python3 make g++
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/old-linux-smoke.sh
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: cli-tarball
+
+      - name: Check an update on ${{ matrix.image }}
+        env:
+          IMAGE: ${{ matrix.image }}
+          PREPARE: ${{ matrix.prepare }}
+        run: docker run --rm -v "$PWD:/work:ro" "$IMAGE" sh -c "$PREPARE && bash /work/scripts/old-linux-smoke.sh /work/dorkos-*.tgz"
 
   # Codex in the product image, both ways (DOR-3800). GitHub's Ubuntu runner
   # enforces Docker's docker-default AppArmor profile, so the job asserts the

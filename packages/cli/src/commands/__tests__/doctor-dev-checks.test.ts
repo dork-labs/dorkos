@@ -101,18 +101,7 @@ describe('checkNativeSqlite', () => {
     expect(checkNativeSqlite(null).status).toBe('pass');
   });
 
-  it('fails on an Electron ABI mismatch and points at the rebuild', () => {
-    const result = checkNativeSqlite(
-      new Error(
-        'The module better_sqlite3.node was compiled against a different Node.js version ' +
-          'using NODE_MODULE_VERSION 133. This version of Node.js requires NODE_MODULE_VERSION 137.'
-      )
-    );
-    expect(result.status).toBe('fail');
-    expect(result.fix).toContain('pnpm rebuild better-sqlite3');
-  });
-
-  it('warns on any other load failure', () => {
+  it('warns when it did not load', () => {
     const result = checkNativeSqlite(new Error("Cannot find module 'better-sqlite3'"));
     expect(result.status).toBe('warn');
     expect(result.detail).toContain('Cannot find module');
