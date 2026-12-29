@@ -4,8 +4,8 @@
     "`pm-go-needed` label (queue-pm-go-label.yml) and needs the PM's GO naming its merged head",
     "(`dorkos-pm-go v1 repo=<owner/name> pr=<n> head=<full sha>` plus the PM's provenance line; contributing/ci.md,",
     "\"The PM's GO\"). The label never blocks a merge. Matching: scripts/ci/pm-go-paths.jq. Fixtures:",
-    "scripts/test-pm-go-paths.sh. Only the PM's cases live here: migrations and auth/permissions are",
-    "Security's and QA's, never listed. Globs: `**` any depth, `*` and `?` within one path segment.",
+    "scripts/test-pm-go-paths.sh. Only cases a path can show live here: the release lead finds the others",
+    "(permissions, migrations that change stored data) by hand before each cut. Globs: `**` any depth, `*` and `?` within one path segment.",
     "A case with `rows` reads the changed rows of the file's patch, by the rule of that name in the",
     "module; no patch, or a row it cannot read, counts. A case with `unlessAlso` does not apply when",
     "the same change also touches one of those paths."

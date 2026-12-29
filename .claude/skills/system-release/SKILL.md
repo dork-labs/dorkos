@@ -122,7 +122,7 @@ If backfilling: write one fragment per missing change under `changelog/unrelease
 
 Verify that any changes to the user-config schema since the last release have a paired `conf` migration. Missing migrations silently break upgrades for existing users, so catch it here before the cut.
 
-Two parts of this are code (DOR-5123), so this check is a second look rather than the only one: every PR runs `scripts/config-migration/check-config-migration.ts` in the required `typecheck` job, and `release-commit.ts` raises the version to the newest `CONFIG_MIGRATIONS` key above the last release. A config migration also means the PM's own GO is needed (6.1).
+Two parts of this are code (DOR-5123), so this check is a second look rather than the only one: every PR runs `scripts/config-migration/check-config-migration.ts` in the required `typecheck` job, and `release-commit.ts` raises the version to the newest `CONFIG_MIGRATIONS` key above the last release. A config migration that changes, moves or deletes stored data also needs the PM's GO on its pull request (6.1).
 
 **Do this check inline in the main context (no subagent).** The diff is small (usually <500 lines) and the judgment calls ("is this an added field with a default? a rename? a type change?") benefit from full project knowledge.
 
@@ -355,19 +355,23 @@ A release is the natural checkpoint for the decision/docs/research records. Land
 
 ### 6.1: Who says go
 
-**Who says go for a daily release (PM, Dec 16).** A routine daily release ships
-on QA's GO at the exact P plus the gate's SHIP, with no PM go per release. The
-PM's own GO, naming P, is still needed when the release carries any of:
+**Who says go for a daily release (PM, Dec 29).** A daily release ships on QA's
+GO at the exact P plus the gate's SHIP. A green `release-qa.yml` run counts as
+QA's GO by itself, and QA doesn't hold it for the PM.
 
-- a database or config migration;
+**The PM's GO** is a comment on the pull request, naming its merged head
+(`contributing/ci.md`, "The PM's GO"). It counts for the release too, unless it
+says otherwise. There is no separate PM GO naming P. It is needed for:
+
 - a permission, trust or auth change;
-- a breaking or removed user feature;
-- a default flipped;
-- anything that makes a public claim (pricing, sharing, privacy).
+- a migration that changes, moves or deletes stored data (one that only adds
+  tables, columns or indexes needs none);
+- a breaking change or removed feature;
+- a changed default;
+- a public claim (pricing, sharing, privacy).
 
-The `QA GO needed` issue lists these, so QA checks the range for them and takes
-any it finds to the PM before posting its GO. The gate does not tell these apart:
-QA holding its GO until the PM's go is what enforces it.
+No code checks this. The release lead looks through the range before each cut,
+and holds the cut if one of those merges has no PM GO.
 
 **Every release needs QA and Security to have passed P itself** (DOR-5689).
 However few commits the release holds, the gate refuses without both:
@@ -457,7 +461,7 @@ A run that stops part way is safe: the next run resumes it (`RESUME`, or `ROLLBA
 gh run view <run-id> -R dork-labs/dorkos --log | grep -E "Decision: |Pick: "
 ```
 
-Right after the cut, send QA the version and the full P and ask for its GO; never paste the GO line itself when you ask (on a line of its own it counts). Check whether the range needs the PM's GO (6.1). Once the release PR has merged and the tag waits for QA's GO alone, the next run opens (or finds) a `release-ok` issue titled `QA GO needed: vX.Y.Z at <P>` and links it from its summary: QA posts the GO there.
+Right after the cut, send QA the version and the full P and ask for its GO; never paste the GO line itself when you ask (on a line of its own it counts). The look for merges that need the PM's GO comes before the cut, not here (6.1). Once the release PR has merged and the tag waits for QA's GO alone, the next run opens (or finds) a `release-ok` issue titled `QA GO needed: vX.Y.Z at <P>` and links it from its summary: QA posts the GO there.
 
 ### 6.3: Move it along
 
