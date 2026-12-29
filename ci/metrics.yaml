@@ -333,6 +333,14 @@ tracked:
       none started. Read by hand from queue-flake-rerun.yml's run logs and the
       runs API (`run_attempt`, `run_started_at`); not computed by the daily
       collector. Lower is better.
+  - id: tracked.flake-list-sweep-wait
+    unit: minutes
+    definition: >-
+      For each push to main in the window that changed ci/known-flakes.txt or
+      ci/known-job-flakes.txt, the longest wait in minutes from the push to the
+      next sweep run of queue-flake-rerun.yml (event `push` or `schedule`)
+      starting. Read by hand from the runs API; not computed by the daily
+      collector. Lower is better.
   - id: tracked.job-flake-pr-wait
     unit: minutes
     definition: >-
