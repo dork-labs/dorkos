@@ -100,6 +100,23 @@ describe('another computer’s tool call in another phase', () => {
     expect(events.map((event) => event.summary)).toEqual(['Used Bash']);
   });
 
+  it('says a call came after its turn ended, with the time the computer gives, in any phase', () => {
+    const cameLate = { computerTime: Date.UTC(2026, 0, 2, 3, 4, 5) };
+    writeRuntimeToolCall({ ...call, cameLate, phase: 'still_running' }, 'ok');
+    writeRuntimeToolCall({ ...call, cameLate }, 'ok');
+    const unread = { computerTime: Number.MAX_SAFE_INTEGER };
+    writeRuntimeToolCall({ ...call, toolCallId: 'toolu_2', cameLate: unread }, 'ok');
+    writeRuntimeToolCall({ ...call, toolCallId: 'toolu_3' }, 'ok');
+    const said =
+      'Came after its turn ended; the computer says it was made at 2026-01-02T03:04:05.000Z';
+    expect(events.map((event) => event.reason ?? null)).toEqual([
+      said,
+      said,
+      'Came after its turn ended; the computer gave no time that can be read',
+      null,
+    ]);
+  });
+
   it('names the helper a started helper’s row is, and reads a read-only call as access', () => {
     writeRuntimeToolCall({ ...call, toolCallId: 'task_1', phase: 'helper_started' }, 'ok');
     writeRuntimeToolCall({ ...call, name: 'Read', phase: 'still_running' }, 'ok');

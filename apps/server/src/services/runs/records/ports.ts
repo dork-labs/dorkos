@@ -170,6 +170,8 @@ export interface RecordPorts {
       phase?: ToolCallPhase;
       /** A call with no live run (R1): the row says so, and whether the computer claimed another actor. */
       runless?: { claimDiffered: boolean };
+      /** A call that came once its run was over: the row says so, and when the computer says it was made. */
+      cameLate?: { computerTime: number };
     },
     outcome: 'ok' | 'failed' | 'refused',
     error?: string
