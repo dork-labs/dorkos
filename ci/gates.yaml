@@ -415,6 +415,11 @@ gates:
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. Uploads the day's timed-slot artifact once a slot run's plan and chosen step finished, so no later cron or backstop run repeats the day's slot.
 
+  # --- release-slot.yml ---
+  - id: wf.release-slot.slot-wait
+    source: .github/workflows/release-slot.yml
+    purpose: Never gates a merge. Started by a push to main or a schedule in the hours before the daily release's 12:07 UTC slot, sleeps until just past it and ends, so its finish wakes daily-release.yml on a day with no merge after the slot; outside those hours it ends at once. No permission, no secret, no checkout.
+
   # --- release-wake.yml ---
   - id: wf.release-wake.wake
     source: .github/workflows/release-wake.yml
