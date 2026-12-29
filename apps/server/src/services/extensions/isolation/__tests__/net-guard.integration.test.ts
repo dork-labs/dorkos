@@ -7,7 +7,7 @@
  * Every destination is a local server this test owns, so nothing reaches the
  * internet, and "undeclared" means a real port that would have answered.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
@@ -22,6 +22,9 @@ import {
   type CountingServer,
   type Harness,
 } from './isolation-harness.js';
+
+// On a slow Windows runner, setup has passed the default 10 s hook limit and a test the 5 s one.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 const DENIED = 'ERR_EXTENSION_NET_DENIED';
 
