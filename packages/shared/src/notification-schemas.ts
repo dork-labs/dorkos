@@ -228,6 +228,13 @@ export const NOTIFICATION_KINDS = [
    */
   'program.carried_over',
   /**
+   * Programs (API keys) that read all chats and whose Files on this computer was
+   * never set. One standing notice, closed once each is set.
+   */
+  'program.files_unset',
+  /** Said once: programs set to Its own chats can't add a folder as an agent. */
+  'program.own_chats_files',
+  /**
    * A Claude account folder holds a sign-in DorkOS has not seen there before,
    * or a different one than it had (DOR-3245). Nothing pauses: DorkOS just
    * stops picking that folder on its own until the person confirms it.

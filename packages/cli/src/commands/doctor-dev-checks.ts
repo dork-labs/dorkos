@@ -104,32 +104,17 @@ export function checkOrphanedWatchers(processes: readonly RunningProcess[]): Che
 /**
  * Whether the native SQLite binding loads in plain Node.
  *
- * Building the desktop app rebuilds `better-sqlite3` against Electron's ABI. It
- * then loads fine inside Electron and not at all anywhere else, so vitest
- * workers across several packages are killed outright with nothing in the
- * output that points at the desktop build that caused it.
- *
- * @param loadError - The error thrown by requiring the binding, or `null` when it loaded.
- * @returns A `pass` when it loaded, a `fail` on an ABI mismatch, a `warn` otherwise.
+ * @param loadError - The error thrown by opening a database, or `null` when it opened.
+ * @returns A `pass` when it opened, a `warn` otherwise.
  */
 export function checkNativeSqlite(loadError: Error | null): CheckResult {
   if (loadError === null) {
     return { label: 'SQLite native module loads', status: 'pass' };
   }
-  if (loadError.message.includes('NODE_MODULE_VERSION')) {
-    return {
-      label: 'SQLite native module was built for the wrong runtime',
-      status: 'fail',
-      detail:
-        'It was compiled against Electron, so plain Node cannot load it. Test workers are ' +
-        'killed with no message that points here — this is almost always the desktop build.',
-      fix: 'Rebuild it for Node:\n  pnpm rebuild better-sqlite3',
-    };
-  }
   return {
     label: 'SQLite native module did not load',
     status: 'warn',
     detail: loadError.message,
-    fix: 'Rebuild it:\n  pnpm rebuild better-sqlite3',
+    fix: 'Install it again:\n  pnpm install --force',
   };
 }

@@ -32,6 +32,7 @@ Every environment variable read by the dorkos command. A name that is not here d
 - `FLY_CONFIG_DIR`: Where Fly's command line tool keeps its settings, passed on to it during setup.
 - `GH_CONFIG_DIR`: Where GitHub's command line tool keeps its settings, passed on to it during setup.
 - `HOME`: The user's home folder, passed on to the tools that set up a space.
+- `INVOCATION_ID`: Set by systemd for each service it starts. On a computer too old for DorkOS, the service then stops once instead of restarting forever.
 - `LOCALAPPDATA`: The Windows local app folder, set by the system, where Chrome is looked for.
 - `LOG_LEVEL`: How much DorkOS logs, by level name. A command flag wins over it.
 - `NEON_API_KEY`: A Neon key. When set, setup signs in to Neon with it instead of your saved Neon sign-in. _Secret._

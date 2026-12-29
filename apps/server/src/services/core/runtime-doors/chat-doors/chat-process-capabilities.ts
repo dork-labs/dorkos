@@ -18,7 +18,7 @@
  * parse is refused first, then a chat the caller may not read answers as one that
  * does not exist, and only then is the body read. A fork also runs only where its
  * caller may start a chat, asked with the launcher the server read from the request
- * (`callerFacts: ['launcher']`), never from the input.
+ * (`callerFacts: ['launcher', 'turnLaunch']`), never from the input.
  *
  * **Switch now** ends an agent's running work on a person's say-so, so it is the
  * owner's alone (`callerBar: 'account-owner'`), in the hand route's two sentences.
@@ -63,6 +63,9 @@ import { orUnexpectedFault, UNEXPECTED_FAULT_ERRORS } from './unexpected-chat-fa
 
 /** Who is forking, as the launch place rule reads it. */
 type ForkLauncher = NonNullable<HttpCallerFacts['launcher']>;
+
+/** Why a caller may not name a folder, as the launch facts answer it. */
+type ForkFolderRefusal = NonNullable<HttpCallerFacts['turnLaunch']>['folderRefusal'];
 
 /** The hand routes' own refusals, word for word. */
 const FORK_REFUSALS = {
@@ -142,6 +145,8 @@ function refusedPlace(payload: unknown): RebuiltRefusal | undefined {
 interface ForkAsk {
   /** Who is forking, which decides where the new chat may run. */
   readonly launcher: ForkLauncher;
+  /** Why the caller may not name a folder, if this call carries an answer about its caller. */
+  readonly folderRefusal: ForkFolderRefusal | undefined;
   /** The folder the caller named, if any. */
   readonly cwd: string | undefined;
   /** How much of the chat to copy, and what to call the copy. */
@@ -262,7 +267,7 @@ const forkCapability = defineCapability({
       query: ['cwd'],
       bodyField: 'request',
       success: 201,
-      callerFacts: ['launcher'],
+      callerFacts: ['launcher', 'turnLaunch'],
       stability: 'stable',
     },
   },
@@ -300,6 +305,7 @@ const forkCapability = defineCapability({
       work.fork(chatId, {
         // A call that carries no answer about its caller is nobody DorkOS can name.
         launcher: context.request?.callerFacts?.launcher ?? { kind: 'unidentified' },
+        folderRefusal: context.request?.callerFacts?.turnLaunch?.folderRefusal,
         cwd: input.cwd || undefined,
         request,
       })

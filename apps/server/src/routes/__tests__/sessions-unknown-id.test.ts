@@ -102,6 +102,7 @@ import type { ApiEnv } from '../../http/api-chain.js';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { createSessionRoutes } from '../sessions.js';
 import { mountSessionRoutes } from './chat-read-routes.js';
+import { filesRefusal } from '../../lib/program-reach/file-doors.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { programReachGate } from '../../middleware/program-reach-gate.js';
 import { installPrograms, keyUser } from '../../lib/program-reach/__tests__/program-fixture.js';
@@ -228,7 +229,7 @@ let storedMode: string;
 let releaseTurn: () => void;
 
 /** Post to the chat as `user`, from this computer. */
-async function post(body: Record<string, unknown>, user: RequestUser) {
+async function post(body: Record<string, unknown>, user: RequestUser, status = 202) {
   const app = new Hono<ApiEnv>().use('*', async (c, next) => {
     c.set('user', user);
     c.set('body', body);
@@ -242,7 +243,7 @@ async function post(body: Record<string, unknown>, user: RequestUser) {
     { method: 'POST', headers, body: JSON.stringify(body) },
     { incoming: { headers, socket: { remoteAddress: '127.0.0.1' } } } as never
   );
-  expect(res.status).toBe(202);
+  expect(res.status).toBe(status);
   return (await res.json()) as { outcome?: { applied: string; degradedBecause?: string } };
 }
 
@@ -318,6 +319,32 @@ describe('a program’s message, as the runtime receives it (DOR-5325)', () => {
       permissionCeiling: ACT,
       carriedMarks: { outsider: true },
     });
+  });
+
+  it('refuses a new chat in a folder no agent has, and keeps a chat in its own', async () => {
+    fakeRuntime.withScenarios([quickTurn]);
+    const asked = { content: 'hello', create: true };
+    // Its own folder wins over the one named, so naming another changes nothing.
+    await post({ ...asked, cwd: '/made-up' }, keyUser('key-act'));
+    expect(await turnOpts(1)).toMatchObject({ cwd: FOLDER });
+    bound = false;
+    const refused = { code: 'forbidden', detail: filesRefusal('folder', 'all').error };
+    for (const named of [{ cwd: '/made-up' }, { agentPath: '/made-up' }]) {
+      expect(await post({ ...asked, ...named }, keyUser('key-act'), 403)).toMatchObject(refused);
+    }
+    // In an agent's folder, a name that isn't its full path is judged by where it leads.
+    fs.symlinkSync(os.tmpdir(), path.join(FOLDER, 'link'));
+    vi.spyOn(process, 'cwd').mockReturnValue(FOLDER);
+    const home = (dir: string | undefined) =>
+      dir && path.resolve(dir).startsWith(FOLDER)
+        ? { kind: 'home', home: FOLDER }
+        : { kind: 'none' };
+    setSessionAgentFacts({ ...unwiredFacts, home: home as never });
+    for (const cwd of ['~/made-up', `${FOLDER}/link/../made-up`, `${FOLDER}/link`]) {
+      expect(await post({ ...asked, cwd }, keyUser('key-act'), 403), cwd).toMatchObject(refused);
+    }
+    vi.mocked(process.cwd).mockRestore();
+    expect(fakeRuntime.sendMessage).toHaveBeenCalledOnce();
   });
 
   it('keeps a trusted key’s steer out of a person’s looser turn, and runs it after at its level', async () => {

@@ -41,8 +41,11 @@ import { setChatTurnRecordDb } from '../../../../core/turn-power/chat-row/chat-t
 import { newChatMode } from '../../../../core/turn-power/new-chat-mode.js';
 import { StartWorkService, setStartWorkService } from '../../../../extensions/start-work.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../../runtimes/claude-code/runtime-constants.js';
+import type { PendingInteraction } from '../../../../runtimes/claude-code/messaging/interaction-wait.js';
 import { createCanUseTool } from '../../../../runtimes/claude-code/messaging/interactive-handlers.js';
 import { turnPermissionMode } from '../../../../runtimes/claude-code/turn-permission.js';
+import { setStartCardLevel } from '../../../../runtimes/start-card.js';
+import { startCardLevelFor } from '../../../../core/operator/agent-tools/start-spin-off-capability.js';
 import { CODEX_CAPABILITIES } from '../../../../runtimes/codex/runtime-constants.js';
 import { DOE_CAPABILITIES } from '../../../../runtimes/doe/runtime-constants.js';
 import { OPENCODE_CAPABILITIES } from '../../../../runtimes/opencode/runtime-constants.js';
@@ -62,6 +65,7 @@ import {
   externalStart,
   inSessionStart,
   startCardMode,
+  startToolDeps,
 } from './session-start-capability.fixture.js';
 
 registerClaudeCodeFacts();
@@ -93,8 +97,8 @@ const deps = () =>
 const agentLevelIs = (stop: PermissionStop) =>
   initPermissionGate({ readAgentPermissions: async () => ({ filesAndCommands: stop }) });
 
-/** Put one command to Claude Code's real tool check, as the turn's launch sets the session up. */
-async function commandIn(sessionId: string, opts: MessageOpts | undefined) {
+/** Claude Code's real tool check over a chat's session, set up as the turn's launch does. */
+function claudeCheck(sessionId: string, opts: Partial<MessageOpts> | undefined) {
   const session = {
     permissionMode: runtimeRegistry.storedPermissionModeOf(sessionId) ?? 'default',
     ...(opts?.levelPermissionMode ? { turnLevelMode: opts.levelPermissionMode } : {}),
@@ -102,13 +106,9 @@ async function commandIn(sessionId: string, opts: MessageOpts | undefined) {
     ...(opts?.runId ? { turnRunId: opts.runId } : {}),
     sdkSessionId: sessionId,
     cwd: home,
-    pendingInteractions: new Map(),
+    pendingInteractions: new Map<string, PendingInteraction>(),
     eventQueue: [] as StreamEvent[],
   };
-  const stop = new AbortController();
-  const asked = new Promise<'asks a person'>((resolve) => {
-    Object.assign(session, { eventQueueNotify: () => resolve('asks a person') });
-  });
   const check = createCanUseTool(
     session as unknown as Parameters<typeof createCanUseTool>[0],
     { debug: vi.fn(), info: vi.fn() } as unknown as Parameters<typeof createCanUseTool>[1],
@@ -119,6 +119,16 @@ async function commandIn(sessionId: string, opts: MessageOpts | undefined) {
     undefined,
     sessionId
   );
+  return { session, check };
+}
+
+/** Put one command to Claude Code's real tool check. */
+async function commandIn(sessionId: string, opts: MessageOpts | undefined) {
+  const { session, check } = claudeCheck(sessionId, opts);
+  const stop = new AbortController();
+  const asked = new Promise<'asks a person'>((resolve) => {
+    Object.assign(session, { eventQueueNotify: () => resolve('asks a person') });
+  });
   const answer = check('Bash', { command: 'touch made-up' }, {
     signal: stop.signal,
     toolUseID: 'command',
@@ -234,6 +244,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  setStartCardLevel(undefined);
   setSpinOffTurnPort(undefined);
   uninstallRunRecord();
   setStartWorkService(undefined);
@@ -418,5 +429,52 @@ describe('a chat started during an API key’s turn, by an agent at Full autonom
     expect(await cardFor(ACT)).toBe('acceptEdits');
     expect(await cardFor(ASK)).toBe('default');
     expect(await cardFor()).toBe('default');
+  });
+
+  it('names the same level on Claude Code’s own card, and starts with what was asked', async () => {
+    agentLevelIs('autonomy');
+    setStartCardLevel(startCardLevelFor(() => startToolDeps(deps())));
+    const args = { prompt: 'x', cwd, permissionMode: 'default' };
+    const cardFor = async (permissionCeiling?: MessageOpts['permissionCeiling']) => {
+      await turnIn('parent-chat', permissionCeiling ? { permissionCeiling } : {});
+      const { session, check } = claudeCheck('parent-chat', {
+        permissionCeiling: permissionCeiling ?? { asks: 'always', reach: 'edit' },
+      });
+      const answer = check('mcp__dorkos__session_start', args, {
+        signal: new AbortController().signal,
+        toolUseID: 'start',
+      } as Parameters<typeof check>[2]);
+      await vi.waitFor(() => expect(session.pendingInteractions.has('start')).toBe(true));
+      const card = session.eventQueue.find((event) => event.type === 'approval_required')!;
+      const shown = (card.data as { input: string }).input;
+      const waiting = session.pendingInteractions.get('start')!;
+      expect(waiting).toMatchObject({ snapshot: { input: shown } });
+      (waiting.resolve as (yes: boolean) => void)(true);
+      expect(await answer).toEqual({ behavior: 'allow', updatedInput: args });
+      return JSON.parse(shown);
+    };
+    expect(await cardFor(ACT)).toEqual({ ...args, permissionMode: 'acceptEdits' });
+    expect(await cardFor(ASK)).toEqual(args);
+    expect(await cardFor()).toEqual(args);
+    // When the level cannot be worked out, the card shows what was asked.
+    setStartCardLevel(() => Promise.reject(new Error('made up')));
+    expect(await cardFor(ACT)).toEqual(args);
+    setStartCardLevel(undefined);
+    expect(await cardFor(ACT)).toEqual(args);
+  });
+
+  it('puts up no card once the turn is stopped', async () => {
+    const { session, check } = claudeCheck('parent-chat', { permissionCeiling: ACT });
+    const stop = new AbortController();
+    setStartCardLevel(async () => {
+      stop.abort();
+      return 'acceptEdits';
+    });
+    const answer = await check('mcp__dorkos__session_start', { prompt: 'x' }, {
+      signal: stop.signal,
+      toolUseID: 'start',
+    } as Parameters<typeof check>[2]);
+    expect(answer.behavior).toBe('deny');
+    expect(session.eventQueue).toEqual([]);
   });
 });

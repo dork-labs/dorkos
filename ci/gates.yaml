@@ -122,6 +122,9 @@ gates:
   - id: wf.cli-smoke-test.integration-test
     source: .github/workflows/cli-smoke-test.yml
     purpose: Runs the Docker integration image end to end against the packed CLI.
+  - id: wf.cli-smoke-test.old-linux
+    source: .github/workflows/cli-smoke-test.yml
+    purpose: On Debian 11, whose glibc is too old for our SQLite binary, proves the packed CLI says so before touching data and that going back a version starts on the same data. Also proves the CLI starts on Alpine.
   - id: wf.cli-smoke-test.codex-docker-sandbox
     source: .github/workflows/cli-smoke-test.yml
     purpose: Builds the product image and proves, on Ubuntu's AppArmor, that with the opt-in seccomp profile Codex's sandbox gets past seccomp and is refused by AppArmor's mount rule, and that it fails closed on Docker's default, with the same user, capability sets, NoNewPrivs and AppArmor label in both.

@@ -146,9 +146,7 @@ describe('the sheet', () => {
     await user.click(within(sheet).getByLabelText('Act'));
     await user.click(within(sheet).getByLabelText('All chats'));
     expect(within(sheet).getByText('Works at the Act level')).toBeInTheDocument();
-    expect(
-      within(sheet).getByText('Reads every chat, and the files DorkOS can open')
-    ).toBeInTheDocument();
+    expect(within(sheet).getByText('Reads every chat')).toBeInTheDocument();
     await user.click(within(sheet).getByRole('button', { name: 'Save' }));
     expect(updateProgram).toHaveBeenCalledWith('key-1', {
       level: PROGRAM_LEVELS.Act,
@@ -178,6 +176,48 @@ describe('the sheet', () => {
     // Nothing else changed: keeping All chats is the choice, and saving sends it.
     await user.click(within(sheet).getByRole('button', { name: 'Save' }));
     expect(updateProgram).toHaveBeenCalledWith('key-2', { reach: 'all' });
+  });
+
+  it('offers files only with All chats, and says what turning them on gives', async () => {
+    const user = userEvent.setup();
+    const updateProgram = vi.fn().mockResolvedValue(NIGHTLY);
+    setup([NIGHTLY], { updateProgram });
+    const sheet = await open(user, 'Nightly report');
+    const files = () => within(sheet).queryByRole('switch', { name: 'Files on this computer' });
+    expect(files()).not.toBeInTheDocument();
+    expect(within(sheet).getByText(/It can’t open files itself/)).toBeInTheDocument();
+    await user.click(within(sheet).getByLabelText('All chats'));
+    expect(files()).not.toBeChecked();
+    await user.click(files()!);
+    expect(within(sheet).getByText('Opens files on this computer')).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }));
+    expect(updateProgram).toHaveBeenCalledWith('key-1', { reach: 'all', files: true });
+  });
+
+  it('shows files on and locked at Full autonomy, and sends no switch for it', async () => {
+    const user = userEvent.setup();
+    const all = { ...NIGHTLY, reach: 'all' as const };
+    const updateProgram = vi.fn().mockResolvedValue(all);
+    setup([all], { updateProgram });
+    const sheet = await open(user, 'Nightly report');
+    const files = within(sheet).getByRole('switch', { name: 'Files on this computer' });
+    expect(files).not.toBeChecked();
+    await user.click(within(sheet).getByLabelText('Full autonomy'));
+    expect(files).toBeChecked();
+    expect(files).toBeDisabled();
+    expect(within(sheet).getByText('Full autonomy includes files.')).toBeInTheDocument();
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }));
+    expect(updateProgram).toHaveBeenCalledWith('key-1', { level: PROGRAM_LEVELS['Full autonomy'] });
+  });
+
+  it('sends files never asked about as they show, so one save answers it', async () => {
+    const user = userEvent.setup();
+    const asked = { ...CARRIED, carriedOver: false, files: null };
+    const updateProgram = vi.fn().mockResolvedValue({ ...asked, files: false });
+    setup([asked], { updateProgram });
+    const sheet = await open(user, 'Old sync');
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }));
+    expect(updateProgram).toHaveBeenCalledWith('key-2', { files: false });
   });
 
   it('offers the command line’s own key no raise, at the level its row shows', async () => {

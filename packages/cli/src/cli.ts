@@ -11,7 +11,8 @@ import { DEFAULT_PORT } from '@dorkos/shared/constants';
 import { LOG_LEVEL_MAP } from '@dorkos/shared/config-schema';
 import { attachTunnelPrintout } from './tunnel-printout.js';
 import { env } from './env.js';
-import { checkNodeVersion, diagnoseStartupError, formatDiagnostic } from './startup-diagnostics.js';
+import { diagnoseStartupError, formatDiagnostic } from './startup-diagnostics.js';
+import { stopIfTooOld } from './stop-if-too-old.js';
 import { classifyBoundary, startupBoundary, startupCwdFits } from './boundary-warning.js';
 import {
   initCliErrorReporting,
@@ -28,12 +29,8 @@ import { printStartupBanner } from './lib/startup-banner.js';
 import { parseCliArgs } from './parse-cli-args.js';
 import { recordInstallRef } from '@dorkos/shared/install-ref';
 
-// Early Node.js version guard — before any imports that could fail on older runtimes
-const nodeVersionIssue = checkNodeVersion();
-if (nodeVersionIssue) {
-  console.error(formatDiagnostic(nodeVersionIssue));
-  process.exit(1);
-}
+// Early Node.js and glibc guard — before anything reads or writes DorkOS's data
+stopIfTooOld();
 
 // Injected at build time by esbuild define
 declare const __CLI_VERSION__: string;

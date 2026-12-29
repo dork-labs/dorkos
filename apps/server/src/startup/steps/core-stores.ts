@@ -131,7 +131,7 @@ import { addPendingSettingsRecords } from '../../lib/command-line/pending-settin
 import { wireKeyAudit } from '../hub/key-audit.js';
 import { wireAgentPause } from '../../services/mesh/pause/index.js';
 import { agentPause } from '../../services/mesh/pause/agent-pause.js';
-import { directSendCallerRevoked } from './agent-persona-deps.js';
+import { runCallerRevoked } from './permissions/run-sender.js';
 import { isAgentLaunchCapFull } from '../../services/session/launch/launch-cap.js';
 import type { ClaimDataDirectoryResult } from './data-directory.js';
 import type { OpenConfigAndDatabaseResult } from './config-and-database.js';
@@ -249,8 +249,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
     },
     ...runStartSources(db, refs),
     takeSeed: (sessionId, runId) => chatLinks.takeSeed(sessionId, runId),
-    // A program's direct send whose key no longer works never starts (send-to-an-agent §8.6).
-    callerRevoked: directSendCallerRevoked(db),
+    // A run whose sender's key or token no longer works never starts (send-to-an-agent §8.6).
+    callerRevoked: runCallerRevoked(db),
     returnSeed: (sessionId, runId, seed) => chatLinks.returnSeed(sessionId, runId, seed),
     // Mesh and the pause service start later, so the turn port reads them at call time.
     agentHome: () => {

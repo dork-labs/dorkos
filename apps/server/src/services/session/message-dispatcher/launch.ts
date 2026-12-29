@@ -162,6 +162,9 @@ function launchWithProgram(
     pending.delete(plan.messageId);
     setQueuedWaitingOn(plan.messageId, undefined);
     if (getMessageQueueStore()?.remove(plan.messageId)) emitQueueUpdate(plan.sessionKey);
+    if (verdict.senderGone) {
+      emitLifecycle({ phase: 'dropped', messageId: plan.messageId, reason: 'sender_gone' });
+    }
     logger.warn('[MessageDispatcher] a launch was dropped: its run had already ended', {
       sessionId: plan.sessionKey,
       runId: plan.runId,

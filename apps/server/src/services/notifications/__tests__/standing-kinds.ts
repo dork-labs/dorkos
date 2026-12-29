@@ -22,6 +22,27 @@ export const STANDING: NotificationKind[] = [
   'signin.required',
   'shell.check_down',
   'program.carried_over',
+  'program.files_unset',
   'extension.approval',
   'extension.decision',
 ];
+
+/** What a notice about programs (API keys) carries. */
+const NOTICE = { since: '2026-11-29T00:00:00Z', names: ['Nightly report'], total: 1 };
+
+/** A payload for each. */
+export const PROGRAM_PAYLOADS = {
+  'program.carried_over': NOTICE,
+  'program.files_unset': NOTICE,
+  'program.own_chats_files': NOTICE,
+};
+
+/** How loud each is: what a program reaches, and its files, are for the owner to set. */
+export const PROGRAM_TIERS = {
+  'program.carried_over': 'notable',
+  'program.files_unset': 'notable',
+  'program.own_chats_files': 'notable',
+} as const;
+
+/** The two that stand until the owner sets each program, and record both ends. */
+export const RECORDED_PROGRAMS = ['program.carried_over', 'program.files_unset'];

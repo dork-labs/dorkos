@@ -60,6 +60,8 @@ export const cliEnvSchema = z.object({
   EDITOR: z.string().optional(),
   NO_COLOR: z.string().optional(),
   TERM: z.string().optional(),
+  // How a computer that is too old tells a systemd service from a terminal (startup-diagnostics.ts).
+  INVOCATION_ID: z.string().optional(),
 });
 
 export const env = cliEnvSchema.parse(process.env);

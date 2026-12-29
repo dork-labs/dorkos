@@ -17,6 +17,7 @@ import { CHAT_MESSAGE_MAX, isChatClientId } from '@dorkos/shared/chat-client-id'
 import { getMessageQueueStore, setQueuedWaitingOn } from '../message-queue-store.js';
 import { emitQueueUpdate } from '../queue-stream-events.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
+import { turnFacts } from '../turn-port/facts.js';
 import {
   launching,
   pending,
@@ -32,6 +33,13 @@ import { toRuns } from './run-feed.js';
  * @internal Exported for testing.
  */
 export const CHAT_DRAIN_JOIN_MAX = 5 * CHAT_MESSAGE_MAX;
+
+/** Whether a row's own sender may no longer send, or nobody can tell: it launches alone, and is asked there. */
+function senderGone(messageId: string): boolean {
+  const runId = pending.get(messageId)?.runId;
+  if (runId === undefined || !turnFacts()?.dispatcher) return false;
+  return toRuns('joining sender', (feed) => feed.callerGone?.(runId) === true, true);
+}
 
 /**
  * Fold contiguous waiting chat rows behind the launching head into its turn.
@@ -77,7 +85,8 @@ export function joinWaitingChatRows(sessionId: string, headRowId: string): void 
       (next.heldToDefault === true && head.heldToDefault !== true) ||
       // And only a head that kept the same limits (DOR-4350): the joined turn launches under
       // the head's, and a row's mark, ceiling or unattended answer must not be dropped.
-      JSON.stringify(next.carriedLimits) !== JSON.stringify(head.carriedLimits)
+      JSON.stringify(next.carriedLimits) !== JSON.stringify(head.carriedLimits) ||
+      senderGone(next.id)
     ) {
       break;
     }

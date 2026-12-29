@@ -126,14 +126,15 @@ describe('an agent’s setup', () => {
   it('is the person’s only over HTTP for a key with own reach', async () => {
     const before = files();
     const at = `/api/agents/current?path=${encodeURIComponent(home)}`;
-    for (const [method, url, body] of [
-      ['GET', at, undefined],
-      ['PATCH', at, { memoryContent: 'made-up memory' }],
-      ['PATCH', `/api/mesh/agents/${agentId}`, { persona: 'made-up persona' }],
+    // Reading an agent by its folder is answered by the files rule first (`file-doors.ts`).
+    for (const [method, url, body, code] of [
+      ['GET', at, undefined, 'forbidden'],
+      ['PATCH', at, { memoryContent: 'made-up memory' }, 'person_only'],
+      ['PATCH', `/api/mesh/agents/${agentId}`, { persona: 'made-up persona' }, 'person_only'],
     ] as const) {
       const refused = await send(method, url, body, callers.own);
       expect(refused.status, `${method} ${url}`).toBe(403);
-      expect(JSON.parse(refused.text)).toMatchObject({ code: 'person_only' });
+      expect(JSON.parse(refused.text), `${method} ${url}`).toMatchObject({ code });
     }
     expect(files()).toEqual(before);
   });

@@ -87,9 +87,9 @@ function build() {
   // off every launch fails "Process failed to launch!" (run 41521611799). This
   // test build alone turns it back on; nothing built here is ever shipped.
   run('pnpm', ['--filter', '@dorkos/desktop', 'run', 'pack', '--', ...TEST_BUILD_OVERRIDES]);
-  // Packaging rebuilt the native addons for Electron; put them back for system
+  // Packaging rebuilt node-pty for Electron; put it back for system
   // Node so the rest of the workspace (and this run's tooling) keeps working.
-  run('pnpm', ['rebuild', 'better-sqlite3', 'node-pty']);
+  run('pnpm', ['rebuild', 'node-pty']);
 }
 
 const steps: Array<Record<string, unknown>> = [];

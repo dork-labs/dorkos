@@ -151,6 +151,9 @@ export const NOTIFICATION_ICONS: Record<NotificationKind, LucideIcon> = {
   'agent.folder_rules_too_long': ShieldAlert,
   // Programs from before programs existed still reach all chats (DOR-5313).
   'program.carried_over': KeyRound,
+  // Which programs have files is the owner's choice, made in Settings.
+  'program.files_unset': KeyRound,
+  'program.own_chats_files': KeyRound,
   'shell.check_down': ShieldAlert,
   'report.undelivered': MailX,
   // An agent moved or dropped a promise it made to the person (DOR-3034).
@@ -351,7 +354,9 @@ export function notificationLink(notification: NotificationDTO): NotificationLin
     kind === 'signin.check_added' ||
     kind === 'signin.check_removed' ||
     // Programs live in Settings → Login & security (DOR-5313).
-    kind === 'program.carried_over'
+    kind === 'program.carried_over' ||
+    kind === 'program.files_unset' ||
+    kind === 'program.own_chats_files'
   )
     return { ...appRoutes.home(), search: { settings: 'security' } };
   if (kind === 'agent.unreachable') {

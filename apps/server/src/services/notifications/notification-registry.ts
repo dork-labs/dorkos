@@ -46,11 +46,8 @@ import {
   extensionDecisionHistoryBody,
   subjectIdForCopy,
 } from './extension-decision-copy.js';
-import {
-  DECLARED_ENTRIES,
-  DECLARED_WIRED_KINDS,
-  type DeclaredPayloads,
-} from './declared-entries.js';
+import { DECLARED_ENTRIES, DECLARED_WIRED_KINDS } from './declared-entries.js';
+import type { DeclaredPayloads, ProgramStandingKind } from './declared-entries.js';
 import { RUN_COMPLETED_COPY, type RunCompletedPayload } from './run-completed-copy.js';
 import { SCHEDULE_ARMED_COPY, type ScheduleArmedPayload } from './schedule-armed-copy.js';
 
@@ -490,19 +487,18 @@ export type StandingNotificationKind =
 /**
  * The standing kinds that ALSO write a row the moment they begin — the
  * `standing-recorded` storage rule: a dead sign-in, a shell check that can't
- * start, and programs carried over from before programs existed.
+ * start, and programs their owner has yet to set.
  *
  * Named as its own type rather than folded into the union below because it is
  * the single deliberate hole in an otherwise total split: these are the only
- * kinds that legitimately reach BOTH `notify()` and `resolveStanding()`. A
- * reviewer can read the exception in one line, and adding a member is a diff
- * that has to argue for itself. `program.carried_over` argues it this way: its
+ * kinds that legitimately reach BOTH `notify()` and `resolveStanding()`, and
+ * adding a member is a diff that has to argue for itself. `program.carried_over` argues it this way: its
  * condition is durable (`program_callers.carried_over`), but no surface draws a
  * standing condition from that store, and the notice exists to be found in the
- * Inbox with its Review action; its words stay true on a row read later, and
- * the row that closes it says each one is set (DOR-5313).
+ * Inbox with its Review action; its words stay true later, and the row that
+ * closes it says so (DOR-5313). `program.files_unset` is the same.
  */
-export type RecordedStandingKind = 'signin.required' | 'shell.check_down' | 'program.carried_over';
+export type RecordedStandingKind = 'signin.required' | 'shell.check_down' | ProgramStandingKind;
 
 /**
  * The kinds that record something that happened — everything that is not

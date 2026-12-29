@@ -93,6 +93,7 @@ export interface ProgramChange {
   level?: ProgramLevel | null;
   wordsTrusted?: boolean;
   reach?: ProgramReach;
+  files?: boolean;
 }
 
 /**
@@ -106,7 +107,8 @@ export function gainTexts(program: ProgramView, change: ProgramChange): string[]
   const words: Record<ProgramGain, string> = {
     level: `Works at the ${programLevelName(change.level ?? null)} level`,
     wordsTrusted: 'Its messages count as yours',
-    reach: 'Reads every chat, and the files DorkOS can open',
+    reach: 'Reads every chat',
+    files: 'Opens files on this computer',
   };
   return programGains(program, change).map((gain) => words[gain]);
 }

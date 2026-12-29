@@ -191,8 +191,8 @@ async function handOver(
   }
   // Read before admission, so nothing awaits between its answer and the slot's claim.
   const facts = await accountFactsOf(deps, run, start.data);
-  // A direct send whose caller's key no longer holds starts no turn (spec `send-to-an-agent`
-  // §8.6). Asked after the await, so a key revoked while the facts were read still counts.
+  // A run whose sender may no longer send starts no turn (spec `send-to-an-agent` §8.6).
+  // Asked after the await, so a key revoked while the facts were read still counts.
   if (deps.port.callerRevoked(run)) {
     deps.starts.cancel(run.id, CALLER_REVOKED);
     return { kind: 'done' };

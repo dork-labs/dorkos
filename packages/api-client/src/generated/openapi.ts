@@ -2654,13 +2654,13 @@ export interface paths {
         };
         /**
          * See your programs
-         * @description Your API keys and what each may do: its level, whether its messages count as yours, and what it may read. Never a key. Newest first, a page at a time: pass `nextCursor` back as `cursor` for the next. A key made or revoked while paging can repeat or be missed.
+         * @description Your API keys and what each may do: its level, whether its messages count as yours, what it may read, and whether it has files. Never a key. Newest first, a page at a time: pass `nextCursor` back as `cursor` for the next. A key made or revoked while paging can repeat or be missed.
          */
         get: operations["program.list"];
         put?: never;
         /**
          * Make a program
-         * @description Make an API key for a program, with a name, a level, whether its messages count as yours, and what it may read. The key is shown once, in `key`, and never again. Held until the owner confirms it’s them, at this computer.
+         * @description Make an API key for a program, with a name, a level, whether its messages count as yours, what it may read, and whether it has files. The key is shown once, in `key`, and never again. Held until the owner confirms it’s them, at this computer.
          */
         post: operations["program.create"];
         delete?: never;
@@ -2688,7 +2688,7 @@ export interface paths {
         head?: never;
         /**
          * Change a program
-         * @description Rename a program, or change its level, whether its messages count as yours, or what it may read. A change that gives it more is held until the owner confirms it’s them; one that only lowers, narrows or renames runs at once. The command line’s own key is never raised.
+         * @description Rename a program, or change its level, whether its messages count as yours, what it may read, or whether it has files. A change that gives it more is held until the owner confirms it’s them; one that only lowers, narrows or renames runs at once. The command line’s own key is never raised.
          */
         patch: operations["program.update"];
         trace?: never;
@@ -19434,7 +19434,7 @@ export interface components {
             meta?: string;
         };
         /** @enum {string} */
-        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "wake.expired" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "computer.duplicate" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "program.carried_over" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed" | "install.id_missing" | "marketplace.security_update" | "marketplace.updates_available";
+        NotificationKind: "step-up.remote-refused" | "ask.pending" | "schedule.parked" | "schedule.armed_by_agent" | "approval.pending" | "session.error" | "turn.completed" | "run.completed" | "dm.received" | "mention.received" | "agent.note" | "dead-letter.created" | "agent.unreachable" | "signin.required" | "update.installed" | "report.daily" | "account.limited" | "account.reset" | "credits.refused" | "extension.approval" | "extension.decision" | "extension.stopped" | "extension.work_not_started" | "turn.restarted" | "wake.expired" | "community.owner-replacement" | "community.teammate-limit" | "community.teammate-limits-reset" | "spending.near-limit" | "spending.limit-reached" | "spending.meter-reset" | "browser.handoff" | "heartbeat.credits-offer" | "connector.destructive_pending" | "connector.destructive_executed" | "connector.access_narrowed" | "connector.write_available" | "mcp-server.tool_added" | "mcp-server.reserved_name" | "web.new_device" | "computer.duplicate" | "signin.check_added" | "signin.check_removed" | "agent.secret_files" | "agent.folder_rules_too_long" | "program.carried_over" | "program.files_unset" | "program.own_chats_files" | "account.signin_review" | "shell.check_down" | "report.undelivered" | "todo.changed" | "install.id_missing" | "marketplace.security_update" | "marketplace.updates_available";
         /** @enum {string} */
         NotificationTier: "blocking" | "notable" | "quiet";
         NotificationSubject: {
@@ -44375,12 +44375,14 @@ export interface operations {
                             /** @description Whether its messages count as the owner’s own. */
                             wordsTrusted: boolean;
                             /**
-                             * @description What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.
+                             * @description Which chats it may read: `own` its own conversations, `all` every chat on this computer.
                              * @enum {string}
                              */
                             reach: "own" | "all";
                             /** @description True while its reach is still the `all` an upgrade kept for it, not one chosen. */
                             carriedOver: boolean;
+                            /** @description Whether its owner turned on Files on this computer; null when never asked, which counts as off. A key at Full autonomy that reads all chats has files either way. */
+                            files: boolean | null;
                             /** @description True for the command line’s own saved key, which always runs at the lowest level. */
                             savedKey: boolean;
                             /** @description False for a key turned off; it is refused on every call. */
@@ -44530,6 +44532,8 @@ export interface operations {
                      * @enum {string}
                      */
                     reach?: "own" | "all";
+                    /** @description Files on this computer: whether it may read files, list folders, add agents, and start chats in any folder DorkOS can open. Needs `all` reach. */
+                    files?: boolean;
                 };
             };
         };
@@ -44570,12 +44574,14 @@ export interface operations {
                         /** @description Whether its messages count as the owner’s own. */
                         wordsTrusted: boolean;
                         /**
-                         * @description What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.
+                         * @description Which chats it may read: `own` its own conversations, `all` every chat on this computer.
                          * @enum {string}
                          */
                         reach: "own" | "all";
                         /** @description True while its reach is still the `all` an upgrade kept for it, not one chosen. */
                         carriedOver: boolean;
+                        /** @description Whether its owner turned on Files on this computer; null when never asked, which counts as off. A key at Full autonomy that reads all chats has files either way. */
+                        files: boolean | null;
                         /** @description True for the command line’s own saved key, which always runs at the lowest level. */
                         savedKey: boolean;
                         /** @description False for a key turned off; it is refused on every call. */
@@ -44848,10 +44854,12 @@ export interface operations {
                     /** @description Whether its messages count as the owner’s own. */
                     wordsTrusted?: boolean;
                     /**
-                     * @description What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.
+                     * @description Which chats it may read: `own` its own conversations, `all` every chat on this computer.
                      * @enum {string}
                      */
                     reach?: "own" | "all";
+                    /** @description Files on this computer: whether it may read files, list folders, add agents, and start chats in any folder DorkOS can open. Needs `all` reach. */
+                    files?: boolean;
                 };
             };
         };
@@ -44892,12 +44900,14 @@ export interface operations {
                         /** @description Whether its messages count as the owner’s own. */
                         wordsTrusted: boolean;
                         /**
-                         * @description What it may read: `own` its own conversations, `all` every chat and the files DorkOS can open.
+                         * @description Which chats it may read: `own` its own conversations, `all` every chat on this computer.
                          * @enum {string}
                          */
                         reach: "own" | "all";
                         /** @description True while its reach is still the `all` an upgrade kept for it, not one chosen. */
                         carriedOver: boolean;
+                        /** @description Whether its owner turned on Files on this computer; null when never asked, which counts as off. A key at Full autonomy that reads all chats has files either way. */
+                        files: boolean | null;
                         /** @description True for the command line’s own saved key, which always runs at the lowest level. */
                         savedKey: boolean;
                         /** @description False for a key turned off; it is refused on every call. */

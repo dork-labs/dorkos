@@ -27,7 +27,7 @@ const reachList = sql.raw(PROGRAM_REACHES.map((reach) => `'${reach}'`).join(', '
  * One program: a per-user API key, with what its owner set for it.
  *
  * A key with no row (one made through Better Auth's own routes) runs at the
- * lowest level, untrusted, with its own conversations only. Every key that
+ * lowest level, untrusted, with its own conversations only and no files. Every key that
  * existed when this table was made got a row with `reach = 'all'` and
  * `carried_over = 1`, so a script that already ran keeps reaching the chats it
  * reached; the owner is told until each one is set (spec §8.5).
@@ -53,6 +53,11 @@ export const programCallers = sqliteTable(
      * chosen. Cleared when the owner sets its reach.
      */
     carriedOver: integer('carried_over', { mode: 'boolean' }).notNull().default(false),
+    /**
+     * Whether its owner turned on **Files on this computer**. Null reads as off:
+     * the owner was never asked. Only a key that reads all chats may have it on.
+     */
+    files: integer('files', { mode: 'boolean' }),
     /** The owner account that last changed it; null for a row the upgrade wrote. */
     setBy: text('set_by'),
     /** When it last changed. ISO 8601 UTC. */
@@ -62,6 +67,10 @@ export const programCallers = sqliteTable(
     check('program_callers_reach', sql`${table.reach} IN (${reachList})`),
     check('program_callers_words_trusted', sql`${table.wordsTrusted} IN (0, 1)`),
     check('program_callers_carried_over', sql`${table.carriedOver} IN (0, 1)`),
+    check(
+      'program_callers_files',
+      sql`${table.files} IS NULL OR ${table.files} = 0 OR (${table.files} = 1 AND ${table.reach} = 'all')`
+    ),
     check(
       'program_callers_level_json',
       sql`${table.levelJson} IS NULL OR json_valid(${table.levelJson})`

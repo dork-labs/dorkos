@@ -13,10 +13,10 @@
  *
  * Declared here and spread into the registry, like `composio-write-notice.ts`.
  *
- * @module services/notifications/emitters/program-carried-over
+ * @module services/notifications/emitters/programs/program-carried-over
  */
 import type { NotificationActionDTO } from '@dorkos/shared/notification-schemas';
-import type { NotificationRegistryEntry } from '../notification-registry.js';
+import type { NotificationRegistryEntry } from '../../notification-registry.js';
 
 /** The payload of `program.carried_over`. */
 export interface ProgramCarriedOverPayloads {
@@ -39,13 +39,21 @@ function shown(name: string): string {
   return name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '?');
 }
 
+/**
+ * The programs a notice names, as one phrase: "A and B", or "A, B, C and 2 more".
+ *
+ * @param p - The first few names, by the owner's names, and how many there are in all.
+ */
+export function namedPrograms(p: { names: string[]; total: number }): string {
+  const names = p.names.map(shown);
+  const more = p.total - names.length;
+  return more > 0 ? `${names.join(', ')} and ${more} more` : names.join(' and ');
+}
+
 /** The title: on the open row, the programs left, in words that stay true once they're set. */
 function titleOf(p: ProgramCarriedOverPayloads['program.carried_over']): string {
   if (p.clearedAt) return 'Every program from before the update is set';
-  const names = p.names.map(shown);
-  const more = p.total - names.length;
-  const named = more > 0 ? `${names.join(', ')} and ${more} more` : names.join(' and ');
-  return `${named} kept access to all chats`;
+  return `${namedPrograms(p)} kept access to all chats`;
 }
 
 /** The entry, spread into the registry's `ENTRIES`. */
@@ -61,10 +69,7 @@ export const PROGRAM_CARRIED_OVER_ENTRIES: {
     locate: () => ({ subjectId: 'programs:carried-over' }),
     title: titleOf,
     // The spec's line, word for word (§8.5), while it stands.
-    body: (p) =>
-      p.clearedAt
-        ? undefined
-        : 'They can read every chat and the files DorkOS can open, until you change that.',
+    body: (p) => (p.clearedAt ? undefined : 'They can read every chat, until you change that.'),
     actions: (p) => (p.clearedAt ? [] : REVIEW),
     dedupeKey: (p) => `program-carried-over:${p.since}`,
     // Zero, as `shell.check_down` has: the two rows of an episode share this key on purpose.

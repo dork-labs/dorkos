@@ -144,6 +144,9 @@ export interface PendingAgentCompaction {
   recheck?: ReturnType<typeof setTimeout>;
 }
 
+/** Why a message left its queue without running ({@link DispatchLifecycleEvent}). */
+type DropReason = 'removed' | 'session_gone' | 'computer_busy' | 'sender_gone';
+
 /**
  * One moment in an accepted message's life, as {@link onDispatchLifecycle}
  * reports it, keyed by the message id the queue row and the turn share.
@@ -155,7 +158,8 @@ export interface PendingAgentCompaction {
  *   (DOR-4353). A resume starts it again with a fresh `started`.
  * - `dropped` — the message left the queue without running and never will:
  *   `removed` when a person took it off (Remove, or Stop clearing the queue),
- *   `session_gone` when the orphan sweep deleted its vanished session's queue.
+ *   `session_gone` when the orphan sweep deleted its vanished session's queue,
+ *   `sender_gone` when its sender may no longer send.
  *
  * A message whose launch the write-lock refused is NOT dropped: it goes back in
  * line ({@link returnToQueue}). That is why a queued message has no expiry
@@ -174,7 +178,7 @@ export type DispatchLifecycleEvent =
   /** It has waited a minute for a free agent program, and still does. */
   | { phase: 'waiting'; messageId: string }
   | { phase: 'held'; messageId: string; sessionId: string }
-  | { phase: 'dropped'; messageId: string; reason: 'removed' | 'session_gone' | 'computer_busy' };
+  | { phase: 'dropped'; messageId: string; reason: DropReason };
 
 /** Inputs for {@link dispatchMessage}. */
 export interface DispatchMessageOpts {

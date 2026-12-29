@@ -22,6 +22,7 @@
 import type { MeshCore } from '@dorkos/mesh';
 import type { SpaceTurnPort, TurnRun } from '../../../runs/index.js';
 import type { ChatMessageStore } from '../chat-message-store.js';
+import { droppedReason } from '../chat-queue-standing.js';
 import {
   CHAT_MESSAGE_SOURCE,
   CHAT_MOVED,
@@ -45,6 +46,8 @@ const UNSENT_REASONS: Partial<Record<string, string>> = {
   [CHAT_NOT_OPENED]: CHAT_NOT_OPENED_REASON,
   // It waited, and the chat it was sent to moved on meanwhile to one it can't reach (DOR-5677).
   chat_moved: CHAT_MOVED,
+  // Its sender lost its access before the message had a row in the chat's queue.
+  caller_revoked: droppedReason('sender_gone', 1),
 };
 
 /** A chat message's run that has not started yet, its words not yet a queue row. */

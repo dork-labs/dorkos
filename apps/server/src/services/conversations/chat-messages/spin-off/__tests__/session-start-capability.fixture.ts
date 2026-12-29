@@ -18,9 +18,18 @@ import { composeDorkOsToolServer } from '../../../../../startup/agent-tool-reach
 /** A call's MCP answer, as the tests read it. */
 type Answer = Promise<{ isError?: boolean; content: { type: 'text'; text: string }[] }>;
 
+/**
+ * The tool deps with the start handed in, as boot wires them.
+ *
+ * @param deps - The tool deps.
+ */
+export function startToolDeps(deps: AgentToolDeps): AgentToolDeps {
+  return { ...deps, coreReach: createCoreToolReach() };
+}
+
 /** The registry over `deps` with the start handed in, as boot wires it. */
 function spinOffRegistry(deps: AgentToolDeps) {
-  const operatorDeps = { ...deps, coreReach: createCoreToolReach() } as AgentToolDeps;
+  const operatorDeps = startToolDeps(deps);
   return {
     operatorDeps,
     registry: composeRegistry([chatStartSpinOffToolsDomain], { logger: noopLogger, operatorDeps }),

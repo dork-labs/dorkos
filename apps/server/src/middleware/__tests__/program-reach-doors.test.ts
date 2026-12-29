@@ -132,7 +132,7 @@ describe('doors that act on this computer, its agents or its mini apps', () => {
     const [method, path] = door.split(' ') as [string, string];
     install();
     expect(await call(method, path)).toBe(403);
-    installPrograms([{ id: 'key-own', row: { reach: 'all' } }]);
+    installPrograms([{ id: 'key-own', row: { reach: 'all', files: true } }]);
     expect(await call(method, path)).toBe(200);
   });
 

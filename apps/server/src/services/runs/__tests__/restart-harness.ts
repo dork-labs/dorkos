@@ -203,12 +203,14 @@ export function kill(): void {
  * @param facts - What this boot found beside the record.
  * @param opts.recover - False to leave recovery to the launch gate and the worker.
  * @param opts.recovery - What recovery reads, beside the runtimes' own declarations.
+ * @param opts.callerRevoked - Whether a run's sender may no longer send, as startup answers it.
  */
 export function boot(
   facts: BootFacts = {},
   opts: {
     recover?: boolean;
     recovery?: Pick<RunRecoveryDeps, 'settledElsewhere' | 'startsAgain'>;
+    callerRevoked?: (run: TurnRun) => boolean;
   } = {}
 ): RunRecord {
   h.boots += 1;
@@ -218,6 +220,7 @@ export function boot(
     computer: () => (h.computerWired ? computerFace() : undefined),
     agentHome: () => (id) => (id === AGENT.id ? AGENT.home : undefined),
     admission: { admission: { pausedAgent: () => undefined, machineFull: () => false } },
+    ...(opts.callerRevoked ? { callerRevoked: opts.callerRevoked } : {}),
     // As startup passes it: each runtime's own declaration, read per runtime.
     recovery: {
       capabilitiesOf: (type) =>

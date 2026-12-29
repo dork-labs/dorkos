@@ -138,6 +138,7 @@ const NOT_DELIVERED: Record<TurnRefusal | typeof TURN_NO_ANSWER, string> = {
     'Not answered: that chat’s agent stopped on an error first, often a usage limit. ' +
     'It reads this on its next turn.',
   'warm-ceiling': 'Not delivered: every agent on that computer was busy. Send it again later.',
+  'caller-revoked': 'Not delivered: whoever sent this no longer has access.',
   'pending-interaction': 'Not delivered: that chat is waiting on its person. Send it again later.',
   'crash-loop': 'Not delivered: that chat’s agent keeps stopping. Its person needs to look.',
   'account-pin':
@@ -176,6 +177,23 @@ export function settledFailureReason(refusal: string | undefined): string {
     NOT_DELIVERED[refusal as TurnRefusal] ??
     'Not delivered: that chat could not start. Send it again later.'
   );
+}
+
+/**
+ * What a sender reads for a message that left its queue without running.
+ *
+ * @param reason - Why it left, as the dispatcher's `dropped` event says it.
+ * @param together - How many messages were to run in that one turn.
+ */
+export function droppedReason(reason: string, together: number): string {
+  if (reason === 'session_gone') return 'The chat it was waiting in no longer exists.';
+  if (reason === 'sender_gone') {
+    // One of them lost its access, and nothing here says which.
+    return together > 1
+      ? 'Not delivered: it was to run with a message whose sender no longer has access. Send it again.'
+      : NOT_DELIVERED['caller-revoked'];
+  }
+  return 'Someone took it off the chat’s queue, or pressed Stop.';
 }
 
 /**
