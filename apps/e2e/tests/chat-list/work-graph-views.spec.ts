@@ -67,7 +67,10 @@ async function shootBothThemes(page: Page, testInfo: TestInfo, name: string) {
   }
 }
 
-/** Four pull requests: one of each state, one of them from a chat below, and one GitHub says nothing of. */
+/**
+ * Four pull requests: one of each state, one of them from a chat below, and one GitHub says
+ * nothing of. The second name fits a phone's row only until its state's word is beside it.
+ */
 const PULL_REQUESTS = {
   items: [
     {
@@ -77,8 +80,8 @@ const PULL_REQUESTS = {
       links: [{ relation: 'opened', chatId: 'CHAT', recordedAt: '2026-11-25T10:00:00.000Z' }],
     },
     {
-      ref: { kind: 'pr', id: 'dork-labs/marketplace#88' },
-      text: 'dork-labs/marketplace#88',
+      ref: { kind: 'pr', id: 'dork-labs/marketplace#1234' },
+      text: 'dork-labs/marketplace#1234',
       firstRecordedOn: '2026-11-24',
       links: [
         { relation: 'works_on', chatId: 'CHILD', recordedAt: '2026-11-24T09:00:00.000Z' },
@@ -105,7 +108,7 @@ const PULL_REQUESTS = {
 const PULL_REQUEST_STATES = {
   states: [
     { ref: 'dork-labs/dorkos#4412', state: 'open' },
-    { ref: 'dork-labs/marketplace#88', state: 'merged' },
+    { ref: 'dork-labs/marketplace#1234', state: 'merged' },
     { ref: 'dork-labs/loop#17', state: 'closed' },
   ],
 };
@@ -191,9 +194,13 @@ test.describe('pull requests by chat and by agent', () => {
       });
       await page.route(`**/api/agents/${agent.id}/work**`, (route) => json(route, pullRequests));
 
-      await page.route('**/api/connectors/pull-request-states**', (route) =>
-        json(route, PULL_REQUEST_STATES)
-      );
+      // The states come after the list, held back until the rows are measured.
+      let sendStates = () => {};
+      const statesSent = new Promise<void>((resolve) => (sendStates = resolve));
+      await page.route('**/api/connectors/pull-request-states**', async (route) => {
+        await statesSent;
+        await json(route, PULL_REQUEST_STATES);
+      });
 
       const dir = encodeURIComponent(agent.projectPath);
       await page.goto(`/session?session=${chatId}&dir=${dir}`, { waitUntil: 'domcontentloaded' });
@@ -211,13 +218,22 @@ test.describe('pull requests by chat and by agent', () => {
       const panel = page.getByRole('dialog', { name: 'Pull requests' });
       await expect(panel.getByText('dork-labs/dorkos#4412')).toBeVisible();
       await expect(panel.getByText(/Works on · Opened · Nov 24 · In a spin-off/)).toBeVisible();
-      await expect(panel.getByText('dork-labs/marketplace#88')).toBeInViewport();
-      await expect(panel.getByRole('link', { name: /dork-labs\/marketplace#88/ })).toHaveAttribute(
-        'href',
-        'https://github.com/dork-labs/marketplace/pull/88'
-      );
+      await expect(panel.getByText('dork-labs/marketplace#1234')).toBeInViewport();
+      await expect(
+        panel.getByRole('link', { name: /dork-labs\/marketplace#1234/ })
+      ).toHaveAttribute('href', 'https://github.com/dork-labs/marketplace/pull/1234');
+      // Each row keeps its height when its state arrives, so none moves under a finger.
+      // `offsetHeight`, because the desktop popup is still scaling up as it opens.
+      const heights = () =>
+        panel
+          .locator('[data-slot="work-item-row"]')
+          .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).offsetHeight));
       const states = panel.locator('[data-slot="work-item-state"]');
+      await expect(states).toHaveCount(0);
+      const before = await heights();
+      sendStates();
       await expect(states).toHaveText(['Open', 'Merged', 'Closed']);
+      expect(await heights()).toEqual(before);
       // The words beside a state wrap before it and never run under it.
       const spinOff = await panel.getByText('In a spin-off').last().boundingBox();
       const merged = await states.nth(1).boundingBox();
