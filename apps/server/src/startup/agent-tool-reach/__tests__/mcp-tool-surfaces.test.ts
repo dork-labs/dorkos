@@ -6,7 +6,7 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { CallToolResultSchema } from '@modelcontextprotocol/sdk/types.js';
 import { noopLogger } from '@dorkos/shared/logger';
 import { createMockSessionWithReading, FakeAgentRuntime } from '@dorkos/test-utils';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { ActivityService } from '../../../services/record/activity/activity-service.js';
 import { ApprovalService } from '../../../services/core/approvals/index.js';
 import { initConfigManager } from '../../../services/core/config-manager.js';
@@ -17,6 +17,7 @@ import {
   createRoomHarness,
 } from '../../../services/rooms/__tests__/room-test-harness.js';
 import { TestModeRuntime } from '../../../services/runtimes/test-mode/test-mode-runtime.js';
+import { startCardLevel } from '../../../services/runtimes/start-card.js';
 import { createServerRefs } from '../../server-refs.js';
 import { keyWritesOf } from '../../../lib/program-reach/key-writes.js';
 import { wireMcpToolSurfaces } from '../mcp-tool-surfaces.js';
@@ -68,6 +69,26 @@ it('serves operator tools through the boot MCP factory without a Claude Code run
       operatorDeps: refs.mcpToolDeps,
     });
     refs.capabilityRegistry = registry;
+
+    // Boot hands Claude Code's own card the level a start will run at, over the same tools.
+    const level = vi.spyOn(refs.mcpToolDeps.coreReach!, 'limitedStartMode');
+    level.mockResolvedValue('acceptEdits');
+    const facts = { chosenFull: false, ceilinged: true, runtime: 'claude-code', neverAsks: false };
+    const caller = {
+      identity: { agentPath: cwd, displayName: 'Ana', createdAt: '2026-12-01T00:00:00.000Z' },
+      sessionId: 'fixture-chat',
+      sessionTurnFacts: { ...facts, runningMode: 'default' },
+    };
+    expect(await startCardLevel({ prompt: 'x', cwd }, caller)).toBe('acceptEdits');
+    expect(level).toHaveBeenCalledWith(
+      refs.mcpToolDeps,
+      { prompt: 'x', cwd },
+      expect.objectContaining({
+        agentPath: cwd,
+        sessionId: 'fixture-chat',
+        permissionMode: 'default',
+      })
+    );
 
     // The boot factory hands a key's level on to the tools: this one is Read only.
     const keyWrites = keyWritesOf({ user: { credential: 'api-key', credentialId: 'key-1' } })!;
