@@ -420,16 +420,16 @@ function retryHold(sessionId: string, key: string, hold: TurnHold, tries = 0): v
 }
 
 /**
- * Read a chat as held, by a turn whose limit is not known here, until a later turn's answer is
- * saved, and as another process's hold. Only this memory: `raiseChatRow` writes the row.
- *
+ * Trust no limit read here until a later turn's answer is saved; `held` reads the chat as another
+ * process's hold as well. Only this memory: `raiseChatRow` writes the row.
  * @param sessionId - The chat.
+ * @param held - Whether the chat is held.
  */
-export function holdWithNoLimit(sessionId: string): void {
+export function holdWithNoLimit(sessionId: string, held: boolean): void {
   const key = primaryOf(sessionId);
   written.delete(key);
   limits.delete(key);
-  remember(unsaved, key, { held: true, limit: null, earlier: true });
+  remember(unsaved, key, { held, limit: null, earlier: held });
 }
 
 /**

@@ -143,18 +143,20 @@ function storedOrNone(ceiling: TurnPermissionCeiling | undefined): string | null
   return ceiling === undefined ? null : JSON.stringify(ceiling);
 }
 
-/** A held row's limit with the keys' own limits beside it; one that is not known stays so. */
+/** A held row's limit with the keys' own beside it; one not known is the runtime's default. */
 function withKeyLimitKept(
   limit: string | null,
   byKey: TurnPermissionCeiling | undefined
 ): string | null {
-  if (byKey === undefined || limit === null) return limit;
+  if (byKey === undefined) return limit;
+  const unknown = JSON.stringify(joinCeilings('runtime-default', byKey));
+  if (limit === null) return unknown;
   if (limit === NO_LIMIT) return JSON.stringify(byKey);
   try {
     const parsed = TurnPermissionCeilingSchema.safeParse(JSON.parse(limit));
-    return parsed.success ? JSON.stringify(joinCeilings(parsed.data, byKey)) : limit;
+    return parsed.success ? JSON.stringify(joinCeilings(parsed.data, byKey)) : unknown;
   } catch {
-    return limit;
+    return unknown;
   }
 }
 

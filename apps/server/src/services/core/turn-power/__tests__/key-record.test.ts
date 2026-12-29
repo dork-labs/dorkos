@@ -197,8 +197,13 @@ describe('where a key’s chat goes on under another id', () => {
       KEY_ACT,
       ask,
     ]);
-    // A limit nobody knows stays unknown, which holds the turn to the runtime's default.
-    expect(limitOf(row(true, null), row(false, key))).toBeNull();
+    // A limit nobody knows holds the turn to the runtime's default, with the key's beside it.
+    for (const limit of [null, 'not json']) {
+      expect(JSON.parse(limitOf(row(true, limit), row(false, key))!)).toEqual([
+        'runtime-default',
+        KEY_ACT,
+      ]);
+    }
   });
 });
 

@@ -449,7 +449,7 @@ function remoteHandOver(
       const facts = sessionAgentFacts();
       const inputs = withChatMark(asked, remoteRunInputsOf(request, computerId));
       // First, as it throws when it cannot be kept: nothing is sent then.
-      keepChatMarks(request.sessionId, inputs.marks ?? {});
+      keepChatMarks(request.sessionId, inputs.marks ?? {}, inputs.permissionCeiling);
       rules.kept.keep(run.id, inputs);
       noteRemoteStart(asked);
       // Kept on the row, so a copy signed again after a restart is never looser (W17).
