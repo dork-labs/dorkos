@@ -25,7 +25,7 @@
  *
  * @module services/core/turn-power/turn-levels
  */
-import { chatMarkRose, followTurnRename, marksRose } from './running-turn-marks.js';
+import { callIsMarked, chatMarkRose, followTurnRename, marksRose } from './running-turn-marks.js';
 import type {
   AgentRuntime,
   MessageOpts,
@@ -239,10 +239,9 @@ export function marksOf(
       : agentPath !== undefined
         ? agentMarksRunning(agentPath)
         : NO_MARKS;
-  // A read that handed this turn, or the turn a continuation picked up, outside text (DOR-3969).
-  return sessionId && sessionReadOutsideText(primaryOf(sessionId))
-    ? { ...marks, outsider: true }
-    : marks;
+  // A read handed this turn, or the one it continues, outside text (DOR-3969), or the call is marked.
+  const read = sessionId && sessionReadOutsideText(primaryOf(sessionId));
+  return read || callIsMarked(sessionId, agentPath) ? { ...marks, outsider: true } : marks;
 }
 
 /**

@@ -15,9 +15,19 @@
  * outsider mark is also told to whoever watches the chat, object or not: a turn whose object lapsed
  * while the computer slept may still be running.
  *
+ * And one DorkOS tool call decided as a marked turn's, whatever its turn's own record says
+ * ({@link runAsMarkedCall}, spec `space-computer-contract` §5.3). The home uses it for a call from an
+ * agent computer that says nothing about its marks, and for every call from a computer someone other
+ * than the owner linked, whatever it says about them: every gate that reads the calling
+ * chat's marks inside the call reads the outsider mark ({@link callIsMarked}, through `marksOf`),
+ * and where that mark came from is unknown. It lives with the call alone. Nothing is added to the
+ * run, the chat's read record or the agent's other turns, no read is logged, and it ends when the
+ * call does, even for work the call started that is still running.
+ *
  * @module services/core/turn-power/running-turn-marks
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { logger } from '../../../lib/logger.js';
 import type { TurnMarks } from './turn-marks.js';
 
@@ -191,4 +201,57 @@ export function resetRunningTurnMarks(): void {
   followed.clear();
   heldBefore.clear();
   late.clear();
+}
+
+/** The marked call running now, and whether it still is. */
+interface MarkedCall {
+  /** The calling chat, by its first id. */
+  readonly chat: string;
+  /** The calling agent's home. */
+  readonly agentPath: string;
+  /** The id a chat's state is filed under, for any of its ids. */
+  readonly primaryOf: (id: string) => string;
+  live: boolean;
+}
+
+const scope = new AsyncLocalStorage<MarkedCall>();
+
+/**
+ * Run one call with its chat read as marked, until the call ends.
+ *
+ * @param caller - The calling chat and its agent's home, as the home knows them, and how to read
+ *   any id's primary.
+ * @param call - The call.
+ */
+export async function runAsMarkedCall<T>(
+  caller: { sessionId: string; agentPath: string; primaryOf: (id: string) => string },
+  call: () => Promise<T>
+): Promise<T> {
+  const marked: MarkedCall = {
+    chat: caller.primaryOf(caller.sessionId),
+    agentPath: caller.agentPath,
+    primaryOf: caller.primaryOf,
+    live: true,
+  };
+  try {
+    return await scope.run(marked, call);
+  } finally {
+    marked.live = false;
+  }
+}
+
+/**
+ * Whether this code runs inside a call {@link runAsMarkedCall} is running for the named chat, or,
+ * for a reader that names no chat, for the named agent. Any other chat is read as itself.
+ *
+ * @param sessionId - The chat being read, by any id it answers to.
+ * @param agentPath - The agent being read, for a reader that names no chat.
+ */
+export function callIsMarked(
+  sessionId: string | null | undefined,
+  agentPath?: string | undefined
+): boolean {
+  const marked = scope.getStore();
+  if (!marked?.live) return false;
+  return sessionId ? marked.primaryOf(sessionId) === marked.chat : agentPath === marked.agentPath;
 }

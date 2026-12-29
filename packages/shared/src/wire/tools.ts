@@ -73,7 +73,9 @@ const WireRunIdSchema = z.string().regex(AGENT_ID_PATTERN);
 
 /**
  * The computer's marks for the run now (`tools.call.marks`). Only the outsider
- * mark crosses, and only as `true`: a computer has no way to say "not marked".
+ * mark crosses, and only as `true`; `{}` says the computer raised nothing, which
+ * never takes away a mark the home holds. The home decides a call without
+ * `marks` as a marked turn's, for that call alone.
  * A teammate mark never crosses. It names rooms whose spaces a turn is counted
  * against, so a computer naming one could spend another space's limits; the
  * home keeps the run's teammate chain from the run's own origin.

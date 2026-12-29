@@ -28,7 +28,7 @@ import {
   type ToolCallContext,
 } from '../tool-call-escalation.js';
 import { principalTurnOf } from '../marked-turn-holds.js';
-import { forceWireCard, wireComputerOf } from '../wire/wire-gate.js';
+import { forceWireCard, readWireCall, wireComputerOf } from '../wire/wire-gate.js';
 
 /** The gate's first refusal, the agent computer's or the wire table's (W12), for `registry.ts`. */
 export { wireRefusal } from '../wire/wire-gate.js';
@@ -113,9 +113,11 @@ export async function escalateCall(
   permission: CallPermission | null,
   supplied: CapabilityInvocationContext
 ): Promise<EscalatedCapabilityCall> {
-  // A call from an agent computer the wire table holds for a card stands one (W12).
+  // A call from an agent computer the wire table holds for a card stands one (W12). Its input
+  // rule runs first, so the card's words name what the rule tied the call to.
+  const wireCall = readWireCall(capability, input, supplied);
   const escalated = await escalateOwnCall(deps, capability, input, permission, supplied);
-  return forceWireCard(escalated, supplied);
+  return forceWireCard(escalated, supplied, wireCall);
 }
 
 /** {@link escalateCall} before the wire table is applied. */

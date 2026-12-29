@@ -17,6 +17,11 @@
  *    already carries, to the run's stored marks and to the chat's read mark, so
  *    every gate on the home holds the call as a marked turn's
  *    (`noteReadMark`). Marks are only ever added.
+ *    Every call from a computer someone else linked is decided as a marked turn's,
+ *    whatever it says, for that call alone (`running-turn-marks.ts`). So is one from
+ *    the owner's own computer that says nothing about its marks, or whose connection
+ *    did not agree `tools.call.marks`, and the home logs that as a fault;
+ *    `marks: {}` says the computer raised nothing.
  * 5. Lists, or calls through the port, which runs the call as that run's agent
  *    in the registry's one gate with the proof in its context, and answers only
  *    with the fields the connection agreed.
@@ -78,6 +83,7 @@ import { wireRuleOf } from '../../services/core/capabilities/wire/wire-table.js'
 import { computerOwner } from '../../services/core/computer-owner/computer-owner.js';
 import { getAgentIdentityService } from '../../services/core/agent-identity/agent-identity-service.js';
 import { noteReadMark } from '../../services/core/turn-power/live-outsider-turns.js';
+import { runAsMarkedCall } from '../../services/core/turn-power/running-turn-marks.js';
 import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
 import { wireComputerReads } from '../space-computers.js';
 import { getRunRecord } from '../../services/runs/index.js';
@@ -103,6 +109,7 @@ import { logger } from '../../lib/logger.js';
 import { agentPausedOnSpace, backgroundCalls } from '../agent-tool-reach/background-call-reads.js';
 import { registryToolSource } from '../agent-tool-reach/registry-tool-source.js';
 import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
+import { saysItsMarks } from './call-marks.js';
 import { endHeldCall } from './held-call-ending.js';
 import { runInToolCallScope } from '../../services/record/audit/index.js';
 import { KIT_CALL_NEEDS_UPDATE, withoutKitTools, type IsKitTool } from './kit-tools.js';
@@ -447,7 +454,13 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     let outcome = toolsPortRefusal('tools_unavailable');
     try {
       keepMarks(run.id, run.sessionId, call.marks?.outsider === true, caller.identity.agentPath);
-      outcome = await callTool(port, call, caller, signal, computer.agreed);
+      const { agentPath } = caller.identity;
+      const invoke = () => callTool(port, call, caller, signal, computer.agreed);
+      const says = saysItsMarks(call, computer.agreed, proof, run.id);
+      outcome =
+        says && proof.ownerLinked
+          ? await invoke()
+          : await runAsMarkedCall({ sessionId: run.sessionId, agentPath, primaryOf }, invoke);
       outcome = endHeldCall(wiring.db, outcome, signal, caller.identity.agentPath);
       return outcome;
     } finally {

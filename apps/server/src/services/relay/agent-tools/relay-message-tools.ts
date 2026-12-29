@@ -363,7 +363,13 @@ export function createRelayNotifyUserHandler(deps: AgentToolDeps, identity: Send
         ...(args.channel ? { channel: args.channel } : {}),
         dmFallback: true,
         ...(callingSession && { fromSessionId: callingSession }),
-        ...(checked !== undefined ? { expectTarget: checked, marked: true } : {}),
+        // Tied to the chat its check found; the words keep a mark only when the turn has one.
+        ...(checked !== undefined
+          ? {
+              expectTarget: checked,
+              marked: notifyTurnMarked(callingSession, identity.agentPath),
+            }
+          : {}),
       },
       {
         relayCore: deps.relayCore,

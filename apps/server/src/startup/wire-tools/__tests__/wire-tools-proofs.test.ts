@@ -167,11 +167,11 @@ const computer = (callId = ulid(Date.now())) => ({
   hostId,
   bootId: BOOT,
   callId,
-  agreed: [],
+  agreed: ['tools.call.marks' as const],
   hold: () => true,
 });
 
-/** A `tools.call` for the agent's run. */
+/** A `tools.call` for the agent's run, saying the computer raised no mark. */
 const toolCall = (name: string, extra: Partial<WireToolsCall> = {}): WireToolsCall =>
   ({
     op: 'tools.call',
@@ -180,6 +180,7 @@ const toolCall = (name: string, extra: Partial<WireToolsCall> = {}): WireToolsCa
     runId,
     tool: name,
     input: { name: 'ledger' },
+    marks: {},
     ...extra,
   }) as WireToolsCall;
 
@@ -363,7 +364,13 @@ describe('mcp.add and a destructive call over the wire (G11)', () => {
 describe('a repeat of a held call (D2)', () => {
   it('D2: joins the held call: one card, the tool runs once, and both copies get the same answer', async () => {
     linkAndRun(OWNER);
-    const features = ['tools.call', 'tools.call.run', 'computer.status', 'computer.status.runs'];
+    const features = [
+      'tools.call',
+      'tools.call.run',
+      'tools.call.marks',
+      'computer.status',
+      'computer.status.runs',
+    ];
     const wire = new Wire();
     const home = new HomeComputers(new HubRelayRegistry(() => Date.now()), {
       steady: () => Date.now(),

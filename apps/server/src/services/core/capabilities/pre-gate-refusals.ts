@@ -83,7 +83,8 @@ const holdsByInput = new Map<string, { area: PermissionAreaId; decide: MarkedHol
  * into a room with anyone outside the team in it. The domain that can read the arguments
  * registers it, as with the refusals above; the permission gate asks it for a marked turn
  * (`markedTurnCardArea` for an action with no area, `markedTurnAsksInArea` for one with an area),
- * and at Full for a call that reaches outside the team. A second registration for the same id
+ * and at Full for a call that reaches outside the team. The wire table asks it too, whatever the
+ * marks, for a call from a computer someone else linked (`wire/wire-table.ts`). A second registration for the same id
  * replaces the first.
  *
  * @param id - The capability id.
@@ -101,6 +102,16 @@ export function registerMarkedHoldByInput(
 /** The actions a marked turn may be held on by their arguments ({@link registerMarkedHoldByInput}). */
 export function actionsHeldByInput(): string[] {
   return [...holdsByInput.keys()];
+}
+
+/**
+ * Whether an action has a hold that reads its arguments, registered with
+ * {@link registerMarkedHoldByInput}.
+ *
+ * @param id - The capability id.
+ */
+export function hasMarkedHoldByInput(id: string): boolean {
+  return holdsByInput.has(id);
 }
 
 /**

@@ -29,6 +29,11 @@ import { allowOwnRoomReply } from '../../core/turn-power/marks-from.js';
 import { setOwnRoomReplyCheck } from '../limits/own-room-reply.js';
 import { noteRoomTurnWords } from '../../core/turn-power/outside-words.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
+import { mintWireComputerProof } from '../../core/capabilities/wire/wire-proof.js';
+import { handComputerRecordRule } from '../../core/capabilities/wire/wire-table.js';
+import { runAsMarkedCall } from '../../core/turn-power/running-turn-marks.js';
+import { writesComputerRecord } from '../../space-computers/index.js';
+import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { roomsDomain } from '../room-capabilities.js';
 import { resetFreshnessForTests } from '../messages/room-freshness.js';
 import {
@@ -38,6 +43,9 @@ import {
   type RoomHarness,
   type ScriptedTurnRunner,
 } from './room-test-harness.js';
+
+// As startup does: the record's own rule for the wire table's first row.
+handComputerRecordRule(writesComputerRecord);
 
 const SEAT_WAIT_MS = 2 * 60_000;
 const MARKED_CHAT = 'bo-marked-chat';
@@ -52,6 +60,14 @@ const BO: AgentIdentity = {
   displayName: 'Bo',
   createdAt: new Date().toISOString(),
 };
+
+/** A linked computer's proof, by whether the space's owner linked it. */
+const computer = (ownerLinked: boolean) =>
+  mintWireComputerProof({
+    hostId: 'dork:host:01KJXYKJYW4N8QGQ5W4GB6YH01',
+    bootId: '01KJXYKJYW4N8QGQ5W4GB6YB01',
+    ownerLinked,
+  });
 
 /** Record a real marked turn for the drafting chat; only the model stream is replaced. */
 async function recordMarkedTurn(sessionId: string, more: MessageOpts = {}): Promise<void> {
@@ -307,6 +323,60 @@ describe('a marked draft in a team-only room (fewer asks §8.1)', () => {
       ]);
     });
   }
+
+  describe('from an unmarked chat on a linked computer, in a room with a guest', () => {
+    const CHAT = 'bo-clean-chat';
+
+    /** Hand a draft off to the busy room chat from a linked computer, and wait past two minutes. */
+    async function handOffFrom(ownerLinked: boolean): Promise<void> {
+      await recordMarkedTurn(CHAT, { carriedMarks: undefined });
+      joinRoom(
+        harness.authors.resolve({
+          kind: 'human',
+          naturalKey: 'user:guest-account',
+          displayName: 'Taylor',
+        }).id
+      );
+      await busySeatAndReadRoom();
+      await invoke('rooms.read_history', { roomId: room.id, limit: 20 }, CHAT);
+      // A clean turn after the read, so the chat itself is unmarked when it posts.
+      await recordMarkedTurn(CHAT, { carriedMarks: undefined });
+      const { recordFixturePublicSource } = await import('./durable-handoff-fixture.js');
+      await recordFixturePublicSource(harness, CHAT, '/agents/bo', room.id);
+      const post = () =>
+        registry.invoke(
+          'rooms.post',
+          { roomId: room.id, text: 'The long job is done.' },
+          {
+            identity: BO,
+            sessionId: CHAT,
+            retryChannel: 'mcp-argument',
+            wireComputer: computer(ownerLinked),
+          }
+        );
+      // As the tools server runs it (`wire-tools-server.ts`).
+      const answer = ownerLinked
+        ? await post()
+        : await runAsMarkedCall({ sessionId: CHAT, agentPath: '/agents/bo', primaryOf }, post);
+      expect(answer).toMatchObject({ posted: false, handedOff: true });
+      await vi.advanceTimersByTimeAsync(SEAT_WAIT_MS + 1000);
+      for (let i = 0; i < 200; i++) await vi.advanceTimersByTimeAsync(0);
+    }
+
+    it('keeps the draft with the room chat when someone else linked the computer', async () => {
+      await handOffFrom(false);
+      expect(bosPosts()).toHaveLength(0);
+      expect(refusals('room-stand-in')).toEqual([
+        expect.objectContaining({ sessionId: CHAT, outcome: 'rerouted' }),
+      ]);
+    });
+
+    it('posts the draft after two minutes when the owner linked it', async () => {
+      await handOffFrom(true);
+      expect(bosPosts().map((entry) => entry.body.text)).toEqual(['The long job is done.']);
+      expect(refusals('room-stand-in')).toHaveLength(0);
+    });
+  });
 
   it('keeps it with the room chat when the room turns out to be a shared space’s channel', async () => {
     await busySeatAndReadRoom();

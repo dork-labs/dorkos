@@ -15,6 +15,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulidx';
 import { eq, turnRuns, type Db } from '@dorkos/db';
+import type { AgentComputerFeature } from '@dorkos/shared/wire/features';
 import { noopLogger } from '@dorkos/shared/logger';
 import { hostRefOf } from '@dorkos/shared/space-computers';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -65,6 +66,8 @@ const OWNER = 'acct_made_up_owner';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const BOOT = '01HZY8X3K7Q4M2N6P9R5T1V0WK';
 const EPOCH = '01BOOTEPOCH000000000000000';
+/** A computer that can say what marks its turns carry. */
+const MARKS: AgentComputerFeature[] = ['tools.call.marks'];
 
 // As startup does, once per process: the record's own rule for the wire table's first row, and
 // the runtime facts the protected-folder check reads (unregistered, it refuses every folder).
@@ -90,8 +93,8 @@ const server = () =>
     approvals: new ApprovalService(db),
   });
 
-/** A `tasks_create` for the agent's run, reporting `marks` when given. */
-const createCall = (marks?: { outsider: true }): WireToolsCall =>
+/** A `tasks_create` for the agent's run, saying `marks`: none raised by default, or nothing at all. */
+const createCall = (marks: { outsider?: true } | undefined = {}): WireToolsCall =>
   ({
     op: 'tools.call',
     agentId: AGENT,
@@ -132,7 +135,13 @@ function linkAndRun(): void {
 
 /** Make the call over the wire, as the channel hands it on. */
 async function serve(call: WireToolsCall): Promise<unknown> {
-  const computer = { hostId, bootId: BOOT, callId: ulid(Date.now()), agreed: [], hold: () => true };
+  const computer = {
+    hostId,
+    bootId: BOOT,
+    callId: ulid(Date.now()),
+    agreed: MARKS,
+    hold: () => true,
+  };
   return server().serve(call, new AbortController().signal, computer);
 }
 
