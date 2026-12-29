@@ -102,6 +102,8 @@ check '... naming the full P in the body' yes "$(grep -qF -- "- P: \`$P\`" "$fx/
 check '... never holding the GO line itself' no "$(grep -q 'dorkos-qa-go' "$fx/posted" && echo yes || echo no)"
 check '... listing what needs the PM GO on its own pull request (PM, Dec 29)' yesyes \
   "$(grep -qF 'a migration that changes, moves or deletes stored data' "$fx/posted" && echo yes || echo no)$(grep -qF 'public claim (pricing, sharing, privacy)' "$fx/posted" && echo yes || echo no)"
+check '... saying which release-qa run counts as the GO' yes \
+  "$(grep -qF "run for this version, P and release-branch tip counts as QA's GO by itself" "$fx/posted" && echo yes || echo no)"
 check '... and never asking for a PM GO that names P' no "$(grep -qF 'naming P' "$fx/posted" && echo yes || echo no)"
 check '... reading only open issues of that label' yes \
   "$(grep -qF 'issues?labels=release-ok&state=open&per_page=100' "$GH_LOG" && echo yes || echo no)"

@@ -65,6 +65,7 @@ ask() {
     echo "found $url"
     return 0
   fi
+  # macOS's bash 3.2 cannot parse an odd number of apostrophes in this text.
   body=$(cat <<EOF
 The daily release of v$v waits for QA's GO on this exact commit before it tags.
 
@@ -73,7 +74,7 @@ The daily release of v$v waits for QA's GO on this exact commit before it tags.
 
 Check P, then post a comment on this issue with the GO line for this version and this full P, and DorkOS QA's agent provenance line. The format is in \`/system-release\`. The release tags on its next run once the GO is here. Close this issue after posting it.
 
-**A green \`release-qa\` run for this version and P counts as QA's GO by itself.** Then there is nothing to post here.
+**A green \`release-qa\` run for this version, P and release-branch tip counts as QA's GO by itself.** Then there is nothing to post here. A pick that lands after the run moves the tip, and that run stops counting.
 
 **QA's GO doesn't wait for the PM** (PM, Dec 29). These changes need the PM's GO on their own pull request, naming its merged head:
 - a permission, trust or auth change

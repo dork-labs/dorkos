@@ -376,9 +376,11 @@ and holds the cut if one of those merges has no PM GO.
 **Every release needs QA and Security to have passed P itself** (DOR-5689).
 However few commits the release holds, the gate refuses without both:
 
-- **QA's GO, always.** A comment from the repo's owner, a member or a
-  collaborator, carrying QA's agent provenance line, with this line on a line
-  of its own:
+- **QA's GO, always, one of two ways.** Either a green `release-qa.yml` run for
+  this version, P and release-branch tip (a pick that lands later moves the
+  tip, and the old run stops counting), or a comment from the repo's owner, a
+  member or a collaborator, carrying QA's agent provenance line, with this line
+  on a line of its own:
   `dorkos-qa-go v1 repo=dork-labs/dorkos version=X.Y.Z p=<full 40-hex P>`
 - **Security, one of two ways.** Either Security's signed marker
   `dorkos-security-release-ok v1 repo=dork-labs/dorkos version=X.Y.Z p=<full 40-hex P>`,
@@ -397,7 +399,8 @@ version got for that same commit, if it is still on one of those issues. Ask
 Security for a RELEASE-OK only when the gate says the range needs it. When the
 gate refuses, it names what is missing and the P it wanted.
 
-**QA's GO, exactly as the gate reads it.** QA gets this same text.
+**A GO posted by hand, exactly as the gate reads it.** QA gets this same text. A
+green `release-qa.yml` run needs none of it.
 
 1. **Where:** a new comment on an issue labelled `release-ok`, one of the 10
    newest, open or closed. The `QA GO needed: vX.Y.Z at <P>` issue is the
