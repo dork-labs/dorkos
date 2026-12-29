@@ -136,7 +136,9 @@ async function renderedDoc(
  *
  * @param context - The handler's context.
  */
-export function isAgentCaller(context: CapabilityHandlerContext): boolean {
+export function isAgentCaller(
+  context: Pick<CapabilityHandlerContext, 'identity' | 'agentIdentityPresented' | 'mcpServer'>
+): boolean {
   return (
     context.identity !== undefined ||
     context.agentIdentityPresented === true ||
@@ -151,7 +153,9 @@ export function isAgentCaller(context: CapabilityHandlerContext): boolean {
  *
  * @param context - The handler's context.
  */
-export function isPersonCalling(context: CapabilityHandlerContext): boolean {
+export function isPersonCalling(
+  context: Pick<CapabilityHandlerContext, 'trusted' | 'caller'>
+): boolean {
   return context.trusted !== undefined || context.caller?.kind === 'person';
 }
 

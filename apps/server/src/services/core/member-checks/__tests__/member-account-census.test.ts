@@ -32,6 +32,8 @@ function filesMatching(pattern: RegExp): string[] {
  */
 const NOT_A_CALLER: Readonly<Record<string, string>> = {
   'http/member-gate.ts': '`memberMayAtRoute` hands `memberMay` the member the gate already made',
+  'services/core/capabilities/declarations/escalation.ts':
+    'the person an Activity row names; the gate records it and decides nothing by it',
   'services/mesh/agent-tools/mesh-agent-capabilities.ts': 'a paging reader key',
   'services/relay/agent-tools/binding-tools.ts': "a chat binding's own user, as data",
 };

@@ -140,7 +140,6 @@ import {
   type ApprovalConsumeResult,
   type ApprovalConnectorAuthority,
   type ApprovalRequestingSession,
-  type ApprovalService,
   type ApprovalTicket,
   type BlockedRequestLimit,
   describeRemainingArguments,
@@ -167,8 +166,10 @@ import {
 import { approvalBindingInput, gateViewOf, type GateView } from './declarations/gate-action.js';
 import { boundKeyOf, type BoundCaller } from './context/bound-caller.js';
 import type {
+  AskingPerson,
   AuthorizeDecision,
   CapabilityBatch,
+  CapabilityTierGateOptions,
   FreshAskReason,
   GatedAction,
   GrantedApproval,
@@ -346,18 +347,8 @@ export interface TierEnforcementRequest {
    * {@link origin}, never consulted by any decision here.
    */
   requestedVia?: string;
-}
-
-/** What {@link initCapabilityTierGate} wires the gate to at boot. */
-export interface CapabilityTierGateOptions {
-  /** The approval primitive destructive calls are gated on. */
-  approvals: ApprovalService;
-  /**
-   * Called for every attempt the gate did NOT allow, so refused and pending
-   * attempts are audited, not just successful invocations. Must never throw; the
-   * gate swallows anything it does.
-   */
-  onAttempt?: (attempt: TierEnforcementAttempt) => void;
+  /** The person calling, if named: only recorded for the audit row, never consulted here. */
+  person?: AskingPerson;
 }
 
 /** Boot-wired gate state. See the module TSDoc on failing closed. */
@@ -506,6 +497,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
     origin,
     requestingSession,
     permission,
+    person,
   } = request;
 
   // The TIER decides whether to gate — never whether the caller identified
@@ -518,7 +510,7 @@ export function enforceCapabilityTier(request: TierEnforcementRequest): TierEnfo
    * plus the permission the call resolved to when the action has an area.
    */
   const attributed = {
-    ...(identity ? { identity } : {}),
+    ...(identity ? { identity } : person ? { person } : {}),
     ...(permission ? { permission: { state: permission.state, source: permission.source } } : {}),
   };
 

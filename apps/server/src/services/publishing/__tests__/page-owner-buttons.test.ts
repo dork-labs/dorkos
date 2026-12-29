@@ -1,6 +1,7 @@
 /**
  * The page buttons in the app under Ask: the owner is never asked about their
- * own click, and everyone else still is. The last cases go through the real
+ * own click, and an agent or a guest still is. A program can't change a page
+ * even with a yes, so it is refused with no card. The last cases go through the real
  * `/api` chain on an install with no owner account, where the person at this
  * computer is the owner.
  *
@@ -50,7 +51,6 @@ const BUTTONS = [
 
 const EVERYONE_ELSE = [
   ['an agent', AS_JUNIPER],
-  ['a program', AS_PROGRAM],
   ['a guest', AS_GUEST],
 ] as const;
 
@@ -140,6 +140,30 @@ describe.each(BUTTONS)('%s', (id, door, action) => {
     }
   );
 
+  it.each(['allowed', 'ask', 'blocked'] as const)(
+    'refuses a program on %s, and says why instead of asking',
+    async (state) => {
+      const answer = await press(id, state, AS_PROGRAM);
+      expect(answer).toMatchObject({
+        ok: false,
+        payload: { code: 'PAGE_PROGRAM_CANNOT_PUBLISH' },
+      });
+      // Refused before the gate, so this row is the only trace the owner has.
+      expect(h.audits).toEqual([
+        {
+          context: expect.objectContaining({
+            caller: expect.objectContaining({ kind: 'program' }),
+          }),
+          input: expect.objectContaining({
+            action: 'capability.denied',
+            outcome: 'refused',
+            target: expect.objectContaining({ id }),
+          }),
+        },
+      ]);
+    }
+  );
+
   it('runs over HTTP on Ask for the person at this computer, with no login set up', async () => {
     const { pageId, ...body } = await ready(id, 'ask');
     const res = await request(served())
@@ -148,4 +172,28 @@ describe.each(BUTTONS)('%s', (id, door, action) => {
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ page: { pageId } });
   });
+});
+
+it('refuses a program publishing a page on Ask, and says why instead of asking', async () => {
+  const { digest } = ran(
+    await h.call('page.preview', { source: DECK, title: 'Q3 deck' }, AS_JUNIPER)
+  );
+  choose('ask');
+  const input = { source: DECK, title: 'Q3 deck', expectDigest: digest };
+  expect(await h.call('page.publish', input, AS_PROGRAM)).toMatchObject({
+    ok: false,
+    payload: { code: 'PAGE_PROGRAM_CANNOT_PUBLISH' },
+  });
+});
+
+it('records a refused caller nobody could name as unidentified, never as the owner', async () => {
+  const input = await ready('page.share_link', 'ask');
+  for (const who of [{}, AS_PROGRAM]) {
+    expect(await h.call('page.share_link', input, who)).toMatchObject({
+      ok: false,
+      payload: { code: 'PAGE_PROGRAM_CANNOT_PUBLISH' },
+    });
+  }
+  // The program's own request names it, so its row leaves the name to that.
+  expect(h.audits.map((row) => row.input.actor?.accountId)).toEqual(['unidentified', undefined]);
 });

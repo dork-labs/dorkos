@@ -52,7 +52,12 @@ import { provenanceOf, recordPageAudit, withPublishClient } from './page-access.
 import { isAgentCaller, isPersonCalling } from './page-copy.js';
 import { pageDoor } from './page-read-capabilities.js';
 import { pageRowFor } from './page-attribution.js';
-import { againstLivePage, onlyPersonOrAgent, pageSubject } from './page-write-capabilities.js';
+import {
+  againstLivePage,
+  onlyPersonOrAgent,
+  pageSubject,
+  refuseProgramEarly,
+} from './page-write-capabilities.js';
 import { publishingDepsOf, type PublishingDeps } from './publishing-deps.js';
 import { PublishServiceRefusal, type PublishClient } from './publish-client.js';
 import {
@@ -162,6 +167,7 @@ export const pageSharePasswordCapability = defineCapability({
     http: pageDoor('post', '/api/pages/{pageId}/password'),
     mcp: shareTool('page_share_password'),
   },
+  refuseEarly: refuseProgramEarly('page.share_password', 'Share a published page with a password'),
   invoke: async (deps, { pageId }, context) => {
     const publishing = publishingDepsOf(deps);
     mayShare(publishing, context);
@@ -210,6 +216,7 @@ export const pageNewPasswordCapability = defineCapability({
     http: pageDoor('post', '/api/pages/{pageId}/new-password'),
     mcp: shareTool('page_new_password'),
   },
+  refuseEarly: refuseProgramEarly('page.new_password', 'Give a shared page a new password'),
   invoke: async (deps, { pageId }, context) => {
     const publishing = publishingDepsOf(deps);
     mayShare(publishing, context);
@@ -261,6 +268,7 @@ export const pageShareLinkCapability = defineCapability({
     http: pageDoor('post', '/api/pages/{pageId}/shared-link'),
     mcp: shareTool('page_share_link'),
   },
+  refuseEarly: refuseProgramEarly('page.share_link', 'Share a published page by link'),
   invoke: async (deps, { pageId }, context) => {
     const publishing = publishingDepsOf(deps);
     mayShare(publishing, context);
@@ -318,6 +326,10 @@ export const pageListAddCapability = defineCapability({
     http: pageDoor('post', '/api/pages/{pageId}/list-entries'),
     mcp: shareTool('page_list_add'),
   },
+  refuseEarly: refuseProgramEarly(
+    'page.list_add',
+    'Let an email address or domain open a published page'
+  ),
   invoke: async (deps, { pageId, add }, context) => {
     const publishing = publishingDepsOf(deps);
     mayShare(publishing, context);
@@ -385,6 +397,7 @@ export const pageUnshareCapability = defineCapability({
     http: pageDoor('post', '/api/pages/{pageId}/unshare'),
     mcp: shareTool('page_unshare'),
   },
+  refuseEarly: refuseProgramEarly('page.unshare', 'Stop sharing a published page'),
   invoke: async (deps, { pageId }, context) => {
     const publishing = publishingDepsOf(deps);
     // Taking a share back is the safe direction, so it works with the experiment off.

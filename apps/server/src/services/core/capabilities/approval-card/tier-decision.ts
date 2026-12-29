@@ -9,7 +9,11 @@ import type { PermissionAreaId, PermissionSource } from '@dorkos/shared/permissi
 import type { TierDeniedPayload } from '@dorkos/shared/tools-port';
 
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
-import type { ApprovalSubjectDeclaration, SubjectBinding } from '../../approvals/index.js';
+import type {
+  ApprovalService,
+  ApprovalSubjectDeclaration,
+  SubjectBinding,
+} from '../../approvals/index.js';
 import type { ApprovalRequiredPayload } from '../approval-required-payload.js';
 import type { CallPermission } from '../permission-enforcement.js';
 
@@ -227,6 +231,8 @@ export interface TierEnforcementAttempt {
    * person set one as the default.
    */
   identity?: AgentIdentity;
+  /** The person that tried, when the door named one; never beside {@link identity}. */
+  person?: AskingPerson;
   /**
    * What the gate decided. Ordinary allowed calls are absent (the attribution
    * observer records those); {@link AutoApprovedAttempt} is the one exception.
@@ -239,6 +245,23 @@ export interface TierEnforcementAttempt {
    * Recorded on the audit line so "why was this refused" names the layer.
    */
   permission?: { state: CallPermission['state']; source: PermissionSource };
+}
+
+/** A person whose call the gate decided: their account, or none while login is off. */
+export interface AskingPerson {
+  readonly userId?: string;
+}
+
+/** What `initCapabilityTierGate` wires the gate to at boot. */
+export interface CapabilityTierGateOptions {
+  /** The approval primitive destructive calls are gated on. */
+  approvals: ApprovalService;
+  /**
+   * Called for every attempt the gate did NOT allow, so refused and pending
+   * attempts are audited, not just successful invocations. Must never throw; the
+   * gate swallows anything it does.
+   */
+  onAttempt?: (attempt: TierEnforcementAttempt) => void;
 }
 
 /** The one card a batch is asked about with, every word and value from the server's own check. */

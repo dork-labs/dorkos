@@ -49,7 +49,8 @@ export const PUBLISHING_SENTENCES = {
   rateLimited: 'Too many publishing calls. Wait a moment, then try again.',
   agentNeeded: 'Name the agent whose folder holds it.',
   personOnly: 'Only a person can set the DorkOS Publish key, in Settings.',
-  programCannotPublish: 'A program can’t publish or update a page. A person or an agent can.',
+  programCannotPublish:
+    'A program can’t publish, update or share a page. A person or an agent can.',
   serviceError: 'DorkOS Publish couldn’t read that call. Nothing was saved.',
   sharingOff: 'Turn on Published pages in the Control Center. Unsharing and take-down still work.',
   passwordOn: 'This page’s password is already on. Ask for a new one instead.',
