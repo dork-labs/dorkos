@@ -36,6 +36,7 @@
  *
  * @module services/runs/effects/handlers/start-turn
  */
+import { withKeyRecord } from '@dorkos/shared/permission-semantics';
 import {
   wireOriginOf,
   type TurnStartAnswer,
@@ -526,6 +527,13 @@ export function requestOf(
     room,
     ...options
   } = start;
+  // A saved start with no key record gets it here, from who the start says sent it.
+  const byKey =
+    start.launcher?.kind === 'program' ||
+    (origin.kind === 'direct-send' && origin.caller === 'program');
+  if (byKey && options.permissionCeiling !== undefined) {
+    options.permissionCeiling = withKeyRecord(options.permissionCeiling);
+  }
   return {
     runId: run.id,
     attempt: run.attempt,

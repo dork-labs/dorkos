@@ -42,7 +42,7 @@ import {
 import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 import { logger } from '../../../lib/logger.js';
 import { env } from '../../../env.js';
-import { WRITTEN_MAX, mergedSender, remember } from '@dorkos/shared/merged-holds';
+import { WRITTEN_MAX, limitIsByKey, mergedSender, remember } from '@dorkos/shared/merged-holds';
 
 let db: Db | undefined;
 
@@ -364,7 +364,8 @@ export function noteTurnLimit(sessionId: string, limit: string): void {
 }
 
 /**
- * Record whether a chat's latest turn was held, with the limit it started with, in one write.
+ * Record whether a chat's latest turn was held, with the limit it started with, in one write. A
+ * turn that wasn't held keeps its limit only when a key started it (`TurnPermissionLevel.byKey`).
  * Never throws. After a failed write this process reads the chat as held when either this turn or
  * the last answer was, with a limit that is not known. It is saved again shortly ({@link
  * retryHold}), and by the next call.
@@ -375,7 +376,8 @@ export function noteTurnLimit(sessionId: string, limit: string): void {
 export function noteTurnHold(sessionId: string, held: boolean): void {
   const key = primaryOf(sessionId);
   const earlier = held && earlierHold(sessionId);
-  const now: TurnHold = { held, limit: held ? (limits.get(key) ?? null) : null, earlier };
+  const limit = limits.get(key) ?? null;
+  const now: TurnHold = { held, limit: held || limitIsByKey(limit) ? limit : null, earlier };
   const last = written.get(key);
   const saved = last?.held === now.held && last.limit === now.limit && !unsaved.has(key);
   if (!db || saved) return;

@@ -539,16 +539,18 @@ function admits(level: TurnPermissionLevel, mode: PermissionModeDescriptor): boo
  * other reaches further — Codex's read-only default against Claude's Default),
  * the two are combined: the more frequent asking and the shorter reach, and
  * Auto only when both are Auto. Either level's marks are kept (the outsider
- * mark, and every teammate origin): the stricter of two turns' levels is one
- * that read whatever either read.
+ * mark, every teammate origin, and the key record): the stricter of two turns'
+ * levels is one that read whatever either read.
  *
  * @param a - One level.
  * @param b - The other.
  */
 export function stricterLevel(a: TurnPermissionLevel, b: TurnPermissionLevel): TurnPermissionLevel {
   const level = stricterPower(a, b);
-  const marked: TurnPermissionLevel =
+  const read: TurnPermissionLevel =
     (a.outsider || b.outsider) && !level.outsider ? { ...level, outsider: true } : level;
+  const marked: TurnPermissionLevel =
+    (a.byKey || b.byKey) && !read.byKey ? { ...read, byKey: true } : read;
   const teammate = mergeTeammateOrigins(a.teammate, b.teammate);
   return teammate === undefined || teammate === marked.teammate ? marked : { ...marked, teammate };
 }
@@ -646,6 +648,61 @@ export function ceilingOnlyRecords(ceiling: TurnPermissionCeiling): boolean {
         bound.asks === 'never' &&
         bound.reach === 'everything' &&
         bound.outsider !== true
+    )
+  );
+}
+
+/** Whether a level is Full autonomy: any other, one added later included, is not. */
+function isFullLevel({ asks, reach }: TurnPermissionLevel): boolean {
+  return asks === 'never' && reach === 'everything';
+}
+
+/**
+ * The bound that carries only the key record (`TurnPermissionLevel.byKey`): the loosest level
+ * there is, so beside any other bound it changes nothing but the record.
+ */
+export const KEY_RECORD_LEVEL: TurnPermissionLevel = Object.freeze({
+  asks: 'never',
+  reach: 'everything',
+  byKey: true,
+});
+
+/**
+ * A key's ceiling with the key record on each level below Full autonomy. A key at Full gets none,
+ * and no level changes.
+ *
+ * @param ceiling - The bounds a key's turn is sent with.
+ */
+export function withKeyRecord<T extends TurnPermissionCeiling>(ceiling: T): T {
+  if (Array.isArray(ceiling)) return ceiling.map((bound) => withKeyRecord(bound)) as unknown as T;
+  if (ceiling === 'runtime-default') return ceiling;
+  const level = ceiling as TurnPermissionLevel;
+  return (isFullLevel(level) || level.byKey ? level : { ...level, byKey: true }) as T;
+}
+
+/**
+ * Whether any bound of a ceiling carries the key record.
+ *
+ * @param ceiling - The ceiling a turn is sent with, if any.
+ */
+export function ceilingIsByKey(ceiling: TurnPermissionCeiling | undefined): boolean {
+  return (
+    ceiling !== undefined &&
+    ceilingBounds(ceiling).some((bound) => bound !== 'runtime-default' && bound.byKey === true)
+  );
+}
+
+/**
+ * Whether a ceiling carries the key record and nothing else, so a reader that treats any ceiling
+ * as a limit can tell that this one is none.
+ *
+ * @param ceiling - The ceiling a turn is sent with.
+ */
+export function ceilingOnlyKeyRecord(ceiling: TurnPermissionCeiling): boolean {
+  return (
+    ceilingOnlyRecords(ceiling) &&
+    ceilingBounds(ceiling).every(
+      (bound) => bound !== 'runtime-default' && bound.byKey === true && bound.teammate === undefined
     )
   );
 }

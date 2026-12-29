@@ -6,6 +6,7 @@
  * @module routes/session-launcher
  */
 import type { TurnPermissionBound, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import { withKeyRecord } from '@dorkos/shared/permission-semantics';
 import type { RequestFacts } from '../http/request-facts.js';
 import { isPersonTurn } from '../lib/caller-authority.js';
 import { readCallerPrincipal } from '../lib/caller-principal.js';
@@ -94,7 +95,10 @@ export function launcherTurnCeiling(
 function callerBoundOf(
   launcher: SessionLauncher
 ): { readonly bound: TurnPermissionBound; readonly marked: boolean } | undefined {
-  if (launcher.kind === 'program') return programTurnOf(launcher.keyId);
+  if (launcher.kind === 'program') {
+    const { bound, marked } = programTurnOf(launcher.keyId);
+    return { bound: withKeyRecord(bound), marked };
+  }
   if (launcher.kind === 'unidentified') return { bound: LOWEST_LEVEL, marked: true };
   return undefined;
 }

@@ -84,6 +84,7 @@ export { noteRoomOwnWords } from './mark-record/own-room-words.js';
 import { ownLevelBounds } from '@dorkos/shared/turn-rules';
 import { aliasChosenTurn, noteChosenTurn } from './full-autonomy.js';
 import {
+  KEY_RECORD_LEVEL,
   ceilingHoldsForOutsider,
   levelOfMode,
   READ_ONLY_LEVEL,
@@ -269,7 +270,8 @@ function deepFreeze<T>(value: T): T {
 /**
  * The record work a caller starts must carry because a teammate's chain started the caller's turn,
  * or `undefined` when none did. Read by `session_start`, which sends it as the new session's
- * ceiling. It lowers nothing (`ceilingCarrying`).
+ * ceiling. The key record of the calling chat's turn (`TurnPermissionLevel.byKey`) rides along. It
+ * lowers nothing (`ceilingCarrying`).
  *
  * @param sessionId - The calling session, when the surface verified one.
  * @param agentPath - The calling agent's home, from its verified identity.
@@ -278,7 +280,9 @@ export function markedBoundOf(
   sessionId: string | null | undefined,
   agentPath: string | undefined
 ): TurnPermissionCeiling | undefined {
-  return ceilingCarrying(marksOf(sessionId, agentPath));
+  const carried = ceilingCarrying(marksOf(sessionId, agentPath));
+  if (!sessionId || lastTurnLevelOf(sessionId)?.byKey !== true) return carried;
+  return { ...(carried as TurnPermissionLevel | undefined), ...KEY_RECORD_LEVEL };
 }
 
 /**

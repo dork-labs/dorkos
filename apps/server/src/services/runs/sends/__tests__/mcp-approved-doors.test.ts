@@ -350,11 +350,11 @@ describe('a send on /mcp carries what holds its caller', () => {
       'X-Test-Listener': 'network',
     });
     const held = (await tool(network, 'agent_send', WORDS)) as { runId: string };
-    expect(ceilingOf(world, held.runId)).toEqual(['runtime-default', RAISED]);
+    expect(ceilingOf(world, held.runId)).toEqual(['runtime-default', { ...RAISED, byKey: true }]);
 
     const local = await program(RAISED_KEY);
     const free = (await tool(local, 'agent_send', WORDS)) as { runId: string };
-    expect(ceilingOf(world, free.runId)).toEqual(RAISED);
+    expect(ceilingOf(world, free.runId)).toEqual({ ...RAISED, byKey: true });
   });
 
   it('carries a marked agent’s mark, and none from an unmarked one (P6)', async () => {
