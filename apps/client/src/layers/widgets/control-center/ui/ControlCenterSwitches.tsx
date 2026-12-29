@@ -9,6 +9,7 @@ import {
 } from '@/layers/shared/ui';
 import {
   AgentChatsAtOnceRow,
+  ClaudeAgentsAtOnceRow,
   configKeys,
   useConfig,
   useIsHub,
@@ -53,6 +54,8 @@ const DEFAULT_CONCURRENCY = 4;
  * - **Agent chats at once** — `runtimes.maxAgentChats`, the shared
  *   {@link AgentChatsAtOnceRow} (1–64), the limit a chat's full-computer wait
  *   links to (DOR-3441).
+ * - **Claude agents at once** — `runtimes.claudeCode.maxWarmProcesses`, the
+ *   shared {@link ClaudeAgentsAtOnceRow}: every Claude agent, a person's included.
  *
  * On a hub, remote access and warm agents are not shown: the hub has no
  * remote access of its own and no agent runtime to keep warm, as Settings
@@ -164,6 +167,7 @@ export function ControlCenterSwitches() {
 
         {/* The hub runs no agent chats of its own, as with warm agents. */}
         {!isHub && <AgentChatsAtOnceRow answersFocusRequest />}
+        {!isHub && <ClaudeAgentsAtOnceRow />}
       </FieldCardContent>
     </FieldCard>
   );

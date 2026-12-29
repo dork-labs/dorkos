@@ -84,7 +84,7 @@ export const START_SPIN_OFF_DESCRIPTION =
   'that link, never the id. Its `mark` is `carried` when your chat read words from outside ' +
   'your team: the new chat starts at once, but counts as having read them too, so some of ' +
   'its later steps ask a person. A start past a limit waits rather than being refused (up to ' +
-  '45 minutes for a Claude program). The tool that lists running chats reports both limits. ' +
+  'a day for a free Claude agent). The tool that lists running chats reports both limits. ' +
   'Do not restart the server.';
 
 /** Pin the applied level for this decision. A changed or ended turn cannot start the child. */
