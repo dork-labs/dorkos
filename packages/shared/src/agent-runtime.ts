@@ -25,11 +25,11 @@ import type { SessionSnapshot, SessionEvent, SessionListEvent } from './session-
 import type { RuntimeCommandIntentId } from './command-intents.js';
 import type { InterruptReceipt } from './types.js';
 import type { ProcessCapacity } from './running-chats.js';
-import type { DispatchHoldHandshake } from './dispatch-hold.js';
+import type { DispatchHoldHandshake, TurnSlotAnswer, TurnSlotAsk } from './dispatch-hold.js';
 import type { SessionFolders } from './session-folders.js';
 import type { PackageCommandAttachment, PackageCommandRetryInput } from './schemas.js';
 
-export type { DispatchHoldHandshake } from './dispatch-hold.js';
+export type { DispatchHoldHandshake, TurnSlotAnswer, TurnSlotAsk } from './dispatch-hold.js';
 export type { LaunchFolders } from './session-folders.js';
 
 /**
@@ -1497,11 +1497,13 @@ export interface RuntimeDeliveryResult {
    *
    * - `'no-open-turn'` — a steer arrived with no turn open to join (either none
    *   was ever open, or it closed between acceptance and delivery).
+   * - `'no-free-program'` — the chat has no program and every one is busy, so a
+   *   staged note goes with its next turn.
    * - `'stream-closed'` — the process's input stream had already ended, so
    *   nothing could be pushed into it.
    * - `'unsupported'` — this runtime does not implement the requested mode.
    */
-  reason?: 'no-open-turn' | 'stream-closed' | 'unsupported';
+  reason?: 'no-open-turn' | 'stream-closed' | 'unsupported' | 'no-free-program';
 }
 
 /**
@@ -2128,6 +2130,20 @@ export interface AgentRuntime extends SessionFolders {
    *   is nothing to switch for
    */
   switchWhenReady?(sessionId: string): boolean;
+
+  /**
+   * Ask for the program a session's next turn needs, before the turn is built.
+   * With one free, it is held for the session until released; with none, the
+   * caller keeps the message queued and is told when one comes free. The turn
+   * is built after, so everything it runs with is read when it starts.
+   *
+   * Optional: a runtime with no limit on programs omits it, and its turns start
+   * at once.
+   *
+   * @param sessionId - The session, in any id it answers to
+   * @param ask - Who asks, until when, and what to do when a program is free
+   */
+  claimTurnSlot?(sessionId: string, ask: TurnSlotAsk): TurnSlotAnswer;
 
   /**
    * Whether the agent's process still holds work that can wake it after its

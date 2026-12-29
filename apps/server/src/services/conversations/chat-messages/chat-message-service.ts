@@ -57,10 +57,13 @@ import type {
   SentChatMessage,
 } from '@dorkos/shared/chat-messages';
 import { pausedChatMessageNote } from './chat-message-receipt.js';
-import { chatStopByLine, stopChatTurn } from './stops/chat-stop-record.js';
+import { chatStopByLine, chatStopNote, stopChatTurn } from './stops/chat-stop-record.js';
 import { backgroundStopNotice } from './stops/background-stop-record.js';
 import {
+  chatWaitsForSlot,
   onDispatchLifecycle,
+  slotWaitOf,
+  stopSlotWaits,
   type DispatchLifecycleEvent,
 } from '../../session/message-dispatcher.js';
 import { dropQueuedChatMessages } from './stops/drop-queued-chat-messages.js';
@@ -88,6 +91,7 @@ import {
 } from './sending/chat-turn-hand-over.js';
 import { attachChatRuns } from './sending/direct-chat-opening.js';
 import { ChatMessageError } from './chat-message-error.js';
+import { getSpinOffStartup } from './startup/spin-off-startup.js';
 import * as standing from './chat-queue-standing.js';
 import { assertChatSendable, sameChat, type ChatTarget } from './chat-target.js';
 import { assertChatStoppable } from './stops/chat-stop-target.js';
@@ -177,6 +181,8 @@ export interface ChatMessageServiceDeps {
   interruptTurn: (sessionId: string) => Promise<boolean>;
   /** The level a chat hands on (its latest turn's), or undefined when not known. */
   turnLevelOf: (sessionId: string) => TurnPermissionLevel | undefined;
+  /** The scheduled thing behind a chat's turn, if any, saved with what it sends. */
+  scheduledOriginOf?: (sessionId: string) => 'run' | 'heartbeat' | null;
   /** Tell a chat's windows its messaging changed. */
   emitActivity: (sessionId: string) => void;
   /** Subscribe to the dispatcher's lifecycle. */
@@ -471,6 +477,7 @@ export class ChatMessageService {
         agentId: sender.agentId,
         chatId: caller.sessionId,
         chatTitle: fromChatTitle,
+        sentAt: new Date(this.now()).toISOString(),
       },
       'start',
       prompt.trim(),
@@ -513,7 +520,10 @@ export class ChatMessageService {
     if (!row) return;
     this.deps.store.update(id, {
       toSessionId: canonicalId,
-      ...(row.status === 'queued' ? { status: 'working' as const } : {}),
+      // One in line for a free agent has not begun; its turn's start says when it has.
+      ...(row.status === 'queued' && !slotWaitOf(row.queueMessageId ?? '')
+        ? { status: 'working' as const }
+        : {}),
     });
     this.deps.emitActivity(row.fromSessionId);
   }
@@ -545,11 +555,13 @@ export class ChatMessageService {
     const byLine = chatStopByLine(sender.agentName, fromChatTitle);
 
     // Other chats' queued messages go first, so the turn ending below cannot
-    // release one of them. Only while a turn runs: a stop that stops nothing
-    // changes nothing.
-    const dropped = await dropQueuedChatMessages(
+    // release one of them. Only while a turn runs or waits for a program: a stop
+    // that stops nothing changes nothing.
+    const { dropped, waited } = await dropQueuedChatMessages(
       {
         ...this.deps,
+        waitsForProgram: (chat) => chatWaitsForSlot(queueKeyOf(chat)),
+        endWaits: stopSlotWaits,
         queued: (chat) => getMessageQueueStore()?.list(queueKeyOf(chat)) ?? [],
         cancel: (chat, rowId) => cancelQueuedMessage(chat, rowId) !== undefined,
       },
@@ -577,9 +589,7 @@ export class ChatMessageService {
       stopped,
       chatId,
       droppedMessages: dropped,
-      note: stopped
-        ? `Stopped. The chat shows "${byLine}${reason ? `: ${reason}` : ''}".`
-        : 'Nothing was running there.',
+      note: chatStopNote({ stopped, tookBackWaiting: waited && dropped > 0, byLine, reason }),
     };
   }
 
@@ -634,6 +644,7 @@ export class ChatMessageService {
         delivery: row.delivery,
         status: row.status,
         ...(position !== undefined ? { position } : {}),
+        ...standing.waitingForAgent(row, this.now()),
         ...(row.failureReason ? { failureReason: row.failureReason } : {}),
         ...(reply ? { replyId: reply.id } : {}),
         sentAt: row.createdAt,
@@ -662,7 +673,11 @@ export class ChatMessageService {
     if (rows.length === 0) {
       // A turn no chat message rides on — a person's, a schedule's — is
       // somebody asking: its finish may notify, whatever the turn before was.
-      if (event.phase === 'started') noteOtherTurnStarted(event.sessionId);
+      if (event.phase === 'started') noteOtherTurnStarted(event.sessionId, event.origin);
+      return;
+    }
+    if (event.phase === 'waiting') {
+      for (const row of rows) this.deps.emitActivity(row.fromSessionId);
       return;
     }
     if (event.phase === 'started') noteChatTurnStarted(event.sessionId, this.now(), rows);
@@ -671,6 +686,15 @@ export class ChatMessageService {
     for (const row of rows) {
       let status: ChatMessageStatus | null = null;
       let failureReason: string | undefined;
+      // Given up after a day: its sender's telling already settled it (`undelivered-message.ts`).
+      if (event.phase === 'dropped' && event.reason === 'computer_busy') {
+        if (row.kind === 'start') getSpinOffStartup()?.forget(row.toSessionId);
+        this.deps.emitActivity(row.fromSessionId);
+        this.deps.emitActivity(row.toSessionId);
+        continue;
+      }
+      // A start reads as working from the moment it is accepted, so a stop while it waits ends it too.
+      const waited = row.status === 'queued' || (row.kind === 'start' && row.status === 'working');
       if (event.phase === 'started' && row.status === 'queued') status = 'working';
       // A pause stopped its turn before the agent read it: it waits in the
       // queue again, held until the pause lifts, so it reads as queued (DOR-4353).
@@ -678,7 +702,7 @@ export class ChatMessageService {
       else if (event.phase === 'settled' && (row.status === 'working' || row.status === 'queued')) {
         status = standing.settledStatus(event.outcome, event.reason);
         if (status === 'failed') failureReason = standing.settledFailureReason(event.reason);
-      } else if (event.phase === 'dropped' && row.status === 'queued') {
+      } else if (event.phase === 'dropped' && waited) {
         status = 'failed';
         failureReason =
           event.reason === 'session_gone'

@@ -1056,7 +1056,7 @@ describe('the lifecycle of a sent message', () => {
 
     expect(receipt).toMatchObject({
       status: 'failed',
-      failureReason: 'Not delivered: that computer has too many chats open. Send it again later.',
+      failureReason: 'Not delivered: every agent on that computer was busy. Send it again later.',
     });
   });
 

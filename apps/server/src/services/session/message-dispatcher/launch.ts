@@ -45,6 +45,19 @@ import { logger } from '../../../lib/logger.js';
 import type { PausedAgentRef } from '@dorkos/shared/verify-chat-agent';
 import type { DispatchPlan, InFlightTurn } from './types.js';
 import { joinWaitingChatRows } from './join-chat-rows.js';
+import {
+  clearRecoveredFailures,
+  countRecoveredFailure,
+  forgetRecoveredFailures,
+  giveUpIfSpent,
+} from './adopt.js';
+import {
+  forgetSlotWait,
+  forgetTurnSlots,
+  releaseTurnSlot,
+  sentLongAgo,
+  takeTurnSlot,
+} from './slot-hold.js';
 import { withRunTurn } from './turn-deps.js';
 import { watchPersonWaits } from './person-wait.js';
 import { isOwnersCleanSend } from './owner-send.js';
@@ -63,67 +76,17 @@ import {
 } from './run-turn.js';
 
 /**
- * How many times a recovered row may fail to start before it is given up (DOR-3287).
- *
- * @internal Exported for testing.
- */
-export const RECOVERED_START_TRIES = 3;
-
-/** Failed starts of recovered rows, by row id; kept across adoptions, cleared once one runs. */
-const recoveryFailures = new Map<string, number>();
-
-/**
  * Forget every recovered row's failed starts, and which pause holds were recorded.
  *
  * @internal Exported for testing only, through `resetMessageDispatcher`.
  */
 export function forgetLaunchMemory(): void {
-  recoveryFailures.clear();
+  forgetRecoveredFailures();
+  forgetTurnSlots();
   forgetRecordedHolds();
   forgetHeldRuns();
   steering.clear();
   forgetStartingTurns();
-}
-
-/**
- * Count one failed start of a recovered row. Rows this process accepted itself
- * are never counted: their sender is still here to see the failure.
- *
- * @param plan - The message whose start failed
- */
-function countRecoveredFailure(plan: DispatchPlan): void {
-  if (!plan.recovered) return;
-  recoveryFailures.set(plan.messageId, (recoveryFailures.get(plan.messageId) ?? 0) + 1);
-}
-
-/**
- * Give up on a recovered row that has failed to start {@link RECOVERED_START_TRIES}
- * times: take it off the queue and tell its sender it will not run. Without this
- * a row whose chat was deleted while the server was down retries, and warns, on
- * every health tick for the life of the process.
- *
- * @param plan - The message about to start, or whose start just failed
- * @returns True when it was given up, so the caller neither launches nor re-parks it
- */
-function giveUpIfSpent(plan: DispatchPlan): boolean {
-  if (!plan.recovered || (recoveryFailures.get(plan.messageId) ?? 0) < RECOVERED_START_TRIES) {
-    return false;
-  }
-  recoveryFailures.delete(plan.messageId);
-  pending.delete(plan.messageId);
-  setQueuedWaitingOn(plan.messageId, undefined);
-  // Its run is cancelled with the row: from `queued` before a launch, from `starting` after one.
-  if (getMessageQueueStore()?.remove(plan.messageId, undefined, 'cancelled')) {
-    emitQueueUpdate(plan.sessionKey);
-  }
-  logger.warn('[MessageDispatcher] gave up on a recovered message that kept failing to start', {
-    sessionId: plan.sessionKey,
-    messageId: plan.messageId,
-    tries: RECOVERED_START_TRIES,
-  });
-  emitLifecycle({ phase: 'dropped', messageId: plan.messageId, reason: 'session_gone' });
-  plan.turn.onSettled?.('failed');
-  return true;
 }
 
 /**
@@ -160,11 +123,30 @@ export function launchDispatch(
   if (paused) {
     feedRun(plan, 'pause hold', (feed, runId) => feed.waiting(runId, 'paused'));
     holdForPause(plan, paused);
+    // Paused time is not waiting: the resume starts its wait over.
+    forgetSlotWait(plan.messageId);
     // The messages behind it meet the same check and are held too, so none is
     // left armed in memory where a resume could not reach it.
     schedulePump(plan.sessionKey);
     return Promise.resolve({ accepted: false });
   }
+  // The program it needs, before anything else is read or built. None free: it
+  // stays queued, and this launch runs again from the top once one is.
+  if (!takeTurnSlot(plan)) return Promise.resolve({ accepted: false });
+  try {
+    return launchWithProgram(plan, opts);
+  } catch (err) {
+    // A failed read or write before its turn exists: the program is not its any more.
+    releaseTurnSlot(plan.messageId);
+    throw err;
+  }
+}
+
+/** {@link launchDispatch}, once the message has its program. */
+function launchWithProgram(
+  plan: DispatchPlan,
+  opts: { budgetExhausted: boolean }
+): Promise<TriggerTurnResult> {
   // One writer per chat (spec `turns-survive-restarts` §4.7, §5): a launch that
   // finds another run of its chat `started` or `running` in the record waits
   // for that run to settle, whichever path launched it. The in-memory slot
@@ -176,6 +158,7 @@ export function launchDispatch(
     // Its run ended before this launch began: nothing may start for it now. A
     // row still holding its words goes too (a direct send whose caller's key was
     // revoked is cancelled here, as its row drains), so none is left in line.
+    releaseTurnSlot(plan.messageId);
     pending.delete(plan.messageId);
     setQueuedWaitingOn(plan.messageId, undefined);
     if (getMessageQueueStore()?.remove(plan.messageId)) emitQueueUpdate(plan.sessionKey);
@@ -199,6 +182,7 @@ export function launchDispatch(
     // SDK rebind and the running turn's next event, the in-memory slot can be
     // keyed under the new SDK id while the turn's settle wakes the old key, so
     // a launch re-parked here waits out its bound.
+    releaseTurnSlot(plan.messageId);
     reparkBehindLiveRun(plan, opts.budgetExhausted, verdict.retryAt);
     return Promise.resolve({ accepted: false });
   }
@@ -235,6 +219,7 @@ export function launchDispatch(
     if (plan.runId !== undefined && opts?.keepHold !== true) releaseRun(plan.runId);
     launching.delete(messageId);
     start.done();
+    releaseTurnSlot(messageId);
     if (inFlight.get(sessionKey)?.token === token) inFlight.delete(sessionKey);
     schedulePump(sessionKey);
   };
@@ -320,6 +305,7 @@ export function launchDispatch(
       ...(turn.roomTurn ? { roomTurn: turn.roomTurn } : {}),
       ...(turn.forAgent !== undefined ? { forAgent: turn.forAgent } : {}),
       ...(turn.seedContext ? { seedContext: turn.seedContext } : {}),
+      ...sentLongAgo(plan),
       ...(turn.approvalVerdict ? { approvalVerdict: turn.approvalVerdict } : {}),
       ...(turn.systemPromptAppend !== undefined
         ? { systemPromptAppend: turn.systemPromptAppend }
@@ -375,7 +361,7 @@ export function launchDispatch(
         if (heldByPause) return;
         if (plan.runId !== undefined)
           stopWaits = watchPersonWaits(plan.runId, plan.projector.sessionId);
-        recoveryFailures.delete(messageId);
+        clearRecoveredFailures(messageId);
         // Kept, so a pause that cuts the turn before the agent reads it can
         // put the row back (DOR-4353), even once delivery deleted it.
         startedRow = getMessageQueueStore()?.get(messageId);
@@ -397,7 +383,12 @@ export function launchDispatch(
         const slot = inFlight.get(sessionKey);
         if (slot?.token === token) slot.sawTurnStart = true;
         sweptWhileLaunching.delete(messageId);
-        emitLifecycle({ phase: 'started', messageId, sessionId: sessionKey });
+        emitLifecycle({
+          phase: 'started',
+          messageId,
+          sessionId: sessionKey,
+          ...(turn.origin ? { origin: turn.origin } : {}),
+        });
         turn.onTurnStart?.(seq);
       },
       projector: plan.projector,

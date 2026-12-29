@@ -520,3 +520,29 @@ function turnsStarting(sessionId: string): StartingTurn[] {
 export function forgetStartingTurns(): void {
   starting.clear();
 }
+
+/**
+ * Tells whoever sent a message that it was given up. Called inside the write that ends it, so what
+ * it saves commits with that ending; it throws to undo both.
+ */
+export type GivenUpTeller = (messageId: string) => void;
+
+let givenUpTeller: GivenUpTeller | undefined;
+
+/**
+ * Wire (or clear) how the sender of a message that waited too long is told.
+ *
+ * @param teller - Saves what the sender is told; `undefined` clears it.
+ */
+export function setGivenUpTeller(teller: GivenUpTeller | undefined): void {
+  givenUpTeller = teller;
+}
+
+/**
+ * Save what a given-up message's sender is told, inside the write that ends it.
+ *
+ * @param messageId - The message
+ */
+export function tellGivenUp(messageId: string): void {
+  givenUpTeller?.(messageId);
+}

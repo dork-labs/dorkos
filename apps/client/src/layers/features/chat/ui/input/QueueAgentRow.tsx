@@ -149,7 +149,7 @@ export function QueueAgentRow({
       ) : (
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {/* Held for the agent's background work, as a person's row can be. */}
-          {item.waiting !== undefined && onSwitchNow !== undefined && (
+          {item.waiting?.switchHint !== undefined && onSwitchNow !== undefined && (
             <Button
               variant="ghost"
               size="xs"

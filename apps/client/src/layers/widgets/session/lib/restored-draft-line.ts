@@ -12,6 +12,9 @@ const RESTORED_DRAFT_LINE = 'DorkOS restarted. This message may not have been se
 /** The line once the other computer said, too late, that the agent did answer. */
 const ANSWERED_LATE_LINE = 'Your agent did answer this. Send it again only if needed.';
 
+/** The line once a message waited a day and no agent came free. */
+const COMPUTER_BUSY_LINE = 'Not sent. Every agent on this computer was busy.';
+
 /**
  * What a draft's line says: why its words came back, naming the other computer
  * as the home does (`space-computer-contract` §5.2), or the restart line.
@@ -27,5 +30,6 @@ export function restoredDraftLine(row?: Pick<QueuedMessage, 'restoredFrom' | 'an
   if (from?.why === 'computer_restarted') {
     return `${from.computerName ?? 'The other computer'} restarted. Your draft is back.`;
   }
+  if (from?.why === 'computer_busy') return COMPUTER_BUSY_LINE;
   return RESTORED_DRAFT_LINE;
 }

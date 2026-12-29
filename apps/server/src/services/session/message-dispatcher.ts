@@ -150,6 +150,7 @@ import { COMMAND_INTENT_QUEUE_WAIT_MS } from '@dorkos/shared/command-intents';
 import { getMessageQueueStore, type QueuedMessageRecord } from './message-queue-store.js';
 import { queuedLimitsOf } from './message-dispatcher/carried-limits.js';
 import { putPersonFirst } from './message-dispatcher/join-chat-rows.js';
+import { chatWaitsForSlot } from './message-dispatcher/slot-hold.js';
 import { onProjectorRekey, onProjectorTurnBoundary } from './session-state-projector.js';
 import {
   linkSessionId,
@@ -222,11 +223,15 @@ import type {
 // `./message-dispatcher/` and are re-exported here so no caller changes.
 export {
   onDispatchLifecycle,
+  setCarriedLaunchNote,
+  setGivenUpTeller,
   setQueuedChatCeilingResolver,
   setQueuedChatHoldResolver,
+  setQueuedChatJoiner,
   setQueuedChatWordsResolver,
   withDispatchMutex,
 } from './message-dispatcher/state.js';
+export { chatWaitsForSlot, slotWaitOf, stopSlotWaits } from './message-dispatcher/slot-hold.js';
 export { isTurnInFlight, waitingMessagesOf } from './message-dispatcher/turn-probes.js';
 export { adoptQueuedMessages, type AdoptQueuedMessagesOpts } from './message-dispatcher/adopt.js';
 export {
@@ -715,7 +720,11 @@ export async function dispatchMessage(opts: DispatchMessageOpts): Promise<Messag
     whenBusy === 'queue' &&
     (runtime.isSegmentPending?.(sessionKey) === true || hasHeldMessage(sessionKey))
   ) {
-    return parkOrHandBack();
+    const parked = parkOrHandBack();
+    // Behind a message that only waits for a program, a person's goes first: its
+    // chat is free, so the head of its queue is tried now.
+    if (chatWaitsForSlot(sessionKey)) schedulePump(sessionKey);
+    return parked;
   }
 
   let result: TriggerTurnResult;
@@ -965,7 +974,8 @@ export async function deliverStage(opts: DeliverStageOpts): Promise<StageDeliver
       emitContextStaged(sessionId, content, messageId);
       return { authorized: true, delivered: true };
     }
-    if (native.reason === 'unsupported') {
+    const cannot = native.reason === 'unsupported';
+    if (cannot || native.reason === 'no-free-program') {
       // The runtime cannot append to its own transcript. Hold the person's words
       // and fold them into the next dispatch (ADR-0273); the same receipt goes
       // out, because to the person a stage landed either way.
@@ -978,14 +988,11 @@ export async function deliverStage(opts: DeliverStageOpts): Promise<StageDeliver
       // AFTER the refusal closes the window by construction: any reap that
       // happened, whenever it happened, is visible in this answer. Asking again
       // before the native call would only move the race.
-      const stillStageable = runtime.canStageSession?.(sessionId) !== false;
+      const stillStageable = cannot && runtime.canStageSession?.(sessionId) !== false;
       holdStagedContext(sessionId, content, messageId);
       emitContextStaged(sessionId, content, messageId);
-      return {
-        authorized: true,
-        delivered: true,
-        foldedBecause: stillStageable ? 'unsupported' : 'not-stageable',
-      };
+      const foldedBecause = stillStageable ? 'unsupported' : 'not-stageable';
+      return { authorized: true, delivered: true, foldedBecause };
     }
     // A transient the runtime named (a stream that closed under a warm process, a
     // boundary a cwd failed). Report it; the caller decides what to say. Not

@@ -51,6 +51,8 @@ beforeEach(() => {
   queue = [];
   deps = {
     isBusy: vi.fn(async () => false),
+    waitsForProgram: vi.fn(() => false),
+    endWaits: vi.fn(() => 0),
     queued: () => queue,
     cancel: (_chat, rowId) => {
       const before = queue.length;
@@ -67,7 +69,7 @@ describe('dropQueuedChatMessages', () => {
     const record = queuedFromLead('row-1');
     queuedFromLead('row-2');
 
-    expect(await dropQueuedChatMessages(deps, CHAT, WHY)).toBe(0);
+    expect(await dropQueuedChatMessages(deps, CHAT, WHY)).toEqual({ dropped: 0, waited: false });
 
     expect(queue.map((row) => row.id)).toEqual(['row-1', 'row-2']);
     expect(store.get(record)).toMatchObject({ status: 'queued' });
@@ -79,18 +81,29 @@ describe('dropQueuedChatMessages', () => {
     const record = queuedFromLead('row-1');
     queue.push({ id: 'row-person', enqueuedBy: 'person-window' });
 
-    expect(await dropQueuedChatMessages(deps, CHAT, WHY)).toBe(1);
+    expect(await dropQueuedChatMessages(deps, CHAT, WHY)).toEqual({ dropped: 1, waited: false });
 
     expect(queue.map((row) => row.id)).toEqual(['row-person']);
     expect(store.get(record)).toMatchObject({ status: 'failed', failureReason: WHY });
     expect(deps.emitActivity).toHaveBeenCalledWith('lead-chat');
   });
 
+  it('drops what waits for a free agent, with no turn running', async () => {
+    vi.mocked(deps.waitsForProgram).mockReturnValue(true);
+    vi.mocked(deps.endWaits).mockReturnValue(1);
+    const record = queuedFromLead('row-1');
+
+    expect(await dropQueuedChatMessages(deps, CHAT, WHY)).toEqual({ dropped: 2, waited: true });
+
+    expect(queue).toEqual([]);
+    expect(store.get(record)).toMatchObject({ status: 'failed', failureReason: WHY });
+  });
+
   it('drops nothing when it cannot tell whether a turn runs', async () => {
     vi.mocked(deps.isBusy).mockRejectedValue(new Error('runtime gone'));
     queuedFromLead('row-1');
 
-    expect(await dropQueuedChatMessages(deps, CHAT, WHY)).toBe(0);
+    expect(await dropQueuedChatMessages(deps, CHAT, WHY)).toEqual({ dropped: 0, waited: false });
     expect(queue).toHaveLength(1);
   });
 });

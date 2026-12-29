@@ -25,6 +25,8 @@ import { ResponseModeSchema, type ResponseMode } from './mesh-schemas.js';
 import type { AuthorOrigin } from './room-schemas.js';
 import { UiStateSchema, type UiState } from './ui-state-schema.js';
 import { DirectNotesDataSchema, type DirectNotesData } from './direct-notes-context.js';
+import { QueueNoteDataSchema, type QueueNoteData } from './queue-note.js';
+export type { QueueNoteData };
 import {
   ContextWarningDataSchema,
   TurnCutoffEntrySchema,
@@ -945,7 +947,7 @@ export type AdditionalContextEntry =
   | { kind: 'doc_events'; scope: 'per-turn'; data: CanvasChannelDocEventsContext }
   | { kind: 'git_status'; scope: 'per-turn'; data: GitStatusData }
   | { kind: 'ui_state'; scope: 'per-turn'; data: UiState }
-  | { kind: 'queue_note'; scope: 'per-turn'; data: { composedDuringPrevTurn: true } }
+  | { kind: 'queue_note'; scope: 'per-turn'; data: QueueNoteData }
   | { kind: 'staged_context'; scope: 'per-turn'; data: StagedContextData }
   | { kind: 'env'; scope: 'per-session'; data: EnvData }
   | { kind: 'relay_context'; scope: 'per-turn'; data: RelayContextData }
@@ -1304,7 +1306,7 @@ export const AdditionalContextEntrySchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('queue_note'),
     scope: z.literal('per-turn'),
-    data: z.object({ composedDuringPrevTurn: z.literal(true) }),
+    data: QueueNoteDataSchema,
   }),
   z.object({
     kind: z.literal('staged_context'),

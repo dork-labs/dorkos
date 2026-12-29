@@ -332,6 +332,7 @@ export const chatDomain: CapabilityDomain = {
                 summary: z.string().optional(),
                 position: z.number().int().positive().optional(),
                 ahead: z.number().int().nonnegative().optional(),
+                stillWaiting: z.string().optional(),
                 failureReason: z.string().optional(),
               })
             )

@@ -69,6 +69,9 @@ function receiptSentence(
   const Agent = sentenceCase(agent);
   switch (record.status) {
     case 'queued':
+      if (record.waitingForAgentSince) {
+        return `Waiting for a free agent since ${formatTime(record.waitingForAgentSince)}. All are busy.`;
+      }
       return record.position
         ? `Waiting for ${agent} to finish its turn. Number ${record.position} in line.`
         : `Waiting for ${agent} to finish its turn.`;

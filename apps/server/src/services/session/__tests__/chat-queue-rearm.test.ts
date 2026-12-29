@@ -19,7 +19,7 @@ import {
 } from '../message-dispatcher.js';
 import { isQueuedMessageArmed } from '../message-dispatcher/state.js';
 import { rearmChatQueues } from '../message-dispatcher/queue-upkeep.js';
-import { RECOVERED_START_TRIES } from '../message-dispatcher/launch.js';
+import { RECOVERED_START_TRIES } from '../message-dispatcher/adopt.js';
 import { ChatMessageService } from '../../conversations/chat-messages/chat-message-service.js';
 import { ChatMessageStore } from '../../conversations/chat-messages/chat-message-store.js';
 import { chatClientId } from '@dorkos/shared/chat-client-id';

@@ -1691,7 +1691,8 @@
                 "type": "string",
                 "enum": [
                   "lost_contact",
-                  "computer_restarted"
+                  "computer_restarted",
+                  "computer_busy"
                 ]
               },
               "computerName": {
@@ -1723,7 +1724,8 @@
           "reason": {
             "type": "string",
             "enum": [
-              "background-work"
+              "background-work",
+              "computer-busy"
             ]
           },
           "holding": {
@@ -26108,6 +26110,9 @@
           "position": {
             "type": "integer",
             "exclusiveMinimum": 0
+          },
+          "waitingForAgentSince": {
+            "type": "string"
           },
           "failureReason": {
             "type": "string"

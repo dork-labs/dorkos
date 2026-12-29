@@ -3,23 +3,25 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import { SLOT_WAIT_STATUS } from '@dorkos/shared/schemas';
 import type { AgentSession } from '../../../agent-types.js';
 import type { MessageSenderOpts } from '../../../messaging/message-sender-shared.js';
-import { coldSdkTurn, coldTurnsRunning } from '../cold-turn-slots.js';
+import { SessionPumpRegistry } from '../../session-pump-registry.js';
+import { coldTurnsRunning } from '../slot-line.js';
+import { coldSdkTurn } from '../cold-turn-slots.js';
 
-/** A cold turn whose program is `run`, under a ceiling of `ceiling` with `warm` warm processes. */
+/** One pool for every cold turn here: they share its line. */
+const pool = new SessionPumpRegistry((id) => id);
+
+/** A cold turn whose program is `run`, with `ceiling - warm` programs left for cold turns. */
 function coldTurn(
   id: string,
   run: () => AsyncIterable<StreamEvent>,
   limits: { ceiling: number; warm: number; waitMs: number }
 ) {
-  return coldSdkTurn(
-    { liveCount: () => limits.warm },
-    id,
-    'hello',
-    {} as AgentSession,
-    {} as MessageSenderOpts,
-    undefined,
-    { run, ceiling: () => limits.ceiling, waitMs: limits.waitMs, beatMs: 5 }
-  );
+  return coldSdkTurn(pool, id, 'hello', {} as AgentSession, {} as MessageSenderOpts, undefined, {
+    run,
+    ceiling: () => limits.ceiling - limits.warm,
+    waitMs: limits.waitMs,
+    beatMs: 5,
+  });
 }
 
 /** A turn that streams one event, then holds its program until `end()` is called. */

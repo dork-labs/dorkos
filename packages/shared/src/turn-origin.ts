@@ -157,7 +157,16 @@ export type TurnOrigin =
    * its power, so it seeds nothing. A carry-on after an account's reset is
    * `account-resume`, not this.
    */
-  | { readonly kind: 'resume' }
+  | {
+      readonly kind: 'resume';
+      /**
+       * Set when it says a message this chat sent, or its own report, was never
+       * delivered: it waits in line as that did, and tells nobody if it is given up.
+       */
+      readonly about?: 'undelivered-message' | 'undelivered-report';
+      /** The scheduled thing behind the turn that sent that message, so this turn counts as it too. */
+      readonly scheduledOrigin?: 'run' | 'heartbeat';
+    }
   /**
    * An agent's own heartbeat (spec `heartbeats` §7.2): a turn the beat runner
    * starts in the agent's beat chat for the day, when a beat found work.
@@ -243,7 +252,11 @@ export const TurnOriginSchema = z.discriminatedUnion('kind', [
   bareOrigin('chat-message'),
   bareOrigin('account-handoff'),
   bareOrigin('account-resume'),
-  bareOrigin('resume'),
+  z.strictObject({
+    kind: z.literal('resume'),
+    about: z.enum(['undelivered-message', 'undelivered-report']).optional(),
+    scheduledOrigin: z.enum(['run', 'heartbeat']).optional(),
+  }),
   bareOrigin('heartbeat'),
   bareOrigin('watcher-wake'),
   bareOrigin('refused-schedule'),

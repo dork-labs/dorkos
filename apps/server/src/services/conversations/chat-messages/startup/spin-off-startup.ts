@@ -8,7 +8,8 @@
  * were reported "never started", and their starters retried them). The wait
  * is a lease, not a switch: each beat of it holds the clock for
  * {@link WAIT_LEASE_MS}, so a stream that goes silent mid-wait starts counting
- * again from its last beat, and no wait holds it past {@link MAX_START_WAIT_MS}.
+ * again from its last beat, and none holds it past its own longest: {@link MAX_START_WAIT_MS}
+ * inside a turn, a day while its first message is still in line.
  * A start that comes after a failure was sent tells the same parent once that
  * it started after all, and never ahead of the failure itself.
  *
@@ -28,6 +29,7 @@ import type { RunStatus, StartTurnInput } from '@dorkos/shared/turn-port';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { SpaceTurnPort, TurnRun } from '../../../runs/index.js';
 import { NO_MARKS, type TurnMarks } from '../../../core/turn-power/turn-marks.js';
+import { SESSIONS } from '../../../../config/constants.js';
 import { logger, logError } from '../../../../lib/logger.js';
 import { setSpinOffStartupObserver } from '@dorkos/shared/turn-start-hooks';
 
@@ -82,6 +84,8 @@ interface Startup {
   countingSince?: number;
   /** When the current slot wait began, while it lasts. */
   waitingSince?: number;
+  /** The longest the current slot wait may hold the clock. */
+  waitCapMs: number;
   /** The latest beat of the current slot wait. */
   lastBeat?: number;
   /** The never-started report on its way, so a late start's correction goes after it. */
@@ -106,6 +110,7 @@ export class SpinOffStartup {
       marks: structuredClone(marks),
       agentPath,
       countedMs: 0,
+      waitCapMs: MAX_START_WAIT_MS,
       countingSince: this.clock.now(),
     };
     this.starts.set(sessionId, entry);
@@ -138,8 +143,11 @@ export class SpinOffStartup {
    * One beat of the turn waiting in line for a free agent slot: hold the clock
    * for {@link WAIT_LEASE_MS} more. The runtime has not been asked to start
    * yet, so the wait is not its failure.
+   *
+   * @param sessionId - The chat.
+   * @param longestMs - The longest this wait may hold it: a turn's own by default.
    */
-  waitingToStart(sessionId: string): void {
+  waitingToStart(sessionId: string, longestMs: number = MAX_START_WAIT_MS): void {
     const entry = this.starts.get(sessionId);
     if (!entry || entry.failure) return;
     const now = this.clock.now();
@@ -150,8 +158,9 @@ export class SpinOffStartup {
     }
     if (entry.waitingSince === undefined) return;
     entry.lastBeat = now;
+    entry.waitCapMs = longestMs;
     const leaseEnds = now + WAIT_LEASE_MS;
-    const capEnds = entry.waitingSince + MAX_START_WAIT_MS;
+    const capEnds = entry.waitingSince + longestMs;
     this.arm(entry, Math.min(leaseEnds, capEnds) - now);
   }
 
@@ -240,7 +249,7 @@ export class SpinOffStartup {
       // A wait whose beats stopped counts again from its last beat; one past
       // the longest real wait counts again from now.
       const now = this.clock.now();
-      const capEnds = (entry.waitingSince ?? now) + MAX_START_WAIT_MS;
+      const capEnds = (entry.waitingSince ?? now) + entry.waitCapMs;
       const leaseEnds = (entry.lastBeat ?? now) + WAIT_LEASE_MS;
       if (now >= capEnds) return this.resume(entry, now);
       if (now >= leaseEnds) return this.resume(entry, entry.lastBeat ?? now);
@@ -312,6 +321,12 @@ export function setSpinOffTurnPort(port: SpinOffTurnPort | undefined): void {
 /** How often a waiting spin-off holds its first-turn deadline: inside the startup's lease. */
 const SPIN_OFF_WAIT_BEAT_MS = 60_000;
 
+/**
+ * How long a run still in line may hold the deadline: the day its first message
+ * waits before it is given up, and an hour for that ending to be told instead.
+ */
+const SPIN_OFF_LONGEST_WAIT_MS = SESSIONS.MESSAGE_SLOT_WAIT_MS + 60 * 60_000;
+
 /** A run's statuses once its turn is over or never comes. */
 const OVER: ReadonlySet<RunStatus> = new Set(['ended', 'settled', 'cancelled', 'superseded']);
 
@@ -361,8 +376,9 @@ export async function startSpinOffTurn(
     chat = run.sessionId;
     if (run.status === 'queued' && run.waitReason !== null) {
       // Waiting in line holds the first-turn deadline, beat by beat.
-      getSpinOffStartup()?.waitingToStart(chat);
-      beat ??= setInterval(() => getSpinOffStartup()?.waitingToStart(chat), SPIN_OFF_WAIT_BEAT_MS);
+      const hold = () => getSpinOffStartup()?.waitingToStart(chat, SPIN_OFF_LONGEST_WAIT_MS);
+      hold();
+      beat ??= setInterval(hold, SPIN_OFF_WAIT_BEAT_MS);
       beat.unref?.();
     } else {
       stopBeating();

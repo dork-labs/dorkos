@@ -59,6 +59,8 @@ import {
   heldWorkGoneWake,
   type BackgroundWakeDeps,
 } from '../../services/runs/effects/background-wake.js';
+import { knownChatCwd } from '../../services/core/runtime-seam/live-runtime-cwd.js';
+import { scheduledOriginStamp } from '../../services/tasks/agent-mode/agent-mode-run-origin.js';
 import { ceilingForCarryOn } from '../../services/core/turn-power/carry-on-ceiling.js';
 import { approvalStillOpen } from '../../services/core/approvals/index.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
@@ -288,6 +290,17 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     turns: { handOver: handOverTurn, port: turnPort },
     wakeHeld: heldWorkGoneWake(backgroundWakes),
     cardOpen: (cardId) => approvalStillOpen(db, cardId),
+    scheduledOriginOf: (sessionId) => scheduledOriginStamp(sessionId, refs.taskStore),
+    // A message given up after a day with every agent program busy tells the chat that sent it.
+    undelivered: {
+      wake: (request) => {
+        // Undoes the message's own ending, which the dispatcher then tries again.
+        if (!getRunRecord()) throw new Error('The run record is not built yet.');
+        wakeChat(request);
+      },
+      cwdOf: (sessionId) => knownChatCwd(db, sessionId),
+      ceilingOf: ceilingForCarryOn,
+    },
   });
   // The computer side's view of those rows: a rekey carries them, a history reads stops.
   wireChatRowsPort(chatMessageStore);

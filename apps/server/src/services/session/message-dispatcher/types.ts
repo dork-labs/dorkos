@@ -162,7 +162,7 @@ export interface PendingAgentCompaction {
  * event — see {@link DispatchMessageOpts.queueWaitMs}.
  */
 export type DispatchLifecycleEvent =
-  | { phase: 'started'; messageId: string; sessionId: string }
+  | { phase: 'started'; messageId: string; sessionId: string; origin?: TurnOrigin }
   | {
       phase: 'settled';
       messageId: string;
@@ -171,8 +171,10 @@ export type DispatchLifecycleEvent =
       /** The runtime's words when it refused the turn before the agent saw it. */
       reason?: string;
     }
+  /** It has waited a minute for a free agent program, and still does. */
+  | { phase: 'waiting'; messageId: string }
   | { phase: 'held'; messageId: string; sessionId: string }
-  | { phase: 'dropped'; messageId: string; reason: 'removed' | 'session_gone' };
+  | { phase: 'dropped'; messageId: string; reason: 'removed' | 'session_gone' | 'computer_busy' };
 
 /** Inputs for {@link dispatchMessage}. */
 export interface DispatchMessageOpts {
