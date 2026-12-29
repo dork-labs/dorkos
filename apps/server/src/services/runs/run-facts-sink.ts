@@ -37,6 +37,7 @@ import type {
 import { logger } from '../../lib/logger.js';
 import type { TurnNotices } from './effects/turn-notices.js';
 import { withdrawExtensionStart } from './run-stops.js';
+import { senderAtLaunch } from './sends/sender-check.js';
 import { isUniqueViolation, type RunStore, type TurnRun } from './run-store.js';
 import { CALLER_REVOKED } from './run-types.js';
 
@@ -130,11 +131,9 @@ export interface HandedStarts {
    */
   chatMayBeFree?(chatKey: string): void;
   /**
-   * Whether a run is a direct send whose caller's key no longer holds
-   * (`SpaceTurnPort.callerRevoked`), asked as its launch begins: when its
-   * queue row drains, or its words go straight to an idle chat.
+   * Whether whoever sent a run may no longer send (`SpaceTurnPort.callerRevoked`).
    *
-   * @param run - The run, `queued`.
+   * @param run - The run, its words not sent.
    */
   callerRevoked?(run: TurnRun): boolean;
 }
@@ -385,6 +384,11 @@ function dispatcherFeed(
         ?.endingDetail.stopRequests?.slice(since)
         .some((asked) => asked.outcome !== 'failed' && asked.outcome !== 'not-running') === true,
 
+    callerGone: (runId) => {
+      const run = store.get(runId);
+      return run !== undefined && starts?.callerRevoked?.(run) === true;
+    },
+
     stopMark: (runId) => store.get(runId)?.endingDetail.stopRequests?.length ?? 0,
 
     runOfQueueRow: ({ chatKey, queueMessageId }) =>
@@ -424,12 +428,12 @@ function dispatcherFeed(
         // A deadline or a door refusal ended it while its launch was on the way.
         if (run.status === 'cancelled' || run.status === 'superseded') return { kind: 'gone' };
         if (run.status !== 'queued') return { kind: 'starting' };
-        // A direct send whose caller's key no longer holds starts no turn (spec
-        // `send-to-an-agent` §8.6); the launch drops its row.
-        if (starts?.callerRevoked?.(run) === true) {
-          cancelRun(store, run, CALLER_REVOKED);
-          return { kind: 'gone' };
-        }
+        // A run whose sender may no longer send starts no turn (`send-to-an-agent` §8.6); its row goes.
+        const check = (asked: TurnRun) => starts?.callerRevoked?.(asked) === true;
+        const end = () => store.transaction(() => cancelRun(store, run, CALLER_REVOKED));
+        const sender = senderAtLaunch({ check, end }, run);
+        if (sender === 'gone') return { kind: 'gone', senderGone: true };
+        if (sender) return { kind: 'busy', ...sender };
         const live = store.liveRunOf(run.sessionId);
         if (live && live.id !== run.id) {
           if (live.status === 'starting') return { kind: 'queued' };

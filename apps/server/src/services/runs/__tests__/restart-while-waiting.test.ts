@@ -14,6 +14,8 @@ import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { TurnSlotAsk } from '@dorkos/shared/dispatch-hold';
 import { chatClientId } from '@dorkos/shared/chat-client-id';
 import { SESSIONS } from '../../../config/constants.js';
+import { AgentIdentityService } from '../../core/agent-identity/agent-identity-service.js';
+import { runCallerRevoked } from '../../../startup/steps/permissions/run-sender.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import {
   installPauseService,
@@ -30,7 +32,7 @@ import {
   setQueuedChatCeilingResolver,
   sweepOrphanedMessageQueues,
 } from '../../session/message-dispatcher.js';
-import { setGivenUpTeller } from '../../session/message-dispatcher/state.js';
+import { setGivenUpTeller, setQueuedChatJoiner } from '../../session/message-dispatcher/state.js';
 import { holdPausesOnThisComputer } from '../../session/turn-port/pause/__tests__/pause-face.fixture.js';
 import { rearmChatQueues } from '../../session/message-dispatcher/queue-upkeep.js';
 import { clearQueuedMessages } from '../../session/queued-message-edits.js';
@@ -67,6 +69,9 @@ let undoPauses: (() => void) | undefined;
 let store: ChatMessageStore;
 let service: ChatMessageService;
 let scheduled: 'run' | 'heartbeat' | null;
+
+/** The next process, with the sender check startup wires. */
+const start = () => boot({}, { callerRevoked: runCallerRevoked(h.db) });
 
 /** The chat messaging of one boot: it dies with its process. */
 function wireChats(): void {
@@ -108,7 +113,7 @@ async function restart(): Promise<void> {
   service.stop();
   asks = [];
   kill();
-  boot();
+  start();
   wireChats();
   await service.startTurns();
   await pass();
@@ -168,6 +173,13 @@ async function type(content: string): Promise<void> {
   await settle();
 }
 
+/** Fold messages that wait together into one turn, as startup wires it. */
+function joinWaiting(): void {
+  setQueuedChatJoiner((from, to) => {
+    for (const row of store.listByQueueMessage(from)) store.update(row.id, { queueMessageId: to });
+  });
+}
+
 /** The notices the sending chat's agent read. */
 const told = () => h.answered.filter((words) => words.startsWith('From DorkOS:'));
 
@@ -192,13 +204,14 @@ beforeEach(async () => {
     asks.push(ask);
     return { ready: false as const, cancel: () => void (asks = asks.filter((a) => a !== ask)) };
   });
-  boot();
+  start();
   wireChats();
 });
 
 afterEach(async () => {
   service.stop();
   setGivenUpTeller(undefined);
+  setQueuedChatJoiner(undefined);
   resetAgentPause();
   undoPauses?.();
   undoPauses = undefined;
@@ -241,6 +254,95 @@ describe('a chat message waiting for a free agent', () => {
     expect(yourMessagesTo(store, SENDER, h.sessionId)[0]?.stillWaiting).toContain('5 min');
     // Only its own messages: another chat sees nothing of them.
     expect(yourMessagesTo(store, 'another-chat', h.sessionId)).toEqual([]);
+  });
+
+  it('starts nothing once the agent that sent it was removed, and reads as not delivered', async () => {
+    const identity = new AgentIdentityService(h.db);
+    await identity.mint({ agentPath: AGENT.home, displayName: 'Porter' });
+    const receipt = await send();
+    await settle();
+    await identity.revoke(AGENT.home);
+    await free();
+    expect(h.answered).toEqual([]);
+    expect(store.get(receipt.messageId)).toMatchObject({
+      status: 'failed',
+      failureReason: 'Not delivered: whoever sent this no longer has access.',
+    });
+  });
+
+  it('does not carry a removed agent’s words in another agent’s turn', async () => {
+    joinWaiting();
+    const identity = new AgentIdentityService(h.db);
+    const fox = '/agents/fox';
+    await identity.mint({ agentPath: fox, displayName: 'Fox' });
+    await send('please check the ledger');
+    const other = crypto.randomUUID();
+    const gone = await service.send(
+      { sessionId: other, agentPath: fox },
+      { to: h.sessionId, message: 'please file the receipts' }
+    );
+    await settle();
+    await identity.revoke(fox);
+    await free();
+    expect(h.answered).toHaveLength(1);
+    expect(h.answered[0]).toContain('please check the ledger');
+    expect(h.answered[0]).not.toContain('receipts');
+    expect(store.get(gone.messageId)).toMatchObject({ status: 'failed' });
+  });
+
+  it('reads as not delivered when its sender was removed before the chat’s queue had it', async () => {
+    const identity = new AgentIdentityService(h.db);
+    await identity.mint({ agentPath: AGENT.home, displayName: 'Porter' });
+    h.computerWired = false;
+    const receipt = await send();
+    await settle();
+    await identity.revoke(AGENT.home);
+    h.computerWired = true;
+    h.now += HOUR;
+    await pass();
+    await free();
+    expect(h.answered).toEqual([]);
+    expect(store.get(receipt.messageId)).toMatchObject({
+      status: 'failed',
+      failureReason: 'Not delivered: whoever sent this no longer has access.',
+    });
+  });
+
+  it('checks everyone whose words joined a turn that went back to waiting', async () => {
+    joinWaiting();
+    const identity = new AgentIdentityService(h.db);
+    await identity.mint({ agentPath: '/agents/fox', displayName: 'Fox' });
+    const kept = await send('please check the ledger');
+    await service.send(
+      { sessionId: crypto.randomUUID(), agentPath: '/agents/fox' },
+      { to: h.sessionId, message: 'please file the receipts' }
+    );
+    await settle();
+    // They were folded into one turn, whose launch then went back in line.
+    const [head, joined] = [store.get(kept.messageId)!, h.record!.store.listForChat(h.sessionId)];
+    for (const row of store.listByQueueMessage(joined.at(-1)!.queueMessageId!)) {
+      store.update(row.id, { queueMessageId: head.queueMessageId! });
+    }
+    await identity.revoke('/agents/fox');
+    await free();
+    expect(h.answered.join()).not.toContain('ledger');
+    expect(store.get(kept.messageId)).toMatchObject({
+      status: 'failed',
+      failureReason: expect.stringContaining('Send it again'),
+    });
+  });
+
+  it('carries another agent’s waiting words in the same turn while both may send', async () => {
+    joinWaiting();
+    await send('please check the ledger');
+    await service.send(
+      { sessionId: crypto.randomUUID(), agentPath: '/agents/fox' },
+      { to: h.sessionId, message: 'please file the receipts' }
+    );
+    await settle();
+    await free();
+    expect(h.answered).toHaveLength(1);
+    expect(h.answered[0]).toContain('receipts');
   });
 
   it('is ended by another chat’s stop, and a restart does not bring it back', async () => {

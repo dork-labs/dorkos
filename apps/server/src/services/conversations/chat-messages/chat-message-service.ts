@@ -693,10 +693,7 @@ export class ChatMessageService {
         if (status === 'failed') failureReason = standing.settledFailureReason(event.reason);
       } else if (event.phase === 'dropped' && waited) {
         status = 'failed';
-        failureReason =
-          event.reason === 'session_gone'
-            ? 'The chat it was waiting in no longer exists.'
-            : 'Someone took it off the chat’s queue, or pressed Stop.';
+        failureReason = standing.droppedReason(event.reason, rows.length);
       }
       if (status === null) continue;
       this.deps.store.update(row.id, { status, ...(failureReason ? { failureReason } : {}) });

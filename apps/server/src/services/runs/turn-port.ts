@@ -333,11 +333,11 @@ export interface SpaceTurnPortDeps {
    */
   returnSeed?: (sessionId: string, runId: string, seedContext: string) => void;
   /**
-   * Whether a direct send's caller may no longer send: its key was revoked,
-   * disabled or expired (spec `send-to-an-agent` §8.6). Asked only of a
-   * `direct-send` run that has not started, at admission and when its queue
-   * row drains, just before its turn would launch; true cancels the run
-   * `caller_revoked`. Absent, no caller is revoked.
+   * Whether whoever sent a run may no longer send: its key or token was
+   * revoked, disabled or expired (spec `send-to-an-agent` §8.6). Asked at
+   * admission and just before its turn would launch, where true cancels the run
+   * `caller_revoked`, and once a turn that waited for a program has one.
+   * Absent, no caller is revoked.
    */
   callerRevoked?: (run: TurnRun) => boolean;
 }
@@ -528,15 +528,14 @@ export class SpaceTurnPort {
   }
 
   /**
-   * Whether a run is a direct send whose caller can no longer send (§8.6 of
-   * spec `send-to-an-agent`, {@link SpaceTurnPortDeps.callerRevoked}): such a
-   * run that has not started is cancelled `caller_revoked`, and no turn starts.
-   * Any other run answers no.
+   * Whether whoever sent a run can no longer send (§8.6 of spec
+   * `send-to-an-agent`, {@link SpaceTurnPortDeps.callerRevoked}): such a run
+   * that has not started is cancelled `caller_revoked`, and no turn starts.
    *
-   * @param run - A run that has not started.
+   * @param run - A run whose words have not gone out.
    */
   callerRevoked(run: TurnRun): boolean {
-    return run.origin?.kind === 'direct-send' && this.deps.callerRevoked?.(run) === true;
+    return this.deps.callerRevoked?.(run) === true;
   }
 
   /**

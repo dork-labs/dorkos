@@ -337,6 +337,9 @@ export type SpinOffSettled = (outcome: 'ok' | 'failed', refusal?: string) => voi
 function settledAs(run: TurnRun): [outcome: 'ok' | 'failed', refusal?: string] {
   if (run.status === 'superseded') return ['ok'];
   if (run.status === 'cancelled') {
+    if (run.endingDetail.cancelledBecause === 'caller_revoked') {
+      return ['failed', 'It did not start: the agent that asked for it no longer has access.'];
+    }
     return ['failed', `It did not start (${run.endingDetail.cancelledBecause ?? 'cancelled'}).`];
   }
   if (run.ending === 'refused') {

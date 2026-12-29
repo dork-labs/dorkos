@@ -211,20 +211,3 @@ export function directSendDepsFor(
   setRunStreamDeps(built.directSendDeps);
   return built;
 }
-
-/**
- * Whether a direct send's caller no longer holds (§8.6): a program whose key
- * was revoked, disabled or expired. The run record asks it only of
- * `direct-send` runs, at admission and when a queue row drains.
- *
- * @param db - The machine store, which holds the sends and the keys.
- */
-export function directSendCallerRevoked(db: Db): (run: TurnRun) => boolean {
-  const store = new AgentSendStore(db);
-  return (run) => {
-    const key = store.ofRun(run.id)?.caller.key;
-    if (!key?.startsWith('program:')) return false;
-    const keyId = key.slice('program:'.length);
-    return !liveProgramIds(db, [keyId]).has(keyId);
-  };
-}

@@ -15,6 +15,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { query } from '@anthropic-ai/claude-agent-sdk';
+import { SLOT_WAIT_STATUS } from '@dorkos/shared/schemas';
+import type { StreamEvent } from '@dorkos/shared/types';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { withTestRunIds } from '../../../../../../__tests__/setup/turn-rules-wiring.js';
 import { SESSIONS } from '../../../../../../config/constants.js';
@@ -182,17 +184,23 @@ async function typed(chat: string, cwd: string): Promise<void> {
   });
 }
 
-/** Words from a chat app: the turn itself waits. */
-async function fromChatApp(chat: string, cwd: string): Promise<void> {
+/** Words from a chat app: the turn itself waits. Answers with the turn's first event. */
+async function fromChatApp(chat: string, cwd: string): Promise<StreamEvent> {
+  const turn = runtime.sendMessage(chat, 'check the build', {
+    cwd,
+    permissionCeiling: 'runtime-default',
+    unattended: true,
+  });
+  const events = turn[Symbol.asyncIterator]();
+  const first = await events.next();
   void (async () => {
-    const turn = runtime.sendMessage(chat, 'check the build', {
-      cwd,
-      permissionCeiling: 'runtime-default',
-      unattended: true,
-    });
-    for await (const _event of turn) void _event;
+    while (!(await events.next()).done);
   })();
+  return first.value as StreamEvent;
 }
+
+/** How a case sends its words. */
+type Send = (chat: string, cwd: string) => Promise<StreamEvent | void>;
 
 /** What a launch loads: its setting sources, its settings, its servers and its packages. */
 function loaded(): unknown {
@@ -212,7 +220,7 @@ function loaded(): unknown {
 
 /** Send while another chat holds the one program: the chat that waits, and how to free it. */
 async function sendBehind(
-  send: typeof typed,
+  send: Send,
   cwd: string
 ): Promise<{ chat: string; launches: number; free: () => Promise<void> }> {
   const busy = chatIn(home);
@@ -223,7 +231,8 @@ async function sendBehind(
   silent = false;
   const program = cli.latest!;
   const chat = chatIn(cwd);
-  await send(chat, cwd);
+  const first = await send(chat, cwd);
+  if (send === fromChatApp) expect(first).toMatchObject({ data: { status: SLOT_WAIT_STATUS } });
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(cli.launches).toBe(before + 1);
   const free = async () => {
@@ -234,11 +243,7 @@ async function sendBehind(
 }
 
 /** Send while every program is busy, change the setup, and free one. */
-async function launchAfterWait(
-  send: typeof typed,
-  cwd: string,
-  change: () => unknown
-): Promise<unknown> {
+async function launchAfterWait(send: Send, cwd: string, change: () => unknown): Promise<unknown> {
   const { launches, free } = await sendBehind(send, cwd);
   await change();
   await free();
@@ -247,7 +252,7 @@ async function launchAfterWait(
 }
 
 /** The launch of a turn sent with every program free. */
-async function launchNow(send: typeof typed, cwd: string): Promise<unknown> {
+async function launchNow(send: Send, cwd: string): Promise<unknown> {
   const before = cli.launches;
   await send(chatIn(cwd), cwd);
   await vi.waitFor(() => expect(cli.launches).toBe(before + 1), { timeout: 5000 });

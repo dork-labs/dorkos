@@ -11,6 +11,7 @@
  * @module services/runs/effects/start-payload
  */
 import { z } from 'zod';
+import { and, eq, turnEffects, type Db } from '@dorkos/db';
 import {
   RoomTurnSchema,
   StartTurnInputSchema,
@@ -88,4 +89,22 @@ export function startPayloadOf(start: StartTurnInput): StartPayload {
   if (!room) return payload;
   const { context: _context, ...saved } = room;
   return { ...payload, room: saved };
+}
+
+/**
+ * Who launched a run, from its saved start, whatever became of that start: a
+ * message in its chat's queue still names who sent it.
+ *
+ * @param db - The machine store.
+ * @param runId - The run.
+ * @returns The launcher, or `undefined` for a start that names none.
+ */
+export function savedLauncherOf(db: Db, runId: string): StartPayload['launcher'] {
+  const saved = db
+    .select({ payload: turnEffects.payloadJson })
+    .from(turnEffects)
+    .where(and(eq(turnEffects.runId, runId), eq(turnEffects.kind, 'start_turn')))
+    .get();
+  if (!saved) return undefined;
+  return z.object({ launcher: fields.launcher }).parse(JSON.parse(saved.payload) ?? {}).launcher;
 }
