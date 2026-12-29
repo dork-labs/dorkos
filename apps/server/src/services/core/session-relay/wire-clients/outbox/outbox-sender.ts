@@ -65,10 +65,12 @@ export class OutboxSender {
    *
    * @param outbox - The computer's outbox.
    * @param retryMs - How long before trying again; injectable for tests.
+   * @param onAnswered - Told of each entry the home answered, once it is gone from the outbox.
    */
   constructor(
     private readonly outbox: ComputerOutbox,
-    private readonly retryMs = OUTBOX_RETRY_MS
+    private readonly retryMs = OUTBOX_RETRY_MS,
+    private readonly onAnswered: (entry: OutboxEntry) => void = () => {}
   ) {}
 
   /**
@@ -158,6 +160,7 @@ export class OutboxSender {
     if (this.call !== call) return false;
     if (outcome.ok) {
       this.outbox.remove(entry.id);
+      this.onAnswered(entry);
       return true;
     }
     const refusal = refusalOf(outcome.error);

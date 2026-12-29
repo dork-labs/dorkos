@@ -166,7 +166,7 @@ function depsWith(
 }
 
 const EFFECT = { attempts: 0 } as TurnEffect;
-const CTX = { now: () => 1_000 } as never;
+const CTX = { now: () => Date.now() + 60_000 } as never; // Past the wait before a resend.
 const accepted: RemoteStartOutcome = { kind: 'answered', answer: { accepted: true } };
 const refused = (reason: string): RemoteStartOutcome =>
   ({ kind: 'answered', answer: { refused: reason } }) as RemoteStartOutcome;
@@ -310,8 +310,8 @@ describe('an answer that comes after the run changed owner (Security S2)', () =>
       const released: string[] = [];
       let sends = 0;
       const face = {
-        start: () =>
-          ++sends === 1
+        start: ({ onLeaving }: { onLeaving: () => void }) =>
+          (onLeaving(), ++sends) === 1
             ? new Promise<RemoteStartOutcome>((resolve) => (answerFirst = resolve))
             : Promise.resolve(accepted),
         release: (runId: string) => released.push(runId),

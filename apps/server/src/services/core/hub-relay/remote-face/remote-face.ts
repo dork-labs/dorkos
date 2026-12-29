@@ -46,6 +46,7 @@ import {
 import type { ComputerReportRuns } from '../computer-status/computer-reports.js';
 import type { HomeRules, RulesChannel, RulesSendResult } from '../rules-copy/home-rules.js';
 import type { RulesCopyRun } from '../rules-copy/rules-signer.js';
+import { RELAY_TIMED_OUT } from '../relay-call-errors.js';
 import { NativeAnswers, type NativeAnswerDeps } from './native-answer.js';
 import { RemoteStops, type StopRules } from './remote-stops.js';
 
@@ -56,7 +57,8 @@ type RemoteNotSent = 'computer_away' | 'rules_refused' | 'too_large' | 'needs_up
 export type RemoteStartOutcome =
   | { readonly kind: 'answered'; readonly answer: TurnStartAnswer }
   | { readonly kind: 'not_sent'; readonly why: RemoteNotSent; readonly detail?: RulesSendResult }
-  | { readonly kind: 'no_answer'; readonly error: RelayError };
+  /** `settled`: the computer refused it, or its connection ended, so it is not still on its way. */
+  | { readonly kind: 'no_answer'; readonly error: RelayError; readonly settled?: true };
 
 /** Whether a run is live on its computer (§5.2). */
 export type RemoteLiveness = 'live' | 'not_live' | 'unknown';
@@ -95,6 +97,8 @@ export interface RemoteStart {
    * acknowledged, right before the start leaves. Such a start is never sent.
    */
   readonly stopped?: () => boolean;
+  /** Told as the start leaves the home: until then the computer was never asked (W20). */
+  readonly onLeaving?: () => void;
 }
 
 /** The features a whole start needs. */
@@ -152,6 +156,7 @@ export class RemoteComputerFace {
     if (start.stopped?.()) return notSent('stopped');
     this.sent.set(runId, this.deps.latest()?.bootId ?? null);
     this.sentBlocks.set(runId, blocks);
+    start.onLeaving?.();
     const answer = await channel.sendControl(
       START_FEATURES,
       (id) => encodeTurnStartFrame(id, request),
@@ -162,7 +167,9 @@ export class RemoteComputerFace {
       this.release(runId);
       return notSent('needs_update');
     }
-    return { kind: 'no_answer', error: answer.error };
+    // Only a start that got no answer in time, its connection still up, may arrive yet.
+    const late = answer.error === RELAY_TIMED_OUT;
+    return { kind: 'no_answer', error: answer.error, ...(late ? {} : { settled: true }) };
   }
 
   /**

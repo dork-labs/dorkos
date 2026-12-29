@@ -152,10 +152,15 @@ describe('E1: the computer entry runs a turn with only the space double behind i
 });
 
 describe('E3b: the computer entry composes only the infra and computer steps', () => {
-  it('imports no other startup step or compose file but the wire home (W20)', () => {
+  it('imports no other startup step or compose file but the wire home and its gate (W20)', () => {
     const source = readFileSync(new URL('../computer-entry.ts', import.meta.url), 'utf8');
     const steps = [...source.matchAll(/from '\.\/startup\/([^']+)'/gu)].map((m) => m[1]).sort();
-    expect(steps).toEqual(['compose/computer-wire.js', 'compose/computer.js', 'compose/infra.js']);
+    expect(steps).toEqual([
+      'compose/computer-wire.js',
+      'compose/computer.js',
+      'compose/infra.js',
+      'compose/real-runtime-gate.js',
+    ]);
   });
 });
 

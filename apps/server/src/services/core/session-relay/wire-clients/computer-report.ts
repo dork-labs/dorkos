@@ -35,12 +35,17 @@ export interface ComputerReportFacts {
   facts?: () => Pick<ComputerStatusRuns, 'facts' | 'factsMore'>;
   /** The runs its outbox still owes facts for, and whether it is full (W14); none, empty. */
   outbox?: () => Pick<ComputerStatusRuns, 'owed' | 'owedMore' | 'outboxFull'>;
+  /** The runs, chats and asks its turn taker holds, and their changes (W20 S2); none, empty. */
+  turns?: {
+    status(): Pick<ComputerStatusRuns, 'held' | 'chats' | 'asks'>;
+    onChange: NonNullable<ComputerReportSource['onChange']>;
+  };
 }
 
 /**
  * This process's report source. The boot is fixed when it is made (a new
- * ULID if the run record is not installed yet), and so is its key. The other
- * lists stay empty until the steps that build their sources.
+ * ULID if the run record is not installed yet), and so is its key. A list
+ * whose source is not handed in stays empty.
  *
  * @param facts - What it reads from elsewhere on this computer.
  */
@@ -50,12 +55,14 @@ export function computerReport(facts: ComputerReportFacts): ComputerReportSource
   const bootKey = randomBytes(32).toString('base64url');
   return {
     ...(facts.refusals ? { refusals: facts.refusals } : {}),
+    ...(facts.turns ? { onChange: (listener) => facts.turns!.onChange(listener) } : {}),
     bootId: () => bootId,
     bootKey: () => bootKey,
     runs: () => ({
       ...EMPTY_REPORT,
       ...facts.facts?.(),
       ...facts.outbox?.(),
+      ...facts.turns?.status(),
       runtimes: facts
         .runtimeTypes()
         .filter((type) => RUNTIME_TYPE.test(type))

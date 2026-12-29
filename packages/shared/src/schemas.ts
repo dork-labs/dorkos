@@ -1373,13 +1373,14 @@ export const QueuedMessageSchema = z
     packageCommandRestored: z.literal(true).optional(),
     /**
      * A restored draft of a chat on another computer: why its words came back
-     * (the home lost touch with that computer, or it restarted) and the name
+     * (the home lost touch with that computer, it restarted, or it kept
+     * failing to start them) and the name
      * the home gave it (spec `space-computer-contract` §5.2, W17). `computer_busy`:
      * any chat, when no agent program came free for the words in a day.
      */
     restoredFrom: z
       .object({
-        why: z.enum(['lost_contact', 'computer_restarted', 'computer_busy']),
+        why: z.enum(['lost_contact', 'computer_restarted', 'start_failed', 'computer_busy']),
         /** Absent when the home keeps no record of that computer. */
         computerName: z.string().optional(),
       })

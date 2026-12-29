@@ -40,6 +40,14 @@ export interface ComputerReportSource {
     pending(): ComputerStatusRefusals | null;
     delivered(sent: ComputerStatusRefusals): void;
   };
+  /**
+   * Be told when a run starts or ends, or an ask opens or closes: the status
+   * then goes at once (§5.9). None, only the interval reports.
+   *
+   * @param listener - Called on each change.
+   * @returns Stop listening.
+   */
+  onChange?(listener: () => void): () => void;
 }
 
 /** A report with nothing in it but what this build has sources for. */
@@ -60,6 +68,7 @@ export class StatusReporter {
   private again = false;
   private stopped = false;
   private timer: ReturnType<typeof setInterval> | null = null;
+  private unwatch: (() => void) | undefined;
 
   /**
    * Hold the source and the way to send.
@@ -79,9 +88,10 @@ export class StatusReporter {
     }
   ) {}
 
-  /** Report now, and every interval after. */
+  /** Report now, at each change of its runs, and every interval after. */
   start(): void {
     this.report();
+    this.unwatch = this.source.onChange?.(() => this.report());
     this.timer = setInterval(() => this.report(), COMPUTER_STATUS_INTERVAL_MS);
     (this.timer as { unref?: () => void }).unref?.();
   }
@@ -132,6 +142,7 @@ export class StatusReporter {
   /** The connection ended. */
   stop(): void {
     this.stopped = true;
+    this.unwatch?.();
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
   }

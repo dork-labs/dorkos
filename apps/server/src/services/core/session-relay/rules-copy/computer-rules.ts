@@ -4,9 +4,13 @@
  * answer leave it holding, and whether a run has a valid copy now.
  *
  * - **Memory decides.** The version held per run and the runs it was told to
- *   start live only in memory. A copy's end is worked out on this computer's
- *   steady clock, from the copy's arrival plus its `lifeMs`; no wall-clock
- *   time from the home is compared with this one's.
+ *   start live only in memory. A copy's end is worked out here, from the copy's
+ *   arrival plus its `lifeMs`; no wall-clock time from the home is compared
+ *   with this one's.
+ * - **Two bounds, both read at every use**: the
+ *   steady clock, which a changed wall clock cannot stretch, and `notAfter` on
+ *   this computer's own wall clock, since the steady one stops while a Mac
+ *   sleeps. Whichever passes first ends the copy.
  * - **Before `turn.start`.** A copy for a run not started yet waits in a
  *   pending set of at most {@link RULES_PENDING_MAX} runs, ending with the
  *   copy's life. {@link ComputerRules.bind} (the start) takes it from there.
@@ -25,7 +29,7 @@
  * @module services/core/session-relay/rules-copy/computer-rules
  */
 import type { RelayComputerFrame, RelayError } from '@dorkos/shared/session-relay';
-import type { RulesRequestFrame, SignedRulesCopy } from '@dorkos/shared/wire/rules';
+import type { RulesCopy, RulesRequestFrame, SignedRulesCopy } from '@dorkos/shared/wire/rules';
 import { logger } from '../../../../lib/logger.js';
 import type { RulesDisk } from './rules-disk.js';
 import {
@@ -55,7 +59,12 @@ const NOT_LINKED: RelayError = {
 /** One copy held: its agent, version, exact text, when it ends here, and its background items. */
 interface Held extends HeldVersion {
   readonly agentId: string;
+  /** The copy's body; `null` once dropped. */
+  readonly copy: RulesCopy | null;
+  /** Its end on the steady clock. */
   readonly endsAt: number;
+  /** Its end on this computer's wall clock, as epoch milliseconds. */
+  readonly notAfter: number;
   /** The items a `background` copy decides calls for; `null` for a turn copy. */
   readonly backgroundWorkIds: readonly string[] | null;
 }
@@ -72,6 +81,14 @@ export interface ComputerRulesDeps {
   disk: Pick<RulesDisk, 'write' | 'remove'>;
   /** The steady clock; `performance.now` by default. */
   steady?: () => number;
+  /** This computer's wall clock; `Date.now` by default. */
+  wall?: () => number;
+}
+
+/** A copy that is good now, and its end on this computer's wall clock. */
+export interface ValidCopy {
+  readonly copy: RulesCopy;
+  readonly notAfter: number;
 }
 
 /** What one put came to. */
@@ -152,7 +169,9 @@ export class ComputerRules {
       agentId: copy.agentId,
       version: copy.version,
       text: signed.copy,
+      copy,
       endsAt: arrivedAt + copy.lifeMs,
+      notAfter: Math.floor(this.wall() - (now - arrivedAt)) + copy.lifeMs,
       backgroundWorkIds: copy.phase === 'background' ? (copy.backgroundWorkIds ?? []) : null,
     };
     if (this.bound.has(copy.runId)) this.bound.set(copy.runId, held);
@@ -191,7 +210,13 @@ export class ComputerRules {
     // A bound run keeps its version as the floor, with no copy to use and no
     // text, so even the dropped copy's own bytes sent again are refused: only
     // a higher version brings a copy back.
-    if (held) this.bound.set(runId, { ...held, text: '', endsAt: Number.NEGATIVE_INFINITY });
+    if (held)
+      this.bound.set(runId, {
+        ...held,
+        text: '',
+        copy: null,
+        endsAt: Number.NEGATIVE_INFINITY,
+      });
     this.pending.delete(runId);
     void this.deps.disk.remove(runId);
   }
@@ -251,13 +276,33 @@ export class ComputerRules {
 
   /**
    * Whether a valid copy for the run is held now, bound or pending, with life
-   * left on the steady clock. W15's `rules_missing` reads it.
+   * left on both clocks. W15's `rules_missing` reads it.
    *
    * @param runId - The run.
    */
   hasValidCopy(runId: string): boolean {
+    return this.validCopy(runId) !== null;
+  }
+
+  /**
+   * The run's copy, while it is good on both clocks; `null` otherwise.
+   *
+   * @param runId - The run.
+   */
+  validCopy(runId: string): ValidCopy | null {
     const held = this.bound.get(runId) ?? this.pending.get(runId);
-    return held !== undefined && held !== null && this.now() < held.endsAt;
+    if (!held?.copy || !this.alive(held, this.now())) return null;
+    return { copy: held.copy, notAfter: held.notAfter };
+  }
+
+  /**
+   * The version held for a run, dropped or expired ones included, as the
+   * status reports it; 0 with none.
+   *
+   * @param runId - The run.
+   */
+  versionHeld(runId: string): number {
+    return this.versionOf(runId)?.version ?? 0;
   }
 
   /**
@@ -282,6 +327,15 @@ export class ComputerRules {
     return (this.deps.steady ?? (() => performance.now()))();
   }
 
+  private wall(): number {
+    return (this.deps.wall ?? Date.now)();
+  }
+
+  /** Whether a held copy has life left on both clocks. */
+  private alive(held: Held, now: number): boolean {
+    return now < held.endsAt && this.wall() < held.notAfter;
+  }
+
   private standing(runId: string): RunStanding {
     if (this.ended.has(runId)) return 'ended';
     if (this.bound.has(runId)) return 'bound';
@@ -295,7 +349,7 @@ export class ComputerRules {
   /** Forget pending copies whose life ran out, and delete their files. */
   private sweep(now: number): void {
     for (const [runId, held] of this.pending) {
-      if (now < held.endsAt) continue;
+      if (this.alive(held, now)) continue;
       this.pending.delete(runId);
       void this.deps.disk.remove(runId);
     }

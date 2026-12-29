@@ -18,13 +18,14 @@
  *   before its runtime is called, as on a Mac.
  * - **Live runs come from the held set** ({@link HeldRuns}): the runs the home
  *   handed this computer this boot. A launch for a run it does not hold is
- *   `gone`.
+ *   `gone`. The held set hears how a chat's turn ended, a rename, and a run
+ *   the dispatcher let go of before it started.
  *
  * Every other moment writes nothing.
  *
  * @module services/core/session-relay/wire-clients/wire-dispatcher-feed
  */
-import type { DispatcherRunFeed } from '../../../session/turn-port/facts.js';
+import type { DispatcherRunFeed, ObservedTurnEnd } from '../../../session/turn-port/facts.js';
 
 /** The runs the home handed this computer this boot (the turn taker's held set, S2). */
 export interface HeldRuns {
@@ -32,10 +33,21 @@ export interface HeldRuns {
   holds(runId: string): boolean;
   /** The chat a held run is in, by the id its queue rows would be kept under. */
   chatOf(runId: string): string | undefined;
+  /** A chat's `turn_end` was read: how its turn ended, before the turn settles. */
+  turnEnded?(chatKey: string, observed: ObservedTurnEnd): void;
+  /** The dispatcher let go of a run that never started: nothing here will run it. */
+  letGo?(runId: string): void;
+  /** A run's `started` could not be saved, so its turn was refused: nothing here runs it. */
+  startNotSaved?(runId: string): void;
+  /** A chat's rows moved to a new id. */
+  rekeyed?(from: string, to: string): void;
 }
 
 /** A held set that holds nothing: until the turn taker, no run is this computer's. */
 const NO_HELD_RUNS: HeldRuns = { holds: () => false, chatOf: () => undefined };
+
+/** The most runs whose stop is remembered, far past the turns one computer holds; the oldest goes first. */
+const STOPS_REMEMBERED = 1_024;
 
 /** Thrown for a moment only the home's dispatcher may have. */
 class HomeStartsTurnsError extends Error {
@@ -48,7 +60,7 @@ class HomeStartsTurnsError extends Error {
 /** The dispatcher half, and the stop the turn taker records. */
 export interface WireDispatcherFeed extends DispatcherRunFeed {
   /**
-   * Record that the home asked a run to stop.
+   * Record that the home asked a run held here to stop.
    *
    * @param runId - The run.
    */
@@ -77,6 +89,10 @@ export function wireDispatcherFeed(held: HeldRuns = NO_HELD_RUNS): WireDispatche
     const runId = live.get(chatKey);
     if (runId !== undefined) forget(runId);
   };
+  const letGo = (runId: string) => {
+    forget(runId);
+    held.letGo?.(runId);
+  };
   const refuse = (): never => {
     throw new HomeStartsTurnsError();
   };
@@ -87,11 +103,13 @@ export function wireDispatcherFeed(held: HeldRuns = NO_HELD_RUNS): WireDispatche
     runOfQueueRow: refuse,
     // No queue row here belongs to a run: it must not stay.
     queueRowTaken: () => false,
-    handBack: forget,
+    handBack: letGo,
     runStarting: (runId) => starting.has(runId),
     liveRunOf: (chatKey) => live.get(chatKey),
     askStop: (runId) => {
+      if (!held.holds(runId)) return;
       stops.set(runId, (stops.get(runId) ?? 0) + 1);
+      if (stops.size > STOPS_REMEMBERED) stops.delete(stops.keys().next().value!);
     },
     stopAsked: (runId) => (stops.get(runId) ?? 0) > 0,
     anyStopAsked: (runId, since = 0) => (stops.get(runId) ?? 0) > since,
@@ -107,21 +125,29 @@ export function wireDispatcherFeed(held: HeldRuns = NO_HELD_RUNS): WireDispatche
       return { kind: 'starting' };
     },
     backInLine: forget,
-    cancel: forget,
+    cancel: (runId, why) => {
+      if (why !== 'start_not_saved') return letGo(runId);
+      forget(runId);
+      held.startNotSaved?.(runId);
+    },
     outcomeUnknownAfterDeadBoot: () => false,
-    outcomeUnknown: forget,
+    outcomeUnknown: letGo,
     moveQueued: nothing,
     supersedeRow: nothing,
-    landedWithoutTurn: forget,
+    landedWithoutTurn: letGo,
     queueRowsLeaving: nothing,
     queueRowMoved: nothing,
     queueReordered: nothing,
-    turnEnded: forgetChat,
+    turnEnded: (chatKey, observed) => {
+      held.turnEnded?.(chatKey, observed);
+      forgetChat(chatKey);
+    },
     turnActed: (runId) => {
       starting.delete(runId);
     },
     pauseCut: nothing,
     rekeyChat: (from, to) => {
+      held.rekeyed?.(from, to);
       const runId = live.get(from);
       if (runId === undefined) return;
       live.delete(from);

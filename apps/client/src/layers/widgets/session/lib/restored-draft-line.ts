@@ -30,6 +30,9 @@ export function restoredDraftLine(row?: Pick<QueuedMessage, 'restoredFrom' | 'an
   if (from?.why === 'computer_restarted') {
     return `${from.computerName ?? 'The other computer'} restarted. Your draft is back.`;
   }
+  if (from?.why === 'start_failed') {
+    return `${from.computerName ?? 'The other computer'} couldn’t start this. Its disk may be full. Your draft is back.`;
+  }
   if (from?.why === 'computer_busy') return COMPUTER_BUSY_LINE;
   return RESTORED_DRAFT_LINE;
 }

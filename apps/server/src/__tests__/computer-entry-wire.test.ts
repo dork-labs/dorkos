@@ -370,15 +370,10 @@ describe('what the home may give the entry', () => {
     expect(waitNow(home, features)).toBe('computer_not_ready');
     // Each slice that serves one takes it off; with none left, the entry is ready for turns.
     expect(REMOTE_COMPUTER_MIN_FEATURES.filter((one) => !features.includes(one))).toEqual([
-      'turn.start',
-      'turn.start.run',
-      'turn.stop',
-      'turn.answer',
       'tools.list',
       'tools.call',
       'tools.call.run',
       'agent.pause',
-      'sessions.end',
     ]);
   });
 

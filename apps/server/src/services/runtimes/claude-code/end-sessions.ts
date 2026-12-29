@@ -29,6 +29,7 @@ import {
 } from './sessions/slot-wait/warm-ceiling-size.js';
 import { coldTurnsRunning } from './sessions/slot-wait/slot-line.js';
 import type { PersistentDispatch } from './sessions/persistent-dispatch.js';
+import { chatProcessesOf } from './sessions/processes/chat-processes.js';
 
 /** What ending a session needs from `ClaudeCodeRuntime`. */
 export interface SessionEndingPort {
@@ -131,6 +132,16 @@ function isLive(port: SessionEndingPort, sessionId: string): boolean {
     port.persistent.bootingQuery(sessionId) !== undefined ||
     port.persistent.runtimeTurnQuery(sessionId) !== undefined
   );
+}
+
+/**
+ * The processes running one session (`AgentRuntime.processesOf`).
+ *
+ * @param port - The runtime's session wiring.
+ * @param sessionId - The session.
+ */
+export function processesOf(port: SessionEndingPort, sessionId: string) {
+  return chatProcessesOf(port.sessionStore.findSession(sessionId), isLive(port, sessionId));
 }
 
 /**

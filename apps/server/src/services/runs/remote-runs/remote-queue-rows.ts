@@ -8,7 +8,8 @@
  *
  * The row follows its run: `in_turn` at `started`, deleted at `delivered`
  * (the run reaches `running`), a restored draft when the run ends
- * `lost_contact` before its words were delivered, and gone with a run
+ * `lost_contact` before its words were delivered, or was given up on after its
+ * computer let it go too often, and gone with a run otherwise
  * cancelled before its turn. When its agent moves here before the run started,
  * the row goes and the run starts here with the row's words ({@link bringRowHere}).
  *
@@ -31,6 +32,7 @@ import { cutWordsAtRow } from '../effects/composer-words.js';
 import type { EffectStore } from '../effects/effect-store.js';
 import type { StartTurns } from '../effects/start-turns.js';
 import type { RunStore, TurnRun } from '../run-store.js';
+import { givenUpOn } from './unsaved-starts.js';
 import type { RemoteChatQueue } from './remote-chat-queue.js';
 import type { RemoteLeases } from './remote-lease.js';
 import type { stopRemoteRun } from './remote-run-face.js';
@@ -44,7 +46,7 @@ export interface RemoteQueueSources extends RemoteTargetSources {
     'enqueue' | 'get' | 'list' | 'markInTurn' | 'markRestored' | 'delivered'
   >;
   /** The home's leases of remote runs, which a run leaving its turn gives up. */
-  readonly leases?: Pick<RemoteLeases, 'drop'>;
+  readonly leases?: Pick<RemoteLeases, 'drop' | 'forget'>;
   /**
    * Stop a run another computer owns, through that computer (`stopRemoteRun`,
    * W16). Supplied here, so the port's stop and a pause load no routing code.
@@ -173,18 +175,26 @@ const LEASED = new Set(['starting', 'started', 'running']);
 /**
  * Keep a remote run's row and lease in step with it, inside the run's move:
  * any move out of its turn (an `ended` fact, a stop, a cancel, back in line)
- * drops its lease, so the lease map holds only live runs.
+ * drops its lease, so the lease map holds only live runs. One back in line
+ * before its turn started has its start handed over again: nothing else sends
+ * a remote row (W20). One with a wait reason was put back by its own
+ * hand-over, which answers when it goes again.
  *
  * @param remote - The remote queue and leases, when composed.
  * @param run - The run, as stored after its move.
+ * @param starts - The saved starts.
  */
 export function remoteRunMoved(
   remote: Pick<RemoteQueueSources, 'queue' | 'leases'> | undefined,
-  run: TurnRun
+  run: TurnRun,
+  starts: Pick<StartTurns, 'reopen'> | undefined
 ): void {
   if (!remote) return;
-  if (!LEASED.has(run.status)) remote.leases?.drop(run.id);
+  if (run.status === 'queued') remote.leases?.drop(run.id);
+  else if (!LEASED.has(run.status)) remote.leases?.forget(run.id);
   remoteRowMoved(remote, run);
+  if (run.status !== 'queued' || run.queueMessageId === null || run.waitReason !== null) return;
+  if (remote.queue.get(run.queueMessageId)?.state === 'queued') starts?.reopen(run);
 }
 
 /** Keep a remote row in step with its run. */
@@ -193,6 +203,8 @@ function remoteRowMoved(remote: Pick<RemoteQueueSources, 'queue'>, run: TurnRun)
   const row = remote.queue.get(run.queueMessageId);
   if (!row) return;
   if (run.status === 'started') remote.queue.markInTurn(row.id);
+  else if (run.status === 'cancelled' && givenUpOn(run.endingDetail) !== null)
+    remote.queue.markRestored(row.id);
   else if (run.status === 'running' || run.status === 'cancelled') remote.queue.delivered(row.id);
   // Ended before its words were delivered (lost contact, or an earlier boot's
   // `started` run): the words come back as a draft, never sent by themselves.

@@ -174,6 +174,10 @@ describe('the lines of a run on another computer (W17)', () => {
       'The other computer restarted. Your draft is back.',
     ],
     [
+      { restoredFrom: { why: 'start_failed', computerName: 'Studio box' } },
+      'Studio box couldn’t start this. Its disk may be full. Your draft is back.',
+    ],
+    [
       { restoredFrom: { why: 'lost_contact', computerName: 'Studio box' }, answeredLate: true },
       'Your agent did answer this. Send it again only if needed.',
     ],

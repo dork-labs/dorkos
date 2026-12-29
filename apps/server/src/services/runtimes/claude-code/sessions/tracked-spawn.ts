@@ -106,7 +106,7 @@ function guarded<T>(callback: (() => T) | undefined, when: 'spawn' | 'exit'): T 
  *
  * @param ledger - Where the spawned pid is written down, synchronously, before
  *   the child is handed back to the SDK
- * @param onSpawn - Told when a child is spawned; returns what to tell when THAT
+ * @param onSpawn - Told when a child is spawned, and its pid; returns what to tell when THAT
  *   child exits, however it ends: a crash, a kill, a `close()`. What the process
  *   held that outlives it (a heavy-job slot, DOR-4209) is given back there,
  *   since a dead process runs no hook. Neither call may break the spawn or the
@@ -114,7 +114,7 @@ function guarded<T>(callback: (() => T) | undefined, when: 'spawn' | 'exit'): T 
  */
 export function createTrackedSpawn(
   ledger: WarmProcessLedger,
-  onSpawn?: () => () => void
+  onSpawn?: (pid: number | undefined) => () => void
 ): (opts: SpawnOptions) => SpawnedProcess {
   return ({ command, args, cwd, env, signal }) => {
     const child = spawn(command, args, {
@@ -129,7 +129,7 @@ export function createTrackedSpawn(
     // recorded is precisely the orphan this module exists to prevent.
     const pid = child.pid;
     if (pid !== undefined && !ledger.record(pid)) recordWhileAlive(ledger, child, pid);
-    const onExit = guarded(onSpawn, 'spawn');
+    const onExit = guarded(onSpawn && (() => onSpawn(pid)), 'spawn');
 
     // The DATA handler is the load-bearing one: it is what puts stderr into
     // flowing mode. Without it the pipe fills at 64 KB and the child BLOCKS

@@ -63,6 +63,27 @@ export async function dialsWith(
 }
 
 /**
+ * The features the full server's own dialer names in its `hello`, on a pin of
+ * either role.
+ *
+ * @param facts - `computer pin` for a pin that is not an agent computer's.
+ */
+export async function helloFeaturesWith(facts: readonly GateFact[]): Promise<string[]> {
+  return inWorld(facts, () => {
+    const wire = new Wire();
+    const dialer = createSessionRelayDialer(() => wire.computer);
+    dialer.onViewerOpen(LATER);
+    wire.computer.fire('open');
+    dialer.close();
+    return (JSON.parse(wire.computer.sent[0]!) as { features: string[] }).features;
+  });
+}
+
+/** The requests that start, stop, answer or end turns (`wire/turns.ts`). */
+export const isTurnRequest = (feature: string): boolean =>
+  feature.startsWith('turn.') || feature === 'sessions.end';
+
+/**
  * With every fact allowing a dial, let the home answer an agent-computer
  * pin's dial with 401 and return what the audit log holds afterwards, and
  * whether a run of refusals was kept for the home to hear of (W6).

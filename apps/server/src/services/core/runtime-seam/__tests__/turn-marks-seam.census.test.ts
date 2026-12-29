@@ -87,6 +87,10 @@ const BUILDERS = new Map<string, string>([
     'services/runtimes/opencode/computer/index.ts',
     'builds the agent computer bridge; `startup/computers.ts` registers `bridge.runtime`',
   ],
+  [
+    '__tests__/fixtures/computer-entry-wire/crash.ts',
+    'a test’s child process; hands it to `startComputer`, which registers every runtime it is given',
+  ],
 ]);
 
 /**

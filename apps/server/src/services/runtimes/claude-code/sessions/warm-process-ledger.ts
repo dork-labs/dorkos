@@ -501,7 +501,10 @@ export function graceSleep(ms: number): Promise<void> {
  * @param roots - Pids this module has already proven it owns
  * @param table - One snapshot of the live process table, `pid → ppid`
  */
-function descendantsOf(roots: readonly number[], table: ReadonlyMap<number, number>): number[] {
+export function descendantsOf(
+  roots: readonly number[],
+  table: ReadonlyMap<number, number>
+): number[] {
   const childrenOf = new Map<number, number[]>();
   for (const [pid, ppid] of table) {
     const siblings = childrenOf.get(ppid);

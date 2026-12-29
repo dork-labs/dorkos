@@ -1097,7 +1097,7 @@ export class SpaceTurnPort {
       }
       this.roomContexts.delete(run.id);
     }
-    remoteRunMoved(this.deps.remote, run);
+    remoteRunMoved(this.deps.remote, run, this.deps.starts?.());
     this.watchers.tellAfterCommit(run.id);
   }
 

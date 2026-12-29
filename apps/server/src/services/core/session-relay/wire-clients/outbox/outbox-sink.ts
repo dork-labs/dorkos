@@ -49,6 +49,7 @@ export interface OutboxReports {
    * Put one run fact in the outbox.
    *
    * @param fact - What happened.
+   * @throws When the entry cannot be written, or a `started` fact cannot go to the home.
    */
   report(fact: RunFact): void;
   /**
@@ -91,6 +92,8 @@ export function outboxReports(outbox: ComputerOutbox): OutboxReports {
           runId: 'runId' in fact ? fact.runId : undefined,
           why,
         });
+        // A start that is not saved must not run (D20).
+        if (fact.kind === 'started') throw new Error(`The started fact was not saved: ${why}`);
         return;
       }
       outbox.append('fact', parsed.data.runId, parsed.data);

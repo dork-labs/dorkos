@@ -334,11 +334,7 @@ export interface DispatcherRunFeed {
 
 /** Where the turn code's facts go: the run record, registered at startup. */
 export interface TurnFactsSink {
-  /**
-   * One fact about a run, in the port's vocabulary.
-   *
-   * @param fact - What happened.
-   */
+  /** One fact about a run, in the port's vocabulary. @param fact - What happened. */
   report(fact: RunFact): void;
   /** The Mac dispatcher's own moments. */
   readonly dispatcher: DispatcherRunFeed;

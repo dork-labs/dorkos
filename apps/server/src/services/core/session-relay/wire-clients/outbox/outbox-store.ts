@@ -141,6 +141,23 @@ export class ComputerOutbox {
     this.db.delete(computerOutbox).where(eq(computerOutbox.id, id)).run();
   }
 
+  /**
+   * Whether a run's fact of one kind is waiting here.
+   *
+   * @param runId - The run.
+   * @param kind - The fact's kind.
+   */
+  holdsFact(runId: string, kind: 'started' | 'ended'): boolean {
+    const row = this.db
+      .select({ id: computerOutbox.id })
+      .from(computerOutbox)
+      .where(
+        sql`${computerOutbox.runId} = ${runId} AND ${computerOutbox.kind} = 'fact' AND json_extract(${computerOutbox.body}, '$.kind') = ${kind}`
+      )
+      .get();
+    return row !== undefined;
+  }
+
   /** What the status reports: the runs owed, and whether the outbox is full. */
   owed(): OutboxOwed {
     const runs = this.db
