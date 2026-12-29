@@ -374,6 +374,7 @@
           "space_muted",
           "space_slow_mode",
           "space_rules_not_accepted",
+          "space_wake_choice_required",
           "space_limit_reached",
           "space_unsupported",
           "spaces_disabled",

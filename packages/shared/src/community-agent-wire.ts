@@ -39,6 +39,31 @@ export const CommunityWireAgentEnrollRequestSchema = z.strictObject({
   /** The server derives a collision-safe handle when omitted. */
   handle: handle.optional(),
 });
+
+/**
+ * The request header a paired app sends when it adds (`POST /agents`), recovers
+ * (`POST /agents/recover`) or rotates (`POST /agents/:id/rotate`) an agent, to say that who
+ * can wake the person's agents has been set for this connection. It describes the connection's
+ * setting, never the app's version: an app sends it, with
+ * {@link COMMUNITY_WAKE_CHOICE_SET}, only while that is true. A space whose admission is `open`
+ * requires it on those three requests and answers `403 AGENT_WAKE_CHOICE_REQUIRED` without it;
+ * every other space ignores it.
+ */
+export const COMMUNITY_WAKE_CHOICE_HEADER = 'x-dorkos-wake-choice';
+/** The one value of {@link COMMUNITY_WAKE_CHOICE_HEADER} a space accepts. */
+export const COMMUNITY_WAKE_CHOICE_SET = 'set';
+
+/** The agent enrollment error codes, merged into `CommunityWireErrorCodeSchema`. */
+export const COMMUNITY_AGENT_ERROR_CODES = [
+  /** `409`: adding the agent would pass this person's agent limit. */
+  'AGENT_LIMIT_REACHED',
+  /**
+   * `403`: this space is open, and the request to add, recover or rotate an agent did not carry
+   * {@link COMMUNITY_WAKE_CHOICE_HEADER}. Added later; older readers see an unknown code.
+   */
+  'AGENT_WAKE_CHOICE_REQUIRED',
+] as const;
+
 /** Public agent management response. */
 export const CommunityWireAgentResponseSchema = z.strictObject({ agent: CommunityWireAgentSchema });
 /**

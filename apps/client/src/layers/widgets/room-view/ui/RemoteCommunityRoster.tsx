@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { RemoteCommunityMembersResponse } from '@dorkos/shared/community-views';
 import { useCommunityConnections, useRemoteCommunityDms } from '@/layers/entities/community';
 import { Button } from '@/layers/shared/ui';
@@ -35,6 +36,8 @@ export function RemoteCommunityRoster({
   accessFingerprint: string;
 }) {
   const dms = useRemoteCommunityDms(community, true, accessFingerprint);
+  // The space that asked who can wake the person's agents, and how often, until they pick.
+  const [asked, setAsked] = useState<{ community: string; times: number } | null>(null);
   const canMessage = dms.data?.available === true;
   // The person's own agents need no direct message: they run on this computer.
   const me = useCommunityConnections().data?.find(
@@ -99,9 +102,21 @@ export function RemoteCommunityRoster({
           online={online}
           canEnroll
           accessFingerprint={accessFingerprint}
+          onWakeChoiceRequired={() =>
+            setAsked((last) => ({
+              community,
+              times: last?.community === community ? last.times + 1 : 1,
+            }))
+          }
         />
       )}
-      <RemoteCommunityTeammates community={community} online={online} canEnroll={canEnroll} />
+      <RemoteCommunityTeammates
+        community={community}
+        online={online}
+        canEnroll={canEnroll}
+        wakeAsks={asked?.community === community ? asked.times : 0}
+        onWakeChosen={() => setAsked(null)}
+      />
     </div>
   );
 }

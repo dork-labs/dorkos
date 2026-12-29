@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMockTransport, withSpacesExperiment } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
 import { TooltipProvider } from '@/layers/shared/ui';
+import { RemoteCommunityRoster } from '../ui/RemoteCommunityRoster';
 import { RemoteCommunityTeammates } from '../ui/teammates/RemoteCommunityTeammates';
 
 afterEach(cleanup);
@@ -114,5 +115,59 @@ describe('the Teammates block', () => {
     await waitFor(() =>
       expect(transport.setCommunityWakeAgentsFrom).toHaveBeenCalledWith('a', 'me')
     );
+  });
+});
+
+describe('a space that asks who can wake the agents first', () => {
+  const MESSAGE = 'Pick who can wake your agents under the channel’s Members first.';
+
+  it('says so where the agent is added, and saves either pick, even the one in effect', async () => {
+    // Purpose: a select reports only a change, so fails if the value in effect stays shown as
+    // picked and choosing it saves nothing.
+    const transport = withSpacesExperiment(createMockTransport());
+    vi.mocked(transport.listMeshAgents).mockResolvedValue({
+      agents: [{ id: 'local-scout', name: 'Scout' }],
+    } as never);
+    vi.mocked(transport.listRemoteCommunityAgents).mockResolvedValue([]);
+    vi.mocked(transport.enrollRemoteCommunityAgent).mockRejectedValue(
+      Object.assign(new Error(MESSAGE), { code: 'space_wake_choice_required' })
+    );
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <TransportProvider transport={transport}>
+          <TooltipProvider>
+            <RemoteCommunityRoster
+              roster={undefined}
+              failed={false}
+              canMention
+              onMention={() => undefined}
+              community="a"
+              roomId="general"
+              online
+              canEnroll
+              agentsKey="k"
+              accessFingerprint="f"
+            />
+          </TooltipProvider>
+        </TransportProvider>
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByLabelText('Local agent'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Scout' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to space' }));
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+
+    const wake = await screen.findByLabelText('Who can wake your agents');
+    await waitFor(() => expect(wake).toHaveTextContent('Choose who'));
+    expect(wake).toHaveFocus();
+    fireEvent.click(wake);
+    fireEvent.click(await screen.findByRole('option', { name: 'Anyone in this space' }));
+    await waitFor(() =>
+      expect(transport.setCommunityWakeAgentsFrom).toHaveBeenCalledWith('a', 'members')
+    );
+    await waitFor(() => expect(wake).toHaveTextContent('Anyone in this space'));
   });
 });

@@ -181,6 +181,8 @@ const NOT_SETTINGS: Record<string, string> = {
   COMMUNITY_SERVER_VERSION: 'constant (takedown evidence record)',
   COMMUNITY_SHORT_NAME_PATTERN: 'constant (shared wire)',
   COMMUNITY_TEST_RUNTIME_ACKNOWLEDGEMENT_PHRASE: 'constant: the value the setting must hold',
+  COMMUNITY_WAKE_CHOICE_HEADER: 'constant (shared wire)',
+  COMMUNITY_WAKE_CHOICE_SET: 'constant (shared wire)',
   // config.ts checks for a stray `COMMUNITY_EVIDENCE_*` setting by this prefix.
   COMMUNITY_EVIDENCE_: 'prefix, not a name',
 };

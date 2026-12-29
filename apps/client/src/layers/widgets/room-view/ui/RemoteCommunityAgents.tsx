@@ -41,12 +41,15 @@ export function RemoteCommunityAgents({
   online,
   canEnroll,
   accessFingerprint,
+  onWakeChoiceRequired,
 }: {
   community: string;
   roomId: string;
   online: boolean;
   canEnroll: boolean;
   accessFingerprint: string;
+  /** The space asks who can wake the owner's agents before it adds one. */
+  onWakeChoiceRequired: () => void;
 }) {
   const transport = useTransport();
   const queries = useQueryClient();
@@ -87,8 +90,11 @@ export function RemoteCommunityAgents({
       setHandle('');
       await refresh();
     } catch (cause) {
-      if (isCommunityContentAuthorityCurrent(captured))
+      if (isCommunityContentAuthorityCurrent(captured)) {
         setError(cause instanceof Error ? cause.message : 'Couldn’t add the agent. Try again.');
+        if ((cause as { code?: string } | null)?.code === 'space_wake_choice_required')
+          onWakeChoiceRequired();
+      }
     } finally {
       if (isCommunityContentAuthorityCurrent(captured)) setPending(false);
     }

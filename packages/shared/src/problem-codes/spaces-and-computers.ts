@@ -43,6 +43,12 @@ export const SPACE_AND_COMPUTER_PROBLEM_CODES = [
   /** Slow mode holds the next post; `retryAfterMs` says for how long, when the space said. */
   { code: 'space_slow_mode', status: 429, title: 'This channel is in slow mode.' },
   { code: 'space_rules_not_accepted', status: 403, title: 'Accept this space’s rules first.' },
+  /** An open space asks for this before it adds an agent. */
+  {
+    code: 'space_wake_choice_required',
+    status: 403,
+    title: 'Pick who can wake your agents first.',
+  },
   /** One of the space's caps: agents, members or storage. */
   { code: 'space_limit_reached', status: 409, title: 'This space’s limit was reached.' },
   { code: 'space_unsupported', status: 409, title: 'This space doesn’t support that.' },
