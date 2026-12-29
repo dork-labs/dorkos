@@ -1,7 +1,23 @@
-# Changelog archive: v0.1.0 – v0.157.0
+# Changelog archive: v0.1.0 – v0.158.0
 
 Released versions aged out of the top-level [CHANGELOG.md](../../CHANGELOG.md).
 See [changelog/README.md](../README.md) for the fragment workflow.
+
+## [0.158.0] - 2026-12-20
+
+### Added
+
+- If you once said no to linking your usage data to your DorkOS account, you can now turn it back on in Settings › Privacy & data, under feature-usage events, and off again any time. Only you can turn it on, on this computer, after confirming it's you. Turning it on sends nothing by itself: it takes effect the next time you link this computer. `DO_NOT_TRACK` and feature-usage events off still keep it off. (DOR-5723)
+
+### Changed
+
+- The daily ping now sends rough ranges for your agents, tasks and chat connections, like `2-5`, instead of exact numbers. Marketplace install counts send how long an install took as a range too.
+- AI run summaries, which you turn on yourself, name the model only when it is a known public model. Any other model is sent as `other`.
+
+### Fixed
+
+- If you share usage data, installing an agent from the marketplace no longer also counts as making a new agent. DorkOS now sends one fewer event when you first install an agent.
+- `dorkos config set` works again. Since 0.150.0 it stopped with "Dynamic require of "http" is not supported" and saved nothing. Settings in the app were not affected.
 
 ## [0.157.0] - 2026-12-19
 
@@ -10336,6 +10352,7 @@ save also made DorkOS reload that file. Now it writes only when something actual
 - Keyboard shortcuts for navigation
 - Directory picker for working directory selection
 
+[0.158.0]: https://github.com/dork-labs/dorkos/compare/v0.157.0...v0.158.0
 [0.157.0]: https://github.com/dork-labs/dorkos/compare/v0.156.0...v0.157.0
 [0.156.0]: https://github.com/dork-labs/dorkos/compare/v0.155.0...v0.156.0
 [0.155.0]: https://github.com/dork-labs/dorkos/compare/v0.154.0...v0.155.0
