@@ -396,6 +396,9 @@ gates:
   - id: wf.daily-release.cut
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. Commits the release commit onto release-commit/vX.Y.Z (replacing one an earlier attempt left with no open PR), only then cuts release/vX.Y.Z at P, and opens the release PR with the merge-tail app token, only while DAILY_RELEASE_LIVE is on; a cut that stopped after its branch is resumed the same way; a rollback cuts release/vX.Y.(Z+1) at P_prev the same way, after its hold (DOR-5123).
+  - id: wf.daily-release.cut-wake
+    source: .github/workflows/daily-release.yml
+    purpose: Never gates a merge. After a cut opened the release PR, dispatches release-wake.yml on main with the workflow token to wait for that PR to merge, because a merge into release/vX.Y.Z wakes nothing; tried three times, then red, never repeating the cut. Actions write only, no secret, no checkout.
   - id: wf.daily-release.advance
     source: .github/workflows/daily-release.yml
     purpose: Never gates a merge. Dispatches release-qa.yml on main for the version and P when the tag waits for QA's GO alone and no release-qa run exists for them (its green run is the GO; a failed one is never dispatched again on its own, DOR-5740), tags a merged release PR and dispatches the native artifact, or dispatches release-publish.yml once that is green; once npm has the version, makes the draft GitHub release and dispatches desktop-release.yml and publish-docker.yml, then update-homebrew.yml once it is published, and commits the back-merge through the Git Data API and opens its PR to main, or closes that PR and deletes its branch when it conflicts with main so the next run back-merges again (after two such closes it opens the issue instead; a refused step opens one issue); only while DAILY_RELEASE_LIVE is on (DOR-5123, DOR-5574).
@@ -423,7 +426,7 @@ gates:
   # --- release-wake.yml ---
   - id: wf.release-wake.wake
     source: .github/workflows/release-wake.yml
-    purpose: Never gates a merge. Dispatched by daily-release's advance job for each run it started and confirmed; waits for that run to finish, for npm to show the version after a successful Release Publish, and for no daily-release run to be waiting to start, then dispatches daily-release.yml on main with action=advance, because a run GITHUB_TOKEN dispatched starts no workflow_run when it finishes. Actions write only, no secret, no checkout.
+    purpose: Never gates a merge. Dispatched by daily-release's advance job for each run it started and confirmed, and by its cut-wake job for the release PR; waits for that run to finish or that PR to merge, for npm to show the version after a successful Release Publish, and for no daily-release run to be waiting to start, then dispatches daily-release.yml on main with action=advance, because a run GITHUB_TOKEN dispatched starts no workflow_run when it finishes, and the release PR's merge starts none either. Actions write and pull requests read only, no secret, no checkout.
 
   # --- release-watch.yml ---
   - id: wf.release-watch.due

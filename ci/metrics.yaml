@@ -649,6 +649,15 @@ tracked:
       `gh run list -w daily-release.yml`, the dispatched runs' updated_at and
       `npm view dorkos time` (ledger 261227-154500); not computed by the daily
       collector.
+  - id: tracked.release-pr-merge-to-qa-minutes
+    unit: minutes
+    definition: >-
+      Per daily release, the time from its release PR (release-commit/vX.Y.Z)
+      merging to its release-qa.yml run being created, over the window's
+      releases; the verdict reads the worst one. A person's dispatch of
+      daily-release.yml in between counts as 1440. Read by hand from the
+      release PR's merged_at and `gh run list -w release-qa.yml` (ledger
+      261229-130000); not computed by the daily collector.
   - id: tracked.release-postpub-verdict-minutes
     unit: minutes
     definition: >-

@@ -576,6 +576,38 @@ jobs:
           path: ${{ github.workspace }}/cut-record.json
           overwrite: true # a re-run of the cut job replaces its own attempt's record
 
+  # The release PR merges into release/vX.Y.Z, which wakes nothing: on Dec 29 it
+  # merged in three minutes and QA waited for a person (ledger 261229-130000).
+  # So once a cut opened it, release-wake.yml waits for the merge, then
+  # dispatches action=advance. A job of its own: `cut` holds the merge-tail App
+  # key and has no actions permission. A dispatch that fails three times is red
+  # here; it never fails or repeats the cut, and the net is the backup.
+  cut-wake:
+    needs: [plan, cut]
+    if: "!cancelled() && needs.plan.result == 'success' && needs.cut.result == 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start release-wake.yml for the release PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || exit 1
+          for try in 1 2 3; do
+            if gh workflow run release-wake.yml --repo "$REPO" --ref main -f version="$VERSION" -f wait_pr=true; then
+              exit 0
+            fi
+            echo "Dispatch $try of 3 failed."
+            sleep "${DISPATCH_POLL_SECONDS:-5}"
+          done
+          echo "::error::daily-release: could not start release-wake.yml for the v$VERSION release PR; the 20-minute net carries the next step."
+          exit 1
+
   # The tag waits for QA's GO, the one sign-off nobody else is told about
   # (DOR-5689): open a release-ok issue asking for it, or find the open one,
   # and link it from the run summary. QA answers there; its heartbeat reads

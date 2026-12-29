@@ -1515,6 +1515,29 @@ contains "postpub-due: main's copy of the script, without stored credentials" \
   $'          ref: ${{ github.sha }}\n          path: tools\n          persist-credentials: false\n          sparse-checkout: |\n            scripts/release/release-postpub.sh\n' "$pd"
 check 'postpub-due: runs the wake question' '        run: bash tools/scripts/release/release-postpub.sh wake' "$(grep 'run:' <<<"$pd")"
 contains 'postpub-due: hands on the answer' '      wake: ${{ steps.wake.outputs.wake }}' "$pd"
+# cut-wake (ledger 261229-130000): the release PR's merge wakes nothing, so a
+# cut that opened it starts release-wake.yml, outside the job with the App key.
+cw=$(job cut-wake)
+contains 'cut-wake: only after a cut that succeeded' \
+  "    needs: [plan, cut]
+    if: \"!cancelled() && needs.plan.result == 'success' && needs.cut.result == 'success'\"" "$cw"
+check 'cut-wake: actions write and nothing else' '      actions: write' "$(perms <<<"$cw")"
+check 'cut-wake: no secret, environment, checkout, action or script' 0 "$(grep -cE 'secrets\.|environment:|uses:|tools/|bash ' <<<"$cw")"
+check 'cut-wake: with the workflow token' '          GH_TOKEN: ${{ github.token }}' "$(grep 'GH_TOKEN:' <<<"$cw")"
+cwrun=$(awk '/^        run: \|$/ {on = 1; next} on {sub(/^          /, ""); print}' <<<"$cw")
+mkdir -p "$tmp/cwbin"
+printf '%s\n' '#!/usr/bin/env bash' 'echo "$*" >>"$CWLOG"' '[ "$(grep -c . "$CWLOG")" -gt "${CW_FAILS:-0}" ]' >"$tmp/cwbin/gh"
+chmod +x "$tmp/cwbin/gh"
+cut_woke() {
+  : >"$tmp/cw.log"
+  PATH="$tmp/cwbin:$PATH" CWLOG=$tmp/cw.log DISPATCH_POLL_SECONDS=0 GH_TOKEN=t REPO=made-up/repo VERSION=$1 bash -c "$cwrun" >"$tmp/cw.out" 2>&1
+  echo "$? $(paste -sd'|' - <"$tmp/cw.log")"
+}
+cwd='workflow run release-wake.yml --repo made-up/repo --ref main -f version=0.142.0 -f wait_pr=true'
+check 'cut-wake: starts one release-wake for the release PR, on main' "0 $cwd" "$(cut_woke 0.142.0)"
+check 'cut-wake: a failed dispatch is tried again' "0 $cwd|$cwd" "$(CW_FAILS=1 cut_woke 0.142.0)"
+check 'cut-wake: three failures end red, out loud' "1 $cwd|$cwd|$cwd 1" "$(CW_FAILS=9 cut_woke 0.142.0) $(grep -c '^::error::' "$tmp/cw.out")"
+check 'cut-wake: a version that is not X.Y.Z starts nothing' '1 ' "$(cut_woke '0.142.0 -f x=1')"
 check "postpub-wake: only when due's answer is wake" \
   "    if: \"!cancelled() && needs.postpub-due.result == 'success' && needs.postpub-due.outputs.wake == 'true'\"" \
   "$(grep '^    if:' <<<"$pw")"
