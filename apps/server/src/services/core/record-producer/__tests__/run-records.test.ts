@@ -86,4 +86,29 @@ describe('a record about a chat’s live run', () => {
       expect.objectContaining({ producer: 'test-run-records' })
     );
   });
+
+  it('says which record was lost, and never what it carried', () => {
+    const secret = 'curl -H "token: made-up"';
+    const refuse = () => {
+      const failed = new Error(`Failed query: insert\nparams: ${secret}`, {
+        cause: new Error('database is locked'),
+      });
+      throw Object.assign(failed, { params: [secret] });
+    };
+    const at = Date.parse('2026-12-27T00:00:00.000Z');
+    const report = runRecordProducer('test-run-records', ['mark_refused'], warn, () => at);
+    const traced = {
+      producer: 'test-run-records',
+      chatId: 'chat-1',
+      about: 'shell',
+      at: '2026-12-27T00:00:00.000Z',
+      error: 'database is locked',
+    };
+    holdLiveRun('chat-1', RUN);
+    setRecordSinkSlot({ record: refuse });
+    report('chat-1', () => ({}) as never, undefined, 'shell');
+    setLiveRunRead(refuse);
+    report('chat-1', () => ({}) as never, undefined, 'shell');
+    expect(warn.mock.calls.map(([, data]) => data)).toEqual([{ ...traced, runId: RUN }, traced]);
+  });
 });

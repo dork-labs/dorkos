@@ -49,7 +49,7 @@ import {
 } from '../origin/session-origin-overlays.js';
 import { askEntitlement, type AskSubject } from '../asks/ask-entitlement.js';
 import type { CallerPrincipal, PersonPrincipal } from '../../../lib/caller-principal.js';
-import { sessionListAudience, sessionListProjectOf } from './session-list-space-view.js';
+import * as spaceView from './session-list-space-view.js';
 import { DEFAULT_CWD } from '../../../lib/resolve-root.js';
 import { logger } from '../../../lib/logger.js';
 import { noteAgentSessionListEvent } from '../agent-session-fanout.js';
@@ -201,7 +201,7 @@ function withoutBlockedDetail(event: SessionListEvent): SessionListEvent {
 export function sendSessionStatusSnapshot(client: FanOutClient, principal: PersonPrincipal): void {
   for (const update of listProjectorStatuses()) {
     if (!SNAPSHOT_LIFECYCLES.has(update.status.lifecycle)) continue;
-    if (!sessionListAudience(update.sessionId)(principal)) continue;
+    if (!spaceView.sessionListAudience(update.sessionId)(principal)) continue;
     if (client.bufferedBytes > SSE.MAX_BUFFERED_BYTES) {
       logger.warn(
         '[SessionListBroadcaster] connect snapshot truncated (client buffer over limit)',
@@ -597,15 +597,15 @@ export class SessionListBroadcaster {
       };
       // The project, when the registry already knows the folder (spec
       // `flow-multiproject` §6.2). A peek, never a git call: a person is waiting
-      // on this frame. A session's folder is resolved when its turn starts, so
-      // it is known by the time the session asks anything; when it is not,
-      // the field is left out and the pending list's read fills it in.
-      const project = sessionListProjectOf(change.cwd);
+      // on this frame. A turn's start resolves its folder, so it is known by now;
+      // when it is not, the pending list's read fills it in.
+      const project = spaceView.sessionListProjectOf(change.cwd);
       eventFanOut.broadcast(
         'interaction_pending',
         InteractionPendingEventSchema.parse({
           sessionId: change.sessionId,
           cwd: change.cwd,
+          agentPath: spaceView.sessionListAgentOf(change.sessionId),
           interaction: change.interaction,
           ...(binding ? { roomId: binding.roomId, roomAuthorId: binding.authorId } : {}),
           ...(project !== undefined ? { project } : {}),
@@ -623,7 +623,7 @@ export class SessionListBroadcaster {
         resolvedAt: new Date().toISOString(),
         ...(change.resolvedBy ? { resolvedBy: change.resolvedBy } : {}),
       }),
-      sessionListAudience(change.sessionId)
+      spaceView.sessionListAudience(change.sessionId)
     );
   }
 
@@ -706,7 +706,7 @@ export class SessionListBroadcaster {
   private send(outgoing: SessionListEvent): void {
     if (outgoing.type === 'session_removed') notifySessionRemoved(outgoing.sessionId);
     const sessionId = sessionIdOf(outgoing);
-    const audience = sessionListAudience(sessionId);
+    const audience = spaceView.sessionListAudience(sessionId);
     if (carriesBlockedDetail(outgoing)) {
       eventFanOut.broadcastRedacted(
         outgoing.type,

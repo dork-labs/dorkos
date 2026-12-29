@@ -40,9 +40,14 @@ export function assertHttpShape(id: string, http: HttpSurface): void {
     if (http.bodyMustMatchPath)
       fail('takes its body as a field or matches it to the path: not both');
   }
+  if (http.refuseUnknownQuery && !httpReadsBody(http)) {
+    fail('refuses a query field it does not read, so it is a write');
+  }
   // The mount matches the body to the path before the dispatcher, where these two answer first.
-  if (http.bodyMustMatchPath && (http.rateLimit || http.signInFirst)) {
-    fail('matches its body to the path, so it has no rate limit and asks for no sign-in first');
+  if (http.bodyMustMatchPath && (http.rateLimit || http.signInFirst || http.sessionReadGuard)) {
+    fail(
+      'matches its body to the path, so it has no rate limit or chat guard and asks for no sign-in first'
+    );
   }
   if (http.roomCallerDoor !== undefined) {
     if (http.roomCaller === undefined) fail('names a room caller door, so it asks for the caller');
@@ -50,11 +55,20 @@ export function assertHttpShape(id: string, http: HttpSurface): void {
       fail('names a room caller door off the closed list');
     }
   }
+  if (http.sessionReadGuard !== undefined) {
+    const filled = [...http.path.matchAll(/\{([^}]+)\}/g)].map(([, name]) => name!);
+    if (!filled.map((name) => http.params?.[name] ?? name).includes(http.sessionReadGuard)) {
+      fail('guards the chat it names, so its path fills that field');
+    }
+    // With no room caller (MCP, in-process) the registry refuses, so no door goes around the guard.
+    if (http.roomCaller === undefined) fail('guards the chat it names, so it asks for the caller');
+  }
   if (http.callerFacts?.some((name) => !HTTP_CALLER_FACTS.includes(name))) {
     fail('asks for a caller fact off the closed list');
   }
   // The bar answers by the arriving request's method, and `/invoke` is always a POST.
-  if (http.callerFacts?.includes('personChat') && http.method === 'get') {
+  const asksFirstSend = http.callerFacts?.some((n) => n === 'personChat' || n === 'commandScope');
+  if (asksFirstSend && http.method === 'get') {
     fail('asks the first-Send bar, so it is a write');
   }
   const rate = http.rateLimit;

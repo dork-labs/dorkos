@@ -127,8 +127,6 @@ export const HELD_WRITES = new Set([
   'post /api/connectors/agent-requests/{requestId}/decision',
   'post /api/connectors/agent-requests/{requestId}/authentication-flows',
   'post /api/connectors/mini-app-access/decision',
-  'post /api/workspaces',
-  'delete /api/workspaces/{id}',
   'post /api/tasks/{id}/approve-file',
   'post /api/tasks/{id}/connector-reads',
   'post /api/tasks/{id}/undo-agent-mode',
@@ -184,7 +182,6 @@ const READ_BODIES: Readonly<Record<string, z.ZodType>> = {
 function nativeBody(path: string): z.ZodType {
   const read = READ_BODIES[path];
   if (read) return read;
-  if (path === '/api/lan-access') return z.object({ enabled: z.boolean() });
   if (path === '/api/cloud/credits/default')
     return z.object({ runtime: z.string().min(1), useCredits: z.boolean() });
   if (path === '/api/auth/revoke-session') return z.object({ token: z.string() });

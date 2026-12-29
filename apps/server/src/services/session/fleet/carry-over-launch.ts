@@ -23,6 +23,7 @@
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import type { SessionStaysOn } from '@dorkos/shared/schemas';
 import type { MeshCore } from '@dorkos/mesh';
 import { dispatchSessionMessage, isSessionLaunchRefusal } from '../launch/launch-session.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
@@ -52,6 +53,11 @@ export interface CarryOverTurns {
   handOver: (input: StartTurnInput) => Promise<HandOverNowAnswer> | undefined;
   /** The space face; `undefined` before the run record is wired. */
   port: () => MoveRunPort | undefined;
+  /**
+   * The computer a chat stays on after its agent left it (W18), as the chat's
+   * read says it; `undefined` when the chat can take a turn. Absent on a bare server.
+   */
+  staysOn?: (sessionId: string) => SessionStaysOn | undefined;
 }
 
 /**

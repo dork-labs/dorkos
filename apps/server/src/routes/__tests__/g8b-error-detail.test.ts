@@ -73,7 +73,7 @@ describe('the error detail asks the viewer, lazily', () => {
 });
 
 describe('isOwnerCaller is left only where the plan keeps it', () => {
-  it('is named in room-error-response.ts and extensions-forward.ts alone', () => {
+  it('is named in room-error-response.ts and mini-app-caller-doors.ts alone', () => {
     // Purpose: fails if a room site goes back to asking the owner account for the error detail.
     const server = fileURLToPath(new URL('../../', import.meta.url));
     const hits = execFileSync('git', ['grep', '-l', 'isOwnerCaller', '--', '.'], {
@@ -82,7 +82,10 @@ describe('isOwnerCaller is left only where the plan keeps it', () => {
     })
       .split('\n')
       .filter((path) => path !== '' && !path.includes('__tests__'));
-    expect(hits.sort()).toEqual(['routes/extensions-forward.ts', 'routes/room-error-response.ts']);
+    expect(hits.sort()).toEqual([
+      'routes/mini-app-caller-doors.ts',
+      'routes/room-error-response.ts',
+    ]);
     expect(readFileSync(`${server}routes/room-route.ts`, 'utf8')).not.toMatch(/isOwnerCaller/);
   });
 });

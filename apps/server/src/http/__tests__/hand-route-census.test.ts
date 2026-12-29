@@ -88,7 +88,23 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // Inbox and saving a chat folder moved onto the capability mount (DOR-4978).
 // 186 -> 179: a mini app's settings for one project moved onto the capability mount (DOR-4978).
 // 179 -> 173: a program's reads of the connected apps by its API key, and the app catalog, moved onto the mount (DOR-4978).
-const PENDING_CEILING = 173;
+// 173 -> 164: opening and changing a room, its members and handles, and talking in one moved onto the mount (DOR-4978).
+// 164 -> 149: 15 routes a capability can't express stay hand routes, allowlisted (DOR-4978).
+// 149 -> 148: the settings read moved onto the capability mount (DOR-4978).
+// 148 -> 141: a chat's canvas and cancelling its handoff moved onto the mount (DOR-4978).
+// 141 -> 135: opening a terminal, a delivery's status, claiming a waiting chat, a document's page
+// events and save recovery, and choosing a connection's updates (DOR-4978).
+// 135 -> 126: starting, forking and moving a chat, reloading its plugins, and what its preview page
+// reported moved onto the mount (DOR-4978).
+// 126 -> 121: installing, updating, linking and removing a package, and applying a Shape, each answering a person and an agent differently (DOR-4978).
+// 121 -> 119: making and removing a workspace, each holding only the call that carries a person's yes (DOR-4978).
+// 119 -> 117: a chat's settings and its open moved onto the mount (DOR-4978).
+// 117 -> 112: network access, message search, sending a report, the web chat level and the space
+// sign-in addresses (DOR-4978).
+// 112 -> 102: a mini app's data, screen data, secrets, settings and video links, and the answers to
+// what it asks (DOR-4978).
+// 102 -> 87: what a mini app forwards, its rooms, and the work it starts (DOR-4978).
+const PENDING_CEILING = 87;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

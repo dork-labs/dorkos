@@ -36,6 +36,7 @@ import type { DestructiveHoldService } from '../../../connectors/execution/destr
 import { createCapabilityAuthorityBinding } from '../../../connectors/principal/capability-authority-binding.js';
 import { createServerPrincipal } from '../../../connectors/principal/server-principal.js';
 import type { RoomService } from '../../../rooms/index.js';
+import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
 import { registerRoomPreGateChecks } from '../../../rooms/attachments/protected-file-checks.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import type { AgentIdentity } from '../../agent-identity/agent-identity-service.js';
@@ -177,6 +178,24 @@ const holds = {
   },
 } as unknown as DestructiveHoldService;
 
+/** The older action each split capability is decided as for an agent, with no folder to read. */
+const DECIDED_AS: Record<string, string> = {
+  'marketplace.apply_updates': 'marketplace.install',
+  'marketplace.create_dev_link': 'marketplace.link',
+  'marketplace.install_package': 'marketplace.install',
+  'marketplace.uninstall_package': 'marketplace.uninstall',
+};
+
+function olderCall(id: string): { id: string; input: unknown; change?: string } {
+  const older = DECIDED_AS[id];
+  if (!older) throw new Error(`Say which older action "${id}" is decided as.`);
+  return {
+    id: older,
+    input: INPUTS[older],
+    ...(older === 'marketplace.link' ? { change: 'made-up' } : {}),
+  };
+}
+
 /** One action with its real declarations and a handler that only says it was reached. */
 function standIn(capability: CapabilityDefinition): CapabilityDefinition {
   return {
@@ -197,7 +216,8 @@ function standIn(capability: CapabilityDefinition): CapabilityDefinition {
       ? {
           stepUpHold: {
             ...capability.stepUpHold,
-            when: () => true,
+            // A `held` split holds every call a person makes, so it may have no `when`.
+            when: capability.callerSplit?.person === 'held' ? undefined : () => true,
             statement: () => ({
               target: 'made-up',
               input: {},
@@ -209,6 +229,9 @@ function standIn(capability: CapabilityDefinition): CapabilityDefinition {
             }),
           },
         }
+      : {}),
+    ...(capability.callerSplit?.gateAs
+      ? { callerSplit: { ...capability.callerSplit, gateAs: () => [olderCall(capability.id)] } }
       : {}),
     invoke: async () => {
       throw new Reached();
@@ -371,6 +394,8 @@ export async function everyAnswer(): Promise<EveryAnswer> {
   // Rooms with a guest in them, so a write into one shows its hold.
   const rooms = () => ({ teamForReads: () => null }) as unknown as RoomService;
   registerRoomPreGateChecks();
+  // The protected-path policy refuses every folder until boot hands it the account folders.
+  registerClaudeCodeFacts();
   registerRoomWriteHolds({ rooms });
   registerNotifyUserHold(() => undefined);
   const home = mkdtempSync(path.join(os.tmpdir(), 'permission-answers-'));

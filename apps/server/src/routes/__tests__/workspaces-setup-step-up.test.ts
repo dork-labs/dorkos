@@ -6,7 +6,8 @@
  * @vitest-environment node
  */
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import workspaceRoutes from '../workspaces.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { workspacesDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { setWorkspaceManager } from '../../services/workspace/index.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
@@ -31,9 +32,7 @@ describe('workspace setup confirmation', () => {
     get: vi.fn(async () => WORKSPACE),
     remove: vi.fn(async () => ({ removed: true })),
   };
-  const owner = frontDoorStepUpHarness(() => [
-    { path: '/api/workspaces', routes: workspaceRoutes },
-  ]);
+  const owner = frontDoorStepUpHarness(() => [capabilityGroup(workspacesDomain)]);
   beforeAll(() =>
     setWorkspaceManager(manager as unknown as Parameters<typeof setWorkspaceManager>[0])
   );

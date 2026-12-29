@@ -7,7 +7,6 @@
  *
  * @module db/schema
  */
-export * from './a2a.js';
 export * from './activity.js';
 export * from './audit/audit-events.js';
 export * from './approvals.js';
@@ -91,6 +90,7 @@ export * from './runs/run-background-work.js';
 export * from './runs/wake-registrations.js';
 export * from './runs/agent-sends.js';
 export * from './space-computers/space-computers.js';
+export * from './space-computers/agent-moves.js';
 export * from './space-computers/wire-receipts.js';
 export * from './space-computers/computer-outbox.js';
 export * from './space-computers/chat-computer-bindings.js';

@@ -6,13 +6,22 @@ import { createDb, runMigrations, type Db } from '@dorkos/db';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { inspect } from 'node:util';
 import { BindingStore } from '../../services/relay/binding-store.js';
 import { UnclaimedChatStore } from '../../services/relay/unclaimed-chat-store.js';
 import type { BridgeLifecycle } from '../../services/relay/chat-bridge/index.js';
-import { createUnclaimedChatsRoutes, type UnclaimedChatsRouterDeps } from '../unclaimed-chats.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
-import { claimFeedDomain } from '../../services/relay/claim-feed/claim-feed-capabilities.js';
+import {
+  claimFeedDepsFrom,
+  claimFeedDomain,
+  type ClaimFeedRouteDeps,
+} from '../../services/relay/claim-feed/claim-feed-capabilities.js';
+import { claimChatDomain } from '../../services/relay/claim-feed/claim-chat.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { logger } from '../../lib/logger.js';
+import { noopLogger } from '@dorkos/shared/logger';
 
 // The `/api` chain reads config (login, the host allowlist); nothing is set.
 vi.mock('../../services/core/config-manager.js', () => ({
@@ -20,16 +29,25 @@ vi.mock('../../services/core/config-manager.js', () => ({
 }));
 
 /**
- * The claim feed behind the real `/api` chain: the list, Ignore, Block and Leave on the
- * capability mount (DOR-4978), the claim where `http/hono-api.ts` mounts it.
+ * The claim feed behind the real `/api` chain, on the capability mount and `/invoke`
+ * (DOR-4978), with the deps startup builds from the same route deps.
  */
-function claimFeed(deps: UnclaimedChatsRouterDeps) {
-  const { store, leaveChat } = deps;
+function claimFeed(deps: ClaimFeedRouteDeps | undefined) {
+  const doorDeps = claimFeedDepsFrom(true, deps);
   return honoGroupListener([
-    capabilityGroup(claimFeedDomain, { claimFeedDeps: { store, ...(leaveChat && { leaveChat }) } }),
-    { path: '/api/relay/unclaimed-chats', routes: createUnclaimedChatsRoutes(deps) },
+    ...(deps ? [capabilityGroup(claimFeedDomain, doorDeps)] : []),
+    capabilityGroup(claimChatDomain, doorDeps),
+    {
+      path: '/api/capabilities',
+      routes: createCapabilitiesInvokeRoutes(
+        composeRegistry([claimChatDomain], { logger: noopLogger, ...doorDeps })
+      ),
+    },
   ]);
 }
+
+/** The claim's other door: its input names the chat beside the body. */
+const INVOKE_CLAIM = '/api/capabilities/relay.claim_chat/invoke';
 
 /**
  * A lifecycle stand-in that mutates the real `BindingStore` exactly as the
@@ -173,12 +191,62 @@ describe('unclaimed-chats router', () => {
     expect(store.getById(chat.id)?.status).toBe('pending');
   });
 
+  // The sentence and `conflict` are what the claim card shows (DOR-4978).
+  it('names the route that holds the chat, the same on /invoke, and logs none of it', async () => {
+    const debug = vi.spyOn(logger, 'debug');
+    const chat = store.recordSighting({ adapterId: 'tg-bot', chatId: '123', chatKind: 'dm' }).chat;
+    const held = await bindingStore.create({
+      adapterId: 'tg-bot',
+      agentId: 'agent-a',
+      chatId: '123',
+      label: 'Northwind support',
+    });
+    const rest = await request(app)
+      .post(`/api/relay/unclaimed-chats/${chat.id}/binding`)
+      .send({ agentId: 'agent-a' });
+    const invoked = await request(app)
+      .post(INVOKE_CLAIM)
+      .send({ id: chat.id, claim: { agentId: 'agent-a' } });
+    for (const res of [rest, invoked]) {
+      expect(res.status).toBe(409);
+      expect(res.body).toMatchObject({
+        code: 'chat_already_bound',
+        detail: `Chat '123' on adapter 'tg-bot' is already bound to agent 'agent-a' (binding ${held.id}).`,
+      });
+      expect(res.body.conflict).toEqual({
+        bindingId: held.id,
+        agentId: 'agent-a',
+        label: 'Northwind support',
+      });
+    }
+    expect(JSON.stringify(debug.mock.calls)).not.toContain('Northwind support');
+    debug.mockRestore();
+  });
+
+  it('answers a bad body with its issues', async () => {
+    const chat = store.recordSighting({ adapterId: 'tg-bot', chatId: '123', chatKind: 'dm' }).chat;
+    const path = `/api/relay/unclaimed-chats/${chat.id}/binding`;
+    const bad = { agentId: '', permissionMode: 'no-such-mode' };
+    const named = { id: chat.id, claim: bad };
+    for (const res of [
+      await request(app).post(path).send(bad),
+      await request(app).post(INVOKE_CLAIM).send(named),
+    ]) {
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe('invalid_request');
+      expect(Object.keys(res.body.issues.fieldErrors)).toEqual(['agentId', 'permissionMode']);
+    }
+    expect((await request(app).post(path)).status).toBe(400);
+    expect(bindingStore.getAll()).toHaveLength(0);
+  });
+
   it('claim 400s for an agent the mesh does not know about', async () => {
     const chat = store.recordSighting({ adapterId: 'tg-bot', chatId: '123', chatKind: 'dm' }).chat;
     const res = await request(app)
       .post(`/api/relay/unclaimed-chats/${chat.id}/binding`)
       .send({ agentId: 'ghost-agent' });
     expect(res.status).toBe(400);
+    expect(res.body.detail).toBe('That agent isn’t registered. Pick another.');
   });
 
   it('claim 404s for an unknown chat id, whatever the body holds', async () => {
@@ -305,6 +373,7 @@ describe('unclaimed-chats router — "Answer in a channel" (DOR-882)', () => {
 
   it('a bridge failure leaves the claim standing, never a binding that says bridged over a broken room', async () => {
     const lifecycle = fakeLifecycle(bindingStore, { throwOnBridge: new Error('room mint failed') });
+    const warn = vi.spyOn(logger, 'warn');
     const app = createApp(lifecycle);
     const chat = store.recordSighting({
       adapterId: 'tg-bot',
@@ -320,7 +389,10 @@ describe('unclaimed-chats router — "Answer in a channel" (DOR-882)', () => {
     // The claim itself succeeded — the person is not left with an unclaimed
     // chat because a room failed to mint.
     expect(res.status).toBe(201);
-    // An exception's own text never reaches the answer; the log has it.
+    // An exception's own text reaches neither the answer nor the log.
+    expect(inspect(warn.mock.calls)).toContain('bridging failed');
+    expect(inspect(warn.mock.calls)).not.toContain('room mint failed');
+    warn.mockRestore();
     expect(res.body.bridgeError).toBe('The chat’s room couldn’t be made. Try again.');
     expect(res.body.binding.bridge).toBe('off');
     expect(res.body.binding.roomId).toBeNull();

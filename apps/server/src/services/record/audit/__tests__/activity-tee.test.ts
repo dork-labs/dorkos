@@ -88,27 +88,30 @@ describe('the Activity tee', () => {
     });
   });
 
-  it('keeps an unidentified caller apart from DorkOS itself', async () => {
-    await activity.emit({
-      actorType: 'system',
-      actorLabel: 'Unidentified caller',
-      category: 'agent',
-      eventType: 'capability.invoked',
-      summary: 'An unidentified caller ran something',
-    });
-    await activity.emit({
-      actorType: 'system',
-      actorLabel: 'System',
-      category: 'system',
-      eventType: 'system.started',
-      summary: 'DorkOS started',
-    });
-    const stored = db.select().from(auditEvents).all();
-    expect(stored.map((r) => [r.actorId, r.actorKind])).toEqual([
-      ['unidentified', 'external'],
-      ['system', 'system'],
-    ]);
-  });
+  it.each(['Unidentified caller', 'Someone on this computer'])(
+    'keeps “%s” apart from DorkOS itself and from the owner',
+    async (actorLabel) => {
+      await activity.emit({
+        actorType: 'system',
+        actorLabel,
+        category: 'agent',
+        eventType: 'capability.invoked',
+        summary: 'An unidentified caller ran something',
+      });
+      await activity.emit({
+        actorType: 'system',
+        actorLabel: 'System',
+        category: 'system',
+        eventType: 'system.started',
+        summary: 'DorkOS started',
+      });
+      const stored = db.select().from(auditEvents).all();
+      expect(stored.map((r) => [r.actorId, r.actorKind])).toEqual([
+        ['unidentified', 'external'],
+        ['system', 'system'],
+      ]);
+    }
+  );
 
   it('reads operation and outcome off the verb', () => {
     expect(operationFor('relay.adapter_added')).toBe('create');

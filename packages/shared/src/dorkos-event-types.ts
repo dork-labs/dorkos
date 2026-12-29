@@ -98,7 +98,7 @@ const ATTENTION_EVENTS = {
     area: 'permissions',
     meaning: 'An agent on this computer stopped and is waiting on a person.',
     payload:
-      '{ sessionId: string, cwd: string, interaction: PendingInteraction, roomId?: string, roomAuthorId?: string }',
+      '{ sessionId: string, cwd: string, agentPath?: string or null, interaction: PendingInteraction, roomId?: string, roomAuthorId?: string }',
   },
   interaction_resolved: {
     area: 'permissions',

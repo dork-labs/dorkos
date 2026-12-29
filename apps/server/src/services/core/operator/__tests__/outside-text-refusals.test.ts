@@ -10,6 +10,7 @@ import path from 'node:path';
 
 import type { ConfigManager } from '../../config-manager.js';
 import { findOperatorOnlyAgentPaths } from '../agent-write-policy.js';
+import '../../../../__tests__/setup/reaches-a-turn.js';
 
 describe('the general config write', () => {
   let tmpDir: string;

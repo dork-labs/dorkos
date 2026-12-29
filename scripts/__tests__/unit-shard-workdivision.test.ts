@@ -246,10 +246,9 @@ describe('how many shards a run gets (ledger 261031-150702)', () => {
   ])('merge_group with plan %j gets %j', (plan, expected) => {
     expect(pick('merge_group', { kind: 'none' }, plan)).toEqual(expected);
   });
-  // A release pull request runs the full sweep but is armed on a pull request's
-  // CI proof, which counts at most six shards.
-  it('release_pull_request always gets six', () => {
-    expect(pick('release_pull_request', { kind: 'none' })).toEqual(SIX);
+  // A release pull request runs the full sweep, like the queue's every suite.
+  it('release_pull_request always gets ten', () => {
+    expect(pick('release_pull_request', { kind: 'none' })).toEqual(TEN);
   });
   // The last four are files `turbo --affected` reads as touching every package
   // (#3361 ran all 33 suites on two shards for a turbo.json edit).
@@ -260,15 +259,15 @@ describe('how many shards a run gets (ledger 261031-150702)', () => {
     'package.json',
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',
-  ])('a pull request that changes %s gets six', (file) => {
+  ])('a pull request that changes %s gets ten', (file) => {
     expect(pick('pull_request', { kind: 'merge', files: ['apps/client/src/a.ts', file] })).toEqual(
-      SIX
+      TEN
     );
   });
-  it('a pull request that only deletes a server file still gets six', () => {
+  it('a pull request that only deletes a server file still gets ten', () => {
     expect(
       pick('pull_request', { kind: 'merge', files: [], removed: ['apps/server/src/moved.ts'] })
-    ).toEqual(SIX);
+    ).toEqual(TEN);
   });
   it('a pull request near but outside those folders keeps two', () => {
     expect(
@@ -284,24 +283,24 @@ describe('how many shards a run gets (ledger 261031-150702)', () => {
       })
     ).toEqual([1, 2]);
   });
-  it('falls back to six when HEAD is not a test-merge commit', () => {
-    expect(pick('pull_request', { kind: 'plain', files: ['apps/client/src/a.ts'] })).toEqual(SIX);
+  it('falls back to ten when HEAD is not a test-merge commit', () => {
+    expect(pick('pull_request', { kind: 'plain', files: ['apps/client/src/a.ts'] })).toEqual(TEN);
   });
-  it('falls back to six when there is no repository to diff', () => {
-    expect(pick('pull_request', { kind: 'none' })).toEqual(SIX);
+  it('falls back to ten when there is no repository to diff', () => {
+    expect(pick('pull_request', { kind: 'none' })).toEqual(TEN);
   });
   // The test plan (DOR-3518, ledger 261031-164008) widens a narrow diff.
   const narrow: Repo = { kind: 'merge', files: ['apps/client/src/a.ts'] };
-  it('a narrow change whose plan runs every suite gets six', () => {
-    expect(pick('pull_request', narrow, { scope: 'full' })).toEqual(SIX);
+  it('a narrow change whose plan runs every suite gets ten', () => {
+    expect(pick('pull_request', narrow, { scope: 'full' })).toEqual(TEN);
   });
-  it('a narrow change with no plan at all gets six', () => {
-    expect(pick('pull_request', narrow, { scope: '' })).toEqual(SIX);
+  it('a narrow change with no plan at all gets ten', () => {
+    expect(pick('pull_request', narrow, { scope: '' })).toEqual(TEN);
   });
   it.each(['apps/server ', 'apps/client packages/shared '])(
-    'a narrow change whose plan reaches %s gets six',
+    'a narrow change whose plan reaches %s gets ten',
     (dirs) => {
-      expect(pick('pull_request', narrow, { scope: 'selected', dirs })).toEqual(SIX);
+      expect(pick('pull_request', narrow, { scope: 'selected', dirs })).toEqual(TEN);
     }
   );
   it('a narrow change whose plan stays narrow keeps two', () => {

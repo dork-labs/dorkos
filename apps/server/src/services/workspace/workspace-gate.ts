@@ -322,7 +322,8 @@ export function worktreeHooksEntry(inspection: WorkspaceInspection): string | un
  * brings anything is made only when the caller sends back the review hash it
  * was shown. A worktree of their own repository whose hooks they already
  * allowed, unchanged, is made without asking again, and allowing one records
- * that (`memory`). A clone is never remembered.
+ * that (`memory`). A clone is never remembered. A hash that is not this
+ * workspace's stops it whatever it brings: something changed since they looked.
  *
  * @param approvedReviewHash - The review hash the person was shown, on the retry.
  * @param memory - Their remembered worktree decisions; none when absent.
@@ -332,14 +333,14 @@ export function personWorkspaceGate(
   memory?: WorktreeHookMemory
 ): WorkspaceGate {
   const gate = async (inspection: WorkspaceInspection): Promise<void> => {
+    if (approvedReviewHash !== undefined && approvedReviewHash !== inspection.reviewHash) {
+      throw new WorkspaceNeedsReviewError(inspection);
+    }
     if (!workspaceBringsAnything(inspection)) return;
     const entry = worktreeHooksEntry(inspection);
     if (entry !== undefined && memory?.has(entry)) return;
-    if (approvedReviewHash !== undefined && approvedReviewHash === inspection.reviewHash) {
-      if (entry !== undefined) memory?.record(entry);
-      return;
-    }
-    throw new WorkspaceNeedsReviewError(inspection);
+    if (approvedReviewHash === undefined) throw new WorkspaceNeedsReviewError(inspection);
+    if (entry !== undefined) memory?.record(entry);
   };
   return Object.assign(gate, { person: true as const });
 }
@@ -354,6 +355,8 @@ export interface CardWorkspaceGateOptions {
   confirmationToken?: string;
   /** Who asked, for the card. */
   requestedBy?: string;
+  /** Raise the card even for a workspace that needs none: nobody was proven to be calling. */
+  everyTime?: boolean;
   /**
    * With no token, look for an open card of exactly this request before
    * raising another (a requester that lost its token to a restart).
@@ -399,7 +402,8 @@ function cardRequestOf(
  */
 export function cardWorkspaceGate(opts: CardWorkspaceGateOptions): WorkspaceGate {
   return async (inspection) => {
-    if (inspection.provider !== 'clone' && !workspaceBringsAnything(inspection)) return;
+    const plain = inspection.provider !== 'clone' && !workspaceBringsAnything(inspection);
+    if (plain && !opts.everyTime) return;
     if (!opts.provider) {
       throw new WorkspaceDeclinedError(
         'Making this workspace needs a person’s approval, and approvals are not available on ' +

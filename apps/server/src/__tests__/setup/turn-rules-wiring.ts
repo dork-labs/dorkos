@@ -1,6 +1,6 @@
 /**
- * Every server test file starts with the rules object wired as the running server wires it: this
- * module, loaded for each file by `turn-rules-setup.ts`, calls the same `wireTurnRules` that
+ * A server test file that reaches a turn starts with the rules object wired as the running server
+ * wires it: this module, loaded for such a file by `turn-rules-setup.ts`, calls the same `wireTurnRules` that
  * `registerRuntimes` calls at boot (spec
  * `computer-side-starts-alone` §5.2). Without it the registration seam refuses every turn
  * (Security's conditions C2 and Q1), as production would with nothing wired.
@@ -24,12 +24,15 @@ import { homeOf, resolveAgentHome } from '../../services/core/agent-identity/age
 import { attachTurnRules } from '../../services/core/runtime-seam/attach-turn-rules.js';
 import { setAccountProjects } from '@dorkos/shared/account-projects';
 import { projectRegistry } from '../../services/projects/project-registry.js';
+import { registerEarlyFileChecks } from '../../startup/runtimes/early-file-checks.js';
 import { wireSpaceTurns } from '../../startup/runtimes/space-turn-wiring.js';
 import { wireTurnRules } from '../../startup/runtimes/turn-rules-wiring.js';
 
 const { hold } = wireTurnRules();
-// The space side's half of a turn and the account rules' project list, filled as boot fills them.
+// The space side's half of a turn, this computer's file checks and the account rules' project
+// list, filled as boot fills them.
 wireSpaceTurns();
+registerEarlyFileChecks();
 setAccountProjects(projectRegistry);
 
 let made = 0;

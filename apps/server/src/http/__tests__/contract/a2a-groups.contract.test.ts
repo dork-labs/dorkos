@@ -56,6 +56,9 @@ const rpcError = (code: number, message: string, id: string | number | null = nu
   error: { code, message },
   id,
 });
+/** The one answer for an agent the caller may not send to and for none at all. */
+const NO_SUCH_AGENT =
+  'No agent with that id accepts messages from you. The owner of this DorkOS chooses who can send.';
 const RATE_LIMITED = rpcError(-32029, 'Rate limit exceeded. Try again shortly.');
 /** The login-off 401: names the token file and the header, never the token. */
 const NEEDS_LOCAL_TOKEN = z
@@ -198,14 +201,6 @@ const CARD_COUNTED = {
 };
 /** A call no limiter saw. */
 const NOT_COUNTED = { 'ratelimit-limit': null };
-/** A new API key's call: A2A is not its door, as it reaches its own chats only (§8.7). */
-const SEAT_BOUND = {
-  status: 403,
-  headers: { ...PROBLEM_TYPE, ...NOT_COUNTED },
-  body: problemBody('person_only', {
-    detail: 'This key reaches only its own chats. Send with agent.send instead.',
-  }),
-};
 
 /** A finished v0.3 task, answered to `message/send`, for the agent {@link AGENT}. */
 const legacyTaskAnswer = (id: number, agentId: string) =>
@@ -349,6 +344,17 @@ async function systemAgentId(server: ComposedServer | undefined): Promise<string
   const agent = agents.find((candidate) => candidate.isSystem === true);
   if (!agent) throw new Error('No system agent is registered');
   return agent.id;
+}
+
+/**
+ * Let outside peers message an agent, as its owner does in the app. The local
+ * token and `MCP_API_KEY` are peers, which no agent takes by default (spec
+ * `send-to-an-agent` §10.1).
+ */
+async function admitPeers(server: ComposedServer | undefined, agentId: string): Promise<void> {
+  await setup(server, 'PUT', `/api/agents/${agentId}/send-policy`, {
+    policy: { programs: { mode: 'all' }, agents: { mode: 'none' }, outsidePeers: true },
+  });
 }
 
 /** One SSE stream, read to its end. */
@@ -506,7 +512,7 @@ const LOGIN_OFF_CASES: readonly ContractCase[] = [
     expect: {
       status: 404,
       headers: { ...CARD_HEADERS, ...CARD_COUNTED },
-      body: { error: 'Agent not found' },
+      body: { error: NO_SUCH_AGENT },
     },
   },
 
@@ -656,8 +662,7 @@ const LOGIN_OFF_CASES: readonly ContractCase[] = [
         id: null,
         error: {
           code: -32602,
-          message:
-            "Agent 'no-such-agent' not found. Discover agents via /.well-known/agent-card.json.",
+          message: NO_SUCH_AGENT,
         },
       },
     },
@@ -894,6 +899,7 @@ describe('contract: the A2A gateway, login off', () => {
     known.origin = server.baseUrl;
     known.token = await revealLocalToken(server);
     known.agent = await systemAgentId(server);
+    await admitPeers(server, known.agent);
   }, BOOT_HOOK_TIMEOUT_MS);
   afterAll(async () => {
     await server?.close();
@@ -903,14 +909,19 @@ describe('contract: the A2A gateway, login off', () => {
     await check(server, testCase, known);
   });
 
-  it('advertises the fleet endpoint on the fleet card, at both protocol versions', async () => {
+  it('advertises the fleet endpoint at both protocol versions, and the system agent as a skill', async () => {
     await check(
       server,
       {
         path: '/.well-known/agent-card.json',
         expect: {
           status: 200,
-          schema: z.object({ supportedInterfaces: interfacesAt(`${server!.baseUrl}/a2a`) }).loose(),
+          schema: z
+            .object({
+              supportedInterfaces: interfacesAt(`${server!.baseUrl}/a2a`),
+              skills: z.tuple([z.object({ id: z.literal(known.agent) }).loose()]),
+            })
+            .loose(),
         },
       },
       known
@@ -928,22 +939,6 @@ describe('contract: the A2A gateway, login off', () => {
             .object({
               supportedInterfaces: interfacesAt(`${server!.baseUrl}/a2a/agents/${known.agent}`),
             })
-            .loose(),
-        },
-      },
-      known
-    );
-  });
-
-  it('lists the system agent as a skill on the fleet card', async () => {
-    await check(
-      server,
-      {
-        path: '/.well-known/agent-card.json',
-        expect: {
-          status: 200,
-          schema: z
-            .object({ skills: z.tuple([z.object({ id: z.literal(known.agent) }).loose()]) })
             .loose(),
         },
       },
@@ -1144,28 +1139,33 @@ describe('contract: the A2A gateway with a person’s credentials, login off the
   const send = (id: number) =>
     rpc('message/send', legacyMessage(`m-person-${id}`, { agentId: AGENT }), id);
 
-  it('refuses a call on a new API key and lets one in on a person’s cookie while login is off', async () => {
-    // A new key reaches its own chats only (spec send-to-an-agent §8.7): A2A refuses it.
-    const calls = [
-      { id: 71, headers: apiKey, answer: SEAT_BOUND },
-      {
-        id: 72,
-        headers: cookie,
-        answer: { status: 200, headers: RPC_COUNTED, schema: legacyTaskAnswer(72, known.agent) },
-      },
-      {
-        id: 79,
-        headers: { authorization: 'Bearer not-a-real-api-key' },
-        answer: { status: 401, headers: NOT_COUNTED, schema: NEEDS_LOCAL_TOKEN },
-      },
-    ];
-    for (const { id, headers, answer } of calls) {
+  it('lets a call in on a person’s API key or session cookie while login is off', async () => {
+    let id = 70;
+    for (const credential of [apiKey, cookie]) {
+      id += 1;
       await check(
         server,
-        { method: 'POST', path: '/a2a', headers, body: send(id), expect: answer },
+        {
+          method: 'POST',
+          path: '/a2a',
+          headers: credential,
+          body: send(id),
+          expect: { status: 200, headers: RPC_COUNTED, schema: legacyTaskAnswer(id, known.agent) },
+        },
         known
       );
     }
+    await check(
+      server,
+      {
+        method: 'POST',
+        path: '/a2a',
+        headers: { authorization: 'Bearer not-a-real-api-key' },
+        body: send(79),
+        expect: { status: 401, headers: NOT_COUNTED, schema: NEEDS_LOCAL_TOKEN },
+      },
+      known
+    );
   });
 
   it('closes the cards too once login is on, and the local token no longer counts or is named', async () => {
@@ -1221,13 +1221,27 @@ describe('contract: the A2A gateway with a person’s credentials, login off the
     }
   });
 
-  it('serves the cards on a person’s API key or cookie once login is on, and answers calls on the cookie', async () => {
+  it('serves the cards and answers calls on a person’s API key or cookie once login is on', async () => {
     let id = 90;
     for (const credential of [apiKey, cookie]) {
-      for (const path of ['/.well-known/agent-card.json', `/a2a/agents/${AGENT}/card`]) {
-        const card = { status: 200, headers: CARD_HEADERS };
-        await check(server, { path, headers: credential, expect: card }, known);
-      }
+      await check(
+        server,
+        {
+          path: '/.well-known/agent-card.json',
+          headers: credential,
+          expect: { status: 200, headers: CARD_HEADERS },
+        },
+        known
+      );
+      await check(
+        server,
+        {
+          path: `/a2a/agents/${AGENT}/card`,
+          headers: credential,
+          expect: { status: 200, headers: CARD_HEADERS },
+        },
+        known
+      );
       id += 1;
       await check(
         server,
@@ -1236,11 +1250,7 @@ describe('contract: the A2A gateway with a person’s credentials, login off the
           path: `/a2a/agents/${AGENT}`,
           headers: credential,
           body: send(id),
-          // A new key reaches its own chats only (spec send-to-an-agent §8.7): A2A refuses its call.
-          expect:
-            credential === apiKey
-              ? SEAT_BOUND
-              : { status: 200, headers: RPC_COUNTED, schema: legacyTaskAnswer(id, known.agent) },
+          expect: { status: 200, headers: RPC_COUNTED, schema: legacyTaskAnswer(id, known.agent) },
         },
         known
       );
@@ -1249,7 +1259,7 @@ describe('contract: the A2A gateway with a person’s credentials, login off the
       server,
       `/a2a/agents/${known.agent}`,
       rpc('message/stream', legacyMessage('m-person-stream'), 99),
-      cookie
+      apiKey
     );
     expectEventStream(answer);
     expect(answer.frames.at(-1)).toMatchObject({
@@ -1272,6 +1282,7 @@ describe('contract: the A2A gateway with MCP_API_KEY and tight limits', () => {
     });
     known.origin = server.baseUrl;
     known.agent = await systemAgentId(server);
+    await admitPeers(server, known.agent);
   }, BOOT_HOOK_TIMEOUT_MS);
   afterAll(async () => {
     await server?.close();

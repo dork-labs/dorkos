@@ -20,8 +20,8 @@
  *   person's own browser. It is sent `no-store` and appears in no list, poll or
  *   start answer.
  *
- * What is left by hand (DOR-4978): the sign-in hint, starting a move, whose
- * body is the export itself, and sending its file again. Each is for the owner of this DorkOS and
+ * What is left by hand (DOR-4978): starting a move, whose body is the export
+ * itself, and sending its file again. Each is for the owner of this DorkOS and
  * nobody else (`routes/cloud-owner-bar.ts`, DOR-2652): it acts as the DorkOS
  * account. A write answers a plain refusal when this instance is not linked,
  * with no request leaving the machine, and a refusal the service described
@@ -33,9 +33,8 @@ import { Hono } from 'hono';
 import type {
   CloudCommunityMoveResponse,
   CloudCommunityRefusal,
-  CloudCommunitySignInResponse,
 } from '@dorkos/shared/cloud-schemas';
-import { readAccountSignInOrigins, readMove } from '../services/core/cloud/hosted-communities.js';
+import { readMove } from '../services/core/cloud/hosted-communities.js';
 import {
   communityMoveUploads,
   type CommunityMoveUploads,
@@ -43,7 +42,6 @@ import {
 import { withUpload } from '../services/core/cloud/doors/hosted-space-reads.js';
 import { isCloudLinked } from '../services/core/cloud/v1-client.js';
 import { problemRefusalUnlessOwner, runAccountWrite } from './cloud-owner-bar.js';
-import { officialOnlyOrigin } from '../middleware/spaces-enabled.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { sendProblem } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
@@ -52,16 +50,7 @@ import {
   SPACE_NOT_LINKED as NOT_LINKED,
   SPACE_UNREACHABLE as UNREACHABLE,
 } from '../services/core/cloud/cloud-write-refusals.js';
-import { OWNER_ONLY, readFailed, writeFailed } from './cloud-communities-common.js';
-
-/** Whether two origins name the same server, however each is spelled. */
-function sameOrigin(left: string, right: string): boolean {
-  try {
-    return new URL(left).origin === new URL(right).origin;
-  } catch {
-    return false;
-  }
-}
+import { OWNER_ONLY, writeFailed } from './cloud-communities-common.js';
 
 /**
  * Build the routes over one upload registry. Mount them behind
@@ -84,38 +73,9 @@ export function createCloudCommunitiesRoutes(
     await next();
   });
 
-  // The list, the room check, reading and cancelling a move, the name check, and starting a
-  // space, its claim link, keeping one open and reopening one are capabilities on the mount
-  // (DOR-4978, `services/core/cloud/doors/cloud-domains.ts`).
-
-  /**
-   * GET /sign-in-hosts — the space servers where the linked account signs a
-   * person in. Unlinked, or a service that does not serve the route yet, answers
-   * `{ available: false }`, and the app keeps today's flow. A hand route: with
-   * spaces off the gate lets a `GET` through for the official space but refuses
-   * a `HEAD`, which the capability mount cannot tell apart (DOR-4978).
-   */
-  router.get('/sign-in-hosts', async (c) => {
-    if (!isCloudLinked())
-      return c.json({ available: false } satisfies CloudCommunitySignInResponse);
-    try {
-      const all = await readAccountSignInOrigins();
-      // With spaces off the gate let this through for the official space alone, so the answer
-      // names its server or nothing (spec `official-community-space` D5).
-      const official = officialOnlyOrigin(c);
-      const origins =
-        all === null || official === null
-          ? all
-          : all.filter((origin) => sameOrigin(origin, official));
-      return c.json(
-        (origins === null || (official !== null && origins.length === 0)
-          ? { available: false }
-          : { available: true, origins }) satisfies CloudCommunitySignInResponse
-      );
-    } catch (error) {
-      return readFailed(c, error, 'where the account signs in');
-    }
-  });
+  // The list, the sign-in hint, the room check, reading and cancelling a move, the name check, and
+  // starting a space, its claim link, keeping one open and reopening one are capabilities on the
+  // mount (DOR-4978, `services/core/cloud/doors/cloud-domains.ts`).
 
   /**
    * POST /moves?idempotencyKey=&name=&shortName= — start a move with the

@@ -106,6 +106,7 @@ describe('the computer’s own report', () => {
       hostOf: () => h1,
       channelOf: () => 'computer-1',
       channel: () => null,
+      leaving: () => false,
       reported: () => ({ facts: [{ agentId: AGENT, version: 7 }], factsMore: false }),
       facts: async () => null,
     };

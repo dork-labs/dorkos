@@ -165,7 +165,7 @@ export function createRoomMethods(baseUrl: string) {
     },
 
     async createRoom(req: CreateRoomRequest): Promise<RoomWithRoster> {
-      return (await api.call('rooms.create', { body: req })) as RoomWithRoster;
+      return (await api.call('rooms.open', { body: req })) as RoomWithRoster;
     },
 
     async getRoom(id: string): Promise<RoomWithRoster> {
@@ -177,7 +177,10 @@ export function createRoomMethods(baseUrl: string) {
     },
 
     async updateRoom(id: string, req: UpdateRoomRequest): Promise<RoomWithRoster> {
-      return (await api.call('rooms.update', { path: { id }, body: req })) as RoomWithRoster;
+      return (await api.call('rooms.change_settings', {
+        path: { id },
+        body: req,
+      })) as RoomWithRoster;
     },
 
     /**
@@ -347,7 +350,7 @@ export function createRoomMethods(baseUrl: string) {
      * the cache.
      */
     async postToRoom(id: string, req: PostToRoomRequest): Promise<PostToRoomResponse> {
-      return (await api.call('rooms.createEntries', {
+      return (await api.call('rooms.post_message', {
         path: { id },
         body: req,
       })) as PostToRoomResponse;
@@ -378,7 +381,7 @@ export function createRoomMethods(baseUrl: string) {
      * where the timeline gathers it under its root.
      */
     async replyInThread(id: string, req: PostThreadReplyRequest): Promise<PostToRoomResponse> {
-      return (await api.call('rooms.createThreads', {
+      return (await api.call('rooms.reply_in_thread', {
         path: { id },
         body: req,
       })) as PostToRoomResponse;
@@ -413,7 +416,7 @@ export function createRoomMethods(baseUrl: string) {
       authorId: string,
       request: ReseatSeatRequest
     ): Promise<{ sessionId: string }> {
-      return (await api.call('rooms.reseat', { path: { id, authorId }, body: request })) as {
+      return (await api.call('rooms.move_seat', { path: { id, authorId }, body: request })) as {
         sessionId: string;
       };
     },
@@ -467,14 +470,14 @@ export function createRoomMethods(baseUrl: string) {
       entryId: string,
       req: ToggleReactionRequest
     ): Promise<ToggleReactionResponse> {
-      return (await api.call('rooms.createEntriesReactions', {
+      return (await api.call('rooms.toggle_reaction', {
         path: { id, entryId },
         body: req,
       })) as ToggleReactionResponse;
     },
 
     async addRoomMember(id: string, req: AddRoomMemberRequest): Promise<RoomRosterEntry> {
-      return (await api.call('rooms.createMembers', {
+      return (await api.call('rooms.seat_member', {
         path: { id },
         body: req,
       })) as RoomRosterEntry;
@@ -485,14 +488,14 @@ export function createRoomMethods(baseUrl: string) {
       authorId: string,
       req: UpdateMembershipRequest
     ): Promise<RoomRosterEntry> {
-      return (await api.call('rooms.updateMembers', {
+      return (await api.call('rooms.set_member_response', {
         path: { id, authorId },
         body: req,
       })) as RoomRosterEntry;
     },
 
     async setAuthorHandle(authorId: string, handle: string): Promise<AuthorRef> {
-      return (await api.call('rooms.updateAuthorsHandle', {
+      return (await api.call('rooms.rename_author', {
         path: { authorId },
         body: { handle },
       })) as AuthorRef;

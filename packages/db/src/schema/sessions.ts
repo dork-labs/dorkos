@@ -10,7 +10,7 @@ import { sqliteTable, text, integer, index, check } from 'drizzle-orm/sqlite-cor
 //      they survive idle eviction and server restart. NULL = "no explicit
 //      preference; use the runtime's default."
 // `createdAt` is ISO 8601 text for parity with every other table in this
-// schema (a2a, activity, mesh, relay, tasks) — keeps ad-hoc `sqlite3` queries
+// schema (activity, mesh, relay, tasks) — keeps ad-hoc `sqlite3` queries
 // and cross-table joins uniform.
 export const sessionMetadata = sqliteTable(
   'session_metadata',
@@ -166,9 +166,10 @@ export const sessionMessageQueue = sqliteTable(
     // not read them yet, so the row is kept (a restart between the two must not lose them) but is
     // hidden from the queue's list, clear, move and edits; it is deleted once the runtime reads it.
     // `restored`: DorkOS restarted before the runtime read them, so they came back as a draft (§7.3):
-    // listed and flagged, never started by the pump or adopted, used up when sent or discarded. No
+    // listed and flagged, never started by the pump or adopted, used up when sent or discarded.
+    // `unsent`: the same, for words no agent program came free for in a day. No
     // CHECK holds the column, so a new word here needs no migration.
-    state: text('state', { enum: ['waiting', 'in_turn', 'restored'] })
+    state: text('state', { enum: ['waiting', 'in_turn', 'restored', 'unsent'] })
       .notNull()
       .default('waiting'),
     // What started the row's run (`TurnOrigin['kind']`), written with the row. Session code never

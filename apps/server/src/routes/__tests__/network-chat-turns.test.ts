@@ -1,10 +1,10 @@
 /**
  * A chat turn started from the network runs at the runtime's default at most
  * (DOR-3037): a message, a widget's action, a queued message after a restart
- * or after somebody on the network rewords it, and a chat's mode only goes down.
- * The owner's own sign-in on the network runs as at the desk (DOR-3242), as does
- * an encrypted connection, and signing the sending device out stops it
- * (DOR-3172).
+ * or after somebody on the network rewords it. The owner's own sign-in on the
+ * network runs as at the desk (DOR-3242), as does an encrypted connection, and
+ * signing the sending device out stops it (DOR-3172). That a chat's mode only
+ * goes down from there is `chat-settings-door.test.ts`.
  *
  * Driven over the real chat routes, the real dispatcher and a real SQLite
  * queue, against a runtime double whose `sendMessage` options are what the
@@ -81,6 +81,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { createSessionRoutes } from '../sessions.js';
+import { chatReadRoutes } from './chat-read-routes.js';
 import { disposeProjector } from '../../services/session/session-state-projector.js';
 import {
   MessageQueueStore,
@@ -112,7 +113,10 @@ let store: MessageQueueStore;
 function app() {
   return target.mount(
     honoGroupListener(
-      { path: '/api/sessions', routes: createSessionRoutes() },
+      [
+        { path: '/api/sessions', routes: createSessionRoutes() },
+        { path: '/', routes: chatReadRoutes() },
+      ],
       {
         before: async (c, next) => {
           const via = c.req.header('x-test-via');
@@ -480,32 +484,5 @@ describe('a queued message', () => {
     release();
     await vi.waitFor(() => expect(optsFor('reworded by the owner')).toBeDefined());
     expect(optsFor('reworded by the owner')?.permissionCeiling).toBeUndefined();
-  });
-});
-
-describe("a chat's permission mode from the network", () => {
-  it('refuses a raise and changes nothing', async () => {
-    storedMode.value = 'default';
-    const res = await request(app())
-      .patch(`/api/sessions/${SESSION_ID}`)
-      .set('x-test-via', 'lan')
-      .send({ permissionMode: 'bypassPermissions' });
-    expect(res.status).toBe(403);
-    expect(res.body).toMatchObject({ detail: NETWORK_RAISE_REFUSAL, code: 'not_from_network' });
-    expect(fakeRuntime.updateSession).not.toHaveBeenCalled();
-  });
-
-  it('takes a lower mode from the network, and a raise at this computer', async () => {
-    storedMode.value = 'bypassPermissions';
-    const lower = await request(app())
-      .patch(`/api/sessions/${SESSION_ID}`)
-      .set('x-test-via', 'lan')
-      .send({ permissionMode: 'plan' });
-    expect(lower.status).toBe(200);
-    storedMode.value = 'default';
-    const raise = await request(app())
-      .patch(`/api/sessions/${SESSION_ID}`)
-      .send({ permissionMode: 'bypassPermissions' });
-    expect(raise.status).toBe(200);
   });
 });

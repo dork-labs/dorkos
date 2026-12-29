@@ -11,7 +11,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { noopLogger } from '@dorkos/shared/logger';
 import { PROGRAM_LEVELS, type ProgramLevelName } from '@dorkos/shared/program-schemas';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { keyWriteAnswer } from '../../lib/program-reach/key-writes.js';
+import { KEY_WRITES, keyWriteAnswer } from '../../lib/program-reach/key-writes.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
 import { composeRegistry, type CapabilityDomain } from '../../services/core/capabilities/index.js';
@@ -162,6 +162,35 @@ describe('a key on a capability’s own web path', () => {
     }
   });
 
+  describe('with one action that needs Full autonomy', () => {
+    const rows = KEY_WRITES as Record<string, (typeof KEY_WRITES)[string]>;
+    beforeEach(() => void (rows['agent.resume'] = 'full'));
+    afterEach(() => void (rows['agent.resume'] = 'level'));
+
+    it.each(['no level', 'Read only', 'Ask first', 'Act'] as const)(
+      'refuses each such action at %s, with no card',
+      async (level) => {
+        keyAt(level);
+        expect(answered('full')).toContain('agent.resume');
+        for (const id of answered('full')) {
+          const { status, text } = await call(id);
+          expect([status, text], id).toEqual([403, expect.stringContaining('needs Full autonomy')]);
+        }
+        expect(ran).toEqual([]);
+      }
+    );
+
+    it('runs it at Full autonomy, and with the saved key at this computer alone', async () => {
+      keyAt('Full autonomy');
+      await call('agent.resume');
+      keyAt('no level', true);
+      await call('agent.resume');
+      expect(ran).toEqual(['agent.resume', 'agent.resume']);
+      expect((await call('agent.resume', { elsewhere: true })).status).toBe(403);
+      expect(ran).toHaveLength(2);
+    });
+  });
+
   it('waits for a person at Ask first', async () => {
     keyAt('Ask first');
     for (const id of EVERY_CALL) {
@@ -171,9 +200,27 @@ describe('a key on a capability’s own web path', () => {
     expect(ran).toEqual([]);
   });
 
+  it('refuses an agent whose access is turned off, and asks nobody', async () => {
+    keyAt('Ask first');
+    const wrong: string[] = [];
+    let asks = 0;
+    for (const id of byLevel) {
+      // Only the ones the key alone would wait on; the rest turn made-up input down first.
+      if ((await call(id)).status !== 202) continue;
+      asks += 1;
+      const { status, text } = await call(id, { agent: 'revoked' });
+      if (status !== 403) wrong.push(`${id} ${status} ${text}`);
+    }
+    expect(asks).toBeGreaterThan(EVERY_CALL.length);
+    expect(wrong).toEqual([]);
+    expect(ran).toEqual([]);
+  });
+
   it('at Act runs an ordinary change, and waits for a person before a destructive one', async () => {
     const destructive = served.filter((each) => each.tier === 'destructive').map(({ id }) => id);
-    const risky = byLevel.filter((id) => destructive.includes(id));
+    // A split capability asks as the older action it is (`person-or-agent-writes.test.ts`).
+    const split = served.filter((each) => each.callerSplit).map(({ id }) => id);
+    const risky = byLevel.filter((id) => destructive.includes(id) && !split.includes(id));
     expect(risky.sort()).toEqual(Object.keys(RISKY_CALLS));
     // The owner lets agents do these unasked, so only the key's level can hold them.
     const actions = Object.fromEntries(risky.map((id) => [id, 'allowed' as const]));

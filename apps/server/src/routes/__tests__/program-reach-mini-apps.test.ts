@@ -22,7 +22,6 @@ import {
   type InboxFixture,
 } from '../../services/extensions/inbox/__tests__/inbox-fixture.js';
 import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
-import { createExtensionsRoutes } from '../extensions.js';
 
 const target = swappableServer();
 useProgramKeys([
@@ -61,10 +60,6 @@ beforeEach(async () => {
     honoGroupListener([
       // The open decisions and reading saved data are on the capability mount (DOR-4978).
       { path: '/', routes: extensionDoorRoutes(manager as never, { dorkHome: home }) },
-      {
-        path: '/api/extensions',
-        routes: createExtensionsRoutes({ manager, dorkHome: home, getCwd: () => null } as never),
-      },
     ])
   );
 });

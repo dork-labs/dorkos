@@ -2,8 +2,8 @@
  * How a canvas document door answers a refusal (DOR-4979, DOR-5595): the
  * status, the document channel's own refusal code and one fixed sentence for
  * a person, worked out once here for the hand routes still served by hand
- * (`routes/canvas-doc-*.ts`, `routes/file-saves/recovery.ts`) and for the
- * reads the capability mount serves (`doc-read-capabilities.ts`), so the two
+ * (`routes/canvas-doc-*.ts`) and for the reads and writes the capability mount
+ * serves (`doc-read-capabilities.ts`, `doc-write-capabilities.ts`), so the two
  * doors answer a refusal alike.
  *
  * A problem's `code` follows the HTTP status, and its `detail` is the route's
@@ -286,7 +286,7 @@ export function fileSaveRefusal(error: unknown): DocRefusal {
 
 /**
  * Every sentence a document door may answer a refusal with: the only ones the
- * mount sends for the document reads (`doc-read-capabilities.ts`).
+ * mount sends for the document doors (`doc-read-capabilities.ts`, `doc-write-capabilities.ts`).
  */
 export const DOC_REFUSAL_SENTENCES: readonly string[] = [
   ...new Set([

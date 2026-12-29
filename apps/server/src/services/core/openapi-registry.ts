@@ -42,12 +42,9 @@ import {
   registerSecuritySchemes,
 } from './openapi/security-schemes.js';
 import { SERVER_VERSION } from '../../lib/version.js';
-import { registerExtensionDecisionsOpenApi } from '../extensions/inbox/extension-decisions-openapi.js';
 import { registerExtensionMediaOpenApi } from '../extensions/http/media-openapi.js';
 import { registerConfigBackupsOpenApi } from './config/backups/backups-openapi.js';
 import {
-  SessionUpdateResponseSchema,
-  UpdateSessionRequestSchema,
   SendMessageRequestSchema,
   SendMessageResponseSchema,
   SessionTriggerResponseSchema,
@@ -73,26 +70,14 @@ import {
 } from '@dorkos/shared/schemas';
 import {
   RelayDeliveryReceiptSchema,
-  RelayMessageIdSchema,
   RelaySendMessageRequestSchema,
   RelayFlowEventSchema,
   RelayFlowDirectionSchema,
-  ClaimUnclaimedChatRequestSchema,
-  ClaimUnclaimedChatResponseSchema,
 } from '@dorkos/shared/relay-schemas';
-import {} from '@dorkos/shared/harness-schemas';
 import { AgentManifestSchema, UpdateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
 import {
-  AddRoomMemberRequestSchema,
-  AuthorRefSchema,
-  CreateRoomRequestSchema,
-  PostThreadReplyRequestSchema,
-  PostToRoomRequestSchema,
   RoomAttachmentUploadResponseSchema,
-  PostToRoomResponseSchema,
-  RoomRosterEntrySchema,
   CanvasDocumentSchema,
-  CanvasDocumentListResponseSchema,
   CanvasEditingRequestSchema,
   CanvasViewingRequestSchema,
   CanvasEditingResponseSchema,
@@ -101,12 +86,6 @@ import {
   PublishRoomViewResponseSchema,
   OpenCanvasDocumentRequestSchema,
   UpdateCanvasDocumentRequestSchema,
-  RoomWithRosterSchema,
-  SetAuthorHandleRequestSchema,
-  ToggleReactionRequestSchema,
-  ToggleReactionResponseSchema,
-  UpdateMembershipRequestSchema,
-  UpdateRoomRequestSchema,
 } from '@dorkos/shared/room-schemas';
 import { ROOM_EXPORT_CONTENT_TYPE, RoomExportLineSchema } from '@dorkos/shared/room-export-schemas';
 import {
@@ -115,13 +94,6 @@ import {
   RoomFileContentQuerySchema,
 } from '@dorkos/shared/room-files';
 import { ProfileAvatarResponseSchema } from '@dorkos/shared/team-schemas';
-import {
-  SearchQuerySchema,
-  SearchResponseSchema,
-  SEARCH_DEBOUNCE_MS,
-  SEARCH_MAX_LIMIT,
-  SEARCH_MIN_QUERY_LENGTH,
-} from '@dorkos/shared/search-schemas';
 import { DeepHealthResponseSchema } from '@dorkos/shared/health-schemas';
 import { registerApprovalsOpenApi } from './approvals/approval-openapi.js';
 import { registerCapabilitiesInOpenApi } from './capabilities/index.js';
@@ -155,7 +127,6 @@ import {
 import { z } from 'zod';
 import { PackageTypeSchema } from '@dorkos/marketplace';
 import {
-  ConflictReportSchema,
   DisclosedEffectsSchema,
   PermissionPreviewSchema,
 } from '../marketplace/doors/marketplace-package-schemas.js';
@@ -165,7 +136,7 @@ import {
   problemResponse,
 } from './openapi/problem-openapi.js';
 import { documentSpacesGate } from './openapi/spaces-gate-openapi.js';
-import { PROBLEM_CONTENT_TYPE, ProblemSchema } from '@dorkos/shared/problem';
+import { ProblemSchema } from '@dorkos/shared/problem';
 
 /**
  * Simplified documentation mirror of the server-side `InstallRequest` minus `name`
@@ -211,156 +182,6 @@ const MarketplacePackageManifestSchema = z
     description: z.string().optional(),
   })
   .catchall(z.unknown());
-
-/**
- * Simplified documentation mirror of {@link import('../marketplace/types.js').InstallResult}.
- * Keep in sync with `apps/server/src/services/marketplace/types.ts`.
- */
-const InstallResultSchema = z.object({
-  ok: z.boolean(),
-  packageName: z.string(),
-  version: z.string(),
-  type: PackageTypeSchema,
-  installPath: z.string(),
-  manifest: MarketplacePackageManifestSchema,
-  warnings: z.array(z.string()),
-  dependencyWarnings: z.array(z.string()).optional(),
-});
-
-/** Simplified documentation mirror of the update flow's per-package advisory check. */
-const UpdateCheckResultSchema = z.object({
-  packageName: z.string(),
-  installedVersion: z.string(),
-  latestVersion: z.string(),
-  hasUpdate: z.boolean(),
-  marketplace: z.string(),
-  status: z.enum(['current', 'update-available', 'unknown']),
-  installedVersionSource: z.enum(['package', 'index', 'commit']).optional(),
-  latestVersionSource: z.enum(['package', 'index', 'commit']).optional(),
-  note: z.string().optional(),
-  needsDorkosVersion: z.string().optional(),
-  securityFixes: z
-    .array(z.object({ version: z.string(), summary: z.string().optional() }))
-    .optional(),
-});
-
-/** One npm library a package downloads, as its package.json declares it (DOR-2393). */
-const NpmLibrarySchema = z.object({
-  name: z.string(),
-  range: z.string(),
-  optional: z.boolean().optional(),
-  locked: z
-    .string()
-    .nullable()
-    .optional()
-    .describe(
-      "The exact version the package's own npm lockfile pins; null when nothing pins it; absent when unknown (DOR-2394)."
-    ),
-});
-
-/**
- * Simplified documentation mirror of the update flow's `InstallationUpdateCheck`:
- * one installation's check, its identity in the installed list's own field names,
- * and after an apply, its outcome. Keep in sync with
- * `apps/server/src/services/marketplace/flows/update.ts`.
- */
-const LocalInstallationUpdateCheckSchema = UpdateCheckResultSchema.extend({
-  installPath: z.string(),
-  type: PackageTypeSchema,
-  scope: z.enum(['global', 'agent-local', 'override']),
-  agentPath: z.string().optional(),
-  agentId: z.string().optional(),
-  agentName: z.string().optional(),
-  linked: z
-    .literal(true)
-    .optional()
-    .describe(
-      "Present only for an install linked to a developer's working copy: always unknown, never reinstalled."
-    ),
-  applied: InstallResultSchema.optional(),
-  applyError: z.string().optional(),
-  disclosed: DisclosedEffectsSchema.nullable()
-    .optional()
-    .describe(
-      'On every update-available check: what the new version runs on its own. An apply sends it back untouched.'
-    ),
-  contentHash: z
-    .string()
-    .optional()
-    .describe("The new version's staged files, hashed. An apply sends it back untouched."),
-  installedDisclosed: DisclosedEffectsSchema.nullable()
-    .optional()
-    .describe('What the installed version runs now; null when it could not be read.'),
-  npmDependencies: z
-    .array(NpmLibrarySchema)
-    .optional()
-    .describe(
-      'On every update-available check: the npm libraries the new version downloads. Shown, not sent back: the content hash binds them.'
-    ),
-  installedNpmDependencies: z
-    .array(NpmLibrarySchema)
-    .optional()
-    .describe(
-      "The npm libraries the installed copy declares now. Set only when the install's integrity vouches for its package.json; absent means every library is new."
-    ),
-  npmResolutionChanged: z
-    .boolean()
-    .optional()
-    .describe(
-      'On every update-available check: whether the new version changes which exact library versions npm fetches for the same names and ranges (a lockfile, shrinkwrap, overrides or a shipped node_modules), compared with what the install recorded when it arrived. True when nothing was recorded or the install did not check clean. Shown, not sent back: the content hash binds them.'
-    ),
-  appsLeftOut: z
-    .object({
-      version: z.string(),
-      sharedVersion: z.string().nullable(),
-      description: z.string(),
-    })
-    .optional()
-    .describe(
-      "Set when the new version leaves its apps out of this project because they are installed for all agents: this project's version, the version installed for all agents (null when none), and one sentence to show."
-    ),
-});
-
-/** Simplified documentation mirror of the update flow's `InstallationUpdatesResult`. */
-const InstallationUpdatesResultSchema = z.object({
-  checks: z.array(LocalInstallationUpdateCheckSchema),
-});
-
-const DevLinkStateSchema = z.enum(['active', 'folder-missing', 'link-missing', 'link-replaced']);
-
-const DevLinkStatusSchema = z.object({
-  name: z.string(),
-  type: z.enum(['plugin', 'skill-pack']),
-  scope: z.enum(['global', 'project']),
-  projectPath: z.string().optional(),
-  path: z.string().describe('The real path of the folder the package runs from.'),
-  state: DevLinkStateSchema,
-  parked: z
-    .object({ version: z.string().optional() })
-    .nullable()
-    .describe('The installed copy set aside for the link, or null.'),
-  linkedAt: z.string(),
-  lastReloadAt: z.string().optional(),
-});
-
-/** The 404 `not_found` problem when an update names packages or installations not in view. */
-const NotInstalledForUpdateSchema = ProblemSchema.extend({
-  packageNames: z.array(z.string()),
-  installPaths: z.array(z.string()),
-});
-
-/**
- * Simplified documentation mirror of {@link import('../marketplace/flows/uninstall/support.js').UninstallResult}.
- * Keep in sync with `apps/server/src/services/marketplace/flows/uninstall/support.ts`.
- */
-const LocalUninstallResultSchema = z.object({
-  ok: z.boolean(),
-  packageName: z.string(),
-  removedFiles: z.number().int().nonnegative(),
-  preservedData: z.array(z.string()),
-  unproven: z.array(z.string()).optional(),
-  warnings: z.array(z.string()).optional(),
-});
 
 const registry = new OpenAPIRegistry();
 
@@ -601,50 +422,7 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'patch',
-  path: '/api/sessions/{sessionId}',
-  tags: ['Sessions'],
-  summary: 'Update session settings',
-  description:
-    'The chosen mode is always saved. When it could not also be delivered to a ' +
-    'reply already in flight AND it was a tightening (the agent must now ask ' +
-    'more, or may reach less far), the answer is `202` with ' +
-    '`permissionModePendingUntilNextTurn: true` — saved, in force from the next ' +
-    'reply, and NOT governing the reply already running. A loosening in the same ' +
-    'position stays a plain `200`: it costs a few extra approval prompts for the ' +
-    'rest of one turn and corrects itself.\n\n' +
-    'A session with no recorded runtime is answered with the inference reads fall ' +
-    'back to, which can differ from the `runtime` hint you sent — so that answer ' +
-    'carries `runtimeUnbound: true` and you can tell a guess from a binding. This ' +
-    'is not only a brand-new session: the binding is written by an interactive ' +
-    "session's first turn and by nothing else, so a scheduled or room-driven " +
-    'session can have run many turns and still have no owner. The field is absent ' +
-    'once one is recorded, and it never appears as `false`.',
-  request: {
-    params: z.object({ sessionId: z.string().uuid() }),
-    query: z.object({
-      cwd: z.string().optional().openapi({ description: 'Project directory (boundary-checked).' }),
-    }),
-    body: {
-      content: { 'application/json': { schema: UpdateSessionRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Updated session',
-      content: { 'application/json': { schema: SessionUpdateResponseSchema } },
-    },
-    202: {
-      description:
-        'Saved, but a stricter permission mode did not reach the reply already ' +
-        'in flight — it applies from the next reply',
-      content: { 'application/json': { schema: SessionUpdateResponseSchema } },
-    },
-    400: problemResponse('Validation error, or a permission mode the runtime does not declare'),
-    404: problemResponse('Session not found'),
-  },
-});
+// `PATCH /api/sessions/{sessionId}` is `sessions.update`, described by the mount (DOR-4978).
 
 registry.registerPath({
   method: 'post',
@@ -716,26 +494,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/sessions/{sessionId}/opened',
-  tags: ['Sessions'],
-  summary: 'Mark a session opened by you',
-  description:
-    'Called by the app each time its chat page shows a session, so the session carries ' +
-    '`lastTouchedByYouAt` on every device (spec `your-activity-first` D3). Recorded only ' +
-    'for a person at the app: no `X-DorkOS-Agent` header, an `X-Client-Id` header, and ' +
-    'with login on, a browser session rather than an API key. Any other caller gets the ' +
-    'same `204` and nothing is recorded, so an agent or a script can never make a session ' +
-    'read as yours. Takes no body.',
-  request: {
-    params: z.object({ sessionId: z.string().uuid() }),
-  },
-  responses: {
-    204: { description: 'Accepted; recorded when the caller is a person at the app' },
-    400: problemResponse('The id is not a session id (`invalid_request`)'),
-  },
-});
+// `POST /api/sessions/{sessionId}/opened` is `sessions.mark_opened`, described by the mount
+// (DOR-4978).
 
 // `POST /api/sessions/{sessionId}/stream-health` is `sessions.report_stream_health`, described
 // by the mount (DOR-4978).
@@ -767,7 +527,7 @@ registry.registerPath({
     400: problemResponse('Invalid ids, or a body that asks for no change'),
     403: problemResponse('Not the person or the chat’s own agent, or under limits'),
     404: problemResponse('No such message on this queue (dispatched, removed, or never here)'),
-    409: problemResponse('The edit tried to reword a message another chat sent'),
+    409: problemResponse('Another chat sent the message, or it is already being sent'),
   },
 });
 
@@ -788,7 +548,7 @@ registry.registerPath({
     400: problemResponse('Invalid ids'),
     403: problemResponse('Not the person or the chat’s own agent, or under limits'),
     404: problemResponse('No such message on this queue'),
-    409: problemResponse('The message is being sent into the running turn right now'),
+    409: problemResponse('The message is already being sent'),
   },
 });
 
@@ -1216,32 +976,6 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/relay/messages/{messageId}/status',
-  tags: ['Relay'],
-  summary: 'Read a delivery receipt',
-  description:
-    'Authoritative metadata for an HTTP agent-target publication, independent of the derived message index. Delivered confirms target delivery, not agent turn success. With login on, only the verified owner may read it; historical local-trust receipts belong to the verified install owner. With login off, local trust applies. Receipts expire seven days after acceptance. No replay or message content is provided.',
-  request: { params: z.object({ messageId: RelayMessageIdSchema }) },
-  responses: {
-    200: {
-      description: 'Minimized delivery receipt',
-      headers: { 'Cache-Control': { schema: { type: 'string', const: 'no-store' } } },
-      content: { 'application/json': { schema: RelayDeliveryReceiptSchema } },
-    },
-    400: problemResponse('`invalid_request`: not a message id (checked after authentication).'),
-    401: {
-      description: 'The login gate’s `AUTH_REQUIRED` body, before ID validation',
-      content: { 'application/json': { schema: AuthRequiredBodySchema } },
-    },
-    404: problemResponse(
-      '`not_found`: unknown, expired, untracked and other-owner locators have the same response.'
-    ),
-    503: problemResponse('`temporarily_unavailable`: delivery status storage is unavailable.'),
-  },
-});
-
 // --- Mesh ---
 
 registry.registerPath({
@@ -1313,178 +1047,16 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/packages/{name}/install',
-  tags: ['Marketplace'],
-  summary: 'Install a marketplace package',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: { 'application/json': { schema: LocalInstallRequestBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Install result from the type-specific flow',
-      content: { 'application/json': { schema: InstallResultSchema } },
-    },
-    202: {
-      description:
-        "An agent's global install that runs things on its own, or replaces a global package, " +
-        'waits for a person to approve the card; nothing was installed',
-      content: {
-        'application/json': {
-          schema: z.object({
-            status: z.literal('requires_confirmation'),
-            confirmationToken: z.string(),
-            approvalId: z
-              .string()
-              .describe(
-                'The waiting card, which the agent may withdraw once it no longer needs it.'
-              ),
-            preview: PermissionPreviewSchema,
-            message: z.string(),
-          }),
-        },
-      },
-    },
-    400: problemResponse(
-      '`invalid_request`: validation error or invalid package (`errors` and `codes` say what failed)'
-    ),
-    404: problemResponse('`not_found`: marketplace or package not found'),
-    409: {
-      description: '`conflict`: blocked by the packages listed in `conflicts`',
-      content: {
-        [PROBLEM_CONTENT_TYPE]: {
-          schema: ProblemSchema.extend({
-            conflicts: z.array(ConflictReportSchema).optional(),
-          }),
-        },
-      },
-    },
-    412: problemResponse(
-      '`precondition_failed`: the package now runs something other than `approvedDisclosure`'
-    ),
-  },
-});
+// Installing a package is `marketplace.install_package`, described by the mount (DOR-4978).
 
 // `POST /api/marketplace/packages/{name}/check-files` and `/keep-files` are
 // `marketplace.check_files` and `marketplace.keep_files`, described by the mount (DOR-4978).
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/packages/{name}/uninstall',
-  tags: ['Marketplace'],
-  summary: 'Uninstall a marketplace package',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: {
-        'application/json': {
-          schema: z.object({
-            purge: z.boolean().optional(),
-            projectPath: z.string().optional(),
-          }),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Uninstall result',
-      content: { 'application/json': { schema: LocalUninstallResultSchema } },
-    },
-    400: problemResponse('`invalid_request`: validation error'),
-    404: problemResponse('`not_found`: package not installed'),
-  },
-});
+// Removing one is `marketplace.uninstall_package`, described by the mount (DOR-4978).
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/updates',
-  tags: ['Marketplace'],
-  summary: 'Update exactly the installations a person was shown',
-  description:
-    'Reinstalls each target whose check is `update-available`, in the scope it was found in, one at ' +
-    'a time. Each target carries the `latestVersion` and `disclosed` its check reported, sent back ' +
-    'untouched: the server recomputes both, and if either moved the whole apply is refused (412 ' +
-    '`precondition_failed`) with nothing reinstalled; each reinstall is then held to its disclosure. ' +
-    'Each reinstall is authorized as `marketplace.install` first. The person applies directly; an ' +
-    "agent's apply raises the same approval card `marketplace_update` does (202 " +
-    '`requires_confirmation`) and runs once retried with its `confirmationToken` after a person ' +
-    'approves. A failed reinstall is reported on its installation as `applyError` and the rest ' +
-    'carry on. The response is the record of what changed.',
-  request: {
-    body: {
-      content: {
-        'application/json': {
-          schema: z
-            .object({
-              apply: z.literal(true),
-              projectPath: z.string().optional(),
-              targets: z
-                .array(
-                  z.object({
-                    installPath: z.string().min(1),
-                    latestVersion: z.string(),
-                    disclosed: DisclosedEffectsSchema.nullable(),
-                    contentHash: z.string().min(1),
-                  })
-                )
-                .min(1),
-              confirmationToken: z.string().min(1).optional(),
-            })
-            .strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    200: {
-      description: 'One check per installation, with `applied` or `applyError` where one ran',
-      content: { 'application/json': { schema: InstallationUpdatesResultSchema } },
-    },
-    202: {
-      description: "An agent's apply waits for a person to approve the card; nothing ran",
-      content: {
-        'application/json': {
-          schema: z.object({
-            status: z.literal('requires_confirmation'),
-            confirmationToken: z.string(),
-            approvalId: z
-              .string()
-              .describe(
-                'The waiting card, which the agent may withdraw once it no longer needs it.'
-              ),
-            updates: z.array(z.unknown()),
-            message: z.string(),
-          }),
-        },
-      },
-    },
-    400: problemResponse('`invalid_request`: a body that fails its checks'),
-    403: problemResponse(
-      '`needs_approval` (a batch that would need a card per package), `declined` (a person said no), `outside_boundary`, or the permission check’s refusal'
-    ),
-    404: {
-      description: '`not_found`: a target install path is not installed in view',
-      content: { [PROBLEM_CONTENT_TYPE]: { schema: NotInstalledForUpdateSchema } },
-    },
-    412: {
-      description:
-        '`precondition_failed`: a new version, or what it runs, is not what was shown; nothing ran',
-      content: {
-        [PROBLEM_CONTENT_TYPE]: {
-          schema: ProblemSchema.extend({ changed: z.array(z.unknown()) }),
-        },
-      },
-    },
-    502: problemResponse(
-      "`upstream_unavailable`: the package's git remote could not be reached, or its fetch failed"
-    ),
-  },
-});
+// `POST /api/marketplace/packages/{name}/update-checks` and `POST /api/marketplace/updates` are
+// `marketplace.create_update_check` and `marketplace.apply_updates`, described by the mount
+// (DOR-4978).
 
 // `POST /api/marketplace/held-back/{name}/review` and `/decision` are
 // `marketplace.review_held_back` and `marketplace.decide_held_back`, described by the mount
@@ -1496,68 +1068,9 @@ registry.registerPath({
 
 // --- Marketplace dev links (DOR-2696) ---
 
-const DevLinkScopeBody = {
-  scope: z.enum(['global', 'project']),
-  projectPath: z.string().min(1).optional().describe('Required for, and only for, scope project.'),
-};
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/dev-links',
-  tags: ['Marketplace'],
-  summary: 'Run a package from a folder',
-  description:
-    'Gated by the `marketplace.link` capability (destructive, no permission area): the person ' +
-    'runs it, and an agent gets an approval card showing the folder in full (202), retried with ' +
-    'the `X-DorkOS-Approval` header. No setting can approve it ahead of time. An installed copy ' +
-    'of the same package is set aside only with `replaceInstalled: true`.',
-  request: {
-    body: {
-      content: {
-        'application/json': {
-          schema: z
-            .object({
-              path: z.string().min(1).max(1024),
-              ...DevLinkScopeBody,
-              replaceInstalled: z.boolean().optional(),
-              via: z.enum(['app', 'terminal']).optional(),
-              expectedChange: z
-                .string()
-                .min(1)
-                .max(65_536)
-                .optional()
-                .describe(
-                  "The preview's `change` the person said yes to; a mismatch is refused with " +
-                    '`dev_link_changed`. Ignored for an agent, whose yes is the approval card.'
-                ),
-            })
-            .strict(),
-        },
-      },
-    },
-  },
-  responses: {
-    201: {
-      description: 'Linked',
-      content: { 'application/json': { schema: DevLinkStatusSchema } },
-    },
-    202: {
-      description: 'A person has been asked; retry with the approval token',
-      content: { 'application/json': { schema: z.object({ status: z.string() }).passthrough() } },
-    },
-    400: problemResponse(
-      '`invalid_request`: not linkable (`detail` says why), or a malformed body'
-    ),
-    403: problemResponse(
-      'Refused by the permission check, or `forbidden`/`outside_boundary`: outside the folders DorkOS may use'
-    ),
-    409: problemResponse('`conflict`: the slot or name is taken'),
-    412: problemResponse('`precondition_failed`: the folder changed after it was approved'),
-  },
-});
-
-// `DELETE /api/marketplace/dev-links/{name}` is `marketplace.delete_dev_link`, described by the
-// mount (DOR-4978).
+// Previewing, making and removing one are `marketplace.create_dev_link_preview`,
+// `marketplace.create_dev_link` and `marketplace.delete_dev_link`, described by the mount
+// (DOR-4978).
 
 // --- Cloud (device-link) ---
 
@@ -1569,78 +1082,7 @@ registry.registerPath({
 
 // --- Shapes (DOR-355) ---
 
-/**
- * Simplified documentation mirror of the resolved Shape chrome
- * (`ShapeLayoutSchema`) — keep in sync with
- * `packages/marketplace/manifest-schema.ts`.
- */
-const LocalShapeLayoutSchema = z.object({
-  sidebarOpen: z.boolean(),
-  // Legacy sidebar tab metadata remains accepted so installed manifests with a
-  // pinned tab still validate. Applying a Shape ignores it. Mirrors the bounds
-  // in manifest-schema.ts and ShapeLiveLayoutCaptureSchema in @dorkos/shared.
-  sidebarTab: z
-    .string()
-    .min(1)
-    .max(200)
-    .regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:-]*$/)
-    .describe('Legacy sidebar tab id retained for stored Shape manifests.')
-    .optional(),
-  openPanels: z.array(z.enum(['settings', 'tasks', 'relay', 'picker'])),
-  focusDashboardSections: z.array(z.string()),
-});
-
-/** Simplified documentation mirror of {@link import('../shapes/apply-shape.js').OfferedAgent}. */
-const LocalOfferedAgentSchema = z.object({
-  ref: z.string(),
-  affinity: z.enum(['suggested', 'default']),
-  satisfied: z.boolean(),
-  arrival: z.boolean(),
-  autoFollow: z.boolean(),
-  agentId: z.string().optional(),
-  projectPath: z.string().optional(),
-  displayName: z.string(),
-  template: z.record(z.string(), z.unknown()).optional(),
-  scheduleSummary: z.string().optional(),
-});
-
-/** Simplified documentation mirror of {@link import('../shapes/apply-shape.js').ApplyShapeResult}. */
-const LocalApplyShapeResultSchema = z
-  .object({
-    ok: z.boolean(),
-    applied: z.object({
-      layout: LocalShapeLayoutSchema,
-      activatedExtensions: z.array(z.string()),
-      deactivatedExtensions: z.array(z.string()).optional(),
-      schedulesCreated: z.array(z.string()),
-      schedulesRebound: z.array(z.string()),
-      schedulesRemoved: z.array(z.string()).optional(),
-    }),
-    warnings: z.array(z.string()),
-    offeredAgents: z.array(LocalOfferedAgentSchema),
-  })
-  .openapi('ApplyShapeResult');
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/shapes/{name}/applications',
-  operationId: 'shapes.create_application',
-  tags: ['Shapes'],
-  summary: 'Apply an installed Shape',
-  description:
-    'Enables the Shape’s extensions, resolves connections, stands up schedules, offers agents (never forces one), and records the active Shape. Only "Shape not installed" is fatal (404); every other missing piece degrades to a `warnings[]` entry. `applied.layout` carries the chrome the client restores without a second fetch (spec §5/§9).',
-  request: { params: z.object({ name: z.string() }) },
-  responses: {
-    200: {
-      description:
-        'Apply result (chrome + activated extensions + created schedules, warnings, offers)',
-      content: { 'application/json': { schema: LocalApplyShapeResultSchema } },
-    },
-    400: problemResponse('`invalid_request`: not a Shape name'),
-    404: problemResponse('`not_found`: the Shape is not installed'),
-  },
-});
-
+// `POST /api/shapes/{name}/applications` is `shapes.apply`, described by the mount (DOR-4978).
 // `POST /api/shapes/{name}/fork` is `shapes.fork`, described by the mount (DOR-4978).
 
 // --- Connectors ---
@@ -1846,37 +1288,6 @@ for (const surface of ['executions', 'cli/executions'] as const) {
 
 // --- Adding, changing, widening and moving a chat route are capabilities on the mount
 // (`services/relay/chat-routes/`, A1 ruling R6). ---
-
-// --- Unclaimed chats — claiming one (connection-scoping spec §Part 3). The list and
-// Ignore, Block and Leave are capabilities (`services/relay/claim-feed/`, DOR-4978). ---
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/relay/unclaimed-chats/{id}/binding',
-  operationId: 'relay.claim_chat',
-  tags: ['Relay'],
-  summary: 'Claim an unclaimed chat onto an agent',
-  description:
-    'Creates a binding through the same uniqueness-checked path a manual binding create ' +
-    'uses — a race against a manually created binding for the same chat 409s identically. ' +
-    '`bridge: true` is the claim card\'s primary action, "Answer in a channel": claim, ' +
-    'binding, and bridge in one call through the same lifecycle "Bridge to a channel" uses. ' +
-    'The claim always succeeds when the response is 201; a failed bridge step is reported as ' +
-    '`bridgeError` rather than failing the claim.',
-  request: {
-    params: z.object({ id: z.string() }),
-    body: { content: { 'application/json': { schema: ClaimUnclaimedChatRequestSchema } } },
-  },
-  responses: {
-    201: {
-      description: 'The binding created from this claim, optionally bridged',
-      content: { 'application/json': { schema: ClaimUnclaimedChatResponseSchema } },
-    },
-    400: problemResponse('Unknown agent'),
-    404: problemResponse('Unknown unclaimed chat'),
-    409: problemResponse('The chat was bound by something else in the meantime'),
-  },
-});
 
 // --- Approvals (spec `agent-trust` §3.3) ---
 
@@ -2122,10 +1533,6 @@ registry.registerPath({
 /** `:id` on every room path. A ULID, not a UUID — rooms are minted by `ulidx`. */
 const RoomIdParams = z.object({ id: z.string().min(1) });
 
-/** `:id` plus the `:authorId` the membership routes address. */
-const RoomMemberParams = RoomIdParams.extend({ authorId: z.string().min(1) });
-/** `:id` plus the `:entryId` a reaction attaches to — the entry's ULID, not its seq. */
-const RoomEntryParams = RoomIdParams.extend({ entryId: z.string().min(1) });
 /** `:id` plus the `:attachmentId` a stored file is served under. */
 const RoomAttachmentParams = RoomIdParams.extend({ attachmentId: z.string().min(1) });
 
@@ -2145,9 +1552,6 @@ const roomAgentUnverified = problemResponse(
     'expired, or never minted here (`agent_identity_unverified`)'
 );
 const roomValidationError = problemResponse('Validation error');
-const roomOperatorOnly = problemResponse(
-  'Only the local human may change a roster; an agent caller is refused'
-);
 
 /**
  * The documentation shape of a room's repo binding — one of the `Local*Schema`
@@ -2185,52 +1589,6 @@ export const LocalRoomRepoSchema = z
   .openapi('RoomRepo');
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/rooms',
-  tags: ['Rooms'],
-  summary: 'Open a channel or a DM',
-  description:
-    'The room and its seeded roster are written in one transaction, including any agent named by `agentPaths` — so creating a DM is one call and a failed resolve leaves no room behind. A DM may name any number of agents; one gives a one-to-one conversation and several give a group. **Creating a DM is idempotent on its member set**: when a direct message already holds exactly these authors (the creator included, order irrelevant, neither a superset nor a subset), that room is returned instead of a second one being minted, and an archived match is un-archived first. The existing room keeps its own title and its place in the activity order — opening a conversation is not activity in it. Read the status to tell the two apart: **201** means a room was created, **200** means one was already there. The body is identical either way, so the status is the only signal.',
-  request: { body: { content: { 'application/json': { schema: CreateRoomRequestSchema } } } },
-  responses: {
-    201: {
-      description: 'A new room, with its roster',
-      content: { 'application/json': { schema: RoomWithRosterSchema } },
-    },
-    200: {
-      description:
-        'The direct message that already held exactly these members, returned instead of a second one being created (un-archived first if it was archived)',
-      content: { 'application/json': { schema: RoomWithRosterSchema } },
-    },
-    400: roomValidationError,
-    403: problemResponse('An agent caller tried to seed the room with a SECOND agent'),
-    409: problemResponse('A live channel already holds that slug'),
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/rooms/{id}',
-  tags: ['Rooms'],
-  summary: 'Update a room title, topic, or archived flag',
-  description:
-    'Archiving a channel releases its slug. Un-archiving reclaims it, and is refused with 409 when another channel took it meanwhile.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: UpdateRoomRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The updated room with its roster',
-      content: { 'application/json': { schema: RoomWithRosterSchema } },
-    },
-    400: roomValidationError,
-    404: roomNotFound,
-    409: problemResponse('Un-archiving would collide with a live channel holding the slug'),
-  },
-});
-
-registry.registerPath({
   method: 'get',
   path: '/api/rooms/{id}/history',
   operationId: 'rooms.view_history',
@@ -2255,29 +1613,6 @@ registry.registerPath({
       content: { [ROOM_EXPORT_CONTENT_TYPE]: { schema: RoomExportLineSchema } },
     },
     404: roomNotFound,
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/entries',
-  tags: ['Rooms'],
-  summary: 'Post to a room (trigger-only)',
-  description:
-    'Returns 202 with the entry identity only. The entry itself reaches every reader — including the poster — over `GET /api/rooms/{id}/events`, mirroring `POST /api/sessions/{sessionId}/messages` (ADR-0264). The author is resolved server-side from the caller identity and is never read from the body — an agent presenting a valid `X-DorkOS-Agent` posts as itself, and one presenting a token this machine cannot verify is refused with 401 rather than posting as the operator. Every agent member the post addresses is then triggered, bounded by the cascade guard; their replies arrive on the same stream.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: PostToRoomRequestSchema } } },
-  },
-  responses: {
-    202: {
-      description: 'Accepted; delivery rides the room SSE stream',
-      content: { 'application/json': { schema: PostToRoomResponseSchema } },
-    },
-    400: roomValidationError,
-    401: roomAgentUnverified,
-    404: roomNotFound,
-    409: problemResponse('The room is archived'),
   },
 });
 
@@ -2333,125 +1668,6 @@ registry.registerPath({
     304: { description: 'Not modified — the `If-None-Match` ETag still matches' },
     400: problemResponse('The id could never name a stored file'),
     404: problemResponse('No such file, or not yours to read'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/entries/{entryId}/reactions',
-  tags: ['Rooms'],
-  summary: 'React to an entry, or take a reaction back',
-  description:
-    'Keyed on `(you, this entry, this emoji)`, which holds at most one reaction however many times anyone asks. With no `on` in the body this is a TOGGLE — the same emoji again removes it — which is what a click means and is exactly not idempotent, hence POST rather than PUT. **Do not retry a bare toggle**: a timeout does not say whether the write landed, and re-sending the flip undoes it. Send `{"emoji": "👍", "on": true}` or `on: false` instead, which names the state you want and is safe to repeat; `on: true` on a reaction you already have does not restamp it, so the pill keeps its place in a row ordered by first appearance. Returns 202 with which way it went and your recomputed quick row — but **treat the event stream as authoritative, not this body**: the entry\'s new reaction set reaches every reader, this one included, over `GET /api/rooms/{id}/events` as a `reaction` frame carrying the WHOLE current set, while this body says only what YOUR call did and somebody else may have reacted in between. **A reaction is costless by design**: it takes no turn, writes no entry, sends no notice, starts no cascade and does not move the room in the activity order. When it lands on an agent-authored entry the agent is told on its next turn, in its room context, as an acknowledgment it never replies to. **An agent may react too** — ADR 260814-195522 reverses etiquette E16b, and ADR 261006-225605 removes the hourly count it once had, so the pill it leaves carries the AGENT\'s id and nothing caps how many. A caller presenting an `X-DorkOS-Agent` token this machine cannot verify is refused with 401: a revoked agent cannot react.',
-  request: {
-    params: RoomEntryParams,
-    body: { content: { 'application/json': { schema: ToggleReactionRequestSchema } } },
-  },
-  responses: {
-    202: {
-      description: "Accepted; the entry's new reaction set rides the room SSE stream",
-      content: { 'application/json': { schema: ToggleReactionResponseSchema } },
-    },
-    400: problemResponse('Validation error, including anything that is not a single emoji'),
-    401: roomAgentUnverified,
-    404: problemResponse('No such room, not a member of it, or no such entry in it'),
-    409: problemResponse('The room is archived'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/members',
-  tags: ['Rooms'],
-  summary: 'Add a member to a room',
-  description:
-    'Add by `authorId`, or by `agentPath` to mint an agent author on first use. `responseMode` is seeded from the room kind when omitted. Operator-only: an agent that could widen a room-mate addressing could drive replies nobody asked for.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: AddRoomMemberRequestSchema } } },
-  },
-  responses: {
-    201: {
-      description: 'The stored membership with its author resolved',
-      content: { 'application/json': { schema: RoomRosterEntrySchema } },
-    },
-    400: roomValidationError,
-    403: roomOperatorOnly,
-    404: problemResponse('No such room, no such author, or no agent registered at that path'),
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/rooms/{id}/members/{authorId}',
-  tags: ['Rooms'],
-  summary: "Change a member's per-room response mode",
-  description:
-    'Operator-only. `responseMode` decides when an agent answers without being addressed, so an agent able to turn it up on a room-mate could manufacture a conversation.',
-  request: {
-    params: RoomMemberParams,
-    body: { content: { 'application/json': { schema: UpdateMembershipRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The updated membership',
-      content: { 'application/json': { schema: RoomRosterEntrySchema } },
-    },
-    400: roomValidationError,
-    403: roomOperatorOnly,
-    404: problemResponse('No such room, or not a member of it'),
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/rooms/authors/{authorId}/handle',
-  tags: ['Rooms'],
-  summary: "Set or clear an author's handle",
-  description:
-    'A handle is what somebody types after an `@` to reach exactly one author: lowercase, 2–32 characters of `[a-z0-9._-]`, starting and ending alphanumeric, and unique across this install (case-folded). The server normalizes what it is given, so a client that skipped its own check cannot store something the grammar forbids, and an empty string clears the handle. **Human-initiated only** — any caller presenting `X-DorkOS-Agent` is refused, 403 when the token resolves to a live agent and 401 when it does not. There is no MCP tool and no capability for this: an agent able to rename itself in a loop would grow the tombstone table a row at a time forever, and removing the mechanism beats throttling it. A released handle stays reserved to the author who gave it up; they may take it back, and nobody else may take it at all.',
-  request: {
-    params: z.object({ authorId: z.string().min(1) }),
-    body: { content: { 'application/json': { schema: SetAuthorHandleRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The author, with its handle as stored',
-      content: { 'application/json': { schema: AuthorRefSchema } },
-    },
-    400: problemResponse(
-      'The handle fails the grammar (`invalid_handle`), or the body is malformed'
-    ),
-    401: roomAgentUnverified,
-    403: problemResponse(
-      "An agent caller tried to change a handle (`operator_only`), or a person on a plain-http network sign-in tried to change an agent's (`not_from_network`)"
-    ),
-    404: problemResponse('No author carries that id (`not_found`)'),
-    409: problemResponse(
-      'The handle is live on another author (`handle_taken`), or reserved to one — a handle they released, or one of the seeded words `everyone`/`here`/`channel`/`room` (`handle_reserved`), or reads as one of those once case-folded and skeletoned by Unicode TR39 (`handle_lookalike`)'
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/threads',
-  tags: ['Rooms'],
-  summary: 'Reply inside a thread',
-  description:
-    'A thread is a relation between entries in this room, not a room of its own, so there is nothing to create first: this posts the first reply and every later one. The reply keeps the room roster, the room read cursor and the room budget, and answers to the same rules any post does — the caller must be a member, and an archived room refuses. One level only: a reply whose root is itself a reply is refused with 400 (`invalid_request`). Trigger-only, like `POST /api/rooms/{id}/entries`: 202 with the entry identity, while the entry itself rides the room event stream to every reader.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: PostThreadReplyRequestSchema } } },
-  },
-  responses: {
-    202: {
-      description: 'Accepted; the entry reaches readers over the room event stream',
-      content: { 'application/json': { schema: PostToRoomResponseSchema } },
-    },
-    400: problemResponse('Validation error, or the root entry is itself a reply'),
-    404: problemResponse('No such room, not a member of it, or no such entry in it'),
-    409: problemResponse('The room is archived'),
   },
 });
 
@@ -2756,184 +1972,8 @@ registry.registerPath({
   },
 });
 
-// === The session canvas (spec `canvas-agent-seat` §1.6) ===
-//
-// The same table the room canvas uses, under a `session:` scope. A person is the
-// gate: an agent is refused 403 `PEOPLE_ONLY` and reaches its own canvas through
-// `control_ui` and `read_canvas_document` instead, neither of which takes a
-// session id it could point somewhere else.
-
-/** Path params for a session-canvas route that names one document. */
-const SessionCanvasParams = z.object({
-  sessionId: z.string().min(1),
-  documentId: z.string().min(1),
-});
-
-/** Path params for a session-canvas route that names only the session. */
-const SessionCanvasIdParams = z.object({ sessionId: z.string().min(1) });
-
-/** 403 for an agent: a session's canvas belongs to the person whose session it is. */
-const sessionCanvasPeopleOnly = problemResponse('A session’s canvas is the person’s own');
-
-/** 404 for a document this session's canvas does not hold. */
-const sessionCanvasDocumentNotFound = problemResponse('No such document on this canvas');
-
-/** 400 for an `:id` that is not a session id. Every route here answers it. */
-const sessionCanvasInvalidId = problemResponse('That is not a session id');
-
-/** 400 on the routes that also carry a body, which can be refused for either reason. */
-const sessionCanvasBadRequest = problemResponse(
-  'That is not a session id, or the body is not a valid request'
-);
-
-/** 401 for an agent identity this machine cannot verify. */
-const sessionCanvasIdentityUnverified = problemResponse(
-  'That agent identity could not be verified — its token may be revoked or expired'
-);
-
-/**
- * 503 for a process that stood no canvas up.
- *
- * A real answer, not a theoretical one: a host reading somebody else's database
- * read-only registers no canvas writer on purpose, and an honest refusal beats
- * a fabricated empty table.
- */
-const sessionCanvasUnavailable = problemResponse('This server has no canvas');
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/sessions/{sessionId}/canvas',
-  tags: ['Sessions'],
-  summary: 'Everything on this session’s canvas',
-  description:
-    "The documents open in this session's right panel, pinned first then most recently active — the same table on every device you open the session on. **The stream is how an app stays current, not this route**: a cold `GET /api/sessions/{sessionId}/events` carries the whole canvas in its snapshot and every later change arrives as a `canvas` event. This exists for a cold read without a stream.",
-  request: { params: SessionCanvasIdParams },
-  responses: {
-    200: {
-      description: 'The session’s canvas, pinned first then most recently active',
-      content: { 'application/json': { schema: CanvasDocumentListResponseSchema } },
-    },
-    400: sessionCanvasInvalidId,
-    401: sessionCanvasIdentityUnverified,
-    403: sessionCanvasPeopleOnly,
-    503: sessionCanvasUnavailable,
-  },
-});
-
-registry.registerPath({
-  method: 'get',
-  path: '/api/sessions/{sessionId}/canvas/{documentId}',
-  tags: ['Sessions'],
-  summary: 'Read one document on this session’s canvas',
-  description:
-    'One row, content included. A document id from another session answers exactly as one that never existed, so an id is never a way to read across sessions.',
-  request: { params: SessionCanvasParams },
-  responses: {
-    200: {
-      description: 'The document',
-      content: { 'application/json': { schema: CanvasDocumentSchema } },
-    },
-    400: sessionCanvasInvalidId,
-    401: sessionCanvasIdentityUnverified,
-    403: sessionCanvasPeopleOnly,
-    503: sessionCanvasUnavailable,
-    404: sessionCanvasDocumentNotFound,
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/sessions/{sessionId}/canvas',
-  tags: ['Sessions'],
-  summary: 'Put something on this session’s canvas',
-  description:
-    'Content with a natural identity (a file path, a URL) DEDUPES: opening something already on the canvas refreshes that document rather than adding a second tab beside it, so two windows of one session land on one document. `json` and `widget` have no such identity, so every open of one is a fresh document. Past twelve unpinned documents the least recently active is dropped, and every window is told.',
-  request: {
-    params: SessionCanvasIdParams,
-    body: { content: { 'application/json': { schema: OpenCanvasDocumentRequestSchema } } },
-  },
-  responses: {
-    201: {
-      description: 'The document, as every window now has it',
-      content: { 'application/json': { schema: CanvasDocumentSchema } },
-    },
-    400: sessionCanvasBadRequest,
-    401: sessionCanvasIdentityUnverified,
-    403: sessionCanvasPeopleOnly,
-    404: problemResponse('That id names no session this server knows'),
-    409: problemResponse('Somebody is editing the document this would have refreshed'),
-    503: sessionCanvasUnavailable,
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/sessions/{sessionId}/canvas/{documentId}',
-  tags: ['Sessions'],
-  summary: 'Change one document on this session’s canvas',
-  description:
-    'Three independent changes, any of which may be omitted: replace what the document shows, pin or unpin it, and move it to the front of the list.',
-  request: {
-    params: SessionCanvasParams,
-    body: { content: { 'application/json': { schema: UpdateCanvasDocumentRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The document, as every window now has it',
-      content: { 'application/json': { schema: CanvasDocumentSchema } },
-    },
-    400: sessionCanvasBadRequest,
-    401: sessionCanvasIdentityUnverified,
-    403: sessionCanvasPeopleOnly,
-    503: sessionCanvasUnavailable,
-    404: sessionCanvasDocumentNotFound,
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/sessions/{sessionId}/canvas/{documentId}',
-  tags: ['Sessions'],
-  summary: 'Take a document off this session’s canvas',
-  description:
-    'When no original file save is unresolved, the row is deleted and every window is told to drop it. An unresolved save refuses closure so the original document identity remains available for settlement. Restoring an optimistically closed tab does not restore a lost local draft or pending request.',
-  request: { params: SessionCanvasParams },
-  responses: {
-    204: { description: 'Closed' },
-    400: sessionCanvasInvalidId,
-    401: sessionCanvasIdentityUnverified,
-    403: sessionCanvasPeopleOnly,
-    503: sessionCanvasUnavailable,
-    404: sessionCanvasDocumentNotFound,
-    409: problemResponse(
-      'Original save needs settlement; document remains open (`conflict`, with `recoveryCode: "DOC_SAVE_RECOVERY_REQUIRED"`)'
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/sessions/{sessionId}/canvas/{documentId}/editing',
-  tags: ['Sessions'],
-  summary: 'Say you are editing a canvas document, or that you have stopped',
-  description:
-    "While you hold this, the agent's change to the same document is HELD rather than applied, and the agent is told it was held instead of being told it succeeded. Refresh it about every fifteen seconds while an editor is focused; it lapses on its own about forty-five seconds after the last refresh, so a browser that crashed mid-edit cannot leave a document nobody can touch.",
-  request: {
-    params: SessionCanvasParams,
-    body: { content: { 'application/json': { schema: CanvasEditingRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'Who holds the lock now, and when it lapses',
-      content: { 'application/json': { schema: CanvasEditingResponseSchema } },
-    },
-    400: sessionCanvasBadRequest,
-    401: sessionCanvasIdentityUnverified,
-    403: sessionCanvasPeopleOnly,
-    503: sessionCanvasUnavailable,
-    404: sessionCanvasDocumentNotFound,
-  },
-});
+// A chat's own canvas (`/api/sessions/{sessionId}/canvas`) is the mount's (DOR-4978):
+// `runtime-doors/chat-canvas/chat-canvas-capabilities.ts`.
 
 registry.registerPath({
   method: 'post',
@@ -3001,50 +2041,7 @@ registry.registerPath({
 
 // --- Message search (spec `message-search` §6.1, §7, ADR 260728-214214) ---
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/search',
-  tags: ['Search'],
-  summary: 'Find messages by what was said in them',
-  description:
-    'One ranked read over the derived message index — rooms, Claude Code transcripts, Codex ' +
-    'rollouts and OpenCode conversations alike, in a single relevance order, because "where ' +
-    'did we talk about X" does not know which one X ' +
-    'was said in. A hit is a COORDINATE plus a marked excerpt (source, container, ordinal, role, ' +
-    'timestamp), never the message itself: the index holds a copy of the text and none of the ' +
-    "access rules, so resolving a hit back to a message stays the owning store's job. " +
-    'Matching is by word STEM, not substring: `dogs` finds "dog", "dogs" and "DOGGED", and `ogs` ' +
-    'finds nothing. The index is as fresh as the last five-minute sweep. ' +
-    '**Who sees what**: the operator gets every room and every session; anybody else gets only ' +
-    'the rooms they are on the roster of, each above the point they joined it, and NO sessions at ' +
-    'all — a caller presenting an agent identity, resolved or not, never reaches a transcript. ' +
-    'A search scoped to something the caller may not see returns exactly what a search for words ' +
-    'nobody ever said returns, so neither a room id nor a query string is a capability. ' +
-    `**The calling contract**: at least one WORD of ${SEARCH_MIN_QUERY_LENGTH} characters, and wait ` +
-    `${SEARCH_DEBOUNCE_MS} ms after the last keystroke. Ranking cost grows with how many rows ` +
-    'MATCH rather than with `limit`, so a one-letter search is the most expensive one there is ' +
-    `and the least useful. \`limit\` is clamped to ${SEARCH_MAX_LIMIT} rather than refused. ` +
-    'Degradation follows ADR-0310: a source that could not be fully indexed contributes zero hits ' +
-    'and one `warnings[]` entry naming it — never a failed request. `warnings` is always present, ' +
-    '`[]` included, and names no container, since a container id is a room or a session id.',
-  request: { query: SearchQuerySchema },
-  responses: {
-    200: {
-      description: 'Hits, best first, across every source this caller may read',
-      content: { 'application/json': { schema: SearchResponseSchema } },
-    },
-    400: problemResponse(
-      'The request could not be read (`invalid_request`), or it named a source that does ' +
-        'not exist (`invalid_request`). The `error` sentence says which field was wrong: `q` ' +
-        'holds no WORD of at least the minimum length — counted over the words a search is split ' +
-        'into, so `a,` and a string of spaces are refused exactly as `a` is — or `limit` was not a ' +
-        'whole number above zero.'
-    ),
-    401: problemResponse(
-      'The caller presented an agent token this machine could not verify (`agent_identity_unverified`)'
-    ),
-  },
-});
+// `GET /api/search` is `search.list`, a capability the mount serves (DOR-4978).
 
 // --- Profile (spec `identity-consistency` §W3.3, §W3.5, ADR 260806-222546) ---
 // The name, removing the photo and the claimed identities are `profile.*` on the capability
@@ -3134,8 +2131,6 @@ const capabilityRoutes = registerCapabilitiesInOpenApi(
   registry
 );
 
-// Extension decisions and per-project settings (spec `flow-multiproject` §7).
-registerExtensionDecisionsOpenApi(registry);
 registerExtensionMediaOpenApi(registry);
 registerConfigBackupsOpenApi(registry);
 registerLateDomainOpenApi(registry);

@@ -174,7 +174,6 @@
       "workspaces"
     ],
     "space": [
-      "a2aTasks",
       "account",
       "activityEvents",
       "agentConnectionAttachments",
@@ -306,6 +305,7 @@
       "sessionStartedBy",
       "sessionSwitchReads",
       "sessionTouches",
+      "spaceComputerAgentMoves",
       "spaceComputerAgents",
       "spaceComputers",
       "spendingPrices",

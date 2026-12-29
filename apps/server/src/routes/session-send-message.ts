@@ -21,6 +21,7 @@ import { recordAccepted } from './session-message-accepted.js';
 import {
   isPersonChatWriteRefusal,
   observePersonRoomSeat,
+  roomSeatCallerOf,
   observePersonChat,
   personChatCallerOf,
   preparePersonChat,
@@ -142,7 +143,7 @@ export function mountSessionSendMessage(
     // else gets the same missing chat, and nothing is written (DOR-1692).
     const seat =
       !source && parsed.data.create === true
-        ? observePersonRoomSeat(sessionId, facts, deps.roomSessionPlace)
+        ? observePersonRoomSeat(sessionId, roomSeatCallerOf(facts), deps.roomSessionPlace)
         : undefined;
     if (seat === 'refused' || (seat && launch.launcher.kind !== 'person')) {
       return sendProblem(c, personChatMissing.body);

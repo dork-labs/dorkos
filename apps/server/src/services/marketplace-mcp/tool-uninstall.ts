@@ -28,7 +28,7 @@ import { locateInstallRoot } from '../marketplace/lib/locate-install.js';
 
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
-import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
+import { WITHDRAW_PENDING_HINT } from '../../lib/approvals/withdraw-hint.js';
 import { toolErrorText, toolProblem } from './tool-errors.js';
 
 /**

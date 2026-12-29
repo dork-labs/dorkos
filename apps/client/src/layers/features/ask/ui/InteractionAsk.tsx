@@ -133,7 +133,7 @@ export function InteractionAsk({
       data-session-id={ask.sessionId}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <AskCard.Face cwd={ask.cwd} />
+        <AskCard.Face asker={ask} />
         <AskCard.Headline className={cn('min-w-0 flex-1', remotely ? 'break-words' : 'truncate')}>
           {askHeadline(ask, agentName)}
         </AskCard.Headline>

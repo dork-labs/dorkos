@@ -16,9 +16,9 @@
  * `--apply` checks through the all-packages door (keeping the named package's
  * installations when a name is given), prints everything each new version runs,
  * asks before going on (`--yes` skips the question), and applies exactly what it
- * printed through `POST /api/marketplace/updates`, held to it (DOR-2306). From an
- * agent's session a person approves it first; the run prints how to retry with
- * `--approval <token>` once they have.
+ * printed through `POST /api/marketplace/updates`, held to it (DOR-2306). For an
+ * agent or a script's key a person says yes first; the run prints where they
+ * answer and how to retry once they have (`lib/package-approval.ts`).
  *
  * @module commands/update
  */
@@ -42,28 +42,34 @@ import {
   isOlderServer,
   OLDER_SERVER_MESSAGE,
   resolveProjectFlag,
+  shellWord,
 } from '../lib/package-commands.js';
 import { rethrowUnknownOption } from '../lib/parse-args-error.js';
+import {
+  isWaitingForPerson,
+  permissionHeader,
+  reportWaitingForPerson,
+  type PackageApprovalTokens,
+  type WaitingForPerson,
+} from '../lib/package-approval.js';
 import { confirm } from '../lib/confirm-prompt.js';
 import { renderDisclosureLines } from '../lib/disclosure-render.js';
 
 /** Parsed CLI arguments accepted by {@link runUpdate}. */
-export interface UpdateArgs {
+export interface UpdateArgs extends PackageApprovalTokens {
   /** Optional package name; when omitted, every installed package is checked. */
   name?: string;
   /** Apply the update (default: advisory only). */
   apply?: boolean;
   /** Skip the confirmation prompt after printing what each new version runs. */
   yes?: boolean;
-  /** Approval token from an earlier run that came back waiting for a person. */
-  approvalToken?: string;
   /** Absolute project path for project-local updates, resolved against the caller's cwd. */
   projectPath?: string;
 }
 
 /** One-line usage string surfaced in error messages. */
 const USAGE_LINE =
-  'Usage: dorkos marketplace update [<name>] [--apply [--yes] [--approval <token>]] [--project <path>]';
+  'Usage: dorkos marketplace update [<name>] [--apply [--yes] [--permission <token>] [--approval <token>]] [--project <path>]';
 
 /**
  * Parse the raw argv slice that follows `dorkos marketplace update`.
@@ -79,6 +85,7 @@ export function parseUpdateArgs(rawArgs: string[]): UpdateArgs {
       options: {
         apply: { type: 'boolean', default: false },
         yes: { type: 'boolean', short: 'y', default: false },
+        permission: { type: 'string' },
         approval: { type: 'string' },
         project: { type: 'string' },
       },
@@ -94,6 +101,7 @@ export function parseUpdateArgs(rawArgs: string[]): UpdateArgs {
     name: positionals[0],
     apply: Boolean(values.apply),
     yes: Boolean(values.yes),
+    permissionToken: typeof values.permission === 'string' ? values.permission : undefined,
     approvalToken: typeof values.approval === 'string' ? values.approval : undefined,
     projectPath: resolveProjectFlag(values.project),
   };
@@ -185,13 +193,6 @@ async function fetchChecks(args: UpdateArgs): Promise<InstallationUpdatesResult 
   }
 }
 
-/** The answer an update gets while it waits for a person (an agent's run only). */
-interface AwaitingApprovalBody {
-  status: 'requires_confirmation';
-  confirmationToken: string;
-  message: string;
-}
-
 /**
  * Check, print what each new version runs, confirm, then update exactly what
  * was printed (DOR-2306). The apply sends each installation's version and
@@ -199,8 +200,8 @@ interface AwaitingApprovalBody {
  * that still matches and refuses the whole apply otherwise, so what a person
  * says yes to here is what runs.
  *
- * From inside an agent's session the server asks a person first: the run
- * prints how to retry once they have, and exits non-zero.
+ * For an agent or a script's key the server asks a person first: the run says
+ * where they answer and how to retry once they have, and exits non-zero.
  */
 async function applyUpdates(args: UpdateArgs): Promise<number> {
   const result = await fetchChecks(args);
@@ -261,9 +262,9 @@ async function applyUpdates(args: UpdateArgs): Promise<number> {
     }
   }
 
-  let applied: InstallationUpdatesResult | AwaitingApprovalBody;
+  let applied: InstallationUpdatesResult | WaitingForPerson;
   try {
-    applied = await apiCall<InstallationUpdatesResult | AwaitingApprovalBody>(
+    applied = await apiCall<InstallationUpdatesResult | WaitingForPerson>(
       'POST',
       '/api/marketplace/updates',
       {
@@ -276,7 +277,8 @@ async function applyUpdates(args: UpdateArgs): Promise<number> {
         })),
         ...(args.projectPath && { projectPath: args.projectPath }),
         ...(args.approvalToken && { confirmationToken: args.approvalToken }),
-      }
+      },
+      permissionHeader(args)
     );
   } catch (err) {
     if (!(err instanceof ApiError)) throw err;
@@ -291,16 +293,17 @@ async function applyUpdates(args: UpdateArgs): Promise<number> {
     throw err;
   }
 
-  if ('status' in applied && applied.status === 'requires_confirmation') {
-    console.error(applied.message);
-    const target = args.name ? ` ${args.name}` : '';
-    const project = args.projectPath ? ` --project ${args.projectPath}` : '';
-    console.error(
-      `Retry with: dorkos marketplace update${target} --apply --yes${project} --approval ${applied.confirmationToken}`
-    );
+  if (isWaitingForPerson(applied)) {
+    const command = [
+      'dorkos marketplace update',
+      ...(args.name ? [shellWord(args.name)] : []),
+      '--apply --yes',
+      ...(args.projectPath ? ['--project', shellWord(args.projectPath)] : []),
+    ].join(' ');
+    reportWaitingForPerson(applied, 'Nothing was updated yet.', command, args);
     return 1;
   }
-  return reportApplied(applied as InstallationUpdatesResult);
+  return reportApplied(applied);
 }
 
 /** Print what an apply changed, and exit non-zero when any reinstall failed. */

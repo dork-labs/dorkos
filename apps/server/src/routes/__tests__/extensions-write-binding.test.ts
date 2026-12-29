@@ -50,9 +50,10 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import type { ExtensionRecord } from '@dorkos/extension-api';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import type { RequestFactsEnv } from '../../http/request-facts.js';
-import { createExtensionsRoutes } from '../extensions.js';
-import { refusedExtensionWrite } from '../extension-write-binding.js';
+import { sendProblem } from '@dorkos/http-kit';
+import { honoRequestFacts, type RequestFactsEnv } from '../../http/request-facts.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
+import { assessExtensionWrite } from '../extension-write-binding.js';
 
 const target = swappableServer();
 
@@ -84,9 +85,8 @@ function routesApp() {
     listShadowedPublic: vi.fn().mockReturnValue([]),
   };
   return honoGroupListener({
-    path: '/api/extensions',
-    routes: createExtensionsRoutes({
-      manager: manager as unknown as Parameters<typeof createExtensionsRoutes>[0]['manager'],
+    path: '/',
+    routes: extensionDoorRoutes(manager as never, {
       dorkHome: '/tmp/dork-test',
       getCwd: () => '/tmp/project',
     }),
@@ -153,7 +153,8 @@ describe('the binding with login on', () => {
     agent?: boolean;
   }) {
     const routes = new Hono<RequestFactsEnv>().put('/:id', (c) => {
-      return refusedExtensionWrite(c, c.req.param('id'), () => true) ?? c.json({ ok: true });
+      const refused = assessExtensionWrite(honoRequestFacts(c), c.req.param('id'), () => true);
+      return refused ? sendProblem(c, refused) : c.json({ ok: true });
     });
     return honoGroupListener(
       { path: '/api/bind', routes },

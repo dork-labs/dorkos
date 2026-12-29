@@ -56,7 +56,7 @@ async function viewerAuthorId(
   roomId: string
 ): Promise<string> {
   const res = await request.get(`/api/rooms/${roomId}`);
-  if (!res.ok()) throw new Error(`Could not read ${roomId}: ${await res.text()}`);
+  if (!res.ok()) throw new Error(`Reading ${roomId} failed: ${await res.text()}`);
   const { viewerAuthorId: id } = (await res.json()) as { viewerAuthorId: string };
   return id;
 }

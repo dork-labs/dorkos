@@ -13,6 +13,10 @@
       "types": "./src/secret-text.ts",
       "default": "./dist/secret-text.js"
     },
+    "./setup-card-text": {
+      "types": "./src/setup-card-text.ts",
+      "default": "./dist/setup-card-text.js"
+    },
     "./mcp-limits": {
       "types": "./src/mcp-limits.ts",
       "default": "./dist/mcp-limits.js"
@@ -852,6 +856,14 @@
     "./mini-app-placement": {
       "types": "./src/mini-app-placement.ts",
       "default": "./dist/mini-app-placement.js"
+    },
+    "./canvas-commands": {
+      "types": "./src/canvas-commands.ts",
+      "default": "./dist/canvas-commands.js"
+    },
+    "./early-file-checks": {
+      "types": "./src/early-file-checks.ts",
+      "default": "./dist/early-file-checks.js"
     },
     "./canvas-source-key": {
       "types": "./src/canvas-source-key.ts",

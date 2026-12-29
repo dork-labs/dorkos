@@ -67,7 +67,6 @@ import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
 import { createStepUpRoutes } from '../step-up.js';
 import { setTestOwner } from './test-owner.js';
-import { createExtensionDecisionsRoutes } from '../extension-decisions.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { apiRequestBody } from '../../http/request-body.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
@@ -137,12 +136,13 @@ beforeEach(() => {
     if (signedInUser) c.set('user', signedInUser);
     await next();
   };
-  const decisions = createExtensionDecisionsRoutes({ activity });
+  // The decisions and the project settings are on the capability mount (DOR-4978).
+  const mount = doors(manager as never, { dorkHome, activity } as never);
 
   target.mount(
     honoGroupListener(
       [
-        { path: '/api/extension-decisions', routes: decisions },
+        { path: '/', routes: mount },
         {
           path: '/api/step-up',
           routes: createStepUpRoutes({
@@ -153,15 +153,10 @@ beforeEach(() => {
             trustedOrigins: () => [TRUSTED_ORIGIN],
           }),
         },
-        // The decisions list and the project-settings read are on the capability mount (DOR-4978).
-        { path: '/', routes: doors(manager as never, { dorkHome, activity } as never) },
         {
           path: '/api/extensions',
           routes: createExtensionsRoutes({
             manager: manager as never,
-            dorkHome,
-            getCwd: () => null,
-            activity,
           }),
         },
         { path: '/api/ext', routes: createExtensionApiRoutes(manager as never) },
@@ -169,10 +164,7 @@ beforeEach(() => {
       { before: signedIn }
     )
   );
-  const bare = new Hono<ApiEnv>()
-    .use(apiRequestBody())
-    .use(signedIn)
-    .route('/api/extension-decisions', decisions);
+  const bare = new Hono<ApiEnv>().use(apiRequestBody()).use(signedIn).route('/', mount);
   bareTarget.mount(getRequestListener(bare.fetch, { overrideGlobalObjects: false }));
 });
 

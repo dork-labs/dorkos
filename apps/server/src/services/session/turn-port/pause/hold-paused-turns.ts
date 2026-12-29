@@ -51,6 +51,9 @@ import { trackTurn, type LiveTurn } from './live-turns.js';
 import { pausedAgentOfSessionHere } from './pause-set.js';
 import { AgentPausedError, reportTurnHeld } from './turn-held.js';
 
+// The seam's other hold on a turn before it starts, handed over beside this one.
+export { waitForTurnSlot } from './wait-for-turn-slot.js';
+
 /** The session's stored folder, read lazily and never thrown. */
 function storedCwdOf(runtime: AgentRuntime, sessionId: string): () => string | undefined {
   return () => runtime.getSessionCwd?.(sessionId);

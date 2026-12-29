@@ -10,6 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, vi } from 'vitest';
 import { itColdStart } from './cold-start.js';
+import './setup/reaches-a-turn.js';
 
 const sandbox = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'harness-boot-hooks-')));
 

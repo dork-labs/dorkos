@@ -28,7 +28,9 @@ import { requirePersonAtThisComputer } from '../lib/caller-authority.js';
 import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { callerFactsFor } from './capability-caller-facts.js';
 import type { CallerBarCheck } from './capability-person-bars.js';
+import { settingsCallerOf } from './config-caller.js';
 import { requestConfigWriteAuthority } from './config-write-authority.js';
+import { assessFrontDoor } from '../lib/http/front-door-bar.js';
 
 /**
  * The request's app window id (`X-Client-Id`), when it has a valid one.
@@ -43,9 +45,10 @@ function clientIdOf(facts: Pick<RequestFacts, 'headers'>): string | undefined {
 
 /**
  * The declared request facts' values for one request, for `context.request`: only the facts the
- * surface declares, and only those the request carried. `configWrite` asks nothing of the
- * request until the handler asks it about a setting, as `PATCH /api/config` asked. The answers
- * about the caller it declares (`http.callerFacts`) ride along the same way.
+ * surface declares, and only those the request carried. `configWrite` and `frontDoorPerCall` ask
+ * nothing of the request until the handler asks them, as their hand routes asked, and
+ * `configCaller` works nothing out until the settings read asks. The answers about the caller it
+ * declares (`http.callerFacts`) ride along the same way.
  *
  * @param facts - The real inbound request's facts.
  * @param http - The capability's HTTP surface, if it has one.
@@ -53,7 +56,10 @@ function clientIdOf(facts: Pick<RequestFacts, 'headers'>): string | undefined {
 export function requestFactValues(
   facts: RequestFacts,
   http: Pick<HttpSurface, 'requestFacts' | 'callerFacts'> | undefined
-): Pick<CapabilityRequestFacts, 'clientId' | 'configWrite' | 'callerFacts'> {
+): Pick<
+  CapabilityRequestFacts,
+  'clientId' | 'configWrite' | 'configCaller' | 'frontDoorPerCall' | 'callerFacts'
+> {
   const declared = http?.requestFacts ?? [];
   const clientId = declared.includes('clientId') ? clientIdOf(facts) : undefined;
   const configWrite: ConfigWriteAuthority | undefined = declared.includes('configWrite')
@@ -66,6 +72,10 @@ export function requestFactValues(
     ...(callerFacts ? { callerFacts } : {}),
     ...(clientId === undefined ? {} : { clientId }),
     ...(configWrite ? { configWrite } : {}),
+    ...(declared.includes('frontDoorPerCall')
+      ? { frontDoorPerCall: () => assessFrontDoor(facts, 'network access') }
+      : {}),
+    ...(declared.includes('configCaller') ? { configCaller: () => settingsCallerOf(facts) } : {}),
   };
 }
 

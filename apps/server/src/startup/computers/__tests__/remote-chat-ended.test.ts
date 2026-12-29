@@ -154,6 +154,7 @@ describe('§5.6 item 5: a background copy when its chat ends or its agent is pau
     let version = 0;
     home = new HomeRules({
       builder: { rules: () => RULES },
+      lease: { leftMs: () => 300_000 },
       versions: { next: () => (version += 1) },
       sign: (data) => sign(null, data, privateKey),
     });

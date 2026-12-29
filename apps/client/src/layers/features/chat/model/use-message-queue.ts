@@ -155,6 +155,11 @@ function isGone(err: unknown): boolean {
   return (err as { code?: string })?.code === 'queued_message_not_found';
 }
 
+/** A change refused because the message is already being sent: its words can't change now. */
+function isBeingSent(err: unknown): boolean {
+  return (err as { code?: string })?.code === 'queued_message_launching';
+}
+
 /**
  * The composer's queue, backed by the server.
  *
@@ -220,12 +225,16 @@ export function useMessageQueue({
 
   /**
    * Run a queue mutation and say something only when there is something to say.
-   * A message that has left the queue is not a failure; a dead network is.
+   * A message that has left the queue is not a failure; a dead network is, and
+   * so is a change that came after the message was on its way. `gone` is what
+   * to say when the person is owed an answer even then: they saved new words,
+   * and the old ones are what was sent.
    */
-  const mutate = useCallback((run: () => Promise<unknown>, failure: string) => {
+  const mutate = useCallback((run: () => Promise<unknown>, failure: string, gone?: string) => {
     void run().catch((err: unknown) => {
-      if (isGone(err)) return;
-      toast.error(failure);
+      if (isBeingSent(err)) toast.error('Too late. That message is already being sent.');
+      else if (!isGone(err)) toast.error(failure);
+      else if (gone !== undefined) toast.error(gone);
     });
   }, []);
 
@@ -238,16 +247,19 @@ export function useMessageQueue({
     [sessionId, onEnqueue]
   );
 
-  const updateQueued = useCallback(
-    (id: string, content: string) => {
+  const reword = useCallback(
+    (id: string, content: string, gone?: string) => {
       if (!sessionId) return;
       mutate(
         () => transport.updateQueuedMessage(sessionId, id, { content }),
-        'Couldn’t save that change'
+        'Couldn’t save that change',
+        gone
       );
     },
     [sessionId, transport, mutate]
   );
+
+  const updateQueued = useCallback((id: string, content: string) => reword(id, content), [reword]);
 
   const removeFromQueue = useCallback(
     (id: string) => {
@@ -331,10 +343,10 @@ export function useMessageQueue({
   const saveEditing = useCallback(
     (content: string) => {
       if (editingId === null) return;
-      updateQueued(editingId, content);
+      reword(editingId, content, 'Too late. That message was already sent or removed.');
       setEditingId(null);
     },
-    [editingId, updateQueued]
+    [editingId, reword]
   );
 
   return {

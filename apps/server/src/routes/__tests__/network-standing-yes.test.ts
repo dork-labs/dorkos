@@ -31,14 +31,13 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress, type IngressKind } from '../../services/core/remote/ingress-mark.js';
-import { NOT_FROM_NETWORK } from '../../services/core/auth/sessions/network-level.js';
 import {
   getOrCreateProjector,
   disposeProjector,
 } from '../../services/session/session-state-projector.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
 import { createSessionAnswerRoutes } from '../session-answers.js';
-import { createExtensionDecisionsRoutes } from '../extension-decisions.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import { setTestOwner } from './test-owner.js';
 
 const target = swappableServer();
@@ -51,7 +50,7 @@ function app(via: IngressKind | 'direct') {
     honoGroupListener(
       [
         { path: '/api/sessions', routes: createSessionAnswerRoutes() },
-        { path: '/api/extension-decisions', routes: createExtensionDecisionsRoutes() },
+        { path: '/', routes: extensionDoorRoutes({}) },
       ],
       {
         before: async (c, next) => {

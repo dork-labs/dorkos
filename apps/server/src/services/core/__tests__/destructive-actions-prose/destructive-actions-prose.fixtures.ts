@@ -1,4 +1,5 @@
 import { readdir, readFile } from 'node:fs/promises';
+import type { CapabilityDefinition } from '../../capabilities/capability-definition.js';
 import { gateViewOf } from '../../capabilities/declarations/gate-action.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -123,19 +124,45 @@ export const PARTIAL_MARKER = 'destructive-actions: partial';
  */
 export const MARKER_FILES = ['blog/dorkos-0-8-0.mdx'];
 
+/**
+ * A second way in to an action already on this list, and the id its approval card names
+ * (`callerSplit.gateAs`, DOR-4978). The docs and the skills teach the action once, by that id.
+ * By hand, so a new destructive capability still needs a decision here or in the tables below.
+ */
+const DECIDED_AS: Readonly<Record<string, string>> = {
+  'marketplace.create_dev_link': 'marketplace.link',
+  'marketplace.uninstall_package': 'marketplace.uninstall',
+};
+
+/**
+ * Leave out each second way in, once it is certain that the action it stands for is on the list.
+ *
+ * @param destructive - Every destructive capability.
+ */
+export function withoutSecondWaysIn(
+  destructive: readonly CapabilityDefinition[]
+): CapabilityDefinition[] {
+  const ids = new Set(destructive.map(({ id }) => id));
+  return destructive.filter(({ id, callerSplit }) => {
+    const action = DECIDED_AS[id];
+    return action === undefined || !callerSplit?.gateAs || !ids.has(action as typeof id);
+  });
+}
+
 /** Registry capabilities that stop and ask, by id and by MCP tool name. */
 export function destructiveCapabilities(): { id: string; toolName?: string }[] {
-  return composeDorkOsCapabilityRegistry({
+  const { capabilities } = composeDorkOsCapabilityRegistry({
     logger: noopLogger,
     operatorDeps: {} as AgentToolDeps,
     marketplaceDeps: {} as MarketplaceMcpDeps,
-  })
-    .capabilities.filter((capability) => capability.tier === 'destructive')
-    .map((capability) => ({
+  });
+  return withoutSecondWaysIn(capabilities.filter(({ tier }) => tier === 'destructive')).map(
+    (capability) => ({
       // The id people know it by: a moved tool keeps its old name (C9a).
       id: gateViewOf(capability).id,
       ...(capability.surfaces.mcp ? { toolName: capability.surfaces.mcp.toolName } : {}),
-    }));
+    })
+  );
 }
 
 /** The union, labelled the way the code labels it. */

@@ -7,7 +7,8 @@
  * sentence where it names one (`http.localBrowserPersonOnly`); and the `decision-authority` bar,
  * in its one sentence, or as the surface's declared subject says (`http.decisionSubject`); and the
  * `package-source` bar, for the surface's declared write (`http.packageSourceWrite`); and the `place`
- * bar, which asks only where the caller is, in the surface's sentence (`http.placeSentence`). Each runs on
+ * bar, which asks only where the caller is, in the surface's sentence (`http.placeSentence`); and the
+ * `mini-app` bar, for the surface's declared door (`http.miniAppDoor`, `mini-app-bar.ts`). Each runs on
  * the real inbound request the dispatcher hands it (`capability-dispatch.ts`), on the REST path and on `/invoke`
  * alike, and on a pass mints that bar's own pass, never a person proof.
  *
@@ -42,6 +43,9 @@ import {
 import type { ConnectorProgramPass } from '../services/core/capabilities/context/connector-program-pass.js';
 import { decisionAuthorityPassed } from '../services/core/capabilities/context/decision-authority-pass.js';
 import { placePassed, type PlacePass } from '../services/core/capabilities/context/place-pass.js';
+import type { MiniAppPass } from '../services/core/capabilities/context/mini-app-pass.js';
+import { miniAppCheck } from './mini-app-bar.js';
+import type { FindMiniApp } from './mini-app-caller-doors.js';
 
 /** The passes a caller bar mints, as `registry.invoke` takes them. */
 export interface CallerBarPasses {
@@ -49,6 +53,22 @@ export interface CallerBarPasses {
   personBar?: PersonBarPass;
   placePass?: PlacePass;
   connectorProgramPass?: ConnectorProgramPass;
+  miniAppPass?: MiniAppPass;
+}
+
+/**
+ * Only the passes a call carries, as `registry.invoke` takes them.
+ *
+ * @param call - The call the dispatcher runs.
+ */
+export function passesOf(call: CallerBarPasses): CallerBarPasses {
+  return {
+    ...(call.accountDecision ? { accountDecision: call.accountDecision } : {}),
+    ...(call.personBar ? { personBar: call.personBar } : {}),
+    ...(call.placePass ? { placePass: call.placePass } : {}),
+    ...(call.connectorProgramPass ? { connectorProgramPass: call.connectorProgramPass } : {}),
+    ...(call.miniAppPass ? { miniAppPass: call.miniAppPass } : {}),
+  };
 }
 
 /**
@@ -166,7 +186,9 @@ function decisionAuthorityCheck(http: HttpSurface): CallerBarCheck {
     return {
       ok: true,
       tag: `decision-authority-bar:${caller}:${outcome.posture}`,
-      passes: { personBar: decisionAuthorityPassed(caller, outcome.posture, facts.user?.userId) },
+      passes: {
+        personBar: decisionAuthorityPassed(caller, outcome.posture, facts.user?.userId, subject),
+      },
     };
   };
 }
@@ -206,11 +228,18 @@ function placeCheck(http: HttpSurface): CallerBarCheck {
 
 /**
  * The `person`, `this-computer`, `account-owner`, `person-at-this-computer`, `front-door`,
- * `local-browser`, `decision-authority`, `package-source` or `place` bar for a surface that declares one, or `undefined`.
+ * `local-browser`, `decision-authority`, `package-source`, `place` or `mini-app` bar for a surface
+ * that declares one, or `undefined`.
  *
  * @param http - The capability's HTTP surface; its copy is the definition's own (compose requires it).
+ * @param input - The call's raw input, whose `id` names the mini app a `mini-app` bar is about.
+ * @param findMiniApp - Finds an installed mini app, for the `mini-app` bar.
  */
-export function personBarCheck(http: HttpSurface): CallerBarCheck | undefined {
+export function personBarCheck(
+  http: HttpSurface,
+  input?: unknown,
+  findMiniApp?: FindMiniApp
+): CallerBarCheck | undefined {
   const bar = http.callerBar;
   if (bar === 'account-owner') return accountOwnerCheck(http);
   if (bar === 'person-at-this-computer') return personAtThisComputerCheck(http);
@@ -219,6 +248,7 @@ export function personBarCheck(http: HttpSurface): CallerBarCheck | undefined {
   if (bar === 'decision-authority') return decisionAuthorityCheck(http);
   if (bar === 'package-source') return packageSourceCheck(http);
   if (bar === 'place') return placeCheck(http);
+  if (bar === 'mini-app') return miniAppCheck(http, input, findMiniApp);
   if (bar !== 'person' && bar !== 'this-computer') return undefined;
   const assess = bar === 'person' ? assessPerson : assessThisComputer;
   return (facts) => {

@@ -19,7 +19,8 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { workLinks, type Db } from '@dorkos/db';
-import workspaceRoutes from '../workspaces.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { workspacesDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createWorkspaceSubsystem, setWorkspaceManager } from '../../services/workspace/index.js';
 import {
@@ -83,7 +84,7 @@ beforeEach(async () => {
   setWorkspaceManager(sub.service);
   installWorkLinkStore(db);
   stopWiring = wireWorktreeLinks();
-  testServer.mount(honoGroupListener({ path: '/api/workspaces', routes: workspaceRoutes }));
+  testServer.mount(honoGroupListener(capabilityGroup(workspacesDomain)));
 });
 
 afterEach(async () => {

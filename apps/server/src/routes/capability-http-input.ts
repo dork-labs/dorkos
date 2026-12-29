@@ -6,6 +6,7 @@
  * @module routes/capability-http-input
  */
 import type { Context } from 'hono';
+import { z } from 'zod';
 import type { HttpSurface } from '@dorkos/shared/capabilities';
 import { readJsonBody } from '@dorkos/http-kit';
 
@@ -57,6 +58,24 @@ export function requestInput(c: Context<ApiEnv>, surface: HttpSurface): unknown 
   const body = readJsonBody(c, { emptyAs: {} });
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return body;
   return { ...body, ...fromQuery, ...fromPath };
+}
+
+/**
+ * The failure a query field the surface does not read is refused with (`http.refuseUnknownQuery`),
+ * or `undefined` when there is none or the surface ignores them.
+ *
+ * @param c - The request, on the capability's own path.
+ * @param surface - The capability's HTTP surface.
+ */
+export function unknownQuery(
+  c: Context<ApiEnv>,
+  surface: HttpSurface | undefined
+): z.ZodError | undefined {
+  if (!surface?.refuseUnknownQuery) return undefined;
+  const keys = Object.keys(readQuery(c)).filter((key) => !surface.query?.includes(key));
+  if (keys.length === 0) return undefined;
+  const message = 'This address takes no such query field.';
+  return new z.ZodError([{ code: 'unrecognized_keys', keys, path: [], message, input: undefined }]);
 }
 
 /**

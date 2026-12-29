@@ -39,6 +39,7 @@ const RELAY_WRITES: [string, Record<string, unknown>][] = [
   ['relay.reload_connections', {}],
   ['relay.remove_connection', { id: 'c-1' }],
   ['relay.remove_dead_letters', { source: 'made.up', reason: 'made up' }],
+  ['relay.claim_chat', { id: 'chat-1', claim: { agentId: 'agent-1' } }],
   ['relay.remove_mailbox', { subject: 'made.up' }],
   ['relay.test_binding', { id: 'b-1' }],
 ];
@@ -54,6 +55,44 @@ function everyAction() {
 }
 
 type HomeOwnedRow = [id: string, input: Record<string, unknown>, what: string];
+
+/** One mini app's own writes, and a person's answers to what it asked. */
+const MINI_APP_WRITES: HomeOwnedRow[] = [
+  ['extensions.save_data', { id: 'made-up', value: {} }, 'extensions'],
+  ['extensions.save_prefs', { id: 'made-up', value: {} }, 'extensions'],
+  ['extensions.create_media_ticket', { id: 'made-up', path: '/a.mp4' }, 'extensions'],
+  ['extensions.set_secret', { id: 'made-up', key: 'k', value: 'made-up' }, 'extensions'],
+  ['extensions.remove_secret', { id: 'made-up', key: 'k' }, 'extensions'],
+  ['extensions.set_setting', { id: 'made-up', key: 'k', value: true }, 'extensions'],
+  ['extensions.reset_setting', { id: 'made-up', key: 'k' }, 'extensions'],
+  ['extensions.answer_decision', { id: 'd-1', action: 'approve', revision: 1 }, 'extensions'],
+  ['extensions.answer_offer', { id: 'd-1', accept: false }, 'extensions'],
+  [
+    'extensions.forward',
+    { id: 'made-up', comment: { text: 'Hi', itemId: 'item-1' } },
+    'extensions',
+  ],
+  ['extensions.allow_forward', { id: 'made-up', pendingId: 'made-up', nothing: {} }, 'extensions'],
+  ['extensions.drop_forward', { id: 'made-up', pendingId: 'made-up' }, 'extensions'],
+  ['extensions.set_forward_agents', { id: 'made-up', list: { agentIds: [] } }, 'extensions'],
+  [
+    'extensions.reply_in_room',
+    { id: 'made-up', roomId: 'r', entryId: 'e', reply: { text: 'Hi' } },
+    'extensions',
+  ],
+  ['extensions.mark_room_read', { id: 'made-up', roomId: 'r', entryId: 'e' }, 'extensions'],
+  ['extensions.set_room_access', { id: 'made-up', roomIds: [] }, 'extensions'],
+  [
+    'extensions.start_work',
+    { id: 'made-up', project: '/made-up', prompt: 'Hi', title: 'Hi', reason: 'Hi' },
+    'extensions',
+  ],
+  [
+    'extensions.answer_own_decision',
+    { id: 'made-up', decisionId: 'd-1', action: 'approve', revision: 1 },
+    'extensions',
+  ],
+];
 
 /** What the home keeps to itself, by the action's own id: id, input, what it changes. */
 const HOME_OWNED: HomeOwnedRow[] = [
@@ -104,6 +143,10 @@ const HOME_OWNED: HomeOwnedRow[] = [
     { id: 'made-up-chat', serverName: 'made-up', uri: 'ui://made-up' },
     'MCP servers',
   ],
+  ['sessions.fork', { id: 'made-up-chat', request: {} }, 'chats'],
+  ['sessions.reload_plugins', { id: 'made-up-chat' }, 'chats'],
+  ['sessions.hand_in_page_captures', { id: 'made-up-chat' }, 'window reports'],
+  ['sessions.hand_in_browser_result', { id: 'made-up-chat' }, 'window reports'],
   ['rooms.merge_work', { roomId: 'made-up-room', summary: 'Made up work' }, 'rooms'],
 ];
 
@@ -159,6 +202,13 @@ describe('the hub-owned table', () => {
     ]) {
       expect(HUB_OWNED_ACTIONS.has(id), id).toBe(true);
     }
+  });
+
+  it('leaves no read of the DorkOS account open', () => {
+    const open = everyAction()
+      .filter(({ id, tier }) => id.startsWith('cloud.') && tier === 'observe')
+      .filter((action) => agentComputerActionRefusal(action) === null);
+    expect(open).toEqual([]);
   });
 
   it('is never approvable, so an agent does not ask again', () => {
@@ -268,8 +318,16 @@ describe('the gates that run actions', () => {
     ['cloud.unlink_account', {}, 'DorkOS account'],
     ['harness.create_sync', { projectPath: '/made-up' }, 'agent files'],
     ['harness.move_skill', { projectPath: '/made-up', name: 'made-up' }, 'agent files'],
+    ['lan-access.set', { enabled: false }, 'network access'],
+    ['session-relay.set_level', { level: 'chat' }, 'chat from the web'],
+    ['feedback.create', { kind: 'bug', message: 'made up' }, 'reports to the DorkOS team'],
     // An agent on an agent computer leaves what its home owns alone.
     ...HOME_OWNED,
+    ...MINI_APP_WRITES,
+    // A person's own presses on a chat, which the registry runs only for a proven person.
+    ['sessions.switch_now', { id: 'made-up-chat' }, 'chats'],
+    ['sessions.continue', { sessionId: 'made-up-chat', request: {} }, 'chat moves'],
+    ['sessions.wait_for_reset', { sessionId: 'made-up-chat', request: {} }, 'chat moves'],
     // The dev link preview and the one-package update check; their REST paths are refused in
     // `agent-writes-census.test.ts`.
     [

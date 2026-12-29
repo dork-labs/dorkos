@@ -414,7 +414,7 @@ A session that has not sent one yet has **no** runtime, and `session_metadata.ru
 
 ### Capacity limits (ADR 261223-012246)
 
-There are two capacity limits, and both wait. "Agent chats at once" (`runtimes.maxAgentChats`) guards work: admission (`services/runs/admission.ts`) holds a run nobody typed into as `machine_full` until another lets go. The warm-process ceiling (`runtimes.claudeCode.maxWarmProcesses`, sized to memory when unset) guards memory: a launch past it waits for a free process in `session-pump-registry.ts`, for up to `SESSIONS.WARM_SLOT_WAIT_MS`. A turn with Warm agents off starts its own program and waits on the same ceiling (`slot-wait/cold-turn-slots.ts`); room turns pass only this limit, since admission never counts them toward agent chats. Session records are bookkeeping, not a limit. Past `SESSIONS.RECORDS_PER_WARM_PROCESS` times the warm ceiling, idle records are cleared least recently used first; a busy record is never cleared or refused, and busy records past that line are logged and reported as a likely leak. A new limit guards a real resource, waits when full, takes its number from the machine or a setting, names that setting in its message, and shows in Control Center. `services/runtimes/__tests__/capacity-refusal-census.test.ts` fails if an adapter refuses a turn for being full.
+There are two capacity limits, and both wait. "Agent chats at once" (`runtimes.maxAgentChats`) guards work: admission (`services/runs/admission.ts`) holds a run nobody typed into as `machine_full` until another lets go. The warm-process ceiling (`runtimes.claudeCode.maxWarmProcesses`, sized to memory when unset) guards memory: a launch past it waits for a free process in `session-pump-registry.ts`. A message a person typed, or one chat sent another, waits before its turn is built (`message-dispatcher/slot-hold.ts` asks the runtime's optional `claimTurnSlot`): it keeps its queue row, survives a restart, is checked afresh once a process is free, and after `SESSIONS.MESSAGE_SLOT_WAIT_MS` is given up, with its sender told once. Every other turn waits before it starts, for up to `SESSIONS.WARM_SLOT_WAIT_MS`. A turn with Warm agents off starts its own program and waits on the same ceiling (`slot-wait/cold-turn-slots.ts`); room turns pass only this limit, since admission never counts them toward agent chats. Session records are bookkeeping, not a limit. Past `SESSIONS.RECORDS_PER_WARM_PROCESS` times the warm ceiling, idle records are cleared least recently used first; a busy record is never cleared or refused, and busy records past that line are logged and reported as a likely leak. A new limit guards a real resource, waits when full, takes its number from the machine or a setting, names that setting in its message, and shows in Control Center. `services/runtimes/__tests__/capacity-refusal-census.test.ts` fails if an adapter refuses a turn for being full.
 
 ### Aggregated Session Listing (ADR-0310)
 
@@ -825,25 +825,27 @@ The GitHub Actions workflow (`.github/workflows/cli-smoke-test.yml`) runs smoke 
 
 ## A2A Gateway
 
-The A2A gateway (`packages/a2a-gateway/src/`) exposes DorkOS agents to external A2A-compatible clients using Google's Agent-to-Agent protocol. It is gated on the `a2a.enabled` setting (default `false`, switchable from Settings -> Advanced -> Experiments), with `DORKOS_A2A_ENABLED` overruling that setting in both directions when present, and requires Relay.
+The A2A gateway (`packages/a2a-gateway/src/`) exposes DorkOS agents to external A2A-compatible clients using Google's Agent-to-Agent protocol. It is gated on the `a2a.enabled` setting (default `false`, switchable from Settings -> Advanced -> Experiments), with `DORKOS_A2A_ENABLED` overruling that setting in both directions when present, and requires only the mesh (the agents its cards list). It does not touch Relay: no `relay.agent.*` publish, no reply subjects, no task table, no response timeout. A task is a run (spec `send-to-an-agent` §11).
 
 ### Key Modules
 
-| Module                    | Purpose                                                                                                                 |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `agent-card-generator.ts` | Generates A2A Agent Cards from Mesh agent manifests                                                                     |
-| `schema-translator.ts`    | Translates between A2A protocol types and DorkOS Relay types                                                            |
-| `task-store.ts`           | SQLite-backed task state persistence for A2A task lifecycle                                                             |
-| `dorkos-executor.ts`      | Bridges A2A task execution to Relay publish/subscribe                                                                   |
-| `http-handlers.ts`        | Fetch-style handlers (web `Request` in, `Response` out) for the A2A endpoints, over the SDK's `JsonRpcTransportHandler` |
+| Module                    | Purpose                                                                                                                                                   |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent-card-generator.ts` | Generates A2A Agent Cards from Mesh agent manifests                                                                                                       |
+| `send-request-handler.ts` | The SDK's request handler, backed by the caller's `A2aSendPort`: `message/send` is `agent.send`, `tasks/get` is `runs.get`, `tasks/cancel` is `runs.halt` |
+| `task-states.ts`          | Maps a run's state onto an A2A task state                                                                                                                 |
+| `wire-agent.ts`           | Maps the A2A wire shapes (v1.0 and v0.3) to and from the SDK's model                                                                                      |
+| `http-handlers.ts`        | Fetch-style handlers (web `Request` in, `Response` out) for the A2A endpoints, over the SDK's `JsonRpcTransportHandler`                                   |
 
 ### Data Flow
 
 ```
 External A2A Client → POST /a2a (JSON-RPC)
-  → http-handlers → schema-translator → relayCore.publish() → Agent
-Agent response → Relay subscription → schema-translator → A2A TaskStatusUpdate → SSE to client
+  → routes/a2a.ts (credential check names the caller) → routes/a2a-send-port.ts (A2aSendPort bound to that caller)
+  → http-handlers → send-request-handler → agent.send / runs.get / runs.halt / the run's own stream
 ```
+
+`messageId` is the idempotency key and `contextId` the conversation key (made from the `messageId` when absent). The caller is set by the routes from what the credential check verified, so the send's own rules (send policy, limits, level, marks) apply per caller. Cards list only agents the caller's send policy admits; another agent's card is `404`. A peer (the `MCP_API_KEY` override key, the local token) is not admitted by default: the owner turns on **Who can message this agent directly → Outside peers** per agent, or gives each peer its own program key. An audit row is written each time A2A mounts at boot, naming whether `a2a.enabled` or `DORKOS_A2A_ENABLED` turned it on.
 
 ### Auth
 

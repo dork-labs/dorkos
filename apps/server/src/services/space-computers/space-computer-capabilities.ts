@@ -10,7 +10,7 @@
  *
  * Every write to the record is a person's: no capability of this domain that
  * writes has an MCP surface, and each takes the person bar (spec §5.3, signed
- * by Security). No placement is written here before step W18.
+ * by Security). Where an agent runs, and moving it, is `placement-capabilities.ts`.
  *
  * @module services/space-computers/space-computer-capabilities
  */

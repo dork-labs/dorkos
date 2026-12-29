@@ -116,6 +116,8 @@ export interface AgentLevelBoundDeps {
   }) => Promise<AgentLaunchLevel>;
   /** Whether the agent at a folder said it reads outside text (tests pass their own). */
   readsOutsideText?: (agentPath: string) => Promise<boolean>;
+  /** Whether the chat may follow its agent up; left out, `chat-rise-facts.ts` answers. */
+  mayRise?: (sessionId: string) => boolean;
 }
 
 /** The ceiling a turn is sent with, plus one more bound that also holds. */
@@ -264,14 +266,16 @@ function turnIsMarked(opts: MessageOpts | undefined): boolean {
  * @param stored - The session's stored mode.
  * @param levelMode - The agent's level as this runtime's mode.
  * @param opts - The send's options.
+ * @param mayRise - Whether the chat may follow its agent up.
  */
-function rises(
-  runtime: AgentRuntime,
+export function rises(
+  runtime: Pick<AgentRuntime, 'type' | 'getCapabilities'>,
   sessionId: string,
   agentPath: string,
   stored: string | null | undefined,
   levelMode: string,
-  opts: MessageOpts | undefined
+  opts: MessageOpts | undefined,
+  mayRise = (id: string) => chatRiseFacts()?.mayRise(id) === true
 ): boolean {
   if (opts?.permissionMode !== undefined || opts?.unattended === true) return false;
   if (turnIsMarked(opts)) return false;
@@ -285,7 +289,7 @@ function rises(
   if (!currentLevel || clampModeToCeiling(declared, levelMode, currentLevel) === levelMode) {
     return false;
   }
-  return chatRiseFacts()?.mayRise(sessionId) === true;
+  return mayRise(sessionId);
 }
 
 /**
@@ -424,7 +428,7 @@ async function boundToLevel(
   const sent: MessageOpts | undefined =
     agent.exact &&
     levelMode !== undefined &&
-    rises(runtime, sessionId, agentPath, stored, levelMode, opts)
+    rises(runtime, sessionId, agentPath, stored, levelMode, opts, deps.mayRise)
       ? { ...(opts ?? {}), levelPermissionMode: levelMode }
       : opts;
   return boundBy(declared, level, stored, sent);

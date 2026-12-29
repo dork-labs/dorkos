@@ -63,6 +63,7 @@ const PATHS: Record<AgentComputerFeature, Path> = {
   },
   'sessions.end': CONTROL,
   'rules.copy': CONTROL,
+  'runner.lease': CONTROL,
   'tools.list': COMPUTER,
   'tools.list.exposure': COMPUTER,
   'tools.call': COMPUTER,

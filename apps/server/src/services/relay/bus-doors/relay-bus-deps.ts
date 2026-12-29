@@ -29,6 +29,7 @@ export interface RelayBusDeps {
     RelayCore,
     | 'listMessages'
     | 'getMessageDetail'
+    | 'getDeliveryReceipt'
     | 'listEndpoints'
     | 'registerEndpoint'
     | 'unregisterEndpoint'

@@ -35,6 +35,7 @@ export interface ChatStartBirth {
   allocationCreatedAt: string;
   /** Absent if a durable starter already reserved this destination. */
   mintAtFirstSettings?: (tx: DbTransaction) => void;
+  /** The mode the new chat's settings must be saved at, or null for no such check. */
   permissionMode: string | null;
   /** Local starter store's generation check on the same transaction. */
   sourceIsCurrent(tx: DbTransaction, id: string, allocation?: SessionBirthAllocation): boolean;
@@ -125,6 +126,17 @@ function chatBirth(sessionId: string, record?: StartedByInsert): ChatStartBirth 
     },
   };
   return Object.freeze(birth);
+}
+
+/**
+ * A birth whose chat is saved at `mode`. The start record states the level the
+ * chat runs at, which follows its agent, so the saved mode is named apart from it.
+ *
+ * @param birth - The reserved birth.
+ * @param mode - The mode the start was granted, which its settings must hold.
+ */
+export function birthSavedAt(birth: ChatStartBirth, mode: string): ChatStartBirth {
+  return Object.freeze({ ...birth, permissionMode: mode });
 }
 
 /** A start with no recorded starter mints at the first settings write itself. */

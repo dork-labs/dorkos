@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ArrivalRecord } from '../arrival-record.js';
+import '../../../../__tests__/setup/reaches-a-turn.js';
 
 const dirs: string[] = [];
 afterEach(() => {

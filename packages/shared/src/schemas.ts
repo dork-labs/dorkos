@@ -662,23 +662,41 @@ export const SessionStartedBySchema = z
       reason: z.string().nullable(),
       /**
        * The permission level it was started at (spec
-       * `inherited-start-permission`): the mode granted, on this chat's own
+       * `inherited-start-permission`): the mode it ran at, on this chat's own
        * runtime, and whether it matched the starting chat's level at that
-       * moment. Never higher: a chat starts chats at its own level or lower.
+       * moment. It follows its agent's level, so it can differ either way.
        * Null for a chat started before the level was recorded. The record of
        * the start — the chat's mode now is its own `permissionMode`.
        */
       permission: z
         .object({
-          /** The mode id granted at the start. */
+          /** The mode id it started at. */
           mode: z.string(),
-          /** Whether it was the starting chat's own mode (false: lower). */
+          /** Whether it was the starting chat's own level. */
           sameAsStarter: z.boolean(),
         })
         .nullable(),
     }),
   ])
   .openapi('SessionStartedBy');
+
+/**
+ * The computer a chat stays on after its agent moved to another one (spec
+ * `space-computer-contract` §9): the chat takes no new turn. The home fills it
+ * from its own records; nothing the other computer says is in it.
+ */
+export const SessionStaysOnSchema = z
+  .object({
+    /**
+     * The name this home gave that computer. ABSENT when the chat stays on the
+     * home itself, or the home no longer knows the computer.
+     */
+    computerName: z.string().optional(),
+  })
+  .openapi('SessionStaysOn');
+
+/** The computer a chat stays on. See {@link SessionStaysOnSchema}. */
+export type SessionStaysOn = z.infer<typeof SessionStaysOnSchema>;
 
 /** Who started a chat. See {@link SessionStartedBySchema}. */
 export type SessionStartedBy = z.infer<typeof SessionStartedBySchema>;
@@ -798,6 +816,12 @@ export const SessionSchema = z
      * started.
      */
     startedBy: SessionStartedBySchema.optional(),
+    /**
+     * Set by `GET /api/sessions/:id` when the chat's agent has moved to another
+     * computer, so the chat takes no new turn (spec `space-computer-contract`
+     * §9). ABSENT otherwise, and always absent on the list.
+     */
+    staysOn: SessionStaysOnSchema.optional(),
     /**
      * ISO-8601 timestamp of the last message a PERSON sent in this session —
      * the server half of the sidebar's interaction-recency order key
@@ -1263,8 +1287,12 @@ export function worthRetrying(receipt: InterruptReceipt): boolean {
  */
 export const QueuedWaitingOnSchema = z
   .object({
-    /** The only reason today: background work the switch would end. */
-    reason: z.literal('background-work'),
+    /**
+     * `background-work`: the agent's own work, which running it now would end.
+     * `computer-busy`: every agent program on the computer is in use. It starts
+     * once one is free, and is given up at `releaseAt`; `holding` is all zeros.
+     */
+    reason: z.enum(['background-work', 'computer-busy']),
     /** What is still running, by kind. */
     holding: z.object({
       /** Helper agents. */
@@ -1346,11 +1374,12 @@ export const QueuedMessageSchema = z
     /**
      * A restored draft of a chat on another computer: why its words came back
      * (the home lost touch with that computer, or it restarted) and the name
-     * the home gave it (spec `space-computer-contract` §5.2, W17).
+     * the home gave it (spec `space-computer-contract` §5.2, W17). `computer_busy`:
+     * any chat, when no agent program came free for the words in a day.
      */
     restoredFrom: z
       .object({
-        why: z.enum(['lost_contact', 'computer_restarted']),
+        why: z.enum(['lost_contact', 'computer_restarted', 'computer_busy']),
         /** Absent when the home keeps no record of that computer. */
         computerName: z.string().optional(),
       })

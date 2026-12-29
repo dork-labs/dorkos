@@ -11,6 +11,7 @@ import path from 'node:path';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { auditEvents, type Db } from '@dorkos/db';
 import { createServerRefs } from '../../server-refs.js';
+import '../../../__tests__/setup/reaches-a-turn.js';
 
 const refs = {
   ...createServerRefs(),

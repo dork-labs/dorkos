@@ -64,7 +64,7 @@ const FLOOR: Pick<PermissionModeDescriptor, 'asks' | 'reach'> = { asks: 'always'
 /** What {@link FLOOR} is called in a refusal. */
 const FLOOR_LABEL = 'Read only';
 
-/** The permission level a started session was granted. */
+/** The permission level a started session was granted, or runs at. */
 export interface SessionStartPermission {
   /** The mode id it runs at, on its own runtime. */
   mode: string;

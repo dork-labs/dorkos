@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMockTransport, withSpacesExperiment } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
 import { TooltipProvider } from '@/layers/shared/ui';
+import { RemoteCommunityRoster } from '../ui/RemoteCommunityRoster';
 import { RemoteCommunityTeammates } from '../ui/teammates/RemoteCommunityTeammates';
 
 afterEach(cleanup);
@@ -114,5 +115,82 @@ describe('the Teammates block', () => {
     await waitFor(() =>
       expect(transport.setCommunityWakeAgentsFrom).toHaveBeenCalledWith('a', 'me')
     );
+  });
+});
+
+describe('a space that asks who can wake the agents first', () => {
+  const MESSAGE = 'First, pick who can wake your agents, below.';
+  const SAVED = 'Saved. Now press Add to space.';
+
+  /** Adds Scout once, and the space answers with its ask. */
+  async function mountAsked() {
+    const transport = withSpacesExperiment(createMockTransport());
+    vi.mocked(transport.listMeshAgents).mockResolvedValue({
+      agents: [{ id: 'local-scout', name: 'Scout' }],
+    } as never);
+    vi.mocked(transport.listRemoteCommunityAgents).mockResolvedValue([]);
+    vi.mocked(transport.enrollRemoteCommunityAgent).mockRejectedValueOnce(
+      Object.assign(new Error('The server’s own words'), { code: 'space_wake_choice_required' })
+    );
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <TransportProvider transport={transport}>
+          <TooltipProvider>
+            <RemoteCommunityRoster
+              roster={undefined}
+              failed={false}
+              canMention
+              onMention={() => undefined}
+              community="a"
+              roomId="general"
+              online
+              canEnroll
+              agentsKey="k"
+              accessFingerprint="f"
+            />
+          </TooltipProvider>
+        </TransportProvider>
+      </QueryClientProvider>
+    );
+
+    fireEvent.click(await screen.findByLabelText('Local agent'));
+    fireEvent.click(await screen.findByRole('option', { name: 'Scout' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to space' }));
+    expect(await screen.findByText(MESSAGE)).toBeInTheDocument();
+    return transport;
+  }
+
+  it('says so, saves either pick, even the one in effect, then leads back to adding', async () => {
+    // Purpose: a select reports only a change, so fails if the value in effect stays shown as
+    // picked and choosing it saves nothing, or if the old ask still shows once it is saved.
+    const transport = await mountAsked();
+    const wake = await screen.findByLabelText('Who can wake your agents');
+    await waitFor(() => expect(wake).toHaveTextContent('Choose who'));
+    expect(wake).toHaveFocus();
+    fireEvent.click(wake);
+    fireEvent.click(await screen.findByRole('option', { name: 'Anyone in this space' }));
+    await waitFor(() =>
+      expect(transport.setCommunityWakeAgentsFrom).toHaveBeenCalledWith('a', 'members')
+    );
+    await waitFor(() => expect(wake).toHaveTextContent('Anyone in this space'));
+
+    expect(await screen.findByText(SAVED)).toBeInTheDocument();
+    expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument();
+    const add = screen.getByRole('button', { name: 'Add to space' });
+    expect(add).toHaveFocus();
+    expect(transport.enrollRemoteCommunityAgent).toHaveBeenCalledTimes(1);
+    fireEvent.click(add);
+    await waitFor(() => expect(transport.enrollRemoteCommunityAgent).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText(SAVED)).not.toBeInTheDocument();
+  });
+
+  it('drops the ask when the space adds the agent without a pick', async () => {
+    // Purpose: a space can stop asking in between, so fails if its old ask stays on screen.
+    const transport = await mountAsked();
+    fireEvent.click(screen.getByRole('button', { name: 'Add to space' }));
+    await waitFor(() => expect(transport.enrollRemoteCommunityAgent).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument());
   });
 });

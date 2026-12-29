@@ -7,7 +7,7 @@ import { useMemo } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import type { InteractionPendingEvent } from '@dorkos/shared/interaction-events';
 import {
-  agentNameFromCwd,
+  askerFallbackName,
   describeInteraction,
   useSettlingAsks,
 } from '@/layers/entities/attention';
@@ -92,9 +92,9 @@ export function AskList({ asks, agentNames, onOpenSession, emptyState, holds }: 
           group.kind === 'stack' ? (
             <AskStack
               key={group.key}
-              cwd={group.asks[0].cwd}
+              asker={group.asks[0]}
               headline={`${
-                agentNames?.[group.asks[0].sessionId] ?? agentNameFromCwd(group.asks[0].cwd)
+                agentNames?.[group.asks[0].sessionId] ?? askerFallbackName(group.asks[0])
               } wants to run ${group.asks.length} things`}
               items={group.asks.map((ask) => ({
                 id: ask.interaction.id,

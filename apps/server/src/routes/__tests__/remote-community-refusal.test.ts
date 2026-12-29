@@ -43,6 +43,7 @@ describe('communityRefusal', () => {
     [new PinnedHttpError(403, 'COMMUNITY_MUTED'), 403, 'space_muted'],
     [new PinnedHttpError(429, 'COMMUNITY_SLOW_MODE'), 429, 'space_slow_mode'],
     [new PinnedHttpError(403, 'COMMUNITY_RULES_NOT_ACCEPTED'), 403, 'space_rules_not_accepted'],
+    [new PinnedHttpError(403, 'AGENT_WAKE_CHOICE_REQUIRED'), 403, 'space_wake_choice_required'],
     [new PinnedHttpError(503, 'COMMUNITY_SUSPENDED'), 423, 'space_suspended'],
     [new CommunityRoomNotFoundError(community, 'room-a'), 404, 'not_found'],
     [new StaleCommunityCursorError(community, 'room-a', 'stale'), 412, 'precondition_failed'],

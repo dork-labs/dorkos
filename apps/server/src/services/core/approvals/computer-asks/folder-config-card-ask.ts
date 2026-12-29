@@ -21,6 +21,7 @@ import type {
   FolderConfigRequest,
 } from '@dorkos/shared/computer-asks';
 import { hashApprovalInput, quoteSummaryValue, storableDetail } from '@dorkos/shared/approval-text';
+import { sweepSetupText } from '@dorkos/shared/setup-card-text';
 import type { ApprovalBinding } from '../approval-service.js';
 import { logger } from '../../../../lib/logger.js';
 import type { FolderAllowApprovalGateway } from './folder-allows-card-ask.js';
@@ -123,7 +124,7 @@ export async function raiseFolderConfigCard(
     ...binding,
     summary: summariseFolderConfig(request),
     // A card with a detail never offers "Always": every change is seen first.
-    ...(request.detail ? { detail: storableDetail(request.detail) } : {}),
+    ...(request.detail ? { detail: storableDetail(sweepSetupText(request.detail)) } : {}),
     requestedBy: request.agentName,
   });
   logger.info("[FolderConfig] Waiting on a person to allow an agent's changed folder settings", {

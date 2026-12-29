@@ -7,12 +7,7 @@ import type { ApiEnv } from '../http/api-chain.js';
 import type { AccountOwnerWording } from './cloud-owner-bar.js';
 import type { StagingError } from '../services/core/cloud/community-move-upload.js';
 import { stagingRefusal } from '../services/core/cloud/staging-refusals.js';
-import { problemOf } from '../services/core/cloud/v1-client.js';
-import {
-  SPACE_UNREACHABLE,
-  spaceWriteRefusal,
-} from '../services/core/cloud/cloud-write-refusals.js';
-import { logger, logError } from '../lib/logger.js';
+import { spaceWriteRefusal } from '../services/core/cloud/cloud-write-refusals.js';
 
 /**
  * What moving a space says when it refuses a caller that is not the person who
@@ -69,23 +64,6 @@ export function stagingProblem(c: Context, error: StagingError): Response {
  */
 export function writeFailed(c: Context<ApiEnv>, error: unknown, what: string) {
   return c.json(spaceWriteRefusal(error, what));
-}
-
-/**
- * Answer a failed read with a `502 upstream_unavailable` and nothing from the service.
- *
- * @param c - The request's context.
- * @param error - What the read rejected with.
- * @param what - What was being read, for the log line.
- */
-export function readFailed(c: Context<ApiEnv>, error: unknown, what: string) {
-  const cause = problemOf(error);
-  logger.warn(`[Cloud] Could not read ${what}`, {
-    ...logError(error),
-    code: cause?.code,
-    status: cause?.status,
-  });
-  return problem(c, 'upstream_unavailable', { detail: SPACE_UNREACHABLE });
 }
 
 /**

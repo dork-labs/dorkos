@@ -25,6 +25,7 @@ import { resolveCaller } from '../../routes/room-caller.js';
 import { logConfigWrite } from '../../services/core/operator/config-write.js';
 import { env } from '../../env.js';
 import { checkA2aExposure } from '../../services/core/auth/exposure-guard.js';
+import { recordA2aMount, type A2aSwitch } from '../../services/core/auth/remote-mcp-audit.js';
 import { hasAnyUser } from '../../services/core/auth/index.js';
 import { logger } from '../../lib/logger.js';
 import { bootProgress } from '../boot-watch/boot-progress.js';
@@ -43,7 +44,6 @@ import type { WireSessionServicesResult } from './session-services.js';
 import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
 import type { ServerRefs } from '../server-refs.js';
 import { spendTapRefusal } from '../../services/connectors/spending/spend-gate.js';
-import { searchAnswerer } from '../../services/search/index.js';
 import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
 import {
   describeApprovalCapability,
@@ -172,13 +172,6 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     },
   };
 
-  // Message search — "where did we talk about X", over the derived index the
-  // reconciler above keeps caught up (message-search spec §6, §7). Always
-  // mounted and read-only. An install whose index is empty answers `[]`, which is
-  // the honest answer and needs no flag; who may see what is resolved per request
-  // through the rooms domain, never from this line.
-  deps.search = { answer: searchAnswerer(db) };
-
   // Template catalog — always available, merges built-in + user templates.
   // Served from the Hono `/api` app, like the saved chat folders beside it.
   deps.templates = { dorkHome };
@@ -231,12 +224,6 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   deps.push = { subscriptions: pushSubscriptions, channel: webPushChannel };
   mountedRouters.push('push');
 
-  // The bell and the Activity inbox answer extension decisions here (spec
-  // `flow-multiproject` §7.3). Always mounted: with no extension system it
-  // simply lists nothing.
-  deps.extensionDecisions = { activity: activityService };
-  mountedRouters.push('extension-decisions');
-
   // Extensions — managing them, and each running extension's own API under
   // `/api/ext/:id/*` — when the extension system initialized successfully.
   if (refs.extensionManager) {
@@ -254,18 +241,18 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     mountedRouters.push('discovery');
   }
 
-  // Mount A2A gateway if enabled — requires both Relay (message routing) and Mesh (agent registry)
+  // Mount A2A gateway if enabled — requires the mesh (the agents its cards
+  // describe). Every A2A call runs as a direct send (`routes/a2a-send-port.ts`).
   //
   // The gate is `a2a.enabled` in config, with `DORKOS_A2A_ENABLED` winning in
   // BOTH directions when it is present — the same shape Tasks and Relay use
   // above, so a headless deployment keeps deciding from its environment and the
   // Experiments section can honestly report the setting as locked (DOR-1304).
+  // eslint-disable-next-line no-restricted-syntax -- Checking presence, not value: env.ts can't distinguish "unset" from "set to false"
+  const a2aSwitch: A2aSwitch = 'DORKOS_A2A_ENABLED' in process.env ? 'env' : 'config';
   const a2aEnabled =
-    // eslint-disable-next-line no-restricted-syntax -- Checking presence, not value: env.ts can't distinguish "unset" from "set to false"
-    'DORKOS_A2A_ENABLED' in process.env
-      ? env.DORKOS_A2A_ENABLED
-      : (configManager.get('a2a')?.enabled ?? false);
-  if (a2aEnabled && refs.relayCore && refs.meshCore) {
+    a2aSwitch === 'env' ? env.DORKOS_A2A_ENABLED : (configManager.get('a2a')?.enabled ?? false);
+  if (a2aEnabled && refs.meshCore) {
     // The A2A surface is guarded by decideMcpAuth for the 'a2a' surface. For a
     // person at this computer the per-instance local token gates JSON-RPC execution, but
     // that token is a loopback-trust mechanism (a 0600 file only a local operator
@@ -307,8 +294,6 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
       // check and the two limiters) answer from the Hono chain: `routes/a2a.ts`.
       deps.a2a = {
         meshCore: refs.meshCore,
-        relay: refs.relayCore,
-        db,
         baseUrl,
         version: env.DORKOS_VERSION_OVERRIDE ?? '0.0.0',
         rpcMaxPerMinute: env.DORKOS_A2A_RPC_RATE_LIMIT,
@@ -327,6 +312,7 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
       logger.info(
         `[A2A] Gateway mounted (fleet card: /.well-known/agent-card.json, RPC: POST /a2a, ${a2aAuthMode})`
       );
+      recordA2aMount(a2aSwitch);
     }
   }
 
@@ -356,7 +342,6 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     legacyRecordSweep,
     currentMeshCore: () => refs.meshCore,
     currentSweptProjects: () => refs.sweptProjects,
-    currentCapabilityRegistry: () => refs.capabilityRegistry,
     mountedRouters,
     honoDeps: deps,
   }));

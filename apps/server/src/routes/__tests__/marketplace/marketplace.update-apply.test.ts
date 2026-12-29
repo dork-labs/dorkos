@@ -4,23 +4,15 @@
  * `POST /updates`: applying updates, held to exactly what the person was shown
  * (DOR-2306), with an agent's apply waiting on a person's card.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { mkdirSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
+import { noopLogger } from '@dorkos/shared/logger';
 
-// Which arguments each reinstall is authorized with is the point of several
-// cases, so the gate's entry is wrapped in a spy that still runs the real gate.
-vi.mock('../../../services/core/capabilities/index.js', async (importActual) => {
-  const actual =
-    await importActual<typeof import('../../../services/core/capabilities/index.js')>();
-  return { ...actual, authorizeCapability: vi.fn(actual.authorizeCapability) };
-});
-
-import { authorizeCapability } from '../../../services/core/capabilities/index.js';
+import { marketplaceApplyUpdatesCapability } from '../../../services/marketplace/doors/marketplace-apply-updates-capability.js';
 import type { DisclosedEffects } from '../../../services/marketplace/preview/disclosed-effects.js';
 import {
   buildSamplePluginManifest,
-  registryAskingForInstalls,
   runs,
   useMarketplaceRoutes,
   writePackageManifest,
@@ -28,12 +20,13 @@ import {
 
 const h = useMarketplaceRoutes();
 
-/** The input every `marketplace.install` gate call was made with. */
-function installGateInputs(): unknown[] {
-  return vi
-    .mocked(authorizeCapability)
-    .mock.calls.filter(([, id]) => id === 'marketplace.install')
-    .map(([, , input]) => input);
+/** The older action each reinstall is decided as, in order, before anything runs. */
+async function decidedAs(input: { projectPath?: string; targets: ReturnType<typeof shown>[] }) {
+  const { callerSplit } = marketplaceApplyUpdatesCapability;
+  return callerSplit!.gateAs!(
+    { logger: noopLogger, marketplaceDeps: h.marketplaceDeps },
+    { apply: true, ...input }
+  );
 }
 
 let agentDir: string;
@@ -139,7 +132,6 @@ describe('POST /updates', () => {
     expect(perPackage.body.issues).toBeDefined();
     expect(h.updateFlow.run).not.toHaveBeenCalled();
     expect(h.updateFlow.planInstallations).not.toHaveBeenCalled();
-    expect(installGateInputs()).toEqual([]);
   });
 
   it('applies exactly what the person was shown, held to it, and records their approval', async () => {
@@ -212,6 +204,17 @@ describe('POST /updates', () => {
     expect(h.consent.settle).not.toHaveBeenCalled();
   });
 
+  it('changes nothing when an update appears after it told the person nothing was due', async () => {
+    // Nothing was due, so nobody confirmed anything: the call may only report.
+    h.updateFlow.planInstallations.mockResolvedValueOnce({ checks: [], steps: [] });
+
+    const res = await applyShown(globalRoot());
+
+    expect(res.status).toBe(412);
+    expect(h.updateFlow.planInstallations).toHaveBeenCalledTimes(2);
+    expect(h.updateFlow.applyPlan).not.toHaveBeenCalled();
+  });
+
   it('404s an install path that is not in view, before anything runs', async () => {
     const res = await applyShown('/nowhere/sample-plugin');
 
@@ -247,7 +250,9 @@ describe('POST /updates', () => {
     expect(
       plan.installations.map((r: { package: { installPath: string } }) => r.package.installPath)
     ).toEqual([projectRoot]);
-    expect(installGateInputs()).toEqual([{ name: 'sample-plugin', projectPath: link }]);
+    expect(await decidedAs({ projectPath: link, targets: [shown(projectRoot)] })).toEqual([
+      { id: 'marketplace.install', input: { name: 'sample-plugin', projectPath: link } },
+    ]);
     expect(h.onPluginsChanged).toHaveBeenCalledWith({
       projectPath: link,
       packageName: 'sample-plugin',
@@ -257,58 +262,23 @@ describe('POST /updates', () => {
 });
 
 describe('POST /updates and the tier gate', () => {
-  it('authorizes every distinct reinstall as marketplace.install, with its own scope, first', async () => {
-    // Asking only about the first would let the rest run unasked.
-    await applyShown(globalRoot(), agentRoot(), otherRoot());
-
-    expect(installGateInputs()).toEqual([
-      { name: 'other-plugin' },
-      { name: 'sample-plugin' },
-      { name: 'sample-plugin', projectPath: agentDir },
-    ]);
-  });
-
-  it('stops at a refusal of a LATER reinstall, and runs nothing', async () => {
-    // Once-only, so the next test gets the real gate back.
-    vi.mocked(authorizeCapability)
-      .mockImplementationOnce(vi.mocked(authorizeCapability).getMockImplementation()!)
-      .mockReturnValueOnce({
-        outcome: 'denied',
-        payload: {
-          status: 'denied',
-          capabilityId: 'marketplace.install',
-          capabilityTitle: 'Install a package',
-          tier: 'act',
-          reason: 'permission_blocked',
-          approvable: false,
-          message: 'no',
-        },
-      } as unknown as ReturnType<typeof authorizeCapability>);
-
-    const res = await applyShown(globalRoot(), agentRoot());
-
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('forbidden');
-    expect(installGateInputs()).toHaveLength(2);
-    expect(h.updateFlow.planInstallations).not.toHaveBeenCalled();
-  });
-
-  it('refuses an agent a batch that would need a person to approve each install, and runs nothing', async () => {
-    // A batch cannot carry one tier token per package.
-    h.gateRegistry = registryAskingForInstalls();
-    h.agentHeader = 'agent-token';
-
-    const res = await applyShown(globalRoot());
-
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('needs_approval');
-    expect(h.updateFlow.planInstallations).not.toHaveBeenCalled();
-    expect(installGateInputs()).toEqual([]);
-    expect(h.approvals.listPending()).toEqual([]);
+  it('decides every distinct reinstall as marketplace.install, with its own scope', async () => {
+    // Asking only about the first would let the rest run unasked. That one refusal stops them all
+    // is the gate's own rule (`authorize-capability-batch.test.ts`).
+    expect(
+      await decidedAs({ targets: [globalRoot(), agentRoot(), otherRoot()].map(shown) })
+    ).toMatchObject({
+      id: 'marketplace.install',
+      inputs: [
+        { name: 'other-plugin' },
+        { name: 'sample-plugin' },
+        { name: 'sample-plugin', projectPath: agentDir },
+      ],
+    });
   });
 
   it('still lets the person in the app apply a batch when install asks for approval', async () => {
-    h.gateRegistry = registryAskingForInstalls();
+    h.askForInstalls();
 
     const res = await applyShown(globalRoot());
 

@@ -48,6 +48,7 @@ function ports(over: Partial<RulesSignerPorts> = {}) {
         return version;
       },
     },
+    lease: { leftMs: () => 300_000 },
     sign: (data: Uint8Array) => sign(null, data, homeKey.privateKey),
     ...over,
   };
@@ -115,6 +116,19 @@ describe('the rules signer', () => {
     };
     expect(signRulesCopy(big, ports())).toEqual({ ok: false, reason: 'too_large' });
   });
+
+  it('never signs a copy past its agent’s runner lease, and none without one (W18)', () => {
+    const left = { ms: 120_000 };
+    const p = ports({ lease: { leftMs: () => left.ms } });
+    const short = signRulesCopy(run(1), p);
+    expect(short.ok && short.value.copy.lifeMs).toBe(120_000);
+    const shorter = signRulesCopy(run(1), p, 60_000);
+    expect(shorter.ok && shorter.value.copy.lifeMs).toBe(60_000);
+    left.ms = 0;
+    expect(signRulesCopy(run(1), p)).toEqual({ ok: false, reason: 'no_runner_lease' });
+    // Refused before it took a version.
+    expect(p.rows.get(run(1).runId)).toBe(2);
+  });
 });
 
 describe('putRules and dropRules', () => {
@@ -162,6 +176,34 @@ describe('the home’s view of a copy', () => {
     now += 1;
     expect(home.views.live(runId(1))).toBeNull();
   });
+});
+
+describe('an agent leaving a computer (W18)', () => {
+  const other = { ...run(3), agentId: '01KJXYKJYW4N8QGQ5W4GB6YA02' };
+
+  it.each([true, false])(
+    'drops its turns’ and background copies alone (connected: %s)',
+    async (connected) => {
+      const home = new HomeRules(ports(), () => 0);
+      const ack = channel((request) => ({
+        runId: (request as { runId: string }).runId,
+        version: 1,
+      }));
+      for (const one of [run(1), run(2), other]) await home.putRules(ack.end, one);
+      await home.endTurn(ack.end, run(2), { backgroundWorkIds: ['w1'] });
+      const told: unknown[] = [];
+      home.onBackground((event) => told.push(event));
+      ack.sent.length = 0;
+      await home.dropAgent(COMPUTER, run(1).agentId, connected ? ack.end : null);
+      expect(ack.sent.map(({ frame }) => frame.request)).toEqual(
+        connected ? [1, 2].map((n) => ({ op: 'rules.drop', runId: runId(n) })) : []
+      );
+      expect(home.views.onComputer(COMPUTER).map((view) => view.run.runId)).toEqual([runId(3)]);
+      expect(told).toEqual([
+        { kind: 'dropped', computerId: COMPUTER, runId: runId(2), why: 'moved' },
+      ]);
+    }
+  );
 });
 
 describe('renewals', () => {

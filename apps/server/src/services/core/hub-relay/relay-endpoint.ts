@@ -59,6 +59,7 @@ import {
 } from './hub-relay-registry.js';
 import { SERVED_READ_FEATURES } from '@dorkos/shared/wire/reads';
 import { AGENTS_SYNC_FEATURES, AGENTS_SYNC_LAUNCH_FEATURE } from '@dorkos/shared/wire/agents';
+import { RUNNER_LEASE_FEATURE } from '@dorkos/shared/wire/status';
 import { forwardingRuntimes } from './forwarding-runtime/index.js';
 import type { HomeCallServer } from './agent-computer-hello.js';
 import { serveAsk, serveReport } from './records-receiver/index.js';
@@ -180,7 +181,7 @@ export function recordedConnection(
 /**
  * What this home speaks with an agent computer (spec `space-computer-contract`
  * §5): its status, which the connection takes itself (with a run of refusals
- * it met, W6), giving up a call, the reads it sends (W8), and its agents'
+ * it met, W6, and the runner leases it holds, W18), giving up a call, the reads it sends (W8), and its agents'
  * facts (W11), which it sends only for a placed agent, so nothing goes before
  * W18 writes a placement, with the runtime each computer says would run one
  * (`agents.sync.launch`, W11 PR2), kept as a label. It serves the records and
@@ -194,6 +195,7 @@ export const HOME_CALLS: HomeCallServer = {
     'computer.status',
     'computer.status.runs',
     'computer.status.refusals',
+    RUNNER_LEASE_FEATURE,
     'call.cancel',
     ...SERVED_READ_FEATURES,
     ...AGENTS_SYNC_FEATURES,

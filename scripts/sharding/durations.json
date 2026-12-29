@@ -2337,7 +2337,6 @@
     "apps/server/src/routes/__tests__/events.test.ts": 122,
     "apps/server/src/routes/__tests__/extension-api.test.ts": 74,
     "apps/server/src/routes/__tests__/extension-app-call.test.ts": 2145,
-    "apps/server/src/routes/__tests__/extension-decision-problems.test.ts": 14,
     "apps/server/src/routes/__tests__/extension-decisions.test.ts": 1175,
     "apps/server/src/routes/__tests__/extension-frame.test.ts": 26,
     "apps/server/src/routes/__tests__/extension-media.test.ts": 346,

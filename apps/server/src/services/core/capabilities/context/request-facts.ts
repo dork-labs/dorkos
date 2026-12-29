@@ -7,8 +7,10 @@
  * @module services/core/capabilities/context/request-facts
  */
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
+import type { Problem } from '@dorkos/shared/problem';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
 import { localSpaceId } from '../../../../lib/identity/space-id.js';
+import type { SettingsCaller } from '../../config/settings-read/settings-caller.js';
 import type { HttpCallerFacts } from './caller-facts.js';
 import type { ConfigWriteAuthority } from '../../operator/config-write.js';
 
@@ -241,8 +243,20 @@ export interface CapabilityRequestFacts {
    */
   readonly configWrite?: ConfigWriteAuthority;
   /**
+   * The front-door bar for opening network access on this request (`lib/http/front-door-bar.ts`,
+   * subject `network access`), only for the capability that declares the `frontDoorPerCall`
+   * request fact. Nothing is asked until the handler runs it: the refusal, or `null`.
+   */
+  readonly frontDoorPerCall?: () => Problem | null;
+  /**
    * The answers about its caller a capability declares (`http.callerFacts`), and no others. Absent
    * for a capability that declares none, and on MCP and in-process calls.
    */
   readonly callerFacts?: HttpCallerFacts;
+  /**
+   * What the settings read tells this caller about its own connection (`settingsCallerOf`,
+   * `routes/config-caller.ts`), only for a capability that declares the `configCaller` request
+   * fact. Nothing is worked out until a handler asks. A description, never authority.
+   */
+  readonly configCaller?: () => Promise<SettingsCaller>;
 }

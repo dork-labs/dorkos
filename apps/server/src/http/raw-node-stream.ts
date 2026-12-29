@@ -102,7 +102,7 @@ export async function streamToNodeResponse<E extends RawNodeStreamEnv>(
  * @param kind - What it is (`live-connections.ts`); a stream by default.
  * @returns Unregister.
  */
-export function registerWithSignIn<E extends Env>(
+function registerWithSignIn<E extends Env>(
   c: Context<E>,
   close: () => void,
   kind: LiveConnectionKind = 'stream'

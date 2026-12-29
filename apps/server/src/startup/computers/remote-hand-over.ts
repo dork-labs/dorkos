@@ -14,12 +14,11 @@
  * @module startup/computers/remote-hand-over
  */
 import type { Db } from '@dorkos/db';
-import type { RuntimeCapabilities, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
-import { READ_ONLY_LEVEL, levelOfMode } from '@dorkos/shared/permission-semantics';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
 import { hostRefOf } from '@dorkos/shared/space-computers';
 import type { AgentFactsPort } from '@dorkos/shared/agent-facts';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
+import type { SessionStaysOn } from '@dorkos/shared/schemas';
 import type { Task, TaskRun } from '@dorkos/shared/types';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import type { TurnPromptBlocks } from '@dorkos/shared/wire/turns';
@@ -44,6 +43,7 @@ import {
   HomeRules,
   type RulesChannel,
 } from '../../services/core/hub-relay/rules-copy/home-rules.js';
+import { homeRunnerLeases } from '../../services/core/hub-relay/runner-lease/home-runner-leases.js';
 import {
   RemoteRunRules,
   installRemoteRunRules,
@@ -64,6 +64,9 @@ import { ChatComputerBindings } from '../../services/runs/remote-runs/chat-bindi
 import { RemoteChatQueue } from '../../services/runs/remote-runs/remote-chat-queue.js';
 import { sendLateStop } from '../../services/runs/remote-runs/late-stops.js';
 import { remoteRunLeases } from '../../services/runs/remote-runs/remote-lease.js';
+import { chatStaysOn } from '../../services/runs/remote-runs/chat-stays-on.js';
+import type { RemoteTargetSources } from '../../services/runs/remote-runs/remote-target.js';
+import { AgentWork } from '../../services/runs/remote-runs/agent-work.js';
 import {
   keepRunBounds,
   runBoundsOf,
@@ -78,18 +81,26 @@ import {
 } from '../../services/runs/turn-levels/run-marks.js';
 import { createRunRulesVersion } from '../../services/runs/rules-version/run-rules-version.js';
 import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
-import { resolveAgentLaunchLevel } from '../../services/session/resolution/agent-launch-level.js';
 import { everyIdOf } from '../../services/session/resolution/session-key-registry.js';
 import { sessionAgentFacts } from '../../services/session/turn-port/agent-facts.js';
-import { getComputerTurnPort } from '../../services/session/turn-port/index.js';
+import { getComputerTurnPort, queueRowExists } from '../../services/session/turn-port/index.js';
+import { chatsHoldingWork } from '../../services/session/running-chats/background-work.js';
 import { turnTrustOf } from '../../services/session/turn-port/intents/command-intent-launch.js';
 import type { TaskStore } from '../../services/tasks/task-store.js';
 import type { ServerRefs } from '../server-refs.js';
-import { remoteComputerStateOf, wireComputerReads } from '../space-computers.js';
+import {
+  computerNameOfRef,
+  noteLeaseRefused,
+  remoteComputerStateOf,
+  runnerLeaseNamed,
+  setAgentWork,
+  wireComputerReads,
+} from '../space-computers.js';
 import { turnToolList } from '../runtimes/turn-tool-list.js';
 import { localExtensionSource } from './extension-starts.js';
 import { keepChatMarks, keepRunMarksOnChat, withChatMark } from './remote-chat-marks.js';
 import { noteRemoteStart } from './remote-clean-turn.js';
+import { agentRuntimeOf, homeLevelOf, type HomeLevelSources } from './remote-level.js';
 import { RemoteRulesRestore } from './remote-rules-restore.js';
 import { remoteRenewals, stopBackground } from './remote-renewals.js';
 import { RemoteLivenessLines } from './remote-liveness.js';
@@ -102,70 +113,6 @@ const LIVENESS_CHECK_MS = 30_000;
 
 /** A run the home still counts as live. */
 const LIVE = new Set(['starting', 'started', 'running']);
-
-/**
- * Where the agent's level is read from, beside the runtime's modes.
- *
- * @internal Exported for testing.
- */
-export interface HomeLevelSources {
-  /** The agent's home on this home, or `undefined` when Mesh does not know it. */
-  agentPath(agentId: string): string | undefined;
-  /**
-   * The agent's own runtime for a run (`claude-code`, never the forwarding
-   * runtime the chat is bound to here): the chat binding's runtime type, else
-   * the agent's configured runtime, or `null` when neither names one.
-   */
-  runtimeOf(sessionId: string, agentId: string): string | null;
-  /** A runtime's declared capabilities, or `undefined`; the runtime registry's by default. */
-  capabilitiesOf?: (type: string) => RuntimeCapabilities | undefined;
-  /** The agent's level on a runtime; the server's own reader by default. */
-  readLevel?: typeof resolveAgentLaunchLevel;
-}
-
-/** A runtime's capabilities from this home's runtime registry. */
-function registeredCapabilities(type: string): RuntimeCapabilities | undefined {
-  return runtimeRegistry.has(type) ? runtimeRegistry.get(type).getCapabilities() : undefined;
-}
-
-/**
- * The agent's level for one remote run, as this home reads it: from the
- * agent's home here, through the modes of the agent's own runtime as this home
- * registers it. A forwarding runtime declares no modes and no config section,
- * so it is never the one read through.
- *
- * It fails closed: a level that cannot be read holds the run to the strictest
- * level, read only and always asking, never the runtime's default. That is no
- * home, no runtime, a runtime that declares no modes (a forwarding one
- * included), a read that throws, a stop set with no mode for it, and a mode
- * the runtime does not declare. Nothing configured anywhere is no bound, as
- * for a chat on this Mac.
- *
- * @param sources - The agent's home, its runtime and the level reader.
- * @param inputs - The run's inputs.
- * @internal Exported for testing.
- */
-export async function homeLevelOf(
-  sources: HomeLevelSources,
-  inputs: Pick<RemoteRunInputs, 'agentId' | 'sessionId'>
-): Promise<TurnPermissionLevel | null> {
-  const agentPath = sources.agentPath(inputs.agentId);
-  const type = sources.runtimeOf(inputs.sessionId, inputs.agentId);
-  const capabilities =
-    type === null || type.startsWith(FORWARDING_RUNTIME_PREFIX)
-      ? undefined
-      : (sources.capabilitiesOf ?? registeredCapabilities)(type);
-  if (agentPath === undefined || capabilities === undefined) return READ_ONLY_LEVEL;
-  if (capabilities.permissionModes.values.length === 0) return READ_ONLY_LEVEL;
-  try {
-    const read = sources.readLevel ?? resolveAgentLaunchLevel;
-    const { stop, mode } = await read({ agentPath, capabilities });
-    if (mode === undefined) return stop === null ? null : READ_ONLY_LEVEL;
-    return levelOfMode(capabilities.permissionModes, mode) ?? READ_ONLY_LEVEL;
-  } catch {
-    return READ_ONLY_LEVEL;
-  }
-}
 
 /**
  * The task and task run a task's turn is for, from the home's task store: a
@@ -211,23 +158,6 @@ export function remoteTaskStart(
 }
 
 /**
- * The agent's own runtime for a remote run, whose modes this home declares:
- * the chat binding's runtime type, else the agent's configured runtime, else
- * `null`. Never the chat's forwarding runtime (`session_metadata.runtime`),
- * which declares no modes.
- *
- * @param bindingOf - The chat's binding to another computer, if any.
- * @param configuredOf - The agent's configured runtime, as Mesh knows it.
- * @internal Exported for testing.
- */
-export function agentRuntimeOf(
-  bindingOf: (sessionId: string) => { readonly runtimeType: string } | undefined,
-  configuredOf: (agentId: string) => string | undefined
-): HomeLevelSources['runtimeOf'] {
-  return (sessionId, agentId) => bindingOf(sessionId)?.runtimeType ?? configuredOf(agentId) ?? null;
-}
-
-/**
  * What a remote run's rules are built from, from its start. Its marks are
  * merged as a Mac's turn merges them (`turnTrustOf`, then `marksForTurn`): the
  * bound's own, the marks it carries, and its origin's, so a turn marked by
@@ -242,11 +172,14 @@ export function remoteRunInputsOf(request: TurnStartRequest, computerId: string)
     ...turnTrustOf(request),
     ...(request.continuationHold ? { continuationHold: true as const } : {}),
   });
+  // A schedule's or a chat connection's own level, as a Mac's send names it.
+  const sendMode = request.task?.permissionMode ?? request.relay?.permissionMode;
   return {
     computerId,
     sessionId: request.sessionId,
     agentId: request.agentId!,
     ...(request.permissionCeiling ? { permissionCeiling: request.permissionCeiling } : {}),
+    ...(sendMode ? { sendMode } : {}),
     ...(hasMarks(marks) ? { marks } : {}),
     ...(request.unattended ? { unattended: true } : {}),
   };
@@ -308,8 +241,13 @@ function isLiveRun(runId: string): boolean {
  *
  * @param db - The machine store.
  * @param levels - Where the agent's level is read from.
+ * @param hostOfChannel - The linked record a channel names, whose runner lease bounds each copy.
  */
-function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept: RemoteRunRules } {
+function composeRules(
+  db: Db,
+  levels: HomeLevelSources,
+  hostOfChannel: (computerId: string) => string | null
+): { home: HomeRules; kept: RemoteRunRules } {
   let home: HomeRules | null = null;
   const kept = new RemoteRunRules({
     build: (input) =>
@@ -331,6 +269,12 @@ function composeRules(db: Db, levels: HomeLevelSources): { home: HomeRules; kept
   home = new HomeRules({
     builder: { rules: (run) => kept.rulesOf(run) },
     versions: createRunRulesVersion(db),
+    lease: {
+      leftMs: ({ computerId, agentId }) => {
+        const hostId = hostOfChannel(computerId);
+        return hostId === null ? 0 : homeRunnerLeases.leftMs(hostId, agentId);
+      },
+    },
   });
   const rules = home;
   // A status answer renews only copies of runs still live, or in their background phase
@@ -368,13 +312,15 @@ function remoteHandOver(
   const computers = wireComputerReads(db);
   const bindings = new ChatComputerBindings(db);
   const keptAnswers = new PendingAnswers(db);
-  const rules = composeRules(db, {
+  const levels: HomeLevelSources = {
     agentPath: (agentId) => refs.meshCore?.getProjectPath(agentId),
     runtimeOf: agentRuntimeOf(
       (sessionId) => bindings.get(sessionId),
       (agentId) => refs.meshCore?.get(agentId)?.runtime
     ),
-  });
+    chatMode: (sessionId) => runtimeRegistry.storedPermissionModeOf(sessionId),
+  };
+  const rules = composeRules(db, levels, (computerId) => computers.hostOfChannel(computerId));
   const faces = new ComputerFaces(
     getComputerTurnPort,
     () => null,
@@ -389,7 +335,13 @@ function remoteHandOver(
     })
   );
   installComputerFaces(faces);
-  composeRemoteRunControls(computers, faces, rules.home);
+  const workNow = () => {
+    const store = getRunRecord()?.store;
+    return store ? createRunBackgroundWork(db, store) : undefined;
+  };
+  composeRemoteRunControls(computers, faces, rules.home, (runId, item) =>
+    workNow()?.stopped(runId, item)
+  );
   // After this home restarts, each run a computer still holds gets its copy again (W17).
   const restore = new RemoteRulesRestore({
     runs: { get: (runId) => getRunRecord()?.store.get(runId) },
@@ -418,10 +370,7 @@ function remoteHandOver(
         const channel = computers.channelOf(hostRef);
         return channel === null ? null : (homeComputers.reports.latest(channel)?.bootId ?? null);
       },
-      itemsOf: (runId) => {
-        const store = getRunRecord()?.store;
-        return store ? createRunBackgroundWork(db, store).itemsOf(runId) : [];
-      },
+      itemsOf: (runId) => workNow()?.unstoppedOf(runId) ?? [],
       marksOf: (runId) => {
         const store = getRunRecord()?.store;
         return store ? runMarksOf(store.frozen, runId) : undefined;
@@ -445,8 +394,21 @@ function remoteHandOver(
     if (!placed) return null;
     const hostId = placed.hostRef;
     // A computer with no channel yet is away: its runs wait, never run here.
-    return { hostId, computerId: computers.channelOf(hostId) ?? hostId };
+    return { hostId, computerId: computers.channelOf(hostId) ?? hostId, moving: placed.moving };
   };
+  const agentOfChat = (sessionId: string) =>
+    bindings.get(sessionId)?.agentId ?? resolveAgentIdForPath(sessionAgentNow(sessionId));
+  // What a move of an agent waits for (W18).
+  setAgentWork(
+    new AgentWork({
+      liveRuns: () => getRunRecord()?.store.liveRuns() ?? [],
+      waitingRuns: () => getRunRecord()?.store.waitingRuns() ?? [],
+      agentOfChat,
+      rowExists: queueRowExists,
+      holds: (runId) => getComputerTurnPort()?.holds(runId) ?? false,
+      backgroundChats: () => chatsHoldingWork(runtimeRegistry.listRuntimes()),
+    })
+  );
   return {
     queue: new RemoteChatQueue(db),
     leases: remoteRunLeases,
@@ -460,8 +422,7 @@ function remoteHandOver(
     },
     placementOf,
     computerOfHost: (hostId) => computers.channelOf(hostId),
-    agentOfChat: (sessionId) =>
-      bindings.get(sessionId)?.agentId ?? resolveAgentIdForPath(sessionAgentNow(sessionId)),
+    agentOfChat,
     bindRuntime: (sessionId, runtime) => bindings.bindRuntime(sessionId, runtime),
     // The agent's own runtime, when the computer's latest status says it runs it there.
     runtimeTypeOf: (computerId, agentId) => {
@@ -475,6 +436,8 @@ function remoteHandOver(
       return placed.homePath;
     },
     stateOf: remoteComputerStateOf,
+    leaseNamed: runnerLeaseNamed,
+    noteNoLease: noteLeaseRefused,
     faceFor: (computerId) => {
       const face = faces.for(computerId);
       if (face?.kind !== 'remote') throw new Error('This computer has no remote face.');
@@ -495,6 +458,7 @@ function remoteHandOver(
         run.id,
         {
           ...(inputs.permissionCeiling ? { permissionCeiling: inputs.permissionCeiling } : {}),
+          ...(inputs.sendMode ? { sendMode: inputs.sendMode } : {}),
           ...(inputs.unattended ? { unattended: true } : {}),
         },
         {
@@ -531,5 +495,20 @@ function remoteHandOver(
  * @param refs - The server's live references, for Mesh and the task store.
  */
 export function runStartSources(db: Db, refs: Pick<ServerRefs, 'meshCore' | 'taskStore'>) {
-  return { extensionStarts: localExtensionSource(db), remote: remoteHandOver(db, refs) };
+  const remote = remoteHandOver(db, refs);
+  targets = remote;
+  return { extensionStarts: localExtensionSource(db), remote };
+}
+
+/** What the target rule reads, once the hand-over is composed; none on an agent computer. */
+let targets: RemoteTargetSources | undefined;
+
+/**
+ * The computer a chat stays on after its agent moved away, for the chat's read
+ * (W18), or `undefined` when it can take a turn.
+ *
+ * @param sessionId - The chat.
+ */
+export function chatStaysOnNow(sessionId: string): SessionStaysOn | undefined {
+  return targets && chatStaysOn(targets, computerNameOfRef, sessionId);
 }

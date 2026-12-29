@@ -116,10 +116,7 @@ describe('the mount', () => {
   // mount, delete its hand route and its entry, and take it out of this list
   // too. Never add one.
   it('pins the hand-served list, which may only shrink', () => {
-    expect(Object.keys(HAND_SERVED_CAPABILITIES).sort()).toEqual([
-      'capabilities.list',
-      'rooms.reseat',
-    ]);
+    expect(Object.keys(HAND_SERVED_CAPABILITIES).sort()).toEqual(['capabilities.list']);
   });
 
   it('answers 404 on a declared path whose capability did not start on this server', async () => {

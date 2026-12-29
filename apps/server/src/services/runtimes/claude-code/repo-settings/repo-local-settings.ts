@@ -24,6 +24,7 @@
  */
 import { realpathSync } from 'node:fs';
 import path from 'node:path';
+import { setupValueText, unreadableText } from '@dorkos/shared/setup-card-text';
 import {
   canonicalJson,
   CODE_SETTINGS_KEYS,
@@ -65,7 +66,7 @@ export interface LocalSettingsReading {
   digest: string;
   /** The keys that make it need approval, by name only (`hooks`, `permissions.allow`). */
   keys: string[];
-  /** The approvable content, pretty, for the card. */
+  /** The approvable content, pretty, as the card shows it. */
   detail: string;
   /** False when a file can't be read: never approved, never asked about. */
   approvable: boolean;
@@ -138,7 +139,7 @@ export function readLocalSettings(
     return {
       digest: sha256(canonicalJson({ malformed: sha256(read.text) })),
       keys: ['settings.local.json'],
-      detail: read.text,
+      detail: unreadableText(read.text).shown,
       approvable: true,
       widening: NO_WIDENING,
     };
@@ -212,7 +213,7 @@ function readingOf(runsIn: string, dorkHome: string, value: unknown): LocalSetti
     .concat(Object.keys(pickedPermissions ?? {}).map((key) => `permissions.${key}`))
     .sort();
   const detail = [
-    JSON.stringify(picked, null, 2),
+    setupValueText(picked).shown,
     ...(scripts.length > 0 ? ['', 'Scripts it runs:', ...scripts.map(([rel]) => `  ${rel}`)] : []),
   ].join('\n');
   return {

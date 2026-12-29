@@ -174,11 +174,11 @@ export interface HarnessRecord {
  *
  * @param db - The harness's database.
  * @param opts - The room's slots admission asks (T10b), read at call time; the
- *   record's clock; and a pause admission reads.
+ *   record's clock; a pause admission reads; and the other computers (W15).
  */
 export function createHarnessRecord(
   db: Db,
-  opts: Pick<RunRecordOptions, 'roomSlots' | 'now' | 'recovery'> & {
+  opts: Pick<RunRecordOptions, 'roomSlots' | 'now' | 'recovery' | 'remote'> & {
     pausedAgent?: (agentId: string | null, cwd: string | undefined) => { name: string } | undefined;
   } = {}
 ): HarnessRecord {
@@ -195,6 +195,7 @@ export function createHarnessRecord(
     ...(opts.roomSlots ? { roomSlots: opts.roomSlots } : {}),
     ...(opts.now ? { now: opts.now } : {}),
     ...(opts.recovery ? { recovery: opts.recovery } : {}),
+    ...(opts.remote ? { remote: opts.remote } : {}),
   });
   live.add(record);
   return { record, computer };
@@ -207,13 +208,15 @@ export function createHarnessRecord(
  *
  * @param db - The test's database.
  * @param runner - The scripted runner the test drives.
+ * @param remote - The other computers a run may go to; none, every run is here.
  */
 export function testTurnLine(
   db: Db,
-  runner: RoomTurnRunner
+  runner: RoomTurnRunner,
+  remote?: RunRecordOptions['remote']
 ): { turns: RoomTurnRunner; connect(service: RoomService): HarnessRecord } {
   let slots: RoomSlotSeat | undefined;
-  const own = createHarnessRecord(db, { roomSlots: () => slots });
+  const own = createHarnessRecord(db, { roomSlots: () => slots, ...(remote ? { remote } : {}) });
   return {
     turns: overThePort(runner, own.computer),
     connect(service) {

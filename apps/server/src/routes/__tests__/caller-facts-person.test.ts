@@ -8,9 +8,16 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { problem } from '@dorkos/http-kit';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { honoRequestFacts } from '../../http/request-facts.js';
-import { askForPersonBeforeChat, personOnlyModeChange } from '../../http/person-session-refusal.js';
+import {
+  askForPersonBeforeChat,
+  askForPersonBeforeTaskWrite,
+} from '../../http/person-session-refusal.js';
 import { isPersonAtTheApp } from '../../lib/caller-authority.js';
-import { CapabilityToolError, composeRegistry } from '../../services/core/capabilities/index.js';
+import {
+  CapabilityToolError,
+  composeRegistry,
+  type CapabilityDefinition,
+} from '../../services/core/capabilities/index.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { sessionLauncherOf } from '../session-launcher.js';
@@ -70,7 +77,7 @@ describe('http.callerFacts, the person at the app', () => {
 
 describe('http.callerFacts, the missing person session', () => {
   /** What the handler does with it: refuse, and leave the ask to the chain. */
-  const change = (from: 'window' | 'app') => ({
+  const change = (from: 'window' | 'app'): CapabilityDefinition => ({
     ...probe(
       `probe.${from}`,
       { method: 'post', path: `/api/probe-${from}`, callerFacts: ['personSession'] },
@@ -82,14 +89,14 @@ describe('http.callerFacts, the missing person session', () => {
       }
     ),
     // It changes nothing, so a key's level never decides what is compared.
-    tier: 'observe' as const,
+    tier: 'observe',
   });
   const capabilities = [change('window'), change('app')];
   const serve = () => {
     const registry = composeRegistry([{ name: 'probe', capabilities }], { logger: noopLogger });
     const hand = new Hono<ApiEnv>();
     hand.post('/window', askForPersonBeforeChat(), (c) => c.json({ ran: true }));
-    hand.post('/app', personOnlyModeChange(), (c) =>
+    hand.post('/app', askForPersonBeforeTaskWrite(), (c) =>
       honoRequestFacts(c) ? c.json({ ran: true }) : problem(c, 'internal_error')
     );
     install.serve([
@@ -105,15 +112,10 @@ describe('http.callerFacts, the missing person session', () => {
   it.each(ROWS)('asks for it with $headers from the $from as the hand route did', async (row) => {
     serve();
     const send = async (url: string) => {
-      const { status, body } = await install
-        .as(row.kind, 'post', url)
-        .set(row.headers)
-        // The hand settings write asks only when the mode is in the body.
-        .send(url.endsWith('/hand/app') ? { permissionMode: 'plan' } : {});
+      const { status, body } = await install.as(row.kind, 'post', url).set(row.headers).send({});
       return { status, code: body.code, detail: body.detail };
     };
     const hand = await send(`/api/hand/${row.from}`);
-    // By hand, a caller with neither header fell through to the settings write's own refusal.
     const want = hand.status === 401 ? hand : { status: 200, code: undefined, detail: undefined };
     expect(await send(`/api/probe-${row.from}`)).toEqual(want);
     expect(await send(`/api/capabilities/probe.${row.from}/invoke`)).toEqual(want);

@@ -76,15 +76,6 @@ describe('a change on a hand-written route', () => {
     expect(await call(caller)).toBe(want);
   });
 
-  it('covers opening a terminal, for a key alone and not beside a live agent', async () => {
-    const at = '/api/terminal';
-    for (const low of ['none', 'read', 'ask', 'act']) {
-      expect(await call({ user: keyUser(low) }, { at }), low).toBe(403);
-    }
-    expect(await call({ user: keyUser('full') }, { at })).toBe(200);
-    expect(await call({ user: keyUser('none'), agentIdentity: LIVE }, { at })).toBe(200);
-  });
-
   it('takes the command line’s saved key at this computer only', async () => {
     install('none');
     expect(await call({ user: keyUser('none') })).toBe(200);

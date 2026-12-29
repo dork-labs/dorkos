@@ -214,7 +214,13 @@ import {
   projectRoomsRead,
 } from './service/room-read-marks.js';
 import { projectDetail } from './service/room-detail-projection.js';
-import { POST_REPLY_TO_INPUT, POST_VERBATIM_INPUT } from './service/room-post-reply-to.js';
+import { messageCard } from './service/message-card.js';
+import {
+  POST_CONFIRM_INPUT,
+  POST_REPLY_TO_INPUT,
+  POST_ROOM_INPUT,
+  POST_VERBATIM_INPUT,
+} from './service/room-post-reply-to.js';
 import { holdIfStale, noteHistoryRead, noteSeen } from './messages/room-freshness.js';
 import {
   answering,
@@ -238,6 +244,7 @@ import {
 import type { RoomMergeService } from './repo/room-merge-service.js';
 import type { RoomRepoService } from './repo/room-repo-service.js';
 import { setUpRoomFilesCapability } from './repo/room-setup-capability.js';
+import { ROOM_MERGE_ACTION } from './doors/room-merge-action.js';
 import { repoStatusCapability } from './repo/repo-status-capability.js';
 
 /**
@@ -311,13 +318,9 @@ export const roomsDomain: CapabilityDomain = {
       tier: 'act',
       area: null,
       areaNote: 'conversation verbs never get a switch',
+      ...messageCard('attachments'),
       input: z.object({
-        roomId: z
-          .string()
-          .describe(
-            'The room to post in, by its id — not its #name. Inside a room turn your room ' +
-              'context names it. You must be a member of it.'
-          ),
+        roomId: POST_ROOM_INPUT,
         text: z.string().min(1).max(8000).describe('What to say. @x wakes x; cc @x only copies.'),
         replyTo: POST_REPLY_TO_INPUT,
         attachments: z
@@ -331,13 +334,7 @@ export const roomsDomain: CapabilityDomain = {
               'recordings you made are the usual case. Everyone in the room sees them, and the ' +
               'other agents get their own copy.'
           ),
-        confirm: z
-          .boolean()
-          .optional()
-          .describe(
-            'Post even though messages arrived since you last read the room. Set it only after ' +
-              'a post came back unposted with those messages and yours still fits.'
-          ),
+        confirm: POST_CONFIRM_INPUT,
         verbatim: POST_VERBATIM_INPUT,
       }),
       output: z.unknown(),
@@ -528,8 +525,7 @@ export const roomsDomain: CapabilityDomain = {
       },
     }),
     defineCapability({
-      id: 'rooms.merge',
-      title: 'Merge your work into the room',
+      ...ROOM_MERGE_ACTION,
       description:
         'Bring the work you have committed in this room’s working copy into the room itself, ' +
         'where everyone else can see it and build on it. ' +
@@ -542,12 +538,6 @@ export const roomsDomain: CapabilityDomain = {
         'right now, yours waits its turn. ' +
         'When it lands, the room gets one line saying what you merged — you do not need to ' +
         'announce it as well.',
-      tier: 'act',
-      area: 'rooms',
-      // A person may set Rooms to Ask, so this can raise a card: these are
-      // the arguments it shows (spec `agent-permissions` D2).
-      approvalDisplayFields: ['roomId', 'summary'],
-      approvalSubject: { field: 'roomId', kind: 'room' },
       input: z.object({
         roomId: z
           .string()

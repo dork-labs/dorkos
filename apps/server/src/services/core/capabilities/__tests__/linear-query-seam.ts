@@ -20,8 +20,8 @@ export const LINEAR_QUERY_SEAM_EFFECTS: ProtectedEffect[] = [
     allowed: {
       [CAPABILITY]: 'the definition itself',
       [DOOR]: 'the shell read door: its one caller, for a body carrying `linearQuery`',
-      'routes/capabilities-invoke.ts':
-        'refuses the id on `/api/capabilities/:id/invoke` with a 404',
+      'routes/own-path-only.ts':
+        'lists the id among those `/api/capabilities/:id/invoke` answers with a 404',
     },
   },
   {

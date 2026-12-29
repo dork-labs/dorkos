@@ -239,6 +239,23 @@ describe('useMessageQueue — the editing cursor', () => {
     expect(view.result.current.editingId).toBeNull();
   });
 
+  it.each([
+    ['queued_message_launching', 'Too late. That message is already being sent.'],
+    ['queued_message_not_found', 'Too late. That message was already sent or removed.'],
+  ])('says a saved edit came too late when the server answers %s', async (code, said) => {
+    const { server, view, sync } = mountQueue();
+    act(() => server.current.seed(queued('q1', 'first')));
+    sync();
+    act(() => void view.result.current.startEditing('q1'));
+    vi.mocked(server.current.transport.updateQueuedMessage).mockRejectedValueOnce(
+      Object.assign(new Error('refused'), { code })
+    );
+
+    act(() => view.result.current.saveEditing('first, rewritten'));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(said));
+  });
+
   it('cancelEditing clears the cursor and writes nothing', () => {
     const { server, view, sync } = mountQueue();
     act(() => server.current.seed(queued('q1', 'first')));
@@ -274,6 +291,21 @@ describe('useMessageQueue — removing', () => {
     const { view } = mountQueue();
     act(() => view.result.current.removeFromQueue('never-here'));
     await waitFor(() => expect(toast.error).not.toHaveBeenCalled());
+  });
+
+  it('says a remove came too late when the message is already being sent', async () => {
+    const { server, view, sync } = mountQueue();
+    act(() => server.current.seed(queued('q1', 'first')));
+    sync();
+    vi.mocked(server.current.transport.removeQueuedMessage).mockRejectedValueOnce(
+      Object.assign(new Error('refused'), { code: 'queued_message_launching' })
+    );
+
+    act(() => view.result.current.removeFromQueue('q1'));
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Too late. That message is already being sent.')
+    );
   });
 
   it('says so when the request itself failed', async () => {

@@ -111,6 +111,7 @@ vi.mock('@/layers/features/chat/model/use-file-upload', () => ({
 // Mock useSessionId
 vi.mock('@/layers/entities/session/model/navigation/use-session-id', () => ({
   useSessionId: () => ['test-session', vi.fn()],
+  useStartNewSession: () => vi.fn(),
 }));
 
 // Mock useSessionStatus
@@ -163,6 +164,7 @@ vi.mock('@/layers/shared/model/TransportContext', () => ({
 // Mock useDirectoryState
 vi.mock('@/layers/entities/session/model/navigation/use-directory-state', () => ({
   useDirectoryState: () => ['/test/dir', vi.fn()],
+  useSessionRow: () => ({ data: null, refetch: vi.fn() }),
 }));
 
 // Mock useAppStore — supports both selector call and no-selector (destructure) call patterns

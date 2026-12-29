@@ -762,7 +762,7 @@ export function SessionComposer({
             }
           : {}),
         ...(limitComposer.canSubmit ? {} : { canSubmit: false }),
-        ...(pausedComposer.blocked ? { canSubmit: false } : {}),
+        ...pausedComposer.closed,
         onStop: handleStop,
         stopPending,
         // Waiting on a person, nothing is generating; the button says what it does.
@@ -806,7 +806,7 @@ export function SessionComposer({
         // text.
         contextKey: sessionContextKey(sessionId, selectedCwd) ?? undefined,
         placeholder:
-          limitComposer.placeholder ??
+          (pausedComposer.staysOn ? null : limitComposer.placeholder) ??
           getPlaceholder(
             chatQueue.editingIndex,
             turnOpen,

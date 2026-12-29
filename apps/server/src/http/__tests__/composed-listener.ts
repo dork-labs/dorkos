@@ -23,6 +23,8 @@ import {
 import { readStateDoorDomain } from '../../services/identity/doors/read-state-capability.js';
 import { repoStatusCapability } from '../../services/rooms/repo/repo-status-capability.js';
 import { roomControlCapabilities } from '../../services/rooms/manage/room-control-capabilities.js';
+import { roomMembershipCapabilities } from '../../services/rooms/manage/room-membership-capabilities.js';
+import { roomTalkCapabilities } from '../../services/rooms/manage/room-talk-capabilities.js';
 import { getRoomMergeService, getRoomService } from '../../services/rooms/index.js';
 import { createCapabilityHttpRoutes } from '../../routes/capability-http.js';
 import type { MountedGroup } from './hono-group-listener.js';
@@ -30,6 +32,7 @@ import { roomReadDoorsDomain } from '../../services/rooms/doors/index.js';
 import { roomDomainDeps } from '../../services/communities/index.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { canvasDocReadDomain } from '../../services/canvas/doc-channel/doors/doc-read-capabilities.js';
+import { canvasDocWriteDomain } from '../../services/canvas/doc-channel/doors/doc-write-capabilities.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { readOwnerAccount } from '../../services/core/auth/index.js';
 import { wireCallerLookups } from '../../services/canvas/doc-channel/__tests__/doc-channel-http.js';
@@ -72,10 +75,18 @@ export function withTurnControls(deps: HonoApiDeps = {}): HonoApiDeps {
   };
 }
 
+/** The rooms domain's own doors: the file status, the controls, the members and the talk. */
+const ROOM_WRITES = [
+  repoStatusCapability,
+  ...roomControlCapabilities,
+  ...roomMembershipCapabilities,
+  ...roomTalkCapabilities,
+];
+
 /**
  * Route-group deps with a registry holding the room doors the capability mount
  * serves (DOR-4978): `rooms.repo_status` on `GET /api/rooms/{id}/repo/status`, and
- * a person's room controls (removing a member, the stops, promoting a hold) and a
+ * opening, changing and talking in a room with its controls (`ROOM_WRITES`), and a
  * room's JSON reads (the list, one room, its entries, files and canvas), over
  * the rooms and merge services the server's singletons hold when it is called,
  * so a test may set them afresh before each case.
@@ -102,7 +113,7 @@ export function withRoomDoors(deps: HonoApiDeps = {}, readState = false): HonoAp
     ...deps,
     capabilities: composeRegistry(
       [
-        { name: 'rooms', capabilities: [repoStatusCapability, ...roomControlCapabilities] },
+        { name: 'rooms', capabilities: ROOM_WRITES },
         roomReadDoorsDomain,
         ...(readState ? [readStateDoorDomain] : []),
       ],
@@ -118,7 +129,7 @@ export function withRoomDoors(deps: HonoApiDeps = {}, readState = false): HonoAp
 
 /**
  * The room doors of {@link withRoomDoors} as one route group, for a test that mounts the rooms
- * router on its own (`honoGroupListener`) and still reads a room through its moved reads.
+ * router on its own (`honoGroupListener`) and still uses a room through its moved doors.
  *
  * @returns The capability mount's routes for the room doors, at the root.
  */
@@ -128,7 +139,7 @@ export function roomDoorGroup(): MountedGroup {
     path: '/',
     routes: createCapabilityHttpRoutes({
       registry: () => registry,
-      capabilities: roomReadDoorsDomain.capabilities,
+      capabilities: [...ROOM_WRITES, ...roomReadDoorsDomain.capabilities],
     }),
   };
 }
@@ -185,14 +196,14 @@ export function withReadState(deps: HonoApiDeps = {}): HonoApiDeps {
 }
 
 /**
- * Route-group deps with a registry holding a canvas document's reads, which
- * the capability mount serves (DOR-5595), over the document channel the test
+ * Route-group deps with a registry holding a canvas document's reads and
+ * writes, which the capability mount serves (DOR-5595, DOR-4978), over the document channel the test
  * hands the route groups. It reads `deps.docChannel` at call time, as boot
  * does, so a test may set or delete it after building the listener. It names
  * the owner for `context.caller` as boot does too.
  *
  * @param deps - The route groups' deps; `capabilities` is set on this same object.
- * @param db - The test's database, when its agents call the reads with their tokens.
+ * @param db - The test's database, when its agents call them with their tokens.
  * @param debug - When given, the diagnostic reads (`GET /api/debug/*`) join the registry and
  *   read these live parts, and the mount gets the account-decision bar the document metrics
  *   declare, as boot wires them (DOR-4978).
@@ -212,10 +223,11 @@ export function withCanvasDocReads(
     deps.capabilityPorts = COMPUTER_READS_PORTS;
   }
   deps.capabilities = composeRegistry(
-    [canvasDocReadDomain, ...(debug ? computerReadsDomains : [])],
+    [canvasDocReadDomain, canvasDocWriteDomain, ...(debug ? computerReadsDomains : [])],
     {
       logger: noopLogger,
       canvasDocReadDeps: { channel: () => deps.docChannel },
+      canvasDocWriteDeps: { channel: () => deps.docChannel },
     }
   );
   return deps;

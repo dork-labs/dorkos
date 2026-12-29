@@ -66,7 +66,6 @@ import { bodyDisagreesWithPath, requestInput } from './capability-http-input.js'
  * @internal Exported for testing.
  */
 export const HAND_SERVED_CAPABILITIES: Readonly<Record<string, string>> = Object.freeze({
-  'rooms.reseat': 'routes/room-reseat.ts; moves onto the mount with the rooms domain',
   'capabilities.list':
     'routes/capabilities-catalog.ts; a health-docs hand route (A1 ruling R14): its member view differs on the mount',
 });

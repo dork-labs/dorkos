@@ -93,16 +93,13 @@ import {
   type PumpState,
   type SessionPumpOptions,
 } from './session-pump.js';
+import type { TurnSlotAnswer, TurnSlotAsk } from '@dorkos/shared/dispatch-hold';
 import { WarmSlotBook } from './warm-slot-book.js';
+import { coldProgramStarted, coldTurnsRunning, SlotLine } from './slot-wait/slot-line.js';
+import { resolveMaxWarmSessions } from './slot-wait/warm-ceiling-size.js';
+import { waitsBehindReclaimGrace } from './slot-wait/warm-pool-options.js';
 import type { PumpStopReason, PumpTeardownReason } from './session-pump-contract.js';
 import { logger } from '../../../../lib/logger.js';
-
-/**
- * How often a launch waiting for a slot checks again with nothing having woken
- * it. A warm process whose background work ends frees a slot without changing
- * state, so no transition announces it.
- */
-const SLOT_RECHECK_MS = 15_000;
 
 /** Registries holding at least one pump, so shutdown can reach every process. */
 const liveRegistries = new Set<SessionPumpRegistry>();
@@ -170,17 +167,14 @@ interface PumpEntry {
 export class SessionPumpRegistry {
   private readonly entries = new Map<string, PumpEntry>();
   private readonly slots = new WarmSlotBook();
-  /** Launches waiting for a slot, each woken by anything that might free one. */
-  private readonly slotWaiters = new Set<() => void>();
-  /**
-   * Bumped by everything that might free a slot. A launch reads it before it
-   * checks, and does not sleep if it moved since: a slot freed while the launch
-   * was busy reclaiming would otherwise wake nobody, and it would sleep a whole
-   * {@link SLOT_RECHECK_MS} beside a free slot.
-   */
-  private slotChanges = 0;
-  /** Sessions whose launch is waiting for a slot, in the order they arrived. */
-  private readonly slotQueue: string[] = [];
+  /** The one line for a slot, warm launches and turns not started yet alike. */
+  private readonly line = new SlotLine(this.slots, {
+    occupied: () => this.liveCount() + coldTurnsRunning(),
+    isClosing: () => this.closing.size > 0,
+    reclaim: (key, skipsGrace) => this.reclaimWarmSlot(key, skipsGrace),
+  });
+  /** Sessions whose launch is waiting for a slot. */
+  private readonly waitingLaunches = new Set<string>();
   /**
    * Reaps whose process is still closing. Each counts against the ceiling until
    * it has gone, and shutdown waits for them, because none of them is in
@@ -189,8 +183,6 @@ export class SessionPumpRegistry {
   private readonly closing = new Set<Promise<boolean>>();
   /** Sessions whose wait a Stop has ended, read once by the waiting launch. */
   private readonly stoppedWaits = new Set<string>();
-  /** Launches that may skip the reclaim grace and are reaching for a slot now. */
-  private readonly jumping = new Set<string>();
   /** Wakes waiting launches when the soonest reclaim grace ends (DOR-4498). */
   private graceWake?: ReturnType<typeof setTimeout>;
   /**
@@ -249,7 +241,7 @@ export class SessionPumpRegistry {
     const pump: SessionPump = new SessionPump({
       ...pumpOpts,
       sessionId: key,
-      reserveSlot: () => this.reserveSlot(key, pump, ceiling(), slotWaitMs, onWaitingForSlot),
+      reserveSlot: () => this.reserveSlot(key, pump, ceiling, slotWaitMs, onWaitingForSlot),
       onStateChange: (change) => {
         // The registry's own bookkeeping runs FIRST, so a throw from the
         // caller's observer cannot cost this session its idle timer. The pump
@@ -416,6 +408,8 @@ export class SessionPumpRegistry {
    */
   async teardownAll(): Promise<void> {
     const entries = [...this.entries.values()];
+    // First: every program below frees a slot, and nothing may start in one now.
+    const reopen = this.line.close();
     // Through `drop`, and BEFORE the teardowns, for two reasons: it is the one
     // place a pump leaves this registry, so no exit can forget to take its idle
     // timer with it; and a pump torn down while its entry was still here would
@@ -428,6 +422,7 @@ export class SessionPumpRegistry {
       ...entries.map((entry) => entry.pump.teardown('shutdown')),
       ...this.closing,
     ]);
+    reopen();
     for (const result of results) {
       if (result.status === 'rejected') {
         logger.warn('[SessionPumpRegistry] a pump failed to tear down', {
@@ -455,6 +450,8 @@ export class SessionPumpRegistry {
     // Releases the reservation too, so a launch that died between claiming a
     // slot and reaching WARMING cannot shrink the ceiling for good.
     this.slots.forget(sessionId);
+    // A slot claimed for a turn about to start outlives the process it replaces.
+    if (this.line.isClaimed(sessionId)) this.slots.keep(sessionId);
     if (this.entries.size === 0 && this.closing.size === 0) liveRegistries.delete(this);
     this.wakeSlotWaiters();
   }
@@ -630,31 +627,20 @@ export class SessionPumpRegistry {
 
   /**
    * Claim a slot for a process about to be booted, reclaiming the least recently
-   * used warm one when the ceiling is full, and waiting for one to come free
-   * when nothing can be reclaimed.
+   * used warm one when the ceiling is full, and waiting in {@link line} when
+   * nothing can be reclaimed.
    *
    * A full ceiling is a queue, not a failure (DOR-3012). Every process being
-   * mid-turn is the busiest moment a room has — one post that names seven
-   * agents — and refusing then turned each of them into "ran into a problem".
+   * mid-turn is the busiest moment a room has, one post that names seven
+   * agents, and refusing then turned each of them into "ran into a problem".
    *
-   * - **Woken, not polled.** Every state change and every drop wakes the
-   *   waiters, because those are what free a slot; {@link SLOT_RECHECK_MS} is
-   *   the backstop for the one that is not a transition (a warm process whose
-   *   background work ends becomes reclaimable without moving). A wake that
-   *   lands while a launch is busy reclaiming is not lost: {@link slotChanges}
-   *   moved, so it checks again instead of sleeping.
-   * - **First come, first served.** Only the launch at the head of
-   *   {@link slotQueue} may take a slot or reclaim one, and a new launch joins
-   *   the back while anybody waits, so a turn that has waited forty minutes is
-   *   never passed by one that arrived a second ago.
-   * - **Stop and leaving are checked before every grant,** because a slot
-   *   granted to a launch nobody wants any more is either a turn that runs after
-   *   Stop was acknowledged, or a reservation that is never given back and
-   *   shrinks the ceiling for the life of the server.
+   * Stop and leaving are checked before every grant, because a slot granted to a
+   * launch nobody wants any more is either a turn that runs after Stop was
+   * acknowledged, or a reservation that is never given back.
    *
    * @param sessionId - The session asking, for the refusal's message
    * @param pump - The pump asking, which must still be this key's to be granted
-   * @param maxWarmSessions - The ceiling this launch is held to
+   * @param ceiling - The ceiling this launch is held to, read at every try
    * @param slotWaitMs - How long to wait for a slot before refusing
    * @param onWaitingForSlot - Told once, when the wait begins
    * @throws PumpRefusedError `warm-ceiling` when no slot came free within
@@ -664,14 +650,12 @@ export class SessionPumpRegistry {
   private async reserveSlot(
     sessionId: string,
     pump: SessionPump,
-    maxWarmSessions: number,
+    ceiling: () => number,
     slotWaitMs: number,
     onWaitingForSlot?: () => void
   ): Promise<void> {
-    const deadline = Date.now() + slotWaitMs;
-    let queued = false;
     /** Throws when this launch may no longer be granted a slot. */
-    const assertStillWanted = (): void => {
+    const isWanted = (): boolean => {
       if (this.stoppedWaits.delete(sessionId)) {
         throw new PumpRefusedError(
           'process-gone',
@@ -684,82 +668,79 @@ export class SessionPumpRegistry {
           `session ${sessionId} left the registry while it waited for a warm slot`
         );
       }
-    };
-    const grant = (): boolean => {
-      assertStillWanted();
-      return this.slots.grant(sessionId, this.liveCount(), maxWarmSessions);
+      return true;
     };
     try {
-      for (;;) {
-        const seen = this.slotChanges;
-        // A launch that may skip the reclaim grace (a person's) does not wait in
-        // line behind agent launches held by one (DOR-4498), and while it is
-        // reaching for a slot the agents step aside, so the slot it frees is the
-        // one it gets. Agents keep their first-come order among themselves.
-        const jumps = this.entries.get(sessionId)?.skipReclaimGrace?.() === true;
-        // Re-read every pass: an answer that flips to "wait" must leave the set,
-        // or it would hold every launch, itself included, until the deadline.
-        if (jumps) this.jumping.add(sessionId);
-        else this.jumping.delete(sessionId);
-        const myTurn =
-          jumps ||
-          (this.jumping.size === 0 &&
-            (this.slotQueue.length === 0 || this.slotQueue[0] === sessionId));
-        if (myTurn) {
-          if (grant()) return;
-          // A process still closing frees its slot in seconds, and its close
-          // wakes this wait. Reclaiming meanwhile would take a second chat's
-          // warm process for one launch.
-          if (this.closing.size === 0) {
-            const reclaimed = await this.reclaimWarmSlot(sessionId);
-            if (grant()) return;
-            // A reclaim that freed a slot somebody else took is a reason to
-            // look again at once, not to sleep.
-            if (reclaimed) continue;
-          }
-        } else {
-          assertStillWanted();
-        }
-        const left = deadline - Date.now();
-        if (left <= 0) {
-          throw new PumpRefusedError(
-            'warm-ceiling',
-            `cannot warm session ${sessionId}: ${maxWarmSessions} warm sessions already, and none came free within ${Math.round(slotWaitMs / 1000)}s`
-          );
-        }
-        if (!queued) {
-          queued = true;
-          this.slotQueue.push(sessionId);
-          logger.info('[SessionPumpRegistry] every warm slot is busy; waiting for one', {
-            session: sessionId,
-            ceiling: maxWarmSessions,
-            waitMs: slotWaitMs,
-            ahead: this.slotQueue.length - 1,
-          });
-          try {
-            onWaitingForSlot?.();
-          } catch (err) {
-            logger.warn('[SessionPumpRegistry] a slot-wait observer threw', {
-              session: sessionId,
-              error: err instanceof Error ? err.message : String(err),
-            });
-          }
-          // Queued behind somebody: their turn comes first, so look again
-          // knowing that, rather than sleeping on a check made before it.
-          continue;
-        }
-        if (this.slotChanges === seen) {
-          await this.waitForSlotChange(Math.min(left, SLOT_RECHECK_MS));
-        }
+      const granted = await this.line.take({
+        key: sessionId,
+        ceiling,
+        deadline: Date.now() + slotWaitMs,
+        // Its slot was claimed before its turn started: it waits behind nobody.
+        goesFirst: () =>
+          this.line.isClaimed(sessionId) ||
+          this.entries.get(sessionId)?.skipReclaimGrace?.() === true,
+        isWanted,
+        onWaiting: () => {
+          this.waitingLaunches.add(sessionId);
+          onWaitingForSlot?.();
+        },
+      });
+      if (!granted) {
+        throw new PumpRefusedError(
+          'warm-ceiling',
+          `cannot warm session ${sessionId}: ${ceiling()} warm sessions already, and none came free within ${Math.round(slotWaitMs / 1000)}s`
+        );
       }
     } finally {
       this.stoppedWaits.delete(sessionId);
-      const jumped = this.jumping.delete(sessionId);
-      if (queued) this.slotQueue.splice(this.slotQueue.indexOf(sessionId), 1);
-      // The next launch in line may go now, whether this one got a slot or
-      // left without one.
-      if (queued || jumped) this.wakeSlotWaiters();
+      this.waitingLaunches.delete(sessionId);
     }
+  }
+
+  /**
+   * Ask for a session's slot before its turn starts (`AgentRuntime.claimTurnSlot`).
+   * Until it is released, its warm process is not reclaimed, and its slot stays
+   * its own if the process goes.
+   *
+   * @param sessionId - The session, in any id it answers to
+   * @param ask - Who asks, and what to do when a slot is free
+   */
+  claimSlot(sessionId: string, ask: TurnSlotAsk): TurnSlotAnswer {
+    const key = this.sessionKeyOf(sessionId);
+    return this.line.claim(
+      key,
+      () => this.entries.get(key)?.pump.holdsProcess === true,
+      resolveMaxWarmSessions,
+      ask.turn ? { ...ask, goesFirst: !waitsBehindReclaimGrace(ask.turn) } : ask
+    );
+  }
+
+  /**
+   * Wait for a slot for a program that lives for one turn (Warm agents off).
+   *
+   * @param sessionId - The session, in any id it answers to
+   * @param ask - Until when it waits, and whether it still wants the slot
+   * @returns Call it when the program ends; absent when it left or no slot came free in time
+   */
+  async startColdProgram(
+    sessionId: string,
+    ask: { ceiling: () => number; deadline: number; goesFirst: boolean; isWanted: () => boolean }
+  ): Promise<(() => void) | undefined> {
+    const key = this.sessionKeyOf(sessionId);
+    const granted = await this.line.take({
+      key,
+      ceiling: ask.ceiling,
+      deadline: ask.deadline,
+      goesFirst: () => ask.goesFirst || this.line.isClaimed(key),
+      isWanted: ask.isWanted,
+    });
+    if (!granted) return undefined;
+    const ended = coldProgramStarted(key);
+    this.slots.release(key);
+    return () => {
+      ended();
+      this.wakeSlotWaiters();
+    };
   }
 
   /**
@@ -769,7 +750,17 @@ export class SessionPumpRegistry {
    * @param sessionId - Session to ask about, in any id it answers to
    */
   isWaitingForSlot(sessionId: string): boolean {
-    return this.slotQueue.includes(this.sessionKeyOf(sessionId));
+    return this.waitingLaunches.has(this.sessionKeyOf(sessionId));
+  }
+
+  /**
+   * Whether `sessionId` waits for a slot, in its turn or ahead of it, or holds
+   * one for a turn about to start. Its record is not idle, however old.
+   *
+   * @param sessionId - Session to ask about, in any id it answers to
+   */
+  isAwaitingTurn(sessionId: string): boolean {
+    return this.isWaitingForSlot(sessionId) || this.line.isAhead(this.sessionKeyOf(sessionId));
   }
 
   /**
@@ -791,28 +782,10 @@ export class SessionPumpRegistry {
    */
   stopSlotWait(sessionId: string): boolean {
     const key = this.sessionKeyOf(sessionId);
-    if (!this.slotQueue.includes(key)) return false;
+    if (!this.waitingLaunches.has(key)) return false;
     this.stoppedWaits.add(key);
     this.wakeSlotWaiters();
     return true;
-  }
-
-  /**
-   * Resolve on the next thing that might free a slot, or after `ms`.
-   *
-   * @param ms - The longest to wait before checking again anyway
-   */
-  private waitForSlotChange(ms: number): Promise<void> {
-    return new Promise((resolve) => {
-      const done = (): void => {
-        clearTimeout(timer);
-        this.slotWaiters.delete(done);
-        resolve();
-      };
-      const timer = setTimeout(done, ms);
-      timer.unref?.();
-      this.slotWaiters.add(done);
-    });
   }
 
   /**
@@ -832,8 +805,7 @@ export class SessionPumpRegistry {
 
   /** Wake every launch waiting for a slot, so each checks again. */
   private wakeSlotWaiters(): void {
-    this.slotChanges += 1;
-    for (const wake of [...this.slotWaiters]) wake();
+    this.line.wake();
   }
 
   /**
@@ -846,17 +818,18 @@ export class SessionPumpRegistry {
    * right answer to that is the next-least-recent, not a refusal.
    *
    * @param asking - The session wanting the slot, which never reclaims itself
+   * @param ignoresGrace - Whether a person waits on it, so no grace holds it back:
+   *   LRU still takes the process that has been quiet longest
    * @returns True when a process was closed, false when none could be
    */
-  private async reclaimWarmSlot(asking: string): Promise<boolean> {
+  private async reclaimWarmSlot(asking: string, ignoresGrace: boolean): Promise<boolean> {
     const candidates: string[] = [];
     const now = Date.now();
     let graceLeft = Infinity;
-    // A person waiting on this turn never waits behind a grace: LRU still takes
-    // the process that has been quiet longest, which is the oldest grace.
-    const ignoresGrace = this.entries.get(asking)?.skipReclaimGrace?.() === true;
     for (const [sessionId, entry] of this.entries) {
       if (sessionId === asking || entry.pump.state !== 'warm') continue;
+      // Claimed for a turn about to start on it.
+      if (this.line.isClaimed(sessionId)) continue;
       // Inside its grace a process sits out (DOR-4498): it is most likely a busy
       // lane between two turns, and taking it costs a relaunch of every MCP
       // server it runs. The launch waits instead, at most until a grace ends.

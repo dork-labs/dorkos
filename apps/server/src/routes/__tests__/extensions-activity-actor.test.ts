@@ -89,7 +89,7 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import type { RequestListener } from 'node:http';
 import type { ExtensionRecord, ExtensionRecordPublic } from '@dorkos/extension-api';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { createExtensionsRoutes } from '../extensions.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
@@ -138,9 +138,8 @@ function buildApp(): RequestListener {
   };
 
   return honoGroupListener({
-    path: '/api/extensions',
-    routes: createExtensionsRoutes({
-      manager: manager as unknown as Parameters<typeof createExtensionsRoutes>[0]['manager'],
+    path: '/',
+    routes: extensionDoorRoutes(manager as never, {
       dorkHome: DORK_HOME,
       getCwd: () => null,
       activity: {

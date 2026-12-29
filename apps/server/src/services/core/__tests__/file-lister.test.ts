@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Dirent } from 'fs';
+import '../../../__tests__/setup/reaches-a-turn.js';
 
 vi.mock('fs/promises');
 vi.mock('@dorkos/shared/safe-git', async (importOriginal) => ({

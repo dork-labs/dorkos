@@ -82,6 +82,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'work-graph.',
       'sessions.',
       'wakes.',
+      // Finding what was said, in the rooms and work chats the caller may read (DOR-4978).
+      'search.',
     ],
     areas: ['agents', 'messages', 'own_chat'],
   },
@@ -155,8 +157,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // `connectors.preview_reconciliation`, `connectors.reverse_access_change`,
     // `connectors.list_app_actions`, DOR-4978; a connection's notifications
     // `connectors.list_event_definitions`, `connectors.list_event_subscriptions`,
-    // `connectors.get_event_source`, `connectors.remove_event_subscription`, DOR-5520), behind
-    // the account-decision bar, which refuse agents; let_agent_back_in, answer_agent_request,
+    // `connectors.get_event_source`, `connectors.remove_event_subscription`,
+    // `connectors.add_event_subscription`, DOR-5520), behind the account-decision bar, which refuse agents; let_agent_back_in, answer_agent_request,
     // start_agent_request_sign_in, allow_agent_writes and reverse_access_change also wait for the
     // owner to confirm it's them. A program's own reads by its API key refuse agents too:
     // `connectors.list_accessible_connections`, `connectors.list_accessible_operations`,
@@ -177,7 +179,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // owner's "Confirm it's you", `mcp.remove_global_server` and the rest,
     // DOR-4978), which refuse agents.
     // `marketplace.` also covers the marketplace's reads on `/api/marketplace/*` (DOR-4978);
-    // the dev links among them are a person's read.
+    // the dev links among them are a person's read. Its installs, updates, links and removals there
+    // ask an agent as the same-named tools do.
     // `extensions.` covers a person's doors for mini apps on `/api/extensions` (restart,
     // remove, forget a yes, "Not now", DOR-4978), behind the person bar, which refuse agents,
     // and the mini app lists beside them, which any caller reads.
@@ -210,7 +213,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // reach the agent; widening one is the person's, an agent's ask going on the owner's card.
       'relay.update_binding',
       'relay.widen_binding',
-      // The claim feed's list, Ignore, Block and Leave (DOR-4978), the same way.
+      // The claim feed's list, claim, Ignore, Block and Leave (DOR-4978), the same way; a claim
+      // that starts looser than a new route's default is the person's.
+      'relay.claim_chat',
       'relay.list_unclaimed_chats',
       'relay.ignore_unclaimed_chat',
       'relay.block_unclaimed_chat',
@@ -220,6 +225,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // counts. A connection's events and seen chats ride `relay.list_connection` above.
       'relay.list_messages',
       'relay.get_message',
+      'relay.get_delivery_status',
       'relay.list_exchanges',
       'relay.list_mailboxes',
       'relay.add_mailbox',
@@ -293,6 +299,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // The computers this space's agents run on ride here with no words of their own (W5):
       // agents read them through `dorkos call`; only a person renames one.
       'space-computers.',
+      // Where an agent runs and a person's move of it (W18), a prefix on purpose: it covers
+      // `agents.placement`, which agents read the same way, and `agents.place`, person-only.
+      'agents.place',
     ],
     areas: ['agents', 'safety'],
   },
@@ -347,7 +356,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // A project's agent-file sharing (`harness.status`, DOR-4978) rides here too; its two
       // writes are a person's only.
       'harness.',
-      // The installed Shapes and forking one (DOR-4978) ride here too, with no words of their own.
+      // The installed Shapes, applying one and forking one (DOR-4978) ride here too, with no words of their own.
       'shapes.',
       // This computer's own reads (diagnostics, runtime needs, memory backend, shell check,
       // keep-awake, a folder's git status) ride here with no words of their own (DOR-4978).
@@ -400,13 +409,14 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'owner-factors.',
       'capabilities.list',
       'operator.feedback_draft',
-      // This install's own feedback reports (DOR-4978) ride beside the draft with no words of their own.
-      'feedback.list_mine',
+      // This install's own feedback reports (DOR-4978) ride beside the draft with no words of their
+      // own; an agent is refused sending one.
+      'feedback.',
       // The app's crash reports (DOR-4978) ride here with no words of their own.
       'errors.report',
-      // Closing a terminal (DOR-4978) rides here with no words of its own: it only narrows,
-      // and an agent could close one before.
-      'terminal.close',
+      // Opening and closing a terminal (DOR-4978) ride here with no words of their own: an agent
+      // already has a shell.
+      'terminal.',
       // The person's profile writes and read cursors (DOR-4978) ride here with no words of their
       // own: each refuses every agent.
       'profile.',
@@ -471,6 +481,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'config.set_default_agent',
       // The settings write (DOR-4978): the app's own door; agents use `config_patch`.
       'config.update',
+      // The settings read the app starts from (DOR-4978); agents use `config_get`.
+      'config.get',
       // Settings → Backups' list and Remove (DOR-4978): person-only, no MCP tool.
       'config.list_backups',
       'config.remove_backup',

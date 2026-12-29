@@ -34,18 +34,31 @@ function answersCaller({
 
 /**
  * A page capability with the caller check in front of its handler, and in front
- * of the read that names the page on an approval card.
+ * of the read that names the page on an approval card. A refusal made before the
+ * permission gate keeps the check's answer too: a call it says no to hears
+ * `not_found`, never the capability's own reason.
  *
  * @param capability - The capability as declared.
  */
 export function withPageCallerCheck(capability: CapabilityDefinition): CapabilityDefinition {
-  const { describeApprovalSubject } = capability;
+  const { describeApprovalSubject, refuseEarly } = capability;
   return {
     ...capability,
     ...(describeApprovalSubject
       ? {
           describeApprovalSubject: async (deps, input, context) =>
             answersCaller(context) ? describeApprovalSubject(deps, input, context) : undefined,
+        }
+      : {}),
+    ...(refuseEarly
+      ? {
+          refuseEarly: async (deps, input, context) => {
+            try {
+              await refuseEarly(deps, input, context);
+            } catch (refusal) {
+              throw answersCaller(context) ? refusal : pageNotFound();
+            }
+          },
         }
       : {}),
     invoke: async (deps, input, context) => {

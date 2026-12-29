@@ -37,7 +37,7 @@ const TEAM_AGENT_ROOT = join(import.meta.dirname, '..', '.temp', 'team-fixtures'
  * that is not the person in the cockpit, and `POST /api/shapes/:name/applications` is
  * the smallest one reachable over HTTP: it runs the tier gate BEFORE it resolves
  * the Shape, so a name nothing has installed still produces a real approval and
- * still cannot do anything (`routes/shapes.ts`, DOR-625).
+ * still cannot do anything (`shapes.apply`, DOR-625).
  *
  * Two properties make it safe to lean on. The gate refuses a caller that
  * presents an agent identity — resolved or not — so sending a nonsense
@@ -432,7 +432,7 @@ export class TeamRoomApi {
   async waitingOnPersonCount(): Promise<number> {
     const read = async <T>(path: string, what: string): Promise<T> => {
       const res = await this.request.get(path);
-      if (!res.ok()) throw new Error(`Could not read ${what}: ${await res.text()}`);
+      if (!res.ok()) throw new Error(`Reading ${what} failed: ${await res.text()}`);
       return (await res.json()) as T;
     };
     const approvals = await this.pendingApprovalIds();

@@ -25,14 +25,14 @@ export interface StartedByRecord {
   /** A move of a started chat to another account: outside the hourly count. */
   carried: boolean;
   /**
-   * The permission mode a chat's start was granted, or null (an extension's
+   * The permission mode a chat's start began at, or null (an extension's
    * start, or a row from before the level was recorded).
    */
   permissionMode: string | null;
   /** The starting chat's live mode when it started this one, or null. */
   starterPermissionMode: string | null;
   /**
-   * Whether the grant was the starter's level exactly, compared by declared
+   * Whether that was the starter's level exactly, compared by declared
    * level rather than id; null where the levels are.
    */
   permissionSameAsStarter: boolean | null;

@@ -19,11 +19,22 @@ Inside a block, one letter per preset: careful, balanced, full, trusted, none ch
   team, Full                  aaaaa aaaaa aaaaa aaaaa aaaaa
   outside words, below Full   aaaaa aaaaa aaaaa aaaaa aaaaa
   outside words, Full         aaaaa aaaaa aaaaa aaaaa aaaaa
+  nobody watching, below Full aaaaa aaaaa aaaaa aaaaa aaaaa
+  nobody watching, Full       aaaaa aaaaa aaaaa aaaaa aaaaa
+  no agent named              aaaaa aaaaa aaaaa aaaaa aaaaa
+marketplace: create_dev_link
+
+== Answers
+  team, below Full            aaaaa aaaaa aaaaa aaaaa aaaaa
+  team, Full                  aaaaa aaaaa aaaaa aaaaa aaaaa
+  outside words, below Full   aaaaa aaaaa aaaaa aaaaa aaaaa
+  outside words, Full         aaaaa aaaaa aaaaa aaaaa aaaaa
   nobody watching, below Full xxxxx xxxxx xxxxx xxxxx xxxxx
   nobody watching, Full       xxxxx xxxxx xxxxx xxxxx xxxxx
   no agent named              aaaaa aaaaa aaaaa aaaaa aaaaa
 marketplace: link
 operator: update_agent_execution
+shapes: apply
 work-queue: configure, read_agent
 
 == Answers
@@ -56,6 +67,26 @@ mcp: add, update
   no agent named              aaaaa aaaaa aaaaa rrrrr aaaaa
 operator: update_agent_config
 runtimes: set_max_agent_chats
+
+== Answers
+  team, below Full            aaarr aaarr aaarr aaarr aaarr
+  team, Full                  aaarr aaarr aaarr aaarr aaarr
+  outside words, below Full   aaarr aaarr aaarr aaarr aaarr
+  outside words, Full         aaarr aaarr aaarr aaarr aaarr
+  nobody watching, below Full aaarr aaarr aaarr aaarr aaarr
+  nobody watching, Full       aaarr aaarr aaarr aaarr aaarr
+  no agent named              aaaaa aaaaa aaaaa aaaaa aaaaa
+marketplace: uninstall_package
+
+== Answers
+  team, below Full            aaarr aaarr aaarr aaarr aaarr
+  team, Full                  aaarr aaarr aaarr aaarr aaarr
+  outside words, below Full   aaarr aaarr aaarr aaarr aaarr
+  outside words, Full         aaarr aaarr aaarr aaarr aaarr
+  nobody watching, below Full aaarr aaarr aaarr aaarr aaarr
+  nobody watching, Full       aaarr aaarr aaarr aaarr aaarr
+  no agent named              aaarr aaarr aaarr aaarr aaarr
+marketplace: apply_updates, install_package
 
 == Answers
   team, below Full            aaarr rrrrr rrrrr rrrrr rrrrr
@@ -121,6 +152,15 @@ mcp: test
   no agent named              aarrr aarrr aarrr rrrrr rrrrr
 (no domain): binding_create
 operator: update_agent
+
+== Answers
+  team, below Full            aarrr rrrrr rrrrr rrrrr rrrrr
+  team, Full                  aarrr rrrrr rrrrr rrrrr rrrrr
+  outside words, below Full   aaaaa aaaaa aaaaa aaaaa aaaaa
+  outside words, Full         aarrr rrrrr rrrrr rrrrr rrrrr
+  nobody watching, below Full xxrrr rrrrr rrrrr rrrrr rrrrr
+  nobody watching, Full       xxrrr rrrrr rrrrr rrrrr rrrrr
+  no agent named              xxxxx xxxxx xxxxx xxxxx xxxxx
 page: list_add, new_password, share_link, share_password, unshare
 
 == Answers
@@ -143,8 +183,18 @@ page: list_add, new_password, share_link, share_password, unshare
   no agent named              aarrr aarrr aarrr rrrrr rrrrr
 (no domain): binding_delete, create_agent, mesh_deny, mesh_discover, mesh_register, relay_disable_adapter, relay_enable_adapter, relay_reload_adapters, session_start, tasks_create, tasks_update
 operator: sidebar_add_to_group, sidebar_remove_from_group
-page: publish, take_down, update
+page: take_down
 relay: update_binding
+
+== Answers
+  team, below Full            aarrr rrrrr rrrrr rrrrr rrrrr
+  team, Full                  aarrr rrrrr rrrrr rrrrr rrrrr
+  outside words, below Full   aarrr rrrrr rrrrr rrrrr rrrrr
+  outside words, Full         aarrr rrrrr rrrrr rrrrr rrrrr
+  nobody watching, below Full xxrrr rrrrr rrrrr rrrrr rrrrr
+  nobody watching, Full       xxrrr rrrrr rrrrr rrrrr rrrrr
+  no agent named              xxxxx xxxxx xxxxx xxxxx xxxxx
+page: publish, update
 
 == Answers
   team, below Full            aaxaa aaxaa aaxaa aaxaa aaxaa
@@ -156,6 +206,16 @@ relay: update_binding
   no agent named              aaxaa aaxaa aaxaa aaxaa aaxaa
 operator: update_agent_boundaries
 permissions: change
+
+== Answers
+  team, below Full            arrrr arrrr arrrr arrrr arrrr
+  team, Full                  arrrr arrrr arrrr arrrr arrrr
+  outside words, below Full   aaaaa aaaaa aaaaa aaaaa aaaaa
+  outside words, Full         aaaaa aaaaa aaaaa aaaaa aaaaa
+  nobody watching, below Full xrrrr xrrrr xrrrr xrrrr xrrrr
+  nobody watching, Full       xrrrr xrrrr xrrrr xrrrr xrrrr
+  no agent named              rrrrr rrrrr rrrrr rrrrr rrrrr
+rooms: merge_work
 
 == Answers
   team, below Full            arrrr rrrrr rrrrr rrrrr rrrrr
@@ -195,7 +255,8 @@ config: update
   nobody watching, below Full ccccc ccccc ccccc ccccc ccccc
   nobody watching, Full       ccccc ccccc ccccc ccccc ccccc
   no agent named              ccccc ccccc ccccc ccccc ccccc
-relay: add_connection, save_connection, test_connection, turn_on_connection
+lan-access: set
+relay: add_connection, claim_chat, save_connection, test_connection, turn_on_connection
 
 == Answers
   team, below Full            ddddd ddddd ddddd ddddd ddddd
@@ -206,15 +267,16 @@ relay: add_connection, save_connection, test_connection, turn_on_connection
   nobody watching, Full       ddddd ddddd ddddd ddddd ddddd
   no agent named              ddddd ddddd ddddd ddddd ddddd
 agent: get_send_policy, migrate_persona, set_send_policy
+agents: place
 chat: stop_background_work, view_received_message
 cloud: assign_seat, cancel_link_flow, cancel_move, check_account_link, dismiss_credits_notice, keep_community, open_billing_page, release_seat, request_account_deletion, request_account_export, restore_community, start_community, start_link_flow, take_community_claim_link, undo_filled_credits, unlink_account
 computers: create, get_frame, get_status, open_sign_in_window, return_control, send_input, start, start_chat, stop, take_control
 config: list_backups, remove_backup
-connectors: allow_agent_writes, answer_agent_request, apply_reconciliation, disconnect_connection, disconnect_impact, get_agent_request, get_agent_request_sign_in, get_connection, get_event_source, get_owner_access_change, get_program_review, get_review, get_sign_in, get_spending, get_writes_back, leave_agent_out, let_agent_back_in, list_accessible_connections, list_accessible_operations, list_accessible_subscriptions, list_agent_allowances, list_agent_connections, list_agent_requests, list_agent_usage, list_allowance_teams, list_app_actions, list_connections, list_event_definitions, list_event_subscriptions, list_every_agent_grants, list_exclusions, list_mini_app_access, list_owner_access_changes, list_reviews, list_session_connections, list_usage, pause_connection, preview_reconciliation, pull_request_states, remove_connection, remove_event_subscription, remove_provider_key, rename_connection, reverse_access_change, revoke_mini_app_access, set_chat_connection, set_spending_limit, set_spending_price, shell_execute_read, shell_execute_write, shell_list_granted_operations, start_agent_request_sign_in, stop_agent_allowance, stop_every_agent_share
+connectors: add_event_subscription, allow_agent_writes, answer_agent_request, apply_reconciliation, disconnect_connection, disconnect_impact, get_agent_request, get_agent_request_sign_in, get_connection, get_event_source, get_owner_access_change, get_program_review, get_review, get_sign_in, get_spending, get_writes_back, leave_agent_out, let_agent_back_in, list_accessible_connections, list_accessible_operations, list_accessible_subscriptions, list_agent_allowances, list_agent_connections, list_agent_requests, list_agent_usage, list_allowance_teams, list_app_actions, list_connections, list_event_definitions, list_event_subscriptions, list_every_agent_grants, list_exclusions, list_mini_app_access, list_owner_access_changes, list_reviews, list_session_connections, list_usage, pause_connection, preview_reconciliation, pull_request_states, remove_connection, remove_event_subscription, remove_provider_key, rename_connection, reverse_access_change, revoke_mini_app_access, set_chat_connection, set_spending_limit, set_spending_price, shell_execute_read, shell_execute_write, shell_list_granted_operations, start_agent_request_sign_in, stop_agent_allowance, stop_every_agent_share
 debug: doc_channel_metrics
 diff: advance_baseline
 directory: create
-extensions: approve_run, approve_set, disable_extension, dismiss_approval, enable_extension, forget_approval, move_out, remove, restart, revoke_run_approval, set_project_settings, stop_trusting_source, trust_source
+extensions: answer_decision, answer_offer, answer_own_decision, approve_run, approve_set, disable_extension, dismiss_approval, enable_extension, forget_approval, move_out, remove, restart, revoke_run_approval, set_project_settings, set_room_access, start_work, stop_trusting_source, trust_source
 files: create, delete, rename, reveal, save
 harness: create_sync, move_skill
 heartbeat: choose_triage_credits, view_page
@@ -235,8 +297,8 @@ relay: confirm_connection_settings, remove_connection, remove_dead_letters, unco
 remote-access: select_mode, start_setup, withdraw
 runs: account_waits
 runtimes: account_eligibility, account_usage, add_never_use_folder, add_never_use_organization, check_account_usage, claude_signins, confirm_signin, dismiss_found_folder, doe_model_setup, found_accounts, keep_credits_out_of_project, key_status, opencode_key_setup, remove_never_use_folder, remove_never_use_organization, set_account_agents_may_pick, set_account_no_auto_move, set_account_only_projects, set_doe_inference, set_project_accounts, start_login
-session-relay: devices, end_presence, passkeys, pause, presence, unlink
-sessions: continue_on_runtime, get_continue_options, interrupt, links, queue, runtime_move_targets, stop_task
+session-relay: devices, end_presence, passkeys, pause, presence, set_level, unlink
+sessions: continue_on_runtime, get_continue_options, interrupt, links, queue, runtime_move_targets, stop_task, switch_now
 space-computers: rename
 system: continue_without_shell_check, let_load_gate_job_through, load_gate_waiting, mark_load_gate_job_urgent, move_load_gate_job_to_front
 tasks: view_connector_reads
@@ -256,7 +318,7 @@ workspaces: pin
   nobody watching, Full       rrrrr rrrrr rrrrr rrrrr rrrrr
   no agent named              rrrrr rrrrr rrrrr rrrrr rrrrr
 connectors: execute_write
-rooms: post
+rooms: post, post_message, reply_in_thread
 runs: clear_turn_usage
 ui: patch_canvas_state, send_canvas_event
 
@@ -270,14 +332,15 @@ ui: patch_canvas_state, send_canvas_event
   no agent named              rrrrr rrrrr rrrrr rrrrr rrrrr
 (no domain): accounts_probe, accounts_usage, binding_list, binding_list_sessions, get_agent, get_extension_api, get_extension_errors, get_server_info, get_session_count, list_extensions, mesh_inspect, mesh_list, mesh_query_topology, mesh_status, ping, relay_get_metrics, relay_get_trace, relay_list_adapters, relay_list_endpoints, relay_notify_user, tasks_get_run_history, tasks_list
 agent: current, list_paused, pause, resume
+agents: placement
 approvals: get_full_detail, list_pending, withdraw
 audit: account_timeline, get, query, running_chats, transcript_read, verify
 canvas: get_doc_event, list_doc_file_saves, list_doc_routes, list_doc_work, read_doc_channel, read_session_document, read_session_state
 capabilities: get, list
 chat: read, send, stop
-cloud: check_community_name, check_move_room, get_account_link, get_credits, get_move, link_summary, list_hosted_communities, list_org_members, list_org_seats, list_orgs, nudge, offers, plan, usage
+cloud: check_community_name, check_move_room, get_account_link, get_community_sign_in_hosts, get_credits, get_move, link_summary, list_hosted_communities, list_org_members, list_org_seats, list_orgs, nudge, offers, plan, usage
 commands: list
-config: set_default_agent
+config: get, set_default_agent
 connector: list_toolkits, recommend
 connectors: cancel_held_action, execute_linear_query, execute_read, get_connection_request, list_access_changes, list_catalog, list_granted_connections, list_granted_operations, list_providers, narrow_own_access, request_connection
 debug: auto_mode_stops, chat_spine, dispatches, phantom_cancellations, projectors, refusals, relay_trace, room_bindings
@@ -285,8 +348,8 @@ diff: baseline, pending, revert
 directory: browse, default
 documents: find_doc, list_docs
 errors: report
-extensions: follow_folder, get_data, get_prefs, get_project_settings, init_server, list, list_approval_sets, list_decisions, list_inbox_decisions, list_pending_approvals, list_secrets, list_settings, list_stale_approvals, list_step_up_risks, list_trusted_sources, rescan
-feedback: list_mine
+extensions: follow_folder, get_data, get_prefs, get_project_settings, get_room_access, init_server, list, list_approval_sets, list_decisions, list_inbox_decisions, list_pending_approvals, list_secrets, list_settings, list_stale_approvals, list_step_up_risks, list_trusted_sources, rescan
+feedback: create, list_mine
 files: copy, list, list_tree, read_text
 git: status
 harness: home_skill, status
@@ -309,15 +372,16 @@ profile: link_identity, remove_photo, unlink_identity, update
 projects: list
 push: remove_subscription, save_subscription
 read-cursors: advance, get
-relay: add_mailbox, block_unclaimed_chat, get_bus_metrics, get_chat_route, get_connection, get_delivery_metrics, get_message, get_message_trace, group_dead_letters, ignore_unclaimed_chat, leave_unclaimed_chat, list_chat_routes, list_connection_chats, list_connection_events, list_connection_kinds, list_connections, list_dead_letters, list_exchanges, list_mailboxes, list_messages, list_unclaimed_chats, read_mailbox, reload_connections, remove_mailbox, test_binding, turn_off_connection
+relay: add_mailbox, block_unclaimed_chat, get_bus_metrics, get_chat_route, get_connection, get_delivery_metrics, get_delivery_status, get_message, get_message_trace, group_dead_letters, ignore_unclaimed_chat, leave_unclaimed_chat, list_chat_routes, list_connection_chats, list_connection_events, list_connection_kinds, list_connections, list_dead_letters, list_exchanges, list_mailboxes, list_messages, list_unclaimed_chats, read_mailbox, reload_connections, remove_mailbox, test_binding, turn_off_connection
 remote-access: close, report
-rooms: apply_canvas_command, create_file_from_attachment, delete_file, discuss_canvas_document, find_room, get_room, halt, halt_agent, handoff_status, list_agent_chats, list_canvas, list_entries, list_files, list_member_rooms, list_rooms, list_threads, merge_work, promote_hold, react, read_canvas, read_canvas_diff, read_canvas_document, read_canvas_folders, read_file, read_history, read_room, read_room_canvas_state, remove_member, repair_files, repo_status, reseat_options, save_file, search_history, search_member_rooms, update_canvas_diff, update_file
+rooms: apply_canvas_command, change_settings, create_file_from_attachment, delete_file, discuss_canvas_document, find_room, get_room, halt, halt_agent, handoff_status, list_agent_chats, list_canvas, list_entries, list_files, list_member_rooms, list_rooms, list_threads, move_seat, open, promote_hold, react, read_canvas, read_canvas_diff, read_canvas_document, read_canvas_folders, read_file, read_history, read_room, read_room_canvas_state, remove_member, rename_author, repair_files, repo_status, reseat_options, save_file, search_history, search_member_rooms, seat_member, set_member_response, toggle_reaction, update_canvas_diff, update_file
 runs: chat_runs, get, turn_usage
 runtime-control: cancel, capabilities, prepare, release, status
 runtimes: openrouter_sign_in_status, read_account_usage_breakdown
+search: list
 session-relay: status
 session: compact
-sessions: get, get_chat_activity, get_limit_history, get_runtime_type, get_settings, list, list_daily_counts, list_pending_interactions, list_recent, read_app_resource, report_stream_health, save_location
+sessions: create_agent_chat, create_location_chat, fork, get, get_chat_activity, get_limit_history, get_runtime_type, get_settings, hand_in_browser_result, hand_in_page_captures, list, list_daily_counts, list_pending_interactions, list_recent, mark_opened, read_app_resource, reload_plugins, report_stream_health, save_location, update
 shapes: fork, list
 space-computers: get, list
 subagents: list
@@ -325,7 +389,7 @@ system: memory, requirements, shell_check
 tasks: list_templates, view_list, view_run, view_runs
 team: list, member_rooms
 templates: create, delete, list
-terminal: close
+terminal: close, create
 todo_promises: add, list, update
 todos: add, list, run_again, update, view_card, view_list, view_promises
 tunnel: close_tunnel, get_status
@@ -335,7 +399,7 @@ work-claims: check, claim, release
 work-graph: agent_chats, agent_work, chat_tree, chat_work, record-pr, work_item_chats
 work-queue: list
 workbench: check_frame_scripts, check_port
-workspaces: get, list, lookup, read_ports, scan
+workspaces: create_workspace, delete, get, list, lookup, read_ports, scan
 
 == Answers
   team, below Full            xxxxx xxxxx xxxxx xxxxx xxxxx
@@ -346,6 +410,9 @@ workspaces: get, list, lookup, read_ports, scan
   nobody watching, Full       xxxxx xxxxx xxxxx xxxxx xxxxx
   no agent named              xxxxx xxxxx xxxxx xxxxx xxxxx
 agent: send
+canvas: recover_doc_file_save, send_doc_event
+extensions: allow_forward, create_media_ticket, drop_forward, forward, get_forward_agents, get_room_thread, get_room_unread, list_forward_replies, list_forward_stamps, list_rooms, mark_room_read, remove_secret, reply_in_room, reset_setting, save_data, save_prefs, set_forward_agents, set_secret, set_setting
 runs: halt
 runtimes: find_ollama, list_doe_credits_models, list_ollama_models
+sessions: cancel_continue, close_canvas_document, continue, list_canvas, open_canvas_document, read_canvas_document, set_canvas_editing, update_canvas_document, wait_for_reset
 sign-in-landings: get, retry

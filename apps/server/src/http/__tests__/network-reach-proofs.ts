@@ -26,7 +26,9 @@ export type NetworkHandlerRule =
    * From the network, only the owner's own sign-in on a device they let run
    * agents, and only a write that lowers or keeps power (DOR-4977).
    */
-  | 'owner-lowers';
+  | 'owner-lowers'
+  /** Over plain `http` from the network, an agent may not be renamed (DOR-3172). */
+  | 'no-plain-agent-rename';
 
 /**
  * What a moved route must prove: each rule its row keeps, and for a `no-yes`
@@ -73,6 +75,13 @@ export const NETWORK_REACH_PROOFS: Readonly<
       invoke: 'refuses a looser one from the network on /invoke, and changes nothing',
     },
   },
+  'PATCH /api/sessions/:id': {
+    'no-raise': {
+      file: 'routes/__tests__/chat-settings-door.test.ts',
+      rest: 'refuses a higher mode for a chat from the network on the REST path',
+      invoke: 'refuses a higher mode for a chat from the network on /invoke',
+    },
+  },
   'PATCH /api/permissions/defaults': {
     'no-raise': {
       file: 'routes/__tests__/permissions-network.test.ts',
@@ -92,6 +101,100 @@ export const NETWORK_REACH_PROOFS: Readonly<
       file: 'routes/__tests__/connection-network-lowering.test.ts',
       rest: 'refuses removing an app’s updates from a held device on the REST path',
       invoke: 'refuses removing an app’s updates from a held device on /invoke',
+    },
+  },
+  // Going on with a chat keeps the runtime's-default bound on a held caller's turn (DOR-4978).
+  'POST /api/sessions/:id/continue': {
+    'turn-limit': {
+      file: 'routes/__tests__/session-continue.test.ts',
+      rest: 'holds the continuing turn to the runtime default when asked from the network',
+      invoke: 'holds the continuing turn from the network on /invoke',
+    },
+  },
+  // Posting and replying keep the caller's own turn bound, and a handle its encrypted line (DOR-4978).
+  'POST /api/rooms/:id/entries': {
+    'turn-limit': {
+      file: 'routes/__tests__/room-talk-mount.test.ts',
+      rest: 'holds a post from the network on the REST path',
+      invoke: 'holds a post from the network on /invoke',
+    },
+  },
+  'POST /api/rooms/:id/threads': {
+    'turn-limit': {
+      file: 'routes/__tests__/room-talk-mount.test.ts',
+      rest: 'holds a reply from the network on the REST path',
+      invoke: 'holds a reply from the network on /invoke',
+    },
+  },
+  'PATCH /api/rooms/authors/:authorId/handle': {
+    'no-plain-agent-rename': {
+      file: 'routes/__tests__/room-talk-mount.test.ts',
+      rest: 'refuses renaming an agent from the network in the clear on the REST path',
+      invoke: 'refuses renaming an agent from the network in the clear on /invoke',
+    },
+  },
+  // A person's answers to a mini app (DOR-4978).
+  'POST /api/extension-decisions/:id/action': {
+    'no-yes': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'refuses a yes to a decision from the network on the REST path',
+      invoke: 'refuses a yes to a decision from the network on /invoke',
+    },
+    'deny-runs': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'takes a no to a decision from the network on the REST path',
+      invoke: 'takes a no to a decision from the network on /invoke',
+    },
+  },
+  'POST /api/extension-decisions/:id/offer': {
+    'no-yes': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'refuses accepting an offer from the network on the REST path',
+      invoke: 'refuses accepting an offer from the network on /invoke',
+    },
+    'no-standing-yes': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'refuses accepting an offer from the network on the REST path',
+      invoke: 'refuses accepting an offer from the network on /invoke',
+    },
+    'deny-runs': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'takes a dismissed offer from the network on the REST path',
+      invoke: 'takes a dismissed offer from the network on /invoke',
+    },
+  },
+  'POST /api/extensions/:id/decisions/:decisionId/action': {
+    'no-yes': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'refuses a yes in the mini app from the network on the REST path',
+      invoke: 'refuses a yes in the mini app from the network on /invoke',
+    },
+    'deny-runs': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'takes a no in the mini app from the network on the REST path',
+      invoke: 'takes a no in the mini app from the network on /invoke',
+    },
+  },
+  // What a mini app sends or starts for the person. All three answer on their paths alone.
+  'POST /api/extensions/:id/forward': {
+    'turn-limit': {
+      file: 'routes/__tests__/mini-app-calls-network.test.ts',
+      rest: 'holds a forward on its own path from the network to the runtime default',
+      invoke: 'answers a forward by id from the network as an id nobody has, and sends nothing',
+    },
+  },
+  'POST /api/extensions/:id/rooms/:roomId/threads/:entryId/replies': {
+    'turn-limit': {
+      file: 'routes/__tests__/mini-app-calls-network.test.ts',
+      rest: 'holds a reply on its own path from the network to the runtime default',
+      invoke: 'answers a reply by id from the network as an id nobody has, and posts nothing',
+    },
+  },
+  'POST /api/extensions/:id/start-work': {
+    'turn-limit': {
+      file: 'routes/__tests__/extensions-start-work.test.ts',
+      rest: 'holds a chat an extension starts to the runtime default from the network, and not from here',
+      invoke: 'answers start-work by id from the network as an id nobody has, and starts nothing',
     },
   },
 };

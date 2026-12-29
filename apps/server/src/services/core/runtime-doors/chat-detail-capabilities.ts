@@ -21,10 +21,6 @@
  * Both observe, so a sign-in on your network reads them as it read the hand
  * routes. No MCP surface.
  *
- * `POST /api/sessions/{sessionId}/reload-plugins` stays a hand route: it acts,
- * a network sign-in reaches it, and its network reach has no signed row in
- * `http/hand-routes/network-reach.baseline.json` yet (DOR-5521 moves it).
- *
  * The work runs on the computer side and is wired in by the session routes
  * ({@link setChatDetailControl}), so this front-door module imports no runtime
  * or session code. They refuse with the hand routes' codes and sentences, kept

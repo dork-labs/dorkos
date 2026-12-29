@@ -8,10 +8,27 @@
  *
  * @module server/services/runtimes/shared/prose/context-entry
  */
-import type { EnvData, GitStatusData, RelayContextData } from '@dorkos/shared/additional-context';
+import type {
+  EnvData,
+  GitStatusData,
+  QueueNoteData,
+  RelayContextData,
+} from '@dorkos/shared/additional-context';
 
-/** The prose inside a queue note's one-line context block. */
-export const QUEUE_NOTE_TEXT = 'composed while the agent was responding to the previous message';
+/**
+ * The prose inside a queue note's one-line context block.
+ *
+ * @param data - What the note says.
+ */
+export function formatQueueNote(data: QueueNoteData): string {
+  return [
+    data.composedDuringPrevTurn &&
+      'composed while the agent was responding to the previous message',
+    data.sentAt && `sent at ${data.sentAt}, and waited in line until now`,
+  ]
+    .filter(Boolean)
+    .join('; ');
+}
 
 /**
  * Format structured {@link GitStatusData} into the `<git_status>` body lines

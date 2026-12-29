@@ -7,14 +7,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ComputerRecord } from '@dorkos/shared/computer-records';
+import '../../../../../__tests__/setup/reaches-a-turn.js';
 
-const { childFile, unresolvedStanding } = vi.hoisted(() => ({
+const { childFile, downSince } = vi.hoisted(() => ({
   childFile: vi.fn(),
-  unresolvedStanding: vi.fn(() => [] as { createdAt: string }[]),
+  downSince: vi.fn((): string | undefined => undefined),
 }));
 
 vi.mock('../guard-child-file.js', () => ({ resolveGuardChild: childFile }));
-vi.mock('../../../../notifications/notification-service.js', () => ({ unresolvedStanding }));
 
 /** The guard's notices, as records the space side would raise (step C13-3). */
 let notices: ComputerRecord[] = [];
@@ -32,6 +32,8 @@ const ROOTS = {
 async function freshService() {
   vi.resetModules();
   const service = await import('../guard-service.js');
+  const { setSpaceTurns, spaceTurns } = await import('@dorkos/shared/space-turn-port');
+  setSpaceTurns({ ...spaceTurns(), shellCheckDownSince: downSince });
   const facts = await import('../../../../session/turn-port/facts.js');
   facts.setTurnFactsSink({
     report: () => undefined,
@@ -54,7 +56,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   notices = [];
   childFile.mockRejectedValue(new Error('not in this build'));
-  unresolvedStanding.mockReturnValue([]);
+  downSince.mockReturnValue(undefined);
 });
 
 describe('guard-service', () => {
@@ -102,7 +104,7 @@ describe('guard-service', () => {
   });
 
   it('lets a person go on once a restart hasn’t helped, and a restart ends the choice', async () => {
-    unresolvedStanding.mockReturnValue([{ createdAt: '2026-11-04T03:00:00.000Z' }]);
+    downSince.mockReturnValue('2026-11-04T03:00:00.000Z');
     const service = await freshService();
     await failThrice(service);
     expect(service.shellCheckStatus().canContinue).toBe(true);
@@ -125,7 +127,7 @@ describe('guard-service', () => {
        process.on('message', (m) => process.send({ type: 'answer', id: m.id, answer: { write: 'none', reaches: false } }));`
     );
     childFile.mockResolvedValue(file);
-    unresolvedStanding.mockReturnValue([{ createdAt: '2026-11-04T03:00:00.000Z' }]);
+    downSince.mockReturnValue('2026-11-04T03:00:00.000Z');
     const service = await freshService();
     expect(await service.guardHost().check('ls', ROOTS, false)).toMatchObject({
       outcome: 'checked',

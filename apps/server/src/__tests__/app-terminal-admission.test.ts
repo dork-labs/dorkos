@@ -293,11 +293,10 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/ext');
     // 69 -> 71: the last Express mounts move to Hono (DOR-2818): the Heartbeat
     // page and the credits answer join the Hono app as two mounts of their own,
-    // and the terminal's `/api/terminal` stays one. The credits answer and the
-    // Heartbeat page are capabilities the mount serves now (DOR-4978).
-    expect(mounts).toContain('/api/terminal');
-    // 71 -> 72: `/api/lan-access`, the network access switch (DOR-2930).
-    expect(mounts).toContain('/api/lan-access');
+    // and the terminal's `/api/terminal` stays one. All three are capabilities the
+    // mount serves now (DOR-4978).
+    // 71 -> 72: `/api/lan-access`, the network access switch (DOR-2930); a capability the mount
+    // serves now (DOR-4978), asked for by hand.
     // 72 -> 73: the scoped local browser routes (DOR-2929).
     expect(mounts).toContain('/api/local-browser');
     // 73 -> 74: a hub's routes for its owner's linked computers (DOR-2944).
@@ -362,14 +361,24 @@ describe('main HTTP admission through the real app', () => {
     expect(mounts).toContain('/api/runs');
     // 68 -> 67: sharing agent files moved there too, so `/api/harness` is asked for by hand.
     // 67 -> 66: the own tunnel moved there too, so `/api/tunnel` is asked for by hand.
-    expect(mounts).toHaveLength(66);
+    // 66 -> 64: opening a terminal and claiming a waiting chat moved there too (DOR-4978), so
+    // `/api/terminal` and `/api/relay/unclaimed-chats` are asked for by hand.
+    // 64 -> 63: applying a Shape moved there too, so `/api/shapes` is asked for by hand.
+    // 63 -> 62: making and removing a workspace moved there too, so `/api/workspaces` is asked for by hand.
+    // 62 -> 60: network access and message search moved there too, so both are asked for by hand.
+    // 60 -> 59: answering a mini app moved there too, so `/api/extension-decisions` is asked
+    // for by hand.
+    expect(mounts).toHaveLength(59);
     const byHand = [
+      '/api/lan-access',
+      '/api/search',
       '/',
       '/x/fixture',
       '/assets/fixture.js',
       '/api/openapi.json',
       '/api/harness',
       '/api/tunnel',
+      '/api/extension-decisions',
       '/api/docs',
       '/api/connectors/providers',
       '/.well-known/agent-card.json',
@@ -405,6 +414,10 @@ describe('main HTTP admission through the real app', () => {
       '/api/team/admission-fixture/rooms',
       '/api/documents/index',
       '/api/remote-access/enrolment',
+      '/api/terminal',
+      '/api/relay/unclaimed-chats',
+      '/api/shapes',
+      '/api/workspaces',
     ];
     for (const mount of [...mounts, ...byHand, '/unknown']) {
       expectTerminal(

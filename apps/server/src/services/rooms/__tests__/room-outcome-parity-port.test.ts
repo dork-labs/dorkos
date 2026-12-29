@@ -52,8 +52,8 @@ function open(
   const h = createRoomHarness({
     db: world.db,
     agents: agentLookupFor({
-      [ANA.home]: { name: 'ana', displayName: 'Ana' },
-      [BO.home]: { name: 'bo', displayName: 'Bo' },
+      [ANA.home]: { id: ANA.id, name: 'ana', displayName: 'Ana' },
+      [BO.home]: { id: BO.id, name: 'bo', displayName: 'Bo' },
     }),
     runner,
     record: world.record,

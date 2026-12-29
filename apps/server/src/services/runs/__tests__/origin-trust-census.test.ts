@@ -67,6 +67,7 @@ const BASELINE: Record<string, number> = {
   'server/lib/telemetry-events/product-events.ts': 6,
   'server/routes/session-chat-box.ts': 1,
   'server/services/connectors/access/turn-gate.ts': 12,
+  'server/services/conversations/chat-messages/chat-started-turns.ts': 1,
   'server/services/conversations/chat-messages/chat-target.ts': 8,
   // Send now never takes a direct send's row into the running turn (DOR-5319, §18.1 item 7).
   'server/services/conversations/chat-messages/queued/queued-chat-actions.ts': 1,
@@ -101,6 +102,8 @@ const BASELINE: Record<string, number> = {
   'server/services/runs/intents/start-door.ts': 1, // the room-only check, moved from turn-port.ts
   'server/services/runs/recovery/decide-restart.ts': 2,
   'server/services/runs/recovery/run-recovery.ts': 4,
+  // Another chat's words are never a person's to reword, as on this Mac (W18).
+  'server/services/runs/remote-runs/remote-row-changes.ts': 1,
   'server/services/runs/room-line.ts': 1,
   'server/services/runs/run-queries.ts': 1,
   'server/services/runs/schedule-cap.ts': 1,
@@ -117,6 +120,7 @@ const BASELINE: Record<string, number> = {
   'server/services/session/launch/protected-launch.ts': 1,
   // A drain join never starts from a direct send's row, nor takes one in (DOR-5319, §18.1 item 7).
   'server/services/session/message-dispatcher/join-chat-rows.ts': 2,
+  'server/services/session/message-dispatcher/slot-hold.ts': 4,
   'server/startup/steps/permissions/local-browser-outside-turn.ts': 3,
   'server/services/session/origin/turn-origin.ts': 50, // + wordsFromOrigin (Security 12-23/24), turnStarterForOrigin
   'server/services/session/package-commands/package-command-turn.ts': 1,

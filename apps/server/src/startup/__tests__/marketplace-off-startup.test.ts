@@ -33,7 +33,6 @@ async function startWithout(
     legacyRecordSweep: new AbortController(),
     currentMeshCore: () => undefined,
     currentSweptProjects: () => [],
-    currentCapabilityRegistry: () => undefined,
     mountedRouters: [],
     honoDeps,
     ...overrides,

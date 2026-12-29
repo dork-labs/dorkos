@@ -408,7 +408,6 @@ contractSuite('notification, push, approval, extension-decision, permission and 
     name: 'POST /api/extension-decisions/:id/action answers 404 for an id that is not a decision id',
     method: 'POST',
     path: '/api/extension-decisions/not-a-ulid/action',
-    headers: AGENT,
     body: { action: 'approve' },
     expect: {
       status: 404,

@@ -362,9 +362,11 @@ describe('the one per-account password guess limit', () => {
     h.config.trustedProxyHeader = 'fly-client-ip';
     try {
       const callers = Array.from({ length: 10_050 }, (_, i) => `10.9.${i >> 8}.${i & 255}`);
-      for (let start = 0; start < callers.length; start += 200)
+      // macOS queues at most 128 waiting connections and resets the rest, so each burst stays under it.
+      const burst = 50;
+      for (let start = 0; start < callers.length; start += burst)
         await Promise.all(
-          callers.slice(start, start + 200).map((address) =>
+          callers.slice(start, start + burst).map((address) =>
             h.call('/api/v1/community-names/anything', {
               headers: { 'fly-client-ip': address },
             })

@@ -267,6 +267,13 @@
     "offSwitch": "Keep the default font, which ships with the app"
   },
   {
+    "file": "apps/server/src/lib/embed-check.ts",
+    "destination": "An https page an agent puts on a canvas",
+    "class": "feature",
+    "reason": "Asks the page's site once, with no cookies, whether it may be shown inside the app, so a page that refuses is refused before it draws a blank tab.",
+    "offSwitch": "Do not put outside pages on the canvas"
+  },
+  {
     "file": "apps/server/src/routes/api-docs.ts",
     "destination": "Scalar's CDN",
     "class": "feature",
@@ -281,14 +288,6 @@
     "offSwitch": "Keep the default font, which ships with the app"
   },
   {
-    "file": "apps/server/src/routes/feedback.ts",
-    "destination": "dorkos.ai feedback",
-    "class": "feature",
-    "reason": "Passes on a report only when a person writes one and presses Send.",
-    "offSwitch": "Do not send feedback",
-    "telemetryIngest": ["/api/telemetry/events"]
-  },
-  {
     "file": "apps/server/src/routes/onboarding.ts",
     "destination": "The model service a person picks at first run",
     "class": "feature",
@@ -301,13 +300,6 @@
     "class": "feature",
     "reason": "Carries the web traffic of the managed browser an agent uses.",
     "offSwitch": "Do not give agents the browser"
-  },
-  {
-    "file": "apps/server/src/services/canvas/embed-check.ts",
-    "destination": "An https page an agent puts on a canvas",
-    "class": "feature",
-    "reason": "Asks the page's site once, with no cookies, whether it may be shown inside the app, so a page that refuses is refused before it draws a blank tab.",
-    "offSwitch": "Do not put outside pages on the canvas"
   },
   {
     "file": "apps/server/src/services/communities/buzz/buzz-socket.ts",
@@ -785,6 +777,14 @@
     "class": "feature",
     "reason": "Forwards an agent computer's tool calls to this server.",
     "offSwitch": "Do not set up an agent computer"
+  },
+  {
+    "file": "apps/server/src/startup/steps/capability-wiring/doors/feedback-wiring.ts",
+    "destination": "dorkos.ai feedback",
+    "class": "feature",
+    "reason": "Passes on a report only when a person writes one and presses Send.",
+    "offSwitch": "Do not send feedback",
+    "telemetryIngest": ["/api/telemetry/events"]
   },
   {
     "file": "apps/server/src/startup/steps/test-runtime/connector-probes.ts",

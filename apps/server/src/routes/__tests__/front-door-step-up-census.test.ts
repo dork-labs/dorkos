@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIRM_FIRST_ROUTES, exportedHandler, unguardedWrites } from './front-door-write-flow.js';
 import { HELD_WRITES } from '../../services/core/auth/step-up/front-door-openapi.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
+import { claimChatDomain } from '../../services/relay/claim-feed/claim-chat.js';
 import { patchSettingsCapability } from '../../services/core/config/settings-patch/settings-patch-capability.js';
 import { extensionSwitchCapabilities } from '../../services/extensions/http-capabilities/extension-switch-capabilities.js';
 import { extensionTrustCapabilities } from '../../services/extensions/http-capabilities/extension-trust-capabilities.js';
@@ -20,10 +21,6 @@ const M3_GROUPS = [
   'connector-writes-back',
   'mini-app-access-page',
   'marketplace/package-actions',
-  'marketplace/updates',
-  'marketplace/dev-links',
-  'shapes',
-  'workspaces',
   'task-file-approve',
   'task-connector-reads',
   'task-mode-undo',
@@ -35,12 +32,9 @@ const M3_GROUPS = [
   'canvas-doc-route-controls',
   'extensions',
   'permissions',
-  'relay-binding-step-up',
   'relay-adapter-setting-routes',
-  'unclaimed-chats',
 ];
 const GROUPS = [
-  'lan-access',
   'cloud',
   'cloud-communities',
   'devices',
@@ -79,7 +73,6 @@ const EXCEPTIONS: Record<string, string> = {
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
   'marketplace/package-actions POST /packages/:name/previews':
     'Shows what an install would do; installs nothing.',
-  'marketplace/package-actions POST /packages/:name/uninstall': 'Removes a package.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
   'runtimes POST /codex/provision':
@@ -99,11 +92,6 @@ const EXCEPTIONS: Record<string, string> = {
   'canvas-doc-route-controls POST /:id/routes/:routeId/review':
     'Marks a page route reviewed; grants nothing.',
   'canvas-doc-route-controls DELETE /:id/routes/:routeId/grant': 'Stops a page route.',
-  'extensions PUT /:id/data': 'An extension’s own data file; grants nothing.',
-  'extensions DELETE /:id/secrets/:key': 'Removes an extension’s secret.',
-  'extensions PUT /:id/settings/:key':
-    'An extension’s own non-secret settings; its secrets are held separately.',
-  'extensions DELETE /:id/settings/:key': 'Removes an extension’s setting.',
 };
 const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'admin.ts': 'Reset prepare creates only a one-use reset token; no lasting credential (N).',
@@ -152,10 +140,14 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'front-door-step-up.ts': 'The shared helper itself rechecks the bar.',
   'capability-dispatch.ts':
     'Reads the person bar only to open the person-only door (audience person, or the declared person bar) on a capability, and runs a confirm-first capability’s declared bar (account owner, or front door) before anything is held; it grants nothing, and the tier and permission gate still run inside registry.invoke (N). Confirm-first capabilities are checked below.',
+  'capability-caller-split.ts':
+    'Decides which side of a person-or-agent door a call is on, with the rule the hand routes used; it serves no route and grants nothing. A person’s side waits on the capability’s own hold, checked with the other held capabilities.',
   'capability-confirm-first.ts':
     'Holds a confirm-first capability call through its declared bar, runAccountWrite or runFrontDoorWrite; every such capability is checked below.',
   // Shared bars and helpers: their callers are classified here one by one.
   'extension-write-binding.ts': 'Shared extension write bar; its callers are classified here.',
+  'mini-app-bar.ts':
+    'The mount’s mini app bar; no routes. A secret write behind it holds through the mount (`http.stepUp`).',
   'extensions-person-bar.ts': 'Shared extension person bar; its callers are classified here.',
   'remote-community-http.ts': 'Shared space request helper; no write route.',
   'community-space-settings.ts': 'Reads a space’s settings; no write route.',
@@ -165,12 +157,9 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'session-person-birth.ts':
     'Reads and validates an existing draft source; no mounted write route.',
   'session-workspace-caller.ts': 'Shared workspace check for a chat turn; no write route.',
-  'marketplace/context.ts': 'Shared marketplace bars; its routes are classified here.',
   // Writes that only narrow, answer once, or touch the person's own records (N).
   'canvas-doc-work-review.ts': 'Replays or clears one batch of a page’s events (N).',
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
-  'extensions-start-work.ts':
-    'Starts one chat, capped from the network; grants nothing lasting (N).',
   'hook-review-routes.ts': 'Asks about a hook again; grants nothing (N).',
   'read-cursors.ts': 'Moves a read marker (N).',
   'remote-communities.ts':
@@ -180,11 +169,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // Held in DOR-3648 (remote approval step-up), which merges first or in the same release.
   'approvals.ts': 'Card answers are held in DOR-3648.',
   'session-answers.ts': 'Always allow on a chat’s tool request is held in DOR-3648.',
-  'extension-decisions.ts': 'An extension’s standing offer accept is held in DOR-3648.',
-  'extensions-forward.ts': 'Widening who an extension forwards to is held in DOR-3648.',
-  'extensions-rooms.ts': 'Widening an extension’s rooms is held in DOR-3648.',
-  'extensions-inbox.ts':
-    'Answers a decision from the extension’s page, held in DOR-3648; the project settings write is a capability, held in extension-power-hold.ts.',
   // DOR-4355 M3's route files are in M3_GROUPS, judged per route. These are their helpers.
   'connector-step-up.ts': 'Shared connector hold helpers; their routes are in M3_GROUPS.',
   'task-arm-raise.ts': 'The task raise rules and holds (HOLD_HELPERS); their routes are checked.',
@@ -204,7 +188,6 @@ const ROUTERS = new Set(['router', 'app']);
  * file that exports each. A test below proves each one holds.
  */
 const HOLD_HELPERS = new Map([
-  ['holdBindingRaise', 'relay-binding-step-up'],
   ['holdCredentialSave', 'runtimes-http'],
   ['holdTaskArm', 'task-arm-raise'],
   ['holdTaskRaise', 'task-arm-raise'],
@@ -248,13 +231,9 @@ function callsFrom(
 
 // These conditions are the explicit N branches of mixed P/N routes.
 const NARROWING: Record<string, string[]> = {
-  'lan-access POST /': ['!parsed.data.enabled', '!enabled'],
-  'session-relay PATCH /level': ["level !== 'full' || deps.readPin()?.level === 'full'"],
   'session-relay POST /resume': ['paused'],
   'devices DELETE /sessions/:id': ['own'],
   'cloud PUT /credits/default': ['!useCredits'],
-  // Not narrowing: an agent's link, which the tool gate already carded and decided.
-  'marketplace/dev-links POST /dev-links': ['!person'],
   // DOR-4794: turning writes back off only narrows, so it answers at once.
   'connector-writes-back PUT /connections/:connectionId/writes-back': ['!on'],
 };
@@ -508,17 +487,13 @@ describe('front-door write census', () => {
       'mini-app-access-page': '/api/connectors',
       'connector-providers': '/api/connectors/providers',
       'marketplace/package-actions': '/api/marketplace',
-      'marketplace/updates': '/api/marketplace',
-      'marketplace/dev-links': '/api/marketplace',
       'runtimes-account-eligibility': '/api/runtimes',
       'community-connections': '/api/community-connections',
       'community-answer-in': '/api/community-connections',
       'community-teammate-spend': '/api/community-connections',
       'canvas-doc-route-controls': '/api/canvas/docs',
       permissions: '/api',
-      'relay-binding-step-up': '/api/relay',
       'relay-adapter-setting-routes': '/api/relay',
-      'unclaimed-chats': '/api/relay/unclaimed-chats',
     };
     const missing: string[] = [];
     for (const { id, policy } of rows) {
@@ -566,6 +541,7 @@ describe('front-door write census', () => {
     const bars = new Set([
       'refuseFrontDoorChange',
       'requirePersonAtThisComputer',
+      'refuseWebChatCaller',
       'refuseUnlessAccountOwner',
       'errorRefusalUnlessOwner',
       'envelopeRefusalUnlessOwner',
@@ -601,6 +577,17 @@ describe('front-door write census', () => {
       (file) => !GROUPS.includes(file.replace(/\.ts$/, '')) && !(file in OTHER_FRONT_DOOR_CALLERS)
     );
     expect(undecided, 'each of these must join the front-door step-up census').toEqual([]);
+  });
+
+  it('holds a claim that starts looser than a new chat route on the mount', () => {
+    // Claiming a waiting chat is `relay.claim_chat` (DOR-4978); the mount serves its hold with
+    // `runFrontDoorWrite` (`capability-step-up.ts`), and `relay-binding-step-up.test.ts` drives it.
+    const claim = claimChatDomain.capabilities.find(({ id }) => id === 'relay.claim_chat');
+    expect(claim?.surfaces.http?.stepUp).toEqual({
+      kind: 'setting',
+      subject: 'what a chat connection may do',
+    });
+    expect(claim?.stepUpHold?.action).toBe('relay.binding');
   });
 
   it('keeps the general settings write and API key writes behind the same hold', () => {

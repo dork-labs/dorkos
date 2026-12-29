@@ -11,6 +11,7 @@ export {
   ChatBridge,
   INGEST_RATE_CEILING,
   INGEST_RATE_WINDOW_MS,
+  roomRefusalSentence,
   type ChatBridgeDeps,
   type ChatBridgeIngest,
   type IngestContext,

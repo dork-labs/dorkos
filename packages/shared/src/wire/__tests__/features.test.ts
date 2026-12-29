@@ -41,9 +41,11 @@ describe('the feature vocabulary', () => {
     for (const id of [...AGENT_COMPUTER_RELAY_FEATURES, ...RELAY_CALL_FEATURES]) {
       expect(AGENT_COMPUTER_FEATURES as readonly string[]).toContain(id);
     }
-    for (const id of REMOTE_COMPUTER_MIN_FEATURES) {
-      expect(WIRE_FEATURES as readonly string[]).toContain(id);
-    }
+  });
+
+  it('can agree the whole minimum set, so a computer can be ready for turns', () => {
+    const agreed = agreedAgentComputerFeatures(WIRE_FEATURES, AGENT_COMPUTER_FEATURES);
+    expect(agreed).toEqual(expect.arrayContaining([...REMOTE_COMPUTER_MIN_FEATURES]));
   });
 
   it('round-trips the features frame through the wire', () => {

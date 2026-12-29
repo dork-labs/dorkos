@@ -63,6 +63,16 @@ export class WarmSlotBook {
   }
 
   /**
+   * Reserve a slot for `sessionId` whatever the count says: its process is going,
+   * and the slot that held it was claimed for its next turn.
+   *
+   * @param sessionId - The session whose slot is claimed
+   */
+  keep(sessionId: string): void {
+    this.reserved.add(sessionId);
+  }
+
+  /**
    * Give back `sessionId`'s reservation, because its launch has either produced
    * a process (which the live count now sees) or failed. Idempotent.
    *

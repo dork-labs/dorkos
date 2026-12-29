@@ -11,20 +11,18 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { initBoundary } from '../../lib/boundary.js';
-import { noopLogger } from '@dorkos/shared/logger';
 import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../marketplace.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
 import {
-  composeRegistry,
   initCapabilityTierGate,
   resetCapabilityTierGate,
 } from '../../services/core/capabilities/index.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import { marketplaceDoorsDomain } from '../../services/marketplace/doors/marketplace-door-capabilities.js';
 import { marketplaceDomain } from '../../services/marketplace-mcp/marketplace-capabilities.js';
 import type { MarketplaceMcpDeps } from '../../services/marketplace-mcp/marketplace-mcp-tools.js';
 import type { DisclosedEffects } from '../../services/marketplace/preview/disclosed-effects.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
-import { capabilityGroup } from '../../http/__tests__/capability-group.js';
-import { marketplaceDoorsDomain } from '../../services/marketplace/doors/marketplace-door-capabilities.js';
 
 const PACKAGE = 'northwind-pack';
 
@@ -46,7 +44,11 @@ describe('marketplace install and update confirmation', () => {
   const dorkHome = realpathSync(mkdtempSync(join(tmpdir(), 'marketplace-install-step-up-')));
   const installPath = join(dorkHome, 'plugins', PACKAGE);
   const installer = {
-    preview: vi.fn(),
+    // The hold binds the files the server staged, so there is a folder to hash.
+    preview: vi.fn(async () => ({
+      manifest: { name: PACKAGE, version: '1.0.0', type: 'plugin' },
+      packagePath: installPath,
+    })),
     install: vi.fn(async () => ({
       ok: true,
       packageName: PACKAGE,
@@ -89,26 +91,22 @@ describe('marketplace install and update confirmation', () => {
     clearMemos: vi.fn(),
   };
   const consent = { settle: vi.fn(async () => {}), removed: vi.fn() };
-  const registry = composeRegistry([marketplaceDomain], {
-    logger: noopLogger,
-    marketplaceDeps: {} as MarketplaceMcpDeps,
-  });
   const approvals = new ApprovalService(createTestDb());
   const owner = frontDoorStepUpHarness(() => [
-    // Checking one package for an update is served by the capability mount (DOR-4978).
-    capabilityGroup(marketplaceDoorsDomain, {
-      marketplaceDeps: { dorkHome, updateFlow } as unknown as MarketplaceMcpDeps,
-    }),
-    {
-      path: '/api/marketplace',
-      routes: createMarketplaceRoutes({
+    capabilityGroup([marketplaceDoorsDomain, marketplaceDomain], {
+      marketplaceDeps: {
         dorkHome,
         installer,
         uninstallFlow,
         updateFlow,
         consent,
         onPluginsChanged: vi.fn(),
-        capabilityRegistry: () => registry,
+      } as unknown as MarketplaceMcpDeps,
+    }),
+    {
+      path: '/api/marketplace',
+      routes: createMarketplaceRoutes({
+        installer,
       } as unknown as MarketplaceRouteDeps),
     },
   ]);
@@ -175,7 +173,12 @@ describe('marketplace install and update confirmation', () => {
     const confirmed = await owner.confirm(held.body.heldActionId, 'direct');
     expect(confirmed.body).toMatchObject({ ok: true, status: 200 });
     expect(installer.install).toHaveBeenCalledExactlyOnceWith(
-      { name: PACKAGE, projectPath, approvedDisclosure: RUNS },
+      {
+        name: PACKAGE,
+        projectPath,
+        approvedDisclosure: RUNS,
+        stillAsHeld: expect.any(Function) as unknown,
+      },
       { kind: 'owner-step-up', contentHash }
     );
     expect(consent.settle).toHaveBeenLastCalledWith(

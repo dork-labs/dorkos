@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
+import type { SessionStaysOn } from '@dorkos/shared/schemas';
 
 vi.mock('../../../services/core/runtime-registry.js', async () =>
   (await import('./sessions.fixtures.js')).registryModule()
@@ -33,8 +34,13 @@ import {
   uninstallWorkLinkStore,
 } from '../../../services/work-graph/index.js';
 
+/** The computer a chat stays on, as startup answers it. */
+let staysOn: SessionStaysOn | undefined;
 const server = listeningServer(
-  composedListener(new MainRequestAdmission(), withTurnControls({ sessions: {} }))
+  composedListener(
+    new MainRequestAdmission(),
+    withTurnControls({ sessions: { staysOn: (id) => (id === S1 ? staysOn : undefined) } })
+  )
 );
 
 useSessionsApp({ runtimeRegistry, disposeProjector, initBoundary, initConfigManager });
@@ -111,6 +117,18 @@ describe('GET /api/sessions/:id', () => {
     } finally {
       setAccountUsageStore(undefined);
     }
+  });
+
+  it('says which computer the chat stays on, from the home alone (W18)', async () => {
+    // Whatever the chat's own runtime claims is dropped.
+    fakeRuntime.getSession.mockResolvedValue(
+      sessionRow({ staysOn: { computerName: 'Made up by the runtime' } })
+    );
+    expect((await request(server).get(`/api/sessions/${S1}`)).body.staysOn).toBeUndefined();
+    staysOn = { computerName: 'Garage box' };
+    const res = await request(server).get(`/api/sessions/${S1}`);
+    staysOn = undefined;
+    expect(res.body.staysOn).toEqual({ computerName: 'Garage box' });
   });
 
   it('fills a missing runtime tag from the resolved runtime type', async () => {

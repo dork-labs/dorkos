@@ -5,6 +5,7 @@ import {
 } from '@dorkos/shared/schemas';
 import { RoomRepoSidecarSchema } from '@dorkos/shared/room-repo';
 import { generateOpenAPISpec, LocalRoomRepoSchema } from '../openapi-registry.js';
+import { composeCapabilityRegistryForDocs } from '../self-description/dorkos-registry.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
 
 /** Validates the OpenAPI export pipeline produces a valid, complete spec. */
@@ -144,11 +145,23 @@ describe('export-openapi', () => {
     // One verb: the index is derived and nothing writes to it through the API.
     expect(Object.keys(search ?? {})).toEqual(['get']);
     expect(search?.get?.tags).toEqual(['Search']);
+    // Promised to outside callers, on the mount as by hand.
+    expect(search?.get).toMatchObject({ 'x-stability': 'stable' });
     // The access model is the half of this route a reader most needs from the
     // reference, since no request shape reveals it.
-    expect(search?.get?.description).toContain('never reaches a transcript');
+    expect(search?.get?.description).toContain('never a person’s own chat');
     expect(search?.get?.description).toContain('warnings');
   });
+
+  it.each(['relay.claim_chat', 'connectors.add_event_subscription'])(
+    'documents the 428 of %s, which waits for “Confirm it’s you”',
+    (id) => {
+      const { http } = composeCapabilityRegistryForDocs().get(id)!.surfaces;
+      expect(http?.stepUp).toBeDefined();
+      const operation = generateOpenAPISpec().paths?.[http!.path]?.[http!.method];
+      expect(operation?.responses).toHaveProperty('428');
+    }
+  );
 
   it('documents the all-packages update door: a read that discloses, and an apply bound to it', () => {
     const spec = generateOpenAPISpec();
@@ -163,11 +176,15 @@ describe('export-openapi', () => {
       '200',
       '202',
       '400',
+      '401',
       '403',
       '404',
+      '409',
       '412',
       '428',
+      '500',
       '502',
+      '503',
     ]);
     const body = (
       updates?.post?.requestBody as {
@@ -201,20 +218,17 @@ describe('export-openapi', () => {
     expect(post?.description).toContain('The server sets its sender.');
     expect(Object.keys(post?.responses ?? {}).sort()).toEqual(['200', '400', '401', '403', '503']);
     const status = paths['/api/relay/messages/{messageId}/status']?.get;
-    expect(Object.keys(status?.responses ?? {}).sort()).toEqual([
-      '200',
-      '400',
-      '401',
-      '404',
-      '503',
-    ]);
+    // The mount documents its standard answers beside these (DOR-4978).
+    expect(Object.keys(status?.responses ?? {})).toEqual(
+      expect.arrayContaining(['200', '400', '401', '404', '503'])
+    );
     expect(status?.responses?.['404']?.description).toContain('other-owner');
     // Receipt storage that is busy or gone answers a problem (DOR-4979); after
     // acceptance it still names the message and where to watch it.
     expect(JSON.stringify(post?.responses?.['503'])).toContain('temporarily_unavailable');
     expect(JSON.stringify(post?.responses?.['503'])).toContain('statusUrl');
     expect(JSON.stringify(status?.responses?.['503'])).toContain('application/problem+json');
-    expect(JSON.stringify(status?.responses?.['200'])).toContain('no-store');
+    expect(status?.description).toContain('no-store');
     const receipt = generateOpenAPISpec().components?.schemas?.RelayDeliveryReceipt;
     expect(JSON.stringify(receipt)).not.toMatch(/ownerUserId|observerToken|payload|subject/);
   });

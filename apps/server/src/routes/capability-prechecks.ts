@@ -38,14 +38,16 @@ export function experimentOffProblem(http: HttpSurface | undefined): Problem | u
  *
  * @param http - The capability's HTTP surface, if it has one.
  * @param ports - What the doors were handed.
+ * @param method - The request's method, as sent: a path's `HEAD` runs its `GET` capability.
  */
 export function doorPrecheck(
   http: HttpSurface | undefined,
-  ports: CapabilityDoorPorts | undefined
+  ports: CapabilityDoorPorts | undefined,
+  method: string
 ): Problem | undefined {
   const hidden = experimentOffProblem(http);
   if (hidden) return hidden;
-  return http?.precheck ? precheckOf(http.precheck, ports)?.() : undefined;
+  return http?.precheck ? precheckOf(http.precheck, ports)?.(method) : undefined;
 }
 
 /**

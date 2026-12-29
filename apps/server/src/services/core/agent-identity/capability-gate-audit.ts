@@ -8,6 +8,10 @@
  * repeatedly reaching for something destructive, or bumping into its own tier
  * ceiling, is exactly the pattern an operator wants to see in the feed.
  *
+ * A signed-in person's own attempt is theirs: a click the Blocked setting refused
+ * is recorded under their account. With no login set up it is "Someone on this
+ * computer", still `system`: an agent that sends no token looks the same.
+ *
  * Anonymous attempts are recorded too, under `actorType: 'system'` rather than as
  * a nameless agent. An unidentified caller reaching for something irreversible is
  * the single most interesting line this observer can write, and the tier gate does
@@ -30,18 +34,10 @@
  * the hand-registered MCP path, where no attribution observer runs, this is the
  * only line there is, which is why it lives here rather than next door.
  *
- * On the OTHER TWO paths into the gate nobody does, and that is a real gap rather
- * than a symmetry. The attribution observer is wired into
- * `composeDorkOsCapabilityRegistry`, so it only fires inside `registry.invoke`:
- *
- * - `authorizeCapability` callers do not either. The legacy marketplace mutation
- *   routes reach the gate and then perform the effect THEMSELVES
- *   (`routes/marketplace/package-actions.ts`), so an approved uninstall through the cockpit route
- *   leaves the same silence. Closing it needs the same observer on that seam.
- *
- * Both matter more now that an Always allow can let a call through: an
- * auto-approved uninstall on either path yields one line saying nobody was asked
- * and nothing saying it ran.
+ * The attribution observer is wired into `composeDorkOsCapabilityRegistry`, so it fires for
+ * every call `registry.invoke` runs. A call decided as an older action it stands for
+ * (`capabilities/caller-split/declaration.ts`) writes this line under the older id and the
+ * attribution line under its own.
  *
  * Because the gate covers those tools, `resourceId` here can be a bare tool name
  * like `tasks_delete` as well as a `domain.verb` capability id. `resourceType`
@@ -53,8 +49,11 @@
  * @module services/core/agent-identity/capability-gate-audit
  */
 import type { ActivityService } from '../../record/activity/activity-service.js';
-import { activityActorForIdentity } from '../../record/activity/activity-actor.js';
-import type { TierEnforcementAttempt } from '../capabilities/index.js';
+import {
+  activityActorForIdentity,
+  activityActorForPerson,
+} from '../../record/activity/activity-actor.js';
+import type { TierEnforcementAttempt } from '../capabilities/tier-enforcement.js';
 
 /**
  * Build the audit hook the pre-invoke gates call for every attempt they did not
@@ -75,10 +74,13 @@ import type { TierEnforcementAttempt } from '../capabilities/index.js';
 export function createCapabilityGateAuditObserver(
   activityService: ActivityService
 ): (attempt: TierEnforcementAttempt) => void {
-  return ({ action, identity, decision, permission }) => {
+  return ({ action, identity, person, decision, permission }) => {
     // One naming of an actor, shared with the attribution observer next door and
     // the extension write routes (`services/record/activity/activity-actor.ts`).
-    const actor = activityActorForIdentity(identity);
+    const actor =
+      person && !identity
+        ? activityActorForPerson(person.userId)
+        : activityActorForIdentity(identity);
     const label = actor.actorLabel;
 
     // The one allowed decision the gate reports: a destructive call an

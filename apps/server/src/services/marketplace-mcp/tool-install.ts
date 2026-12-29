@@ -40,7 +40,7 @@ import { BoundaryError, validateBoundary } from '../../lib/boundary.js';
 
 import type { ConfirmationResult } from '@dorkos/shared/confirmation';
 import type { MarketplaceConfirmationContext } from './confirmation-provider.js';
-import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
+import { WITHDRAW_PENDING_HINT } from '../../lib/approvals/withdraw-hint.js';
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import { toolErrorText } from './tool-errors.js';
 

@@ -13,6 +13,7 @@ import {
   PACKAGE_SOURCE_WRITES,
   PLACE_SENTENCES,
   runsPersonBar,
+  type HttpRequestFact,
 } from '@dorkos/shared/capabilities';
 import { assertRaisedHintsOnly } from './annotation-hints.js';
 import type { CapabilityDefinition, CapabilityNetworkMode } from '../capability-definition.js';
@@ -23,6 +24,19 @@ import { assertGateActionId } from './gate-action.js';
 import { assertRequires } from './requires.js';
 import { assertExperiment } from './experiment-gate.js';
 import { assertRoomCaller } from './room-caller.js';
+import { assertMiniAppBar } from './bars/mini-app-bar.js';
+import { assertCallerSplit } from '../caller-split/declaration.js';
+import { UNRECORDED_CAPABILITY_IDS } from '../context/unrecorded-call.js';
+
+/** The one request fact each of these capabilities may read with no caller bar in front of it. */
+const BARLESS_FACT: Readonly<Record<string, HttpRequestFact | undefined>> = {
+  'config.update': 'configWrite',
+  'config.get': 'configCaller',
+  'lan-access.set': 'frontDoorPerCall',
+};
+
+/** The request facts that are themselves the bar, asked per call. Only their one capability reads them. */
+const PER_CALL_FACTS: readonly HttpRequestFact[] = ['configWrite', 'frontDoorPerCall'];
 
 /**
  * The only capabilities that may declare `cancelWindow`, the 60-second hold
@@ -84,6 +98,7 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['push.save_subscription', 'handler-rules'],
   ['push.remove_subscription', 'handler-rules'],
   ['errors.report', 'handler-rules'],
+  ['feedback.create', 'handler-rules'],
   ['workbench.check_port', 'handler-rules'],
   ['workbench.check_frame_scripts', 'handler-rules'],
   // The account bucket (DOR-4978): behind the account-decision bar, each keeping no rule.
@@ -95,10 +110,33 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['connectors.remove_event_subscription', 'handler-rules'],
   // The chats train (t3, DOR-4978): a window's missed-turn report, whose handler keeps no rule.
   ['sessions.report_stream_health', 'handler-rules'],
-  // Saving a chat folder: a signed `handler-rules` row whose handler keeps no rule.
+  // A chat's settings: its handler keeps `no-raise`, so a mode only goes down from the network.
+  ['sessions.update', 'handler-rules'],
+  // A chat's own canvas and cancelling its handoff (DOR-4978): signed rows that keep no rule.
+  ['sessions.open_canvas_document', 'handler-rules'],
+  ['sessions.update_canvas_document', 'handler-rules'],
+  ['sessions.close_canvas_document', 'handler-rules'],
+  ['sessions.set_canvas_editing', 'handler-rules'],
+  ['sessions.cancel_continue', 'handler-rules'],
+  ['sessions.wait_for_reset', 'handler-rules'],
+  // Going on with a chat on another account (DOR-4978): the turn a held caller starts stays bounded.
+  ['sessions.continue', 'handler-rules'],
+  // Saving a chat folder, and starting a chat in one or with an agent: signed `handler-rules` rows
+  // whose handlers keep no rule.
   ['sessions.save_location', 'handler-rules'],
+  ['sessions.create_location_chat', 'handler-rules'],
+  ['sessions.create_agent_chat', 'handler-rules'],
   // Showing a tool server's app inside a chat (DOR-4978): its signed row keeps no rule.
   ['sessions.read_app_resource', 'handler-rules'],
+  // Forking a chat, reloading its plugins, Switch now, and what its preview page reported
+  // (DOR-4978): their signed rows keep no rule, and Switch now keeps its owner bar.
+  ['sessions.fork', 'handler-rules'],
+  ['sessions.reload_plugins', 'handler-rules'],
+  ['sessions.switch_now', 'handler-rules'],
+  ['sessions.hand_in_page_captures', 'handler-rules'],
+  ['sessions.hand_in_browser_result', 'handler-rules'],
+  // An event a canvas document's page sends (DOR-4978): its signed row keeps no rule.
+  ['canvas.send_doc_event', 'handler-rules'],
   // The claim feed's quiet answers (DOR-4978): `handler-rules` rows whose handler keeps no rule.
   ['relay.ignore_unclaimed_chat', 'handler-rules'],
   ['relay.block_unclaimed_chat', 'handler-rules'],
@@ -106,6 +144,19 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   // The A1 train, bucket t7 (DOR-4978): signed `handler-rules` rows whose handlers keep no rule.
   ['extensions.follow_folder', 'handler-rules'],
   ['workspaces.read_ports', 'handler-rules'],
+  // One mini app's own writes, and a person's answers to what it asks (DOR-4978). The answers'
+  // handlers keep the `no-yes` rule; the rest keep none.
+  ['extensions.save_data', 'handler-rules'],
+  ['extensions.save_prefs', 'handler-rules'],
+  ['extensions.create_media_ticket', 'handler-rules'],
+  ['extensions.answer_decision', 'handler-rules'],
+  ['extensions.answer_offer', 'handler-rules'],
+  ['extensions.answer_own_decision', 'handler-rules'],
+  // What a mini app sends or starts for the person: its turn is held from the network.
+  ['extensions.forward', 'handler-rules'],
+  ['extensions.reply_in_room', 'handler-rules'],
+  ['extensions.mark_room_read', 'handler-rules'],
+  ['extensions.start_work', 'handler-rules'],
   // The person's profile writes and read cursors (DOR-4978): `handler-rules` rows whose
   // handlers keep no rule, each acting on the caller's room author.
   ['profile.update', 'handler-rules'],
@@ -148,6 +199,18 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['rooms.promote_hold', 'handler-rules'],
   // Opening a canvas document's discussion (DOR-4978): behind the same room caller, no rule.
   ['rooms.discuss_canvas_document', 'handler-rules'],
+  // Opening and changing a room, its members and handles, and talking in one (DOR-4978): the same
+  // caller, asked after the input. A post's turns keep the caller's own bound, and an agent is
+  // renamed only over an encrypted connection.
+  ['rooms.open', 'handler-rules'],
+  ['rooms.change_settings', 'handler-rules'],
+  ['rooms.seat_member', 'handler-rules'],
+  ['rooms.set_member_response', 'handler-rules'],
+  ['rooms.move_seat', 'handler-rules'],
+  ['rooms.rename_author', 'handler-rules'],
+  ['rooms.post_message', 'handler-rules'],
+  ['rooms.reply_in_thread', 'handler-rules'],
+  ['rooms.toggle_reaction', 'handler-rules'],
   // Removing a group of Relay's dead letters (DOR-4978): its signed row keeps the account-owner
   // bar, and no rule.
   ['relay.remove_dead_letters', 'handler-rules'],
@@ -227,8 +290,9 @@ export const CONFIRM_FIRST_CAPABILITY_IDS: ReadonlyMap<string, ConfirmFirstBar> 
  *   without being listed for it, a caller bar it may not ({@link assertCallerBar}), a confirm-first bar other than its listed one, `person-held` or `confirmFirst` on a
  *   capability any agent may call, or `handler-rules` with an MCP surface or the account-owner hold;
  *   or an `http.stepUp` hold it may not declare ({@link assertStepUpHold}), a hold that tries
- *   first with no `when` ({@link assertTryFirst}), or the room routes' caller where it may not
- *   ({@link assertRoomCaller}).
+ *   first with no `when` ({@link assertTryFirst}), the room routes' caller where it may not
+ *   ({@link assertRoomCaller}), a split between people and agents it may not declare
+ *   ({@link assertCallerSplit}), or a person's calls left unrecorded ({@link assertUnrecorded}).
  */
 export function assertNarrowDeclarations(
   capability: Pick<
@@ -243,9 +307,15 @@ export function assertNarrowDeclarations(
     | 'gateActionId'
     | 'requires'
     | 'roomAuthorAccess'
+    | 'callerSplit'
+    | 'preflight'
+    | 'personCallsUnrecorded'
+    | 'tier'
+    | 'auditAction'
   >
 ): void {
   const { id } = capability;
+  assertUnrecorded(capability);
   assertCallerBar(capability);
   assertRoomCaller(capability);
   assertTryFirst(capability);
@@ -254,6 +324,7 @@ export function assertNarrowDeclarations(
   assertRequires(capability);
   assertExperiment(capability);
   assertRaisedHintsOnly(capability);
+  assertCallerSplit(capability);
   if (capability.cancelWindow && !CANCEL_WINDOW_CAPABILITY_IDS.has(id)) {
     throw new Error(`Capability registry: "${id}" may not declare a cancel window.`);
   }
@@ -293,12 +364,48 @@ export function assertNarrowDeclarations(
 }
 
 /**
+ * Refuse `personCallsUnrecorded` off its closed list, or on anything whose calls a person reading
+ * the log would look for: a tier other than `act`, a hold the person confirms, or a tool that kept
+ * its audit name.
+ *
+ * @param capability - The capability being composed.
+ * @throws Naming what the declaration may not have.
+ */
+function assertUnrecorded(
+  capability: Pick<
+    CapabilityDefinition,
+    | 'id'
+    | 'personCallsUnrecorded'
+    | 'tier'
+    | 'auditAction'
+    | 'confirmFirst'
+    | 'stepUpHold'
+    | 'cancelWindow'
+  >
+): void {
+  if (!capability.personCallsUnrecorded) return;
+  const { id, confirmFirst, stepUpHold, cancelWindow } = capability;
+  if (!UNRECORDED_CAPABILITY_IDS.has(id)) {
+    throw new Error(`Capability registry: "${id}" may not leave a person's calls unrecorded.`);
+  }
+  if (capability.tier !== 'act' || confirmFirst || stepUpHold || cancelWindow) {
+    throw new Error(
+      `Capability registry: "${id}" leaves a person's calls unrecorded, so it is an act that holds none.`
+    );
+  }
+  if (capability.auditAction !== undefined) {
+    throw new Error(`Capability registry: "${id}" kept its audit name, so its calls are recorded.`);
+  }
+}
+
+/**
  * Refuse a caller bar (`http.callerBar`, DOR-4978) anywhere an agent could
  * reach it or the bar would mean less. The `chat-turn` bar is the one an agent
  * passes, so it has its own rules ({@link assertChatTurnBar}), and so does the
  * `program` bar, the one only a program passes ({@link assertProgramBar}), the
- * `connector-program` bar beside it ({@link assertConnectorProgramBar}), and the `place` bar,
- * which anyone at this computer passes ({@link assertPlaceBar}). Every other bar
+ * `connector-program` bar beside it ({@link assertConnectorProgramBar}), the `place` bar,
+ * which anyone at this computer passes ({@link assertPlaceBar}), and the `mini-app` bar, which an
+ * agent may pass ({@link assertMiniAppBar}). Every other bar
  * needs `audience: 'person'` (so every list an agent reads shows it closed to
  * agents), and takes no MCP surface and no network mode but `handler-rules`
  * (on the routes `http/hand-routes/network-reach.baseline.json` marks barred,
@@ -358,17 +465,26 @@ function assertCallerBar(
   if (http?.connectorProgramDoor !== undefined && bar !== 'connector-program') {
     fail('names a connector-program door but not the connector-program bar');
   }
+  if (http?.miniAppDoor !== undefined && bar !== 'mini-app') {
+    fail('names a mini app door but not the mini-app bar');
+  }
   // A request fact is read only behind a bar, which refuses below the mount (DOR-4978 gap E).
-  // `configWrite` is the settings write's own per-setting bar, so it stands alone there only.
-  const barless = capability.id === 'config.update' ? ['configWrite'] : [];
-  if (http?.requestFacts?.some((fact) => !barless.includes(fact)) && bar === undefined) {
+  // `configWrite` and `frontDoorPerCall` are themselves the bar, asked per call, and `configCaller`
+  // only tells the settings read's caller about its own connection, so each stands alone on its
+  // one capability only.
+  const barless = BARLESS_FACT[capability.id];
+  if (http?.requestFacts?.some((fact) => fact !== barless) && bar === undefined) {
     fail('reads a request fact, so it declares a caller bar');
+  }
+  if (http?.requestFacts?.some((fact) => PER_CALL_FACTS.includes(fact) && fact !== barless)) {
+    fail('reads a bar asked per call, which belongs to another capability');
   }
   if (bar === undefined) return;
   if (bar === 'chat-turn' || bar === 'agent-shell') return assertChatTurnBar(capability, bar, fail);
   if (bar === 'program') return assertProgramBar(capability, fail);
   if (bar === 'place') return assertPlaceBar(capability, fail);
   if (bar === 'connector-program') return assertConnectorProgramBar(capability, fail);
+  if (bar === 'mini-app') return assertMiniAppBar(capability, fail);
   if (http!.audience !== 'person') fail('has a caller bar, so only a person may call it');
   if (bar === 'account-decision' && http!.ownerOnly === undefined) {
     fail('has the account-decision bar, so it names its own sentence');

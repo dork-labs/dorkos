@@ -14,14 +14,13 @@
  * @module services/marketplace-mcp/update-approval-detail
  */
 import { APPROVAL_DETAIL_MAX_LENGTH } from '@dorkos/shared/approval-schemas';
-import {
-  NPM_RESOLUTION_CHANGED_LINE,
-  revealHiddenCharacters,
-} from '@dorkos/shared/marketplace-schemas';
+import { NPM_RESOLUTION_CHANGED_LINE } from '@dorkos/shared/marketplace-schemas';
 import {
   describeFileChanges,
   describePackageInFull,
+  installationWords,
   reachBeyondInstalled,
+  whole,
 } from '../marketplace/preview/extension-disclosure.js';
 import type { ApprovableUpdate } from '../marketplace/flows/update-installed.js';
 import { describeUpdateLibraries } from './npm-library-lines.js';
@@ -88,23 +87,6 @@ export function packageWaitNote(update: ApprovableUpdate): string | undefined {
 const UNDO_NOTE = 'Undo: puts back the version from before the last update. This can’t be undone.';
 
 /**
- * A value written out whole, quoted and escaped, with every hidden or
- * direction-changing character shown, so it cannot forge the text around it.
- */
-const whole = (value: string): string => revealHiddenCharacters(JSON.stringify(value));
-
-/**
- * Where one installation is, in words.
- *
- * @param update - The reinstall.
- */
-export function placeOf(update: ApprovableUpdate): string {
-  if (update.scope === 'global' || update.projectPath === undefined) return 'for all agents';
-  const agent = update.agentName ? ` for ${whole(update.agentName)}` : '';
-  return `installed in ${whole(update.projectPath)}${agent}`;
-}
-
-/**
  * When a plugin's own programs start, for this installation: a global plugin is
  * loaded into every session (`plugin-activation.ts`); a project's copy is
  * projected as files, and its MCP and language servers, monitors and `bin/`
@@ -133,7 +115,7 @@ export function describeUpdatesInFull(updates: readonly ApprovableUpdate[]): str
     .map((update) => {
       const once = packageWaitNote(update);
       return [
-        `${whole(update.packageName)} (${update.type}, ${placeOf(update)}): ${whole(update.installedVersion)} → ${whole(update.latestVersion)}`,
+        `${installationWords(update)}: ${whole(update.installedVersion)} → ${whole(update.latestVersion)}`,
         `  at ${whole(update.installPath)}`,
         ...describePackageInFull(
           update.disclosed,

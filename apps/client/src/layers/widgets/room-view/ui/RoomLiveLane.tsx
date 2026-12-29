@@ -41,7 +41,7 @@ import {
   type LivePeekRow,
 } from '@/layers/features/conversation';
 import { activitySentence, cn, toSession, useBlockBuddies } from '@/layers/shared/lib';
-import { usePendingInteractions } from '@/layers/entities/attention';
+import { useAskAgentNames, usePendingInteractions } from '@/layers/entities/attention';
 import { InteractionAsk } from '@/layers/features/ask';
 import { ROOM_CAPABILITIES } from '../model/room-capabilities';
 import {
@@ -195,18 +195,8 @@ export function RoomLiveLane({
     [interactions, room.id]
   );
 
-  // What to CALL the asking agent. The prompt carries ids only, so the roster is
-  // joined here — by the author the ledger bound to that session, which is the
-  // same join the presence line makes.
-  const askAgentNames = useMemo(() => {
-    const names: Record<string, string> = {};
-    for (const ask of asks) {
-      if (ask.roomAuthorId === undefined) continue;
-      const name = authors.get(ask.roomAuthorId)?.displayName;
-      if (name !== undefined) names[ask.sessionId] = name;
-    }
-    return names;
-  }, [asks, authors]);
+  // What to CALL the asking agent: the one join every card's name comes from.
+  const askAgentNames = useAskAgentNames(asks);
 
   const presence = useMemo<LanePresenceAuthor[]>(
     () =>

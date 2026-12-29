@@ -8,6 +8,8 @@ import { z } from 'zod';
 import { defineCapability } from '../../core/capabilities/capability-definition.js';
 import { reseatCapabilities } from '../reseat/reseat-capabilities.js';
 import { roomControlCapabilities } from '../manage/room-control-capabilities.js';
+import { roomMembershipCapabilities } from '../manage/room-membership-capabilities.js';
+import { roomTalkCapabilities } from '../manage/room-talk-capabilities.js';
 import { callerViewer } from '../service/room-caller-author.js';
 import { answering, requireRoomDeps } from '../service/room-capability-answers.js';
 
@@ -49,11 +51,14 @@ const handoffStatusCapability = defineCapability({
 });
 
 /**
- * Every seat verb, and a person's room controls (`manage/room-control-capabilities.ts`),
- * appended to the rooms domain.
+ * Every seat verb, a person's room controls (`manage/room-control-capabilities.ts`), opening and
+ * changing a room and its members (`manage/room-membership-capabilities.ts`) and talking in one
+ * (`manage/room-talk-capabilities.ts`), appended to the rooms domain.
  */
 export const seatCapabilities = [
   ...reseatCapabilities,
   handoffStatusCapability,
   ...roomControlCapabilities,
+  ...roomMembershipCapabilities,
+  ...roomTalkCapabilities,
 ];

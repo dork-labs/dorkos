@@ -29,6 +29,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
+import { loadCeilingMs } from '@dorkos/shared/test-budget';
+import '../../__tests__/setup/reaches-a-turn.js';
+
+/** Each test imports the whole settings graph afresh, which is slow on a busy computer. */
+const FRESH_GRAPH_TIMEOUT_MS = Math.min(60_000, loadCeilingMs(10_000));
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
@@ -55,8 +60,9 @@ describe('GET /api/config falls back to the schema, not to a retyped literal', (
     vi.resetModules();
     const { default: configRouter } = await import('../config.js');
     const { honoGroupListener } = await import('../../http/__tests__/hono-group-listener.js');
-    fixtureTarget.mount(honoGroupListener({ path: '/api/config', routes: configRouter }));
-  });
+    const { configGroups } = await import('./config-doors.js');
+    fixtureTarget.mount(honoGroupListener(await configGroups(configRouter)));
+  }, FRESH_GRAPH_TIMEOUT_MS);
 
   it('reports the schema scheduler defaults, including the raised concurrency', () => {
     // Pinned as a VALUE as well as an equality, because the equality alone would

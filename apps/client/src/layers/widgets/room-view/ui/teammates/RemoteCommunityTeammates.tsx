@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { roundToCents, TEAMMATE_SPEND_LIMIT_MIN_USD } from '@dorkos/shared/community-teammates';
 import { useCommunityTeammates, useUpdateCommunityTeammates } from '@/layers/entities/community';
 import {
@@ -28,13 +28,32 @@ export function RemoteCommunityTeammates({
   community,
   online,
   canEnroll,
+  wakeAsks = 0,
+  onWakeChosen,
 }: {
   community: string;
   online: boolean;
   /** The owner may add an agent here, so the settings show even before one is added. */
   canEnroll: boolean;
+  /**
+   * How often the space has asked for a pick since the last one. Above 0, none is shown as picked,
+   * so choosing the value already in effect saves it too, and each ask brings the menu into view.
+   */
+  wakeAsks?: number;
+  /** A pick of who can wake the owner's agents was saved. */
+  onWakeChosen?: () => void;
 }) {
   const id = useId();
+  const wakeRef = useRef<HTMLButtonElement>(null);
+  // A quick save can answer the ask before the menu has closed. Focus has moved on by then, so the
+  // closing menu must not take it back.
+  const answered = useRef(false);
+  useEffect(() => {
+    if (wakeAsks === 0) return;
+    // Nearest keeps the message just above the menu on screen with it.
+    wakeRef.current?.scrollIntoView({ block: 'nearest' });
+    wakeRef.current?.focus({ preventScroll: true });
+  }, [wakeAsks]);
   const teammates = useCommunityTeammates(community);
   const update = useUpdateCommunityTeammates(community);
   const spend = teammates.data?.spend;
@@ -69,16 +88,34 @@ export function RemoteCommunityTeammates({
           <div className="space-y-1">
             <Label htmlFor={`${id}-wake`}>Who can wake your agents</Label>
             <Select
-              value={teammates.data.wakeAgentsFrom}
-              onValueChange={(value) =>
-                update.mutate({ wakeAgentsFrom: value === 'me' ? 'me' : 'members' })
-              }
+              value={wakeAsks > 0 ? '' : teammates.data.wakeAgentsFrom}
+              onValueChange={(value) => {
+                answered.current = false;
+                update.mutate(
+                  { wakeAgentsFrom: value === 'me' ? 'me' : 'members' },
+                  {
+                    onSuccess: () => {
+                      answered.current = wakeAsks > 0;
+                      onWakeChosen?.();
+                    },
+                  }
+                );
+              }}
               disabled={!online || update.isPending}
             >
-              <SelectTrigger id={`${id}-wake`} className="max-w-64">
-                <SelectValue />
+              <SelectTrigger
+                ref={wakeRef}
+                id={`${id}-wake`}
+                className="max-w-64 scroll-mb-2 sm:scroll-mb-4"
+              >
+                <SelectValue placeholder="Choose who" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent
+                onCloseAutoFocus={(event) => {
+                  if (answered.current) event.preventDefault();
+                  answered.current = false;
+                }}
+              >
                 <SelectItem value="members">Anyone in this space</SelectItem>
                 <SelectItem value="me">Only me</SelectItem>
               </SelectContent>

@@ -572,3 +572,13 @@ export class ChatBridge implements ChatBridgeIngest {
     }
   }
 }
+
+/**
+ * A room's refusal as the sentence it was written to be read as, or `undefined`
+ * for any other error, whose words are never for a person.
+ *
+ * @param err - What making or bridging a room threw.
+ */
+export function roomRefusalSentence(err: unknown): string | undefined {
+  return err instanceof RoomError ? err.message : undefined;
+}

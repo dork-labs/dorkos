@@ -1,6 +1,6 @@
 import { MainRequestAdmission } from '../../services/core/lifecycle/main-request-admission.js';
 /**
- * The four out-of-usage routes (reading the options is the mount's), and the
+ * The four out-of-usage doors, all capabilities on the mount (DOR-4978), and the
  * limit history beside them (spec `claude-account-ui` §7.1), through the REAL app mount (spec
  * `claude-account-fleet` D9 "Endpoints"): they are mounted at all, a person is
  * the gate, a refusal keeps its status and code, and each body has the shape
@@ -174,6 +174,24 @@ describe('the out-of-usage routes', () => {
     expect(vi.mocked(continueSession).mock.calls[0]![2].permissionCeiling).toBe('runtime-default');
   });
 
+  it('holds the continuing turn from the network on /invoke', async () => {
+    vi.mocked(continueSession).mockResolvedValue({ sessionId: 'new-1' });
+    vi.mocked(isFromNetwork).mockReturnValue(true);
+    try {
+      const res = await request(testServer)
+        .post('/api/capabilities/sessions.continue/invoke')
+        .set('X-Client-Id', 'client-9')
+        .send({ sessionId: SESSION, request: { account: 'spare' } });
+      expect(res.status).toBe(200);
+    } finally {
+      vi.mocked(isFromNetwork).mockReturnValue(false);
+    }
+    expect(vi.mocked(continueSession).mock.calls[0]![2]).toMatchObject({
+      permissionCeiling: 'runtime-default',
+      clientId: 'client-9',
+    });
+  });
+
   it('carries no ceiling for a continue asked at this computer', async () => {
     vi.mocked(continueSession).mockResolvedValue({ sessionId: 'new-1' });
     const res = await request(testServer).post(`${base}/continue`).send({ account: 'spare' });
@@ -265,6 +283,11 @@ describe('the out-of-usage routes', () => {
     expect(res.status).toBe(400);
     const waited = await request(testServer).post(`${base}/wait`).send({ autoResume: 'yes' });
     expect(waited.status).toBe(400);
+    // A body that fails says what failed, and never blames the chat id.
+    for (const { body } of [res, waited]) {
+      expect(body.issues).toBeDefined();
+      expect(body.detail).not.toBe('That chat id isn’t valid.');
+    }
     expect(continueSession).not.toHaveBeenCalled();
     expect(waitForReset).not.toHaveBeenCalled();
   });
@@ -289,6 +312,17 @@ describe('the out-of-usage routes', () => {
   it('refuses an id that is not a session id', async () => {
     const res = await request(testServer).get('/api/sessions/not-a-session/continue-options');
     expect(res.status).toBe(400);
+    // The chat id is checked before the body, as the hand routes did.
+    for (const door of ['continue', 'wait']) {
+      const bad = await request(testServer)
+        .post(`/api/sessions/not-a-session/${door}`)
+        .send({ account: 7, autoResume: 'yes' });
+      expect(bad.status, door).toBe(400);
+      expect(bad.body, door).toMatchObject({
+        code: 'invalid_request',
+        detail: 'That chat id isn’t valid.',
+      });
+    }
   });
 
   it('403s a verified agent on every route', async () => {
@@ -315,12 +349,19 @@ describe('the out-of-usage routes', () => {
         .send({ account: 'spare' }),
       request(testServer).post(`${base}/wait`).set('X-DorkOS-Agent', token).send({}),
       request(testServer).delete(`${base}/continue`).set('X-DorkOS-Agent', token),
+      ...['sessions.continue', 'sessions.wait_for_reset'].map((id) =>
+        request(testServer)
+          .post(`/api/capabilities/${id}/invoke`)
+          .set('X-DorkOS-Agent', token)
+          .send({ sessionId: SESSION, request: { account: 'spare' } })
+      ),
     ]);
     for (const res of answers) {
       expect(res.status).toBe(403);
       expect(res.body.code).toBe('person_only');
     }
     expect(continueSession).not.toHaveBeenCalled();
+    expect(waitForReset).not.toHaveBeenCalled();
   });
 });
 

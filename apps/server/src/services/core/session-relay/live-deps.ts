@@ -92,6 +92,13 @@ export interface SessionRelayWiring {
    * Until it is handed over a `kit.call` names no tool here.
    */
   kit?: { runner: KitRunner; toolIdOf: KitToolIdOf };
+  /**
+   * End every chat working under one folder, on each runtime here (W18): what
+   * the end of an agent's runner lease does to the agent's runs, at once.
+   * `stopped` is told how many each runtime ended. Answers whether none is
+   * left. Never rejects.
+   */
+  endChatsUnder?: (folder: string, stopped: (chats: number) => void) => Promise<boolean>;
 }
 
 /** The name the audit log gives the owner when no trail is set up. */

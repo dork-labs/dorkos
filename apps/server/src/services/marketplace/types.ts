@@ -245,6 +245,14 @@ export interface InstallRequest {
    */
   approvedPackageType?: PackageType;
   /**
+   * A person's install only (DOR-4978): whether the package that resolved is the one their
+   * "Confirm it's you" hold was bound to. `install()` refuses one that is not, before writing
+   * anything. Unlike {@link approvedContentHash} it approves nothing: the hash a person says
+   * they were shown is still what consent is recorded from. Server-internal; a function, so no
+   * request body can stand in for one.
+   */
+  stillAsHeld?: (contentHash: string | undefined, packageType: PackageType) => boolean;
+  /**
    * Plugin updates only (DOR-4987): which mini app approvals the update may
    * move to the files it lands, planned by `installer/update.ts` before the
    * uninstall half for an update held to {@link approvedContentHash}. The

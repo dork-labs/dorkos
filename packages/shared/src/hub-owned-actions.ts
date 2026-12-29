@@ -46,6 +46,26 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['extensions.rescan', 'extensions'],
   ['extensions.follow_folder', 'extensions'],
   ['extensions.init_server', 'extensions'],
+  // One mini app's own writes and a person's answers (DOR-4978): their REST paths are refused to
+  // agents on an agent computer, and these keep `/invoke` the same.
+  ['extensions.save_data', 'extensions'],
+  ['extensions.save_prefs', 'extensions'],
+  ['extensions.create_media_ticket', 'extensions'],
+  ['extensions.set_secret', 'extensions'],
+  ['extensions.remove_secret', 'extensions'],
+  ['extensions.set_setting', 'extensions'],
+  ['extensions.reset_setting', 'extensions'],
+  ['extensions.answer_decision', 'extensions'],
+  ['extensions.answer_offer', 'extensions'],
+  ['extensions.answer_own_decision', 'extensions'],
+  ['extensions.forward', 'extensions'],
+  ['extensions.allow_forward', 'extensions'],
+  ['extensions.drop_forward', 'extensions'],
+  ['extensions.set_forward_agents', 'extensions'],
+  ['extensions.reply_in_room', 'extensions'],
+  ['extensions.mark_room_read', 'extensions'],
+  ['extensions.set_room_access', 'extensions'],
+  ['extensions.start_work', 'extensions'],
   ['test_extension', 'extensions'],
   ['marketplace.install', 'packages'],
   ['marketplace.update', 'packages'],
@@ -83,6 +103,7 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['relay.ignore_unclaimed_chat', 'connections'],
   ['relay.block_unclaimed_chat', 'connections'],
   ['relay.leave_unclaimed_chat', 'connections'],
+  ['relay.claim_chat', 'connections'],
   // The Agent browser's human controls (DOR-4978): their own bar refuses every caller on an
   // agent computer first, and these refuse the same writes below it.
   ['local-browser.create_profile', 'browser'],
@@ -120,6 +141,7 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['templates.create', 'agent templates'],
   ['templates.delete', 'agent templates'],
   ['shapes.fork', 'Shapes'],
+  ['shapes.apply', 'Shapes'],
   ['runs.clear_turn_usage', 'usage history'],
   // What DorkOS recorded about a page it previewed: the hub's previews, as on its REST path.
   ['workbench.check_frame_scripts', 'previews'],
@@ -133,6 +155,10 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['rooms.repair_files', 'room files'],
   // Opening a tool server for its app: the REST path is refused to agents on an agent computer.
   ['sessions.read_app_resource', 'MCP servers'],
+  // A person's own buttons on a chat, pressed in the home's app.
+  ['sessions.fork', 'chats'],
+  ['sessions.reload_plugins', 'chats'],
+  ['sessions.switch_now', 'chats'],
   // Every write capability declares where it runs: the ones below run on the home. An agent on
   // an agent computer asks for some of them through its home, where the wire table answers.
   // Whether an agent is paused is the home's to say; it hands each pause to the computer itself.
@@ -165,6 +191,10 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['marketplace.review_held_back', 'packages'],
   ['marketplace.check_files', 'packages'],
   ['marketplace.create_source_refresh', 'packages'],
+  ['marketplace.install_package', 'packages'],
+  ['marketplace.apply_updates', 'packages'],
+  ['marketplace.create_dev_link', 'packages'],
+  ['marketplace.uninstall_package', 'packages'],
   ['operator.sidebar_add_to_group', 'sidebar'],
   ['operator.sidebar_remove_from_group', 'sidebar'],
   ['rooms.reseat', 'rooms'],
@@ -174,6 +204,12 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['rooms.halt', 'rooms'],
   ['rooms.halt_agent', 'rooms'],
   ['rooms.merge_work', 'rooms'],
+  ['rooms.open', 'rooms'],
+  ['rooms.change_settings', 'rooms'],
+  ['rooms.seat_member', 'rooms'],
+  ['rooms.set_member_response', 'rooms'],
+  ['rooms.move_seat', 'rooms'],
+  ['rooms.rename_author', 'rooms'],
   ['notifications.mark_read', 'notifications'],
   ['notifications.mark_all_read', 'notifications'],
   ['push.save_subscription', 'notifications'],
@@ -188,11 +224,28 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['runtime-control.cancel', 'chat starts'],
   // What the app's own window reports or looks up, and no window opens on an agent computer.
   ['sessions.report_stream_health', 'window reports'],
-  // The folders a person starts chats in, kept by the home.
+  ['sessions.mark_opened', 'window reports'],
+  // A chat's settings and title, changed where the person's app is.
+  ['sessions.update', 'chat settings'],
+  ['sessions.hand_in_page_captures', 'window reports'],
+  ['sessions.hand_in_browser_result', 'window reports'],
+  ['sessions.open_canvas_document', 'chat canvas'],
+  ['sessions.update_canvas_document', 'chat canvas'],
+  ['sessions.close_canvas_document', 'chat canvas'],
+  ['sessions.set_canvas_editing', 'chat canvas'],
+  // Whether a chat that ran out of usage moves account: the person's choice, made on the home.
+  ['sessions.continue', 'chat moves'],
+  ['sessions.wait_for_reset', 'chat moves'],
+  ['sessions.cancel_continue', 'chat moves'],
+  // The folders a person starts chats in, and the chats started there, kept by the home.
   ['sessions.save_location', 'chat folders'],
+  ['sessions.create_location_chat', 'chat folders'],
+  ['sessions.create_agent_chat', 'chat folders'],
   ['errors.report', 'crash reports'],
   ['workbench.check_port', 'port checks'],
   ['workspaces.read_ports', 'workspace ports'],
+  ['workspaces.create_workspace', 'workspaces'],
+  ['workspaces.delete', 'workspaces'],
   // The hosted spaces of the DorkOS account, which is the home's.
   ['cloud.start_community', 'DorkOS account'],
   ['cloud.take_community_claim_link', 'DorkOS account'],
@@ -204,6 +257,9 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['tunnel.open_tunnel', 'remote access'],
   ['harness.create_sync', 'agent files'],
   ['harness.move_skill', 'agent files'],
+  ['lan-access.set', 'network access'],
+  ['session-relay.set_level', 'chat from the web'],
+  ['feedback.create', 'reports to the DorkOS team'],
 ]);
 
 /**
@@ -227,6 +283,7 @@ export const HUB_ACCOUNT_READS: ReadonlySet<string> = new Set([
   'cloud.check_move_room',
   'cloud.get_move',
   'cloud.get_account_link',
+  'cloud.get_community_sign_in_hosts',
 ]);
 
 /** The facts about an action both lists are read against. */

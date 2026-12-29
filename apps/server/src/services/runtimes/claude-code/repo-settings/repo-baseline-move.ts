@@ -26,6 +26,13 @@
  * @module services/runtimes/claude-code/repo-settings/repo-baseline-move
  */
 import path from 'node:path';
+import {
+  parseSetupJson,
+  setupJsonText,
+  setupScriptText,
+  unreadableText,
+  type SetupText,
+} from '@dorkos/shared/setup-card-text';
 import { canonicalJson, collectCommands } from '../folder-settings/folder-config-pin.js';
 import { namedTargets, pickAgentFileFields } from '../folder-settings/folder-config-scripts.js';
 import { isWithin, repoRelative, sha256 } from './repo-files.js';
@@ -78,7 +85,7 @@ async function textAt(root: string, commit: string, rel: string): Promise<string
 }
 
 /**
- * The part of a file that runs, as the card shows it and the comparison reads
+ * The part of a file that runs, as the comparison and the digest read
  * it; `null` when the commit has no such file or it runs nothing.
  */
 function runningPart(kind: PathKind, text: string | null): string | null {
@@ -89,12 +96,20 @@ function runningPart(kind: PathKind, text: string | null): string | null {
     return Object.keys(fields).length > 0 ? JSON.stringify(fields, null, 2) : null;
   }
   try {
-    const value = JSON.parse(text) as unknown;
+    const value = parseSetupJson(text);
     const picked = kind === 'settings' ? pickPowerSettings(value) : value;
     return picked === null ? null : JSON.stringify(picked, null, 2);
   } catch {
     return `(does not parse: ${sha256(text)})`;
   }
+}
+
+/** A running part as the card shows it: a script by line, anything else by its parsed value. */
+function cardText(kind: PathKind, part: string | null): SetupText | null {
+  if (part === null) return null;
+  if (kind === 'script') return setupScriptText(part);
+  // The one part that is not JSON stands for a file that does not parse, by its hash.
+  return part.startsWith('(does not parse') ? unreadableText(part) : setupJsonText(part);
 }
 
 /**
@@ -122,9 +137,7 @@ async function reachedScripts(
     const text = (await readBlob(root, entry.oid)).toString('utf8');
     try {
       const picked =
-        kind === 'settings'
-          ? pickPowerSettings(JSON.parse(text) as unknown)
-          : pickAgentFileFields(text);
+        kind === 'settings' ? pickPowerSettings(parseSetupJson(text)) : pickAgentFileFields(text);
       if (!picked) continue;
       // A command resolves from the folder its `.claude` sits in, as the launch
       // resolves it from the turn's folder (DOR-3298 M4): never the repo top.
@@ -286,7 +299,9 @@ export async function describeCandidate(
     if (from !== null && before === after) continue;
     files.push(counted.rel);
     shown.push([counted.rel, after ?? 'removed']);
-    diffs.push(fileDiff(counted.rel, before, after, labels));
+    diffs.push(
+      fileDiff(counted.rel, cardText(counted.kind, before), cardText(counted.kind, after), labels)
+    );
   }
   return {
     digest: sha256(canonicalJson({ commit: to, shown })),

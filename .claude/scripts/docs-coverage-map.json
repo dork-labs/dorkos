@@ -333,8 +333,7 @@
         "apps/server/src/services/shapes/",
         "services/marketplace/flows/install-shape",
         "apps/client/src/layers/features/shapes/",
-        "apps/client/src/layers/entities/shapes/",
-        "routes/shapes"
+        "apps/client/src/layers/entities/shapes/"
       ]
     },
     {

@@ -19,8 +19,42 @@ import type { ApprovableUpdate } from '../flows/update-installed.js';
 import { appReachAdded, type AppReach } from './app-reach.js';
 import { describeEffectsInFull, type DisclosedEffects } from './disclosed-effects.js';
 
-/** Quote an entire declaration and reveal hidden characters. */
-const whole = (value: string): string => revealHiddenCharacters(JSON.stringify(value));
+/**
+ * A value written out whole, quoted and escaped, with every hidden or
+ * direction-changing character shown, so it cannot forge the text around it.
+ *
+ * @param value - The value, as recorded.
+ */
+export const whole = (value: string): string => revealHiddenCharacters(JSON.stringify(value));
+
+/** What a card needs to say which installation it is about. */
+export type NamedInstallation = Pick<
+  ApprovableUpdate,
+  'packageName' | 'type' | 'scope' | 'projectPath' | 'agentName'
+>;
+
+/**
+ * Where one installation is, in words.
+ *
+ * @param installation - The installation.
+ */
+export function placeOf(installation: Omit<NamedInstallation, 'packageName' | 'type'>): string {
+  if (installation.scope === 'global' || installation.projectPath === undefined) {
+    return 'for all agents';
+  }
+  const agent = installation.agentName ? ` for ${whole(installation.agentName)}` : '';
+  return `installed in ${whole(installation.projectPath)}${agent}`;
+}
+
+/**
+ * Which installation this is: its package, its type and where it is. A plugin and an agent can
+ * share a name.
+ *
+ * @param installation - The installation.
+ */
+export function installationWords(installation: NamedInstallation): string {
+  return `${whole(installation.packageName)} (${installation.type}, ${placeOf(installation)})`;
+}
 
 /** Ordinary tokens read plainly; unusual values keep exact boundaries and visible escapes. */
 const shown = (value: string): string =>

@@ -21,6 +21,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
+import '../../__tests__/setup/reaches-a-turn.js';
 
 const fixtureTarget = swappableServer();
 const fixtureServer = fixtureTarget.server;
@@ -94,6 +95,7 @@ describe('a standing Full-autonomy default, end to end', () => {
       await import('../../services/core/self-description/dorkos-registry.js');
     const { noopLogger } = await import('@dorkos/shared/logger');
     const { configGroups } = await import('./config-doors.js');
+    const { chatReadRoutes } = await import('./chat-read-routes.js');
     // The stored-settings read is a capability the mount serves (DOR-4978).
     const reads = composeRegistry([sessionReadsDomain], { logger: noopLogger });
     // Stands in for `sessionGate`'s resolved user — the cockpit's own posture,
@@ -112,6 +114,7 @@ describe('a standing Full-autonomy default, end to end', () => {
           // The settings write (`config.update`) and the config routes (DOR-4978).
           ...(await configGroups(configRouter)),
           { path: '/api/sessions', routes: createSessionRoutes() },
+          { path: '/', routes: chatReadRoutes() },
         ],
         {
           before: (c, next) => {

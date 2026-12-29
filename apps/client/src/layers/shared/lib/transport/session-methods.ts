@@ -155,7 +155,7 @@ export function createSessionMethods(
     async markSessionOpened(sessionId: string): Promise<void> {
       // The client id is what tells the server a window of the app is asking
       // rather than a script (spec `your-activity-first` D4).
-      await api.call('sessions.createOpened', {
+      await api.call('sessions.mark_opened', {
         path: { sessionId },
         headers: { 'X-Client-Id': getClientId() },
       });
@@ -214,7 +214,7 @@ export function createSessionMethods(
     asClaudePluginTransport(sessionId: string): ClaudePluginTransport {
       return {
         async reloadPlugins(): Promise<ReloadPluginsResult> {
-          return (await api.call('sessions.reloadPlugins', {
+          return (await api.call('sessions.reload_plugins', {
             path: { sessionId },
           })) as ReloadPluginsResult;
         },
@@ -357,7 +357,7 @@ export function createSessionMethods(
     },
 
     async switchSessionProcess(sessionId: string): Promise<{ switched: boolean }> {
-      const data = (await api.call('sessions.createProcessSwitch', {
+      const data = (await api.call('sessions.switch_now', {
         path: { sessionId },
         headers: { 'X-Client-Id': getClientId() },
       })) as { switched?: unknown };

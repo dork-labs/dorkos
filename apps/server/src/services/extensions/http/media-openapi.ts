@@ -1,32 +1,12 @@
 /**
- * OpenAPI entries for an app's video links (DOR-4321): the ticket mint and
- * the route a frame's `<video>` loads (`routes/extension-media.ts`).
+ * The OpenAPI entry for playing an app's video by its link (DOR-4321): the route a frame's
+ * `<video>` loads (`routes/extension-media.ts`). Asking for the link is a capability.
  *
  * @module services/extensions/http/media-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { problemResponse as error } from '../../core/openapi/problem-openapi.js';
-
-const MediaTicketBodySchema = z
-  .object({
-    path: z
-      .string()
-      .max(4000)
-      .describe(
-        'The path below the app, e.g. `/videos/intro.mp4`. No query, no empty, `.` or `..` part, ' +
-          'and no `%`, `\\`, `#` or control character.'
-      ),
-  })
-  .openapi('ExtensionMediaTicketRequest');
-
-const MediaTicketSchema = z
-  .object({
-    url: z
-      .string()
-      .describe('Where the video plays: `/api/extensions/media/<ticket>`, on this server.'),
-  })
-  .openapi('ExtensionMediaTicket');
 
 /** What every media answer carries, whatever the app sent. */
 const FORCED =
@@ -35,42 +15,11 @@ const FORCED =
   '`Referrer-Policy: no-referrer` and `Cross-Origin-Resource-Policy: cross-origin`.';
 
 /**
- * Register the video-link routes.
+ * Register the video-link route.
  *
  * @param registry - The OpenAPI registry.
  */
 export function registerExtensionMediaOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'post',
-    path: '/api/extensions/{id}/media-tickets',
-    tags: ['Extensions'],
-    summary: 'Get a video link for an app’s frame',
-    description:
-      'What `api.mediaUrl(path)` asks for. Only a person’s DorkOS window may ask: the request must ' +
-      'name a trusted `Origin`, and an agent or an API key is refused. The app must use the ' +
-      'frame (`clientApiVersion: 2`), declare `capabilities.http`, and be running with a `fetch` ' +
-      'handler or in its own process. The link works for 10 minutes after its last use and 2 ' +
-      'hours at most, an app keeps 16, and every link of an app ends when it stops, reloads or ' +
-      'updates. It plays that one path and acts as no person.',
-    request: {
-      params: z.object({ id: z.string() }),
-      body: { content: { 'application/json': { schema: MediaTicketBodySchema } } },
-    },
-    responses: {
-      201: {
-        description: 'The video link',
-        content: { 'application/json': { schema: MediaTicketSchema } },
-      },
-      400: error('`invalid_request`: an invalid extension id, or a path outside the app'),
-      401: error('`unauthenticated`: login is enabled and the caller is not signed in'),
-      403: error(
-        '`origin_not_allowed`, `person_only` or `forbidden`: not a person’s DorkOS window, or ' +
-          'a write stamped by another app'
-      ),
-      404: error('`not_found`: the app is not running, does not use the frame, or cannot stream'),
-    },
-  });
-
   registry.registerPath({
     method: 'get',
     path: '/api/extensions/media/{ticket}',

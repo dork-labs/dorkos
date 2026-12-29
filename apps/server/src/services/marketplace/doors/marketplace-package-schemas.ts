@@ -12,13 +12,13 @@ import { PackageTypeSchema } from '@dorkos/marketplace';
 import { PermissionModeSchema } from '@dorkos/shared/schemas';
 
 import { DisclosedEffectsSchema } from '../preview/disclosed-effects.js';
-import { NpmLibrarySchema } from './marketplace-door-schemas.js';
+import { NpmLibrarySchema, waitingCard } from './marketplace-door-schemas.js';
 
 /** The rest of the document describes a disclosure with the same shape, so it reads it here too. */
 export { DisclosedEffectsSchema };
 
 /** One clash an install would meet. Mirrors `ConflictReport`. */
-export const ConflictReportSchema = z.object({
+const ConflictReportSchema = z.object({
   level: z.enum(['error', 'warning']),
   type: z.enum([
     'package-name',
@@ -180,3 +180,6 @@ export const PackageDetailSchema = z.object({
     .optional()
     .describe('The package’s README as written, its first 200 KB; absent when it has none.'),
 });
+
+/** An install that waits for a person to approve its card; nothing was installed. */
+export const InstallCardSchema = z.object({ ...waitingCard, preview: PermissionPreviewSchema });

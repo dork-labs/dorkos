@@ -27,6 +27,7 @@ export const SYSTEM_READS: Readonly<Record<string, DorkosToolRead>> = {
  */
 export const FRONT_DOOR_READS: Readonly<Record<string, DorkosToolRead>> = {
   'lan-access.status': 'local',
+  'lan-access.set': 'local',
   'remote-access.report': 'local',
   'remote-access.start_setup': 'local',
   'remote-access.select_mode': 'local',

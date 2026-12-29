@@ -59,6 +59,10 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): a chat's rename merges its row on the computer and its holds in the space by the same rules. Both sides live in the server today.",
   'empty-stream-guard':
     "What counts as a turn that said nothing (DOR-3606): the runtimes' streams and the seam every turn passes ask one rule, so it lives outside both (C23b, DOR-5158). Only the server runs turns today.",
+  'canvas-commands':
+    'A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the space writes what a canvas command names and the computer checks its file first, by the same reading. Both sides live in the server today.',
+  'early-file-checks':
+    "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer checks its own files before a tool call, and both the space's gate and the runtimes ask it. Both sides live in the server today.",
   'space-turn-port':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the computer's session and workspace code asks the space about a turn through it, and each boot fills it. Both sides live in the server today.",
   'community-administer':
@@ -132,6 +136,8 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     'The asks port between the space side and the computer side (C14, DOR-5459); both sides live in the server today.',
   'secret-text':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the audit log's redaction and a turn's context record sweep free text for credentials with the same rules. Both sides live in the server today.",
+  'setup-card-text':
+    "The asks port between the space side and the computer side (C14, DOR-5459): the computer builds a setup card's text and the space sweeps it by the same rules. Both sides live in the server today.",
   'mcp-limits':
     "A shared home between the space side and the computer side of the computer wall (C23b, DOR-5158): the space side's MCP routes and a runtime's connector listener bound a request the same way. Both sides live in the server today.",
   'consent-entries':

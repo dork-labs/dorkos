@@ -19,6 +19,7 @@
  */
 import { assertNarrowDeclarations } from './declarations/narrow-declarations.js';
 import { requireConfirmation } from './declarations/confirm-first.js';
+import { decideCallerSplit } from './caller-split/declaration.js';
 import { isHeldForConfirmation, runTryingFirst } from './declarations/try-first.js';
 import { SPACE_NOT_FOUND, spaceInCall } from './context/request-facts.js';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
@@ -45,7 +46,7 @@ import { agentScope, surfaceContext } from './context/surface.js';
 import { notify } from './context/notify-observer.js';
 import { connectorGateFacts, resolveCallPermission } from './permission-enforcement.js';
 import { principalTurnOf, withOutsideWordsReason } from './marked-turn-holds.js';
-import { heldPermission, refuseSpend } from './spend-permission.js';
+import { heldPermission, refuseSpend, spendAskOnCard } from './spend-permission.js';
 import { agentComputerActionRefusal, memberGateRuns } from '../agent-computer/hub-owned.js';
 import {
   capabilityCaller,
@@ -571,7 +572,7 @@ export function composeRegistry(
       // (ADR 261123-170830), here inside the one gate so no door goes around it.
       assertCallerProofs(id, capability, supplied, input);
       // Behind a caller bar only with the mount's proof, or as the token's own chat (DOR-3040).
-      const barContext = await callerBarContext(capability, supplied, deps);
+      const barContext = await callerBarContext(capability, supplied, deps, input);
 
       if (supplied.serverPrincipal !== undefined && !isServerPrincipal(supplied.serverPrincipal)) {
         throw new Error(
@@ -659,10 +660,20 @@ export function composeRegistry(
             }
           : preflight?.approvalServiceAction;
 
+      // A capability that answers a person and an agent differently: its side, and the older
+      // action an agent's call is decided as (`caller-split/declaration.ts`).
+      const split = await decideCallerSplit(
+        registry,
+        capability,
+        parsed,
+        supplied,
+        deps,
+        invocationContext
+      );
       // Existing trusted callers retain their ordinary bypass. A capability with
       // live preflight always reaches the tier gate, so destructive connector
       // execution still consumes a bound approval even for a trusted operator.
-      if (!cancelWindow && (!supplied.trusted || preflight)) {
+      if (split.ownGate && !cancelWindow && (!supplied.trusted || preflight)) {
         // The permission, resolved fresh for THIS call (spec `agent-permissions`
         // D6). A trusted caller is a person, whom no agent permission governs, so
         // it passes `null` and the tier alone decides, exactly as before.
@@ -734,21 +745,7 @@ export function composeRegistry(
               }
             : {}),
           // So the agent reads that it costs money, not only "set to ask" (DOR-4447).
-          // `only` when nothing but the spend limit would raise this card: a read
-          // (Ask lets reads through), or an `act` call its permission does not ask
-          // about, and never a turn whose outside words would ask anyway. Only then
-          // can a limit stop the asking.
-          ...(spendAsk
-            ? {
-                spendAsk: {
-                  reason: spendAsk.reason,
-                  only:
-                    !resolved?.forOutsideWords &&
-                    (capability.tier === 'observe' ||
-                      (capability.tier === 'act' && resolved?.state !== 'ask')),
-                },
-              }
-            : {}),
+          ...spendAskOnCard(spendAsk, resolved, capability.tier),
           ...(supplied.blockedRequest ? { blockedRequest: supplied.blockedRequest } : {}),
         });
         escalated.note(decision);
@@ -768,7 +765,8 @@ export function composeRegistry(
 
       // A held call runs only once the person confirmed it (ADR 261125-114705, decision 4); a hold
       // may wait on a lookup, and a call that ended meanwhile runs nothing.
-      await requireConfirmation(capability, parsed, supplied.confirmed, deps, invocationContext);
+      if (split.holds)
+        await requireConfirmation(capability, parsed, supplied.confirmed, deps, invocationContext);
       // Run as the caller (spec `audit-trail` PR2): an identified agent's call runs inside its own
       // audit scope: a write further down names the agent, never whoever started the turn.
       // A tool that hands an agent someone else's text marks the turn it ran in (DOR-3969). A

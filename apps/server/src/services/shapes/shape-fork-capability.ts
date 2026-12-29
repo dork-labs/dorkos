@@ -9,7 +9,7 @@
  * (`handler-rules`, with no rule of its own). It copies a manifest into
  * `{dorkHome}/shapes/<name>/` and nothing else: no schedule, extension or
  * permission changes, and the copy is inert until somebody applies it, which
- * is the gated step (`APPLY_SHAPE_ACTION`, `routes/shapes.ts`).
+ * is the gated step (`shapes.apply`, `shape-apply-capability.ts`).
  *
  * ## The order and the words are the hand route's
  *

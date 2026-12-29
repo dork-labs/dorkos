@@ -80,12 +80,18 @@ export function observePersonChat(store: SessionLocationStore, id: string) {
   return { allocation, draft };
 }
 
+/** Who asks for a pending room seat: the first-Send bar, then the bar an agent never clears. */
+interface RoomSeatCaller extends Pick<PersonChatCaller, 'refusal'> {
+  /** Whether the caller clears the agent bar (`clearsTheAgentBar`), asked only past the first. */
+  readonly clearsAgentBar: boolean;
+}
+
 /**
  * The pending room seat a person opens with an ordinary send or settings
  * change, checked with the same person bars as a person-chat birth.
  *
  * @param id - The chat the request names.
- * @param facts - The request's facts.
+ * @param caller - Who asks.
  * @param place - The room binding port, which alone knows a seat's pending birth.
  * @returns Nothing when the chat is no pending seat; `refused` when the caller
  *   is not a person, which the route answers as a missing chat; else the seat's
@@ -93,12 +99,12 @@ export function observePersonChat(store: SessionLocationStore, id: string) {
  */
 export function observePersonRoomSeat(
   id: string,
-  facts: RequestFacts,
+  caller: RoomSeatCaller,
   place: RoomSessionPlacePort | undefined
 ): RoomSeatBirthWriteContext | 'refused' | undefined {
   const seat = place?.pendingSeatBirth?.(id);
   if (!seat) return;
-  if (assessSessionLocationPerson(facts) || !clearsTheAgentBar(facts)) return 'refused';
+  if (caller.refusal() || !caller.clearsAgentBar) return 'refused';
   return { ...seat, delivery: 'person-http' };
 }
 
@@ -122,6 +128,20 @@ export function personChatCallerOf(facts: RequestFacts): PersonChatCaller {
   return {
     refusal: () => assessSessionLocationPerson(facts),
     ownerKey: () => sessionLocationOwnerId(facts),
+  };
+}
+
+/**
+ * Who asks a hand route for a pending room seat, from its own request facts.
+ *
+ * @param facts - The request's facts.
+ */
+export function roomSeatCallerOf(facts: RequestFacts): RoomSeatCaller {
+  return {
+    refusal: () => assessSessionLocationPerson(facts),
+    get clearsAgentBar() {
+      return clearsTheAgentBar(facts);
+    },
   };
 }
 

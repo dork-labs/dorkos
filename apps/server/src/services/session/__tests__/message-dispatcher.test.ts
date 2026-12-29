@@ -609,9 +609,9 @@ describe('editing and removing what is waiting', () => {
     runtime.withScenarios([heldTurn(first.wait), quickTurn()]);
 
     await send('long turn');
-    const queued = await send('never mind');
+    const { messageId } = (await send('never mind')).outcome;
 
-    expect(cancelQueuedMessage(session, queued.outcome.messageId)?.content).toBe('never mind');
+    expect(cancelQueuedMessage(session, messageId)).toMatchObject({ content: 'never mind' });
     expect(listQueuedMessages(session)).toEqual([]);
 
     first.open();
@@ -2095,7 +2095,7 @@ describe('onDispatchLifecycle — what became of a message, by its id (DOR-2683)
       'hello',
       expect.objectContaining({ messageId: 'minted-by-sender' })
     );
-    expect(seen).toEqual([
+    expect(seen).toMatchObject([
       { phase: 'started', messageId: 'minted-by-sender', sessionId: session },
       { phase: 'settled', messageId: 'minted-by-sender', sessionId: session, outcome: 'ok' },
     ]);

@@ -23,6 +23,7 @@ import {
   statSync,
 } from 'node:fs';
 import path from 'node:path';
+import { parseSetupJson } from '@dorkos/shared/setup-card-text';
 
 /** The largest file read. */
 const MAX_FILE_BYTES = 64 * 1024;
@@ -63,7 +64,7 @@ export function readSettingsFile(file: string): SettingsRead {
   }
   if (Buffer.byteLength(text) > MAX_FILE_BYTES) return { kind: 'unverifiable' };
   try {
-    return { kind: 'parsed', value: JSON.parse(text) as unknown, text };
+    return { kind: 'parsed', value: parseSetupJson(text), text };
   } catch {
     return { kind: 'malformed', text };
   }

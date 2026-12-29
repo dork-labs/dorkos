@@ -17,31 +17,36 @@
  */
 import type { ApprovalOrigin } from '@dorkos/shared/approval-schemas';
 import type { CapabilityDefinition, CapabilityDeps } from '../capability-definition.js';
+import { callerContext } from '../context/caller.js';
 import type { CapabilityInvocationContext } from '../registry.js';
-import type { CallPermission } from '../permission-enforcement.js';
-import type { GatedAction, TierEnforcementDecision } from '../tier-enforcement.js';
+import { resolveCallPermission, type CallPermission } from '../permission-enforcement.js';
+import type { AskingPerson, GatedAction, TierEnforcementDecision } from '../tier-enforcement.js';
 import {
   noteEscalatedGrant,
   runToolCallEscalator,
+  type PermissionForAction,
   type ToolCallContext,
 } from '../tool-call-escalation.js';
+import { principalTurnOf } from '../marked-turn-holds.js';
 import { forceWireCard, wireComputerOf } from '../wire/wire-gate.js';
 
 /** The gate's first refusal, the agent computer's or the wire table's (W12), for `registry.ts`. */
 export { wireRefusal } from '../wire/wire-gate.js';
 
-/** Where a card says a call came from, as {@link cardSourceOf} reads it. */
+/** Where a card or an Activity row says a call came from, as {@link cardSourceOf} reads it. */
 export interface CardSource {
   /** Which MCP server built the call; the gate records it only for an unnamed caller. */
   origin?: ApprovalOrigin;
   /** The agent computer's `dork:host:` reference, only from a proof the home minted (DOR-5711). */
   requestedVia?: string;
+  /** The person calling, when the door named one, for the Activity row. */
+  person?: AskingPerson;
 }
 
 /**
  * Where a registry call's card should say it came from: the MCP server that
- * built it, and the agent computer it came on. Both are facts of this server,
- * never of the input, and neither decides anything. Kept here so `registry.ts`,
+ * built it, the agent computer it came on, and the person calling. All are facts
+ * of this server, never of the input, and none decides anything. Kept here so `registry.ts`,
  * at its line limit, hands the gate one spread.
  *
  * @param supplied - What the door handed `registry.invoke`.
@@ -53,6 +58,9 @@ export function cardSourceOf(supplied: CapabilityInvocationContext): CardSource 
       ? { origin: supplied.mcpServer === 'external' ? 'external-mcp' : 'session' }
       : {}),
     ...(computer ? { requestedVia: computer.hostId } : {}),
+    ...(callerContext(supplied).caller?.kind === 'person'
+      ? { person: supplied.userId !== undefined ? { userId: supplied.userId } : {} }
+      : {}),
   };
 }
 
@@ -142,7 +150,15 @@ async function escalateOwnCall(
     ...(supplied.sessionId ? { sessionId: supplied.sessionId } : {}),
     ...(supplied.cwd ? { cwd: supplied.cwd } : {}),
   };
-  const escalation = await runToolCallEscalator((call) => escalate(deps, call), {
+  const permissionFor: PermissionForAction = (action) =>
+    resolveCallPermission({
+      action,
+      input,
+      ...(supplied.identity ? { identity: supplied.identity } : {}),
+      ...(supplied.sessionId ? { sessionId: supplied.sessionId } : {}),
+      ...principalTurnOf(supplied.serverPrincipal),
+    });
+  const escalation = await runToolCallEscalator((call) => escalate(deps, call, permissionFor), {
     action: capability,
     input,
     permission,

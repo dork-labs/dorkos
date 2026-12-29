@@ -18,18 +18,17 @@
  *   tell the cockpit from a local program (DOR-505); turning on login closes
  *   that.
  *
- * **What this does not stop, said plainly:** extension bundles run as
- * same-origin script on the cockpit page, so a bundle that drops the header is
- * indistinguishable from the host UI. The header stops an honest extension
- * from reaching another's data by mistake, and a stray caller that names the
- * wrong extension; real separation needs isolated bundles (DOR-3293).
+ * **The header may only refuse.** A request without it reads as the DorkOS app's own, so it never
+ * proves which mini app is calling, and nothing may be allowed because of it.
+ *
+ * The capability mount runs it as the `mini-app` bar's `own-write` door (`routes/mini-app-bar.ts`).
  *
  * @module routes/extension-write-binding
  */
-import type { Context } from 'hono';
-import { honoRequestFacts, type RequestFactsEnv } from '../http/request-facts.js';
+import type { RequestFacts } from '../http/request-facts.js';
 import { requireOperatorCookieUnderLogin } from '../lib/caller-authority.js';
-import { problem } from '@dorkos/http-kit';
+import { problemBody } from '@dorkos/http-kit';
+import type { Problem } from '@dorkos/shared/problem';
 
 /** The header the extension API stamps on every write it makes for an extension. */
 export const EXTENSION_ID_HEADER = 'x-dorkos-extension';
@@ -38,20 +37,19 @@ export const EXTENSION_ID_HEADER = 'x-dorkos-extension';
  * Decide whether this caller may write extension `id`'s data, secrets or
  * settings.
  *
- * @param c - The request's context.
+ * @param facts - The request's facts.
  * @param id - The extension id from the URL.
  * @param isLoginEnabled - Optional login-state lookup for tests.
  * @returns The refusal to answer with, or `undefined` when the write may go on.
  */
-export function refusedExtensionWrite(
-  c: Context<RequestFactsEnv>,
+export function assessExtensionWrite(
+  facts: RequestFacts,
   id: string,
   isLoginEnabled?: () => boolean
-): Response | undefined {
-  const facts = honoRequestFacts(c);
+): Problem | undefined {
   const claimed = facts.headers[EXTENSION_ID_HEADER];
   if (claimed !== undefined && claimed !== id) {
-    return problem(c, 'forbidden', {
+    return problemBody('forbidden', {
       detail: `Not saved. Another extension can’t change ${id}’s data.`,
     });
   }
@@ -64,5 +62,5 @@ export function refusedExtensionWrite(
     isLoginEnabled
   );
   if (!refusal) return undefined;
-  return problem(c, 'person_only', { detail: `${refusal.error}.` });
+  return problemBody('person_only', { detail: `${refusal.error}.` });
 }

@@ -15,6 +15,7 @@ import type { ExtensionFetchHandler } from '@dorkos/extension-api/server';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createExtensionMediaRoutes } from '../extension-media.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import {
   inProcessMediaFetch,
   type ExtensionMediaFetch,
@@ -113,13 +114,20 @@ beforeEach(() => {
   user = { userId: 'u1', credential: 'cookie', sessionId: 'sess-1' };
   fixtureTarget.mount(
     honoGroupListener(
-      {
-        path: '/api/extensions',
-        routes: createExtensionMediaRoutes({
-          manifest: (id) => manifests[id],
-          mediaFetch: (id) => running[id] ?? null,
-        }),
-      },
+      [
+        // Asking for a link is `extensions.create_media_ticket` on the capability mount (DOR-4978).
+        {
+          path: '/',
+          routes: extensionDoorRoutes({
+            get: (id: string) => (manifests[id] ? { manifest: manifests[id] } : undefined),
+            getMediaFetch: (id: string) => running[id] ?? null,
+          } as never),
+        },
+        {
+          path: '/api/extensions',
+          routes: createExtensionMediaRoutes({ mediaFetch: (id) => running[id] ?? null }),
+        },
+      ],
       {
         before: (c, next) => {
           if (user) c.set('user', user as never);

@@ -1409,9 +1409,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
    * between turns. The dispatcher holds the warm process's own bookkeeping, so
    * the subscription rides it rather than being kept here.
    */
-  onRuntimeTurn(
-    listener: (sessionId: string, events: AsyncIterable<StreamEvent>) => void
-  ): () => void {
+  onRuntimeTurn(listener: Parameters<PersistentDispatch['onRuntimeTurn']>[0]): () => void {
     return this.persistent.onRuntimeTurn(listener);
   }
 
@@ -1429,6 +1427,10 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   switchWhenReady(sessionId: string): boolean {
     return this.persistent.switchWhenReady(sessionId);
   }
+
+  /** @inheritdoc */
+  claimTurnSlot: AgentRuntime['claimTurnSlot'] = (sessionId, ask) =>
+    this.pumps.claimSlot(sessionId, ask);
 
   /** @inheritdoc */
   holdsBackgroundWork(sessionId: string): boolean {

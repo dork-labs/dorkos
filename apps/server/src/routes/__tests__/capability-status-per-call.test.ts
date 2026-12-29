@@ -3,6 +3,7 @@
  * body among them; `/invoke` keeps answering `200`, and a surface that declares none is unchanged.
  */
 import { describe, expect, it } from 'vitest';
+import { ownRefusals } from '../../services/core/capabilities/capability-definition.js';
 import { mintHttpAnswer } from '../../services/core/capabilities/context/http-answer.js';
 import { mountPieceHarness, probe } from './mount-piece-harness.js';
 
@@ -64,5 +65,32 @@ describe('http.successes', () => {
     expect(() =>
       serve([probe('probe.none', { method: 'post', path: '/api/probe-none', successes: [] })])
     ).toThrow(/at least one/);
+  });
+});
+
+describe('a declared 429', () => {
+  it('answers its own code and sentence on both doors', async () => {
+    const refusals = ownRefusals({
+      TERMINAL_LIMIT: {
+        status: 429,
+        code: 'terminal_limit',
+        detail: 'Too many made-up terminals are open.',
+        when: 'as many as one server may hold are open',
+      },
+    });
+    const full = {
+      ...probe('probe.full', { method: 'post', path: '/api/probe-full' }, () => {
+        throw refusals.refuse('TERMINAL_LIMIT');
+      }),
+      httpErrors: refusals.httpErrors,
+    };
+    const { call, invoke } = serve([full]);
+    for (const res of [await call('post', '/api/probe-full'), await invoke('probe.full')]) {
+      expect([res.status, res.body.code, res.body.detail]).toEqual([
+        429,
+        'terminal_limit',
+        'Too many made-up terminals are open.',
+      ]);
+    }
   });
 });

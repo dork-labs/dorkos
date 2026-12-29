@@ -2,17 +2,19 @@
  * The hosted spaces' reads as capabilities the mount serves, on the paths the app always used
  * (ADR 261123-170830, DOR-4978):
  *
- * | Capability                         | Path                                          |
- * | ---------------------------------- | --------------------------------------------- |
- * | `cloud.list_hosted_communities` | `GET /api/cloud/communities`                |
- * | `cloud.check_move_room`         | `GET /api/cloud/communities/moves/room`     |
- * | `cloud.get_move`                | `GET /api/cloud/communities/moves/{moveId}` |
+ * | Capability                          | Path                                        |
+ * | ----------------------------------- | ------------------------------------------- |
+ * | `cloud.list_hosted_communities`     | `GET /api/cloud/communities`                |
+ * | `cloud.check_move_room`             | `GET /api/cloud/communities/moves/room`     |
+ * | `cloud.get_move`                    | `GET /api/cloud/communities/moves/{moveId}` |
+ * | `cloud.get_community_sign_in_hosts` | `GET /api/cloud/communities/sign-in-hosts`  |
  *
  * Like the hand routes, they ask nobody who is calling, get no MCP tool, and are refused on an
  * agent computer (`HUB_ACCOUNT_READS`). Every answer is sent `no-store`. While spaces are off,
  * `gateCloudCommunities` answered first with `404 spaces_disabled`; they keep that as their
- * `hosted-spaces` precheck. The sign-in hint stays a hand route: the gate's official-space
- * exception lets a `GET` through but refuses a `HEAD`, which the mount cannot tell apart.
+ * `hosted-spaces` precheck. The sign-in hint keeps the gate's one exception as its own
+ * `official-space` precheck: while spaces are off it answers about the official space's server
+ * alone, and a `HEAD` is refused.
  *
  * What goes back is built from the contract client's parsed values, field by field, plus this
  * process's upload progress; a move the service says has ended lets its local upload go.
@@ -25,6 +27,7 @@ import type {
   CloudCommunityMove,
   CloudCommunityMovePollResponse,
   CloudCommunityMoveRoomResponse,
+  CloudCommunitySignInResponse,
   CloudHostedCommunitiesResponse,
 } from '@dorkos/shared/cloud-schemas';
 
@@ -33,7 +36,11 @@ import {
   defineCapability,
   type CapabilityDomain,
 } from '../../capabilities/capability-definition.js';
-import { readHostedCommunities, readMove } from '../hosted-communities.js';
+import {
+  readAccountSignInOrigins,
+  readHostedCommunities,
+  readMove,
+} from '../hosted-communities.js';
 import { checkRoom, StagingError, type CommunityMoveUploads } from '../community-move-upload.js';
 import { isCloudLinked } from '../v1-client.js';
 import { SPACE_NOT_LINKED } from '../cloud-write-refusals.js';
@@ -44,12 +51,24 @@ import {
   CloudHostedSpacesSchema,
   CloudMovePollSchema,
   CloudMoveRoomSchema,
+  CloudSignInHostsSchema,
 } from './cloud-door-schemas.js';
 
 /** What the hosted-space reads take, handed over at the composition root. */
 export interface HostedSpacePorts {
   /** Where moves' uploads run: the process-wide registry, or a test's own. */
   uploads: CommunityMoveUploads;
+  /** The one server the sign-in hint may name while spaces are off; `null` for no such limit. */
+  officialOnlyOrigin: () => string | null;
+}
+
+/** Whether two origins name the same server, however each is spelled. */
+function sameOrigin(left: string, right: string): boolean {
+  try {
+    return new URL(left).origin === new URL(right).origin;
+  } catch {
+    return false;
+  }
 }
 
 /** Why these reads need no permission area. */
@@ -113,7 +132,7 @@ const RoomBytesSchema = z
  * @param ports - What they take from other domains; see {@link HostedSpacePorts}.
  */
 export function createHostedSpaceReadDomain(ports: HostedSpacePorts): CapabilityDomain {
-  const { uploads } = ports;
+  const { uploads, officialOnlyOrigin } = ports;
 
   /** `cloud.list_hosted_communities`: the account's hosted spaces, its moves and its allowance. */
   const listCapability = defineCapability({
@@ -215,8 +234,54 @@ export function createHostedSpaceReadDomain(ports: HostedSpacePorts): Capability
     },
   });
 
+  /** `cloud.get_community_sign_in_hosts`: where the linked account signs a person in. */
+  const signInHostsCapability = defineCapability({
+    id: 'cloud.get_community_sign_in_hosts',
+    title: 'List the space servers where the account signs a person in',
+    description:
+      'Bare origins. `{ "available": false }` when this computer is not linked, the service does ' +
+      'not offer this sign-in, or (spaces off) the official space’s server is not among them. ' +
+      'While spaces are off it answers only about the official space’s server.',
+    tier: 'observe',
+    area: null,
+    areaNote: 'reading where the DorkOS account signs a person in',
+    input: z.object({}),
+    output: CloudSignInHostsSchema,
+    surfaces: {
+      http: {
+        method: 'get',
+        path: '/api/cloud/communities/sign-in-hosts',
+        precheck: 'official-space',
+        noStore: true,
+      },
+    },
+    httpErrors: {
+      502: {
+        description:
+          '`upstream_unavailable`: the DorkOS account could not be reached, or answered with an ' +
+          'error. Nothing from its answer is passed on.',
+      },
+    },
+    invoke: async (): Promise<CloudCommunitySignInResponse> => {
+      if (!isCloudLinked()) return { available: false };
+      const official = officialOnlyOrigin();
+      try {
+        const all = await readAccountSignInOrigins();
+        const origins =
+          all === null || official === null
+            ? all
+            : all.filter((origin) => sameOrigin(origin, official));
+        return origins === null || (official !== null && origins.length === 0)
+          ? { available: false }
+          : { available: true, origins };
+      } catch (err) {
+        return readFailed(err, 'where the account signs in', SAYS.spaceUnreachable);
+      }
+    },
+  });
+
   return {
     name: 'cloud',
-    capabilities: [listCapability, roomCapability, getMoveCapability],
+    capabilities: [listCapability, roomCapability, getMoveCapability, signInHostsCapability],
   };
 }

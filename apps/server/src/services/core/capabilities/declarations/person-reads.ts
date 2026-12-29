@@ -1,5 +1,5 @@
 /**
- * How the person's own doors and the team reads class what they return, for `DORKOS_TOOL_READS`
+ * How the person's own doors, a window's doors on a chat and the team reads class what they return, for `DORKOS_TOOL_READS`
  * (`../dorkos-tool-reads.ts`, which spreads this table in). Split out of that file so it stays under
  * the line limit.
  *
@@ -7,7 +7,7 @@
  */
 import type { DorkosToolRead } from '../dorkos-tool-reads.js';
 
-/** The person's own capabilities and the team reads (DOR-4978), each with what it returns. */
+/** The person's own, team, chat window and chat canvas doors (DOR-4978), each with what it returns. */
 export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The person's profile writes and read cursors: an agent is refused each; each answers a name
   // the person typed, nothing, or a read position.
@@ -20,14 +20,43 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The team roster and the rooms one member is in: names and statuses on this install.
   'team.list': 'local',
   'team.member_rooms': 'local',
-  // Saving a chat folder: an id, and an agent is refused.
-  'sessions.save_location': 'local',
+  // What the app's window reads, reports and presses on a chat: day counts, a list of prompts an
+  // agent reads empty, empty answers, three counts, and whether a running agent was switched.
+  'sessions.list_daily_counts': 'local',
+  'sessions.list_pending_interactions': 'local',
+  'sessions.report_stream_health': 'local',
+  'sessions.hand_in_page_captures': 'local',
+  'sessions.hand_in_browser_result': 'local',
+  'sessions.reload_plugins': 'local',
+  'sessions.switch_now': 'local',
   // An agent's send policy: ids and choices its owner made (DOR-5314).
   'agent.get_send_policy': 'local',
   'agent.set_send_policy': 'local',
+  // A person's skip answers with nothing (DOR-3069).
+  'marketplace.skip_security_update': 'local',
+  // A person's undo answers with the version now installed (DOR-4852); no agent reaches it.
+  'marketplace.revert_update': 'local',
+  // Moving a chat to another account, waiting for the reset, or cancelling the move: a chat id, or
+  // the plan. A refusal names the project by name only.
+  'sessions.continue': 'local',
+  'sessions.wait_for_reset': 'local',
+  'sessions.cancel_continue': 'local',
+  // A chat's own canvas, which only its person reads and changes here.
+  'sessions.list_canvas': 'local',
+  'sessions.read_canvas_document': 'local',
+  'sessions.open_canvas_document': 'local',
+  'sessions.update_canvas_document': 'local',
+  'sessions.close_canvas_document': 'local',
+  'sessions.set_canvas_editing': 'local',
+  // Saving a chat folder, and starting a chat there or with an agent: ids, and an agent is refused.
+  'sessions.save_location': 'local',
+  'sessions.create_location_chat': 'local',
+  'sessions.create_agent_chat': 'local',
   // A person's views of what agents are told (DOR-4978): DorkOS's own blocks, as `instructions.read`.
   'instructions.view_template': 'local',
   'instructions.view_agent': 'local',
+  // Sending a report (DOR-4978): it answers only whether the report arrived.
+  'feedback.create': 'local',
   // The person's own marketplace writes (DOR-4978), which no agent reaches: what the person
   // sent back, file names, and which copy is installed now.
   'marketplace.remove_source': 'local',
@@ -49,4 +78,33 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.move_out': 'local',
   'extensions.trust_source': 'local',
   'extensions.stop_trusting_source': 'local',
+  // One mini app's own writes (DOR-4978): `ok`, or a link DorkOS made.
+  'extensions.save_data': 'local',
+  'extensions.save_prefs': 'local',
+  'extensions.create_media_ticket': 'local',
+  'extensions.set_secret': 'local',
+  'extensions.remove_secret': 'local',
+  'extensions.set_setting': 'local',
+  'extensions.reset_setting': 'local',
+  // A person's answers (DOR-4978): agents are refused; the mini app's own words back to the person.
+  'extensions.answer_decision': 'local',
+  'extensions.answer_offer': 'local',
+  'extensions.answer_own_decision': 'local',
+  // A mini app's calls for the person (DOR-4978): agents are refused. A thread and an agent's
+  // answers are other people's words.
+  'extensions.forward': 'local',
+  'extensions.allow_forward': 'local',
+  'extensions.drop_forward': 'local',
+  'extensions.list_forward_stamps': 'local',
+  'extensions.list_forward_replies': 'outside',
+  'extensions.get_forward_agents': 'local',
+  'extensions.set_forward_agents': 'local',
+  'extensions.list_rooms': 'local',
+  'extensions.get_room_thread': 'outside',
+  'extensions.get_room_unread': 'local',
+  'extensions.reply_in_room': 'local',
+  'extensions.mark_room_read': 'local',
+  'extensions.get_room_access': 'local',
+  'extensions.set_room_access': 'local',
+  'extensions.start_work': 'local',
 };

@@ -58,9 +58,10 @@ export interface MemberCaller {
   /**
    * The request carried an approval token (`X-DorkOS-Approval`), read by the door from the raw
    * header. A retry's token is never a person: it may stand for one approved call, never for
-   * the operator. No room route takes a retry today, so the directory refuses any call that
-   * presents one. The day a room route runs on the capability mount, where a hash-bound retry
-   * is real, this still means presented: the directory refuses a token that was presented and
+   * the operator. A verified agent is answered before this is read, so its approved retry (a
+   * merge, `rooms.merge_work`) goes on; the directory refuses any other call that presents one.
+   * On the capability mount, where a hash-bound retry is real, this still means presented: the
+   * directory refuses a token that was presented and
    * not accepted by the dispatcher as the exact approved request, and only the dispatcher may
    * say accepted, as a fact of its own. Never drop this fact to let a retry through.
    */

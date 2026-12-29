@@ -145,7 +145,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'routes/tunnel.ts':
         'start/stop — `tunnel.*` IS operator-only, so start (`tunnel.open_tunnel` on the mount, DOR-4978) runs the front-door bar, the cookie bar then the agent bar first, and "Confirm it\'s you", before reaching here; stop (`tunnel.close_tunnel` on the mount) runs neither on purpose, because stopping only narrows exposure (DOR-1738). Also the host `remote-access.select_mode` runs for `off`: it writes `tunnel.enabled: false` only after the front-door bar the mount runs first; it only ever narrows (logConfigWrite: "turning remote access off")',
       'services/core/lan-access/index.ts':
-        '`writeLanAccessSetting`, the one writer of `server.lanAccess` (DOR-2930), operator-only. Two callers: `POST /api/lan-access`, which runs the cookie bar, the trusted-caller bar, the environment bar and `canExpose` before writing `true` and no bar for `false` (it only narrows, as `DELETE /api/tunnel`); and the controller, which only ever writes `false` when login is off. logConfigWrite: "Network access"',
+        '`writeLanAccessSetting`, the one writer of `server.lanAccess` (DOR-2930), operator-only. Two callers: `lan-access.set` (`POST /api/lan-access` on the mount, DOR-4978), which runs the cookie bar, the trusted-caller bar, the environment bar and `canExpose` before writing `true` and no bar for `false` (it only narrows, as `DELETE /api/tunnel`); and the controller, which only ever writes `false` when login is off. logConfigWrite: "Network access"',
       'routes/runtime-settings-reader.ts':
         '`runtimes.set_doe_inference` on `PUT /api/runtimes/doe/inference` (DOR-4978) writes only the fixed DorkOS inference metadata leaf, behind the `front-door` caller bar the mount runs first: this computer, then the install owner; identified agents and approval-token requesters are refused in every posture, and under login an owner cookie is required. `registry.invoke` refuses it with no pass from that bar. logConfigWrite records the before/after runtimes section as the DorkOS model setup',
       'services/core/agent-creator.ts':
@@ -157,7 +157,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/core/remote/remote-state.ts':
         'the one writer of `cloud.remote` (DOR-2086), behind `updateRemoteState(`, whose callers are pinned in their own entry below. It spreads the stored `cloud` section and replaces only `remote`, validates the whole record (a raw secret fails the reference pattern; `managed` needs an active enrolment), and never reads or writes `tunnel` (logConfigWrite: the caller-named subsystem)',
       'services/shapes/shape-services.ts':
-        'records which Shape is active, reachable only through applyShape, which is itself on this list and tier-gated at routes/shapes.ts (DOR-625)',
+        'records which Shape is active, reachable only through applyShape, which is itself on this list and gated as `shapes.apply` (DOR-625)',
       'services/heartbeats/triage/triage-mount.ts':
         'records what a PERSON answered to the one-time "Run cheap checks on DorkOS credits?" offer (spec `heartbeats` §6.3): `heartbeats.triageOnCredits` is operator-only and reached only through `heartbeat.choose_triage_credits` (`triage/triage-credits-capability.ts`), a person-only, confirm-first capability behind the account owner bar, so no agent can say yes; every answer leaves a `heartbeat.config_changed` audit row',
       'startup/computer-asks.ts':
@@ -177,9 +177,9 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/extensions/pin/stale-approvals.ts':
         'one scan-time write into `extensions` (operator-only): `dropStaleApprovals`, reached only through `ExtensionManager.rescan` (via `dropGoneExtensions`), beside the upkeep above, so on every rescan: start, reload, install, a working-directory or project change, a trust change, a dev link. It only REMOVES what DorkOS remembers about an extension that is plainly gone (no scan found the id, its recorded folder is missing, that folder\'s parent still exists): its run approval, source, permission set, `enabled` entry, rooms and forward agents. A person\'s `disabled` and "Not now" stay, and so do their Blocked and Ask tool settings; a reinstall asks again. Writes one `extension.stale_approval_dropped` audit line per id as DorkOS (DOR-4305) (logConfigWrite: "dropping approvals for extensions that are no longer installed")',
       'services/extensions/forward/person-forward.ts':
-        'one write into `extensions.forwardAgents` (operator-only, DOR-3325): `setForwardAgents`, reached only from `PUT /api/extensions/:id/forward-agents` and `POST /api/extensions/:id/forward/pending/:pendingId/allow` in `routes/extensions-forward.ts`, which run `refusedNotAPerson` (the extensions person bar) and the stricter forward bar before it respectively, and only accept agents Mesh knows (logConfigWrite: "choosing the agents a mini app forwards to")',
+        'one write into `extensions.forwardAgents` (operator-only, DOR-3325): `setForwardAgents`, reached only from `PUT /api/extensions/:id/forward-agents` and `POST /api/extensions/:id/forward/pending/:pendingId/allow` (`extensions.set_forward_agents`, `extensions.allow_forward`), behind the `mini-app` bar, which runs the person bar and the stricter forward bar before it respectively, and only accept agents Mesh knows (logConfigWrite: "choosing the agents a mini app forwards to")',
       'services/extensions/rooms/extension-room-access.ts':
-        'one write into `extensions.roomAccess` (operator-only, DOR-3017): `setAllowedRooms`, reached only from `PUT /api/extensions/:id/room-access` in `routes/extensions-rooms.ts`, which runs `refusedNotAPerson` (the extensions person bar) before it, and only accepts rooms the caller is a member of (logConfigWrite: "choosing the rooms a mini app may use")',
+        'one write into `extensions.roomAccess` (operator-only, DOR-3017): `setAllowedRooms`, reached only from `PUT /api/extensions/:id/room-access` (`extensions.set_room_access`), behind the person bar, and only accepts rooms the caller is a member of (logConfigWrite: "choosing the rooms a mini app may use")',
     },
   },
   ...DOE_CREDENTIAL_EFFECTS,
@@ -238,7 +238,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
       'services/extensions/http-capabilities/extension-switch-capabilities.ts':
         '`extensions.enable_extension` (and `extensions.disable_extension` below), served by the capability mount (DOR-4978) — runs the same person bar as the approval routes beside it (DOR-1507): the trusted-Origin bar, the cookie bar under login, then the agent bar in both postures',
       'services/marketplace/flows/install-plugin.ts':
-        'turns on the extensions a package it just installed brought with it; reaching it at all means already having cleared the install tier gate at routes/marketplace/package-actions.ts',
+        'turns on the extensions a package it just installed brought with it; reaching it at all means already having cleared the install tier gate, on `marketplace.install` or `marketplace.install_package`',
       'services/shapes/apply-shape.ts':
         'applies a Shape that DECLARES which extensions it wants; the ids come from installed content, not from a caller, and applyShape is itself on this list and tier-gated (DOR-625)',
     },
@@ -356,8 +356,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: 'removes an installed package from disk, which cannot be undone',
     call: 'uninstallFlow.uninstall(',
     allowed: {
-      'routes/marketplace/package-actions.ts':
-        'the cockpit + CLI REST route — runs the tier gate via authorizeCapability first (DOR-467)',
+      'services/marketplace/doors/marketplace-uninstall-capability.ts':
+        '`marketplace.uninstall_package` on `POST /api/marketplace/packages/:name/uninstall` (DOR-4978) — `registry.invoke` decides every call but a person on that path as `marketplace.uninstall` first (`callerSplit`)',
       'services/marketplace-mcp/tool-uninstall.ts':
         'the marketplace.uninstall capability handler — reached only through registry.invoke, which gates',
       'services/marketplace/installer/update.ts':
@@ -429,8 +429,8 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: "writes a Shape's schedules into the operator's own skills root, rewrites the active-Shape config, turns extensions on and off, and deletes the schedules an earlier version of that Shape left behind. NOT the permission mode: a manifest's bypassPermissions is clamped to acceptEdits (DOR-607) and the row parks at pending_approval on first sighting (DOR-1486)",
     call: 'applyShape(',
     allowed: {
-      'routes/shapes.ts':
-        'the cockpit REST route — runs the tier gate first, and it is the ONLY entry point an agent can reach (DOR-625)',
+      'services/shapes/shape-apply-capability.ts':
+        'the `shapes.apply` handler — reached only through registry.invoke, which holds a person and gates everyone else (`callerSplit`); the ONLY entry point an agent can reach (DOR-625)',
       'startup/marketplace.ts':
         'the marketplace update hook: re-applies the ACTIVE Shape in place after an update replaced it. The name is read from config, never from a caller, and reaching it at all requires already having cleared the install gate',
       'services/shapes/apply-shape.ts': 'the definition itself',
@@ -656,29 +656,17 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     // what the scan covers.
     call: 'trustedCaller(',
     allowed: {
-      'routes/marketplace/context.ts':
-        'a person clicking Install or Uninstall in their own cockpit: the tier gate and the batch-update check every marketplace route group shares',
-      'routes/marketplace/package-actions.ts':
-        'a person clicking Install in their own cockpit: their approval of what the package runs is recorded with the install',
-      'routes/marketplace/updates.ts':
-        'a person applying the updates they were shown in their own cockpit, which asks no second time',
-      'routes/marketplace/dev-links.ts':
-        'recording that a link the gate let through was made by the person rather than on an agent card',
+      'routes/capability-caller-split.ts':
+        'which side of a capability that answers people and agents differently a request is on (install, update, link, uninstall, apply a Shape, make or remove a workspace; DOR-4978). It does not skip a gate by its marker, which never leaves this file: a person is held for "Confirm it\'s you", is shown what a workspace brings, or removes a package on its own path, and everyone else meets the gate',
       'routes/agents.ts':
         'a person creating an agent from a template or a marketplace package in their own app (DOR-2325). It does not skip a gate: a person is SHOWN what a template brings (409 `needs_review`) and creates it with the hash they saw, and a package is held to the preview they saw. Everyone else gets an approval card for a template and is refused a package',
-      'routes/workspaces.ts':
-        'a person making a workspace over HTTP (DOR-2335). It does not skip a gate: a person is SHOWN what a new workspace brings (409 `needs_review`) and makes it with the review hash they saw; everyone else gets an approval card',
       'routes/session-workspace-caller.ts':
         'a turn that names a workspaceKey (DOR-2335): a person is shown a new workspace, never let through unseen (one that needs review is skipped and the turn runs where it would have); everyone else gets a remembered card',
       'routes/config-write-authority.ts': 'a person changing their own settings in Settings',
-      'routes/shapes.ts':
-        'a person clicking a Shape in their own cockpit — applying one writes files, rewrites config and creates and deletes scheduled work, so an agent is asked first (DOR-625)',
       'lib/http/person-bar.ts':
         "the one person bar every WRITE on the extensions router runs, the hand routes and the capability mount (`http.callerBar: 'person'`, DOR-4978) alike — approving an extension to run its code inside DorkOS (DOR-516) and, since DOR-1507, turning one on or off. Gated: both bars from `PATCH /api/config` for an operator-only setting, in the same order — the cookie bar under login, then this one — because every leaf those four routes write (`extensions.approvedToRun`, `extensions.enabled`, `extensions.disabled`) IS operator-only, plus a trusted-`Origin` bar the config route does not need because these routes are reachable by a plain cross-site POST. It is ONE module rather than a copy per route file precisely so a fifth write route cannot arrive with two of the three bars",
       'lib/http/front-door-bar.ts':
-        "a person starting DorkOS remote access setup, choosing a remote access mode or withdrawing it on this computer (DOR-2086), or turning their own tunnel on, which publishes this machine and writes the operator-only `tunnel.enabled` (DOR-1738), the one bar the capability mount runs for them (`http.callerBar: 'front-door'`, DOR-4978). Gated: the cookie bar under login, then this one, then the at-this-computer-or-encrypted check, then `refuseFrontDoorChange`; `canExpose` for anything managed stays in the setup capabilities. Withdrawal runs these bars but never `canExpose`, so it works with login or Cloud down; `remote-access.close` runs no bar on purpose: it only narrows",
-      'routes/lan-access.ts':
-        'a person turning on "Let devices on my network in", which opens this computer to its network and writes `server.lanAccess` (DOR-2930). Gated like turning on the own tunnel (`lib/http/front-door-bar.ts`): the cookie bar under login, then this one, because `server.lanAccess` IS operator-only and this route writes it around the door that enforces that, then the environment bar and `canExpose`. Turning it off runs no bar: it only narrows',
+        'a person starting DorkOS remote access setup, choosing a remote access mode or withdrawing it on this computer (DOR-2086), or turning their own tunnel on, which publishes this machine and writes the operator-only `tunnel.enabled` (DOR-1738), the one bar the capability mount runs for them (`http.callerBar: \'front-door\'`, DOR-4978); and a person turning on "Let devices on my network in", which opens this computer to its network and writes the operator-only `server.lanAccess` (DOR-2930), asked per call by `lan-access.set` (`frontDoorPerCall`), then the environment bar and `canExpose`, while turning it off runs no bar: it only narrows. Gated: the cookie bar under login, then this one, then the at-this-computer-or-encrypted check, then `refuseFrontDoorChange`; `canExpose` for anything managed stays in the setup capabilities. Withdrawal runs these bars but never `canExpose`, so it works with login or Cloud down; `remote-access.close` runs no bar on purpose: it only narrows',
       'services/core/capabilities/trusted-caller.ts': 'the definition itself',
     },
   },
@@ -807,7 +795,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     allowed: {
       'services/relay/chat-routes/chat-route-writes.ts':
         "`POST /api/relay/bindings` and `binding_create` refuse a route that widens; `POST /api/relay/bindings/widenings` waits for the owner to confirm it's them (A1 ruling R6)",
-      'routes/unclaimed-chats.ts':
+      'services/relay/claim-feed/claim-chat.ts':
         "`POST /api/relay/unclaimed-chats/:id/binding`: a claim that starts looser than the default mode waits for the owner to confirm it's them (DOR-4355)",
     },
   },

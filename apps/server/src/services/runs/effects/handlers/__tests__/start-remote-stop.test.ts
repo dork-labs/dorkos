@@ -67,6 +67,7 @@ function computer(onPut: (runId: string) => void, onStart: (runId: string) => un
   const rules = new HomeRules({
     builder: { rules: () => RULES },
     versions: { next: () => 1 },
+    lease: { leftMs: () => 300_000 },
     sign: (data) => sign(null, data, privateKey),
   });
   const face = new RemoteComputerFace({
@@ -86,7 +87,7 @@ function depsOver(face: RemoteComputerFace): StartTurnDeps {
     runs: record.store,
     starts: record.starts,
     remote: {
-      placementOf: () => ({ computerId: 'c1', hostId: HOST }),
+      placementOf: () => ({ computerId: 'c1', hostId: HOST, moving: false }),
       bindingOf: (sessionId: string) => bindings.get(sessionId),
       boundHere: () => false,
       computerOfHost: () => 'c1',
@@ -116,6 +117,8 @@ function depsOver(face: RemoteComputerFace): StartTurnDeps {
       }),
       leases: new RemoteLeases(() => 0),
       sendLateStop,
+      leaseNamed: () => true,
+      noteNoLease: () => undefined,
     },
   } as unknown as StartTurnDeps;
 }

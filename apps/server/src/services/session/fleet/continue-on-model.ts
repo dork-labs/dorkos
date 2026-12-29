@@ -48,6 +48,12 @@ export async function continueOnModel(
   deps: ContinueLaunchDeps,
   runtime: AgentRuntime
 ): Promise<ContinueSessionResponse> {
+  // Its agent runs on another computer now, so the chat takes no new turn (W18).
+  const staysOn = deps.turns?.staysOn?.(stored.sessionId);
+  if (staysOn) {
+    const where = staysOn.computerName ?? 'another computer';
+    throw new ContinueError(409, 'STAYS_ON', `This chat stays on ${where}.`);
+  }
   // The same session keeps the account it ran on, so a session on credits
   // stays on what credits serve.
   const refusal = await deps.checkModel(runtime, model, {

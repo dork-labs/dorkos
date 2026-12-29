@@ -63,6 +63,8 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.read_package': 'outside',
   'marketplace.check_updates': 'outside',
   'marketplace.list_held_back': 'outside',
+  // What applying a Shape did, in its manifest's own names: its agents, schedules and warnings.
+  'shapes.apply': 'outside',
   // The full list behind a waiting package card quotes the package's own text (DOR-4978).
   'approvals.get_full_detail': 'outside',
   // "Check now" answers the source's whole listing, as `marketplace.browse` does (DOR-4978).
@@ -114,8 +116,12 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.get': 'outside',
   'sessions.list_recent': 'outside',
   'sessions.list': 'outside',
+  // The new chat: its title, which the forked chat's own words may set (DOR-4978).
+  'sessions.fork': 'outside',
   // An app a tool server wrote: that server's own page.
   'sessions.read_app_resource': 'outside',
+  // Excerpts of what was said in rooms and chats, by anyone in them (DOR-4978).
+  'search.list': 'outside',
   // ── Files in a folder the caller names ─────────────────────────────────────
   // Any file's text inside it, a cloned repo's included; a doc's title too.
   'diff.baseline': 'outside',

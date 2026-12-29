@@ -8,10 +8,11 @@
  * @module services/runtimes/claude-code/sessions/slot-wait/warm-pool-options
  */
 import type { MessageOpts, TurnStarter } from '@dorkos/shared/agent-runtime';
+import { ceilingHoldsForOutsider } from '@dorkos/shared/permission-semantics';
 import { SESSIONS } from '../../../../../config/constants.js';
 import { resolveMaxWarmSessions } from './warm-ceiling-size.js';
 
-/** Starters that are an agent's or a machine's work, never a person typing. */
+/** Starters that are an agent's or a machine's work, or nobody known, never a known person typing. */
 const AGENT_STARTERS: ReadonlySet<TurnStarter> = new Set([
   'agent',
   'agent-message',
@@ -19,6 +20,7 @@ const AGENT_STARTERS: ReadonlySet<TurnStarter> = new Set([
   'refused-schedule',
   'outside-message',
   'webhook',
+  'unknown',
 ]);
 
 /** The turn a dispatch is opening, as its slot wait needs it. */
@@ -32,15 +34,22 @@ export interface OpeningTurnSlotWait {
 /**
  * Whether a turn waits behind another chat's reclaim grace: only when it is
  * KNOWN to be agent work (a lane, a spin-off, a room seat answering an agent, a
- * schedule or a heartbeat). Anything unmarked is treated as a person's, so a
- * person never waits on a guess: the app's own message route sets no starter,
- * and a direct Telegram or Slack turn carries only `unattendedApprovals`.
+ * schedule or a heartbeat), or somebody DorkOS cannot vouch for, on any channel.
+ * Anything unmarked is treated as a person's, so a person never waits on a
+ * guess: the app's own message route sets no starter, and a direct Telegram or
+ * Slack turn carries only `unattendedApprovals`.
  *
  * @param opts - The opening turn's options
  */
 export function waitsBehindReclaimGrace(
-  opts?: Pick<MessageOpts, 'turnStarter' | 'roomTurn' | 'contextPlace'>
+  opts?: Pick<
+    MessageOpts,
+    'turnStarter' | 'roomTurn' | 'contextPlace' | 'permissionCeiling' | 'carriedMarks'
+  >
 ): boolean {
+  if (opts?.carriedMarks?.outsider === true) return true;
+  const ceiling = opts?.permissionCeiling;
+  if (ceiling !== undefined && ceilingHoldsForOutsider(ceiling)) return true;
   const starter = opts?.turnStarter ?? opts?.roomTurn?.turnStarter;
   if (starter !== undefined) return AGENT_STARTERS.has(starter);
   return opts?.contextPlace !== undefined;

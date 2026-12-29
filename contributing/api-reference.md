@@ -71,7 +71,7 @@ To move one:
 
 **A route that held for "Confirm it's you".** Declare the hold on the capability (`http.stepUp` with `stepUpHold`, or `confirmFirst`; `declarations/step-up-hold.ts` and `confirm-first.ts`). Its `when`, `statement` and `sheet` get a third argument, `call` (`request`, `identity`, `approval`), and may return a promise. A `when` that reads `call.request` must declare `readsRequest`: with no HTTP request facts (MCP, in-process) the call is then held without calling `when`, so it fails closed. On a confirm the registry runs `when` again with the confirming request before it spends the confirmation: a throw spends nothing, and `false` still runs the call. A change `when` let through runs unconfirmed, so its handler judges it again where it writes (`context.personConfirmedIt` says which).
 
-**When a route belongs on the allowlist instead.** Only for a shape a capability cannot express, in one of eleven categories: `stream` (SSE), `bytes` (an upload or a file's raw bytes), `callback` (an OAuth redirect or a webhook another site calls), `sign-in-handshake` (a step that sets a session cookie), `html-page` (a page and the files it loads), `health-docs` (health checks and the API's own document), `invoke` (`POST /api/capabilities/{id}/invoke`), `network-reachable` (a write the app makes from the network on purpose, held by hand until the mount can tell an API key from a person; Security's call, DOR-5267) and `confirm-binds-at-ask` (a confirm-first write whose confirm must run what the ask worked out; not for good, these leave when DOR-5540 lands) and `person-bar-differs` (an approval answer that stays a hand route until DOR-5542 rules its person bar; not for good either) and `caller-shape-held` (a route whose caller checks have a shape no other route has; the architect held the mount's caller bar 7 for them, so each reason names its shape, and it moves when a second route shares that shape). Each entry carries its category and a one-line reason. Apart from `network-reachable`, `confirm-binds-at-ask`, `person-bar-differs` and `caller-shape-held`, a JSON read or write is never one of these, however person-only or awkward it is.
+**When a route belongs on the allowlist instead.** Only for a shape a capability cannot express, in one of these categories: `stream` (SSE), `bytes` (an upload or a file's raw bytes), `callback` (an OAuth redirect or a webhook another site calls), `sign-in-handshake` (a step that sets a session cookie), `html-page` (a page and the files it loads), `health-docs` (health checks and the API's own document), `invoke` (`POST /api/capabilities/{id}/invoke`), `network-reachable` (a write the app makes from the network on purpose, held by hand until the mount can tell an API key from a person; Security's call, DOR-5267) and `confirm-binds-at-ask` (a confirm-first write whose confirm must run what the ask worked out; not for good, these leave when DOR-5540 lands) and `person-bar-differs` (an approval answer that stays a hand route until DOR-5542 rules its person bar; not for good either) and `caller-shape-held` (a route whose caller checks have a shape no other route has; the architect held the mount's caller bar 7 for them, so each reason names its shape, and it moves when a second route shares that shape). Eight more stay by hand for good, or until the mount learns the shape: `person-window-only` (something only a person's own window may do), `cookie` (sets or reads a cookie of its own), `viewer-protocol` (the app's browser-viewer calls), `proof-in-body` (a password, passkey answer, code or one-time token in the body), `conditional-read` (a `304` by ETag), `secret-answer` (the answer is a live secret, sent with `Cache-Control: no-store`), `request-address` (the answer is a link on the address the caller used) and `several-operations` (one path that runs several operations). Each entry carries its category and a one-line reason. Being person-only or awkward is not a reason: a JSON read or write that fits none of these moves.
 
 An allowlisted route keeps its hand route and a hand `registerPath` in `services/core/openapi-registry.ts`; validate the body with `Schema.safeParse(readJsonBody(c))` and answer `validationProblem(c, error)` (a 400 problem). Every failure is a problem document; see [Errors](#errors).
 
@@ -79,7 +79,7 @@ An allowlisted route keeps its hand route and a hand `registerPath` in `services
 
 ## Operation ids
 
-Every operation in the document has an `operationId`. It is the name a generated client calls the operation by, so **changing one is an API change**, even when the path stays put. The docs site still files its pages by path and method (`name: { algorithm: 'v1' }` in `apps/site/scripts/generate-api-docs.ts`), so an id change moves no page URL.
+Every operation in the document has an `operationId`. It is the name a generated client calls the operation by, so **changing one is an API change**, even when the path stays put. On a `stable` operation the lint gate's `renamed-id` fails the change unless a changelog fragment it adds or edits names both ids ("`x.get` is now `x.read`", under `### Note for people upgrading`). The docs site still files its pages by path and method (`name: { algorithm: 'v1' }` in `apps/site/scripts/generate-api-docs.ts`), so an id change moves no page URL.
 
 - **A capability-projected path** uses its capability id (`audit.get`). The REST path and `POST /api/capabilities/:id/invoke` are two documented doors onto one capability definition, so they share its name. Capability ids keep their own style: snake_case words, and sometimes a group other than the path's (`audit.running_chats` on `GET /api/sessions/running`).
 - **A hand-set id wins.** Pass `operationId` to `registerPath` and the generator keeps it.
@@ -405,15 +405,16 @@ Every rule blocks except `hand-registered-path`, which is **advisory** (`blockin
 
 ### When it goes red
 
-| The step says                                              | What to do                                                                                                                                              |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `<rule> in <group>: N (baseline M)`                        | Your change added a finding. The step lists what it found in that group; fix the new one.                                                               |
-| `..., and the baseline holds none there`                   | First finding of that rule in a group. Fix it; the baseline is never added to.                                                                          |
-| `down to N` or `none left`                                 | You fixed something. Run `pnpm check:api-lint -- --update` and commit the lowered baseline.                                                             |
-| `baseline raised` or `added to the baseline`               | The baseline was edited upward by hand. Revert that edit and fix the finding instead.                                                                   |
-| `undocumented-route: <route> is served but not documented` | Document the route, or, if it is never a callable API, give its allowlist entry `keptOut` (above).                                                      |
-| `lost-stable: <operation> was stable and is now <label>`   | Add `stability: 'stable'` to the capability's `http` surface and regenerate the docs, or, if you mean it, say so in a new changelog fragment.           |
-| `cannot run` (exit 2)                                      | An input is missing or not valid JSON, the baseline lists an `undocumented-route` entry, or `--base` is not a commit. A gate that cannot measure fails. |
+| The step says                                                         | What to do                                                                                                                                                                |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `<rule> in <group>: N (baseline M)`                                   | Your change added a finding. The step lists what it found in that group; fix the new one.                                                                                 |
+| `..., and the baseline holds none there`                              | First finding of that rule in a group. Fix it; the baseline is never added to.                                                                                            |
+| `down to N` or `none left`                                            | You fixed something. Run `pnpm check:api-lint -- --update` and commit the lowered baseline.                                                                               |
+| `baseline raised` or `added to the baseline`                          | The baseline was edited upward by hand. Revert that edit and fix the finding instead.                                                                                     |
+| `undocumented-route: <route> is served but not documented`            | Document the route, or, if it is never a callable API, give its allowlist entry `keptOut` (above).                                                                        |
+| `lost-stable: <operation> was stable and is now <label>`              | Add `stability: 'stable'` to the capability's `http` surface and regenerate the docs, or, if you mean it, say so in a new changelog fragment.                             |
+| `renamed-id: <operation> had the operationId <old> and now has <new>` | Keep the old id, or name both ids in one changelog fragment, under `### Note for people upgrading`. A `preview` operation and one whose path also changed are not judged. |
+| `cannot run` (exit 2)                                                 | An input is missing or not valid JSON, the baseline lists an `undocumented-route` entry, or `--base` is not a commit. A gate that cannot measure fails.                   |
 
 ### Adding a route that passes
 
@@ -433,7 +434,7 @@ A new route is a capability with an `http` surface, served by the generic mount 
 
 ## Marketplace (`/api/marketplace/*`)
 
-The marketplace routes are mounted at `/api/marketplace` and backed by injected service dependencies (source manager, cache, fetcher, installer, uninstall/update flows). Route file: `apps/server/src/routes/marketplace.ts`, with one module per route group under `apps/server/src/routes/marketplace/`.
+The marketplace routes are mounted at `/api/marketplace` and backed by injected service dependencies (source manager, cache, fetcher, installer, uninstall/update flows). They are capabilities the mount serves (`apps/server/src/services/marketplace/doors/`), except previewing a package, which is by hand in `apps/server/src/routes/marketplace/package-actions.ts`.
 
 | Method   | Path                                            | Description                                                                                         |
 | -------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -895,7 +896,7 @@ Relay, A2A and the task scheduler are each switched by a user setting, and an en
 | Setting (default)            | Override               | Guards                                                                                                                                             |
 | ---------------------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `relay.enabled` (`true`)     | `DORKOS_RELAY_ENABLED` | `/api/relay/*` routes; resolved by `relayStartsEnabled()` in `services/relay/relay-state.ts`                                                       |
-| `a2a.enabled` (`false`)      | `DORKOS_A2A_ENABLED`   | `/.well-known/agent-card.json`, `/a2a/*` (needs Relay and Mesh running)                                                                            |
+| `a2a.enabled` (`false`)      | `DORKOS_A2A_ENABLED`   | `/.well-known/agent-card.json`, `/a2a/*` (needs the mesh only; no Relay)                                                                           |
 | `scheduler.enabled` (`true`) | `DORKOS_TASKS_ENABLED` | `/api/tasks/*` routes (task definitions and runs). Firing is a separate gate: outside production, tasks fire only with `DORKOS_TASKS_ENABLED=true` |
 
 Relay also carries external adapters (Telegram, Slack, webhooks) for `POST /api/sessions/:id/messages`. The web client always uses the durable session SSE stream, whatever the Relay setting.
@@ -2143,7 +2144,7 @@ Like the MCP endpoint, A2A is a protocol endpoint — it speaks JSON-RPC, not RE
 
 A2A rides the same middleware as `/mcp` — `honoMcpAuth('a2a')` — so the three credential acceptors are identical (the `MCP_API_KEY` override, a per-user Better Auth key or session, and the per-instance local token while login is off), all sent as `Authorization: Bearer <token>`. Only the no-match fallback differs, because A2A has no read/write annotation to carve on:
 
-- **Login off:** an Agent Card `GET` passes tokenless — public discovery metadata, the `tools/list` analogue. Every JSON-RPC `POST` is `401` without a credential; **execution is always gated**, and has been since DOR-278 (`middleware/__tests__/mcp-auth.test.ts`).
+- **Login off:** an Agent Card `GET` at this computer passes tokenless, whether or not an owner account exists, and counts as the person, so the card lists every agent — discovery metadata, the `tools/list` analogue. Every JSON-RPC `POST` is `401` without a credential; **execution is always gated**, and has been since DOR-278 (`middleware/__tests__/mcp-auth.test.ts`).
 - **Login on:** both are `401` without a credential — card discovery closes too. Unlike `/mcp`, `/a2a` is not an `isGatedPath` prefix, so `sessionGate` never runs on it and the `MCP_API_KEY` override does reach this surface.
 
 Agent Cards describe the spec-standard `http`/`bearer` scheme **and advertise a `securityRequirements` entry for it unconditionally** (DOR-1824). That matches the gate: execution is token-gated in every posture, so the card says so in every posture, and a client that trusts the card alone attaches a bearer and is right. The requirement used to be derived from `authConfigured` — the network-reachable-credential signal the exposure guard keys on — which left the default login-off posture advertising nothing while every `POST` demanded the local token.
@@ -2179,7 +2180,7 @@ Per-agent Agent Card for a specific registered agent.
 **Responses:**
 
 - `200` - A2A Agent Card (JSON) for the specified agent
-- `404` - Agent not found in the Mesh registry
+- `404` - Agent not found in the Mesh registry, or one the caller's send policy does not admit (the same answer, so a card never confirms an agent exists)
 
 ### POST /a2a/agents/:id
 
@@ -2220,12 +2221,6 @@ Fleet-level JSON-RPC 2.0 endpoint for A2A protocol messages. Every message must 
 - `400` - Invalid JSON-RPC request
 - `404` - Unknown method
 
-**Cancellation (DOR-791).** A turn runs inside a runtime adapter, not inside the gateway, so
-`tasks/cancel` publishes an `agent_cancel` stop request to `relay.control.agent-cancel.{taskId}`
-(payload names the turn by its per-execution reply subject; principal
-`relay.system.a2a.gateway`, which the adapter's subscription enforces). The adapter aborts the
-turn and calls the runtime's `interruptQuery` — abandoning the reply stream stops nothing. The
-task is marked `canceled` only when a runner takes the stop; otherwise the gateway raises
-`TaskNotCancelable` (-32002) and leaves the task in its current state, because it is still
-running. The 2-minute response timeout publishes the same stop request with reason
-`caller_timeout` and logs whether it was taken.
+**Mapping.** A task is a run (spec `send-to-an-agent` §11). `message/send` is `agent.send` (`messageId` is the idempotency key, `contextId` the caller's conversation key, made from the `messageId` when absent), `tasks/get` is `runs.get`, and `message/stream` and `tasks/resubscribe` are the run's own stream. A blocking `message/send` waits up to 60 seconds and answers the task as it stands; the work has no limit. `ListTasks` is not offered. The caller is set by the routes from the verified credential, so the send's send policy, limits and marks apply per caller.
+
+**Cancellation.** `tasks/cancel` is `runs.halt`: it stops the run's turn if it has started, then answers with the task as it stands. A task the caller may not read, or that does not exist, is `TaskNotFound`. Nothing in A2A publishes to Relay.

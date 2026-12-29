@@ -15,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { AccountUsageStore as AccountUsageStoreType } from '../../services/core/usage/account-usage-store.js';
 import { configGroups } from './config-doors.js';
+import '../../__tests__/setup/reaches-a-turn.js';
 
 // The cockpit's user owns this install: account folders are a front-door
 // setting, changed by the owner at this computer (DOR-2969).

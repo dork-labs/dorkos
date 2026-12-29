@@ -16,7 +16,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/layers/shared/ui';
-import { AskCard } from './AskCard';
+import { AskCard, type AskerRef } from './AskCard';
 
 /** One prompt inside a burst. */
 interface AskStackItem {
@@ -32,8 +32,8 @@ export interface AskStackProps {
   items: readonly AskStackItem[];
   /** The one sentence at the top. */
   headline: string;
-  /** The session's directory, for the agent's face. Omitted draws no face. */
-  cwd?: string;
+  /** The prompt whose asker's face this wears. Omitted draws no face. */
+  asker?: AskerRef;
   /** Allow every prompt in the burst. */
   onAllowAll: () => void;
   /** Refuse every prompt in the burst. */
@@ -55,7 +55,7 @@ export interface AskStackProps {
 export function AskStack({
   items,
   headline,
-  cwd,
+  asker,
   onAllowAll,
   onDenyAll,
   isAnswering = false,
@@ -75,7 +75,7 @@ export function AskStack({
       data-ask-count={String(items.length)}
     >
       <div className="flex min-w-0 items-center gap-2">
-        {cwd !== undefined && <AskCard.Face cwd={cwd} />}
+        {asker !== undefined && <AskCard.Face asker={asker} />}
         <button
           type="button"
           onClick={() => setOpen((wasOpen) => !wasOpen)}

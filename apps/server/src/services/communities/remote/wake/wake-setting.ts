@@ -6,6 +6,11 @@
  * @module services/communities/remote/wake/wake-setting
  */
 import type { CommunityRef } from '@dorkos/shared/community-adapter';
+import {
+  COMMUNITY_WAKE_CHOICE_HEADER,
+  COMMUNITY_WAKE_CHOICE_SET,
+} from '@dorkos/shared/community-wire';
+import { logger } from '../../../../lib/logger.js';
 import type { RemoteConnectionStore } from '../connection-store.js';
 
 /**
@@ -62,4 +67,32 @@ export async function readWakeAgentsFrom(
   const settings = await store.wakeSettings();
   const found = settings.find((setting) => setting.ref === ref && setting.ownerKey === ownerKey);
   return found?.wakeAgentsFrom ?? DEFAULT_WAKE_AGENTS_FROM;
+}
+
+/**
+ * What a request that adds an agent to a space says about this setting: the wake-choice header
+ * when the owner has a choice saved, else nothing: a default is not a choice. Read fresh for
+ * each request; a setting that can't be read says nothing.
+ *
+ * @param store - The connection store that keeps the setting.
+ * @param ref - The local connection ref.
+ * @param ownerKey - The local owner the connection belongs to.
+ */
+export async function wakeChoiceHeaders(
+  store: Pick<RemoteConnectionStore, 'wakeSettings'>,
+  ref: CommunityRef,
+  ownerKey: string
+): Promise<Record<string, string>> {
+  try {
+    const setting = (await store.wakeSettings()).find(
+      (one) => one.ref === ref && one.ownerKey === ownerKey
+    );
+    if (!setting || setting.chosen === null) return {};
+    return { [COMMUNITY_WAKE_CHOICE_HEADER]: COMMUNITY_WAKE_CHOICE_SET };
+  } catch (error) {
+    logger.warn('[Communities] Could not read who may wake agents before adding one', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return {};
+  }
 }

@@ -2,15 +2,15 @@
  * Reply-inbox failure notice for the Relay message bus.
  *
  * When a detached `relay.agent.*` delivery dead-letters, the caller waiting on
- * the reply inbox (`relay_send_and_wait`, the A2A executor) would otherwise
+ * the reply inbox (`relay_send_and_wait`) would otherwise
  * block to its full timeout with no signal. This factory builds the notifier
  * that {@link AdapterDelivery} invokes to publish a terminal failure to that
  * reply inbox so the caller settles immediately.
  *
  * The notice shape (`{type:'error', data:{message}}` then `{type:'done'}`)
- * matches what the Claude Code adapter streams, so BOTH consumers settle on it:
- * `relay_send_and_wait` resolves on the first non-progress payload (the error),
- * and the A2A executor records the error and settles on the `done`.
+ * matches what the Claude Code adapter streams: `relay_send_and_wait` resolves
+ * on the first non-progress payload (the error), and a subscriber settles on
+ * the `done`.
  *
  * @module relay/reply-failure-notifier
  */
@@ -19,7 +19,7 @@ import type { PublishOptions } from './types.js';
 import type { PublishResult } from './relay-publish.js';
 
 /** Reply-subject prefixes eligible for a failure notice. */
-const REPLY_INBOX_PREFIXES = ['relay.inbox.', 'relay.a2a.reply.'] as const;
+const REPLY_INBOX_PREFIXES = ['relay.inbox.'] as const;
 
 /** System sender identity for delivery-failure notices. */
 const DELIVERY_FAILURE_SENDER = 'relay.system.delivery';
@@ -30,8 +30,8 @@ export interface ReplyFailureNotifierDeps {
   publish: (subject: string, payload: unknown, options: PublishOptions) => Promise<PublishResult>;
   /**
    * Whether the subject still has a live consumer — a registered endpoint
-   * (`relay_send_and_wait`) OR an active subscriber (the A2A executor, which
-   * consumes its reply subject via `subscribe()` with no registered endpoint).
+   * (`relay_send_and_wait`) OR an active subscriber, which consumes its reply
+   * subject via `subscribe()` with no registered endpoint.
    */
   hasConsumer: (subject: string) => boolean;
 }

@@ -144,14 +144,11 @@ const OPERATION_STABILITY: Readonly<Record<string, ApiStability>> = {
   'GET /api/mesh/agents/paths': 'preview',
   'GET /api/mesh/agents/{id}/access': 'preview',
   // The app's own plumbing.
-  'POST /api/sessions/{sessionId}/opened': 'internal',
   'POST /api/sessions/{sessionId}/stream-health': 'internal',
   'POST /api/sessions/{sessionId}/ui-action': 'internal',
   'POST /api/sessions/{sessionId}/mcp-app/resource': 'internal',
   'POST /api/sessions/{sessionId}/command-intents/{intent}': 'internal',
   'GET /api/sessions/daily-counts': 'internal',
-  'POST /api/sessions/{sessionId}/devtools/ingest': 'internal',
-  'POST /api/sessions/{sessionId}/devtools/action': 'internal',
   'POST /api/sessions/{sessionId}/devtools/recording': 'internal',
   // Public docs tell outside callers to use these, in groups otherwise internal.
   'PUT /api/runtimes/claude-code/project-accounts': 'preview',

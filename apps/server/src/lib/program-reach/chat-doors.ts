@@ -3,11 +3,10 @@
  * for a key with `own` reach and for a peer (spec `send-to-an-agent` §8.7,
  * DOR-5325).
  *
- * There are two answers and no third: **seat**, only chats whose seat holds
- * the caller's key, every other chat answering exactly as one that does not
- * exist; or **person**, the person's only, answered as for any caller that is
- * not the person (`403 person_only`, or as a chat that does not exist where the
- * door takes a chat id). A key with `all` reach keeps today's answer on every
+ * There are two answers and no third: **seat**, only chats whose seat holds the caller's key,
+ * every other chat answering exactly as one that does not exist; or **person**, the person's only,
+ * answered as for any caller that is not the person (`403 person_only`, or as a chat that does not
+ * exist where the door takes a chat id). A key with `all` reach keeps today's answer on every
  * door. The census (`__tests__/chat-doors-census.test.ts`) lists every route
  * and capability that looks like a chat door and fails on one this table
  * does not answer, so a new door is closed until someone states its answer.
@@ -46,9 +45,22 @@ export const NEW_CHAT_DOOR: ChatDoor = {
   asMissingChat: true,
 };
 
+/** The input field that, when `true`, opens a chat by the name the caller chose ({@link NEW_CHAT_DOOR}). */
+const NEW_CHAT_FIELD = 'create';
+
 /**
- * The person-only doors, asked before the seat doors so a static path under
- * `/api/sessions` never reads as a chat id.
+ * Whether a message opens a new chat by a name its caller chose, read from the body on the REST path
+ * and from the input by id.
+ *
+ * @param message - The body or the input, whatever its shape.
+ */
+export function opensNamedChat(message: unknown): boolean {
+  if (typeof message !== 'object' || message === null) return false;
+  return (message as Record<string, unknown>)[NEW_CHAT_FIELD] === true;
+}
+
+/**
+ * The person-only doors, asked first so a static `/api/sessions` path never reads as a chat id.
  *
  * @internal Exported for testing.
  */
@@ -196,6 +208,8 @@ export type ChatCapabilityAnswer =
   | {
       readonly seat: string;
       readonly ifNamed?: true;
+      /** The call may also open a chat by a name its caller chose: then it is the person's ({@link opensNamedChat}). */
+      readonly mayOpenChat?: true;
       /** The capability's own answer for a chat that does not exist, when it is not the default's. */
       readonly missing?: { readonly error: string; readonly code: string };
     }
@@ -230,6 +244,13 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'sessions.get_settings': SEAT_BY_ID,
   'sessions.read_app_resource': SEAT_BY_ID,
   'sessions.report_stream_health': SEAT_BY_ID,
+  'sessions.mark_opened': SEAT_BY_ID,
+  'sessions.update': SEAT_BY_ID,
+  'sessions.fork': SEAT_BY_ID,
+  'sessions.reload_plugins': SEAT_BY_ID,
+  'sessions.switch_now': SEAT_BY_ID,
+  'sessions.hand_in_page_captures': SEAT_BY_ID,
+  'sessions.hand_in_browser_result': SEAT_BY_ID,
   'sessions.runtime_move_targets': SEAT_BY_ID,
   'sessions.stop_task': SEAT_BY_ID,
   'chat.stop_background_work': SEAT_BY_ID,
@@ -238,6 +259,15 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'sessions.links': SEAT_BY_ID,
   'sessions.continue_on_runtime': SEAT_BY_ID,
   'sessions.get_continue_options': SEAT_BY_SESSION,
+  'sessions.continue': SEAT_BY_SESSION,
+  'sessions.wait_for_reset': SEAT_BY_SESSION,
+  'sessions.cancel_continue': SEAT_BY_SESSION,
+  'sessions.list_canvas': SEAT_BY_SESSION,
+  'sessions.read_canvas_document': SEAT_BY_SESSION,
+  'sessions.open_canvas_document': SEAT_BY_SESSION,
+  'sessions.update_canvas_document': SEAT_BY_SESSION,
+  'sessions.close_canvas_document': SEAT_BY_SESSION,
+  'sessions.set_canvas_editing': SEAT_BY_SESSION,
   'sessions.get_chat_activity': SEAT_BY_ID,
   'runs.chat_runs': SEAT_BY_ID,
   // A runtime's answer, narrowed to a chat when one is named.
@@ -283,11 +313,37 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'extensions.list_secrets': 'person',
   // A mini app's open decisions are the person's Inbox, with the chat each came from.
   'extensions.list_decisions': 'person',
+  // A report the person sends, which may carry a chat.
+  'feedback.create': 'person',
   'extensions.list_inbox_decisions': 'person',
   // What a mini app saved, and the folders a person starts chats in, as on their paths.
   'extensions.get_data': 'person',
   'extensions.get_prefs': 'person',
+  // Writing them, and a mini app's secrets, settings and video links, as on their paths.
+  'extensions.save_data': 'person',
+  'extensions.save_prefs': 'person',
+  'extensions.create_media_ticket': 'person',
+  'extensions.set_secret': 'person',
+  'extensions.remove_secret': 'person',
+  'extensions.set_setting': 'person',
+  'extensions.reset_setting': 'person',
+  // Its calls for the person in their own window: forwards, and room threads.
+  'extensions.forward': 'person',
+  'extensions.allow_forward': 'person',
+  'extensions.drop_forward': 'person',
+  'extensions.list_forward_stamps': 'person',
+  'extensions.list_forward_replies': 'person',
+  'extensions.get_forward_agents': 'person',
+  'extensions.set_forward_agents': 'person',
+  'extensions.list_rooms': 'person',
+  'extensions.get_room_thread': 'person',
+  'extensions.get_room_unread': 'person',
+  'extensions.reply_in_room': 'person',
+  'extensions.mark_room_read': 'person',
+  'extensions.get_room_access': 'person',
   'sessions.save_location': 'person',
+  'sessions.create_location_chat': 'person',
+  'sessions.create_agent_chat': 'person',
   // What an agent is told every turn: its files and its persona.
   'agent.current': 'person',
   'agent.migrate_persona': 'person',
@@ -305,10 +361,9 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
 const ON_DISK = 'files and folders on this computer';
 
 /**
- * Whole domains a seat-bound caller meets as the person's only, each with why:
- * every capability in them reads or acts on chats, rooms, what was said in
- * them or this computer's files, and none is seat-checked. A row of
- * {@link CHAT_CAPABILITIES} or {@link PROGRAM_CAPABILITIES} wins.
+ * Whole domains a seat-bound caller meets as the person's only, each with why: they read or act on
+ * chats, rooms, what was said in them or this computer's files, and none is seat-checked. A row
+ * of {@link CHAT_CAPABILITIES} or {@link PROGRAM_CAPABILITIES} wins.
  *
  * @internal Exported for testing.
  */
@@ -332,6 +387,7 @@ export const PERSON_DOMAINS: Readonly<Record<string, string>> = {
   debug: 'traces of every chat',
   documents: 'documents shared in chats and rooms',
   runs: 'runs of every chat',
+  search: 'excerpts from every chat and room',
   approvals: 'asks raised in chats',
   files: ON_DISK,
   diff: ON_DISK,

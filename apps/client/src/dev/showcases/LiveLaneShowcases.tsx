@@ -161,15 +161,16 @@ function turn(overrides: Partial<LaneTurn> = {}): LaneState {
  * (`Date.now()` during render is impure, `react-hooks/purity`).
  *
  * A wall-clock reading rather than a written-out date, for the reason
- * `AsksShowcases` spells out at its own `NOW`: the card's deadline is
- * `startedAt + timeoutMs`, so a date pinned in the source is a deadline in the
- * past and the grown card reads "expired" instead of counting.
+ * `AsksShowcases` spells out at its own `NOW`: a date pinned in the source is a
+ * deadline in the past, and the card reads "expired" instead of counting.
  */
 const NOW_ASK = Date.now();
+const SETTLED_AT = new Date(NOW_ASK).toISOString();
 
 const PENDING_ASK: LaneAsk = {
   sessionId: 'session-1',
   cwd: '/projects/meeting-notes',
+  agentPath: '/projects/meeting-notes',
   interaction: {
     type: 'approval',
     id: 'interaction-1',
@@ -197,21 +198,13 @@ const ASK_HEADLINE = 'Meeting Notes wants to run "pnpm verify"';
 const LANE_RECEIPTS: readonly [string, AskReceipt][] = [
   [
     'Answered here',
-    {
-      outcome: 'answered',
-      resolvedAt: new Date(NOW_ASK).toISOString(),
-      byThisWindow: true,
-      decision: 'allowed',
-    },
+    { outcome: 'answered', resolvedAt: SETTLED_AT, byThisWindow: true, decision: 'allowed' },
   ],
   [
     'Answered in another window',
-    { outcome: 'answered', resolvedAt: new Date(NOW_ASK).toISOString(), byThisWindow: false },
+    { outcome: 'answered', resolvedAt: SETTLED_AT, byThisWindow: false },
   ],
-  [
-    'Answered by the clock',
-    { outcome: 'expired', resolvedAt: new Date(NOW_ASK).toISOString(), byThisWindow: false },
-  ],
+  ['Answered by the clock', { outcome: 'expired', resolvedAt: SETTLED_AT, byThisWindow: false }],
 ];
 
 /** The lane's composer footprint, so each state is seen where it lives. */

@@ -107,6 +107,7 @@ export class RemoteRulesRestore {
       ...(kept.bounds.permissionCeiling
         ? { permissionCeiling: kept.bounds.permissionCeiling }
         : {}),
+      ...(kept.bounds.sendMode ? { sendMode: kept.bounds.sendMode } : {}),
       ...(kept.marks.outsider || kept.marks.teammate ? { marks: kept.marks } : {}),
       ...(kept.bounds.unattended ? { unattended: true } : {}),
     };

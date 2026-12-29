@@ -24,6 +24,7 @@ export const conformanceConnectionSwitches = {
 export const conformanceRelayBus = {
   listMessages: () => ({ messages: [] }),
   getMessageDetail: () => null,
+  getDeliveryReceipt: () => null,
   listEndpoints: () => [],
   registerEndpoint: async (subject: string) =>
     ({ subject, hash: subject, maildirPath: '/nonexistent', registeredAt: '' }) as never,
@@ -33,6 +34,9 @@ export const conformanceRelayBus = {
   removeDeadLetter: async () => undefined,
   getMetrics: () => ({ totalMessages: 0, byStatus: {}, bySubject: [] }),
 };
+
+/** A chat no store holds. */
+const NO_CHAT = '00000000-0000-4000-8000-000000000000';
 
 /**
  * Each door's sample input. Below the mount, with no agent computer, account or room caller,
@@ -45,6 +49,9 @@ export function conformanceMountMoveSamples(
 ): Record<string, Record<string, unknown>> {
   return {
     'computers.return_control': { leaseId: 'conformance-lease' },
+    // Where an agent runs: no such agent here, and moving one refuses the caller first (W18).
+    'agents.placement': { agentId: 'probe' },
+    'agents.place': { agentId: 'probe', hostId: '01JZZZZZZZZZZZZZZZZZZZZZZZ' },
     'workbench.check_frame_scripts': { kind: 'proxy', port: 9, path: '/' },
     // One desktop action: no agent computer is mounted here, so it answers unavailable.
     'computers.send_input': {
@@ -55,11 +62,40 @@ export function conformanceMountMoveSamples(
       leaseId: 'conformance-lease',
       generation: 1,
     },
+    // Installing, updating, linking and removing a package, and applying a Shape: with no pass
+    // from the mount each is an agent's call, decided as the older action it stands for.
+    'marketplace.install_package': { name: 'nonexistent-conformance-pkg', options: {} },
+    'marketplace.apply_updates': {
+      apply: true,
+      targets: [
+        {
+          installPath: '/nonexistent-conformance-folder',
+          latestVersion: '1.0.0',
+          disclosed: null,
+          contentHash: 'sha256:conformance',
+        },
+      ],
+    },
+    'marketplace.create_dev_link': { path: '/nonexistent-conformance-folder', scope: 'global' },
+    'marketplace.uninstall_package': { name: 'nonexistent-conformance-pkg', options: {} },
+    'shapes.apply': { name: 'nonexistent-conformance-shape' },
+    // Making and removing a workspace, an agent's call too: neither the source nor the id is here.
+    'workspaces.create_workspace': {
+      projectKey: 'conformance',
+      key: 'w1',
+      source: '/nonexistent-conformance-folder',
+    },
+    'workspaces.delete': { id: 'nonexistent-conformance-workspace' },
     // One package's detail, and forking a Shape: neither is here, so each refuses.
     'marketplace.read_package': { name: 'nonexistent-conformance-pkg' },
     'shapes.fork': { name: 'nonexistent-conformance-shape' },
     'cloud.list_org_seats': { orgId: 'conformance-org' },
     'cloud.list_org_members': { orgId: 'conformance-org' },
+    // Below the mount no request says who asks, so each refuses, structured.
+    'lan-access.set': { enabled: false },
+    'session-relay.set_level': { level: 'chat' },
+    'feedback.create': { kind: 'bug', message: 'made up' },
+    'search.list': { q: 'made-up' },
     'cloud.get_move': { moveId: 'conformance-move' },
     'cloud.release_seat': { seatId: 'conformance-seat' },
     'cloud.cancel_move': { moveId: 'conformance-move' },
@@ -68,6 +104,19 @@ export function conformanceMountMoveSamples(
     'rooms.halt': { roomId },
     'rooms.halt_agent': { roomId, authorId: 'conformance-agent' },
     'rooms.promote_hold': { roomId, authorId: 'conformance-agent' },
+    'rooms.open': { kind: 'channel', title: 'Conformance', members: [], agentPaths: [] },
+    'rooms.change_settings': { roomId, title: 'Conformance' },
+    'rooms.seat_member': { roomId, authorId: 'conformance-agent' },
+    'rooms.set_member_response': {
+      roomId,
+      authorId: 'conformance-agent',
+      responseMode: 'silent',
+    },
+    'rooms.move_seat': { roomId, authorId: 'conformance-agent' },
+    'rooms.rename_author': { authorId: 'conformance-agent', handle: 'conformance' },
+    'rooms.post_message': { roomId, text: 'conformance' },
+    'rooms.reply_in_thread': { roomId, rootEntryId: 'a-conformance-entry', text: 'conformance' },
+    'rooms.toggle_reaction': { roomId, entryId: 'a-conformance-entry', emoji: '👍' },
     'relay.remove_dead_letters': { source: 'conformance', reason: 'no route' },
     // The room reads: HTTP only too, so below the mount each refuses, structured.
     'rooms.read_room': { roomId },
@@ -154,6 +203,54 @@ export function conformanceMountMoveSamples(
     'extensions.init_server': { id: 'conformance-ext' },
     'extensions.get_data': { id: 'conformance-ext' },
     'extensions.get_prefs': { id: 'conformance-ext' },
+    // One mini app's own writes: behind the mini app bar, refused before the handler.
+    'extensions.save_data': { id: 'conformance-ext', value: {} },
+    'extensions.save_prefs': { id: 'conformance-ext', value: {} },
+    'extensions.create_media_ticket': { id: 'conformance-ext', path: '/made-up.mp4' },
+    'extensions.set_secret': { id: 'conformance-ext', key: 'made_up', value: 'made-up' },
+    'extensions.remove_secret': { id: 'conformance-ext', key: 'made_up' },
+    'extensions.set_setting': { id: 'conformance-ext', key: 'made_up', value: true },
+    'extensions.reset_setting': { id: 'conformance-ext', key: 'made_up' },
+    // A person's answers to what a mini app asked: behind the person bar.
+    'extensions.answer_decision': {
+      id: '01JZDECS0NAAAAAAAAAAAAAAAA',
+      action: 'approve',
+      revision: 1,
+    },
+    'extensions.answer_offer': { id: '01JZDECS0NAAAAAAAAAAAAAAAA', accept: false },
+    'extensions.answer_own_decision': {
+      id: 'conformance-ext',
+      decisionId: '01JZDECS0NAAAAAAAAAAAAAAAA',
+      action: 'approve',
+      revision: 1,
+    },
+    // A mini app's calls for the person in their own window: refused before the handler.
+    'extensions.forward': { id: 'conformance-ext', comment: { text: 'Hi', itemId: 'item-1' } },
+    'extensions.allow_forward': { id: 'conformance-ext', pendingId: 'made-up', nothing: {} },
+    'extensions.drop_forward': { id: 'conformance-ext', pendingId: 'made-up' },
+    'extensions.list_forward_stamps': { id: 'conformance-ext', ids: 'made-up' },
+    'extensions.list_forward_replies': { id: 'conformance-ext', forwardId: 'made-up' },
+    'extensions.get_forward_agents': { id: 'conformance-ext' },
+    'extensions.set_forward_agents': { id: 'conformance-ext', list: { agentIds: [] } },
+    'extensions.list_rooms': { id: 'conformance-ext' },
+    'extensions.get_room_thread': { id: 'conformance-ext', roomId: 'r', entryId: 'e' },
+    'extensions.get_room_unread': { id: 'conformance-ext', roomId: 'r' },
+    'extensions.reply_in_room': {
+      id: 'conformance-ext',
+      roomId: 'r',
+      entryId: 'e',
+      reply: { text: 'Hi' },
+    },
+    'extensions.mark_room_read': { id: 'conformance-ext', roomId: 'r', entryId: 'e' },
+    'extensions.get_room_access': { id: 'conformance-ext' },
+    'extensions.set_room_access': { id: 'conformance-ext', roomIds: [] },
+    'extensions.start_work': {
+      id: 'conformance-ext',
+      project: '/made-up',
+      prompt: 'Hi',
+      title: 'Hi',
+      reason: 'Hi',
+    },
     // A person's yes and their project settings: behind the person bar, refused before the handler.
     'extensions.approve_run': {
       id: 'conformance-ext',
@@ -179,6 +276,11 @@ export function conformanceMountMoveSamples(
     },
     // Saving a chat folder: HTTP only, so below the mount it refuses, structured.
     'sessions.save_location': { cwd: '/made-up/conformance-project' },
+    // Starting a chat, on the same terms.
+    'sessions.create_location_chat': { id: '00000000-0000-4000-8000-000000000009', request: {} },
+    'sessions.create_agent_chat': {
+      request: { kind: 'registered-agent', agentId: '01JAKNXY392V20MYAZJ6Q5GD6T' },
+    },
     'extensions.enable_extension': { id: 'conformance-ext' },
     'extensions.disable_extension': { id: 'conformance-ext' },
     'extensions.revoke_run_approval': { id: 'conformance-ext' },
@@ -194,6 +296,16 @@ export function conformanceMountMoveSamples(
     'connectors.list_event_definitions': { connectionId: 'conformance-connection' },
     'connectors.list_event_subscriptions': { connectionId: 'conformance-connection' },
     'connectors.get_event_source': { connectionId: 'conformance-connection' },
+    'connectors.add_event_subscription': {
+      connectionId: 'conformance-connection',
+      updates: {
+        requestId: '6be1ef29-aa17-4050-8c29-dcb235c1c372',
+        definitionId: 'conformance-definition',
+        filter: {},
+        agentId: 'conformance-agent',
+        destination: { kind: 'agent', id: 'conformance-agent' },
+      },
+    },
     'connectors.remove_event_subscription': {
       connectionId: 'conformance-connection',
       subscriptionId: 'conformance-subscription',
@@ -209,8 +321,34 @@ export function conformanceMountMoveSamples(
     'connectors.get_program_review': { reviewRequestId: 'conformance-review' },
     // A tool server's app: the id is not a chat's, so it refuses, structured.
     'sessions.read_app_resource': { id: 'conformance-not-a-chat-id' },
+    // The chat's process and DevTools doors: the same.
+    'sessions.fork': { id: 'conformance-not-a-chat-id' },
+    'sessions.reload_plugins': { id: 'conformance-not-a-chat-id' },
+    'sessions.switch_now': { id: 'conformance-not-a-chat-id' },
+    'sessions.hand_in_page_captures': { id: 'conformance-not-a-chat-id' },
+    'sessions.hand_in_browser_result': { id: 'conformance-not-a-chat-id' },
+    // A chat's canvas and its handoff: below the mount no caller is resolved, so each refuses.
+    'sessions.list_canvas': { sessionId: NO_CHAT },
+    'sessions.read_canvas_document': { sessionId: NO_CHAT, documentId: 'conformance-document' },
+    'sessions.open_canvas_document': {
+      sessionId: NO_CHAT,
+      content: { type: 'url', url: 'https://example.test/report' },
+    },
+    'sessions.update_canvas_document': { sessionId: NO_CHAT, documentId: 'conformance-document' },
+    'sessions.close_canvas_document': { sessionId: NO_CHAT, documentId: 'conformance-document' },
+    'sessions.set_canvas_editing': {
+      sessionId: NO_CHAT,
+      documentId: 'conformance-document',
+      editing: false,
+    },
+    'sessions.continue': { sessionId: NO_CHAT, request: { model: 'conformance-model' } },
+    'sessions.wait_for_reset': { sessionId: NO_CHAT, request: {} },
+    'sessions.cancel_continue': { sessionId: NO_CHAT },
     // The settings write: below the mount (no request) it refuses, structured.
     'config.update': { ui: { theme: 'dark' } },
+    // What a chat's window sends: not a chat id, so each refuses before any chat is touched.
+    'sessions.update': { id: 'conformance-not-a-chat-id', settings: {} },
+    'sessions.mark_opened': { id: 'conformance-not-a-chat-id' },
     // Sending to an agent and its run: no call here has a caller, so each refuses
     // `SEND_CALLER_UNIDENTIFIED`.
     'agent.send': { to: '01J0000000000000000000000A', words: 'A probe.' },
@@ -224,6 +362,14 @@ export function conformanceMountMoveSamples(
     'relay.test_connection': { type: 'webhook', config: {} },
     'relay.add_connection': { type: 'webhook', id: 'conformance-connection', config: {} },
     'relay.save_connection': { id: 'conformance-connection', config: {} },
+    // Opening a terminal: nothing here can tie it to a sign-in, so it refuses, structured.
+    'terminal.create': { cwd: '/conformance-no-such-project' },
+    // Claiming a waiting chat, and a delivery receipt: none is kept here (DOR-4978).
+    'relay.claim_chat': { id: 'conformance-chat', claim: { agentId: 'conformance-agent' } },
+    'relay.get_delivery_status': { messageId: '01J0000000000000000000000A' },
+    // A canvas document's writes: only its own path writes, so below the mount each refuses.
+    'canvas.send_doc_event': { id: 'conformance-doc' },
+    'canvas.recover_doc_file_save': { id: 'conformance-doc', eventId: 'conformance-event' },
     // No dev link service here, so the preview answers its own unavailable refusal.
     'marketplace.create_dev_link_preview': { path: '/made-up/conformance-folder', scope: 'global' },
     // Nothing is installed in the sandbox, so the check answers its own not-installed refusal.

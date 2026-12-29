@@ -4,8 +4,8 @@
  * native card.
  *
  * - **D13:** a stop to an away computer is `unconfirmed` at once, the home's
- *   view of the run's copy is forgotten (no renewal), and `rules.drop` goes
- *   when the computer is back.
+ *   view of the run's copy is forgotten (no renewal), and `rules.drop`, then
+ *   `turn.stop`, go when the computer is back.
  * - **D7:** a stop lost to a drop is `unconfirmed`, and `turn.stop` goes again
  *   when the computer is back; its answer is not a second receipt.
  * - **G12:** one `turn.answer` per card, bound to its digest, a one-time yes
@@ -88,6 +88,7 @@ function faceOn(state: { channel: RulesChannel | null; latest: ComputerReportRun
     {
       builder: { rules: () => RULES },
       versions: { next: () => 1 },
+      lease: { leftMs: () => 300_000 },
       sign: (data) => sign(null, data, privateKey),
     },
     () => now
@@ -122,7 +123,7 @@ describe('the per-run stop (D7, D13)', () => {
     ]);
   });
 
-  it('D13: is unconfirmed at once while away, renews nothing, and drops the copy on return', async () => {
+  it('D13: is unconfirmed at once while away, renews nothing, and drops the copy and stops the turn on return', async () => {
     const state: { channel: RulesChannel | null; latest: ComputerReportRuns | null } = {
       channel: null,
       latest: status(),
@@ -136,9 +137,13 @@ describe('the per-run stop (D7, D13)', () => {
     state.channel = up.channel;
     up.got.length = 0;
     await face.statusApplied();
-    expect(up.got).toEqual([{ op: 'rules.drop', runId: RUN }]);
+    const both = [
+      { op: 'rules.drop', runId: RUN },
+      { op: 'turn.stop', runId: RUN },
+    ];
+    expect(up.got).toEqual(both);
     await face.statusApplied();
-    expect(up.got).toHaveLength(1);
+    expect(up.got).toEqual(both);
   });
 
   it('D7: a stop lost to a drop is unconfirmed, and sent again once the computer is back', async () => {
@@ -175,7 +180,7 @@ describe('the per-run stop (D7, D13)', () => {
     expect(got).toEqual([]);
     state.latest = status();
     await face.statusApplied();
-    expect(got).toEqual([{ op: 'rules.drop', runId: RUN }]);
+    expect(got.map((request) => request.op)).toEqual(['rules.drop', 'turn.stop']);
   });
 
   it('owes nothing for a run the computer no longer holds, or the face let go', async () => {

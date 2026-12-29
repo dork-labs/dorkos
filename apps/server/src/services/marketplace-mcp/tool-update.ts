@@ -49,7 +49,7 @@ import type {
   ConfirmationRequest,
   MarketplaceConfirmationContext,
 } from './confirmation-provider.js';
-import { WITHDRAW_PENDING_HINT } from './confirmation-provider.js';
+import { WITHDRAW_PENDING_HINT } from '../../lib/approvals/withdraw-hint.js';
 import type { MarketplaceMcpDeps } from './marketplace-mcp-tools.js';
 import { toolErrorText, toolProblem } from './tool-errors.js';
 

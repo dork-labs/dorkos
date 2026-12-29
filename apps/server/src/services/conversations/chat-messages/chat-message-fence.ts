@@ -37,6 +37,8 @@ export interface ChatMessageFenceSender {
   chatTitle: string | null;
   /** This message's id, so the receiver can answer it with `replyTo`. */
   messageId?: string;
+  /** When it was sent, by DorkOS's clock: it may have waited a day (ISO 8601). */
+  sentAt?: string;
 }
 
 // The line before the fence lives in shared, so a reader can strip it too.
@@ -93,6 +95,7 @@ export function renderChatMessage(
     ...(sender.messageId
       ? [`Message id: ${sender.messageId} (pass it as replyTo when you answer)`]
       : []),
+    ...(sender.sentAt ? [`Sent: ${sender.sentAt.slice(0, 16).replace('T', ' ')} UTC`] : []),
     KIND_LINE[kind],
     '',
   ];

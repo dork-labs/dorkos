@@ -3,13 +3,14 @@
  * space side's half of a turn, every turn-start hook, and who says where git may run. A gap stops
  * the start.
  */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { ClaudeCodeRuntime } from '../services/runtimes/claude-code/claude-code-runtime.js';
 import { itColdStart } from './cold-start.js';
+import './setup/reaches-a-turn.js';
 
 let root: string;
 let home: string;
@@ -194,6 +195,56 @@ describe('the computer entry', () => {
     await (await real()).stop();
     expect(runtimeRegistry.listRuntimes()).toHaveLength(1);
   });
+
+  itColdStart(
+    'refuses a post naming a protected file itself, though its home would let it by',
+    async () => {
+      const { double, start } = await load();
+      const asked: string[] = [];
+      const preGateRefusal = (id: string) => {
+        asked.push(id);
+        return null;
+      };
+      const entry = await start({
+        ...double.ports,
+        spaceTurns: { ...double.ports.spaceTurns, preGateRefusal },
+      });
+      try {
+        const { createProtectedFileHook } =
+          await import('../services/runtimes/claude-code/tool-gate/protected-file-hook.js');
+        const secret = path.join(root, 'dork', 'host.key');
+        writeFileSync(secret, 'made-up-key');
+        linkSync(secret, path.join(home, 'linked.txt'));
+        writeFileSync(path.join(home, 'notes.md'), 'notes');
+        const turn = { cwd: home, agentPath: home, sessionId: () => 'chat-1' };
+        const hook = createProtectedFileHook(turn);
+        const post = (file: string) =>
+          hook(
+            {
+              hook_event_name: 'PreToolUse',
+              tool_name: 'mcp__dorkos__post_to_room',
+              tool_input: { roomId: 'room-1', text: 'here', attachments: [file] },
+            } as never,
+            'call-1',
+            { signal: new AbortController().signal }
+          );
+        for (const file of [secret, 'linked.txt']) {
+          expect(await post(file)).toMatchObject({
+            hookSpecificOutput: { permissionDecision: 'deny' },
+          });
+        }
+        // Refused on this computer: its home was not even asked, and nothing was sent there.
+        expect(asked).toEqual([]);
+        expect(double.records).toEqual([]);
+        expect(double.toolServers).toEqual([]);
+        // A plain file goes on, so the refusals above are about the files.
+        expect(await post('notes.md')).toEqual({});
+        expect(asked).toEqual(['rooms.post']);
+      } finally {
+        await entry.stop();
+      }
+    }
+  );
 
   itColdStart('takes the home’s half of a turn away when it stops', async () => {
     const { start } = await load();

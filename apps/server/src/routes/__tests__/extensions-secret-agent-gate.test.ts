@@ -19,7 +19,7 @@ import {
   resetLiveOutsiderTurns,
 } from '../../services/core/turn-power/live-outsider-turns.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
-import { createExtensionsRoutes } from '../extensions.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 
 const SECRET = 'made-up-northwind-key-0002';
 const AGENT_HOME = '/made-up/agents/porter';
@@ -56,14 +56,8 @@ describe('an agent setting an extension secret', () => {
       honoGroupListener(
         [
           {
-            path: '/api/extensions',
-            routes: createExtensionsRoutes({
-              manager: manager as unknown as Parameters<
-                typeof createExtensionsRoutes
-              >[0]['manager'],
-              dorkHome,
-              getCwd: () => null,
-            }),
+            path: '/',
+            routes: extensionDoorRoutes(manager as never, { dorkHome }),
           },
         ],
         {

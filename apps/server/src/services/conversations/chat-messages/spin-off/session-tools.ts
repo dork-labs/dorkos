@@ -17,9 +17,11 @@
  *   as another agent, with that agent's permissions and its account.
  * - **Never above the calling chat's own level** (spec
  *   `inherited-start-permission`). The session is launched with the
- *   `agent-launch` origin, which seeds no trust stop of the operator's; its
- *   power is the permission mode this tool grants, and that mode may be the
- *   calling chat's own or lower, never higher. The ceiling is the calling chat's
+ *   `agent-launch` origin, which seeds no trust stop of the operator's. The
+ *   mode this tool grants and saves may be the calling chat's own or lower,
+ *   never higher. The chat then follows its agent's level like any other
+ *   (`turn-power/agent-level-bound.ts`), and the level it runs at is the one
+ *   reported (`session-start-level.ts`). The ceiling is the calling chat's
  *   LIVE mode, read by the server at call time (its stored row when the live
  *   session is gone, the runtime's default when neither is known), never
  *   anything in the tool's input. A caller with no chat — the external `/mcp`
@@ -57,6 +59,7 @@ import { SEED_CONTEXT_MAX_LENGTH } from '@dorkos/shared/schemas';
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
 import { chatRefMarkdownLink, sessionPath } from '@dorkos/shared/session-link';
 import { nameStartedChat, startedChatTitle } from '../../../session/launch/started-chat-title.js';
+import { permissionItRunsAt } from './session-start-level.js';
 import { reserveChatStart } from './session-start-reserve.js';
 import { getChatMessageService, getRoomSeatReports } from '../chat-message-current.js';
 import { spinOffBriefing } from '../chat-report-back.js';
@@ -110,7 +113,7 @@ function createSessionStartHandler(
       account,
       markedCeiling,
       sessionId,
-      permission,
+      permission: granted,
       settings,
     } = checked;
     if (caller.preparation) {
@@ -128,7 +131,7 @@ function createSessionStartHandler(
       const id = caller.preparation.accept(
         {
           settings,
-          review: { mode: permission.mode, byPerson: caller.preparation.byPerson, options },
+          review: { mode: granted.mode, byPerson: caller.preparation.byPerson, options },
           start: {
             cwd,
             runtime: runtimeType,
@@ -147,6 +150,18 @@ function createSessionStartHandler(
         ? jsonContent({ sessionId: id })
         : refuse('This chat could not be prepared.', 'PREPARATION_UNAVAILABLE');
     }
+
+    // The ceiling its first turn is sent with, and the level that turn runs at: what the
+    // chat's record, the Activity entry and the result all state.
+    const permissionCeiling = caller.permissionCeiling ?? markedCeiling.permissionCeiling;
+    const permission = await permissionItRunsAt(services, granted, {
+      runtime,
+      sessionId,
+      agentPath,
+      cwd,
+      chat: caller.chat,
+      ...(permissionCeiling ? { permissionCeiling } : {}),
+    });
 
     // Who started it, and the start limits of the extension at the root of the
     // calling chat's chain: asked before the settings write, so a refused start
@@ -182,7 +197,8 @@ function createSessionStartHandler(
     // chat of this agent, that chat comes back instead, or a refusal (DOR-4019, DOR-3690).
     const claim = await claimSpinOff(
       { args, agentId: caller.id, agentPath, callerSessionId: parentChatId, sessionId },
-      reservation
+      reservation,
+      granted.mode
     );
     if (!('birth' in claim)) {
       return claim.running ? jsonContent(claim.running) : refuse(claim.refusal, 'CLAIMED');
@@ -216,8 +232,8 @@ function createSessionStartHandler(
     // What the pre-launch picker saves, saved the same way: an unbound settings
     // row the first send reads and the binding write fills around. Only the row:
     // no runtime holds an in-memory session for this id until the send. The
-    // granted mode is always written, so the level the result states is exactly
-    // the level the chat runs at, whatever a default would otherwise seed.
+    // granted mode is always written, whatever a default would otherwise seed; a
+    // chat that follows its agent runs at the agent's level (`permissionItRunsAt`).
     try {
       await services.runtimeRegistry.saveSessionSettings(sessionId, settings, claim.birth);
     } catch (err) {
@@ -267,7 +283,7 @@ function createSessionStartHandler(
       : dorkReferenceOrNull('agent', caller.id);
 
     // Through the turn port (T6): a full machine makes it wait for a slot, with
-    // its place, rather than refusing it. Its power is already the granted mode;
+    // its place, rather than refusing it. Its row already holds the granted mode;
     // a starter whose turn read an outsider's words passes that on, so the new
     // session's turn is recorded as one that read them too (spec
     // `trusted-by-default-flip` §4.7).

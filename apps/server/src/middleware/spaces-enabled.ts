@@ -16,14 +16,15 @@ import type { IncomingMessage } from 'node:http';
 import type { HttpBindings } from '@hono/node-server';
 import type { MiddlewareHandler } from 'hono';
 import type { CommunityRef } from '@dorkos/shared/community-adapter';
-import { problem } from '@dorkos/http-kit';
+import type { Problem } from '@dorkos/shared/problem';
+import { problem, problemBody } from '@dorkos/http-kit';
 import { spacesEnabled } from '../services/communities/spaces-config.js';
 import { getOfficialSpace } from '../services/communities/remote/state.js';
 
 export { spacesEnabled };
 
 /** The problem code a space route answers with while the spaces experiment is off. */
-export const SPACES_DISABLED_CODE = 'spaces_disabled';
+const SPACES_DISABLED_CODE = 'spaces_disabled';
 
 /**
  * `spaceReachable(ref)` (spec `official-community-space` D5): whether one space may be reached
@@ -38,7 +39,7 @@ export function spaceReachable(ref: CommunityRef): boolean {
 }
 
 /** The sentence of the 404 problem every space route answers with while spaces are off. */
-export const SPACES_DISABLED_DETAIL =
+const SPACES_DISABLED_DETAIL =
   'Spaces are switched off. Turn them on in Settings → Advanced → Experiments.';
 
 /**
@@ -188,21 +189,35 @@ export function gateRemoteCommunities<E extends SpaceGateEnv>(
 }
 
 /**
- * Gate for `/api/cloud/communities`: with spaces off only `GET /sign-in-hosts` answers, and
- * only about the official space's server. Starting, hosting and moving spaces stay off.
- *
- * @param access - The official-space answer, read per request.
+ * Gate for what `/api/cloud/communities` still serves by hand: with spaces off nothing there
+ * answers. The one read about the official space's server is a capability with a check of its own
+ * ({@link officialSpaceRefusal}).
  */
-export function gateCloudCommunities<E extends SpaceGateEnv>(
-  access: () => SpaceAccess = getOfficialSpace
-): MiddlewareHandler<E> {
-  return spaceGate(
-    (method, segments) =>
-      method === 'GET' && segments.length === 1 && segments[0] === 'sign-in-hosts'
-        ? 'official-only'
-        : null,
-    access
-  );
+export function gateCloudCommunities<E extends SpaceGateEnv>(): MiddlewareHandler<E> {
+  return spaceGate(() => null, getOfficialSpace);
+}
+
+/** The problem everything about a space answers with while spaces are off. */
+export function spacesOffProblem(): Problem {
+  return problemBody(SPACES_DISABLED_CODE, { detail: SPACES_DISABLED_DETAIL });
+}
+
+/**
+ * What a read about the official space alone answers first (`http.precheck: 'official-space'`,
+ * spec `official-community-space` D5): nothing while spaces are on, or while they are off and an
+ * official space is configured. A `HEAD` is refused while they are off, as the group's gate
+ * always refused it.
+ *
+ * @param method - The request's method, as sent.
+ * @param access - The official-space answer, read per request.
+ * @returns The `404`, or `undefined` to go on.
+ */
+export function officialSpaceRefusal(
+  method: string,
+  access: () => Pick<SpaceAccess, 'origin'> = getOfficialSpace
+): Problem | undefined {
+  if (spacesEnabled()) return undefined;
+  return method === 'HEAD' || access().origin() === null ? spacesOffProblem() : undefined;
 }
 
 /**

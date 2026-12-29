@@ -121,6 +121,25 @@ describe('background work another computer registers', () => {
     expect(work.registered(runId, 'bash-1')?.label).toBe('Build');
   });
 
+  it('is left out of what the turn’s end names once stopped, for a home that restarted too', () => {
+    const other = runOf();
+    register(other);
+    db.update(turnRuns).set({ status: 'ended' }).where(eq(turnRuns.id, other)).run();
+    const runId = runOf();
+    register(runId);
+    register(runId, { backgroundWorkId: 'bash-2' });
+    work.stopped(runId, 'bash-1');
+    work.stopped(runId, 'never-registered');
+    const restarted = createRunBackgroundWork(
+      db,
+      new RunStore(db, { epoch: '01BOOTEPOCH000000000000001', now: () => NOW })
+    );
+    expect(restarted.unstoppedOf(runId)).toEqual(['bash-2']);
+    expect(restarted.unstoppedOf(other)).toEqual(['bash-1']);
+    // Still counted for the cap and for what the chat's past work read.
+    expect(restarted.itemsOf(runId)).toEqual(['bash-1', 'bash-2']);
+  });
+
   it('is kept up to as many items as a background copy names, and no further', () => {
     const runId = runOf();
     for (let n = 1; n <= RULES_COPY_MAX_BACKGROUND_WORK; n += 1) {

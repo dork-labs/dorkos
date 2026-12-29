@@ -15,13 +15,8 @@
 import path from 'node:path';
 import type { HookCallbackMatcher } from '@anthropic-ai/claude-agent-sdk';
 import { editToolFilePath, isEditFamilyTool } from '@dorkos/shared/diff-tools';
+import { spaceTurns, type ExpectedAfter } from '@dorkos/shared/space-turn-port';
 import { resolveCanonicalPath } from '../../../../lib/boundary.js';
-import {
-  noteWriteDone,
-  noteWriteFailed,
-  noteWriteStarting,
-  type ExpectedAfter,
-} from '../../../extensions/pin/path-trust-writers.js';
 import { turnHoldsFolders } from '../folder-settings/dev-link-deny.js';
 
 /** The file tools whose writes are noted. */
@@ -85,7 +80,7 @@ function createExtensionWriteNote(turn: {
     const file = path.resolve(turn.cwd, filePath);
     const expect = expectedAfterOf(toolName, input);
     try {
-      await noteWriteStarting(
+      await spaceTurns().extensionWrites.starting(
         callId,
         {
           file: await resolveCanonicalPath(file),
@@ -96,7 +91,11 @@ function createExtensionWriteNote(turn: {
       );
     } catch {
       // Unreadable: noted as no one's, so it vouches for nothing.
-      await noteWriteStarting(callId, { file, agentHome: undefined, held: true }, expect);
+      await spaceTurns().extensionWrites.starting(
+        callId,
+        { file, agentHome: undefined, held: true },
+        expect
+      );
     }
   };
 }
@@ -164,8 +163,10 @@ export const NOTE_WRITES_AFTER: HookCallbackMatcher = {
     async (hookInput, toolUseId) => {
       const callId = ('tool_use_id' in hookInput && hookInput.tool_use_id) || toolUseId;
       if (!callId) return { continue: true };
-      if (hookInput.hook_event_name === 'PostToolUse') await noteWriteDone(callId);
-      else if (hookInput.hook_event_name === 'PostToolUseFailure') noteWriteFailed(callId);
+      if (hookInput.hook_event_name === 'PostToolUse')
+        await spaceTurns().extensionWrites.done(callId);
+      else if (hookInput.hook_event_name === 'PostToolUseFailure')
+        spaceTurns().extensionWrites.failed(callId);
       return { continue: true };
     },
   ],

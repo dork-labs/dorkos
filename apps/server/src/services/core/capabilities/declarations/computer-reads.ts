@@ -1,6 +1,6 @@
 /**
- * How this computer's own reads class what they return, for `DORKOS_TOOL_READS`
- * (`../dorkos-tool-reads.ts`, which spreads this table in). Split out of that file so it stays under
+ * How this computer's own reads, and its workspaces, class what they return, for `DORKOS_TOOL_READS`
+ * (`../dorkos-tool-reads.ts`, which spreads both tables in). Split out of that file so it stays under
  * the line limit.
  *
  * @module services/core/capabilities/declarations/computer-reads
@@ -54,9 +54,38 @@ export const COMPUTER_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.discuss_canvas_document': 'local',
   'rooms.merge_work': 'local',
   'relay.remove_dead_letters': 'local',
+  // A person's own rooms (DOR-4978), as their twin tools answer: the room and its roster, or the
+  // entry's id and who it reached.
+  'rooms.open': 'local',
+  'rooms.change_settings': 'local',
+  'rooms.seat_member': 'local',
+  'rooms.set_member_response': 'local',
+  'rooms.move_seat': 'local',
+  'rooms.rename_author': 'local',
+  'rooms.post_message': 'local',
+  'rooms.reply_in_thread': 'local',
+  'rooms.toggle_reaction': 'local',
   // Dealing with changes made to a room's files outside DorkOS: an action, a count and a commit
   // id, and a person's alone.
   'rooms.repair_files': 'local',
   // Where a room's work runs (DOR-4978): chat ids and agent names, and a person's alone.
   'rooms.list_agent_chats': 'local',
+};
+
+/** The workspace capabilities, each with what it returns. */
+export const WORKSPACE_READS: Readonly<Record<string, DorkosToolRead>> = {
+  'workspaces.list': 'local',
+  // One workspace, by its id or a path inside it (DOR-4978): what DorkOS recorded making it.
+  'workspaces.get': 'local',
+  'workspaces.lookup': 'local',
+  'workspaces.scan': 'local',
+  'workspaces.pin': 'local',
+  // A workspace's dev ports (DOR-4978): numbers DorkOS gave it.
+  'workspaces.read_ports': 'local',
+  // A new one that waits on its card writes out the settings files, links and commands it brings,
+  // which a cloned repository's authors wrote (DOR-4978).
+  'workspaces.create_workspace': (returned) =>
+    (returned as { workspace?: unknown } | null)?.workspace !== undefined,
+  // Removing one answers whether it went, and the removal commands of the team's own project.
+  'workspaces.delete': 'local',
 };

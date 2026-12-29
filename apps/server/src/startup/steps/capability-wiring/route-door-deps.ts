@@ -1,7 +1,7 @@
 /**
  * The deps of the A1 train's route-backed doors (DOR-4978), built for
  * {@link module:startup/steps/capabilities} from the route deps the hand routes
- * held, each only where its hand routes were mounted: closing a terminal,
+ * held, each only where its hand routes were mounted: the terminals,
  * saving a chat folder, a project's agent files, the instructions views, the
  * approvals waiting, the installed Shapes, the claim feed (Relay on
  * and the claim feed's store up), Relay's message and connection doors, the person's profile writes, the push
@@ -38,13 +38,29 @@ import { projectsOfFolders } from '../../../services/projects/project-registry.j
 import { recordAudit } from '../../../services/record/audit/audit-trail.js';
 import {
   ContinueError,
+  cancelAutoContinue,
   continueOptions,
 } from '../../../services/session/fleet/continue-service.js';
-import type { ContinueOptionsDeps } from '../../../services/core/runtime-doors/continue-options-capability.js';
+import type { TerminalDoorDeps } from '../../../services/core/runtime-doors/terminal/terminal-capabilities.js';
+import { TerminalLimitError, type TerminalManager } from '../../../services/terminal/index.js';
+import type {
+  CancelContinueRefusal,
+  ContinueOptionsDeps,
+} from '../../../services/core/runtime-doors/continue-options-capability.js';
+
+/** Every way the continue service refuses to cancel a handoff. */
+const CANCEL_REFUSALS: ReadonlySet<string> = new Set<CancelContinueRefusal>([
+  'NO_LIMIT',
+  'NOT_HANDING_OFF',
+  'ALREADY_MOVED',
+  'MOVING',
+  'FLOW_UNREACHABLE',
+]);
 
 /**
  * Where a chat that ran out of usage could continue, read through the continue
  * service: `no-limit` for a chat that never ran out, its only refusal there.
+ * Cancelling its pending handoff runs there too, each refusal by its code.
  *
  * @internal Exported for testing.
  */
@@ -54,6 +70,16 @@ export const continueOptionsDeps: ContinueOptionsDeps = {
       return await continueOptions(sessionId);
     } catch (err) {
       if (err instanceof ContinueError && err.code === 'NO_LIMIT') return 'no-limit';
+      throw err;
+    }
+  },
+  cancel: async (sessionId) => {
+    try {
+      return { plan: await cancelAutoContinue(sessionId) };
+    } catch (err) {
+      if (err instanceof ContinueError && CANCEL_REFUSALS.has(err.code)) {
+        return err.code as CancelContinueRefusal;
+      }
       throw err;
     }
   },
@@ -174,6 +200,31 @@ export function chatRouteChangedRecorder(
 }
 
 /**
+ * The terminals the terminal doors open and close: the manager's own, with its limit said as
+ * `'full'`, so the door never imports terminal code.
+ *
+ * @param terminals - The terminal manager.
+ * @internal Exported for testing.
+ */
+export function terminalDoors(
+  terminals: Pick<TerminalManager, 'create' | 'destroy'>
+): TerminalDoorDeps {
+  return {
+    create: async (request, hooks) => {
+      try {
+        return { id: await terminals.create(request, hooks) };
+      } catch (err) {
+        if (err instanceof TerminalLimitError) return 'full';
+        throw err;
+      }
+    },
+    destroy: (id) => {
+      terminals.destroy(id);
+    },
+  };
+}
+
+/**
  * The route-backed doors' deps, from the route deps the hand routes held.
  *
  * @param deps - The route deps startup built.
@@ -192,10 +243,11 @@ export function routeDoorDeps(
     | 'agentInstructions'
     | 'approvals'
     | 'sessionLocations'
+    | 'sessions'
   >
 ): Pick<
   CapabilityDeps,
-  | 'terminalCloseDeps'
+  | 'terminalDoorDeps'
   | 'sessionLocationDeps'
   | 'harnessStatusDeps'
   | 'harnessWriteDeps'
@@ -204,6 +256,7 @@ export function routeDoorDeps(
   | 'mcpConfigDeps'
   | 'shapeListDeps'
   | 'claimFeedDeps'
+  | 'claimChatDeps'
   | 'relayBusDeps'
   | 'relayConnectionDoorDeps'
   | 'relayConnectionWrites'
@@ -215,18 +268,22 @@ export function routeDoorDeps(
   | 'pushDoorDeps'
   | 'continueOptionsDeps'
   | 'canvasDocReadDeps'
+  | 'canvasDocWriteDeps'
 > {
   return {
     // Where a chat that ran out could continue, on every server (DOR-4978).
     continueOptionsDeps,
     // An agent folder's MCP servers, on every server as its hand route was (DOR-4978).
     mcpConfigDeps: mcpConfigReader,
-    // Closing a terminal, wherever one runs.
-    ...(deps.terminal && {
-      terminalCloseDeps: { destroy: deps.terminal.destroy.bind(deps.terminal) },
+    // Opening and closing a terminal, wherever one runs.
+    ...(deps.terminal && { terminalDoorDeps: terminalDoors(deps.terminal) }),
+    // The folders a person starts chats in, and the chats started there or with an agent.
+    ...(deps.sessionLocations && {
+      sessionLocationDeps: {
+        store: deps.sessionLocations,
+        agentPath: (agentId) => deps.sessions?.meshCore?.getProjectPath(agentId),
+      },
     }),
-    // Saving a folder to start chats in, where the saved folders' routes are mounted.
-    ...(deps.sessionLocations && { sessionLocationDeps: { store: deps.sessionLocations } }),
     // A project's agent files: the status, Sync now, and moving a skill (DOR-4978).
     ...(deps.harness && {
       harnessStatusDeps: { read: harnessStatusReader({ dorkHome: deps.harness.dorkHome }) },
@@ -246,7 +303,7 @@ export function routeDoorDeps(
         resolveProjects: projectsOfFolders,
       },
     }),
-    // The installed Shapes, where the marketplace mounted the Shape routes.
+    // The installed Shapes, where the marketplace started.
     ...(deps.shapes && { shapeListDeps: shapeListDepsFrom(deps.shapes) }),
     ...claimFeedDepsFrom(deps.relay !== undefined, deps.unclaimedChats),
     // Relay's message and connection doors, where its hand routes were mounted (DOR-4978).
@@ -273,5 +330,7 @@ export function routeDoorDeps(
     // A canvas document's reads, on `/api/canvas/docs/{id}` (DOR-5595): the document
     // channel the hand routes read, read at call time.
     canvasDocReadDeps: { channel: () => deps.docChannel },
+    // An event a document's page sends, and finishing one of its file saves (DOR-4978).
+    canvasDocWriteDeps: { channel: () => deps.docChannel },
   };
 }

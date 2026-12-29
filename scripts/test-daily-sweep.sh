@@ -81,10 +81,18 @@ check 'and on the Security list' yes "$(has "$security" '#14 ? (by ?): could not
 check 'items start unticked' yes "$(has "$out" '- [ ] #11 ')"
 check 'no @-mention reaches GitHub' no "$(grep -qE '(^|[^a-zA-Z0-9`])@[a-zA-Z]' <<<"$out" && echo yes || echo no)"
 
-printf '%s\n' '## old' '- [x] #11 feat(ui): a new button (by dev1): whatever' '- [ ] #13 feat(db)' >"$tmp/prev.md"
+printf '%s\n' '## old' '### Design (the designer agent): 1' '- [x] #11 feat(ui): a new button (by dev1): whatever' \
+  '### QA (the QA agent): 2' '- [ ] #13 feat(db)' '- [ ] #14 ?' \
+  '### Security (the Security agent): 2' '- [x] #13 feat(db)' '- [X] #14 ?' >"$tmp/prev.md"
 out=$("$SCRIPT" render "$S" v1.2.3 "$tmp/prev.md" 2>&1)
 check 'a tick from the previous body survives' yes "$(has "$out" '- [x] #11 ')"
 check 'an unticked one stays unticked' yes "$(has "$out" '- [ ] #13 ')"
+design=$(sed -n '/### Design/,/### QA/p' <<<"$out")
+qa=$(sed -n '/### QA/,/### Security/p' <<<"$out")
+security=$(sed -n '/### Security/,$p' <<<"$out")
+check 'a Security tick stays in the Security section' yes "$(has "$security" '- [x] #13 ')"
+check 'and does not tick the QA item' yes "$(has "$qa" '- [ ] #13 ')"
+check 'an unreadable PR keeps its tick by section too' 'yes yes yes' "$(has "$security" '- [x] #14 ') $(has "$design" '- [ ] #14 ') $(has "$qa" '- [ ] #14 ')"
 
 E=$tmp/empty
 mkdir -p "$E"
@@ -143,7 +151,15 @@ filter=.
 args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do [ "${args[$i]}" = --jq ] && filter=${args[$((i + 1))]}; done
 case "$*" in
-  *search/issues*) f=search ;;
+  *search/issues*) f=${SEARCH:-search} ;;
+  *"/pulls/22"* | *"/pulls/23"* | *"/pulls/24"*)
+    n=$*
+    n=${n#*/pulls/}
+    n=${n:0:2}
+    case "$*" in *"/files"*) f=files ;; *) f=pull$n ;; esac
+    ;;
+  *"/issues/22/labels"* | *"/issues/23/labels"* | *"/issues/24/labels"*) f=labels ;;
+  *"/compare/main..."*) f=$* && f=compare-${f#*/compare/main...} && f=${f%% *} ;;
   *"/pulls/21/files"*) f=files ;;
   *"/pulls/21"*) f=pull ;;
   *"/issues/21/labels"*) f=labels ;;
@@ -155,13 +171,14 @@ chmod +x "$tmp/gh"
 mkdir -p "$tmp/fx"
 export GH="$tmp/gh" GH_LOG="$tmp/gh.log" REPO=made-up/repo FX=$tmp/fx
 echo '{"items":[{"number":21}]}' >"$tmp/fx/search"
-echo '{"number":21,"title":"feat(ui): x","user":{"login":"dev1"},"merged_at":"2026-11-24T01:00:00Z"}' >"$tmp/fx/pull"
+echo '{"number":21,"title":"feat(ui): x","user":{"login":"dev1"},"merged_at":"2026-11-24T01:00:00Z","base":{"ref":"main"},"merge_commit_sha":null}' >"$tmp/fx/pull"
 echo '[{"name":"needs-design"}]' >"$tmp/fx/labels"
 echo '[{"filename":"apps/client/src/a.tsx","status":"added","additions":1,"deletions":0,"patch":"+x"}]' >"$tmp/fx/files"
 : >"$GH_LOG"
 "$SCRIPT" collect 2026-11-23T14:03:51Z "$tmp/c" >/dev/null 2>&1
 check 'collect exits 0' 0 "$?"
-check 'it searches merged PRs into main since the release' yes "$(grep -qF 'is:pr is:merged base:main merged:>=2026-11-23T14:03:51Z' "$GH_LOG" && echo yes || echo no)"
+check 'it searches merged PRs of every base since the release' yes "$(grep -qF 'is:pr is:merged merged:>=2026-11-23T14:03:51Z' "$GH_LOG" && echo yes || echo no)"
+check 'a PR based on main needs no compare' no "$(grep -qF '/compare/' "$GH_LOG" && echo yes || echo no)"
 check 'it writes the labels' needs-design "$(cat "$tmp/c/21/labels.txt" 2>/dev/null)"
 check 'it writes the files' apps/client/src/a.tsx "$(cat "$tmp/c/21/files.txt" 2>/dev/null)"
 check 'it writes the patches in qa-real-data form' yes "$(grep -qF '@@FILE@@ apps/client/src/a.tsx' "$tmp/c/21/patches.txt" 2>/dev/null && echo yes || echo no)"
@@ -173,6 +190,24 @@ check 'it keeps renames for the security rule' yes "$(grep -qF '"previous_filena
 FAIL_ON='/pulls/21/files' "$SCRIPT" collect 2026-11-23T14:03:51Z "$tmp/c2" >/dev/null 2>&1
 check 'one unreadable PR does not stop collect' 0 "$?"
 check 'it is marked unreadable' yes "$([ -e "$tmp/c2/21/unreadable" ] && echo yes || echo no)"
+
+# A stacked PR's base is the branch below it, on main or not: its merge commit decides.
+sha() { printf "$1%.0s" {1..40}; }
+echo '{"items":[{"number":21},{"number":22},{"number":23},{"number":24}]}' >"$tmp/fx/search-stack"
+for n in 22 23 24; do
+  jq -n --argjson n "$n" --arg m "$(sha "${n:1}")" '{number: $n, title: "feat(ui): layer \($n)", user: {login: "dev1"},
+    merged_at: "2026-11-24T01:00:00Z", base: {ref: "feat/below"}, merge_commit_sha: $m}' >"$tmp/fx/pull$n"
+done
+echo '{"status":"behind"}' >"$tmp/fx/compare-$(sha 2)"
+echo '{"status":"diverged"}' >"$tmp/fx/compare-$(sha 3)"
+SEARCH=search-stack "$SCRIPT" collect 2026-11-23T14:03:51Z "$tmp/c4" >/dev/null 2>&1
+check 'a stack collects' 0 "$?"
+out=$("$SCRIPT" render "$tmp/c4" v1 2>&1)
+check 'a stacked PR whose merge commit is on main is listed' yes "$(has "$out" '#22 feat(ui): layer 22')"
+check 'one merged only into another branch is not' no "$(has "$out" '#23 ')"
+check 'one whose merge commit cannot be checked is listed by hand' yes "$(has "$out" '#24 feat(ui): layer 24 (by dev1): could not read this PR')"
+check 'the count leaves out the one not on main' yes "$(has "$out" '3 PR(s) merged')"
+
 FAIL_ON='search/issues' "$SCRIPT" collect 2026-11-23T14:03:51Z "$tmp/c3" >/dev/null 2>&1
 check 'a failed search is exit 2' 2 "$?"
 

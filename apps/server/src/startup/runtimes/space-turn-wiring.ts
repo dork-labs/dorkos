@@ -15,6 +15,7 @@ import {
   readAgentExecutionDefaults,
 } from '../../services/core/agent-defaults/agent-execution-defaults.js';
 import { permissionGateSources } from '../../services/core/capabilities/permission-enforcement.js';
+import { preGateMessage } from '../../services/core/capabilities/pre-gate-refusals.js';
 import { setSpaceTurns, type SpaceTurns } from '@dorkos/shared/space-turn-port';
 import { boundToAgentLevel } from '../../services/core/turn-power/agent-level-bound.js';
 import {
@@ -34,6 +35,7 @@ import {
   noteRoomTurnWords,
   recordMarkRefused,
 } from '../../services/core/turn-power/outside-words.js';
+import { recordPackageHooks } from '../../services/core/turn-power/package-hook-lines.js';
 import {
   carryAccountMoveMarks,
   movedChatStartsHeld,
@@ -44,11 +46,25 @@ import {
   markRunningTurnOutsider,
   recordTurnLevels,
 } from '../../services/core/turn-power/turn-levels.js';
+import { canvasSeat } from '../../services/canvas/seat/session-canvas-seat.js';
+import {
+  noteWriteDone,
+  noteWriteFailed,
+  noteWriteStarting,
+} from '../../services/extensions/pin/path-trust-writers.js';
 import { noteNonBeatMessage } from '../../services/heartbeats/beat-turns.js';
+import { readDevLinks } from '../../services/marketplace/dev-links/registry.js';
+import { notify, unresolvedStanding } from '../../services/notifications/notification-service.js';
 import { auditToolCalls } from '../../services/record/audit/tool-call-row.js';
+import {
+  clearFailedSeatRefusal,
+  recordFailedSeatTurn,
+  refuseFailedSeat,
+} from '../../services/rooms/reseat/failed-seat-record.js';
 import { SESSION_COMPACT_CAPABILITY_ID } from '../../services/session/agent-compaction/compaction-capabilities.js';
 import { linkSessionId } from '../../services/session/resolution/session-key-registry.js';
 import { onProjectorRekey } from '../../services/session/session-state-projector.js';
+import { logger } from '../../lib/logger.js';
 
 /**
  * Whether the agent's owner blocked it from asking for a summary, by the gate's
@@ -69,6 +85,20 @@ async function compactionBlocked(agentHome: string | undefined): Promise<boolean
   } catch {
     return true;
   }
+}
+
+/** Tell the person, once per list, that no card can show an agent's folder allow list (DOR-4455). */
+function tellFolderRulesTooLong(notice: {
+  agentId: string;
+  agentName: string;
+  hash: string;
+}): void {
+  void notify('agent.folder_rules_too_long', notice).catch((err: unknown) => {
+    logger.warn('[FolderAllows] Could not tell the person a folder allow list is too long', {
+      agentId: notice.agentId,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  });
 }
 
 const onThisServer: SpaceTurns = {
@@ -95,6 +125,26 @@ const onThisServer: SpaceTurns = {
   markOutsideText: (sessionId, agentHome, source, options) =>
     markRunningTurnOutsider(sessionId, agentHome, source, options),
   toolCalls: auditToolCalls,
+  preGateRefusal: preGateMessage,
+  canvas: canvasSeat,
+  devLinks: async (dorkHome) => {
+    const reading = await readDevLinks(dorkHome);
+    // A list DorkOS cannot read names no folder: no slot then counts as dev-linked.
+    return 'links' in reading ? reading.links : [];
+  },
+  extensionWrites: {
+    starting: noteWriteStarting,
+    done: noteWriteDone,
+    failed: noteWriteFailed,
+  },
+  failedSeats: {
+    record: recordFailedSeatTurn,
+    refuse: refuseFailedSeat,
+    clear: clearFailedSeatRefusal,
+  },
+  shellCheckDownSince: () => unresolvedStanding('shell.check_down')[0]?.createdAt,
+  tellFolderRulesTooLong,
+  recordPackageHooks,
 };
 
 /**

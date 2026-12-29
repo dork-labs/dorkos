@@ -1,56 +1,24 @@
 /**
- * The feedback routes (`routes/feedback.ts`): sending a report and previewing
- * the room excerpt a report would attach. These entries describe what the
- * routes answer today; they validate nothing. Reading this install's own
- * reports back is `feedback.list_mine`, which the mount describes (DOR-4978).
+ * The feedback route left by hand (`routes/feedback.ts`): previewing the room
+ * excerpt a report would attach. This entry describes what the route answers
+ * today; it validates nothing. Sending a report (`feedback.create`) and reading
+ * this install's own back (`feedback.list_mine`) the mount describes (DOR-4978).
  *
  * @module services/core/openapi/feedback-openapi
  */
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
-import {
-  FeedbackSubmissionSchema,
-  MAX_FEEDBACK_ROOM_ID_LEN,
-} from '@dorkos/shared/telemetry-events';
+import { MAX_FEEDBACK_ROOM_ID_LEN } from '@dorkos/shared/telemetry-events';
 import { problemResponse } from './problem-openapi.js';
 
 const TAGS = ['Feedback'];
 
 /**
- * Register the feedback routes.
+ * Register the feedback route.
  *
  * @param registry - The server's OpenAPI registry.
  */
 export function registerFeedbackOpenApi(registry: OpenAPIRegistry): void {
-  registry.registerPath({
-    method: 'post',
-    path: '/api/feedback',
-    tags: TAGS,
-    summary: 'Send a report to the DorkOS team',
-    description:
-      'Sends what the person wrote: general feedback, a bug or an idea. Only a person sends ' +
-      'one; pressing Send is their consent. Who sent it comes from who is signed in, never from ' +
-      'the body, and not at all when `anonymous` is set. DorkOS itself adds the chat or ' +
-      'room excerpt and the server log a bug asked for. The body may be up to 2 MB, for an ' +
-      'attached screenshot. A report that could not be delivered is still a `200`, with ' +
-      '`ok: false`.',
-    request: {
-      body: {
-        required: true,
-        content: { 'application/json': { schema: FeedbackSubmissionSchema } },
-      },
-    },
-    responses: {
-      200: {
-        description: 'Whether the report reached the DorkOS team',
-        content: { 'application/json': { schema: z.object({ ok: z.boolean() }) } },
-      },
-      400: problemResponse('`invalid_request`: the report fails its checks'),
-      403: problemResponse('`person_only`: an agent token came with the request'),
-      413: problemResponse('`request_too_large`: the body is over 2 MB'),
-    },
-  });
-  // `GET /api/feedback/mine` is `feedback.list_mine`, described by the mount (DOR-4978).
   registry.registerPath({
     method: 'get',
     path: '/api/feedback/room-transcript',

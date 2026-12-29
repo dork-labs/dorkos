@@ -6,13 +6,10 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { noopLogger } from '@dorkos/shared/logger';
-import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../marketplace.js';
 import { marketplaceDoorsDomain } from '../../services/marketplace/doors/marketplace-door-capabilities.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { ApprovalService } from '../../services/core/approvals/index.js';
 import {
-  composeRegistry,
   initCapabilityTierGate,
   resetCapabilityTierGate,
 } from '../../services/core/capabilities/index.js';
@@ -31,25 +28,11 @@ describe('dev link confirmation', () => {
     link: vi.fn(async () => STATUS),
     unlink: vi.fn(async () => ({ restored: 'removed' })),
   };
-  const registry = composeRegistry([marketplaceDomain], {
-    logger: noopLogger,
-    marketplaceDeps: {} as MarketplaceMcpDeps,
-  });
   const approvals = new ApprovalService(createTestDb());
   const owner = frontDoorStepUpHarness(() => [
-    // Unlinking is served by the capability mount (DOR-4978).
-    capabilityGroup(marketplaceDoorsDomain, {
+    capabilityGroup([marketplaceDoorsDomain, marketplaceDomain], {
       marketplaceDeps: { devLinks } as unknown as MarketplaceMcpDeps,
     }),
-    {
-      path: '/api/marketplace',
-      routes: createMarketplaceRoutes({
-        dorkHome: '/made-up/dork-home',
-        capabilityRegistry: () => registry,
-        onPluginsChanged: vi.fn(),
-        devLinks,
-      } as unknown as MarketplaceRouteDeps),
-    },
   ]);
   beforeAll(() => initCapabilityTierGate({ approvals }));
   afterAll(() => resetCapabilityTierGate());

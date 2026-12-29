@@ -1,43 +1,24 @@
 /**
- * The HTTP half of "your account ran out: continue elsewhere, or wait" (spec
- * `claude-account-fleet` D9 "Endpoints"). Thin handlers over
- * `services/session/fleet/continue-service.ts`, mounted on the sessions router.
- * Reading the accounts it could continue on is `sessions.get_continue_options`
- * on the capability mount (`services/core/runtime-doors/continue-options-capability.ts`,
- * DOR-4978).
- *
- * - `POST /api/sessions/:id/continue` `{ account?, runtime?, model? }` → `202 { sessionId? }`
- * - `POST /api/sessions/:id/wait` `{ autoResume? }` → `{ plan }`
- * - `DELETE /api/sessions/:id/continue` → `{ plan }`
- *
- * How past limits ended, for the transcript (spec `claude-account-ui` §7.1), is
- * `sessions.get_limit_history` on the capability mount
- * (`services/core/runtime-doors/chat-detail-capabilities.ts`, DOR-4978).
- *
- * **A person is the gate.** Each route refuses a caller presenting an agent
- * identity, as the session canvas routes do: these decisions spend another
- * account or hold a session, and an agent's path to an account is the
- * `session_start` tool, which the account advisor gates. Continuing onto DorkOS
- * credits asks one bar more: the person must own this install, because it
- * spends the DorkOS account's money (`routes/cloud-owner-bar.ts`).
+ * What the two "your account ran out" doors on the capability mount do on this computer
+ * (`services/core/runtime-doors/chat-doors/chat-continue-capabilities.ts`, DOR-4978): the
+ * bodies of the hand routes `POST /:id/continue` and `POST /:id/wait` (spec
+ * `claude-account-fleet` D9), moved. Thin over `services/session/fleet/continue-service.ts`.
+ * `routes/sessions.ts` wires them; who may call is the capabilities' to say.
  *
  * @module routes/session-continue
  */
-import type { Context } from 'hono';
 import type { MeshCore } from '@dorkos/mesh';
-import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
-import { ContinueSessionRequestSchema, WaitForResetRequestSchema } from '@dorkos/shared/schemas';
-import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { networkTurnCeiling } from '../services/core/auth/sessions/network-turn-ceiling.js';
-import { parseSessionId } from '../lib/route-utils.js';
+import type { SessionStaysOn } from '@dorkos/shared/schemas';
+import type {
+  ChatContinueControl,
+  ContinueRefusal,
+} from '../services/core/runtime-doors/chat-doors/chat-continue-capabilities.js';
+import { NETWORK_TURN_CEILING } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { chatNoticeAgentId } from '../services/session/fleet/notices/chat-notice-actor.js';
 import { bindCarryOverRequest } from '../services/runs/records/index.js';
 import { logger } from '../lib/logger.js';
 import {
   ContinueError,
-  cancelAutoContinue,
   continueSession,
   waitForReset,
 } from '../services/session/fleet/continue-service.js';
@@ -45,16 +26,8 @@ import { CarryOverError } from '../services/session/fleet/carry-over.js';
 import { CarriedAccountRefusal } from '../services/session/fleet/carry-over-launch.js';
 import { AccountNotAllowedError } from '../services/core/usage/account-eligibility.js';
 import type { RoomSessionPlacePort } from '../services/workspace/room-session-place.js';
-import { resolveCaller } from './room-caller.js';
-import { sendRoomError } from './room-error-response.js';
 import { rejectUnknownModel } from './session-model-gate.js';
 import type { SessionTurns } from './session-chat-box.js';
-import { errorRefusalUnlessOwner } from './cloud-owner-bar.js';
-import {
-  accountNotAllowedReply,
-  invalidSessionId,
-  ownerRefusalReply,
-} from './session-route-replies.js';
 
 /** What continuing a session reads from the running server. */
 export interface SessionContinueDeps {
@@ -64,26 +37,8 @@ export interface SessionContinueDeps {
   roomSessionPlace?: RoomSessionPlacePort;
   /** The turn port a model switch's message and a person's move start through (T6c, T6e). */
   turns?: SessionTurns;
-}
-
-/**
- * The session id, once the caller is known to be a person; the refusal to
- * answer otherwise.
- */
-function requirePersonAndSession(c: Context<ApiEnv>): string | Response {
-  const sessionId = parseSessionId(c.req.param('id'));
-  if (!sessionId) return invalidSessionId(c);
-  let caller;
-  try {
-    caller = resolveCaller(honoRequestFacts(c), 'write', 'session-continue');
-  } catch (err) {
-    // No caller was resolved, so no refusal here is worded for the owner.
-    return sendRoomError(c, err, 'session-continue', () => false);
-  }
-  if (caller.kind !== 'human') {
-    return problem(c, 'person_only', { detail: 'Only a person can move or hold a chat.' });
-  }
-  return sessionId;
+  /** The computer a chat stays on after its agent moved away (W18). */
+  staysOn?: (sessionId: string) => SessionStaysOn | undefined;
 }
 
 /** The code a service refusal answers with, by the status it names. */
@@ -93,100 +48,68 @@ const REFUSAL_CODES = {
   503: 'temporarily_unavailable',
 } as const;
 
-/** Answer a refusal from the service, or a 500 for anything else. */
-function continueErrorReply(c: Context<ApiEnv>, err: unknown, route: string): Response {
+/** The refusal a failure from the service answers with; anything it did not foresee is logged. */
+function refusalOf(err: unknown, door: string): { refused: ContinueRefusal } {
   if (err instanceof AccountNotAllowedError || err instanceof CarriedAccountRefusal) {
-    return accountNotAllowedReply(c, err);
+    return {
+      refused: {
+        code: 'account_not_allowed_here',
+        detail: err.message,
+        // The project by name only: its root is a path, which a problem never carries.
+        extensions: { projectName: err.project?.name ?? null, accountId: err.accountId },
+      },
+    };
   }
   if (err instanceof ContinueError || err instanceof CarryOverError) {
-    return problem(c, REFUSAL_CODES[err.status], { detail: err.message });
+    return { refused: { code: REFUSAL_CODES[err.status], detail: err.message } };
   }
-  logger.error(`[session-continue] ${route} failed`, {
+  logger.error(`[session-continue] ${door} failed`, {
     err: err instanceof Error ? err.message : String(err),
   });
-  return problem(c, 'internal_error', { detail: 'Something went wrong, and nothing was changed.' });
-}
-
-/** What continuing on DorkOS credits says to a caller that is not the owner. */
-const CONTINUE_ON_CREDITS = {
-  personOnly: 'Only you can move this chat onto your DorkOS credits, from the DorkOS app.',
-  action: 'move a chat onto DorkOS credits',
-};
-
-/**
- * `POST /api/sessions/:id/continue` — continue a limited session on another
- * account or another model.
- *
- * @param deps - What a handoff launches with.
- * @returns The handler.
- */
-export function continueSessionHandler(
-  deps: SessionContinueDeps
-): (c: Context<ApiEnv>) => Promise<Response> {
-  return async (c) => {
-    const sessionId = requirePersonAndSession(c);
-    if (sessionId instanceof Response) return sessionId;
-    const parsed = ContinueSessionRequestSchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-    if (!parsed.success) return validationProblem(c, parsed.error);
-    // Moving onto DorkOS credits spends the account's money, so it is the
-    // owner's call alone, like every other credits choice (DOR-2652).
-    if (parsed.data.account === CREDITS_ACCOUNT_ID) {
-      const refusal = errorRefusalUnlessOwner(honoRequestFacts(c), CONTINUE_ON_CREDITS);
-      if (refusal) return ownerRefusalReply(c, refusal);
-    }
-    try {
-      // The person asked, as this door knows: the move's record names only this id (C6).
-      // Its agent is the one the record will name, from the same source.
-      const requestId = bindCarryOverRequest({
-        chatId: sessionId,
-        agentId: await chatNoticeAgentId(sessionId),
-        targetAccountId: parsed.data.account ?? null,
-      });
-      const result = await continueSession(sessionId, parsed.data, {
-        requestId,
-        meshCore: deps.meshCore,
-        roomSessionPlace: deps.roomSessionPlace,
-        ...(deps.turns ? { turns: deps.turns } : {}),
-        clientId: c.req.header('x-client-id') || crypto.randomUUID(),
-        checkModel: rejectUnknownModel,
-        // From the network, the continuing turn runs at the runtime's default at most (DOR-3037).
-        ...networkTurnCeiling(honoRequestFacts(c)),
-      });
-      return c.json(result, 202);
-    } catch (err) {
-      return continueErrorReply(c, err, 'continue');
-    }
+  return {
+    refused: {
+      code: 'internal_error',
+      detail: 'Something went wrong, and nothing was changed.',
+    },
   };
 }
 
 /**
- * `POST /api/sessions/:id/wait` — wait for the account's reset.
+ * The two doors' work.
  *
- * @param c - The request context.
+ * @param deps - What a handoff launches with.
  */
-export async function waitForResetHandler(c: Context<ApiEnv>): Promise<Response> {
-  const sessionId = requirePersonAndSession(c);
-  if (sessionId instanceof Response) return sessionId;
-  const parsed = WaitForResetRequestSchema.safeParse(readJsonBody(c, { emptyAs: {} }));
-  if (!parsed.success) return validationProblem(c, parsed.error);
-  try {
-    return c.json({ plan: await waitForReset(sessionId, parsed.data) });
-  } catch (err) {
-    return continueErrorReply(c, err, 'wait');
-  }
-}
-
-/**
- * `DELETE /api/sessions/:id/continue` — cancel a pending handoff.
- *
- * @param c - The request context.
- */
-export async function cancelContinueHandler(c: Context<ApiEnv>): Promise<Response> {
-  const sessionId = requirePersonAndSession(c);
-  if (sessionId instanceof Response) return sessionId;
-  try {
-    return c.json({ plan: await cancelAutoContinue(sessionId) });
-  } catch (err) {
-    return continueErrorReply(c, err, 'continue (cancel)');
-  }
+export function sessionContinueControl(deps: SessionContinueDeps): ChatContinueControl {
+  return {
+    async move(chatId, { choice, clientId, turnHeld }) {
+      try {
+        // The person asked, as this door knows: the move's record names only this id (C6).
+        // Its agent is the one the record will name, from the same source.
+        const requestId = bindCarryOverRequest({
+          chatId,
+          agentId: await chatNoticeAgentId(chatId),
+          targetAccountId: choice.account ?? null,
+        });
+        return await continueSession(chatId, choice, {
+          requestId,
+          meshCore: deps.meshCore,
+          roomSessionPlace: deps.roomSessionPlace,
+          ...(deps.turns ? { turns: { ...deps.turns, staysOn: deps.staysOn } } : {}),
+          clientId: clientId || crypto.randomUUID(),
+          checkModel: rejectUnknownModel,
+          // From the network, the continuing turn runs at the runtime's default at most (DOR-3037).
+          ...(turnHeld ? { permissionCeiling: NETWORK_TURN_CEILING } : {}),
+        });
+      } catch (err) {
+        return refusalOf(err, 'continue');
+      }
+    },
+    async wait(chatId, choice) {
+      try {
+        return { plan: await waitForReset(chatId, choice) };
+      } catch (err) {
+        return refusalOf(err, 'wait');
+      }
+    },
+  };
 }

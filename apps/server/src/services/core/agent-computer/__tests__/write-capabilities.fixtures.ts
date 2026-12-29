@@ -16,6 +16,9 @@ export const RUNS_HERE: ReadonlyMap<string, string> = new Map([
   // Its files, terminal and memory.
   ['files.copy', 'copies a file in the agent’s own folder'],
   ['terminal.close', 'closes a terminal; an agent already has a shell here'],
+  ['terminal.create', 'opens a terminal; an agent already has a shell here'],
+  ['canvas.send_doc_event', 'sends an event to a document the agent already reaches'],
+  ['canvas.recover_doc_file_save', 'finishes a save already made here; only its owner may'],
   ['memory.write', 'writes the agent’s own memory'],
   ['work-graph.record-pr', 'notes the pull request the agent’s own work opened'],
   // Its chats.
@@ -37,6 +40,9 @@ export const RUNS_HERE: ReadonlyMap<string, string> = new Map([
   // Rooms, to-dos and shared work.
   ['rooms.post', 'posts in a room the agent is in'],
   ['rooms.react', 'reacts to a room message'],
+  ['rooms.post_message', 'posts in a room, on the path the app uses'],
+  ['rooms.reply_in_thread', 'replies in a thread, on the path the app uses'],
+  ['rooms.toggle_reaction', 'reacts to a room message, on the path the app uses'],
   ['rooms.merge', 'merges the agent’s own copy of a room’s files'],
   ['rooms.set_up_files', 'sets up files for a room the agent is in'],
   ['rooms.create', 'opens a room for the agent’s work'],
@@ -119,7 +125,7 @@ export const HAND_ROUTES: ReadonlyMap<string, readonly [route: string, why?: str
     ['work-claims.claim', null],
     ['work-claims.release', null],
     ['work-queue.read_agent', null],
-    ['ui.control', ['POST /api/sessions/:id/canvas', APP_PATH]],
+    ['ui.control', ['POST /api/sessions/:sessionId/canvas', APP_PATH]],
     ['ui.screenshot', null],
     ['ui.click', null],
     ['ui.type', null],
@@ -211,7 +217,11 @@ export const AS_AT_HOME: ReadonlyMap<string, string> = new Map([
   ['work-queue.read_agent', AT_HOME],
 ]);
 
-/** The ids of {@link AS_AT_HOME} whose input decides, for the check against the registered holds. */
-export const DECIDED_BY_INPUT: readonly string[] = [...AS_AT_HOME]
-  .filter(([, reason]) => reason === HELD_BY_INPUT)
-  .map(([id]) => id);
+/** Writes whose input decides that have no tool, so {@link AS_AT_HOME} has no line for them. */
+const NO_TOOL_DECIDED_BY_INPUT = ['rooms.open', 'rooms.post_message', 'rooms.reply_in_thread'];
+
+/** Every id whose input decides, for the check against the registered holds. */
+export const DECIDED_BY_INPUT: readonly string[] = [
+  ...[...AS_AT_HOME].filter(([, reason]) => reason === HELD_BY_INPUT).map(([id]) => id),
+  ...NO_TOOL_DECIDED_BY_INPUT,
+];

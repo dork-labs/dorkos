@@ -26,27 +26,27 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   ],
   'Chat: sending, steering and answering inside a chat, at the chat’s own level': [
     'POST /api/direct-chats',
-    'POST /api/sessions/:id/opened',
+    'POST /api/sessions/:sessionId/opened',
     'POST /api/sessions/:sessionId/stream-health',
-    'POST /api/sessions/:id/wait',
-    'POST /api/sessions/:id/fork',
-    'DELETE /api/sessions/:id/continue',
+    'POST /api/sessions/:sessionId/wait',
+    'POST /api/sessions/:sessionId/fork',
+    'DELETE /api/sessions/:sessionId/continue',
     // Moving a room agent to another account (re-seat): the room twin of
     // continuing a chat on another account, two lines up, so the same level.
     'POST /api/rooms/:id/members/:authorId/reseat',
     'POST /api/sessions/:id/command-intents/:intent',
-    'POST /api/sessions/:id/process/switch',
+    'POST /api/sessions/:sessionId/process/switch',
     'POST /api/sessions/:id/queue/:messageId/steer',
-    'POST /api/sessions/:id/reload-plugins',
+    'POST /api/sessions/:sessionId/reload-plugins',
     'POST /api/sessions/:sessionId/mcp-app/resource',
-    'POST /api/sessions/:id/devtools/action',
-    'POST /api/sessions/:id/devtools/ingest',
+    'POST /api/sessions/:sessionId/devtools/action',
+    'POST /api/sessions/:sessionId/devtools/ingest',
     'POST /api/sessions/:id/devtools/recording',
     'DELETE /api/sessions/:id/queue/:messageId',
-    'POST /api/sessions/:id/canvas',
-    'POST /api/sessions/:id/canvas/:documentId/editing',
-    'PATCH /api/sessions/:id/canvas/:documentId',
-    'DELETE /api/sessions/:id/canvas/:documentId',
+    'POST /api/sessions/:sessionId/canvas',
+    'POST /api/sessions/:sessionId/canvas/:documentId/editing',
+    'PATCH /api/sessions/:sessionId/canvas/:documentId',
+    'DELETE /api/sessions/:sessionId/canvas/:documentId',
     'POST /api/uploads',
     'POST /api/canvas/docs/:id/events',
     'POST /api/session-locations',
@@ -226,6 +226,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'DELETE /api/program-claims',
       // Renaming a computer (W5): `act`, no network mode, so the dispatcher refuses the network.
       'PATCH /api/space-computers/:hostId',
+      // Moving an agent to another computer (W18): `act`, no network mode, so refused.
+      'PUT /api/agents/:agentId/placement',
       // Continuing a chat on another runtime (DOR-5552): `act`, no network mode, so refused.
       'POST /api/sessions/:sessionId/continue-on-runtime',
       // Where usage data goes (DOR-5000): `act`, no network mode, so refused, and
@@ -255,7 +257,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
   'Starts a turn: the owner’s own sign-in runs it at the agent’s level (DOR-3242); anyone else from the network at the runtime’s default at most, Allow once only (DOR-3037)':
     [
       'POST /api/sessions/:id/messages',
-      'POST /api/sessions/:id/continue',
+      'POST /api/sessions/:sessionId/continue',
       'POST /api/sessions/:id/ui-action',
       'PATCH /api/sessions/:id/queue/:messageId',
       'POST /api/rooms/:id/entries',
@@ -269,7 +271,7 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
     ],
   'Lower only on the network: the route refuses a raise and allows a lower; Undo is refused (DOR-3037)':
     [
-      'PATCH /api/sessions/:id',
+      'PATCH /api/sessions/:sessionId',
       'POST /api/tasks',
       'PATCH /api/tasks/:id',
       'POST /api/tasks/:id/trigger',

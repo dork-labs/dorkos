@@ -83,11 +83,16 @@ describe('applyRemoteStatus', () => {
     expect(record.store.get(owed.id)?.status).toBe('starting');
   });
 
-  it.each(['caller', 'runtime'] as const)(
-    'renews no lease of a %s run once its stop was answered, whatever the computer says',
-    (openedBy) => {
+  it.each([
+    ['caller', 'stop'],
+    ['runtime', 'stop'],
+    ['caller', 'pause'],
+    ['runtime', 'pause'],
+  ] as const)(
+    'renews no lease of a %s run once its %s was answered, whatever the computer says',
+    (openedBy, via) => {
       const run = runOwnedBy(remoteRunOwner(HOST, BOOT), 'started', openedBy);
-      const ask = writeStopRequest(record.store, { runId: run.id }, { via: 'stop' })!;
+      const ask = writeStopRequest(record.store, { runId: run.id }, { via })!;
       clock = 300_000;
       apply(status([run.id]));
       clock = 400_000; // Past the first lease: the stop had no answer yet, so it was renewed.
