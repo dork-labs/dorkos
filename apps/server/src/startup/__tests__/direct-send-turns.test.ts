@@ -14,6 +14,7 @@ import { agents, agentSends, eq, sessionMetadata, type Db } from '@dorkos/db';
 import { MeshCore } from '@dorkos/mesh';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
+import type { TurnSlotAsk } from '@dorkos/shared/dispatch-hold';
 import { clampModeToCeiling } from '@dorkos/shared/permission-semantics';
 import type { HistoryMessage, StreamEvent } from '@dorkos/shared/types';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
@@ -53,7 +54,8 @@ import { cancelQueuedMessage } from '../../services/session/queued-message-edits
 import { getOrCreateProjector } from '../../services/session/session-state-projector.js';
 import { createComputerTurnPort } from '../../services/session/turn-port/computer-turn-port.js';
 import { setRunAgentResolver } from '../../services/session/turn-port/index.js';
-import { directSendCallerRevoked, directSendDepsFor } from '../steps/agent-persona-deps.js';
+import { directSendDepsFor } from '../steps/agent-persona-deps.js';
+import { runCallerRevoked } from '../steps/permissions/run-sender.js';
 // Hands the registry a room seat's required launch, as each boot does.
 import '../../services/rooms/reseat/required-launch-store.js';
 
@@ -140,7 +142,7 @@ function serve(registry: {
     epoch: '01BOOTEPOCHD1RECTSEND00001',
     agentHome: () => getProjectPath,
     computer: () => computer,
-    callerRevoked: directSendCallerRevoked(db),
+    callerRevoked: runCallerRevoked(db),
   });
   deps = directSendDepsFor(db, () => registry as never, {
     agentIdForPath: (path) => (path === READER.home ? READER.id : undefined),
@@ -214,6 +216,23 @@ it('never starts a waiting run whose key was revoked (P17)', async () => {
   const run = getRunRecord()!.store.get(answer.runId)!;
   expect(run.status).toBe('cancelled');
   expect(JSON.stringify(run.endingDetail)).toContain('caller_revoked');
+  expect(runtime.sendMessage).not.toHaveBeenCalled();
+});
+
+it('never starts a send that waited for a program once its key was revoked (P17)', async () => {
+  let ask: TurnSlotAsk | undefined;
+  (runtime as AgentRuntime).claimTurnSlot = (_chat, waiting) => {
+    ask = waiting;
+    return { ready: false, cancel: () => undefined };
+  };
+  runtimeRegistry.register(runtime);
+  const { runId } = await send();
+  await getRunRecord()!.worker.runOnce();
+  await vi.waitFor(() => expect(ask).toBeDefined());
+  db.$client.prepare('DELETE FROM apikey WHERE id = ?').run(KEY);
+  ask!.onAnswer(() => undefined);
+  const run = await ended(runId);
+  expect(run).toMatchObject({ ending: 'refused', endingDetail: { refusal: 'caller-revoked' } });
   expect(runtime.sendMessage).not.toHaveBeenCalled();
 });
 
@@ -402,8 +421,14 @@ it.each([
   ['read a web page', true],
   ['read nothing from outside', false],
 ])('marks the chat that waited for a reply only when the run %s', async (_name, outside) => {
-  const agents = { mode: 'listed' as const, ids: [READER.id] };
-  writeSendPolicy(db, AGENT, { programs: { mode: 'all' }, agents, outsidePeers: false }, 'owner-1');
+  const at = new Date().toISOString();
+  const reader = { id: READER.id, name: 'Fox', projectPath: READER.home, runtime: runtime.type };
+  db.insert(agents)
+    .values({ ...reader, registeredAt: at, updatedAt: at })
+    .run();
+  const listed = { mode: 'listed' as const, ids: [READER.id] };
+  const policy = { programs: { mode: 'all' as const }, agents: listed, outsidePeers: false };
+  writeSendPolicy(db, AGENT, policy, 'owner-1');
   const chat = crypto.randomUUID();
   await readerTurn(chat);
   runtime.sendMessage.mockImplementationOnce(async function* (sessionId: string) {

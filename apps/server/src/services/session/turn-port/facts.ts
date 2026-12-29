@@ -51,8 +51,8 @@ export type LaunchVerdict =
   | { kind: 'starting' }
   | { kind: 'queued' }
   | { kind: 'busy'; retryAt?: number }
-  /** The run already ended without starting (cancelled, superseded): the launch is dropped. */
-  | { kind: 'gone' };
+  /** The run ended without starting (`senderGone`: its sender may no longer send): it is dropped. */
+  | { kind: 'gone'; senderGone?: true };
 
 /**
  * Why queue rows are leaving the table, which decides what becomes of a run
@@ -167,6 +167,12 @@ export interface DispatcherRunFeed {
    * @param since - Count only the stops asked after this {@link stopMark}; all of them when left out.
    */
   anyStopAsked(runId: string, since?: number): boolean;
+  /**
+   * Whether whoever sent the run may no longer send. Absent where nobody can say.
+   *
+   * @param runId - The run.
+   */
+  callerGone?(runId: string): boolean;
   /**
    * Where the run's stop requests stand now, for {@link anyStopAsked}'s `since`: a
    * turn's meter takes it at the start, so a stop left from a run's earlier try

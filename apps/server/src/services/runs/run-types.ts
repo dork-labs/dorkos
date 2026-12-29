@@ -121,9 +121,9 @@ export interface RunEndingDetail {
 }
 
 /**
- * {@link RunEndingDetail.cancelledBecause} for a direct send whose caller's key
+ * {@link RunEndingDetail.cancelledBecause} for a run whose sender's key or token
  * was revoked, disabled or expired before its turn started (spec
- * `send-to-an-agent` §8.6): cancelled at admission, or when its queue row drains.
+ * `send-to-an-agent` §8.6): cancelled at admission, or as its launch begins.
  */
 export const CALLER_REVOKED = 'caller_revoked';
 

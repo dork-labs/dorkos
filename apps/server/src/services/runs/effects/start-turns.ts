@@ -203,10 +203,10 @@ export class StartTurns implements HandedStarts {
   }
 
   /**
-   * Whether a run is a direct send whose caller's key no longer holds, as the
-   * space face answers it (`SpaceTurnPort.callerRevoked`).
+   * Whether whoever sent a run may no longer send, as the space face answers it
+   * (`SpaceTurnPort.callerRevoked`).
    *
-   * @param run - The run, `queued`.
+   * @param run - The run, its words not sent.
    */
   callerRevoked(run: TurnRun): boolean {
     return this.port()?.callerRevoked(run) === true;

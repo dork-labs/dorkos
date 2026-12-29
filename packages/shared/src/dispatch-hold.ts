@@ -85,6 +85,7 @@ export async function* stoppedBeforeStart(sessionId: string): AsyncGenerator<Str
  */
 export type TurnRefusal =
   | 'warm-ceiling'
+  | 'caller-revoked'
   | 'pending-interaction'
   | 'crash-loop'
   | 'account-pin'

@@ -54,7 +54,7 @@
  * @module services/core/agent-identity/agent-identity-service
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { and, desc, eq, isNull, agentIdentityTokens, type Db } from '@dorkos/db';
+import { and, desc, eq, gte, isNull, agentIdentityTokens, type Db } from '@dorkos/db';
 import type { AgentIdentity } from '../connections-lease/index.js';
 import { TokenChats } from './token-chats.js';
 
@@ -241,6 +241,33 @@ export class AgentIdentityService {
     if (!row || row.agentPath !== agentPath || row.revokedAt || isTokenExpired(row, Date.now()))
       return;
     return this.identityOf(row);
+  }
+
+  /**
+   * Whether an agent that sent something at `since` has lost its access: its
+   * tokens were revoked then or later, or it holds no live one. {@link revoke}
+   * takes every token of an agent at once, so any revocation since counts for
+   * whichever token it sent with, even once the agent was added again.
+   *
+   * Expiry does not count, as in {@link describeAgent}: the token was good when
+   * it was presented, and nothing is presented now.
+   *
+   * @param agentPath - Absolute path to the agent's project directory.
+   * @param since - When it sent it, ISO 8601 UTC.
+   */
+  revokedSince(agentPath: string, since: string): boolean {
+    const ofAgent = eq(agentIdentityTokens.agentPath, agentPath);
+    const revoked = { at: agentIdentityTokens.revokedAt };
+    const later = and(ofAgent, gte(agentIdentityTokens.revokedAt, since));
+    if (this.db.select(revoked).from(agentIdentityTokens).where(later).limit(1).get()) return true;
+    const newest = this.db
+      .select(revoked)
+      .from(agentIdentityTokens)
+      .where(ofAgent)
+      .orderBy(desc(agentIdentityTokens.createdAt))
+      .limit(1)
+      .get();
+    return typeof newest?.at === 'string';
   }
 
   /**

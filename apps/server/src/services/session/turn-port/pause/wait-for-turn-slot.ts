@@ -27,6 +27,7 @@ import { stoppedBeforeStart, turnNotStarted } from '@dorkos/shared/dispatch-hold
 import { SLOT_WAIT_STATUS, SLOT_WAIT_TEXT } from '@dorkos/shared/schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { SESSIONS } from '../../../../config/constants.js';
+import { turnFacts } from '../facts.js';
 import { pausedAgentOfSessionHere } from './pause-set.js';
 
 /** How often a waiting turn says so again: well inside the stall guard's windows. */
@@ -66,6 +67,7 @@ async function* withSlot(
   let settle!: (step: WaitStep) => void;
   const settled = new Promise<WaitStep>((resolve) => (settle = resolve));
   let release: (() => void) | undefined;
+  let waited = false;
   // Stopped, or its reader left. From then on a program given to it goes back,
   // and one it was given a moment before does too.
   let over = false;
@@ -85,6 +87,7 @@ async function* withSlot(
   if (answer.ready) {
     release = answer.release;
   } else {
+    waited = true;
     const leave = (): void => {
       if (over) return;
       over = true;
@@ -125,6 +128,16 @@ async function* withSlot(
     }
   }
   try {
+    // Asked again after a wait: whoever sent it must still be allowed to.
+    const runId = opts?.runId;
+    if (waited && runId !== undefined && turnFacts()?.dispatcher.callerGone?.(runId) === true) {
+      return yield* turnNotStarted(
+        sessionId,
+        'caller-revoked',
+        'Whoever sent this no longer has access, so it didn’t start.',
+        'its key or token stopped working in the wait'
+      );
+    }
     yield* run();
   } finally {
     release?.();
