@@ -132,8 +132,6 @@ function createApp(
       path: '/api/extensions',
       routes: createExtensionsRoutes({
         manager: manager as unknown as Parameters<typeof createExtensionsRoutes>[0]['manager'],
-        dorkHome: DORK_HOME,
-        getCwd,
       }),
     },
     // Turning one off is on the capability mount (DOR-4978).

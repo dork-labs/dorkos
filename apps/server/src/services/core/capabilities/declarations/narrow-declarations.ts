@@ -24,6 +24,7 @@ import { assertGateActionId } from './gate-action.js';
 import { assertRequires } from './requires.js';
 import { assertExperiment } from './experiment-gate.js';
 import { assertRoomCaller } from './room-caller.js';
+import { assertMiniAppBar } from './bars/mini-app-bar.js';
 import { assertCallerSplit } from '../caller-split/declaration.js';
 import { UNRECORDED_CAPABILITY_IDS } from '../context/unrecorded-call.js';
 
@@ -143,6 +144,14 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   // The A1 train, bucket t7 (DOR-4978): signed `handler-rules` rows whose handlers keep no rule.
   ['extensions.follow_folder', 'handler-rules'],
   ['workspaces.read_ports', 'handler-rules'],
+  // One mini app's own writes, and a person's answers to what it asks (DOR-4978). The answers'
+  // handlers keep the `no-yes` rule; the rest keep none.
+  ['extensions.save_data', 'handler-rules'],
+  ['extensions.save_prefs', 'handler-rules'],
+  ['extensions.create_media_ticket', 'handler-rules'],
+  ['extensions.answer_decision', 'handler-rules'],
+  ['extensions.answer_offer', 'handler-rules'],
+  ['extensions.answer_own_decision', 'handler-rules'],
   // The person's profile writes and read cursors (DOR-4978): `handler-rules` rows whose
   // handlers keep no rule, each acting on the caller's room author.
   ['profile.update', 'handler-rules'],
@@ -389,8 +398,9 @@ function assertUnrecorded(
  * reach it or the bar would mean less. The `chat-turn` bar is the one an agent
  * passes, so it has its own rules ({@link assertChatTurnBar}), and so does the
  * `program` bar, the one only a program passes ({@link assertProgramBar}), the
- * `connector-program` bar beside it ({@link assertConnectorProgramBar}), and the `place` bar,
- * which anyone at this computer passes ({@link assertPlaceBar}). Every other bar
+ * `connector-program` bar beside it ({@link assertConnectorProgramBar}), the `place` bar,
+ * which anyone at this computer passes ({@link assertPlaceBar}), and the `mini-app` bar, which an
+ * agent may pass ({@link assertMiniAppBar}). Every other bar
  * needs `audience: 'person'` (so every list an agent reads shows it closed to
  * agents), and takes no MCP surface and no network mode but `handler-rules`
  * (on the routes `http/hand-routes/network-reach.baseline.json` marks barred,
@@ -450,6 +460,9 @@ function assertCallerBar(
   if (http?.connectorProgramDoor !== undefined && bar !== 'connector-program') {
     fail('names a connector-program door but not the connector-program bar');
   }
+  if (http?.miniAppDoor !== undefined && bar !== 'mini-app') {
+    fail('names a mini app door but not the mini-app bar');
+  }
   // A request fact is read only behind a bar, which refuses below the mount (DOR-4978 gap E).
   // `configWrite` and `frontDoorPerCall` are themselves the bar, asked per call, and `configCaller`
   // only tells the settings read's caller about its own connection, so each stands alone on its
@@ -466,6 +479,7 @@ function assertCallerBar(
   if (bar === 'program') return assertProgramBar(capability, fail);
   if (bar === 'place') return assertPlaceBar(capability, fail);
   if (bar === 'connector-program') return assertConnectorProgramBar(capability, fail);
+  if (bar === 'mini-app') return assertMiniAppBar(capability, fail);
   if (http!.audience !== 'person') fail('has a caller bar, so only a person may call it');
   if (bar === 'account-decision' && http!.ownerOnly === undefined) {
     fail('has the account-decision bar, so it names its own sentence');

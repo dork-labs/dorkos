@@ -18,6 +18,9 @@ import type { LiveConnectionKind } from '../../auth/sessions/live-holds.js';
 import type { RoomViewer } from '../../member-checks/member-gate.js';
 import type { LaunchPlaceRefusal, SessionLauncher } from '../../../session/launch/launch-caller.js';
 
+/** What {@link HttpCallerFacts.agentSecretWrite} may say. */
+export type AgentSecretWrite = 'allowed' | 'marked-turn' | 'unknown-agent';
+
 /** Ask the app for the person's session, when that is all the caller is missing. */
 interface PersonSessionFact {
   /**
@@ -181,6 +184,12 @@ export interface HttpCallerFacts {
    * request. Not a check on the caller: a `true` says a sign-in was asked for, never whose it is.
    */
   readonly signInAsked?: boolean;
+  /**
+   * Whether this caller may enter a secret, as an agent: `marked-turn` for one whose turn read
+   * words from outside the team, `unknown-agent` for one DorkOS can't name, else `allowed`. A
+   * caller that names no agent is `allowed`: a person's bar and hold are their own checks.
+   */
+  readonly agentSecretWrite?: AgentSecretWrite;
   /** End what this call opened when the sign-in that opened it ends. */
   readonly signInLifetime?: SignInLifetimeFact;
   /**

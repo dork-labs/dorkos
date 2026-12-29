@@ -197,8 +197,6 @@ beforeEach(async () => {
           path: '/api/extensions',
           routes: createExtensionsRoutes({
             manager: manager as never,
-            dorkHome: '/tmp/unused',
-            getCwd: () => null,
             mesh: () => mesh,
           }),
         },

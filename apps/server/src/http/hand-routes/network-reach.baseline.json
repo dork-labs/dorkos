@@ -269,6 +269,18 @@
       "rules": ["none"],
       "reason": "A read-ish mark, preview or report that changes no power."
     },
+    "POST /api/extension-decisions/:id/action": {
+      "reach": "handler-rules",
+      "rules": ["no-yes"],
+      "bar": "person",
+      "reason": "An answer to what a mini app asks: from the network only a no."
+    },
+    "POST /api/extension-decisions/:id/offer": {
+      "reach": "handler-rules",
+      "rules": ["no-yes", "no-standing-yes"],
+      "bar": "person",
+      "reason": "An answer to a mini app's lasting offer: from the network only a dismiss."
+    },
     "GET /api/extensions/:id/data": {
       "reach": "observe",
       "reason": "A read: allowed from the network."
@@ -276,11 +288,19 @@
     "PUT /api/extensions/:id/data": {
       "reach": "handler-rules",
       "rules": ["none"],
+      "bar": "mini-app",
       "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/extensions/:id/decisions/:decisionId/action": {
+      "reach": "handler-rules",
+      "rules": ["no-yes"],
+      "bar": "person",
+      "reason": "An answer to what a mini app asks: from the network only a no."
     },
     "POST /api/extensions/:id/media-tickets": {
       "reach": "handler-rules",
       "rules": ["none"],
+      "bar": "mini-app",
       "reason": "A read-ish mark, preview or report that changes no power."
     },
     "GET /api/extensions/:id/prefs": {
@@ -290,6 +310,7 @@
     "PUT /api/extensions/:id/prefs": {
       "reach": "handler-rules",
       "rules": ["none"],
+      "bar": "mini-app",
       "reason": "A read-ish mark, preview or report that changes no power."
     },
     "GET /api/extensions/:id/project-settings": {

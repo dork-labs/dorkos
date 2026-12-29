@@ -51,7 +51,12 @@ interface Row {
   readonly reach: Reach;
   readonly rules?: readonly (NetworkHandlerRule | 'none')[];
   readonly bar?:
-    'person' | 'account-decision' | 'account-owner' | 'room-caller' | 'decision-authority';
+    | 'person'
+    | 'account-decision'
+    | 'account-owner'
+    | 'room-caller'
+    | 'decision-authority'
+    | 'mini-app';
   readonly movesWith?: string;
   readonly reason: string;
 }
@@ -271,8 +276,9 @@ describe('the network reach baseline', () => {
   // room caller. The last five, forking a chat, reloading its plugins, Switch now (behind the
   // account-owner bar), going on with a chat on another account (which keeps turn-limit) and waiting
   // for the reset, are signed in the digest below. Marking a chat opened is now
-  // `observe` (DOR-4978).
-  it('holds its rows: 169, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // `observe` (DOR-4978). The next three are a person's answers to a mini app, and a mini app's two
+  // saves and its media link now name the mini-app bar (DOR-4978).
+  it('holds its rows: 172, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -283,12 +289,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 169,
+      all: 172,
       list: 9,
       refused: 45,
       observe: 20,
-      handlerRules: 95,
-      barred: 42,
+      handlerRules: 98,
+      barred: 48,
       movesWith: 2,
     });
   });
@@ -299,6 +305,8 @@ describe('the network reach baseline', () => {
     // their values unchanged, so each is read under the path Security signed. Security
     // (t2d) signed DOR-4977's three: the pause row from list to handler-rules with
     // owner-lowers, and new rows for removing an event subscription and for writes back.
+    // Then the mini app doors (DOR-4978): three answers, and three writes behind the
+    // mini-app bar.
     const signedPath: Readonly<Record<string, string>> = {
       'DELETE /api/cloud/seats/:seatId/assignment': 'POST /api/cloud/seats/:seatId/release',
       'POST /api/sign-in-landings/:id/retries': 'POST /api/sign-in-landings/:id/retry',
@@ -316,7 +324,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '3eda3fdbef45a1795365f73cbcc8fefa2436b4909981bc2712c0c951cfcd224d'
+      'ec9a4150862ee11aa8c5c2d3085105df076dfefd7b5196f6913e8b0f2832bcc8'
     );
   });
 
@@ -447,6 +455,9 @@ describe('a moved route keeps its network reach', () => {
     expect(noYes.sort()).toEqual([
       'POST /api/approvals/:id/decision',
       'POST /api/connectors/reviews/:reviewRequestId/decision',
+      'POST /api/extension-decisions/:id/action',
+      'POST /api/extension-decisions/:id/offer',
+      'POST /api/extensions/:id/decisions/:decisionId/action',
       'POST /api/sessions/:id/answers',
     ]);
   });

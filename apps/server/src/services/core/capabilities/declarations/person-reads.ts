@@ -78,4 +78,16 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   'extensions.move_out': 'local',
   'extensions.trust_source': 'local',
   'extensions.stop_trusting_source': 'local',
+  // One mini app's own writes (DOR-4978): `ok`, or a link DorkOS made.
+  'extensions.save_data': 'local',
+  'extensions.save_prefs': 'local',
+  'extensions.create_media_ticket': 'local',
+  'extensions.set_secret': 'local',
+  'extensions.remove_secret': 'local',
+  'extensions.set_setting': 'local',
+  'extensions.reset_setting': 'local',
+  // A person's answers (DOR-4978): agents are refused; the mini app's own words back to the person.
+  'extensions.answer_decision': 'local',
+  'extensions.answer_offer': 'local',
+  'extensions.answer_own_decision': 'local',
 };

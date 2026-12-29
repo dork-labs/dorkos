@@ -366,7 +366,9 @@ describe('main HTTP admission through the real app', () => {
     // 64 -> 63: applying a Shape moved there too, so `/api/shapes` is asked for by hand.
     // 63 -> 62: making and removing a workspace moved there too, so `/api/workspaces` is asked for by hand.
     // 62 -> 60: network access and message search moved there too, so both are asked for by hand.
-    expect(mounts).toHaveLength(60);
+    // 60 -> 59: answering a mini app moved there too, so `/api/extension-decisions` is asked
+    // for by hand.
+    expect(mounts).toHaveLength(59);
     const byHand = [
       '/api/lan-access',
       '/api/search',
@@ -376,6 +378,7 @@ describe('main HTTP admission through the real app', () => {
       '/api/openapi.json',
       '/api/harness',
       '/api/tunnel',
+      '/api/extension-decisions',
       '/api/docs',
       '/api/connectors/providers',
       '/.well-known/agent-card.json',

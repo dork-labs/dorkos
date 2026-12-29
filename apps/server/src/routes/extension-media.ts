@@ -1,11 +1,8 @@
 /**
- * Video for an app's frame (DOR-4321, Security 2026-11-18): the ticket mint
- * and the route a frame's `<video>` loads.
+ * Video for an app's frame (DOR-4321, Security 2026-11-18): the route a frame's
+ * `<video>` loads. The ticket in it comes from `extensions.create_media_ticket` on
+ * the capability mount (`POST /api/extensions/:id/media-tickets`, DOR-4978).
  *
- * - `POST /api/extensions/:id/media-tickets { path }` — asked by the person's
- *   window for its app's `api.mediaUrl(path)`, the same window-only bar as the
- *   caller-token mint (`extension-caller-token.ts`). Answers
- *   `{ url: '/api/extensions/media/<ticket>' }`.
  * - `GET|HEAD /api/extensions/media/:ticket` — outside the session gate, since
  *   the frame is an opaque origin and carries no cookie; the ticket is the
  *   capability (`services/extensions/http/media-tickets.ts`). It asks the
@@ -20,29 +17,14 @@
  * @module routes/extension-media
  */
 import { Hono, type Context } from 'hono';
-import { z } from 'zod';
-import type { ExtensionManifest } from '@dorkos/extension-api';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody } from '@dorkos/http-kit';
+import { problem } from '@dorkos/http-kit';
 import type { ProblemCode } from '@dorkos/shared/problem';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { corsAllowsOrigin } from '../http/cors-policy.js';
-import { clearsTheAgentBar } from '../lib/caller-authority.js';
-import { isNotAWindow } from './extension-caller-token.js';
-import { SAFE_EXT_ID } from '../services/extensions/http-capabilities/extension-door-words.js';
-import { EXTENSION_ID_HEADER } from './extension-write-binding.js';
 import type { ExtensionMediaFetch } from '../services/extensions/http/media-fetch.js';
-import {
-  MEDIA_URL_PREFIX,
-  mintMediaTicket,
-  normalizeMediaPath,
-  resolveMediaTicket,
-} from '../services/extensions/http/media-tickets.js';
+import { resolveMediaTicket } from '../services/extensions/http/media-tickets.js';
 
 /** What the media routes read about each app. */
 export interface ExtensionMediaDeps {
-  /** The app's manifest, or `undefined` when it is not installed. */
-  manifest(id: string): ExtensionManifest | undefined;
   /** How to ask the running app for a video, or `null` when it cannot answer one. */
   mediaFetch(id: string): ExtensionMediaFetch | null;
 }
@@ -78,8 +60,6 @@ const MEDIA_FORCED_HEADERS: Readonly<Record<string, string>> = Object.freeze({
 
 /** One answer for an unknown and an expired ticket, so neither tells them apart. */
 const MEDIA_GONE = 'This video link has expired. Open the app again.';
-
-const MintBodySchema = z.object({ path: z.string().max(4000) });
 
 /** An answer with the forced headers and no body. */
 function bare(status: number): Response {
@@ -130,7 +110,7 @@ function mediaReply(answer: Response, method: 'GET' | 'HEAD'): Response {
 }
 
 /**
- * The ticket mint and the media route, for `app.route('/api/extensions', …)`
+ * The media route, for `app.route('/api/extensions', …)`
  * AFTER the extensions routes (`extensions.ts`): mounted later, its
  * `/media/:ticket` never shadows a route of an app that is called `media`.
  *
@@ -139,41 +119,6 @@ function mediaReply(answer: Response, method: 'GET' | 'HEAD'): Response {
  */
 export function createExtensionMediaRoutes(deps: ExtensionMediaDeps): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
-  router.post('/:id/media-tickets', (c) => {
-    const id = c.req.param('id');
-    if (!SAFE_EXT_ID.test(id))
-      return problem(c, 'invalid_request', { detail: 'Use a valid extension ID.' });
-    const facts = honoRequestFacts(c);
-    // A window's own fetch always names its page; a page elsewhere, or an
-    // opaque (`null`) one, never mints with the person's cookie.
-    const origin = c.req.header('origin');
-    if (origin === undefined || origin === 'null' || !corsAllowsOrigin(facts)) {
-      return problem(c, 'origin_not_allowed', { detail: 'Only a DorkOS window can ask for this.' });
-    }
-    if (isNotAWindow(facts) || !clearsTheAgentBar(facts)) {
-      return problem(c, 'person_only', {
-        detail: 'Only a person’s DorkOS window can ask for this.',
-      });
-    }
-    const stamp = facts.headers[EXTENSION_ID_HEADER];
-    if (stamp !== undefined && stamp !== id) {
-      return problem(c, 'forbidden', { detail: 'An app can only ask for its own videos.' });
-    }
-    const manifest = deps.manifest(id);
-    const running = deps.mediaFetch(id);
-    if (!manifest || manifest.clientApiVersion !== 2 || !manifest.capabilities?.http || !running) {
-      return problem(c, 'not_found', {
-        detail: 'That app is not running, or cannot stream video.',
-      });
-    }
-    const body = MintBodySchema.safeParse(readJsonBody(c));
-    const subPath = body.success ? normalizeMediaPath(body.data.path) : null;
-    if (subPath === null)
-      return problem(c, 'invalid_request', { detail: 'Use a path inside this app.' });
-    c.header('Cache-Control', 'no-store');
-    return c.json({ url: `${MEDIA_URL_PREFIX}${mintMediaTicket(id, subPath, running)}` }, 201);
-  });
-
   router.all('/media/:ticket', async (c) => {
     const method = c.req.method === 'GET' || c.req.method === 'HEAD' ? c.req.method : null;
     if (method === null) {

@@ -65,6 +65,7 @@ export type HttpRoomCallerDoor = (typeof HTTP_ROOM_CALLER_DOORS)[number];
  * - `answeringFrom`: the name of the other device an approval is answered from.
  * - `signInAsked`: whether the session gate asked this request for a credential. It says nothing
  *   about who answered, and an open gate asks nobody.
+ * - `agentSecretWrite`: whether an agent may enter a secret, by the marks on its turn.
  * - `signInLifetime`: end something this call opened when the sign-in that opened it ends.
  * - `feedbackReader`: who the reporter is in the rooms, or nobody, for a report's room excerpt.
  * - `credentialLifetime`: the same, for a sign-in or an API key, whichever opened it.
@@ -91,6 +92,7 @@ export const HTTP_CALLER_FACTS = [
   'goesOnWithoutSheet',
   'answeringFrom',
   'signInAsked',
+  'agentSecretWrite',
   'signInLifetime',
   'feedbackReader',
   'credentialLifetime',

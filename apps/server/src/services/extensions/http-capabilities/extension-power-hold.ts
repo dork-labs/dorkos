@@ -1,7 +1,8 @@
 /**
  * When a person's yes to a mini app waits on "Confirm it's you", for the doors the capability
  * mount serves (`extension-approve-capabilities.ts`, `extension-project-settings-capability.ts`,
- * DOR-4978): the same questions, in the same order, as the hand routes' own holds
+ * `extension-decision-answer-capabilities.ts`, DOR-4978): the same questions, in the same order, as
+ * the hand routes' own hold
  * (`routes/extension-decision-step-up.ts`).
  *
  * Every answer comes from the request that runs the call, on the ask and again on the confirm,

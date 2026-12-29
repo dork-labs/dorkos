@@ -80,10 +80,6 @@ import { createExtensionsRoutes, type ExtensionsRouterDeps } from '../routes/ext
 import { createExtensionFrameRoutes } from '../routes/extension-frame.js';
 import { createExtensionMediaRoutes } from '../routes/extension-media.js';
 import { appScreenRunsIn } from '../routes/app-screen-runs.js';
-import {
-  createExtensionDecisionsRoutes,
-  type ExtensionDecisionsRouterDeps,
-} from '../routes/extension-decisions.js';
 import feedbackRoutes, { feedbackBodyRule } from '../routes/feedback.js';
 import { createTelemetryCardRoutes } from '../routes/telemetry-card.js';
 import { createFileRoutes } from '../routes/files.js';
@@ -193,14 +189,16 @@ export interface ComposedGroupDeps {
   push?: PushDoorDeps;
   /** Request cards and their answers (`/api/approvals`). */
   approvals?: { service: ApprovalService; options: ApprovalsRouterOptions };
-  /** Answers to extension decisions (`/api/extension-decisions`). */
-  extensionDecisions?: ExtensionDecisionsRouterDeps;
   /**
    * Managing extensions (`/api/extensions`) and each running extension's own
    * API (`/api/ext/:id/*`). Only handed over when the extension system
-   * started. The Activity feed is {@link ComposedGroupDeps.activity}.
+   * started. The data directory and the folder are for the doors on the mount
+   * (`extensionPersonDoorDeps`).
    */
-  extensions?: Omit<ExtensionsRouterDeps, 'activity'>;
+  extensions?: Omit<ExtensionsRouterDeps, 'mesh'> & {
+    dorkHome: string;
+    getCwd: () => string | null;
+  };
   /** What agents may do (`/api/permissions*`, `PATCH /api/agents/:agentId/permissions`). */
   permissions?: PermissionsRouterDeps;
   /** What the agent instructions views read (spec `context-viewer`); no hand route takes it. */
@@ -462,15 +460,11 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     const { service, options } = deps.approvals;
     app.route('/api/approvals', createApprovalsRoutes(service, options));
   }
-  if (deps.extensionDecisions) {
-    app.route('/api/extension-decisions', createExtensionDecisionsRoutes(deps.extensionDecisions));
-  }
   if (deps.extensions) {
     app.route(
       '/api/extensions',
       createExtensionsRoutes({
-        ...deps.extensions,
-        activity: deps.activity,
+        manager: deps.extensions.manager,
         mesh: () => deps.mesh?.meshCore,
       })
     );
@@ -490,10 +484,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     // `/media/:ticket` never shadows an app called `media`.
     app.route(
       '/api/extensions',
-      createExtensionMediaRoutes({
-        manifest: records.manifest,
-        mediaFetch: (id) => manager.getMediaFetch(id),
-      })
+      createExtensionMediaRoutes({ mediaFetch: (id) => manager.getMediaFetch(id) })
     );
   }
   // These are mounted on all of `/api` (or `/`), because their paths span

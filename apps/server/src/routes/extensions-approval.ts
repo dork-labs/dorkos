@@ -24,10 +24,13 @@ import type { ExtensionManager } from '../services/extensions/extension-manager.
 import { extensionApprovalEffect } from '../services/extensions/step-up/extension-approval-snapshot.js';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
 import { configManager } from '../services/core/config-manager.js';
-import { personActivityActor } from '../services/record/activity/activity-actor.js';
+import {
+  activityActorForIdentity,
+  personActivityActor,
+} from '../services/record/activity/activity-actor.js';
 import { broadcastExtensionReloaded } from './extensions.js';
 import type { ExtensionPersonDeps } from '../services/extensions/http-capabilities/extension-person-capabilities.js';
-import type { ExtensionDecisionListDeps } from '../services/extensions/http-capabilities/extension-decision-list-capability.js';
+import type { ExtensionDecisionListDeps } from '../services/extensions/http-capabilities/extension-decision-deps.js';
 import { projectRegistry } from '../services/projects/project-registry.js';
 
 /**
@@ -51,11 +54,16 @@ export function extensionPersonDoorDeps(
 } {
   return manager
     ? {
-        extensionDecisionListDeps: { manager },
+        extensionDecisionListDeps: { manager, activity, personActor: personActivityActor },
         extensionPersonDeps: {
           manager,
           activity,
           personActor: personActivityActor,
+          // An agent header DorkOS can't resolve is never recorded as the person.
+          actorFor: ({ identity, agentIdentityPresented }) =>
+            identity || agentIdentityPresented
+              ? activityActorForIdentity(identity)
+              : personActivityActor(),
           ...(stores && { dorkHome: stores.dorkHome, getCwd: stores.getCwd }),
           resolveProject: (dir, id) => projectRegistry.resolveWithin(dir, id),
           projectsOf: (id) => projectRegistry.listForExtension(id),
@@ -64,7 +72,7 @@ export function extensionPersonDoorDeps(
           approvalRequestCode: (id) => approvalRequestCode(manager, id),
         },
       }
-    : { extensionDecisionListDeps: {} };
+    : { extensionDecisionListDeps: { activity, personActor: personActivityActor } };
 }
 
 /**

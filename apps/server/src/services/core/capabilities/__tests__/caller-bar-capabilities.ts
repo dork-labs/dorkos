@@ -76,6 +76,18 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'extensions.disable_extension': 'person',
   'extensions.revoke_run_approval': 'person',
   'extensions.move_out': 'person',
+  // One mini app's own writes, bound to the mini app the path names (DOR-4978).
+  'extensions.save_data': 'mini-app',
+  'extensions.save_prefs': 'mini-app',
+  'extensions.create_media_ticket': 'mini-app',
+  'extensions.set_secret': 'mini-app',
+  'extensions.remove_secret': 'mini-app',
+  'extensions.set_setting': 'mini-app',
+  'extensions.reset_setting': 'mini-app',
+  // A person's answers to what a mini app asked (DOR-4978).
+  'extensions.answer_decision': 'person',
+  'extensions.answer_offer': 'person',
+  'extensions.answer_own_decision': 'person',
   'extensions.trust_source': 'front-door',
   'extensions.stop_trusting_source': 'front-door',
   'program.create': 'person',

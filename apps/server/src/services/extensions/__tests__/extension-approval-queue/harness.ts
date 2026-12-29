@@ -213,8 +213,6 @@ beforeEach(async () => {
         path: '/api/extensions',
         routes: createExtensionsRoutes({
           manager: h.manager,
-          dorkHome: h.dorkHome,
-          getCwd: () => null,
         }),
       },
       // "Not now" and the rest of the person's doors are on the capability mount (DOR-4978).

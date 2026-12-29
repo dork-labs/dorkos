@@ -1,7 +1,7 @@
 /**
  * The Activity row a change to a mini app's project settings leaves: a person's own change from
  * its page (`extensions.set_project_settings`) or their "Yes" to an offer
- * (`routes/extension-decisions.ts`).
+ * (`extensions.answer_offer`).
  *
  * @module services/extensions/inbox/settings-change-record
  */

@@ -1,13 +1,11 @@
-/** Remote extension grants, re-reading the stored request at confirmation. */
+/** Lasting mini app grants, re-reading what they give at confirmation. */
 import type { Context } from 'hono';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
-import type { ExtensionInboxService } from '../services/extensions/inbox/extension-inbox.js';
-import type { StepUpCommitResult } from '../services/core/auth/step-up/step-up-holds.js';
-import { problem, sendProblem } from '@dorkos/http-kit';
+import type { Problem } from '@dorkos/shared/problem';
+import { problem, problemBody, sendProblem } from '@dorkos/http-kit';
 import { assessPerson, type PersonBarCopy } from '../lib/http/person-bar.js';
-import { networkRefusal } from './extension-decision-problems.js';
 
 /** What a caller away from this computer without a signed-in session is told. */
 const SIGN_IN_TO_DECIDE = 'Sign in to DorkOS to decide an approval.';
@@ -18,67 +16,9 @@ import {
   refuseApprovalYesFromNetwork,
 } from '../services/core/approvals/model/approval-answer-policy.js';
 
-/**
- * Hold a remote yes, and an accepted offer anywhere: an offer is a lasting
- * "next time, on its own" grant, held at the desk the same as Always allow.
- * A desk yes keeps the caller's original path.
- */
-export function holdRemoteExtensionAnswer(
-  c: Context<ApiEnv>,
-  action: {
-    id: string;
-    kind: 'decision' | 'offer';
-    inbox: ExtensionInboxService;
-    copy: PersonBarCopy;
-    extensionId?: string;
-  },
-  run: (facts: RequestFacts) => Promise<StepUpCommitResult>
-): Response | undefined {
-  const facts = honoRequestFacts(c);
-  const network = refuseApprovalYesFromNetwork(facts);
-  if (network) return sendProblem(c, networkRefusal(network));
-  const atDesk = isAtThisComputer(facts);
-  if (atDesk && (action.kind !== 'offer' || deskGoesOnWithoutSheet(facts))) return undefined;
-  if (!atDesk && (facts.user?.credential !== 'cookie' || !facts.user.sessionId)) {
-    return problem(c, 'person_only', { detail: SIGN_IN_TO_DECIDE });
-  }
-  const view = action.inbox.stepUpView(action.id, action.kind, action.extensionId);
-  if (!view && action.extensionId)
-    return problem(c, 'not_found', { detail: 'There is no such decision.' });
-  if (!view)
-    return problem(c, 'already_resolved', { detail: 'This request is no longer waiting.' });
-  return holdForStepUp(c, {
-    kind: action.kind === 'offer' ? 'approval.grant-always' : 'approval.grant',
-    target: action.id,
-    input: { id: action.id, kind: action.kind, hash: view.hash },
-    reason: view.reason,
-    binding: {
-      hash: view.hash,
-      currentHash: () => {
-        const live = action.inbox.stepUpView(action.id, action.kind, action.extensionId);
-        return live?.identityHash === view.identityHash ? live.hash : undefined;
-      },
-    },
-    commit: async (confirming) => {
-      const refused = assessPerson(confirming, action.copy);
-      if (refused) return refused;
-      const network = refuseApprovalYesFromNetwork(confirming);
-      if (network) return { status: 403, body: networkRefusal(network) };
-      if (
-        action.inbox.stepUpView(action.id, action.kind, action.extensionId)?.identityHash !==
-        view.identityHash
-      ) {
-        return {
-          status: 409,
-          body: {
-            code: 'different-request',
-            error: 'That confirmation was for a different request. Confirm this one.',
-          },
-        };
-      }
-      return run(confirming);
-    },
-  });
+/** The problem document for a yes refused because it came over the network. */
+function networkRefusal(refusal: { error: string }): Problem {
+  return problemBody('not_from_network', { detail: refusal.error });
 }
 
 /** Confirm a lasting mini-app grant, re-reading its complete server-owned snapshot. */

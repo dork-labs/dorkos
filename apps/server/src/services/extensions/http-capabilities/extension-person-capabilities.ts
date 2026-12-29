@@ -67,6 +67,13 @@ export interface ExtensionPersonDeps {
    */
   readonly personActor: () => ActivityActor;
   /**
+   * How the feed names whoever made a write an agent may make too: the agent DorkOS verified, or
+   * the person. Handed in for the same reason. Absent, those writes fault.
+   */
+  readonly actorFor?: (
+    caller: Pick<CapabilityHandlerContext, 'identity' | 'agentIdentityPresented'>
+  ) => ActivityActor;
+  /**
    * The code sources a person trusts, in the settings file's order
    * (`extensions.list_trusted_sources`). Absent, as in a suite that reads no
    * settings, nothing is trusted.

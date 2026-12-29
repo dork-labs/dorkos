@@ -305,7 +305,6 @@
     "POST /api/extensions/:id/forward",
     "POST /api/extensions/:id/forward/pending/:pendingId/allow",
     "POST /api/extensions/:id/init-server",
-    "POST /api/extensions/:id/media-tickets",
     "POST /api/extensions/:id/move-out",
     "POST /api/extensions/:id/restart",
     "POST /api/extensions/:id/start-work",

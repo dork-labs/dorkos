@@ -379,6 +379,9 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'GET /api/extensions/:id/prefs',
       'PUT /api/extensions/:id/run-approval',
       'PUT /api/extensions/:id/project-settings',
+      'PUT /api/extensions/:id/data',
+      'PUT /api/extensions/:id/prefs',
+      'POST /api/extensions/:id/media-tickets',
     ].map((door) => [
       `${door} skips ALL /api/extensions/media/:ticket`,
       covers(1, EXTENSION_ID_BEFORE_MEDIA),

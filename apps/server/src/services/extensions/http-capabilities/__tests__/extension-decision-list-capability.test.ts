@@ -182,7 +182,9 @@ describe('while the mini apps load', () => {
     expect(extensionPersonDoorDeps(manager, activity).extensionDecisionListDeps.manager).toBe(
       manager
     );
-    expect(extensionPersonDoorDeps(undefined, activity).extensionDecisionListDeps).toEqual({});
+    expect(
+      extensionPersonDoorDeps(undefined, activity).extensionDecisionListDeps
+    ).not.toHaveProperty('manager');
   });
 
   it.each(DOORS)('says %s that the Inbox is not ready', async (_door, list) => {
@@ -281,10 +283,9 @@ describe('the filter', () => {
   });
 });
 
-it('is no agent tool, on any MCP surface', () => {
-  expect(extensionDecisionListDomain.capabilities.map(({ surfaces }) => surfaces)).toEqual([
-    { http: expect.any(Object) },
-  ]);
+it('is no agent tool, on any MCP surface, and neither are the answers', () => {
+  const surfaces = extensionDecisionListDomain.capabilities.map((c) => Object.keys(c.surfaces));
+  expect(surfaces).toEqual([['http'], ['http'], ['http']]);
 });
 
 it.each(DOORS)(

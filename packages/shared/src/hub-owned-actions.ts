@@ -46,6 +46,18 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['extensions.rescan', 'extensions'],
   ['extensions.follow_folder', 'extensions'],
   ['extensions.init_server', 'extensions'],
+  // One mini app's own writes and a person's answers (DOR-4978): their REST paths are refused to
+  // agents on an agent computer, and these keep `/invoke` the same.
+  ['extensions.save_data', 'extensions'],
+  ['extensions.save_prefs', 'extensions'],
+  ['extensions.create_media_ticket', 'extensions'],
+  ['extensions.set_secret', 'extensions'],
+  ['extensions.remove_secret', 'extensions'],
+  ['extensions.set_setting', 'extensions'],
+  ['extensions.reset_setting', 'extensions'],
+  ['extensions.answer_decision', 'extensions'],
+  ['extensions.answer_offer', 'extensions'],
+  ['extensions.answer_own_decision', 'extensions'],
   ['test_extension', 'extensions'],
   ['marketplace.install', 'packages'],
   ['marketplace.update', 'packages'],

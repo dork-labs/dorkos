@@ -572,7 +572,7 @@ export function composeRegistry(
       // (ADR 261123-170830), here inside the one gate so no door goes around it.
       assertCallerProofs(id, capability, supplied, input);
       // Behind a caller bar only with the mount's proof, or as the token's own chat (DOR-3040).
-      const barContext = await callerBarContext(capability, supplied, deps);
+      const barContext = await callerBarContext(capability, supplied, deps, input);
 
       if (supplied.serverPrincipal !== undefined && !isServerPrincipal(supplied.serverPrincipal)) {
         throw new Error(

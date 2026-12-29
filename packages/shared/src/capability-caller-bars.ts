@@ -8,6 +8,7 @@ export * from './capability-connector-program.js';
 export * from './capability-decision-subjects.js';
 export * from './capability-package-source.js';
 export * from './capability-place-bar.js';
+export * from './capability-mini-app-bar.js';
 
 /**
  * The caller bars a capability may declare on its HTTP surface
@@ -76,6 +77,9 @@ export * from './capability-place-bar.js';
  *   for one (`lib/http/connector-program-bar.ts`): the check their hand routes run, for the declared
  *   door (`HttpSurface.connectorProgramDoor`), in its order and words. Not the `program` bar, which
  *   refuses every other caller with one sentence and never takes an approval token beside a key.
+ * - `mini-app`: one of a mini app's own doors, named by `HttpSurface.miniAppDoor` ({@link MiniAppDoor},
+ *   `routes/mini-app-bar.ts`, DOR-4978), for the mini app the path names. An agent may pass it, so it
+ *   proves nobody's authority: never with an audience or an MCP surface, and on its own path only.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -91,7 +95,8 @@ export type HttpCallerBar =
   | 'decision-authority'
   | 'package-source'
   | 'place'
-  | 'connector-program';
+  | 'connector-program'
+  | 'mini-app';
 
 /** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
 export const DECISION_AUTHORITY_REFUSAL =
@@ -374,6 +379,8 @@ export interface PersonAtThisComputerCopy {
  * - `the DorkOS account`: what runs on its credits by default (`PUT /api/cloud/credits/default`).
  * - `which document routes are on`: allowing a document's event route
  *   (`routes/canvas-doc-route-controls.ts`).
+ * - `the secrets extensions hold`: a person saving a mini app's secret (`extensions.set_secret`,
+ *   DOR-4978), as `PUT /api/extensions/:id/secrets/:key` held it.
  */
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
@@ -397,6 +404,7 @@ export const STEP_UP_SUBJECTS = [
   'the keys DorkOS uses to reach apps',
   'the DorkOS account',
   'which document routes are on',
+  'the secrets extensions hold',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
@@ -492,6 +500,11 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Use an extension id in lowercase, like my-extension.',
   'Use a valid extension ID.',
   'Send ?project=<folder>.',
+  // A mini app's video link (`extensions.create_media_ticket`).
+  'Use a path inside this app.',
+  // Answering what a mini app asks (`extensions.answer_decision` and siblings), with `issues`.
+  'Send an action, and keep notes under 2000 characters.',
+  'Send { accept: true | false }.',
   // Confirming a chat connection's settings (`relay.confirm_connection_settings`).
   'Say which settings you confirmed.',
   // What the web may do here (`session-relay.set_level`, DOR-4978), with the failure's `issues`.
