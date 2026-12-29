@@ -16,6 +16,7 @@ import type { IncomingMessage } from 'node:http';
 import type { HttpBindings } from '@hono/node-server';
 import type { MiddlewareHandler } from 'hono';
 import type { CommunityRef } from '@dorkos/shared/community-adapter';
+import type { SpaceGate as SpaceGateRule } from '@dorkos/shared/capabilities';
 import type { Problem } from '@dorkos/shared/problem';
 import { problem, problemBody } from '@dorkos/http-kit';
 import { spacesEnabled } from '../services/communities/spaces-config.js';
@@ -218,6 +219,44 @@ export function officialSpaceRefusal(
 ): Problem | undefined {
   if (spacesEnabled()) return undefined;
   return method === 'HEAD' || access().origin() === null ? spacesOffProblem() : undefined;
+}
+
+/** What a call says about the space it is for, as a `spaceGate` reads it. */
+export interface SpaceCall {
+  /** The request's method, as sent. */
+  readonly method: string;
+  /** Every space the call names: its path's or its input's, raw and as the schema reads it. */
+  readonly refs: readonly unknown[];
+  /** The link the call names. */
+  readonly url: unknown;
+}
+
+/**
+ * What a capability about spaces answers first (`http.spaceGate`): nothing while spaces are on.
+ * While they are off, only the official space answers, and every space the call names must be it.
+ *
+ * @param gate - The capability's declared gate.
+ * @param call - What the call names.
+ * @param access - The official-space answer, read per request.
+ * @returns The `404`, or `undefined` to go on.
+ */
+export function spaceGateRefusal(
+  gate: SpaceGateRule,
+  call: SpaceCall,
+  access: () => SpaceAccess = getOfficialSpace
+): Problem | undefined {
+  if (spacesEnabled()) return undefined;
+  const official = access();
+  if (official.origin() === null) return spacesOffProblem();
+  const passes = {
+    ref: () =>
+      call.refs.length > 0 &&
+      call.refs.every((ref) => typeof ref === 'string' && official.reachable(ref as CommunityRef)),
+    'official-link': () => typeof call.url === 'string' && official.isOfficialLink(call.url),
+    // A list's `HEAD` stays off, as the hand gate kept it.
+    'official-only': () => call.method !== 'HEAD',
+  }[gate]();
+  return passes ? undefined : spacesOffProblem();
 }
 
 /**

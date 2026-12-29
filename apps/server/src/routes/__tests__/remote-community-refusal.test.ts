@@ -10,7 +10,7 @@ import {
   PinnedHttpError,
   PinnedOriginError,
 } from '../../services/communities/remote/pinned-origin.js';
-import { communityRefusal } from '../remote-community-refusal.js';
+import { communityRefusal } from '../../services/communities/remote/community-refusal.js';
 import {
   CommunityDeletedError,
   CommunityTakenDownError,

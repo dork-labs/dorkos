@@ -132,6 +132,7 @@ const BAR_CODES = new Set([
   'person_only',
   'operator_only',
   'owner_only',
+  'owner_changed',
   'unauthenticated',
   'forbidden',
   'origin_not_allowed',
@@ -208,10 +209,12 @@ export function barredCapability(
  *
  * @param capabilities - The made-up capabilities, already behind their bars.
  * @param ports - The policies the doors hand a bar that needs one.
+ * @param setUp - What else a bar reads, wired to the same database.
  */
 export function barParityHarness(
   capabilities: ReturnType<typeof barredCapability>[],
-  ports?: CapabilityDoorPorts
+  ports?: CapabilityDoorPorts,
+  setUp?: (db: ReturnType<typeof createTestDb>) => void
 ) {
   const domain = { name: capabilities[0]!.id.split('.')[0]!, capabilities };
   const registry = composeRegistry([domain], { logger: noopLogger });
@@ -223,6 +226,7 @@ export function barParityHarness(
     initConfigManager(home);
     db = createTestDb();
     initAuth(db, home);
+    setUp?.(db);
   });
   afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
 

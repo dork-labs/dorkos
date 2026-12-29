@@ -1,12 +1,10 @@
 /**
- * OpenAPI entries for the owner's own view of the rooms in a remote space (`routes/remote-communities.ts`,
- * plus the channel routes in `remote-community-agents.ts` and `remote-community-conduct.ts`):
+ * OpenAPI entries for the owner's own view of the rooms in a remote space (`routes/remote-communities.ts`):
  * channels, their history and roster, posting, files, the read position, joining and leaving,
- * the owner's agents in a channel, stopping agents, a message waiting to send, and reporting.
+ * stopping agents, and a message waiting to send.
  *
- * Each describes what the route answers today and is never wired into validation. These routes
- * move onto capabilities with DOR-5518, once the Community Space has opened (AGENTS.md rule 4);
- * until then they are described here, from the app's side only. The room stream
+ * Each describes what the route answers today and is never wired into validation. Each route
+ * is described here, from the app's side only, until it moves onto a capability. The room stream
  * (`GET .../rooms/{roomId}/events`) is in `served-streams-openapi.ts`.
  *
  * @module services/core/openapi/communities/rooms-openapi
@@ -16,17 +14,14 @@ import { z } from 'zod';
 import { CommunityDeliverySnapshotSchema } from '@dorkos/shared/community-deliveries';
 import {
   RemoteCommunityAttachmentResponseSchema,
-  RemoteCommunityEjectionResponseSchema,
   RemoteCommunityHistoryQuerySchema,
   RemoteCommunityHistoryResponseSchema,
   RemoteCommunityMembersResponseSchema,
   RemoteCommunityPostRequestSchema,
   RemoteCommunityPostResponseSchema,
   RemoteCommunityReadCursorSchema,
-  RemoteCommunityReportRequestSchema,
   RemoteCommunityRoomResponseSchema,
   RemoteCommunityRoomsResponseSchema,
-  RemoteCommunityStandingSchema,
 } from '@dorkos/shared/community-views';
 import { HaltRoomResponseSchema } from '@dorkos/shared/room-schemas';
 import { communityAnswers, CONNECTION_CHECK, OWNER_BARS, spaceAnswers } from './answers.js';
@@ -120,27 +115,6 @@ export function registerCommunityRoomsOpenApi(registry: OpenAPIRegistry): void {
   });
 
   registry.registerPath({
-    method: 'post',
-    path: '/api/communities/{ref}/rooms/{roomId}/entries/{entryId}/reports',
-    tags: TAGS,
-    summary: "Report a message to a space's moderators",
-    description:
-      "Only the person can report, never an agent. The note is read only by the space's " +
-      'moderators.',
-    request: {
-      params: z.object({ ref: z.string(), roomId: z.string(), entryId: z.string() }),
-      body: { content: { 'application/json': { schema: RemoteCommunityReportRequestSchema } } },
-    },
-    responses: {
-      204: { description: 'Reported' },
-      ...spaceAnswers({
-        400: '`invalid_request`: no reason, or a note over 1,000 characters',
-        409: '`report_not_allowed`: you cannot report this message',
-      }),
-    },
-  });
-
-  registry.registerPath({
     method: 'get',
     path: '/api/communities/{ref}/rooms/{roomId}/members',
     tags: TAGS,
@@ -151,22 +125,6 @@ export function registerCommunityRoomsOpenApi(registry: OpenAPIRegistry): void {
     request: { params: RoomParams },
     responses: {
       200: json('The roster', RemoteCommunityMembersResponseSchema),
-      ...spaceAnswers(),
-    },
-  });
-
-  registry.registerPath({
-    method: 'get',
-    path: '/api/communities/{ref}/rooms/{roomId}/standing',
-    tags: TAGS,
-    summary: 'Whether you may post in a remote channel now',
-    description:
-      "The connected person's own standing in one channel: a mute and when it ends, the " +
-      "channel's slow mode, and the space's rules with whether they were accepted. Only the " +
-      'person can read it, never an agent.',
-    request: { params: RoomParams },
-    responses: {
-      200: json('Your standing', RemoteCommunityStandingSchema),
       ...spaceAnswers(),
     },
   });
@@ -227,35 +185,6 @@ export function registerCommunityRoomsOpenApi(registry: OpenAPIRegistry): void {
     responses: {
       204: { description: 'Left' },
       ...spaceAnswers(),
-    },
-  });
-
-  registry.registerPath({
-    method: 'post',
-    path: '/api/communities/{ref}/rooms/{roomId}/agents/{localAgentId}/membership',
-    tags: TAGS,
-    summary: 'Put one of your agents in a remote channel',
-    description:
-      'The agent must already be added to the space. Needs a connection that may add agents.',
-    request: { params: RoomAgentParams },
-    responses: {
-      204: { description: 'The agent is in the channel' },
-      ...spaceAnswers({ 404: '`not_found`: that agent is not in this space' }),
-    },
-  });
-
-  registry.registerPath({
-    method: 'delete',
-    path: '/api/communities/{ref}/rooms/{roomId}/agents/{localAgentId}/membership',
-    tags: TAGS,
-    summary: 'Take one of your agents out of a remote channel',
-    description:
-      'Removes the agent from the channel at the space, then stops its work in that channel ' +
-      'on this computer.',
-    request: { params: RoomAgentParams },
-    responses: {
-      200: json('The agent left the channel', RemoteCommunityEjectionResponseSchema),
-      ...spaceAnswers({ 404: '`not_found`: that agent is not in this space' }),
     },
   });
 

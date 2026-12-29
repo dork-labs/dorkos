@@ -99,8 +99,9 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'cloud-owner-bar.ts': 'Shared account owner bar; writes are classified in its callers.',
   'config-write-authority.ts':
     "The settings write's bars; `config.update` holds front-door settings (checked below).",
-  'community-problems.ts':
-    'The space connection owner check and failure answers; writes are classified in callers.',
+  'community-problems.ts': 'Space connection failure answers; writes are classified in callers.',
+  'space-owner-bar.ts':
+    'The space connection owner check, for the routes and the mount; no routes. Connecting a space holds through the mount (`http.stepUp`).',
   'config-backups.ts':
     "Removes or moves the person's own older database copies; grants nothing (N).",
   'approval-person-bars.ts':
@@ -154,7 +155,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'read-cursors.ts': 'Moves a read marker (N).',
   'remote-communities.ts':
     'The person’s own messages and memberships in a space; halts only lower (N).',
-  'remote-community-conduct.ts': 'The person’s own rules answer, name and reports in a space (N).',
   'session-queue-handler.ts': 'Edits, removes or steers one queued message (N).',
   // Held in DOR-3648 (remote approval step-up), which merges first or in the same release.
   'approvals.ts': 'Card answers are held in DOR-3648.',

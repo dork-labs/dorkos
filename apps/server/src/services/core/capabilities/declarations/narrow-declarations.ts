@@ -27,6 +27,8 @@ import { assertConnectorProgramBar, assertConnectorRequesterBar } from './bars/c
 import { assertMiniAppBar } from './bars/mini-app-bar.js';
 import { assertCallerSplit } from '../caller-split/declaration.js';
 import { UNRECORDED_CAPABILITY_IDS } from '../context/unrecorded-call.js';
+import { assertSpaceOwnerBar } from './bars/space-owner-bar.js';
+import { SPACE_NETWORK_MODES } from './bars/space-network-modes.js';
 
 /** The one request fact each of these capabilities may read with no caller bar in front of it. */
 const BARLESS_FACT: Readonly<Record<string, HttpRequestFact | undefined>> = {
@@ -191,9 +193,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['shapes.fork', 'handler-rules'],
   ['config.set_default_agent', 'handler-rules'],
   ['config.update', 'handler-rules'],
-  // DorkBot's first-run welcome (DOR-4978): its signed row keeps only the owner bar, no rule.
+  // DorkBot's first-run welcome and the agent computer's writes (DOR-4978): only the owner bar.
   ['onboarding.post_welcome', 'handler-rules'],
-  // The agent computer's writes (DOR-4978): each row keeps only the account-owner bar, no rule.
   ['computers.create', 'handler-rules'],
   ['computers.start', 'handler-rules'],
   ['computers.stop', 'handler-rules'],
@@ -202,8 +203,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['computers.take_control', 'handler-rules'],
   ['computers.return_control', 'handler-rules'],
   ['computers.send_input', 'handler-rules'],
-  // The DorkOS account's owner writes that take no hold (DOR-4978): their signed rows keep only
-  // the owner bar, now the declared `account-owner` bar, and no rule.
+  ...SPACE_NETWORK_MODES,
+  // The DorkOS account's owner writes that take no hold (DOR-4978): only the owner bar, no rule.
   ['cloud.cancel_link_flow', 'handler-rules'],
   ['cloud.check_account_link', 'handler-rules'],
   ['cloud.release_seat', 'handler-rules'],
@@ -499,6 +500,7 @@ function assertCallerBar(
   if (http?.miniAppDoor !== undefined && bar !== 'mini-app') {
     fail('names a mini app door but not the mini-app bar');
   }
+  assertSpaceOwnerBar(capability, fail);
   // A request fact is read only behind a bar, which refuses below the mount (DOR-4978 gap E).
   // `configWrite` and `frontDoorPerCall` are themselves the bar, asked per call, and `configCaller`
   // only tells the settings read's caller about its own connection, so each stands alone on its

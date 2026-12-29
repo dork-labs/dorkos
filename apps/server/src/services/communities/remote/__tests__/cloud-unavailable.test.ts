@@ -185,7 +185,7 @@ vi.mock('../../../core/config-manager.js', () => ({
 }));
 
 import { createCommunityConnectionsRoutes } from '../../../../routes/community-connections.js';
-import { createRemoteCommunitiesRoutes } from '../../../../routes/remote-communities.js';
+import { remoteCommunityGroups } from '../../../../routes/__tests__/remote-community-groups.js';
 import { honoGroupListener } from '../../../../http/__tests__/hono-group-listener.js';
 import {
   confirmFixtureRequest,
@@ -330,7 +330,7 @@ beforeAll(async () => {
         path: '/api/community-connections',
         routes: createCommunityConnectionsRoutes(getRemotePairingService(), navigation as never),
       },
-      { path: '/api/communities', routes: createRemoteCommunitiesRoutes() },
+      ...remoteCommunityGroups(),
       stepUpFixtureRoutes({
         ownerId: () => 'owner-a',
         checkPassword: async (password) => (password === OWNER_PASSWORD ? 'ok' : 'wrong'),

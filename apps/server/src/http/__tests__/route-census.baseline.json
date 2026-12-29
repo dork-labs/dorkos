@@ -576,7 +576,6 @@
     "POST /api/communities/:ref/rooms/:roomId/entries/:entryId/reports",
     "POST /api/communities/:ref/rooms/:roomId/halt",
     "POST /api/communities/:ref/rooms/:roomId/membership",
-    "POST /api/communities/:ref/rules/accept",
     "POST /api/community-connections",
     "POST /api/community-connections/:ref/cancel",
     "POST /api/community-connections/:ref/poll",
@@ -922,6 +921,7 @@
     "PUT /api/test/account-world",
     "PUT /api/todo-promises/:id/confirmation",
     "PUT /api/tunnel",
-    "PUT /api/work-queues/stopped"
+    "PUT /api/work-queues/stopped",
+    "PUT /api/communities/:ref/rules/acceptance"
   ]
 }

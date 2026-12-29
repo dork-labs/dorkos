@@ -364,6 +364,27 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
     2,
     '`cloud.check_community_name` answers `spaces_disabled` while spaces are off, and `noStore`.'
   ),
+  // The spaces switch on the remote spaces' routes, folded in as each capability's `spaceGate`.
+  ...Object.fromEntries(
+    [
+      'GET /api/communities/:ref/agents',
+      'POST /api/communities/:ref/agents/:localAgentId/enroll',
+      'DELETE /api/communities/:ref/agents/:localAgentId',
+      'POST /api/communities/:ref/rooms/:roomId/agents/:localAgentId/membership',
+      'DELETE /api/communities/:ref/rooms/:roomId/agents/:localAgentId/membership',
+      'GET /api/communities/:ref/dms',
+      'POST /api/communities/:ref/dms',
+      'PUT /api/communities/:ref/agents/:localAgentId/dms',
+      'GET /api/communities/:ref/dms/:roomId/entries',
+      'GET /api/communities/:ref/rooms/:roomId/standing',
+      'PUT /api/communities/:ref/rules/acceptance',
+      'PUT /api/communities/:ref/me/display-name',
+      'POST /api/communities/:ref/rooms/:roomId/entries/:entryId/reports',
+    ].map((door) => [
+      `${door} skips ALL /api/communities/*`,
+      covers(1, 'Its `spaceGate` answers `spaces_disabled` first while spaces are off.'),
+    ])
+  ),
   // The hosted-space account doors and reads fold the same gate in as their `hosted-spaces` precheck.
   ...Object.fromEntries(
     [

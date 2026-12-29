@@ -374,7 +374,6 @@ describe('main HTTP admission through the real app', () => {
       '/api/onboarding',
       '/api/config/backups',
       '/api/marketplace',
-      '/api/shapes',
       '/api/lan-access',
       '/api/search',
       '/',

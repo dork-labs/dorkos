@@ -112,7 +112,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 68 -> 60: a backup copy, first run, a shared browser profile, a restart, the credits choice, an
 // agent’s details, linking to a hub and previewing a package (DOR-4978).
 // 60 -> 49: saving and trying a runtime's key, and five connected-app changes (DOR-4978).
-const PENDING_CEILING = 49;
+// 49 -> 36: the owner's agents, direct messages and conduct in a space (DOR-4978).
+const PENDING_CEILING = 36;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

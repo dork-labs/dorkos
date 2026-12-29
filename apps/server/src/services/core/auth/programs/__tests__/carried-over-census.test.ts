@@ -18,6 +18,7 @@
  *   registry's `callerBarContext` refuses a key at either; the `agent-shell`
  *   bar (DOR-5645) wants that too, and only through its own door, which a
  *   request carrying a key never is;
+ * - the `space-owner` bar (DOR-4978), run as the mount runs it: a key is never the owner;
  * - the `mini-app` bar (DOR-4978): a write behind it has a `person` answer in `KEY_WRITES`, so
  *   the key rule the mount runs refuses every key, whatever its level. Its forward reads run the
  *   forward read bar here; its room reads are listed, as on the paths they had;
@@ -78,6 +79,8 @@ import { createServerPrincipal } from '../../../../connectors/principal/server-p
 import { refuseUntrustedSourceWrite } from '../../../../../lib/http/package-source-bar.js';
 import { assessPlace } from '../../../../../lib/http/place-bar.js';
 import { assessLocalBrowser } from '../../../../../lib/http/local-browser-bar.js';
+import { assessSpaceOwner } from '../../../../../routes/space-owner-bar.js';
+import { createRoomSubsystem, setRoomService } from '../../../../rooms/index.js';
 import { refuseForwardRead } from '../../../../../routes/extensions-forward-bar.js';
 import { keyWritesOf } from '../../../../../lib/program-reach/key-writes.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
@@ -125,6 +128,7 @@ import {
 import { keepCreditsOutOfProjectCapability } from '../../../runtime-doors/account-rules/project-credits-capability.js';
 
 import { accountRuleCapabilities } from '../../../runtime-doors/account-rules/account-rule-capabilities.js';
+import '../../../../../__tests__/wire-member-directory.js';
 
 /** The domains that hold every person-barred capability, with stand-in deps. */
 const BARRED_DOMAINS = [
@@ -241,6 +245,7 @@ type Verdict =
   | 'local-browser'
   | 'decision-authority'
   | 'package-source'
+  | 'space-owner'
   | 'place'
   | 'connector-program'
   | 'connector-requester'
@@ -337,6 +342,10 @@ async function verdictOf(
     const refused = refuseUntrustedSourceWrite(keyFacts(http.method), http.packageSourceWrite!);
     return refused ? 'package-source' : 'reached';
   }
+  // The owner's spaces (DOR-4978): the bar itself, on a read as on a write.
+  if (http.callerBar === 'space-owner') {
+    return assessSpaceOwner(keyFacts(http.method)).ok ? 'reached' : 'space-owner';
+  }
   // A mini app's own writes (DOR-4978): no key may, whatever its level.
   if (http.callerBar === 'mini-app') {
     if (http.miniAppDoor === 'forward-read' || http.miniAppDoor === 'forward-agents-read') {
@@ -414,6 +423,8 @@ beforeAll(() => {
   configManager.set('auth', { enabled: false });
   const db = createTestDb();
   initAuth(db, home);
+  // The space-owner bar resolves its caller as a room author.
+  setRoomService(createRoomSubsystem({ db }).service);
   const now = new Date();
   db.insert(userTable)
     .values({
@@ -452,6 +463,16 @@ describe('what a carried-over program can reach (Security t2d, condition a)', ()
       'program.revoke': 'person-bar',
       'program.update': 'person-bar',
     });
+  });
+
+  it('stops the key at the space-owner bar for being a key, not for a missing service', () => {
+    const owner: RequestFacts = {
+      ...keyFacts('GET'),
+      headers: { host: 'localhost' },
+      user: { userId: OWNER, credential: 'cookie', sessionId: 'session-1' },
+    };
+    expect(assessSpaceOwner(owner).ok).toBe(true);
+    expect(assessSpaceOwner(keyFacts('GET')).ok).toBe(false);
   });
 
   it('invokes every person-barred capability boot composes, so a new one is counted', () => {
