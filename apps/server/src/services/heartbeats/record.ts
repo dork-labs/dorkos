@@ -12,10 +12,14 @@
 import type { AuditOutcome } from '@dorkos/shared/audit-schemas';
 import type { BeatOutcome } from '@dorkos/shared/heartbeat-schemas';
 import { recordAudit } from '../record/audit/audit-trail.js';
+import type { HeartbeatFileVersion } from './marked-file/file-version.js';
 import type { HeartbeatStore } from './heartbeat-store.js';
 
 /** How long a beat row is kept. Its audit row stays forever. */
 export const BEAT_RETENTION_MS = 90 * 24 * 60 * 60 * 1000;
+
+/** What a beat's row says when its turn ran from a file that carries a mark. */
+const MARKED_FILE = 'a marked HEARTBEAT.md';
 
 /** The longest record line, matching `end_beat`'s summary cap. */
 const SUMMARY_MAX = 200;
@@ -45,6 +49,8 @@ export interface BeatRecord {
   causedBy?: string;
   /** Why it was refused or failed, when it was. */
   reason?: string;
+  /** The version of `HEARTBEAT.md` its turn ran from. */
+  file?: Pick<HeartbeatFileVersion, 'marked' | 'auditId'>;
 }
 
 /**
@@ -70,6 +76,10 @@ export function recordBeat(record: BeatRecord): { seq: number; id: string } | un
     record.summary.length > SUMMARY_MAX
       ? `${record.summary.slice(0, SUMMARY_MAX - 1)}…`
       : record.summary;
+  const links = {
+    ...(record.causedBy ? { causedBy: record.causedBy } : {}),
+    ...(record.file?.marked && record.file.auditId ? { fileChange: record.file.auditId } : {}),
+  };
   const event = recordAudit({
     actor: agentActor(record.agent),
     source: { surface: 'system', ...(record.sessionId ? { sessionId: record.sessionId } : {}) },
@@ -79,7 +89,8 @@ export function recordBeat(record: BeatRecord): { seq: number; id: string } | un
     outcome: AUDIT_OUTCOME[record.outcome],
     ...(record.reason ? { reason: record.reason } : {}),
     summary,
-    ...(record.causedBy ? { links: { causedBy: record.causedBy } } : {}),
+    ...(record.file?.marked ? { change: [{ field: 'Ran from', after: MARKED_FILE }] } : {}),
+    ...(Object.keys(links).length > 0 ? { links } : {}),
     visibility: 'space',
   });
   return event ? { seq: event.seq, id: event.id } : undefined;

@@ -268,6 +268,10 @@ const ROOM_HALTS_REFUSED: RefusedGroup = [
 
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
+  [
+    'clearing the mark on an agent’s HEARTBEAT.md is the owner’s',
+    ['POST /api/agents/:agentId/heartbeat/clear-mark'],
+  ],
   CONNECTIONS_REFUSED,
   AGENT_SHELL_REFUSED,
   // The mini apps' ready gate (`routes/extensions-ready-gate.ts`) and the

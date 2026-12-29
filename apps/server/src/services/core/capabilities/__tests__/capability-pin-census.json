@@ -253,6 +253,7 @@
   "harness.move_skill tier=act area=- audience=person mcp=-",
   "harness.status tier=observe area=- audience=- mcp=-",
   "heartbeat.choose_triage_credits tier=act area=- audience=person mcp=-",
+  "heartbeat.clear_file_mark tier=act area=- audience=person mcp=-",
   "heartbeat.end_beat tier=act area=- audience=- mcp=in-session",
   "heartbeat.status tier=observe area=- audience=- mcp=in-session,external",
   "heartbeat.view_page tier=observe area=- audience=person mcp=-",

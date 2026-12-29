@@ -263,6 +263,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'heartbeat.view_page',
   'heartbeat.wakers_off',
   'heartbeat.choose_triage_credits',
+  'heartbeat.clear_file_mark',
   'runs.chat_runs',
   'runs.account_waits',
   'runs.clear_turn_usage',

@@ -346,6 +346,7 @@ export const OPERATION_ROUTES = {
   "health.get": { method: "GET", path: "/health" },
   "health.getDeep": { method: "GET", path: "/health/deep" },
   "heartbeat.choose_triage_credits": { method: "PUT", path: "/heartbeats/triage-credits" },
+  "heartbeat.clear_file_mark": { method: "POST", path: "/agents/{agentId}/heartbeat/clear-mark" },
   "heartbeat.view_page": { method: "GET", path: "/agents/{agentId}/heartbeat" },
   "heartbeat.wakers_off": { method: "GET", path: "/heartbeats/wakers-off" },
   "hub.createComputersLinkCode": { method: "POST", path: "/hub/computers/link-code" },

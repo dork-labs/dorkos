@@ -29,7 +29,7 @@ import { mountRelayRoutes } from './relay-routes.js';
 import { sessionOriginResolvers } from '../reads/session-origins.js';
 import { connectorEventMiniApps } from './capability-wiring/connector-event-mini-apps.js';
 import * as heartbeats from '../../services/heartbeats/index.js';
-import { heartbeatTurnMarks } from './capability-wiring/heartbeat-turn-marks.js';
+import { heartbeatMarks } from '../records/agent-file-wiring.js';
 import { localBirthGuard } from '../computers/agent-run-starts.js';
 import { chatStaysOnNow } from '../computers/remote-hand-over.js';
 import { getRunRecord, handOverTurn, turnPort } from '../../services/runs/index.js';
@@ -272,7 +272,7 @@ export function mountCoreRoutes(refs: ServerRefs, built: MountCoreRoutesInput) {
     turnPort,
     // A watch fire for a beat's chat waits for its next beat, which reads it once (one-wake §10.4 gap 4).
     watchItems: () => getRunRecord()?.wakes,
-    turnMarks: heartbeatTurnMarks,
+    ...heartbeatMarks(),
   });
   sessionListBroadcaster.setOriginResolvers({ ...origins });
   // Who may read each session's transcript (spec `audit-trail` §3.4): an

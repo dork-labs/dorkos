@@ -100,6 +100,25 @@ Rules a change here must keep:
 - **Nobody lifts their own pause.** `resume` refuses an agent actor whose id is the paused agent's, and an `unidentified` caller (it could be that agent). Anyone may pause anyone, DorkBot included.
 - **No approval card, ever.** `agent.pause` and `agent.resume` are `act` with no area, and `NEVER_ASKS_ACTIONS` in `permission-enforcement.ts` keeps them out of every area even if one is declared. A revoked identity is still refused by the tier gate.
 
+## Changes to an agent's own files
+
+`services/record/agent-files` notices each change to an agent's `HEARTBEAT.md`, `SOUL.md`,
+`AGENTS.md` and `CLAUDE.md`, whichever way it was made, and keeps each version in
+`agent_file_versions` with the marks of the chats that made it.
+
+- **`agent.file_changed`** names the file, the chat, and what marked that chat
+  (`links.markEvents` points at its `turn.marked` rows). When the chat isn't known, the row says so.
+- **`agent.file_mark_cleared`** is the owner clearing a `HEARTBEAT.md`'s mark on the agent's
+  Heartbeat page (`heartbeat.clear_file_mark`). A file that goes back to an earlier unmarked
+  version is unmarked too, unless that version was recorded as unknown.
+- A `HEARTBEAT.md` in a folder DorkOS finds by itself is marked until a person clears it, unless
+  DorkOS already knows its text.
+- **A heartbeat's row** says when it ran from a marked `HEARTBEAT.md`, and `links.fileChange`
+  points at the change. Its turn starts with that mark, judged by the code a chat message's bound
+  uses (`chat-message-ceiling.ts`).
+
+`startup/records/agent-file-wiring.ts` joins these to turns, marks and heartbeats.
+
 ## One or the other, never both
 
 A choke point records an action in ONE of two ways:

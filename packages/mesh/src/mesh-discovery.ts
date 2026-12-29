@@ -709,7 +709,9 @@ export async function upsertAutoImported(
   // Upsert handles both new and existing agents — and refuses, writing nothing,
   // when this id already belongs to another directory.
   let outcome: AutoImportResult = 'registered';
-  const upserted = deps.registry.upsert(entry);
+  // Only a scan keeps a refusal report.
+  const cause = { foundByScan: duplicates !== undefined };
+  const upserted = deps.registry.upsert(entry, cause);
   if (upserted === 'awaiting-fold') {
     deps.logger.warn('[mesh] an agent waits for its id to be moved at the next start', {
       event: 'mesh.identity.awaiting_fold',
@@ -728,7 +730,7 @@ export async function upsertAutoImported(
     if (incumbent === undefined) {
       // Whatever the retry says is the answer — reporting `registered` for a
       // second refusal would put the lie back one layer down.
-      if (deps.registry.upsert(entry) === 'duplicate-id') {
+      if (deps.registry.upsert(entry, cause) === 'duplicate-id') {
         // No row to name, so say why, or the agent just never appears.
         deps.logger.warn(
           '[mesh] refused an agent whose id belongs to an agent elsewhere still under its old name',
@@ -742,11 +744,11 @@ export async function upsertAutoImported(
       }
     } else if (await incumbentReleasedManifest(incumbent.projectPath, manifest.id, deps)) {
       previous = { namespace: incumbent.namespace, projectPath: incumbent.projectPath };
-      deps.registry.relocate(manifest.id, projectPath);
+      deps.registry.relocate(manifest.id, projectPath, cause);
       // Re-run so the move carries the manifest's current fields too: `relocate`
       // moves the row, `upsert` syncs it, and the two together are what a
       // genuine move means.
-      deps.registry.upsert(entry);
+      deps.registry.upsert(entry, cause);
       deps.logger.info('[mesh] an agent moved to a new directory', {
         event: 'mesh.identity.relocated',
         agentId: manifest.id,

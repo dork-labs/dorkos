@@ -213,6 +213,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'PATCH /api/todo-promises/:id',
       'PUT /api/todo-promises/:id/confirmation',
       'POST /api/agents/:agentId/resume',
+      // Clearing the mark on a HEARTBEAT.md: `act`, no network mode, so the dispatcher refuses the network.
+      'POST /api/agents/:agentId/heartbeat/clear-mark',
       'POST /api/agents/:agentId/mcp-servers',
       'PATCH /api/agents/:agentId/mcp-servers/:name',
       'DELETE /api/agents/:agentId/mcp-servers/:name',

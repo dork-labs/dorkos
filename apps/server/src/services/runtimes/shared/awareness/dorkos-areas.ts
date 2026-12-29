@@ -268,6 +268,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // owner's answer to the credits offer (`heartbeat.choose_triage_credits`), person-only, so no
     // agent can call it. And the app's task and run reads (`tasks.view_*`, DOR-4978), and a
     // person's Heartbeat page (`heartbeat.view_page`), person-only: agents use heartbeat_status.
+    // And the owner's clearing of a HEARTBEAT.md's mark (`heartbeat.clear_file_mark`).
     covers: ['tasks_', 'tasks.', 'heartbeat.'],
     areas: ['tasks'],
   },

@@ -150,6 +150,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'onboarding.post_welcome': 'account-owner',
   // Running a held message now, which ends the agent's background work (DOR-4978).
   'sessions.switch_now': 'account-owner',
+  // The install's owner, clearing the mark on an agent's HEARTBEAT.md after reading it.
+  'heartbeat.clear_file_mark': 'account-owner',
   // The install's owner, in the hand guard's words: the agent computer's reads (DOR-4978).
   'computers.get_status': 'account-owner',
   'computers.get_frame': 'account-owner',

@@ -223,8 +223,16 @@ function boundSources(
   }
 }
 
-/** A stored row, and the sending agent and receiving chat it names, when it has them. */
-type SentRow = { ceilingJson: string; fromAgentPath?: string; toSessionId?: string };
+/**
+ * A stored row, and the sending agent and receiving chat it names, when it has them. The server
+ * names `toAgentPath` itself for a receiving chat with no record yet (a new heartbeat chat).
+ */
+export type SentRow = {
+  ceilingJson: string;
+  fromAgentPath?: string;
+  toSessionId?: string;
+  toAgentPath?: string;
+};
 
 /** The agent a chat belongs to, as the server holds it; wired with the launch note. */
 type ChatAgentLookup = (sessionId: string) => string | undefined;
@@ -234,6 +242,7 @@ let agentOfChat: ChatAgentLookup | undefined;
 
 /** The agent of a row's receiving chat, from the server's record, or `undefined`. */
 function receiverOf(row: SentRow): string | undefined {
+  if (row.toAgentPath !== undefined) return row.toAgentPath;
   try {
     return row.toSessionId ? agentOfChat?.(row.toSessionId) : undefined;
   } catch {

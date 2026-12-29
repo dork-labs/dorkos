@@ -17,6 +17,7 @@ import type {
   AgentIdentityChange,
   AgentIdentityObserver,
   AgentRegistryOptions,
+  RegistryWriteCause,
 } from './agent-registry-options.js';
 import { computeHealthStatus } from './health.js';
 import { OwnNicknames } from './own-nickname.js';
@@ -183,10 +184,11 @@ export class AgentRegistry {
    * path-incumbent delete fires only when the registration actually proceeds.
    *
    * @param agent - The agent entry to upsert
+   * @param cause - How the write came about, for the identity observer.
    * @returns `registered` when the row was written, `duplicate-id` when this id
    *   already sits at another directory and nothing was touched.
    */
-  upsert(agent: AgentRegistryEntry): UpsertResult {
+  upsert(agent: AgentRegistryEntry, cause: RegistryWriteCause = {}): UpsertResult {
     const now = new Date().toISOString();
 
     // FIRST: would this move an existing row to a new directory? If so, nothing
@@ -284,6 +286,7 @@ export class AgentRegistry {
         projectPath: agent.projectPath,
         name: agent.name,
         displayName: agent.displayName,
+        ...(cause.foundByScan ? { foundByScan: true } : {}),
       });
     }
 
@@ -323,9 +326,10 @@ export class AgentRegistry {
    *
    * @param id - The agent's ULID.
    * @param newPath - Absolute path the agent now lives at.
+   * @param cause - How the move came about, for the identity observer.
    * @returns `true` when the row was moved, `false` when no agent carries that id.
    */
-  relocate(name: string, newPath: string): boolean {
+  relocate(name: string, newPath: string, cause: RegistryWriteCause = {}): boolean {
     const id = agentIdOf(this.db, name);
     const existing = this.get(id);
     if (!existing) return false;
@@ -364,6 +368,7 @@ export class AgentRegistry {
         projectPath: newPath,
         name: existing.name,
         displayName: existing.displayName,
+        ...(cause.foundByScan ? { foundByScan: true } : {}),
       });
     }
     return outcome.moved;

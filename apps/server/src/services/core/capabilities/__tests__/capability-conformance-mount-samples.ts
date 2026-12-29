@@ -86,6 +86,8 @@ export function conformanceMountMoveSamples(
       source: '/nonexistent-conformance-folder',
     },
     'workspaces.delete': { id: 'nonexistent-conformance-workspace' },
+    // Clearing a HEARTBEAT.md's mark: the owner bar refuses the anonymous call before it runs.
+    'heartbeat.clear_file_mark': { id: 'conformance-agent', version: 'conformance-version' },
     // One package's detail, and forking a Shape: neither is here, so each refuses.
     'marketplace.read_package': { name: 'nonexistent-conformance-pkg' },
     'shapes.fork': { name: 'nonexistent-conformance-shape' },

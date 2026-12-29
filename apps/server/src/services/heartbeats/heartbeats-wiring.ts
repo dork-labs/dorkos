@@ -32,6 +32,8 @@ import { liveWakersOffReader } from './wakers-off/live-wakers-off.js';
 import { setWakersOffReader } from './wakers-off/wakers-off-capability.js';
 import type { SessionOriginResolvers } from '../session/origin/session-origin-overlays.js';
 import type { SpaceTurnPort } from '../runs/index.js';
+import type { FileVersionPort } from './marked-file/file-version.js';
+import { setHeartbeatMarkClearer } from './marked-file/file-mark-capability.js';
 import { createReportsToChain, OWNER_FALLBACK_ACCOUNT_ID } from './reports-to.js';
 import { HeartbeatStore } from './heartbeat-store.js';
 import type { CheckFreshBeatChat } from './beat-birth.js';
@@ -87,6 +89,8 @@ export interface HeartbeatsWiringDeps extends DeliveryDeps {
   turnPort: () => SpaceTurnPort | undefined;
   /** The run record's kept watch fires a beat reads (one-wake §10.4 gap 4); `undefined` before startup. */
   watchItems?: () => WatchItemsPort | undefined;
+  /** The versions of each agent's `HEARTBEAT.md`, and what they carry. */
+  fileVersions?: FileVersionPort;
   /** How a beat's mark is read and a refusal it causes recorded, for its room raises. */
   turnMarks: Pick<MarkedRaisePort, 'readOutsideWords' | 'refused' | 'beatStartSources'>;
 }
@@ -256,7 +260,12 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
     // Unreadable, nothing the prompt carried is taken as still kept: stale words never go.
     stillKept: (fireIds) => watchItems()?.stillKept(fireIds) ?? new Set(),
     todoPromises: deps.todoPromises,
-    launcher: createBeatTurnLauncher(deps.turnPort, deps.turnMarks.beatStartSources),
+    ...(deps.fileVersions ? { fileVersions: deps.fileVersions } : {}),
+    launcher: createBeatTurnLauncher(
+      deps.turnPort,
+      deps.turnMarks.beatStartSources,
+      deps.fileVersions
+    ),
     outbox,
     reports: { raises, managerOf, isAgent, presenceOf, nameOf },
     ownTurnRunning: (agentId) => ownTurnRunning(port, agentId),
@@ -337,6 +346,7 @@ export function startHeartbeats(deps: HeartbeatsWiringDeps): HeartbeatsHandle {
       setMarkedRaisePort(undefined);
       setHeartbeatStatusReader(undefined);
       setHeartbeatPageReader(undefined);
+      setHeartbeatMarkClearer(undefined);
       setWakersOffReader(undefined);
       hub.uninstall();
       outbox.stop();
@@ -434,6 +444,7 @@ function mountStatus(
       raises: parts.raises,
       managerOf: parts.managerOf,
       runner: parts.runner,
+      ...(deps.fileVersions ? { fileVersions: deps.fileVersions } : {}),
       enabled: parts.enabled(),
       runtimeRegistered: (runtime) => runtimeRegistry.has(runtime),
       isAgent,
@@ -450,6 +461,13 @@ function mountStatus(
     });
   // The person's Heartbeat page (`heartbeat.view_page`); the owner alone sees held words.
   setHeartbeatPageReader({ status });
+  // And the page's one way to clear what the file carries (`heartbeat.clear_file_mark`).
+  setHeartbeatMarkClearer(
+    deps.fileVersions && {
+      agent: (agentId) => parts.agents.get(agentId),
+      clear: (agentId, version) => deps.fileVersions!.clear(agentId, version),
+    }
+  );
   // An agent reads what anyone but the owner sees: no held words, no chat ids.
   setHeartbeatStatusReader({
     status: (agentId, days) => status(agentId, false, days),

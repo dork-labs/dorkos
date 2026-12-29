@@ -30,6 +30,7 @@ import { reportMarkRefused } from '../../shared/policy/mark-refusal-report.js';
 import {
   CLAUDE_CODE_OUTSIDE_TEXT_MATCHER,
   clearedReadSources,
+  noteMarkedFileRead,
   toolReadsOutsideText,
   withMcpEndpoint,
 } from '../../shared/tools/outside-text-tools.js';
@@ -118,6 +119,7 @@ export function outsideTextHookMatcher(
           id = sessionId();
           // A chat cleared of its launcher's mark owes the launcher's sources on a changed file.
           const owed = clearedReadSources('claude-code', id, hookInput.tool_name, input, place.cwd);
+          noteMarkedFileRead('claude-code', id, hookInput.tool_name, input, place);
           if (!reads && owed.length === 0) return {};
           if (reads) {
             const source = withMcpEndpoint(
