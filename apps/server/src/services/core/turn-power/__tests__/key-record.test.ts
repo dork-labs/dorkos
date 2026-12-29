@@ -1,7 +1,8 @@
 /**
  * The key record (`TurnPermissionLevel.byKey`): work an API key below Full autonomy starts says so
  * through the real turn seam and the chat's row, wherever that work goes on, and a turn somebody
- * else starts in the same chat does not. It never changes a level.
+ * else starts in the same chat does not. A turn DorkOS starts to carry that work on keeps the key's
+ * limit too.
  *
  * @vitest-environment node
  */
@@ -30,6 +31,9 @@ import {
 } from '../turn-levels.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
 import { TEAMMATE_LIMIT, ranUnder, ranWith } from './teammate-turn.fixture.js';
+import { installProgramReach } from '../../../../lib/program-reach/program-reach.js';
+import { installPrograms } from '../../../../lib/program-reach/__tests__/program-fixture.js';
+import { launcherTurnCeiling } from '../../../../routes/session-launcher.js';
 
 const ACT: TurnPermissionLevel = { asks: 'when-risky', reach: 'edit' };
 const KEY_ACT: TurnPermissionLevel = { ...ACT, byKey: true };
@@ -58,6 +62,7 @@ beforeEach(() => {
 afterEach(() => {
   setChatTurnRecordDb(undefined);
   resetLiveOutsiderTurns();
+  installProgramReach(null);
 });
 
 describe('which bounds carry the key record', () => {
@@ -91,21 +96,54 @@ describe('which bounds carry the key record', () => {
 });
 
 describe('a turn DorkOS starts to carry a key’s work on', () => {
-  it('keeps the record in this process and after two restarts, and lowers nothing', async () => {
-    // Purpose: fails if a wake, or a wake after a restart, loses whose work it is.
+  it('keeps the key’s limit in this process and after two restarts', async () => {
+    // Purpose: fails if a wake, or a wake after a restart, loses whose work it is or its limit.
     let chat = fresh();
     await ranUnder(chat, KEY_ACT);
-    expect(ceilingForCarryOn(chat)).toEqual({
-      permissionCeiling: KEY_RECORD_LEVEL,
-      continues: true,
-    });
-    expect(ceilingForAutomaticMove(chat)).toEqual(KEY_RECORD_LEVEL);
+    expect(ceilingForCarryOn(chat)).toEqual({ permissionCeiling: KEY_ACT, continues: true });
+    expect(ceilingForAutomaticMove(chat)).toEqual(KEY_ACT);
     for (const _ of [1, 2]) {
       chat = restarted(chat);
       const bound = ceilingForCarryOn(chat);
-      expect(bound).toEqual({ permissionCeiling: KEY_RECORD_LEVEL, continues: true });
+      expect(bound).toEqual({ permissionCeiling: KEY_ACT, continues: true });
       await ranWith(chat, bound);
-      expect(lastTurnLevelOf(chat)).toEqual({ ...FULL, byKey: true });
+      expect(lastTurnLevelOf(chat)).toEqual(KEY_ACT);
+    }
+  });
+
+  it.each(['in this process', 'after a restart'])(
+    'keeps it %s once the owner stops trusting the key',
+    async (when) => {
+      // Purpose: the limit comes from what the turn started with, not from the key's settings now.
+      const key = (wordsTrusted: boolean) =>
+        installPrograms([
+          { id: 'key', row: { reach: 'all', levelJson: JSON.stringify(ACT), wordsTrusted } },
+        ]);
+      key(true);
+      const start = launcherTurnCeiling({ kind: 'program', keyId: 'key' }, {} as never);
+      expect(start).toEqual({ permissionCeiling: KEY_ACT });
+      const first = fresh();
+      await ranWith(first, start);
+      key(false);
+      const chat = when === 'after a restart' ? restarted(first) : first;
+      await ranWith(chat, ceilingForCarryOn(chat));
+      expect(lastTurnLevelOf(chat)).toEqual(KEY_ACT);
+    }
+  );
+
+  it('holds to the level the turn ran at while its limit cannot be saved', async () => {
+    const chat = fresh();
+    setChatTurnRecordDb(undefined);
+    await ranUnder(chat, KEY_ACT);
+    expect(ceilingForCarryOn(chat)).toEqual({ permissionCeiling: KEY_ACT, continues: true });
+  });
+
+  it('adds no limit after a key at Full autonomy, or an agent’s own turn', async () => {
+    for (const ceiling of [withKeyRecord(FULL), ACT]) {
+      const chat = fresh();
+      await ranUnder(chat, ceiling);
+      expect(ceilingForCarryOn(chat)).toEqual({ continues: true });
+      expect(ceilingForCarryOn(restarted(chat))).toEqual({ continues: true });
     }
   });
 
@@ -149,10 +187,16 @@ describe('where a key’s chat goes on under another id', () => {
       mergedHolds(a, b).lastTurnLimit;
     expect(limitOf(row(false, key), row(false, null))).toBe(key);
     expect(limitOf(row(false, null), row(false, null))).toBeNull();
-    expect(limitOf(row(true, 'none'), row(false, key))).toBe(JSON.stringify(KEY_RECORD_LEVEL));
+    expect(limitOf(row(true, 'none'), row(false, key))).toBe(key);
     expect(JSON.parse(limitOf(row(true, storedLimitOf(ACT)), row(false, key))!)).toEqual([
       ACT,
-      KEY_RECORD_LEVEL,
+      KEY_ACT,
+    ]);
+    // Two keys' limits are both kept, so the joined chat is never looser than either.
+    const ask: TurnPermissionLevel = { asks: 'always', reach: 'edit', byKey: true };
+    expect(JSON.parse(limitOf(row(false, key), row(false, storedLimitOf(ask)))!)).toEqual([
+      KEY_ACT,
+      ask,
     ]);
     // A limit nobody knows stays unknown, which holds the turn to the runtime's default.
     expect(limitOf(row(true, null), row(false, key))).toBeNull();
