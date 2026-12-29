@@ -503,8 +503,9 @@ export interface OperatingSkill {
  * - 78: App Builder Pack 1.1.9 (DOR-4852): an update card shows the app's new reach first,
  *   then its changed files; an agent seeded at 77 would not know what the card asks.
  * - 79: `scheduling-tasks` names a current Claude model; 78's example copied a retired one.
+ * - 80: `waiting-for-a-busy-computer` calls `git commit` and `git push` light, as the gate does.
  */
-export const OPERATING_SKILLS_VERSION = 79;
+export const OPERATING_SKILLS_VERSION = 80;
 
 /**
  * The canonical pack, umbrella skill first. Every entry is validated against the

@@ -34,8 +34,8 @@ import type { OperatingSkill } from '../pack.js';
 export const waitingForABusyComputer: OperatingSkill = {
   name: 'waiting-for-a-busy-computer',
   description:
-    'Use before you run a build, a test suite, a typecheck, lint, an install, a verify script, ' +
-    'a Docker image build, or a git commit or push that runs hooks, and when a shell command ' +
+    'Use before you run a build, a test suite, a typecheck, lint, an install, a verify script ' +
+    'or a Docker image build, and when a shell command ' +
     'seems stuck before it starts, the chat says it is waiting for the computer to calm down, ' +
     "or a run stops with exit 75. Covers which commands wait in the computer's one line for " +
     'heavy jobs and which run at once, what a wait looks like and how long it lasts, what only ' +
@@ -63,12 +63,14 @@ DorkOS reads the command itself, through \`env\`, \`nice\`, \`nohup\`, \`timeout
   \`test:e2e\` and the like), including through \`exec\`, \`dlx\`, \`npx\` and
   \`--filter\`. \`bun test\` follows the one-file rule.
 - \`vite build\`, \`next build\`, \`docker build\`, \`docker buildx build\`, compose builds
-- \`git commit\` and \`git push\`, because they run hooks
 - \`cargo build\`, \`test\`, \`check\`, \`clippy\`, \`run\`, \`install\`
 
 Asking any of them for \`--version\` or \`--help\` is light. Everything else is
-light, \`ls\`, \`git status\` and one test file included. The person can add or
-remove commands in settings.
+light, \`ls\`, \`git commit\`, \`git push\` and one test file included. The person can
+add or remove commands in settings.
+
+One heavy part makes the whole shell call wait: \`npm test && git commit\` waits,
+commit and all. Run the commit as its own call, once the checks pass.
 
 ## What a wait looks like
 

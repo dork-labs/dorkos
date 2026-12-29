@@ -718,9 +718,10 @@ describe('waiting-for-a-busy-computer', () => {
     expect(flat).toContain('Next in line.');
   });
 
-  it("states the classifier's one-file rule and that commits and pushes are heavy", () => {
+  it("states the classifier's one-file rule and that commits and pushes are light", () => {
     expect(flat).toContain('exactly one test file');
-    expect(flat).toContain('`git commit` and `git push`, because they run hooks');
+    expect(flat).toContain('Everything else is light, `ls`, `git commit`, `git push`');
+    expect(flat).toContain('Run the commit as its own call, once the checks pass.');
     expect(flat).toContain('`playwright test`, even for one file');
   });
 
