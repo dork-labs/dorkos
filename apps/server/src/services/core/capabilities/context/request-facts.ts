@@ -7,6 +7,7 @@
  * @module services/core/capabilities/context/request-facts
  */
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
+import type { Problem } from '@dorkos/shared/problem';
 import type { SpaceInCall } from '@dorkos/shared/permissions';
 import { localSpaceId } from '../../../../lib/identity/space-id.js';
 import type { SettingsCaller } from '../../config/settings-read/settings-caller.js';
@@ -241,6 +242,12 @@ export interface CapabilityRequestFacts {
    * request fact. Nothing is asked until a handler asks it about `operator-only` settings.
    */
   readonly configWrite?: ConfigWriteAuthority;
+  /**
+   * The front-door bar for opening network access on this request (`lib/http/front-door-bar.ts`,
+   * subject `network access`), only for the capability that declares the `frontDoorPerCall`
+   * request fact. Nothing is asked until the handler runs it: the refusal, or `null`.
+   */
+  readonly frontDoorPerCall?: () => Problem | null;
   /**
    * The answers about its caller a capability declares (`http.callerFacts`), and no others. Absent
    * for a capability that declares none, and on MCP and in-process calls.

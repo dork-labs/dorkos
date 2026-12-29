@@ -15,6 +15,7 @@ import type { Problem } from '@dorkos/shared/problem';
 
 import type { FirstSendBarWord, PersonRefusal } from '../../../../lib/http/person-bar.js';
 import type { LiveConnectionKind } from '../../auth/sessions/live-holds.js';
+import type { RoomViewer } from '../../member-checks/member-gate.js';
 import type { LaunchPlaceRefusal, SessionLauncher } from '../../../session/launch/launch-caller.js';
 
 /** Ask the app for the person's session, when that is all the caller is missing. */
@@ -182,6 +183,11 @@ export interface HttpCallerFacts {
   readonly signInAsked?: boolean;
   /** End what this call opened when the sign-in that opened it ends. */
   readonly signInLifetime?: SignInLifetimeFact;
+  /**
+   * Who a report's sender is in the rooms, read as the feedback route read them: `undefined` for a
+   * caller nobody can resolve, since the report still sends without the room.
+   */
+  readonly feedbackReader?: () => RoomViewer | undefined;
   /** End what this call opened when the sign-in or the API key that opened it ends. */
   readonly credentialLifetime?: CredentialLifetimeFact;
   /**

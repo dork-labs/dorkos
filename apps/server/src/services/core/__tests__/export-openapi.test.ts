@@ -145,9 +145,11 @@ describe('export-openapi', () => {
     // One verb: the index is derived and nothing writes to it through the API.
     expect(Object.keys(search ?? {})).toEqual(['get']);
     expect(search?.get?.tags).toEqual(['Search']);
+    // Promised to outside callers, on the mount as by hand.
+    expect(search?.get).toMatchObject({ 'x-stability': 'stable' });
     // The access model is the half of this route a reader most needs from the
     // reference, since no request shape reveals it.
-    expect(search?.get?.description).toContain('never reaches a transcript');
+    expect(search?.get?.description).toContain('never a person’s own chat');
     expect(search?.get?.description).toContain('warnings');
   });
 

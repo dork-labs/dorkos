@@ -3,7 +3,7 @@
  * one thing that must never be true of it: that a machine reaches the operator's
  * session history (message-search spec §6.1, §7).
  *
- * Driven through supertest against the real router, the real `RoomService` and a
+ * Driven through supertest against the real capability mount (`search.list`), the real `RoomService` and a
  * real index, because the subject is a seam: what the identity middleware leaves
  * on `res.locals`, who `resolveCaller` makes of that, and what the rooms domain
  * then says that caller may see.
@@ -26,7 +26,7 @@ import {
 } from '../../services/rooms/index.js';
 import { SearchIndexer, searchAnswerer } from '../../services/search/index.js';
 import { roomsSource } from '../../services/search/registry.js';
-import { createSearchRoutes } from '../search.js';
+import { searchGroup } from './search-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 
 // The routes are served through the `/api` chain, whose host guard and session
@@ -58,19 +58,16 @@ let agentId: string;
  *   still says a machine is calling.
  */
 function buildApp(identity?: AgentIdentity, presentsHeader = identity !== undefined) {
-  return honoGroupListener(
-    { path: '/api/search', routes: createSearchRoutes({ answer: searchAnswerer(db) }) },
-    {
-      before: async (c, next) => {
-        if (identity) c.set('agentIdentity', identity);
-        const { headers } = c.env.incoming;
-        if (presentsHeader && headers['x-dorkos-agent'] === undefined) {
-          headers['x-dorkos-agent'] = 'token-for-ana';
-        }
-        await next();
-      },
-    }
-  );
+  return honoGroupListener(searchGroup(searchAnswerer(db)), {
+    before: async (c, next) => {
+      if (identity) c.set('agentIdentity', identity);
+      const { headers } = c.env.incoming;
+      if (presentsHeader && headers['x-dorkos-agent'] === undefined) {
+        headers['x-dorkos-agent'] = 'token-for-ana';
+      }
+      await next();
+    },
+  });
 }
 
 function seedRoom(id: string): void {

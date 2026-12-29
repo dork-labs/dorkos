@@ -4,10 +4,11 @@
  * DOR-2946; ADR 261015-042933 rules 4 and 5). The changes that open access
  * wider stay here, by hand; the reads and the changes that only narrow access
  * (the status, presence, devices and passkey list, Pause, ending use from the
- * web and Unlink) are capabilities the mount serves on the same paths
+ * web and Unlink), and what the web may do here (`PATCH /level`), are
+ * capabilities the mount serves on the same paths
  * (`services/core/session-relay-doors/session-relay-capabilities.ts`, DOR-4978).
  *
- * - `POST /hub-link`, `PATCH /level` and `POST /resume`: behind
+ * - `POST /hub-link` and `POST /resume`: behind
  *   {@link requirePersonAtThisComputer}, the owner using the app at this
  *   computer or signed in on an encrypted connection (DOR-3172), so neither
  *   the relay itself nor a plain-`http` network sign-in can link a computer,
@@ -39,22 +40,20 @@
  *
  * @module routes/session-relay
  */
-import { createHash } from 'node:crypto';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import {
-  SessionRelayLevelBodySchema,
   SessionRelayLinkBodySchema,
   type SessionRelayDevice,
   type SessionRelayLinkRefusal,
   type SessionRelayPresence,
 } from '@dorkos/shared/session-relay-link';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody, validationProblem, type ProblemStatus } from '@dorkos/http-kit';
+import { problem, readJsonBody, type ProblemStatus, sendProblem } from '@dorkos/http-kit';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
-import { requirePersonAtThisComputer } from '../lib/caller-authority.js';
+import { refuseWebChatCaller } from '../lib/http/front-door-bar.js';
 import { currentServerRole } from '../lib/server-role.js';
 import { recordAudit } from '../services/record/audit/audit-trail.js';
 import { canExpose } from '../services/core/auth/exposure-guard.js';
@@ -90,6 +89,7 @@ import {
 } from './session-relay-passkeys.js';
 import { apiNotFound } from '../http/unclaimed.js';
 import {
+  relayLinkHash,
   statusOf,
   type SessionRelayDoorDeps,
 } from '../services/core/session-relay-doors/session-relay-capabilities.js';
@@ -268,15 +268,6 @@ function audit(
   });
 }
 
-/** Identify the exact pinned link without putting its credential in a held action. */
-function relayLinkHash(pin: RelayPin | null): string {
-  return createHash('sha256')
-    .update(
-      JSON.stringify(pin ? [pin.computerId, pin.hubOrigin, pin.pinnedAt, pin.relaySecret] : null)
-    )
-    .digest('hex');
-}
-
 /**
  * Build the routes mounted at `/api/session-relay`.
  *
@@ -290,14 +281,8 @@ export function createSessionRelayRoutes(deps: SessionRelayRouteDeps = liveDeps)
 
   /** The person-at-this-computer bar's refusal, or `undefined` to go on. */
   function refusePerson(c: Context<ApiEnv>): Response | undefined {
-    const refusal = requirePersonAtThisComputer(honoRequestFacts(c));
-    if (!refusal) return undefined;
-    return problem(c, 'operator_only', {
-      detail:
-        refusal === 'not-at-this-computer'
-          ? 'Change this on the computer DorkOS runs on.'
-          : 'Only you can change this, in the app on this computer.',
-    });
+    const refusal = refuseWebChatCaller(honoRequestFacts(c));
+    return refusal && sendProblem(c, refusal);
   }
 
   /** The password step-up's refusal, or `undefined` once it matched. */
@@ -358,43 +343,6 @@ export function createSessionRelayRoutes(deps: SessionRelayRouteDeps = liveDeps)
         audit('link', 'create', `Linked this computer to ${result.pin.hubOrigin}`, 'ok');
         return c.json(status());
       },
-    });
-  });
-
-  router.patch('/level', on, async (c) => {
-    const refusal = refusePerson(c);
-    if (refusal) return refusal;
-    const parsed = SessionRelayLevelBodySchema.safeParse(readJsonBody(c));
-    if (!parsed.success) {
-      return validationProblem(c, parsed.error, { detail: 'Choose chat or full.' });
-    }
-    const { level } = parsed.data;
-    const requestedLink = relayLinkHash(deps.readPin());
-    if (level === 'full' && !deps.ownerExists()) {
-      return noOwner(c);
-    }
-    const run = async () => {
-      let changed = false;
-      const pin = await withRelayPinLock(() => {
-        if (level === 'full' && relayLinkHash(deps.readPin()) !== requestedLink) {
-          changed = true;
-          return null;
-        }
-        return deps.updatePin({ level });
-      });
-      if (changed) return linkChanged(c);
-      if (!pin) return notLinked(c);
-      audit('level', 'modify', `Set what the web may do here to ${pin.level}`, 'ok');
-      return c.json(status());
-    };
-    if (level !== 'full' || deps.readPin()?.level === 'full') return run();
-    return runFrontDoorWrite(c, {
-      kind: 'session-relay.level',
-      target: 'web-access',
-      input: { level, linkHash: requestedLink },
-      reason: 'Allow Full control from the web.',
-      subject: 'chatting from the web',
-      run,
     });
   });
 

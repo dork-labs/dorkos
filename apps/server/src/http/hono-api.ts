@@ -124,7 +124,6 @@ import { MAC_HOME_PATHS, createMacHomePathsRoutes } from '../routes/mac-home-pat
 import { createDevicesRoutes } from '../routes/devices.js';
 import { createOwnerFactorRoutes } from '../routes/owner-factors.js';
 import { createRemoteCommunitiesRoutes } from '../routes/remote-communities.js';
-import { createSearchRoutes, type SearchRouterDeps } from '../routes/search.js';
 import { createSessionLocationsRoutes } from '../routes/session-locations.js';
 import { createSessionRoutes, type SessionRouteDeps } from '../routes/sessions.js';
 import type { ShapeDoorDeps } from '../services/shapes/shape-list-capability.js';
@@ -136,7 +135,6 @@ import { createTestControlRoutes, type TestControlDeps } from '../routes/test-co
 import { createTestAccountWorldRoutes } from '../routes/test-account-world.js';
 // Serves no route: it hands the capability mount the person's own tunnel when it loads.
 import '../routes/tunnel.js';
-import { createLanAccessRoutes } from '../routes/lan-access.js';
 import type { GlobalMcpStore } from '../services/mesh/global-mcp/global-mcp-store.js';
 import type { GlobalMcpToolLedger } from '../services/mesh/global-mcp/global-mcp-tools.js';
 import eventsRoutes from '../routes/events.js';
@@ -152,8 +150,6 @@ import { serverRolePolicy } from '../startup/compose/role-policy.js';
  * answer the `/api` 404.
  */
 export interface ComposedGroupDeps {
-  /** The message index (`/api/search`). */
-  search?: SearchRouterDeps;
   /** The activity feed, for the routes that record to it; the capability mount serves `/api/activity`. */
   activity?: ActivityService;
   /**
@@ -415,7 +411,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // Always mounted; its account rules record changes in the activity feed when handed one.
   app.route('/api/runtimes', createRuntimesRoutes({ activity: deps.activity }));
   // Owner-only front doors (network access, DorkOS account), behind the same chain.
-  app.route('/api/lan-access', createLanAccessRoutes());
   app.route('/api/cloud', cloudRoutes);
   // Settings → Backups: its own group, beside config (DOR-4253).
   app.route('/api/config/backups', createConfigBackupsRoutes());
@@ -456,7 +451,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     app.route('/api/marketplace', createMarketplaceRoutes(deps.marketplace));
   }
   if (deps.profile) app.route('/api/profile', createProfileRouter(deps.profile));
-  if (deps.search) app.route('/api/search', createSearchRoutes(deps.search));
   if (deps.tasks) {
     // The person at this computer is asked to step up before a task change (DOR-3330).
     app.use('/api/tasks', askForPersonBeforeTaskWrite());

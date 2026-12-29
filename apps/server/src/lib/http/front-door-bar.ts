@@ -28,6 +28,7 @@ import {
   readCallerAuthority,
   refuseFrontDoorChange,
   requireOperatorCookieUnderLogin,
+  requirePersonAtThisComputer,
 } from '../caller-authority.js';
 import { logger } from '../logger.js';
 import { assessAccountOwner } from './account-owner-bar.js';
@@ -97,6 +98,23 @@ function refuseOwnTunnelStart(facts: RequestFacts): Problem | undefined {
   return refuseAtTheFrontDoor(facts, 'remote access');
 }
 
+/**
+ * Opening DorkOS to the network (`POST /api/lan-access`): the cookie bar under login, the
+ * trusted-caller bar, then the front door. Turning it off asks none of them.
+ *
+ * @param facts - The real inbound request's facts.
+ * @returns The refusal's problem, or `undefined` when the caller may go on.
+ */
+function refuseOpeningNetwork(facts: RequestFacts): Problem | undefined {
+  const cookieRefusal = requireOperatorCookieUnderLogin(facts, 'network access');
+  if (cookieRefusal) return problemBody('person_only', { detail: `${cookieRefusal.error}.` });
+  if (!trustedCaller(readCallerAuthority(facts))) {
+    logger.warn('[LanAccess] Refused to open network access for an agent');
+    return problemBody('person_only', { detail: `${OPERATOR_ONLY_CONFIG_ERROR}.` });
+  }
+  return refuseAtTheFrontDoor(facts, 'network access');
+}
+
 /** What the person bar says about a trusted code source (`routes/extensions-trusted-sources.ts`). */
 const TRUST_BAR: PersonBarCopy = {
   code: 'person_only',
@@ -136,6 +154,43 @@ function refuseSignInChecks(facts: RequestFacts): Problem | undefined {
   return problemBody('owner_only', { detail: 'Sign in to change sign-in checks.' });
 }
 
+/** What anyone but the owner in person hears about chatting from the web. */
+const WEB_CHAT_OWNER_ONLY = 'Only you can change this, in the app on this computer.';
+
+// Not exported: routes use `refuseWebChatCaller`, which the owner-checks ratchet counts.
+function webChatCallerRefusal(facts: RequestFacts): Problem | undefined {
+  const refusal = requirePersonAtThisComputer(facts);
+  if (!refusal) return undefined;
+  const elsewhere = refusal === 'not-at-this-computer';
+  const detail = elsewhere ? 'Change this on the computer DorkOS runs on.' : WEB_CHAT_OWNER_ONLY;
+  return problemBody('operator_only', { detail });
+}
+
+/**
+ * The owner in person at this computer, for chatting from the web: refused `operator_only` in two
+ * sentences, one for the place and one for everyone else. The hand routes in
+ * `routes/session-relay.ts` ask it.
+ *
+ * @param facts - The real inbound request's facts.
+ * @returns The refusal's problem, or `undefined` when the caller may go on.
+ */
+export function refuseWebChatCaller(facts: RequestFacts): Problem | undefined {
+  return webChatCallerRefusal(facts);
+}
+
+/**
+ * What the web may do here (`PATCH /api/session-relay/level`): the hand routes' own question
+ * first, so a hub's looser place rule never widens it, then the front door.
+ *
+ * @param facts - The real inbound request's facts.
+ * @returns The refusal's problem, or `undefined` when the caller may go on.
+ */
+function refuseWebChatChange(facts: RequestFacts): Problem | undefined {
+  const refused = webChatCallerRefusal(facts);
+  if (refused || !refuseAtTheFrontDoor(facts, 'chatting from the web')) return refused;
+  return problemBody('operator_only', { detail: WEB_CHAT_OWNER_ONLY });
+}
+
 /** Each subject's one refusal function. */
 const REFUSALS: Readonly<Record<FrontDoorSubject, (facts: RequestFacts) => Problem | undefined>> = {
   'remote access': refuseRemoteAccessChange,
@@ -156,6 +211,8 @@ const REFUSALS: Readonly<Record<FrontDoorSubject, (facts: RequestFacts) => Probl
     refuseElsewhere(facts, 'Model setup is only available on this computer.') ??
     assessAccountOwner(facts, MODEL_COPY) ??
     refuseAtTheFrontDoor(facts, 'model settings'),
+  'chatting from the web': refuseWebChatChange,
+  'network access': refuseOpeningNetwork,
 };
 
 /**

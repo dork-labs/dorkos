@@ -237,6 +237,9 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['tunnel.open_tunnel', 'remote access'],
   ['harness.create_sync', 'agent files'],
   ['harness.move_skill', 'agent files'],
+  ['lan-access.set', 'network access'],
+  ['session-relay.set_level', 'chat from the web'],
+  ['feedback.create', 'reports to the DorkOS team'],
 ]);
 
 /**
@@ -260,6 +263,7 @@ export const HUB_ACCOUNT_READS: ReadonlySet<string> = new Set([
   'cloud.check_move_room',
   'cloud.get_move',
   'cloud.get_account_link',
+  'cloud.get_community_sign_in_hosts',
 ]);
 
 /** The facts about an action both lists are read against. */

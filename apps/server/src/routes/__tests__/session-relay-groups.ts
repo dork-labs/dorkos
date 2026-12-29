@@ -8,6 +8,7 @@
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import type { MountedGroup } from '../../http/__tests__/hono-group-listener.js';
 import { sessionRelayDomain } from '../../services/core/session-relay-doors/session-relay-capabilities.js';
+import { sessionRelayRefusal } from '../session-relay-precheck.js';
 import {
   createSessionRelayRoutes,
   sessionRelayDoorDeps,
@@ -22,8 +23,9 @@ export type { SessionRelayRouteDeps };
  * @param deps - The seams both read.
  */
 export function sessionRelayGroups(deps: SessionRelayRouteDeps): MountedGroup[] {
+  const ports = { prechecks: { 'session-relay': () => sessionRelayRefusal(deps) } };
   return [
-    capabilityGroup(sessionRelayDomain, { sessionRelayDeps: sessionRelayDoorDeps(deps) }),
+    capabilityGroup(sessionRelayDomain, { sessionRelayDeps: sessionRelayDoorDeps(deps) }, ports),
     { path: '/api/session-relay', routes: createSessionRelayRoutes(deps) },
   ];
 }

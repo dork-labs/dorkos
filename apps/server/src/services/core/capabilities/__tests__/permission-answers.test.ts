@@ -262,12 +262,14 @@ const NO_ROW: Record<string, string[]> = {
   ],
   'it asks, or waits for a person to confirm': ['marketplace.link', 'relay.turn_on_connection'],
   'its own rules decide, setting by setting': ['config.update', 'sessions.update'],
+  'an agent can only turn it off: turning it on is the owner’s': ['lan-access.set'],
   'the commands a workspace runs have their own card': [
     'workspaces.create_workspace',
     'workspaces.delete',
   ],
   'the action itself answers only the person': [
     'canvas.recover_doc_file_save',
+    'feedback.create',
     'notifications.mark_all_read',
     'notifications.mark_read',
     'profile.link_identity',

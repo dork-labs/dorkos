@@ -152,6 +152,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // in its hand route's own words (DOR-4978).
   'cloud.unlink_account': 'front-door',
   'tunnel.open_tunnel': 'front-door',
+  'session-relay.set_level': 'front-door',
   'owner-factors.list': 'front-door',
   // Removing a group of Relay's dead letters, behind the owner bar (DOR-4978).
   'relay.remove_dead_letters': 'account-owner',

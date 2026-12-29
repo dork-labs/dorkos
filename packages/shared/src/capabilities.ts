@@ -229,12 +229,10 @@ export * from './capability-request-facts.js';
  * ({@link HttpSurface.precheck}): the answer a hand group's middleware gave
  * first, kept first once its routes moved onto the mount.
  *
- * - `connector-store`: `503` when the connected-apps store's migration
- *   failed, as every `/api/connectors` route answered.
- * - `hosted-spaces`: `spaces_disabled` while spaces are off, as the hosted-space
- *   gate in front of `/api/cloud/communities` answered every write.
- * - `hub-account-link`: `hub_linked_by_cloud` on a hub, whose DorkOS account
- *   link belongs to DorkOS Cloud, as the link writes answered there.
+ * - `connector-store`: `503` when the connected-apps store's migration failed.
+ * - `hosted-spaces`: `spaces_disabled` while spaces are off, as the hosted-space gate answered.
+ * - `official-space`: the same, but a `GET` answers while an official space is configured.
+ * - `hub-account-link`: `hub_linked_by_cloud` on a hub, whose account link is DorkOS Cloud's.
  * - `marketplace`: the marketplace-off `503` (`marketplace_needs_relay` or
  *   `marketplace_not_started`, with its one sentence) while the marketplace did
  *   not start or its first extension scan failed, as every `/api/marketplace`
@@ -243,17 +241,19 @@ export * from './capability-request-facts.js';
  *   path under `/api/relay` answered with its routes unmounted.
  * - `relay-connections`: the same 404 while Relay or its chat-connection
  *   manager is not running, as the connection routes answered unmounted.
- * - `computers`: the same 404 while this server holds no agent computer, as
- *   a path under `/api/computers` answered with its routes unmounted.
+ * - `computers`: the same 404 while this server holds no agent computer.
+ * - `session-relay`: the same 404 on a hub, or with chatting from the web off.
  */
 export type HttpPrecheck =
   | 'connector-store'
   | 'hosted-spaces'
+  | 'official-space'
   | 'hub-account-link'
   | 'marketplace'
   | 'relay'
   | 'relay-connections'
-  | 'computers';
+  | 'computers'
+  | 'session-relay';
 
 /**
  * The HTTP projection of a capability: a route the server serves (the generic

@@ -11,7 +11,7 @@ import { everyKeyReachesAll } from '../../../../../lib/program-reach/__tests__/p
 import roomRoutes from '../../../../../routes/rooms.js';
 import { roomDoorGroup } from '../../../../../http/__tests__/composed-listener.js';
 import { PROBLEM_BY_CODE } from '../../../../../routes/room-error-response.js';
-import { createSearchRoutes } from '../../../../../routes/search.js';
+import { searchGroup } from '../../../../../routes/__tests__/search-group.js';
 import type { RoomErrorCode } from '../../../../rooms/index.js';
 import { authRequiredBody, decideSessionGate } from '../../../auth/session-gate.js';
 import { markIngress } from '../../../remote/ingress-mark.js';
@@ -97,7 +97,7 @@ async function door(cell: ParityCell, path: string) {
   app.route('/', roomDoorGroup().routes); // `GET /api/rooms` is on the mount (DOR-4978)
   app.route('/api/rooms', roomRoutes);
   const answer = (asked: { rooms: unknown }) => ({ ok: true, response: (scope = asked.rooms) });
-  app.route('/api/search', createSearchRoutes({ answer: answer as never }));
+  app.route('/', searchGroup(answer as never).routes); // so is `GET /api/search`
   const incoming = { headers: facts.headers, socket: { remoteAddress: facts.peerAddress } };
   if (facts.ingress !== 'direct') markIngress(incoming as IncomingMessage, facts.ingress);
   const outgoing = { headersSent: false, writableEnded: false, destroyed: false };

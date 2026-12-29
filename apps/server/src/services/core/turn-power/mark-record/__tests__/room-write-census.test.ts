@@ -120,6 +120,7 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'ui.configure_doc_channel': {
     out: 'says which turn a page’s events start (`room:self` is the agent’s own seat); posts nothing, and a person allows the route',
   },
+  'feedback.create': { out: 'a person’s own report to the DorkOS team; an agent is refused' },
   'link.resolve': { out: 'reads' },
   // Internal, with no surface: only `control_ui` reaches them, as an inner call, and
   // `ui.control` above is held before it makes one.

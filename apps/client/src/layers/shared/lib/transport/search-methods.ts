@@ -12,16 +12,16 @@ import { createTransportApiClient } from './api-client';
 export function createSearchMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    search(query: SearchQuery): Promise<SearchResponse> {
+    async search(query: SearchQuery): Promise<SearchResponse> {
       // The client drops `undefined`, which is what the route wants: an
       // omitted `source` searches everything the caller may read, and an
       // omitted `limit` takes the server's default. Sending the words
       // `undefined` would be an unknown source and a 400.
       // The envelope goes back untouched, `warnings` included — a source that
       // is behind is a 200 the box renders a line for, not an error.
-      return api.call('search.list', {
+      return (await api.call('search.list', {
         query: { q: query.q, limit: query.limit, source: query.source },
-      });
+      })) as SearchResponse;
     },
   };
 }

@@ -8,7 +8,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FrontDoorSubject } from '@dorkos/shared/capabilities';
 
+import { assertNarrowDeclarations } from '../../services/core/capabilities/declarations/narrow-declarations.js';
 import { createRuntimesRoutes } from '../runtimes.js';
+import { createSessionRelayRoutes } from '../session-relay.js';
 import {
   barParityHarness,
   barredCapability,
@@ -16,7 +18,12 @@ import {
   expectParity,
   type HandRoute,
 } from './bar-parity-harness.js';
-import { ownerFactorsRoutes, tunnelOpenRoutes, unlinkRoutes } from './settings-door-routes.js';
+import {
+  handNetworkRoutes,
+  ownerFactorsRoutes,
+  tunnelOpenRoutes,
+  unlinkRoutes,
+} from './settings-door-routes.js';
 
 /** Each subject with a route that runs it, and what that route tells an agent. */
 const SUBJECTS: Partial<Record<FrontDoorSubject, HandRoute & { agent: string }>> = {
@@ -56,6 +63,27 @@ const SUBJECTS: Partial<Record<FrontDoorSubject, HandRoute & { agent: string }>>
     routes: createRuntimesRoutes,
     agent: 'Only the owner can change model settings.',
   },
+  'network access': {
+    method: 'POST',
+    at: '/api/made-up',
+    url: '',
+    routes: handNetworkRoutes,
+    agent: 'Only a person can change those settings.',
+  },
+  'chatting from the web': {
+    // `PATCH /level` is on the mount (`session-relay.set_level`); resuming keeps the same bar.
+    method: 'POST',
+    at: '/api/session-relay',
+    url: '/resume',
+    routes: () =>
+      createSessionRelayRoutes({
+        isHub: () => false,
+        enabled: () => true,
+        ownerExists: () => false,
+        passkeys: {},
+      } as never),
+    agent: 'Only you can change this, in the app on this computer.',
+  },
 };
 
 /** The routes a hub answers before any person check, so its callers never reach the bar there. */
@@ -92,4 +120,15 @@ describe.each(rows)('$subject', ({ subject, hand, id }) => {
       payload: { code: 'PERSON_ONLY' },
     });
   });
+});
+
+it('gives the bar asked per call to the network access switch alone, even beside a bar', () => {
+  const http = {
+    callerBar: 'front-door',
+    frontDoorSubject: 'network access',
+    requestFacts: ['frontDoorPerCall'],
+  } as const;
+  expect(() =>
+    assertNarrowDeclarations(barredCapability('testdoor.made', 'POST', http, vi.fn()) as never)
+  ).toThrow(/asked per call/);
 });

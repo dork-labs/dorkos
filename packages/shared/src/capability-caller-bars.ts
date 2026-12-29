@@ -154,6 +154,11 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  *   the front door.
  * - `model settings`: the DorkOS model setup (`PUT /api/runtimes/doe/inference`): this computer,
  *   the `account-owner` bar, then the front door.
+ * - `chatting from the web`: what the web may do here (`PATCH /api/session-relay/level`): the
+ *   owner in person, `operator_only` in two sentences of its own.
+ * - `network access`: opening DorkOS to the network (`POST /api/lan-access`): the cookie bar, the
+ *   trusted-caller bar, then the front door. Asked per call (the `frontDoorPerCall` request
+ *   fact), since turning it off asks nobody.
  */
 export const FRONT_DOOR_SUBJECTS = [
   'remote access',
@@ -164,6 +169,8 @@ export const FRONT_DOOR_SUBJECTS = [
   'sign-in checks',
   "a runtime's sign-in",
   'model settings',
+  'chatting from the web',
+  'network access',
 ] as const;
 
 /** One of {@link FRONT_DOOR_SUBJECTS}. */
@@ -358,6 +365,7 @@ export interface PersonAtThisComputerCopy {
  *   link and a yes to a held-back package (`routes/marketplace/`).
  * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
  * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`).
+ * - `Network access`: opening DorkOS to the network (`POST /api/lan-access`).
  * - `which setup commands run here`: a person's yes to a workspace's setup or removal commands
  *   (`workspaces.create_workspace`, `workspaces.delete`, DOR-4978), as their hand routes held it.
  * - `connected apps`: sending an app's updates to an agent or mini app
@@ -382,6 +390,7 @@ export const STEP_UP_SUBJECTS = [
   'which code runs here',
   'where packages come from',
   'chatting from the web',
+  'Network access',
   'which Shape runs here',
   'which setup commands run here',
   'connected apps',
@@ -485,6 +494,10 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send ?project=<folder>.',
   // Confirming a chat connection's settings (`relay.confirm_connection_settings`).
   'Say which settings you confirmed.',
+  // What the web may do here (`session-relay.set_level`, DOR-4978), with the failure's `issues`.
+  'Choose chat or full.',
+  // The network access switch (`lan-access.set`, DOR-4978), with the failure's `issues`.
+  'Send { "enabled": true } or { "enabled": false }.',
   // Reading a message's delivery status (`relay.get_delivery_status`, DOR-4978).
   'That isn’t a message id.',
   // Finishing one of a document's file saves (`canvas.recover_doc_file_save`, DOR-4978).

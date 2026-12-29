@@ -265,6 +265,9 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'tunnel.open_tunnel',
   'harness.create_sync',
   'harness.move_skill',
+  'lan-access.set',
+  'session-relay.set_level',
+  'feedback.create',
 ]);
 
 /** What the home does with one call from an agent computer. */

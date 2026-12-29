@@ -35,6 +35,7 @@ import { setWorkspaceManager, type GatedWorkspaceManager } from '../../services/
 import { workspacesDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { createCloudOwnerWriteDomain } from '../../services/core/cloud/doors/cloud-owner-writes.js';
+import { createHostedSpaceReadDomain } from '../../services/core/cloud/doors/hosted-space-reads.js';
 import { createSignInLandingDomain } from '../../services/core/sign-in-landing/sign-in-landing-capabilities.js';
 import { communityMoveUploads } from '../../services/core/cloud/community-move-upload.js';
 import { noopLogger } from '@dorkos/shared/logger';
@@ -109,13 +110,16 @@ beforeAll(async () => {
     unlink: unused,
     uploads: communityMoveUploads,
   });
+  // Where the account signs in to a space moved there too; no official space is set here.
+  const hostedSpaceReads = createHostedSpaceReadDomain({
+    uploads: communityMoveUploads,
+    officialOnlyOrigin: () => null,
+  });
   const app: RequestListener = frontDoorListener(
     composeFrontDoor(new MainRequestAdmission(), {
       capabilities: composeRegistry(
-        [workspacesDomain, cloudOwnerWrites, createSignInLandingDomain()],
-        {
-          logger: noopLogger,
-        }
+        [workspacesDomain, cloudOwnerWrites, hostedSpaceReads, createSignInLandingDomain()],
+        { logger: noopLogger }
       ),
       extensions: {
         manager: { get: () => undefined } as unknown as ExtensionManager,

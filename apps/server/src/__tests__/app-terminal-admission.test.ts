@@ -295,8 +295,8 @@ describe('main HTTP admission through the real app', () => {
     // page and the credits answer join the Hono app as two mounts of their own,
     // and the terminal's `/api/terminal` stays one. All three are capabilities the
     // mount serves now (DOR-4978).
-    // 71 -> 72: `/api/lan-access`, the network access switch (DOR-2930).
-    expect(mounts).toContain('/api/lan-access');
+    // 71 -> 72: `/api/lan-access`, the network access switch (DOR-2930); a capability the mount
+    // serves now (DOR-4978), asked for by hand.
     // 72 -> 73: the scoped local browser routes (DOR-2929).
     expect(mounts).toContain('/api/local-browser');
     // 73 -> 74: a hub's routes for its owner's linked computers (DOR-2944).
@@ -365,8 +365,11 @@ describe('main HTTP admission through the real app', () => {
     // `/api/terminal` and `/api/relay/unclaimed-chats` are asked for by hand.
     // 64 -> 63: applying a Shape moved there too, so `/api/shapes` is asked for by hand.
     // 63 -> 62: making and removing a workspace moved there too, so `/api/workspaces` is asked for by hand.
-    expect(mounts).toHaveLength(62);
+    // 62 -> 60: network access and message search moved there too, so both are asked for by hand.
+    expect(mounts).toHaveLength(60);
     const byHand = [
+      '/api/lan-access',
+      '/api/search',
       '/',
       '/x/fixture',
       '/assets/fixture.js',

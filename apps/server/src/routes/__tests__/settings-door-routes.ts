@@ -5,7 +5,8 @@
  *
  * @module routes/__tests__/settings-door-routes
  */
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
+import { problem } from '@dorkos/http-kit';
 import type { CapabilityDeps, CapabilityDomain } from '../../services/core/capabilities/index.js';
 import { ownerFactorsDomain } from '../../services/core/auth/factors/owner-factors-capability.js';
 import { createCloudOwnerWriteDomain } from '../../services/core/cloud/doors/cloud-owner-writes.js';
@@ -15,6 +16,14 @@ import { harnessWriteDomain } from '../../services/core/runtime-doors/settings/h
 import { instructionsViewDomain } from '../../services/core/runtime-doors/settings/instructions-view-capabilities.js';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
+import {
+  readCallerAuthority,
+  refuseFrontDoorChange,
+  requireOperatorCookieUnderLogin,
+} from '../../lib/caller-authority.js';
+import { trustedCaller } from '../../services/core/capabilities/index.js';
+import { honoRequestFacts } from '../../http/request-facts.js';
+import { frontDoorProblem } from '../front-door-step-up.js';
 import { createOwnerFactorRoutes } from '../owner-factors.js';
 
 const unused = async () => ({}) as never;
@@ -60,6 +69,25 @@ export function allOwnerFactorRoutes(): Hono<ApiEnv> {
   app.route('/', ownerFactorsRoutes());
   app.route('/api/owner-factors', createOwnerFactorRoutes());
   return app;
+}
+/**
+ * Who the deleted `POST /api/lan-access` refused to open the network for, as it was
+ * (`git show 5bf5f01396:apps/server/src/routes/lan-access.ts`), written out so the bar that
+ * replaced it is not compared with itself.
+ */
+export function handNetworkRefusal(c: Context<ApiEnv>): Response | undefined {
+  const facts = honoRequestFacts(c);
+  const cookie = requireOperatorCookieUnderLogin(facts, 'network access');
+  if (cookie) return problem(c, 'person_only', { detail: `${cookie.error}.`, status: 403 });
+  if (!trustedCaller(readCallerAuthority(facts))) {
+    return problem(c, 'person_only', { detail: 'Only a person can change those settings.' });
+  }
+  const refusal = refuseFrontDoorChange(facts, 'network access');
+  return refusal && frontDoorProblem(c, refusal);
+}
+/** That refusal alone, as a route. */
+export function handNetworkRoutes(): Hono<ApiEnv> {
+  return new Hono<ApiEnv>().post('/', (c) => handNetworkRefusal(c) ?? c.json({}));
 }
 /** `POST /api/harness/syncs` and `POST /api/harness/adopt`. */
 export const harnessWriteRoutes = served(harnessWriteDomain);

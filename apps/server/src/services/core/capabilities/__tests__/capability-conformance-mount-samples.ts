@@ -88,6 +88,11 @@ export function conformanceMountMoveSamples(
     'shapes.fork': { name: 'nonexistent-conformance-shape' },
     'cloud.list_org_seats': { orgId: 'conformance-org' },
     'cloud.list_org_members': { orgId: 'conformance-org' },
+    // Below the mount no request says who asks, so each refuses, structured.
+    'lan-access.set': { enabled: false },
+    'session-relay.set_level': { level: 'chat' },
+    'feedback.create': { kind: 'bug', message: 'made up' },
+    'search.list': { q: 'made-up' },
     'cloud.get_move': { moveId: 'conformance-move' },
     'cloud.release_seat': { seatId: 'conformance-seat' },
     'cloud.cancel_move': { moveId: 'conformance-move' },

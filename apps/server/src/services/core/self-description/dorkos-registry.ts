@@ -63,7 +63,8 @@ import { notificationReadDomain } from '../../notifications/reads/notification-r
 import { pushDoorDomain } from '../../notifications/doors/push-door-capabilities.js';
 import { continueOptionsDomain } from '../../core/runtime-doors/continue-options-capability.js';
 import { clientErrorDomain } from '../../telemetry/reporters/client-error-capability.js';
-import { feedbackHistoryDomain } from '../../telemetry/reporters/feedback-history-capability.js';
+import { feedbackDomain } from '../../telemetry/reporters/feedback-history-capability.js';
+import { searchDomain } from '../../search/search-capability.js';
 import { workbenchPortCheckDomain } from '../runtime-doors/port-check-capability.js';
 import { sessionLocationDomain } from '../runtime-doors/session-locations/session-location-capability.js';
 import { terminalDomain } from '../runtime-doors/terminal/terminal-capabilities.js';
@@ -118,7 +119,7 @@ import { spendingDomain } from '../../connectors/spending/spending-read-capabili
 import { getCloudLinkManager } from '../auth/cloud-link.js';
 import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
 import { providerKeyDomain } from '../../connectors/provider-keys/provider-key-capabilities.js';
-import { spacesEnabled } from '../../communities/spaces-config.js';
+import { SPACE_SWITCHES } from '../../communities/space-switches.js';
 import {
   stopBackgroundWorkCapability,
   turnControlDomain,
@@ -165,7 +166,8 @@ import { pendingApprovalsDomain } from '../approvals/doors/approval-pending-capa
 import { ownerFactorsDomain } from '../auth/factors/owner-factors-capability.js';
 import { shapeListDomain } from '../../shapes/shape-list-capability.js';
 import { sessionRelayDomain } from '../session-relay-doors/session-relay-capabilities.js';
-import { createLanAccessReadDomain } from '../lan-access/lan-access-capabilities.js';
+import { createLanAccessDomain } from '../lan-access/lan-access-capabilities.js';
+import { liveLanAccess } from '../lan-access/live-lan-access.js';
 import { createRemoteAccessDomains } from '../remote/reads/remote-access-report-capability.js';
 
 /** `compact_my_session`, a computer tools kit tool, listed where a kit runner runs it (§5.9). */
@@ -254,17 +256,7 @@ const chatDomainWithStops = {
   capabilities: [...chatDomain.capabilities, stopBackgroundWorkCapability],
 };
 
-/**
- * Where network access stands, read through a late import: the controller is built when
- * its module loads (it reads the auth cookie setting), and the registry must not build it
- * just by being imported (DOR-4978).
- */
-async function readLanAccessStatus() {
-  const { lanAccess } = await import('../lan-access/index.js');
-  return lanAccess.status();
-}
-
-/** Where remote access stands, late-imported too: its coordinator is built on load (DOR-4978). */
+/** Where remote access stands, late-imported: its coordinator is built on load (DOR-4978). */
 async function readRemoteAccessReport() {
   const { managedRemoteCoordinator } = await import('../remote/live/managed-remote.js');
   return managedRemoteCoordinator.report();
@@ -287,7 +279,7 @@ const cloudDomains = createCloudDomains({
   cancelLink: () => getCloudLinkManager().cancelLink(),
   checkLink: () => getCloudLinkManager().checkLink(),
   unlink: () => getCloudLinkManager().unlink(),
-  spacesEnabled,
+  ...SPACE_SWITCHES,
   uploads: communityMoveUploads,
 });
 
@@ -500,8 +492,8 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(runtimeReadsDomain, ...computerReadsDomains, projectsDomain, teamDomain);
   // The page a sign-in ends on, on every server as its hand routes were (DOR-4978).
   domains.push(createSignInLandingDomain());
-  // Where network access stands, on every server as the hand route was (DOR-4978).
-  domains.push(createLanAccessReadDomain(readLanAccessStatus));
+  // Network access, on every server as the hand route was (DOR-4978).
+  domains.push(createLanAccessDomain(liveLanAccess));
   // Where remote access stands, and its two closes, on every server as before (DOR-4978).
   domains.push(...createRemoteAccessDomains(readRemoteAccessReport));
   // A person stops a chat or a task, reads its queue, a window's reads and report (starting until
@@ -523,7 +515,8 @@ export function composeDorkOsCapabilityRegistry(
   // terminals and the default agent. The template list reads the template routes' directory.
   if (deps.clientErrorDeps) domains.push(clientErrorDomain);
   // This install's own feedback reports, where the feedback routes were mounted: every server.
-  if (deps.feedbackHistoryDeps) domains.push(feedbackHistoryDomain);
+  if (deps.feedbackHistoryDeps) domains.push(feedbackDomain);
+  if (deps.searchDoorDeps) domains.push(searchDomain);
   if (deps.portCheckDeps) domains.push(workbenchPortCheckDomain);
   if (deps.terminalDoorDeps) domains.push(terminalDomain);
   if (deps.sessionLocationDeps) domains.push(sessionLocationDomain);
@@ -659,7 +652,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     projectsDomain,
     teamDomain,
     createSignInLandingDomain(),
-    createLanAccessReadDomain(readLanAccessStatus),
+    createLanAccessDomain(liveLanAccess),
     ...createRemoteAccessDomains(readRemoteAccessReport),
     turnControlDomain,
     chatWindowDomain,
@@ -680,7 +673,8 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     ...doors.all,
     homeSkillDomain,
     clientErrorDomain,
-    feedbackHistoryDomain,
+    feedbackDomain,
+    searchDomain,
     workbenchPortCheckDomain,
     terminalDomain,
     sessionLocationDomain,

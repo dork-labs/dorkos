@@ -163,18 +163,12 @@ export const NAMED_ACTIONS: readonly NamedActionRow[] = [
   },
   {
     name: 'search.all_sessions',
-    sites: [{ at: 'routes/search.ts:110', role: 'check', checks: 2 }],
+    sites: [check('services/search/search-capability.ts:169')],
     area: 'messages',
     tier: 'observe',
     person: true,
     rule: 'ladder',
     today: { refusesNothing: "the owner's search covers every session" },
-  },
-  {
-    name: 'rooms.see_error_detail',
-    sites: [check('routes/search.ts:120')],
-    ...rooms('observe'),
-    today: FULLER_ROOM_ERROR,
   },
   {
     name: 'relay.see_all_receipts',
@@ -299,7 +293,7 @@ export const NAMED_ACTIONS: readonly NamedActionRow[] = [
     name: 'rooms.see_error_detail',
     // The profile writes and the read-cursor PUT left this row with DOR-4978: on the mount
     // their room refusals come from a fixed table, with no owner-dependent words. So did a
-    // chat's canvas, whose refusals the mount words through `routes/room-route.ts`.
+    // chat's canvas and the search, whose refusals the mount words through `routes/room-route.ts`.
     sites: [
       check('routes/room-route.ts:44'),
       check('services/rooms/handoff/seat-capabilities.ts:46'),
