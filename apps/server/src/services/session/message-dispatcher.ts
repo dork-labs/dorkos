@@ -251,6 +251,7 @@ export {
   rearmChatQueues,
   sweepOrphanedMessageQueues,
 } from './message-dispatcher/queue-upkeep.js';
+export { markLeftoversPaused } from './message-dispatcher/pause-hold.js';
 export type {
   DeliverStageOpts,
   DeliverSteerOpts,
@@ -260,6 +261,7 @@ export type {
   MessageDispatchResult,
   StageDeliveryResult,
   SteerDeliveryResult,
+  WaitReasonOf,
   WhenBusy,
 } from './message-dispatcher/types.js';
 

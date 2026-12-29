@@ -275,10 +275,12 @@ export async function startAfterListen(refs: ServerRefs, built: StartAfterListen
   // Messages other chats queued survive a restart, but nothing ran them until a
   // newer message reached the same chat, sometimes days later (DOR-3287). Resume
   // those chats now, and on the health tick for any row left with nothing to run it.
-  // Mini apps' rows too: a pause holds them like any other (DOR-5232).
+  // Mini apps' rows too: a pause holds them like any other (DOR-5232). So is every
+  // row of a chat that was waiting for a free agent program, a person's words too.
   const resumeChatQueues = (): void => {
     void resumeStrandedChatQueues({
       meshCore: () => refs.meshCore,
+      waitReasonOf: (id) => getRunRecord()?.port.runOfQueueRow(id)?.waitReason,
     }).catch((err: unknown) => {
       logger.warn('[DorkOS] could not resume chats’ queued messages', logError(err));
     });

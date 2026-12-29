@@ -47,8 +47,8 @@ import { emitQueueUpdate } from '../queue-stream-events.js';
 import { queueKeyOf } from '../resolution/session-key-registry.js';
 import { logger } from '../../../lib/logger.js';
 import { isPersonWindowClientId } from '../person-window-client-id.js';
-import { emitLifecycle, pending } from './state.js';
-import { feedRun } from './run-feed.js';
+import { emitLifecycle, launching, pending } from './state.js';
+import { adoptRun, feedRun } from './run-feed.js';
 import type { DispatchPlan } from './types.js';
 
 /** How many held rows remember that their hold was already recorded. */
@@ -79,6 +79,23 @@ const heldForPerson = new Set<string>();
  */
 export function awaitsPersonSend(rowId: string): boolean {
   return heldForPerson.has(rowId);
+}
+
+/**
+ * Record that a pause holds a chat's leftover typed rows, after a restart that
+ * left nothing here to launch them. The person's window shows the words in the
+ * composer, so lifting the pause must not send them; their next Send still does.
+ *
+ * @param sessionId - The chat
+ */
+export function markLeftoversPaused(sessionId: string): void {
+  for (const row of getMessageQueueStore()?.list(queueKeyOf(sessionId)) ?? []) {
+    if (!isPersonWindowClientId(row.enqueuedBy)) continue;
+    if (pending.has(row.id) || launching.has(row.id)) continue;
+    feedRun({ runId: adoptRun(sessionId, row.id) }, 'held by a pause', (feed, runId) =>
+      feed.waiting(runId, 'paused')
+    );
+  }
 }
 
 /**

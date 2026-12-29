@@ -100,6 +100,16 @@ function sentAt(plan: DispatchPlan): number {
   return Math.min(...times);
 }
 
+/**
+ * Whether typed words were sent over a day ago, the longest they wait for a
+ * program. After a restart such words start only on the person's next Send.
+ *
+ * @param row - The queue row holding the words
+ */
+export function sentOverADayAgo(row: { enqueuedAt: number }): boolean {
+  return Date.now() - row.enqueuedAt > SESSIONS.MESSAGE_SLOT_WAIT_MS;
+}
+
 /** How long a person's words wait before their turn says when they were sent. */
 const SENT_LONG_AGO_MS = 60 * 60_000;
 
