@@ -11,55 +11,14 @@
  * @module services/session/launch/turn-not-started
  */
 import { TURN_NOT_STARTED_CODE } from '@dorkos/shared/constants';
+import { turnNotStarted, type TurnRefusal } from '@dorkos/shared/dispatch-hold';
 import { STOPPED_BEFORE_START } from '@dorkos/shared/schemas';
 import type { StreamEvent } from '@dorkos/shared/types';
 
 /** Shared wording for a command that changed between selection and dispatch. */
 export const PACKAGE_COMMAND_MESSAGE = 'This command isn’t available in this workspace.';
 
-/**
- * Why a turn never started, carried in the error's `reason`. The error's
- * message is written for the person in the refusing chat; a chat that sent the
- * message needs different words, chosen from this.
- */
-export type TurnRefusal =
-  | 'warm-ceiling'
-  | 'pending-interaction'
-  | 'crash-loop'
-  | 'account-pin'
-  | 'package-command-unavailable'
-  | 'runtime-not-ready'
-  | 'start-not-recorded'
-  | 'stopped-before-start';
-
-/**
- * The terminal pair for a turn refused before any output: an `error` carrying
- * {@link TURN_NOT_STARTED_CODE}, then `done`, so the projector settles rather
- * than pinning `streaming` on a turn that never ran.
- *
- * @param sessionId - The session whose turn was refused.
- * @param refusal - Why, for anyone but the person in this chat.
- * @param message - What the person in this chat reads.
- * @param details - The raw cause, for logs and the error's detail line.
- */
-export function* turnNotStarted(
-  sessionId: string,
-  refusal: TurnRefusal,
-  message: string,
-  details?: string
-): Generator<StreamEvent> {
-  yield {
-    type: 'error',
-    data: {
-      message,
-      code: TURN_NOT_STARTED_CODE,
-      reason: refusal,
-      category: 'execution_error',
-      ...(details !== undefined ? { details } : {}),
-    },
-  };
-  yield { type: 'done', data: { sessionId } };
-}
+export { turnNotStarted, type TurnRefusal };
 
 /**
  * Why the turn never reached the agent when `event` says so, else `undefined`.

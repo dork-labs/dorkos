@@ -205,6 +205,7 @@ export function chatMessageWords(store: ChatMessageStore): {
           agentId: row.fromAgentId,
           chatId: row.fromSessionId,
           chatTitle: row.fromChatTitle,
+          sentAt: row.createdAt,
         },
         row.kind,
         row.text,

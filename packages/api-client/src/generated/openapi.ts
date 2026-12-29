@@ -14941,7 +14941,7 @@ export interface components {
             packageCommandRestored?: true;
             restoredFrom?: {
                 /** @enum {string} */
-                why: "lost_contact" | "computer_restarted";
+                why: "lost_contact" | "computer_restarted" | "computer_busy";
                 computerName?: string;
             };
             /** @enum {boolean} */
@@ -14949,7 +14949,7 @@ export interface components {
         };
         QueuedWaitingOn: {
             /** @enum {string} */
-            reason: "background-work";
+            reason: "background-work" | "computer-busy";
             holding: {
                 agents: number;
                 shells: number;
@@ -21286,6 +21286,7 @@ export interface components {
             delivery: components["schemas"]["ChatDelivery"];
             status: components["schemas"]["ChatMessageStatus"];
             position?: number;
+            waitingForAgentSince?: string;
             failureReason?: string;
             replyId?: string;
             sentAt: string;

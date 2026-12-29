@@ -32,6 +32,7 @@ import {
   listQueuedMessages,
 } from './message-dispatcher.js';
 import { stopStartingTurns } from './message-dispatcher/state.js';
+import { stopSlotWaits } from './message-dispatcher/slot-hold.js';
 
 /**
  * Whether `messageId` is waiting on `sessionId` right now.
@@ -195,6 +196,8 @@ export function clearQueuedMessages(sessionId: string): QueuedMessage[] {
   }
   // A turn still starting has nothing in its runtime to interrupt yet.
   stopStartingTurns(sessionId);
+  // Nor has one still waiting for an agent program, whose words have no row here.
+  stopSlotWaits(sessionId);
   const store = getMessageQueueStore();
   if (!store) return [];
   const queueKey = queueKeyOf(sessionId);

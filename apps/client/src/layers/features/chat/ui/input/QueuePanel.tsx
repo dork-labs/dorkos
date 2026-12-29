@@ -289,7 +289,7 @@ export function QueuePanel({
                   </button>
                   {/* Held for background work: the one way to run it anyway. A
                     text button, not an icon — it ends work, so it says so. */}
-                  {item.waiting !== undefined && onSwitchNow !== undefined && (
+                  {item.waiting?.switchHint !== undefined && onSwitchNow !== undefined && (
                     <>
                       <button
                         type="button"

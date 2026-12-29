@@ -3,9 +3,8 @@
  *
  * With `runtimes.claudeCode.persistentSession` off, every turn starts its own
  * Claude program and ends it with the turn (`executeSdkQuery`). Those programs
- * are the same scarce resource as warm ones, so they wait on the same ceiling:
- * a cold turn starts only while warm processes plus running cold turns are
- * below it. Room turns and a person's own turns pass no other limit there.
+ * are the same scarce resource as warm ones, so they wait on the same ceiling
+ * and in the same line (`slot-line.ts`). Room turns and a person's own turns pass no other limit there.
  *
  * A full ceiling is a wait, said the same way the warm path says it
  * ({@link slotWaitEvent}, again on every {@link SLOT_WAIT_BEAT_MS}), and gives
@@ -21,17 +20,8 @@ import type { MessageSenderOpts } from '../../messaging/message-sender-shared.js
 import { SESSIONS } from '../../../../../config/constants.js';
 import { SLOT_WAIT_BEAT_MS, slotWaitEvent, warmCeilingNotStarted } from './open-turn-window.js';
 import { resolveMaxWarmSessions } from './warm-ceiling-size.js';
-
-/** Cold turns holding a program right now. */
-const running = new Set<symbol>();
-
-/** Waiting turns, each woken when a cold turn ends. */
-const waiters = new Set<() => void>();
-
-/** How many cold turns hold a program now, for the process count Control Center shows. */
-export function coldTurnsRunning(): number {
-  return running.size;
-}
+import { waitsBehindReclaimGrace } from './warm-pool-options.js';
+import type { SessionPumpRegistry } from '../session-pump-registry.js';
 
 /** What a cold turn's wait reads and runs. Replaced in tests. */
 interface ColdTurnDeps {
@@ -45,53 +35,63 @@ interface ColdTurnDeps {
   run?: () => AsyncIterable<StreamEvent>;
 }
 
-/** Resolves on the next release, or after `ms`, whichever is first. */
-function nextChance(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    const wake = () => {
-      clearTimeout(timer);
-      waiters.delete(wake);
-      resolve();
-    };
-    const timer = setTimeout(wake, ms);
-    waiters.add(wake);
+/** The warm pool, whose one line a cold turn waits in too. */
+export type ColdTurnPool = Pick<SessionPumpRegistry, 'startColdProgram'>;
+
+/** `'beat'` after `ms`, unless `work` settles first. */
+async function orBeat<T>(work: Promise<T>, ms: number): Promise<T | 'beat'> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const beat = new Promise<'beat'>((resolve) => {
+    timer = setTimeout(() => resolve('beat'), ms);
+    timer.unref?.();
   });
+  try {
+    return await Promise.race([work, beat]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Run one cold turn once a program is free under the warm ceiling. */
 async function* withColdTurnSlot(
   sessionId: string,
   run: () => AsyncIterable<StreamEvent>,
-  warmLive: () => number,
+  pool: ColdTurnPool,
+  goesFirst: boolean,
   deps: ColdTurnDeps
 ): AsyncGenerator<StreamEvent> {
   const ceiling = deps.ceiling ?? (() => resolveMaxWarmSessions());
   const waitMs = deps.waitMs ?? SESSIONS.WARM_SLOT_WAIT_MS;
   const beatMs = deps.beatMs ?? SLOT_WAIT_BEAT_MS;
-  const deadline = Date.now() + waitMs;
-  let said = 0;
-  while (warmLive() + running.size >= ceiling()) {
-    const left = deadline - Date.now();
-    if (left <= 0) {
+  let left = false;
+  const starting = pool.startColdProgram(sessionId, {
+    ceiling,
+    deadline: Date.now() + waitMs,
+    goesFirst,
+    isWanted: () => !left,
+  });
+  let ended: (() => void) | undefined;
+  try {
+    // A free slot answers within the same beat, so a turn that does not wait says nothing.
+    let answer = await orBeat(starting, 0);
+    while (answer === 'beat') {
+      yield slotWaitEvent();
+      answer = await orBeat(starting, beatMs);
+    }
+    ended = answer;
+    if (!ended) {
       yield* warmCeilingNotStarted(
         sessionId,
         `cannot start session ${sessionId}: ${ceiling()} Claude programs already, and none came free within ${Math.round(waitMs / 1000)}s`
       );
       return;
     }
-    if (Date.now() >= said) {
-      yield slotWaitEvent();
-      said = Date.now() + beatMs;
-    }
-    await nextChance(Math.min(left, beatMs));
-  }
-  const slot = Symbol(sessionId);
-  running.add(slot);
-  try {
     yield* run();
   } finally {
-    running.delete(slot);
-    for (const wake of [...waiters]) wake();
+    // A reader that left mid-wait: the slot goes back the moment it is given.
+    left = true;
+    if (ended) ended();
+    else void starting.then((end) => end?.());
   }
 }
 
@@ -100,7 +100,7 @@ async function* withColdTurnSlot(
  * ceiling has room. The runtime's resume path calls this in place of
  * `executeSdkQuery`.
  *
- * @param pumps - The warm pool, counted against the same ceiling
+ * @param pumps - The warm pool, whose ceiling and line it shares
  * @param sessionId - The chat
  * @param content - The message
  * @param session - Its in-memory state
@@ -109,7 +109,7 @@ async function* withColdTurnSlot(
  * @param deps - Test seams: the ceiling, the waits and the turn itself
  */
 export function coldSdkTurn(
-  pumps: { liveCount(): number },
+  pumps: ColdTurnPool,
   sessionId: string,
   content: string,
   session: AgentSession,
@@ -118,5 +118,5 @@ export function coldSdkTurn(
   deps: ColdTurnDeps = {}
 ): AsyncGenerator<StreamEvent> {
   const run = deps.run ?? (() => executeSdkQuery(sessionId, content, session, opts, messageOpts));
-  return withColdTurnSlot(sessionId, run, () => pumps.liveCount(), deps);
+  return withColdTurnSlot(sessionId, run, pumps, !waitsBehindReclaimGrace(messageOpts), deps);
 }

@@ -58,6 +58,8 @@ export interface AssembleContextOpts {
    * route, so direct service callers cannot submit an unbounded seed.
    */
   seedContext?: string;
+  /** When the person sent these words, set only when they waited long (ISO 8601). */
+  sentAt?: string;
   /**
    * How an approval this session asked for ended, when a person answered it after
    * the in-session hold had already given up (spec `approval-verdict-delivery`).
@@ -204,11 +206,15 @@ export async function assembleAdditionalContext(
     bag.push({ kind: 'ui_state', scope: 'per-turn', data: clientContext.uiState });
   }
 
-  if (clientContext?.queued === true && !omits('queue_note')) {
+  const queued = clientContext?.queued === true;
+  if ((queued || opts.sentAt !== undefined) && !omits('queue_note')) {
     bag.push({
       kind: 'queue_note',
       scope: 'per-turn',
-      data: { composedDuringPrevTurn: true },
+      data: {
+        ...(queued ? { composedDuringPrevTurn: true as const } : {}),
+        ...(opts.sentAt !== undefined ? { sentAt: opts.sentAt } : {}),
+      },
     });
   }
 

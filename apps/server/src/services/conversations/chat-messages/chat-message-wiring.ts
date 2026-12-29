@@ -6,7 +6,7 @@
  *
  * @module services/conversations/chat-messages/chat-message-wiring
  */
-import { noteSteeredInto } from './chat-started-turns.js';
+import { noteSteeredInto, toldOfLostReport } from './chat-started-turns.js';
 import { setQueuedChatView } from '../../session/message-queue-store.js';
 import { queuedChatViewOf } from './queued/queued-chat-view.js';
 import type { MeshCore } from '@dorkos/mesh';
@@ -26,15 +26,14 @@ import { searchMessages } from '../../search/query.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import {
   deliverSteer,
+  setCarriedLaunchNote,
+  setGivenUpTeller,
   setQueuedChatCeilingResolver,
   setQueuedChatHoldResolver,
+  setQueuedChatJoiner,
   setQueuedChatWordsResolver,
   waitingMessagesOf,
 } from '../../session/message-dispatcher.js';
-import {
-  setCarriedLaunchNote,
-  setQueuedChatJoiner,
-} from '../../session/message-dispatcher/state.js';
 import { rememberedChatTitle } from '../../session/origin/started-by-origin-overlay.js';
 import { getSessionStartedByStore } from '../chat-origin/session-started-by-store.js';
 import { auditTrail } from '../../record/audit/audit-trail.js';
@@ -54,7 +53,7 @@ import {
 } from '../../session/session-state-projector.js';
 import { logError, logger } from '../../../lib/logger.js';
 import type { ChatCaller } from './chat-message-service.js';
-import { ChatMessageService } from './chat-message-service.js';
+import { ChatMessageService, type ChatMessageServiceDeps } from './chat-message-service.js';
 import {
   carriedLaunchNoteFrom,
   noteRowsJoinedTurn,
@@ -87,6 +86,10 @@ import { readOperatorDisplayName } from '../../core/config/operator-display-name
 import { setQueuedChatActionsDeps } from './queued/queued-chat-actions.js';
 import { chatUsagePauseOf } from './sending/chat-usage-pause.js';
 import type { ChatTurnPort } from './sending/chat-turn-hand-over.js';
+import {
+  undeliveredMessageTeller,
+  type UndeliveredMessageDeps,
+} from './sending/undelivered-message.js';
 
 /**
  * An access bound, not a display one: how many levels down its chain of
@@ -265,6 +268,10 @@ export interface WireChatMessagingDeps {
   wakeHeld?: HeldWatchHooks['wake'];
   /** Whether a DorkOS card still waits for an answer; undefined for an id that is no card. */
   cardOpen?: (cardId: string) => boolean | undefined;
+  /** The scheduled thing behind a chat's turn, if any (`scheduledOriginStamp`). */
+  scheduledOriginOf?: ChatMessageServiceDeps['scheduledOriginOf'];
+  /** Tells a chat its message was given up: the wake door and the reads it needs. */
+  undelivered?: Omit<UndeliveredMessageDeps, 'store' | 'currentId'>;
 }
 
 /**
@@ -304,9 +311,14 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
     },
     canonicalId: canonicalChatId,
     turnLevelOf: passedOnLevelOf,
+    ...(deps.scheduledOriginOf ? { scheduledOriginOf: deps.scheduledOriginOf } : {}),
     emitActivity: emitChatActivity,
   });
   setChatMessageService(service);
+  const { store, undelivered } = deps;
+  setGivenUpTeller(
+    undelivered && undeliveredMessageTeller({ store, currentId: followChatRekey, ...undelivered })
+  );
   // Send now and Don't deliver on another chat's queued message (DOR-3060).
   setQueuedChatActionsDeps({
     store: deps.store,
@@ -509,6 +521,7 @@ export function wireChatReportBack(
     const ended = peekProjector(sessionId)?.getStatus() ?? null;
     const window = { from: turnStarts.get(sessionId), to: Date.now() };
     turnStarts.delete(sessionId);
+    if (toldOfLostReport(sessionId)) return;
     void reportBack.onTurnEnd(sessionId, ended, window).catch((err: unknown) =>
       logger.warn('[chat report-back] turn end could not be reported', {
         sessionId,

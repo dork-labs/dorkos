@@ -21,7 +21,7 @@ import {
   formatEnv,
   formatGitStatus,
   formatRelayContext,
-  QUEUE_NOTE_TEXT,
+  formatQueueNote,
 } from './context-entry.js';
 
 /** Wrap one body in the context tag used by transcript stripping. */
@@ -64,7 +64,7 @@ function formatProseContext(entry: ProseContextEntry): string {
     case 'relay_context':
       return formatRelayContext(entry.data);
     case 'queue_note':
-      return QUEUE_NOTE_TEXT;
+      return formatQueueNote(entry.data);
     case 'staged_context':
       return formatStagedContext(entry.data);
     case 'seed_context':

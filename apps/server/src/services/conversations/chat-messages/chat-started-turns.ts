@@ -16,6 +16,7 @@
  *
  * @module services/conversations/chat-messages/chat-started-turns
  */
+import type { TurnOrigin } from '@dorkos/shared/turn-port';
 import { primaryOf } from '../../session/resolution/session-key-registry.js';
 import { onTurnStartersIdle } from '../../session/origin/active-turn-starter.js';
 
@@ -47,6 +48,35 @@ function clearTurnSteering(sessionId: string): void {
 
 // The computer says when a chat has no send in flight; steering lives here, so it listens (C19).
 onTurnStartersIdle(clearTurnSteering);
+
+/**
+ * Filing id → the scheduled thing behind a turn that carries it itself: DorkOS
+ * telling a chat that a message it sent for a scheduled run was given up. The
+ * link that turn once had to the run is gone by then, so the turn brings it.
+ */
+const carried = new Map<string, 'run' | 'heartbeat'>();
+
+/**
+ * The scheduled thing the chat's latest turn carries itself, if any.
+ *
+ * @param sessionId - The chat, by either id it is known by.
+ */
+export function carriedScheduledOriginOf(sessionId: string): 'run' | 'heartbeat' | null {
+  return carried.get(primaryOf(sessionId)) ?? null;
+}
+
+/** Filing ids whose latest turn says the chat's own report was never delivered. */
+const lostReportTurns = new Set<string>();
+
+/**
+ * Whether the chat's latest turn says its own report was never delivered. That
+ * turn's end sends no report: one that was given up in turn would go on for ever.
+ *
+ * @param sessionId - The chat, by either id it is known by.
+ */
+export function toldOfLostReport(sessionId: string): boolean {
+  return lostReportTurns.has(primaryOf(sessionId));
+}
 
 /**
  * The chats whose messages started the chat's running turn, or none when
@@ -118,6 +148,7 @@ export function noteChatTurnStarted(
   at: number,
   messages: readonly { fromSessionId: string }[] = []
 ): void {
+  forgetTurnOrigin(primaryOf(sessionId));
   turns.set(primaryOf(sessionId), at);
   senders.set(
     primaryOf(sessionId),
@@ -148,10 +179,22 @@ export function noteChatTurnSettled(sessionId: string): void {
  * is somebody's to hear about, whatever the turn before it was.
  *
  * @param sessionId - The chat.
+ * @param origin - What started it, when known.
  */
-export function noteOtherTurnStarted(sessionId: string): void {
-  turns.delete(primaryOf(sessionId));
-  senders.delete(primaryOf(sessionId));
+export function noteOtherTurnStarted(sessionId: string, origin?: TurnOrigin): void {
+  const key = primaryOf(sessionId);
+  turns.delete(key);
+  senders.delete(key);
+  forgetTurnOrigin(key);
+  if (origin?.kind !== 'resume') return;
+  if (origin.scheduledOrigin) carried.set(key, origin.scheduledOrigin);
+  if (origin.about === 'undelivered-report') lostReportTurns.add(key);
+}
+
+/** The chat's next turn began: what the last one's origin said is over. */
+function forgetTurnOrigin(key: string): void {
+  carried.delete(key);
+  lostReportTurns.delete(key);
 }
 
 /**
@@ -161,6 +204,8 @@ export function noteOtherTurnStarted(sessionId: string): void {
  */
 export function resetChatStartedTurns(): void {
   steered.clear();
+  carried.clear();
+  lostReportTurns.clear();
   turns.clear();
   senders.clear();
   wakers.clear();

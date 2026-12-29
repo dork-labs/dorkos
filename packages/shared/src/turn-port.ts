@@ -56,7 +56,7 @@ import {
   SessionSettingsSchema,
 } from './schemas.js';
 import type { DirectoryGrant, TurnPermissionCeiling, TurnStarter } from './agent-runtime.js';
-import { RunEndingSchema, RunStatusSchema, type RunStatus } from './run-schemas.js';
+import { RunEndingSchema, RunStatusSchema } from './run-schemas.js';
 import { ChatBoxSchema } from './turn-chat-box.js';
 import { TurnOriginSchema, wireOriginOf, type TurnOrigin } from './turn-origin.js';
 import { protectedStartFields } from './turn-start-carries.js';
@@ -692,6 +692,8 @@ export type StartTurnResult = z.infer<typeof StartTurnResultSchema>;
  * - `background`: a chat's background work ended with no turn after it, by the
  *   chat and the ending (`ended:<chat>:<reason>:<at>`) or by the chat and when
  *   its last report began watching the work it held (`held:<chat>:<since>`);
+ * - `undelivered`: a message this chat sent was given up after a day with every
+ *   agent program busy, by the message's receipt, saved with that ending;
  * - `watcher`: a watcher mini app's fire, by `<registrationId>/<eventId>`. The
  *   wake store saves it with references only (spec `one-wake-and-watchers`
  *   §5.2), never as a {@link WakeRequest};
@@ -709,6 +711,7 @@ export const WakeSourceKindSchema = z.enum([
   'ui-action',
   'todo',
   'background',
+  'undelivered',
   'watcher',
   'schedule-refused',
 ]);

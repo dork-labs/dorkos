@@ -14,6 +14,7 @@ import { recordToolUse } from '../../runtimes/shared/tools/record-tool-use.js';
 import {
   holdPausedAgents,
   isSessionPaused,
+  waitForTurnSlot,
 } from '../../session/turn-port/pause/hold-paused-turns.js';
 import { keepAwakeService } from '../keep-awake/keep-awake-service.js';
 import { reportEmptyTurns } from './report-empty-turns.js';
@@ -74,10 +75,13 @@ export interface SessionReads {
  *    work the turn leaves running. It asks the pause service directly for the
  *    turns the agent starts on its own, which the pause hold outside it cannot
  *    refuse before they reach it.
- * 7. **The pause hold** wraps everything: a turn for a paused agent is refused
+ * 7. **The pause hold** wraps everything but the wait below: a turn for a paused agent is refused
  *    before any decorator inside sees it, so a held turn keeps nothing awake
  *    and records no tool use, and every turn that does run can be stopped by a
  *    pause (spec `audit-trail` PR5).
+ *
+ * 8. **The wait for an agent program** is outside even that, so everything above
+ *    is decided once the turn can really start (`session/turn-port/pause/wait-for-turn-slot.ts`).
  *
  * The level record, the agent's level and the teammate meter are the space
  * side's (`space-turn-port.ts`), filled before any runtime registers. A runtime
@@ -93,29 +97,33 @@ export function decorateRuntime(runtime: AgentRuntime, sessions: SessionReads): 
     ? (sessionId: string) => sessions.getSessionAgentPath!(sessionId)
     : undefined;
   const space = spaceTurns();
-  return holdPausedAgents(
-    holdAwakeDuringTurns(
-      recordToolUse(
-        watchRuntimeSignin(
-          traceRuntime(
-            space.meterTeammates(
-              space.boundToAgentLevel(
-                space.recordLevels(
-                  attachTurnRules(recordTurnStarters(reportEmptyTurns(waitForTurnTools(runtime)))),
-                  storedModeOf
-                ),
-                {
-                  storedModeOf,
-                  ...(recordedAgentOf ? { recordedAgentOf } : {}),
-                }
+  return waitForTurnSlot(
+    holdPausedAgents(
+      holdAwakeDuringTurns(
+        recordToolUse(
+          watchRuntimeSignin(
+            traceRuntime(
+              space.meterTeammates(
+                space.boundToAgentLevel(
+                  space.recordLevels(
+                    attachTurnRules(
+                      recordTurnStarters(reportEmptyTurns(waitForTurnTools(runtime)))
+                    ),
+                    storedModeOf
+                  ),
+                  {
+                    storedModeOf,
+                    ...(recordedAgentOf ? { recordedAgentOf } : {}),
+                  }
+                )
               )
             )
-          )
+          ),
+          recordedAgentOf
         ),
-        recordedAgentOf
-      ),
-      keepAwakeService,
-      (sessionId) => isSessionPaused(runtime, sessionId)
+        keepAwakeService,
+        (sessionId) => isSessionPaused(runtime, sessionId)
+      )
     )
   );
 }
