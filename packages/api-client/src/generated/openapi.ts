@@ -82000,7 +82000,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `already_resolved`: it was already answered. */
+            /** @description `already_resolved`: it was already answered; `conflict`: the chat id matches more than one chat. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -82016,6 +82016,17 @@ export interface operations {
                 };
                 content: {
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it. */
+            428: {
+                headers: {
+                    /** @description Always `no-store`: the held action is for this request only. */
+                    "Cache-Control"?: "no-store";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StepUpRequired"];
                 };
             };
             /** @description `internal_error`: something failed. The server log says why. */
@@ -82036,7 +82047,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            /** @description `runtime_not_available`: the chat’s program isn’t running here; `temporarily_unavailable`: chats can’t be read right now. */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -127297,7 +127308,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The capability refused because of the state it met, such as `conflict` */
+            /** @description `conflict`: the chat id matches more than one chat. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -127333,7 +127344,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            /** @description `runtime_not_available`: the chat’s program isn’t running here; `temporarily_unavailable`: chats can’t be read right now. */
             503: {
                 headers: {
                     [name: string]: unknown;

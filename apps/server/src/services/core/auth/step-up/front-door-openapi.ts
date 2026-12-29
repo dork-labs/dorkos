@@ -141,6 +141,8 @@ export const HELD_WRITES = new Set([
   'put /api/community-connections/{ref}/wake-agents-from',
   'put /api/community-connections/{ref}/answer-in',
   'put /api/canvas/docs/{id}/routes/{routeId}/grant',
+  // An Always allow; any other answer goes through at once.
+  'post /api/sessions/{sessionId}/answers',
   'put /api/extensions/{id}/secrets/{key}',
   'post /api/relay/adapters/config-tests',
   'post /api/relay/adapters',

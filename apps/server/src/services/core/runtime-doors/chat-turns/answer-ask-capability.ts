@@ -234,9 +234,18 @@ export const answerAskCapability = defineCapability({
         'chat this caller may not read.',
       rebuilds: CHAT_PROBLEM_REBUILDS,
     },
-    409: { description: '`already_resolved`: it was already answered.' },
+    409: {
+      description:
+        '`already_resolved`: it was already answered; `conflict`: the chat id matches more than ' +
+        'one chat.',
+    },
     412: { description: '`precondition_failed`: the request changed while it was confirmed.' },
     500: { description: '`internal_error`: something failed. The server log says why.' },
+    503: {
+      description:
+        '`runtime_not_available`: the chat’s program isn’t running here; ' +
+        '`temporarily_unavailable`: chats can’t be read right now.',
+    },
   },
   invoke: async (_deps, input, context) => {
     const { work, chatId, answer, caller } = readAnswer(input, context);

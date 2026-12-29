@@ -42616,7 +42616,7 @@
             }
           },
           "409": {
-            "description": "The capability refused because of the state it met, such as `conflict`",
+            "description": "`conflict`: the chat id matches more than one chat.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -42656,7 +42656,7 @@
             }
           },
           "503": {
-            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "description": "`runtime_not_available`: the chat’s program isn’t running here; `temporarily_unavailable`: chats can’t be read right now.",
             "content": {
               "application/problem+json": {
                 "schema": {

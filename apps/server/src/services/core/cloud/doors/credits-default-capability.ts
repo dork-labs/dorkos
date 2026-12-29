@@ -106,7 +106,7 @@ export const setDefaultCreditsCapability = defineCapability({
       callerBar: 'account-owner',
       accountOwnerCopy: CREDITS_OWNER_COPY,
       stepUp: { kind: 'setting', subject: 'the DorkOS account' },
-      inputRefusal: { detail: 'Name a runtime and whether to use credits.' },
+      inputRefusal: { detail: 'Name a runtime and whether to use credits.', issues: true },
     },
   },
   httpErrors: {

@@ -115,7 +115,13 @@ export const sendWidgetActionCapability = defineCapability({
     404: {
       description: '`session_not_found`: no such chat, or an agent caller may not read it.',
     },
+    409: { description: '`conflict`: the chat id matches more than one chat.' },
     500: { description: '`internal_error`: something failed. The server log says why.' },
+    503: {
+      description:
+        '`runtime_not_available`: the chat’s program isn’t running here; ' +
+        '`temporarily_unavailable`: chats can’t be read right now.',
+    },
   },
   invoke: async (_deps, input, context) => {
     if (!control) {
