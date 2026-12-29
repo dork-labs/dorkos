@@ -21,6 +21,7 @@ import { registerNotifyUserHold } from '../../../../../startup/steps/capability-
 import { registerRoomWriteHolds } from '../../../../../startup/steps/capability-wiring/room-write-holds.js';
 import { docChannelDomain } from '../../../../canvas/doc-channel/grant-capabilities.js';
 import { relayMessageAgentToolsDomain } from '../../../../relay/agent-tools/relay-message-capabilities.js';
+import { ROOM_DOMAINS } from '../../../../rooms/doors/index.js';
 import {
   agentLookupFor,
   createRoomHarness,
@@ -29,7 +30,6 @@ import {
   type ScriptedTurnRunner,
 } from '../../../../rooms/__tests__/room-test-harness.js';
 import { resetFreshnessForTests } from '../../../../rooms/messages/room-freshness.js';
-import { roomsDomain } from '../../../../rooms/room-capabilities.js';
 import { writesComputerRecord } from '../../../../space-computers/record-writes.js';
 import type { AgentIdentity } from '../../../agent-identity/index.js';
 import type { AgentToolDeps } from '../../../agent-tool-kit/agent-tool-kit.js';
@@ -118,6 +118,21 @@ const CASES: Record<string, Case> = {
     capability: 'rooms.add_members',
     outside: ({ room, guestId }) => ({ roomId: room.id, members: [guestId] }),
     inside: ({ room, boId }) => ({ roomId: room.id, members: [boId] }),
+  },
+  'rooms.open_canvas_document': {
+    capability: 'rooms.open_canvas_document',
+    outside: ({ room }) => ({
+      roomId: room.id,
+      content: { type: 'markdown', content: 'The plan' },
+    }),
+  },
+  'rooms.change_canvas_document': {
+    capability: 'rooms.change_canvas_document',
+    outside: ({ room }) => ({
+      roomId: room.id,
+      documentId: 'doc-room',
+      content: { type: 'markdown', content: 'The new plan' },
+    }),
   },
   'ui.control': {
     capability: 'ui.control',
@@ -310,7 +325,9 @@ describe('an action’s own input rule over the wire', () => {
     });
     const operatorDeps = relayDeps();
     registry = composeRegistry(
-      [roomsDomain, uiDomain, docChannelDomain, relayMessageAgentToolsDomain].map(stoppedAtHandler),
+      [...ROOM_DOMAINS, uiDomain, docChannelDomain, relayMessageAgentToolsDomain].map(
+        stoppedAtHandler
+      ),
       {
         logger: { debug() {}, info() {}, warn() {}, error() {} },
         roomDeps: { rooms: harness.service },
