@@ -544,7 +544,7 @@ jobs:
       # 4 GB, so it ran out of memory on some pull requests and not others. The
       # runner has 16 GB; the same ceiling the test job uses.
       #
-      # `--concurrency=3` because the runner itself ran out of memory: at the
+      # `--concurrency` is capped because the runner itself ran out of memory: at the
       # end of the run five big tsc processes (server, client, desktop, evals,
       # cli) overlapped, used memory reached 15.5 of 16 GB plus 2.5 GB of swap,
       # and the runner killed the step ("The operation was canceled"), on PRs
@@ -555,6 +555,9 @@ jobs:
       # peaks near 8.7 GB, and beside evals, desktop and cli every sampled run
       # was back at 15.3 to 15.8 of 16 GB. The first call leaves the packages'
       # builds in turbo's local cache, so the second one only typechecks.
+      #
+      # The first call runs two at a time: with three, evals, desktop and cli
+      # still reached 14.2 and 14.6 GB together (ledger 261229-224908).
       - name: Typecheck every package that declares a typecheck script
         if: ${{ !cancelled() }}
         env:
@@ -577,7 +580,7 @@ jobs:
           trap 'kill "$sampler" 2>/dev/null' EXIT
           # The server last and alone; both halves always run, and either fails the step.
           status=0
-          pnpm exec turbo typecheck --continue --concurrency=3 --filter='!@dorkos/server' || status=$?
+          pnpm exec turbo typecheck --continue --concurrency=2 --filter='!@dorkos/server' || status=$?
           echo "::notice::memory: the server's typecheck starts now, on its own"
           pnpm exec turbo typecheck --continue --concurrency=3 --filter='@dorkos/server' || status=$?
           exit "$status"
