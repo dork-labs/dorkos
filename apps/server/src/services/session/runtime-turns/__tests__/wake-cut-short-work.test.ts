@@ -18,6 +18,7 @@ const runtime = vi.hoisted(() => ({
 vi.mock('../../message-dispatcher.js', () => ({ dispatchMessage }));
 vi.mock('../../session-state-projector.js', () => ({
   getOrCreateProjector: vi.fn(() => ({ cwd: undefined })),
+  onProjectorRekey: vi.fn(() => () => undefined),
 }));
 vi.mock('../../projector-persistence.js', () => ({ persistenceModeFor: vi.fn(() => 'none') }));
 vi.mock('../../../core/runtime-registry.js', () => ({
