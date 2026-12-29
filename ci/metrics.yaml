@@ -341,6 +341,13 @@ tracked:
       next sweep run of queue-flake-rerun.yml (event `push` or `schedule`)
       starting. Read by hand from the runs API; not computed by the daily
       collector. Lower is better.
+  - id: tracked.typecheck-memory-peak-mb
+    unit: MB
+    definition: >-
+      The median, over a sample of green typecheck jobs in the window, of the
+      highest "memory: N MB used" notice each job's typecheck step printed. Read
+      by hand from the job logs; not computed by the daily collector. Lower is
+      better.
   - id: tracked.job-flake-pr-wait
     unit: minutes
     definition: >-
