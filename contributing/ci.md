@@ -233,6 +233,8 @@ A run still going waits. **A failed `release-qa` run means REFUSE.** It is never
 
 **The wake after each step.** For each run it confirmed, `advance` also dispatches `release-wake.yml`, with the workflow token. That run waits until the step's run has finished, whatever its conclusion, and after a successful Release Publish until npm shows the version (10 to 20 minutes later) and its caches have had five minutes to agree. Then it dispatches `daily-release.yml` with `action=advance`, which never starts a new cut. It waits its turn while another `daily-release` run is pending, so it does not replace the day's cut or a rollback. A wait that runs out ends the `release-wake` run red. If the wake cannot start, the step stays green with a warning, and the cron net is the backup.
 
+**The wake after the cut.** The release PR merges into `release/vX.Y.Z`, not `main`, so its merge wakes nothing. After a cut opened it, the `cut-wake` job starts `release-wake.yml` with `wait_pr`: that run waits up to three hours for the PR to merge, then dispatches `action=advance` the same way, and QA starts. A PR that has not merged by then ends the `release-wake` run red.
+
 **After publish.**
 
 - `publish-community.yml` builds on the `vX.Y.Z` tag push. Its `attach-to-release` job runs apart from the build and waits up to two hours (120 checks, a minute apart) for the draft release that `surfaces` creates, then attaches the signed manifest. It never creates a release.
