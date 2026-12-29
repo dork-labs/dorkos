@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { resolveTier1ChannelConsent } from '@dorkos/shared/telemetry-consent';
 import type { ConfigStore } from '../../../config-commands.js';
 import {
   HELP_TEXT,
@@ -260,6 +261,23 @@ describe('a first answer never switches on what nobody said yes to', () => {
     runTelemetryDisable(makeDeps(store), 'heartbeat');
     expect(store.telemetry).toMatchObject({ install: false, heartbeat: false, usage: false });
   });
+
+  it.each(['install', 'heartbeat', 'usage'] as const)(
+    '`disable %s` stops it on a build that shares until somebody answers',
+    (channel) => {
+      const store = createMockStore({
+        install: false,
+        heartbeat: false,
+        usage: false,
+        userHasDecided: false,
+        channelNotice: INFORMED,
+      });
+      const isOn = () => resolveTier1ChannelConsent(store.telemetry, channel, {}, 'inform');
+      expect(isOn()).toBe(true);
+      runTelemetryDisable({ ...makeDeps(store), channelDefault: 'inform' }, channel);
+      expect(isOn()).toBe(false);
+    }
+  );
 
   it('`enable install` keeps that yes and stores the other two off', () => {
     const store = caseOne();

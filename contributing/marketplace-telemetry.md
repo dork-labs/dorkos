@@ -1,6 +1,6 @@
 # Marketplace Telemetry
 
-The opt-in install telemetry pipeline that powers ranking and analytics for `dorkos.ai/marketplace`. This guide documents how the pipeline is provisioned, what gets stored, what does not get stored, and how to evolve the schema.
+The install telemetry pipeline that powers ranking and analytics for `dorkos.ai/marketplace`. This guide documents how the pipeline is provisioned, what gets stored, what does not get stored, and how to evolve the schema.
 
 Pair this guide with:
 
@@ -10,11 +10,11 @@ Pair this guide with:
 
 ## 1. Overview
 
-A user installs a marketplace package. Their DorkOS client checks `telemetry.install` in their config (the shared opt-in consent namespace, DOR-293; formerly `telemetry.enabled`); if `true` (and only if `true`), it POSTs a single anonymized event to `https://dorkos.ai/api/telemetry/install`. That endpoint is a Vercel Edge Function that validates the payload with Zod and writes one row to the `marketplace_install_events` table in Neon Postgres via Drizzle. That is the entire pipeline.
+A user installs a marketplace package. Their DorkOS client checks whether the `install` channel is on (`resolveTier1ChannelConsent` in `packages/shared/src/telemetry-consent.ts`); if it is, and only then, it POSTs a single anonymized event to `https://dorkos.ai/api/telemetry/install`. That endpoint is a Vercel Edge Function that validates the payload with Zod and writes one row to the `marketplace_install_events` table in Neon Postgres via Drizzle. That is the entire pipeline.
 
 There is no Redis cache layer, no queue, no fan-out worker. The Edge Function makes one synchronous insert and returns 200. The `/marketplace` and `/marketplace/[slug]` pages read aggregate counts at hourly ISR refresh time via a single `GROUP BY` query — also through Drizzle. One ORM, one mental model, one storage tier.
 
-The pipeline is opt-in by default. The DorkOS client never reports anything until the user explicitly flips `telemetry.install` to `true` in `~/.dork/config.json` or via the first-run consent dialog (a one-time modal on the moments rail, `apps/client/src/layers/widgets/moments/`). The heartbeat sibling channel (`telemetry.heartbeat`) shares the same consent namespace and anonymous instance id; see `contributing/configuration.md` → `### telemetry` and `docs/self-hosting/telemetry.mdx`.
+Whether the channel is on follows the person's answer, and until they answer, the build (ADR 261122-133041). An official build outside the EU, EEA, UK and Switzerland reports installs once its notice or first-run card (a one-time modal on the moments rail, `apps/client/src/layers/widgets/moments/`) has been shown. In those places, or when the region is unknown, and on every build from source, nothing is reported until the person says yes. After any answer, `telemetry.install` decides. `DO_NOT_TRACK` and `DORKOS_TELEMETRY_DISABLED` turn it off whatever else is set, and `DORKOS_TELEMETRY_DEFAULT=off` turns off the build's default. The heartbeat sibling channel (`telemetry.heartbeat`) shares the same consent namespace and anonymous instance id; see `contributing/configuration.md` → `### telemetry` and `docs/self-hosting/telemetry.mdx`.
 
 ## 2. Required Vercel integration
 
