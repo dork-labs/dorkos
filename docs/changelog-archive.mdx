@@ -1,11 +1,27 @@
 ---
 title: Changelog archive
-description: Older DorkOS releases (v0.1.0 – v0.157.0), aged out of the main changelog.
+description: Older DorkOS releases (v0.1.0 – v0.158.0), aged out of the main changelog.
 ---
 
 Older DorkOS releases, following [Semantic Versioning](https://semver.org/spec/v2.0.0.html). For recent releases see the [Changelog](/changelog).
 
 Backup names below describe those releases. Newer backups start with `dork-auto-` instead of `dork-`; both forms work with the restore steps. See [database snapshots](/docs/self-hosting/docker#database-snapshots) for both filename forms and how to restore them.
+
+## [0.158.0] - 2026-12-20
+
+### Added
+
+- If you once said no to linking your usage data to your DorkOS account, you can now turn it back on in Settings › Privacy & data, under feature-usage events, and off again any time. Only you can turn it on, on this computer, after confirming it's you. Turning it on sends nothing by itself: it takes effect the next time you link this computer. `DO_NOT_TRACK` and feature-usage events off still keep it off. (DOR-5723)
+
+### Changed
+
+- The daily ping now sends rough ranges for your agents, tasks and chat connections, like `2-5`, instead of exact numbers. Marketplace install counts send how long an install took as a range too.
+- AI run summaries, which you turn on yourself, name the model only when it is a known public model. Any other model is sent as `other`.
+
+### Fixed
+
+- If you share usage data, installing an agent from the marketplace no longer also counts as making a new agent. DorkOS now sends one fewer event when you first install an agent.
+- `dorkos config set` works again. Since 0.150.0 it stopped with "Dynamic require of "http" is not supported" and saved nothing. Settings in the app were not affected.
 
 ## [0.157.0] - 2026-12-19
 

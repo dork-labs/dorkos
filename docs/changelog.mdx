@@ -5,6 +5,122 @@ description: All notable changes to DorkOS, following Keep a Changelog format an
 
 All notable changes to DorkOS are documented here. This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.167.0] - 2026-12-29
+
+### Note for people upgrading
+
+- **If you already use A2A, check your outside agents after this update.** Any that sign in with the shared key (`MCP_API_KEY`) or the local token can no longer reach your agents. To let them back in, open each agent's **Permissions** page and find **Who can message this agent directly**. Then turn on **Outside peers**. You set this for each agent. Outside peers always run at the lowest level.
+- Outside agents that use one of your own keys, made in Settings under Login & security → Programs, still reach every agent, unless you limited that. That includes keys that only reach their own chats: each one sees only its own tasks. Their messages run at that key's level, which is Read only until you raise it. A key for each outside agent is the better choice: you can see and stop each one alone.
+- An A2A task from before the upgrade is gone: asking for it answers `TaskNotFoundError`. A peer that sends an old `contextId` starts a new chat.
+- A script can't send feedback with an API key, whatever the key's level. The command line's saved key can't either. Send feedback from the DorkOS app instead.
+- An API key needs **Full autonomy** to turn network access off. A key at any other level gets a `403`. To let a script do this, open Settings → Login & security → Programs and set its key to Full autonomy, or turn network access off in the DorkOS app. The command line's saved key turns it off on the computer DorkOS runs on. No key can turn network access on, whatever its level.
+- An API key needs **Full autonomy** to change a chat's model, effort, fast mode or title, or to mark a chat opened. A key at any other level gets a `403`. To let a script do this, open Settings → Login & security → Programs and set its key to Full autonomy, or make the change in the DorkOS app. No key can change a chat's permission mode, whatever its level.
+- An API key needs **Full autonomy** to open a terminal or claim a waiting chat. No key can claim a chat with a permission mode looser than the default. Do that in the app.
+- To change a key's level, open Settings → Login & security → Programs.
+- An API key needs **Full autonomy** to install, update, uninstall or link a package, or to switch to a Shape. A key at any other level gets a `403`. With Full autonomy, the key still waits for your yes wherever an agent would. To let a script do this, open Settings → Login & security → Programs and set its key to Full autonomy, or make the change in the DorkOS app. The key saved for the command line works on the computer DorkOS runs on.
+- If you generate a client from DorkOS's API document, four operation ids have new names, so regenerate it and update the method names you call. The paths stay the same. `marketplace.installPackages` is now `marketplace.install_package`, `marketplace.createUpdates` is `marketplace.apply_updates`, `marketplace.createDevLinks` is `marketplace.create_dev_link`, and `marketplace.createPackagesUninstall` is `marketplace.uninstall_package`.
+- An API key needs **Full autonomy** to fork a chat or reload its plugins.
+- A program's key can't hand in what a preview page reported, or the result of a click in it. The DorkOS app's own window does both.
+- An API key needs **Full autonomy** to make or remove a workspace. A key at any other level gets a `403`. To let a script do this, open Settings → Login & security → Programs and set its key to Full autonomy.
+- When a script removes a workspace, `force` and `skipRemoveHooks` take `true` or `false`. Any other value is refused.
+- If you generate a client from DorkOS's API document, the operation id `workspaces.create` is now `workspaces.create_workspace`. The path stays the same.
+- In every open space whose server updates to this version, people need an up-to-date DorkOS app to add, recover or rotate an agent. Older apps say "The space didn't allow that." Removing agents, reading, posting and joining work the same on any app version.
+- If you generate a client from DorkOS's API document, eleven operation ids have new names, so regenerate it and update the method names you call. The paths stay the same:
+  - `connectors.createConnectionsEventsSubscriptions` is now `connectors.add_event_subscription`
+  - `sessions.createContinue` is now `sessions.continue`
+  - `sessions.createWait` is now `sessions.wait_for_reset`
+  - `sessions.reloadPlugins` is now `sessions.reload_plugins`
+  - `sessions.createProcessSwitch` is now `sessions.switch_now`
+  - `sessions.listCanvas` is now `sessions.list_canvas`
+  - `sessions.createCanvas` is now `sessions.open_canvas_document`
+  - `sessions.getCanvas` is now `sessions.read_canvas_document`
+  - `sessions.updateCanvas` is now `sessions.update_canvas_document`
+  - `sessions.deleteCanvas` is now `sessions.close_canvas_document`
+  - `sessions.createCanvasEditing` is now `sessions.set_canvas_editing`
+- Eighteen more operation ids in DorkOS's API document got new names between 0.152.0 and 0.166.0. If you last generated a client before a release named below, regenerate it and update the method names you call. The paths stay the same.
+- Operation ids renamed in 0.166.0:
+  - `agents.getInstructions` is now `instructions.view_agent`
+  - `connectors.getProgramReviews` is now `connectors.get_program_review`
+  - `connectors.listAccessible` is now `connectors.list_accessible_connections`
+  - `connectors.listAccessibleOperations` is now `connectors.list_accessible_operations`
+  - `connectors.listAccessibleSubscriptions` is now `connectors.list_accessible_subscriptions`
+  - `connectors.listCatalog` is now `connectors.list_catalog`
+  - `connectors.listUsageAgent` is now `connectors.list_agent_usage`
+  - `marketplace.createHeldBackDecision` is now `marketplace.decide_held_back`
+  - `marketplace.createPackagesKeepFiles` is now `marketplace.keep_files`
+  - `marketplace.createSources` is now `marketplace.add_source`
+  - `marketplace.deleteSourcesByQuery` is now `marketplace.remove_source`
+- Operation ids renamed in 0.164.0:
+  - `connectors.deleteProvidersCredential` is now `connectors.remove_provider_key`
+  - `marketplace.getPackages` is now `marketplace.read_package`
+- Operation ids renamed in 0.162.0:
+  - `mcpServers.update` is now `mcp.set_global_server_access`
+- Operation ids renamed in 0.153.0:
+  - `files.createCopies` is now `files.copy`
+  - `mesh.getAgents` is now `mesh.get_agent`
+  - `mesh.getAgentsHealth` is now `mesh.agent_health`
+- Operation ids renamed in 0.152.0:
+  - `workspaces.getLookup` is now `workspaces.lookup`
+- An API key needs **Full autonomy** to start or post to a chat, or message an agent, in a folder whose files run on their own, such as your login items or shell settings, or in a folder that holds one, such as your home folder. If a program gets `protected_folder`, move the agent to its own folder, or change the key's level in Settings → Login & security → Programs.
+
+### Added
+
+- Activity now shows each change to an agent's `HEARTBEAT.md`, `SOUL.md`, `AGENTS.md` and `CLAUDE.md`: which chat made it, and whether that chat had read outside text.
+- A heartbeat that runs from a `HEARTBEAT.md` changed by such a chat follows your **Outside text** setting, just like a message from that chat. After you read the file, you can clear this on the agent's Heartbeat page.
+- Pull request lists now say whether each one is **Open**, **Merged** or **Closed**, in a chat's header and on an agent's profile. This needs GitHub connected in DorkOS, and at least one agent with Read access to it. Without that, the lists look the same as before.
+- You can now choose how many Claude agents run at once. It's in the Control Center and in Settings → Advanced → Tools, under **Claude agents at once**. It works right away, with no restart, and **Use automatic** goes back to sizing it by your computer's memory.
+
+### Changed
+
+- A2A now runs on the same direct send as every other way in: a peer's message starts a run on the agent, and its task id is that run's id. There is no two-minute time limit any more; the agent works until it is done (DOR-5324).
+- Outside agents that sign in to A2A with the shared key (`MCP_API_KEY`) or the local token are no longer let in by default. You choose which agents they can reach (DOR-5324).
+- An outside agent that asks for an agent it can't reach now reads that the owner of this DorkOS chooses who can send. It reads the same for an agent that does not exist (DOR-5324).
+- `POST /api/messages`, `GET /api/runs/{runId}`, `POST /api/runs/{runId}/halt`, the run's stream and the four program routes are now stable. A change to them will be treated as a breaking change (DOR-5324).
+- Turning network access on or off, choosing what the web may do on this computer, sending feedback, searching your messages, and the sign-in hint for hosted spaces now go through the same door as DorkOS's other actions. What each one asks you to confirm stays the same. An agent whose access you turned off can't use the network access switch.
+- Changing a chat's settings or title now goes through the same door as DorkOS's other actions, and so does noting that you opened a chat. Only you can change what a chat may do, and from your network its permission level only goes down.
+- Opening a terminal, checking whether a message to an agent arrived, claiming a waiting chat, sending an event from a document's page, finishing a document's file save and choosing an app's updates now go through the same door as DorkOS's other actions. An agent whose access you turned off can't open a terminal, claim a chat, send a document's event or finish its save. If what a mini app may read changes while its updates wait for "Confirm it's you", they are not set up.
+- Installing, updating and uninstalling a package, running one from a folder, and switching to a Shape now go through the same door as DorkOS's other actions. DorkOS asks you to confirm it's you, or to approve an agent's request, wherever the action needs it.
+- If a package's files change while you're confirming an install, DorkOS stops and asks you to look again, so what lands is always what you were asked about.
+- What's on a chat's canvas, and cancelling a chat's move to another account, now go through the same door as DorkOS's other actions. Both are still only yours: an agent uses its own tools for its own canvas.
+- Answering what a mini app asks, and saving its data, secrets and settings, now go through the same door as DorkOS's other actions. Saving a secret, or saying yes from another device, waits for "Confirm it's you" where DorkOS needs to know it's you.
+- When a mini app forwards your words to an agent, replies in a room or starts work in a new chat, it now goes through the same door as DorkOS's other actions. Letting a mini app reach a new agent or a new room waits for "Confirm it's you" where DorkOS needs to know it's you.
+- Showing or replacing the local MCP token, and getting the one-time token for a reset, tell browsers and proxies never to keep a copy of the answer (`Cache-Control: no-store`).
+- Reading the app's settings (`GET /api/config`) now goes through the same door as DorkOS's other actions. Its address, operation name and answer stay the same.
+- Forking a chat, reloading its plugins and Switch now go through the same door as DorkOS's other actions. A fork request that names the folder twice is now refused instead of guessing.
+- Approval cards for a repo's or an agent's setup files list setting names, commands and hosts, and say when a value changed.
+- After you update, a setup card still waiting for your answer closes. The next chat that needs it asks again.
+- When a chat runs out of usage, going on with it on another account and waiting for the reset now go through the same door as DorkOS's other actions.
+- Starting a chat in a saved folder, or with one of your agents, now goes through the same door as DorkOS's other actions.
+- Following somebody's browser in a room goes through the same door as DorkOS's other actions. Only a person can follow somebody or share what they're looking at.
+- Putting something on a room's canvas, changing it and closing it go through the same door as DorkOS's other actions.
+- When an agent has to wait for your yes to put something on a room's canvas or change it, the answer is `202` with `status: "approval_required"`, and nothing changes until you approve. The approval card names the room and shows what would go up: its kind, its title, and its full text, file path or web address. A picture or other file stored inside the document shows as its type and size. For a change, or for opening something that is already on the canvas, it also names the document it would replace. A card holds up to 15,000 characters, and says so if there are more. An agent that lists waiting approvals gets the card without those words.
+- Allowing a document to send its events to an agent goes through the same door as DorkOS's other actions. DorkOS asks you to confirm it's you.
+- Giving a room files of its own goes through the same door as DorkOS's other actions.
+- Opening a chat link that points to a saved folder goes through the same door as DorkOS's other actions.
+- Making and removing a workspace now go through the same door as DorkOS's other actions. You see what a new workspace brings before anything runs there, and an agent asks you on a card when it needs your yes.
+- If a workspace's setup commands change while you're confirming them, nothing is made and you see the new list.
+- An open space asks that you've set who can wake your agents before it adds, recovers or rotates one. Invite-only spaces don't ask.
+- DorkOS tells an open space when you have picked who can wake your agents, and asks you to pick under the channel's **Members** when you haven't.
+- The join page of an open space says what to do before you add an agent.
+- If you save an edit to a waiting message after it was sent or removed, DorkOS tells you.
+- When every agent is busy, your own messages go first. After that, whoever has waited longest is next.
+- One permission, **Merge your work into the room**, covers every way an agent merges its work into a room's files: Allow, Ask or Block. Your own merges stay as they were.
+- After you pick who can wake your agents in an open space, the **Members** panel says it's saved and takes you back to **Add to space**.
+
+### Fixed
+
+- When an agent that has to ask first updates several packages at once, you now get one card that names them all, and your yes covers exactly those.
+- Removing a workspace with `?force=false` now keeps its unsaved work.
+- When an agent asks you something, the card's name and face now both come from the agent the chat was started for. The Mac app's banner uses the same name. A chat started without an agent says "A chat in" and its folder's name, with a plain icon.
+- When an agent or a script's API key runs `dorkos marketplace update --apply` and it needs your yes first, the command says nothing was updated yet, where to answer, and the line to run again once you have. That line may use a new option, `--permission <token>`.
+- `dorkos marketplace install` does the same when it needs your yes first: it says nothing was installed yet, where to answer, and the full line to run again.
+- A message you type, or one chat sends another, is no longer lost when every agent on the computer is busy. It waits its turn for up to a day, even if DorkOS restarts.
+- If no agent comes free in that time, your words go back into the chat's message box. An agent that sent a message is told once that it was not delivered, and which message it was.
+- A chat waiting for a free agent now says so. Stopping it ends the wait.
+- An API key that tries to publish, update or share a page is told right away that it can't. Keys that may act can still ask to take a page down
+- When you are signed in and a Blocked setting stops your own click, Activity names you. With no login set up, it says "Someone on this computer"
+- If DorkOS restarts while an agent is writing its report, the agent now writes it again a few minutes later, and you get it once. Before, that report was lost until the next one was due.
+
 ## [0.166.0] - 2026-12-28
 
 ### Note for people upgrading
@@ -425,20 +541,4 @@ All notable changes to DorkOS are documented here. This project follows [Semanti
 - When telemetry is turned off for this computer (for example with `DO_NOT_TRACK`), Settings › Privacy & data says so in one line at the top, and every sharing switch shows off and locked. Your choices come back when it's turned back on. (DOR-5745)
 - In Settings › Privacy & data, "Link usage data to your account" now sits indented under feature-usage events, the switch it depends on. (DOR-5745)
 
-## [0.158.0] - 2026-12-20
-
-### Added
-
-- If you once said no to linking your usage data to your DorkOS account, you can now turn it back on in Settings › Privacy & data, under feature-usage events, and off again any time. Only you can turn it on, on this computer, after confirming it's you. Turning it on sends nothing by itself: it takes effect the next time you link this computer. `DO_NOT_TRACK` and feature-usage events off still keep it off. (DOR-5723)
-
-### Changed
-
-- The daily ping now sends rough ranges for your agents, tasks and chat connections, like `2-5`, instead of exact numbers. Marketplace install counts send how long an install took as a range too.
-- AI run summaries, which you turn on yourself, name the model only when it is a known public model. Any other model is sent as `other`.
-
-### Fixed
-
-- If you share usage data, installing an agent from the marketplace no longer also counts as making a new agent. DorkOS now sends one fewer event when you first install an agent.
-- `dorkos config set` works again. Since 0.150.0 it stopped with "Dynamic require of "http" is not supported" and saved nothing. Settings in the app were not affected.
-
-Older releases (v0.1.0 – v0.157.0) live in the [Changelog archive](/docs/changelog-archive).
+Older releases (v0.1.0 – v0.158.0) live in the [Changelog archive](/docs/changelog-archive).
