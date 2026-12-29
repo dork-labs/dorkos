@@ -29,7 +29,7 @@ export function RemoteCommunityWakeNotice({
       className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm"
     >
       <p className="min-w-0 flex-1 basis-60">
-        Only you can wake your agents in this space. DorkOS set this to start.
+        DorkOS set “Who can wake your agents” to “Only me” in this space.
       </p>
       <Button variant="ghost" size="sm" onClick={onChange}>
         Change in Members

@@ -197,7 +197,7 @@ describe('a space that asks who can wake the agents first', () => {
 });
 
 describe('the note that DorkOS saved who can wake the agents', () => {
-  const NOTE = 'Only you can wake your agents in this space. DorkOS set this to start.';
+  const NOTE = 'DorkOS set “Who can wake your agents” to “Only me” in this space.';
 
   it('shows where to change it, and goes once the owner keeps it', async () => {
     const transport = withSpacesExperiment(createMockTransport());
