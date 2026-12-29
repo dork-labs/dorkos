@@ -185,10 +185,11 @@ function wordsSenderOf(caller: SendCallerFacts): SendWordsSender {
 /**
  * Whether a kept chat can still be used (§6.3), read before the transaction: a
  * chat bound to this agent's home, or one a send opened whose run has not
- * ended and is not bound yet. A chat that is gone, or bound where the agent no
- * longer runs, cannot. A chat that was not the seat's at this read was put there
- * since by another send of this caller, for this agent, so it can: two sends at
- * once keep one chat (§6.1).
+ * ended and is not bound yet. A chat that is gone, bound where the agent no
+ * longer runs, or left behind on a computer the agent moved from (W18), cannot.
+ * A chat that was not the seat's at this read was put there since by another
+ * send of this caller, for this agent, so it can: two sends at once keep one
+ * chat (§6.1).
  */
 async function keptChatUsable(
   deps: DirectSendDeps,
@@ -204,7 +205,7 @@ async function keptChatUsable(
   const home = port?.agentHomeOf(agentId);
   const facts = await deps.describeChat(kept.sessionId);
   const usable = facts.bound
-    ? home !== undefined && facts.agentPath === home
+    ? home !== undefined && facts.agentPath === home && !deps.staysOn?.(kept.sessionId)
     : (port?.list(kept.sessionId).some((run) => !ENDED.has(run.status)) ?? false);
   return (sessionId) => sessionId !== kept.sessionId || usable;
 }

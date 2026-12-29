@@ -25,6 +25,7 @@
  */
 import type { ChatMessageRow } from '@dorkos/db';
 import { dorkReferenceOrNull } from '@dorkos/shared/dork-ref';
+import type { SessionStaysOn } from '@dorkos/shared/schemas';
 import type { StartTurnInput, WaitReason } from '@dorkos/shared/turn-port';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import type { SpaceTurnPort, TurnRun } from '../../../runs/index.js';
@@ -40,6 +41,8 @@ export const CHAT_MESSAGE_SOURCE = 'chat-message';
 /**
  * What a sender is told when its message waits for a free slot, and where a
  * person raises the limit (`runtimes.maxAgentChats`, DOR-3441).
+ *
+ * @internal Exported for testing.
  */
 export const MACHINE_FULL_NOTE =
   'The computer is at its limit for running chats, so this starts when a slot frees. ' +
@@ -47,8 +50,13 @@ export const MACHINE_FULL_NOTE =
   'or you can ask with the set_max_agent_chats tool.';
 
 /** What a chat message that waits for an account with room tells its sender (DOR-5190). */
-export const ACCOUNT_OUT_NOTE =
-  'No account this chat may use has room now, so this starts when one does.';
+const ACCOUNT_OUT_NOTE = 'No account this chat may use has room now, so this starts when one does.';
+
+/** What a sender is told about a message that waits before its words reach the chat's queue. */
+export function waitNote(reason: WaitReason | undefined): string | undefined {
+  if (reason === 'machine_full') return MACHINE_FULL_NOTE;
+  return reason === 'account_out' ? ACCOUNT_OUT_NOTE : undefined;
+}
 
 /** The turn port, as startup hands it to chat messaging. */
 export interface ChatTurnPort {
@@ -59,6 +67,8 @@ export interface ChatTurnPort {
   ) => Promise<HandOverNowAnswer> | undefined;
   /** The space face, for the words' source, a stopped chat's waiting runs and a boot's adoption. */
   port: () => SpaceTurnPort | undefined;
+  /** The computer a chat stays on after its agent moved away (W18). */
+  staysOn?: (sessionId: string) => SessionStaysOn | undefined;
 }
 
 /** What became of a chat message handed over. */

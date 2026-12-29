@@ -20,6 +20,7 @@ import { resolveChatSeatTarget } from './chat-seat-target.js';
 import { renderSeatMessage, seatCarryOf } from '../../../rooms/handoff/seat-message-prompt.js';
 import { CHAT_SUMMARY_MAX } from './chat-message-limits.js';
 import { redirectedChatReceipt } from '../chat-message-receipt.js';
+import { assertChatTakesTurns } from './chat-stays-on.js';
 import { assertChatUsageAvailable } from './chat-usage-recovery.js';
 
 interface SendOptions {
@@ -80,6 +81,8 @@ export async function sendChatMessage(options: SendOptions): Promise<ChatSendRec
   const target: ChatTarget = seatTarget
     ? { sessionId: seatTarget.seat.sessionId }
     : await resolveChatTarget(deps, caller, input.to, input.replyTo, kind);
+  // Before anything is read about the chat or saved. A report is the server's own send.
+  if (kind === 'message') assertChatTakesTurns(deps, caller, target.sessionId);
   const sender = options.sender;
   const fromChatTitle = await deps.chatTitle(caller.sessionId).catch(() => null);
   const replyToId = seatTarget

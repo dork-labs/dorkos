@@ -7,6 +7,7 @@
  * @module services/runs/sends/send-deps
  */
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import type { SessionStaysOn } from '@dorkos/shared/schemas';
 import type { HistoryMessage } from '@dorkos/shared/types';
 import type { CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import type { DirectSender } from '../../mesh/send-policy/send-policy-store.js';
@@ -78,6 +79,8 @@ export interface DirectSendDeps {
    * to which agent home. A chat that is gone answers unbound.
    */
   readonly describeChat: (sessionId: string) => Promise<{ bound: boolean; agentPath?: string }>;
+  /** The computer a chat stays on after its agent moved away (W18): a kept one is not used again. */
+  readonly staysOn?: (sessionId: string) => SessionStaysOn | undefined;
   /**
    * The words the agent has written so far in a run's own turn, for a run stream
    * first opened mid-reply (§9.2); empty when the turn open in its chat is not

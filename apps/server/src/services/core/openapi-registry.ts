@@ -435,7 +435,8 @@ registry.registerPath({
     'folder; `room_session_moved`: a room conversation its runtime keeps inside the ' +
     "room's files), or because the account the new session would run on may not work in " +
     "its folder's project (`account_not_allowed_here`, with `project` and `accountId`), " +
-    "or because the open session's account is out of usage (`conflict`), " +
+    "or because the open session's account is out of usage, or its agent runs on another " +
+    'computer now and the session stays behind (`conflict`), ' +
     'and nothing was started. An id this server does not know is a `404 ' +
     'SESSION_NOT_FOUND` and starts nothing, unless the body sends `create: true`, which ' +
     'starts a new session under that id (and is harmless on one that exists). The `202` ' +
@@ -477,7 +478,8 @@ registry.registerPath({
         'names `agentId`), or because the installed command the message runs is gone or ' +
         'changed (`package_command_unavailable`), or because the account an open chat runs ' +
         'on is out of usage (`conflict`; the chat then holds a usage limit that offers ' +
-        'continuing on another account, or waiting); the body says what to do instead'
+        'continuing on another account, or waiting), or because the chat stays on a computer ' +
+        'its agent has left (`conflict`); the body says what to do instead'
     ),
     503: problemResponse('The chat could not accept a restored command draft right now.'),
   },

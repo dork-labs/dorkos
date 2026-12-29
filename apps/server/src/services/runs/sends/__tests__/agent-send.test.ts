@@ -6,7 +6,7 @@
  * record; the agent registry, the pause and an agent's running turns are the
  * edges.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { agentSends } from '@dorkos/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import { LOWEST_LEVEL } from '../../../../lib/program-reach/program-reach.js';
@@ -188,6 +188,20 @@ describe('which chat (P2)', () => {
     const [c, d] = await both();
     expect(c.chat).not.toBe(gone);
     expect(d.chat).toBe(c.chat);
+  });
+
+  it('opens a new chat when the kept one stays on a computer the agent has left', async () => {
+    const { chat } = await send(program(), { conversationKey: 'launch' });
+    vi.spyOn(world.record.port, 'agentHomeOf').mockReturnValue('/demo/agents/owl');
+    let left = false;
+    world.deps = {
+      ...world.deps,
+      describeChat: async () => ({ bound: true, agentPath: '/demo/agents/owl' }),
+      staysOn: () => (left ? { computerName: 'Garage box' } : undefined),
+    };
+    expect((await send(program(), { conversationKey: 'launch' })).chat).toBe(chat);
+    left = true;
+    expect((await send(program(), { conversationKey: 'launch' })).chat).not.toBe(chat);
   });
 
   it('opens a new chat for every send with no key', async () => {

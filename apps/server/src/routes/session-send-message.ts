@@ -6,6 +6,7 @@ import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { askForPersonBeforeChat } from '../http/person-session-refusal.js';
 import { problem, readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
+import { chatStaysOnSentence } from '../lib/sends/chat-stays-on.js';
 import { parseSessionId } from '../lib/route-utils.js';
 import {
   dispatchSessionMessage,
@@ -65,7 +66,10 @@ const RUN_ON_CREDITS = {
  */
 export function mountSessionSendMessage(
   router: Hono<ApiEnv>,
-  deps: Pick<SessionRouteDeps, 'personBirth' | 'meshCore' | 'roomSessionPlace' | 'turns'>,
+  deps: Pick<
+    SessionRouteDeps,
+    'personBirth' | 'meshCore' | 'roomSessionPlace' | 'turns' | 'staysOn'
+  >,
   personBirth?: SessionLocationStore
 ): void {
   // A full server mounts the route with the turn port, or does not boot (T6c).
@@ -169,6 +173,14 @@ export function mountSessionSendMessage(
       registeredSpellingOf(parsed.data.agentPath, [prepared.registeredAgentPath]) === undefined
     )
       return sendProblem(c, personChatMissing.body);
+    // Its agent runs on another computer now, so the chat takes no new turn: nothing is saved or
+    // queued (W18). Asked last, so only a caller the checks above let into this chat is told where.
+    const staysOn = deps.staysOn?.(sessionId);
+    if (staysOn) {
+      return problem(c, 'conflict', {
+        detail: `${chatStaysOnSentence(staysOn)} Start a new chat with its agent.`,
+      });
+    }
     // A seat stands where its room put it, as its agent (the launch reads both from the seat):
     // the body names neither.
     const { cwd: _seatCwd, agentPath: _seatAgent, ...seatRequest } = parsed.data;
