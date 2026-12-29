@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2016 # the shape checks look for literal expressions
-# Fixture suite for .github/workflows/release-wake.yml (ledger 261227-154500).
+# Fixture suite for .github/workflows/release-wake.yml (ledgers 261227-154500
+# and 261229-130000).
 # Runs the workflow's own step, as GitHub runs it, against a stubbed `gh` and
 # `npm` that answer from counters and log every call. Needs bash and jq.
 #
@@ -38,6 +39,17 @@ case "$*" in
     if [ -n "$RUN_ENDS" ] && [ "$(grep -c '/actions/runs/77 ' "$LOG")" -ge 3 ]; then s=completed c="\"$RUN_ENDS\""; else s=in_progress c=null; fi
     jq -rn "{status: \"$s\", conclusion: $c} | $4"
     ;;
+  *'/pulls?state=closed&base=release/v0.142.0&head=made-up:release-commit/v0.142.0&'*)
+    # Closed unmerged and look-alike PRs are always listed; the merged one from
+    # the PR_AT-th read on (0: never).
+    m=null
+    if [ "${PR_AT:-0}" -gt 0 ] && [ "$(grep -c '/pulls?' "$LOG")" -ge "$PR_AT" ]; then m='"2026-12-29T12:39:11Z"'; fi
+    jq -rn "[{merged_at: null, head: {ref: \"release-commit/v0.142.0\", repo: {full_name: \"made-up/repo\"}}},
+      {merged_at: \"2026-12-29T12:00:00Z\", head: {ref: \"release-commit/v0.142.0\", repo: {full_name: \"made-up/fork\"}}},
+      {merged_at: \"2026-12-29T12:00:00Z\", head: {ref: \"pick/x\", repo: {full_name: \"made-up/repo\"}}},
+      {merged_at: \"2026-12-29T12:00:00Z\", head: {ref: \"release-commit/v0.142.0\", repo: null}},
+      {merged_at: $m, head: {ref: \"release-commit/v0.142.0\", repo: {full_name: \"made-up/repo\"}}}] | $4"
+    ;;
   *'/workflows/daily-release.yml/runs?'*)
     s=in_progress
     [ "$(grep -c '/workflows/daily-release.yml/runs' "$LOG")" -gt "${WAITING_FOR:-0}" ] || s=pending
@@ -54,11 +66,11 @@ if [ "${NPM_AT:-1}" -gt 0 ] && [ "$(grep -c '^npm ' "$LOG")" -ge "${NPM_AT:-1}" 
 STUB
 chmod +x "$tmp/bin/gh" "$tmp/bin/npm"
 
-# woke <run id> <version> <wait_npm>: exit code, npm reads, then each dispatch.
+# woke <run id> <version> <wait_npm> [<wait_pr>]: exit code, npm reads, then each dispatch.
 woke() {
   : >"$tmp/log"
   PATH="$tmp/bin:$PATH" LOG=$tmp/log RUN_ENDS=${RUN_ENDS-success} WAKE_POLL_SECONDS=0 WAKE_SETTLE_SECONDS=${SETTLE:-0} GH_TOKEN=t REPO=made-up/repo \
-    RUN_ID=$1 VERSION=$2 WAIT_NPM=$3 bash -c "$step" >"$tmp/out" 2>&1
+    RUN_ID=$1 VERSION=$2 WAIT_NPM=$3 WAIT_PR=${4-false} bash -c "$step" >"$tmp/out" 2>&1
   echo "$? $(grep -c '^npm ' "$tmp/log") $(sed -n 's/^gh workflow run //p' "$tmp/log" | paste -sd'|' -)"
 }
 W='daily-release.yml --repo made-up/repo --ref main -f action=advance'
@@ -80,22 +92,38 @@ check '... and ends red, dispatching nothing, if it stays pending' '1 0  1' \
 check 'a dispatch that fails is tried again' "0 0 $W|$W" "$(DISPATCH_FAILS=1 woke 77 0.142.0 false)"
 check 'three failed dispatches fail the run' "1 0 $W|$W|$W" "$(DISPATCH_FAILS=9 woke 77 0.142.0 false)"
 
+# wait_pr: the release PR's merge, in place of a run.
+check 'a merged release PR wakes the release once' "0 0 $W" "$(PR_AT=3 woke '' 0.142.0 false true)"
+check '... only after its own merge was seen, never for a closed, forked or other PR' 3 \
+  "$(sed '/^gh workflow run/,$d' "$tmp/log" | grep -c '/pulls?')"
+check '... and reads no other run' 0 "$(grep -c '/actions/runs/' "$tmp/log")"
+check 'a release PR that never merges: wakes anyway, and ends red' "1 0 $W 1 360" \
+  "$(PR_AT=0 woke '' 0.142.0 false true) $(grep -c '^::error::' "$tmp/out") $(grep -c '/pulls?' "$tmp/log")"
+check 'a merged release PR still waits its turn behind a pending daily-release run' "0 0 $W 5" \
+  "$(PR_AT=1 WAITING_FOR=4 woke '' 0.142.0 false true) $(grep -c '/workflows/daily-release.yml/runs' "$tmp/log")"
+
 # Bad inputs: refused before any call, and never echoed.
-while IFS='|' read -r id version npm; do
-  check "refused before any read: $id $version $npm" '1 0  0 0' \
-    "$(woke "$id" "$version" "$npm") $(grep -c . "$tmp/log") $(grep -c 'evil' "$tmp/out")"
+while IFS='|' read -r id version npm pr; do
+  check "refused before any read: $id $version $npm $pr" '1 0  0 0' \
+    "$(woke "$id" "$version" "$npm" "$pr") $(grep -c . "$tmp/log") $(grep -c 'evil' "$tmp/out")"
 done <<'BAD'
-|0.142.0|false
-077|0.142.0|false
-77/../evil|0.142.0|false
-77|v0.142.0|false
-77|0.142.0-evil|false
-77|0.142.0|evil
+|0.142.0|false|false
+077|0.142.0|false|false
+77/../evil|0.142.0|false|false
+77|v0.142.0|false|false
+77|0.142.0-evil|false|false
+77|0.142.0|evil|false
+|0.142.0|false|evil
+|0.142.0|false|
+77|0.142.0|false|true
+|0.142.0|true|true
+|0.142.0&evil|false|true
 BAD
 
 # The workflow's shape: least permissions, main only, inputs through env only.
 check 'only a dispatch starts it' '  workflow_dispatch:' "$(awk '/^on:$/ {on = 1; next} on && /^[^ ]/ {exit} on && /^  [a-z_]+:/' "$wf")"
-check 'no permission but actions: write' 'permissions: {}|    permissions:|      actions: write' \
+check 'no permission but actions: write and reading pull requests' \
+  'permissions: {}|    permissions:|      actions: write|      pull-requests: read' \
   "$(grep -E '^ *(permissions:|[a-z-]+: (read|write)$)' "$wf" | paste -sd'|' -)"
 check "main's copy only" "    if: github.ref == 'refs/heads/main'" "$(grep '^    if:' "$wf")"
 check 'no secret, environment, action or checkout' 0 "$(grep -cE 'secrets\.|environment:|uses:' "$wf")"

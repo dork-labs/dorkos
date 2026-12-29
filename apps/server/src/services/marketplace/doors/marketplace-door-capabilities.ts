@@ -16,9 +16,6 @@
  * its own, `http/hand-routes/network-reach.baseline.json`). Raising a card only
  * asks a person, who decides. No MCP surface.
  *
- * Previewing a package stays by hand: a request with no body is refused there,
- * and the mount reads no body as `{}`, which would run it.
- *
  * @module services/marketplace/doors/marketplace-door-capabilities
  */
 import { z } from 'zod';
@@ -48,6 +45,7 @@ import {
 import { marketplaceApplyUpdatesCapability } from './marketplace-apply-updates-capability.js';
 import { marketplaceCreateDevLinkCapability } from './marketplace-create-dev-link-capability.js';
 import { marketplaceInstallPackageCapability } from './marketplace-install-capability.js';
+import { marketplacePreviewPackageCapability } from './marketplace-preview-capability.js';
 import { marketplaceUninstallPackageCapability } from './marketplace-uninstall-capability.js';
 import { marketplaceFailure, marketplaceRefusal } from './marketplace-refusals.js';
 import { marketplaceOf } from './marketplace-read-capabilities.js';
@@ -326,6 +324,7 @@ export const marketplaceDoorsDomain: CapabilityDomain = {
     marketplaceKeepFilesCapability,
     marketplaceDeleteDevLinkCapability,
     marketplaceReadPackageCapability,
+    marketplacePreviewPackageCapability,
     marketplaceInstallPackageCapability,
     marketplaceApplyUpdatesCapability,
     marketplaceCreateDevLinkCapability,

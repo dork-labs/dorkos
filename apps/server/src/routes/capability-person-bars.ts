@@ -21,7 +21,7 @@ import type { RequestFacts } from '../http/request-facts.js';
 import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { assessPerson } from '../lib/http/person-bar.js';
 import { assessThisComputer } from '../lib/http/this-computer-bar.js';
-import { assessAccountOwner } from '../lib/http/account-owner-bar.js';
+import { assessAccountOwner, assessAccountOwnerPlace } from '../lib/http/account-owner-bar.js';
 import { assessPersonAtThisComputer } from '../lib/http/person-at-this-computer-bar.js';
 import { assessFrontDoor } from '../lib/http/front-door-bar.js';
 import { assessLocalBrowser } from '../lib/http/local-browser-bar.js';
@@ -41,10 +41,12 @@ import {
   type PersonBarPass,
 } from '../services/core/capabilities/context/owner-authority.js';
 import type { ConnectorProgramPass } from '../services/core/capabilities/context/connector-program-pass.js';
+import type { ConnectorRequesterPass } from '../services/core/capabilities/context/connector/connector-requester-pass.js';
 import { decisionAuthorityPassed } from '../services/core/capabilities/context/decision-authority-pass.js';
 import { placePassed, type PlacePass } from '../services/core/capabilities/context/place-pass.js';
 import type { MiniAppPass } from '../services/core/capabilities/context/mini-app-pass.js';
 import { miniAppCheck } from './mini-app-bar.js';
+import { spaceOwnerCheck } from './space-owner-bar.js';
 import type { FindMiniApp } from './mini-app-caller-doors.js';
 
 /** The passes a caller bar mints, as `registry.invoke` takes them. */
@@ -53,6 +55,7 @@ export interface CallerBarPasses {
   personBar?: PersonBarPass;
   placePass?: PlacePass;
   connectorProgramPass?: ConnectorProgramPass;
+  connectorRequesterPass?: ConnectorRequesterPass;
   miniAppPass?: MiniAppPass;
 }
 
@@ -67,6 +70,7 @@ export function passesOf(call: CallerBarPasses): CallerBarPasses {
     ...(call.personBar ? { personBar: call.personBar } : {}),
     ...(call.placePass ? { placePass: call.placePass } : {}),
     ...(call.connectorProgramPass ? { connectorProgramPass: call.connectorProgramPass } : {}),
+    ...(call.connectorRequesterPass ? { connectorRequesterPass: call.connectorRequesterPass } : {}),
     ...(call.miniAppPass ? { miniAppPass: call.miniAppPass } : {}),
   };
 }
@@ -93,13 +97,16 @@ function callerOf(facts: RequestFacts): 'person' | 'program' {
 
 /**
  * The `account-owner` bar: `refuseUnlessAccountOwner` on the real request, in the surface's own
- * sentences (compose requires them).
+ * sentences (compose requires them), after the place it asks for, if it asks (`http.accountOwnerPlace`).
  *
  * @param http - The capability's HTTP surface.
  */
 function accountOwnerCheck(http: HttpSurface): CallerBarCheck {
+  const place = http.accountOwnerPlace;
   return (facts) => {
-    const refused = assessAccountOwner(facts, http.accountOwnerCopy!);
+    const refused =
+      (place === undefined ? null : assessAccountOwnerPlace(facts, place)) ??
+      assessAccountOwner(facts, http.accountOwnerCopy!);
     if (refused) return { ok: false, problem: refused };
     const caller = callerOf(facts);
     return {
@@ -228,8 +235,8 @@ function placeCheck(http: HttpSurface): CallerBarCheck {
 
 /**
  * The `person`, `this-computer`, `account-owner`, `person-at-this-computer`, `front-door`,
- * `local-browser`, `decision-authority`, `package-source`, `place` or `mini-app` bar for a surface
- * that declares one, or `undefined`.
+ * `local-browser`, `decision-authority`, `package-source`, `place`, `mini-app` or `space-owner` bar
+ * for a surface that declares one, or `undefined`.
  *
  * @param http - The capability's HTTP surface; its copy is the definition's own (compose requires it).
  * @param input - The call's raw input, whose `id` names the mini app a `mini-app` bar is about.
@@ -249,6 +256,7 @@ export function personBarCheck(
   if (bar === 'package-source') return packageSourceCheck(http);
   if (bar === 'place') return placeCheck(http);
   if (bar === 'mini-app') return miniAppCheck(http, input, findMiniApp);
+  if (bar === 'space-owner') return spaceOwnerCheck(http);
   if (bar !== 'person' && bar !== 'this-computer') return undefined;
   const assess = bar === 'person' ? assessPerson : assessThisComputer;
   return (facts) => {

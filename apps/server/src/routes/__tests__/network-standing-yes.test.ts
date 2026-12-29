@@ -36,7 +36,7 @@ import {
   disposeProjector,
 } from '../../services/session/session-state-projector.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
-import { createSessionAnswerRoutes } from '../session-answers.js';
+import { answerDoorGroup } from './chat-read-routes.js';
 import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import { setTestOwner } from './test-owner.js';
 
@@ -47,19 +47,13 @@ const DECISION_ID = '01KXQ3P7ADJY9DSXMZW1XGWCV4';
 /** Both routes, reached through `via` by a signed-in person. */
 function app(via: IngressKind | 'direct') {
   return target.mount(
-    honoGroupListener(
-      [
-        { path: '/api/sessions', routes: createSessionAnswerRoutes() },
-        { path: '/', routes: extensionDoorRoutes({}) },
-      ],
-      {
-        before: async (c, next) => {
-          if (via !== 'direct') markIngress(c.env.incoming, via);
-          c.set('user', { userId: 'owner', credential: 'cookie', sessionId: 'browser' });
-          await next();
-        },
-      }
-    )
+    honoGroupListener([answerDoorGroup(), { path: '/', routes: extensionDoorRoutes({}) }], {
+      before: async (c, next) => {
+        if (via !== 'direct') markIngress(c.env.incoming, via);
+        c.set('user', { userId: 'owner', credential: 'cookie', sessionId: 'browser' });
+        await next();
+      },
+    })
   );
 }
 

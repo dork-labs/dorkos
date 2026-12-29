@@ -71,7 +71,7 @@ export function createLocalBrowserMethods(
     },
     bindLocalBrowserProfile: async (id, agentId, sessionId) =>
       LocalBrowserProfileSchema.parse(
-        await api.call('localBrowser.createProfilesAgents', {
+        await api.call('local-browser.share_profile', {
           path: { id },
           query: { sessionId },
           body: { agentId },

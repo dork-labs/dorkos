@@ -27,6 +27,7 @@ import type {
   TurnPermissionCeiling,
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
+import { withKeyRecord } from '@dorkos/shared/permission-semantics';
 import type { DirectSendCaller } from '@dorkos/shared/turn-port';
 import { LOWEST_LEVEL, programTurnOf } from '../../../lib/program-reach/program-reach.js';
 import type { CallerIdentity } from '../../core/capabilities/context/caller.js';
@@ -125,7 +126,10 @@ export function sendCallerOf(
     }
     case 'program': {
       const turn = programTurnOf(identity.keyId);
-      const bounds = [...(request.networkTurnHeld ? [NETWORK_BOUND] : []), turn.bound];
+      const bounds = [
+        ...(request.networkTurnHeld ? [NETWORK_BOUND] : []),
+        withKeyRecord(turn.bound),
+      ];
       return {
         identity,
         kind: 'program',

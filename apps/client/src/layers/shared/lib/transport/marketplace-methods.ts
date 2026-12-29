@@ -84,7 +84,7 @@ export function createMarketplaceMethods(baseUrl: string) {
       name: string,
       opts?: InstallOptions
     ): Promise<MarketplacePackageDetail> {
-      return (await api.call('marketplace.previewPackages', {
+      return (await api.call('marketplace.preview_package', {
         path: { name },
         body: opts ?? {},
       })) as MarketplacePackageDetail;

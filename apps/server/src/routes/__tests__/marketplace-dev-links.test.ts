@@ -14,7 +14,6 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { noopLogger } from '@dorkos/shared/logger';
 import type { AgentPermissions } from '@dorkos/shared/permissions';
-import { createMarketplaceRoutes } from '../marketplace.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { marketplaceReadsDomain } from '../../services/marketplace/doors/marketplace-read-capabilities.js';
 import { marketplaceDoorsDomain } from '../../services/marketplace/doors/marketplace-door-capabilities.js';
@@ -40,7 +39,6 @@ import {
   DevLinkService,
   type DevLinkApprovals,
 } from '../../services/marketplace/dev-links/index.js';
-import type { MarketplaceRouteDeps } from '../marketplace.js';
 import { memoryConsentStore } from '../../services/marketplace/dev-links/__tests__/memory-consent-store.js';
 
 const target = swappableServer();
@@ -95,17 +93,12 @@ beforeEach(async () => {
   const mountDeps = {
     marketplaceDeps: { dorkHome: home, devLinks } as unknown as MarketplaceMcpDeps,
   };
-  const routes = createMarketplaceRoutes({
-    dorkHome: home,
-    devLinks,
-  } as unknown as MarketplaceRouteDeps);
   target.mount(
     honoGroupListener(
       [
-        // All of them are served by the capability mount (DOR-4978).
+        // Every route here is served by the capability mount (DOR-4978).
         capabilityGroup(marketplaceReadsDomain, mountDeps),
         capabilityGroup([marketplaceDoorsDomain, marketplaceDomain], mountDeps),
-        { path: '/api/marketplace', routes },
       ],
       {
         before: async (c, next) => {

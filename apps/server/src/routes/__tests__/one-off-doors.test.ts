@@ -78,6 +78,7 @@ let status = createLanAccessStatus({ supported: true });
 
 const updatePin = vi.fn(async () => null);
 const relay = { isHub: () => false, enabled: () => true };
+const link = vi.fn();
 
 const domains = [
   searchDomain,
@@ -106,6 +107,8 @@ const install = roomAuthorInstall(() => {
       ownerExists: () => true,
       readPin: () => null,
       updatePin,
+      link,
+      suggestedName: () => 'Made-up Mac',
       withPinLock: (change: () => unknown) => change(),
     } as never,
   });
@@ -432,6 +435,23 @@ describe('session-relay.set_level by its id', () => {
     expect([rest.status, rest.body.code]).toEqual([404, 'not_found']);
     expect([invoked.status, invoked.body.code]).toEqual([404, 'not_found']);
     expect(updatePin).not.toHaveBeenCalled();
+  });
+});
+
+describe('session-relay.link_hub by its id', () => {
+  const CODE = { linkCode: 'ABCD-EFGH-JKMN-PQRS@northwind.example.test' };
+
+  it.each([
+    ...(['verified agent', 'unverified token', 'program key', 'network', 'revoked agent'] as const),
+    'person, login on' as const,
+  ])('answers or refuses %s as its path does, and links nothing', async (row) => {
+    const own = await answered(ask(row, 'post', '/api/session-relay/hub-link'), CODE);
+    const invoked = await byId(row, 'session-relay.link_hub', CODE);
+    const wanted = row === 'person, login on' ? 428 : 403;
+    expect([own.status, invoked.status]).toEqual([wanted, wanted]);
+    // The path is on the network's own refusal list; its id is refused by the owner's bar.
+    if (row !== 'network') expect(invoked.body.code).toBe(own.body.code);
+    expect(link).not.toHaveBeenCalled();
   });
 });
 

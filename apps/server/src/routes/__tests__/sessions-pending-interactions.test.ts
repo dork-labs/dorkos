@@ -8,7 +8,7 @@
  *   emit; and that it resolves ahead of `GET /:id`, which Express 5 would
  *   otherwise match `pending-interactions` against as a session id;
  * - the ANSWER GUARD — six routes × three callers, the whole security surface
- *   of `requirePersonToAnswer`. Broadcasting the Ask to every route made these
+ *   of the `whether a tool runs` bar. Broadcasting the Ask to every route made these
  *   endpoints reachable from everywhere, and DOR-609's lesson is that _who
  *   acted_ is not _who may_.
  *
@@ -27,7 +27,7 @@
  *
  * Seeded defects, each run and each red before the fix:
  *
- * - Remove `requirePersonToAnswer` from any one route → both refusal rows for
+ * - Take the bar off `sessions.answer_ask` → both refusal rows for
  *   that route answer 200.
  * - Register the list route after `/:id` → the request 404s as a session id.
  * - Freeze `remainingMs` at emit (return the tracked value instead of asking
@@ -74,7 +74,7 @@ vi.mock('../../services/core/tunnel-manager.js', () => ({
 let profileDisplayName: string | null = null;
 /** The account the answer routes resolve a name from, per case. */
 let ownerAccount: { id: string; name: string } | null = null;
-/** When set, the account lookup throws instead of answering. */
+/** When set, looking up the answerer's name throws instead of answering. */
 let accountLookupError: Error | null = null;
 /** The owner's browser session at this computer. */
 const OWNER_SESSION = { userId: 'user_owner', credential: 'cookie' as const };
@@ -86,10 +86,7 @@ const OWNER_SESSION = { userId: 'user_owner', credential: 'cookie' as const };
 // that wants an account has to say so.
 vi.mock('../../services/core/auth/index.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/core/auth/index.js')>()),
-  readOwnerAccount: vi.fn(() => {
-    if (accountLookupError) throw accountLookupError;
-    return ownerAccount;
-  }),
+  readOwnerAccount: vi.fn(() => ownerAccount),
   getUserById: vi.fn(() => {
     if (accountLookupError) throw accountLookupError;
     return ownerAccount ? { ...ownerAccount, email: 'owner@example.test' } : null;
@@ -132,8 +129,7 @@ import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createSessionRoutes, type SessionRouteDeps } from '../sessions.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { capabilityGroup } from '../../http/__tests__/capability-group.js';
-import { chatWindowDomain } from '../../services/core/runtime-doors/chat-window-capabilities.js';
+import { chatDoorGroup } from './chat-read-routes.js';
 import {
   disposeProjector,
   getOrCreateProjector,
@@ -190,9 +186,9 @@ function buildApp(
   return target.mount(
     honoGroupListener(
       [
-        // The list is `sessions.list_pending_interactions` on the capability mount (DOR-4978).
-        capabilityGroup(chatWindowDomain),
         { path: '/api/sessions', routes: createSessionRoutes(deps) },
+        // The list and the answers are capabilities the mount serves (DOR-4978).
+        chatDoorGroup(),
       ],
       {
         before: (c, next) => {
@@ -608,12 +604,10 @@ describe('who may answer a prompt', () => {
       });
 
       it('answers the prompt anyway when the name lookup throws', async () => {
-        // Two disk reads for a cosmetic label sit inside the path that decides
-        // whether a tool runs. A locked database costs the receipt its name and
-        // must not cost the person their answer.
+        // A disk read for a cosmetic label sits inside the path that decides whether a
+        // tool runs. One that fails costs the receipt its name, never the person their answer.
         accountLookupError = new Error('database is locked');
 
-        // A failed lookup reads as an owner, so the person answers from their session.
         const res = await request(buildApp({ user: OWNER_SESSION }))
           .post(`/api/sessions/${SESSION_ID}/answers`)
           .send(route.body);

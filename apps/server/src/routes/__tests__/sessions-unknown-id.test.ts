@@ -88,7 +88,7 @@ vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn(async () => null
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import {
   runtimeRegistry,
   RuntimeNotRegisteredError,
@@ -128,7 +128,7 @@ const FOLDER = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'program-tu
 afterAll(() => fs.rmSync(FOLDER, { recursive: true, force: true }));
 
 const admission = new MainRequestAdmission();
-const server = listeningServer(composedListener(admission));
+const server = listeningServer(composedListener(admission, withTurnControls()));
 
 const SESSION_ID = '00000000-0000-4000-8000-0000000a2712';
 

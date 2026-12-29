@@ -109,7 +109,7 @@ export function createSessionMethods(
   // Every answer to a prompt, by kind, through one door: it waits on a person.
   const answers = createTransportApiClient(baseUrl, INTERACTION_TIMEOUT_MS);
   const answer = <T>(sessionId: string, body: SessionAnswerRequest): Promise<T> =>
-    answers.call('sessions.createAnswers', { path: { sessionId }, body }) as Promise<T>;
+    answers.call('sessions.answer_ask', { path: { sessionId }, body }) as Promise<T>;
   return {
     ...createSessionLocationMethods(baseUrl),
     // ── Session CRUD ────────────────────────────────────────────────────────
@@ -337,7 +337,7 @@ export function createSessionMethods(
       messageId: string,
       edit: { content?: string; move?: QueueMoveTarget }
     ): Promise<UpdateQueuedMessageResponse> {
-      const data = await api.call('sessions.updateQueue', {
+      const data = await api.call('sessions.update_queued_message', {
         path: { sessionId, messageId },
         body: edit,
         headers: { 'X-Client-Id': getClientId() },
@@ -349,7 +349,7 @@ export function createSessionMethods(
       sessionId: string,
       messageId: string
     ): Promise<{ queue: QueuedMessage[] }> {
-      const data = await api.call('sessions.deleteQueue', {
+      const data = await api.call('sessions.remove_queued_message', {
         path: { sessionId, messageId },
         headers: { 'X-Client-Id': getClientId() },
       });

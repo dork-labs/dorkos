@@ -323,29 +323,6 @@
           "n": 1,
           "reason": "front door: link/unlink the DorkOS account"
         }
-      ],
-      "problemRefusalUnlessOwner": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: link/unlink the DorkOS account"
-        }
-      ]
-    },
-    "routes/community-problems.ts": {
-      "isOwner": [
-        {
-          "class": "e",
-          "n": 1,
-          "reason": "who is calling, or names the owner: manage space connections: the owner in person"
-        }
-      ],
-      "readOwnerAccount": [
-        {
-          "class": "e",
-          "n": 1,
-          "reason": "who is calling, or names the owner: manage space connections: the owner in person"
-        }
       ]
     },
     "routes/computers.ts": {
@@ -382,15 +359,6 @@
         }
       ]
     },
-    "routes/connector-providers.ts": {
-      "refuseUnlessAccountOwner": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: connect an outside account for a connection"
-        }
-      ]
-    },
     "routes/devices.ts": {
       "readOwnerAccount": [
         {
@@ -424,7 +392,7 @@
       ]
     },
     "routes/mesh-agent-patch-http.ts": {
-      "refuseUnlessAccountOwner": [
+      "accountOwner": [
         {
           "class": "b",
           "n": 2,
@@ -541,22 +509,6 @@
         }
       ]
     },
-    "routes/runtimes-doe-setup.ts": {
-      "refuseFrontDoorChange": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: Doe model setup"
-        }
-      ],
-      "refuseUnlessAccountOwner": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: Doe model setup"
-        }
-      ]
-    },
     "routes/runtimes-http.ts": {
       "refuseFrontDoorChange": [
         {
@@ -597,7 +549,7 @@
       "ownerExists": [
         {
           "class": "b",
-          "n": 4,
+          "n": 2,
           "reason": "front door: session relay on/level/link"
         }
       ],
@@ -606,6 +558,22 @@
           "class": "b",
           "n": 1,
           "reason": "front door: session relay on/level/link"
+        }
+      ]
+    },
+    "routes/space-owner-bar.ts": {
+      "isOwner": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: manage space connections: the owner in person"
+        }
+      ],
+      "readOwnerAccount": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: manage space connections: the owner in person"
         }
       ]
     },
@@ -767,6 +735,15 @@
           "class": "b",
           "n": 1,
           "reason": "front door: config writes to the linked account's settings"
+        }
+      ]
+    },
+    "services/core/session-relay-doors/link-hub-capability.ts": {
+      "ownerExists": [
+        {
+          "class": "b",
+          "n": 2,
+          "reason": "front door: session relay on/level/link"
         }
       ]
     },

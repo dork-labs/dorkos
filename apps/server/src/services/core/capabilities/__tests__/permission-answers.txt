@@ -250,6 +250,16 @@ config: update
 == Answers
   team, below Full            ccccc ccccc ccccc ccccc ccccc
   team, Full                  ccccc ccccc ccccc ccccc ccccc
+  outside words, below Full   aaaaa aaaaa aaaaa aaaaa aaaaa
+  outside words, Full         ccccc ccccc ccccc ccccc ccccc
+  nobody watching, below Full ccccc ccccc ccccc ccccc ccccc
+  nobody watching, Full       ccccc ccccc ccccc ccccc ccccc
+  no agent named              ccccc ccccc ccccc ccccc ccccc
+mesh: update_agent
+
+== Answers
+  team, below Full            ccccc ccccc ccccc ccccc ccccc
+  team, Full                  ccccc ccccc ccccc ccccc ccccc
   outside words, below Full   ccccc ccccc ccccc ccccc ccccc
   outside words, Full         ccccc ccccc ccccc ccccc ccccc
   nobody watching, below Full ccccc ccccc ccccc ccccc ccccc
@@ -268,11 +278,12 @@ relay: add_connection, claim_chat, save_connection, test_connection, turn_on_con
   no agent named              ddddd ddddd ddddd ddddd ddddd
 agent: get_send_policy, migrate_persona, set_send_policy
 agents: place
+approvals: list_declined_hooks
 chat: stop_background_work, view_received_message
-cloud: assign_seat, cancel_link_flow, cancel_move, check_account_link, dismiss_credits_notice, keep_community, open_billing_page, release_seat, request_account_deletion, request_account_export, restore_community, start_community, start_link_flow, take_community_claim_link, undo_filled_credits, unlink_account
+cloud: assign_seat, cancel_link_flow, cancel_move, check_account_link, dismiss_credits_notice, keep_community, open_billing_page, release_seat, request_account_deletion, request_account_export, restore_community, set_default_credits, start_community, start_link_flow, take_community_claim_link, undo_filled_credits, unlink_account
 computers: create, get_frame, get_status, open_sign_in_window, return_control, send_input, start, start_chat, stop, take_control
-config: list_backups, remove_backup
-connectors: add_event_subscription, allow_agent_writes, answer_agent_request, apply_reconciliation, disconnect_connection, disconnect_impact, get_agent_request, get_agent_request_sign_in, get_connection, get_event_source, get_owner_access_change, get_program_review, get_review, get_sign_in, get_spending, get_writes_back, leave_agent_out, let_agent_back_in, list_accessible_connections, list_accessible_operations, list_accessible_subscriptions, list_agent_allowances, list_agent_connections, list_agent_requests, list_agent_usage, list_allowance_teams, list_app_actions, list_connections, list_event_definitions, list_event_subscriptions, list_every_agent_grants, list_exclusions, list_mini_app_access, list_owner_access_changes, list_reviews, list_session_connections, list_usage, pause_connection, preview_reconciliation, pull_request_states, remove_connection, remove_event_subscription, remove_provider_key, rename_connection, reverse_access_change, revoke_mini_app_access, set_chat_connection, set_spending_limit, set_spending_price, shell_execute_read, shell_execute_write, shell_list_granted_operations, start_agent_request_sign_in, stop_agent_allowance, stop_every_agent_share
+config: list_backups, move_backup, remove_backup
+connectors: add_event_subscription, allow_agent_writes, answer_agent_request, apply_reconciliation, configure_event_source, disconnect_connection, disconnect_impact, get_agent_request, get_agent_request_sign_in, get_connection, get_event_source, get_owner_access_change, get_program_review, get_review, get_sign_in, get_spending, get_writes_back, leave_agent_out, let_agent_back_in, list_accessible_connections, list_accessible_operations, list_accessible_subscriptions, list_agent_allowances, list_agent_connections, list_agent_requests, list_agent_usage, list_allowance_teams, list_app_actions, list_connections, list_event_definitions, list_event_subscriptions, list_every_agent_grants, list_exclusions, list_mini_app_access, list_owner_access_changes, list_reviews, list_session_connections, list_usage, pause_connection, preview_reconciliation, pull_request_states, remove_connection, remove_event_subscription, remove_provider_key, rename_connection, request_review, reverse_access_change, revoke_mini_app_access, save_provider_key, set_chat_connection, set_spending_limit, set_spending_price, set_writes_back, shell_execute_read, shell_execute_write, shell_list_granted_operations, start_agent_request_sign_in, stop_agent_allowance, stop_every_agent_share
 debug: doc_channel_metrics
 diff: advance_baseline
 directory: create
@@ -281,12 +292,12 @@ files: create, delete, rename, reveal, save
 harness: create_sync, move_skill
 heartbeat: choose_triage_credits, clear_file_mark, view_page
 instructions: view_agent, view_template
-local-browser: create_profile, delete_profile, disconnect, finish_sign_in, forget_sign_ins, get_handoff_state, get_modes, hand_back, list_profiles, navigate, open_sign_in_window, open_window, pause, resume, select_tab, step_history, stop_handoff, stop_profile_share, take_over
+local-browser: create_profile, delete_profile, disconnect, finish_sign_in, forget_sign_ins, get_handoff_state, get_modes, hand_back, list_profiles, navigate, open_sign_in_window, open_window, pause, resume, select_tab, share_profile, step_history, stop_handoff, stop_profile_share, take_over
 marketplace: add_source, decide_held_back, delete_dev_link, keep_files, list_dev_links, remove_source, revert_update, skip_security_update
 mcp: add_global_server, check_global_args, check_global_tools, list_global_allows, list_global_servers, remove_global_server, replace_global_server, set_global_server_access, undo_global_allow
 memory: tidy_mode, tidy_now, tidy_runs, tidy_status, tidy_undo
 mesh: clear_denial, delete_agent_data, deny_folder, list_denied, register_agent, remove_agent, set_access_rule
-onboarding: post_welcome
+onboarding: apply_first_run, post_welcome
 owner-factors: list
 page: opens, view_token
 permissions: set_defaults, set_preset, undo_change, view_mcp_trust_candidates, view_trusted_sources
@@ -296,10 +307,11 @@ push: get_vapid_public_key, list_subscriptions
 relay: confirm_connection_settings, remove_connection, remove_dead_letters, unconfirm_connection_settings, widen_binding
 remote-access: select_mode, start_setup, withdraw
 runs: account_waits
-runtimes: account_eligibility, account_usage, add_never_use_folder, add_never_use_organization, check_account_usage, claude_signins, confirm_signin, dismiss_found_folder, doe_model_setup, found_accounts, keep_credits_out_of_project, key_status, opencode_key_setup, remove_never_use_folder, remove_never_use_organization, set_account_agents_may_pick, set_account_no_auto_move, set_account_only_projects, set_doe_inference, set_project_accounts, start_login
-session-relay: devices, end_presence, passkeys, pause, presence, set_level, unlink
-sessions: continue_on_runtime, get_continue_options, interrupt, links, queue, runtime_move_targets, stop_task, switch_now
+runtimes: account_eligibility, account_usage, add_never_use_folder, add_never_use_organization, check_account_usage, claude_signins, confirm_signin, dismiss_found_folder, doe_model_setup, found_accounts, keep_credits_out_of_project, key_status, opencode_key_setup, remove_never_use_folder, remove_never_use_organization, save_doe_key, save_key, save_openrouter_key, save_provider_key, set_account_agents_may_pick, set_account_no_auto_move, set_account_only_projects, set_doe_inference, set_project_accounts, start_login
+session-relay: devices, end_presence, link_hub, passkeys, pause, presence, set_level, unlink
+sessions: answer_ask, continue_on_runtime, get_continue_options, interrupt, links, queue, runtime_move_targets, stop_task, switch_now
 space-computers: rename
+spaces: accept_rules, add_agent, add_agent_to_room, get_standing, list_agents, list_direct_messages, read_agent_direct_message, remove_agent, remove_agent_from_room, report_message, set_agent_direct_messages, set_display_name, start_direct_message
 system: continue_without_shell_check, let_load_gate_job_through, load_gate_waiting, mark_load_gate_job_urgent, move_load_gate_job_to_front
 tasks: view_connector_reads
 telemetry: account_link, add_destination, forget_install, forget_status, list_destinations, remove_destination, set_account_link, set_built_in_destination, test_destination, update_destination
@@ -331,6 +343,7 @@ ui: patch_canvas_state, send_canvas_event
   nobody watching, Full       rrrrr rrrrr rrrrr rrrrr rrrrr
   no agent named              rrrrr rrrrr rrrrr rrrrr rrrrr
 (no domain): accounts_probe, accounts_usage, binding_list, binding_list_sessions, get_agent, get_extension_api, get_extension_errors, get_server_info, get_session_count, list_extensions, mesh_inspect, mesh_list, mesh_query_topology, mesh_status, ping, relay_get_metrics, relay_get_trace, relay_list_adapters, relay_list_endpoints, relay_notify_user, tasks_get_run_history, tasks_list
+admin: restart
 agent: current, list_paused, pause, resume
 agents: placement
 approvals: get_full_detail, list_pending, withdraw
@@ -359,7 +372,7 @@ keep-awake: status
 lan-access: status
 link: resolve
 local_browser: act, ask_person, observe, screenshot, state
-marketplace: browse, cache_status, check_files, check_updates, clear_cache, create_dev_link_preview, create_source_refresh, create_update_check, get, list_held_back, list_installations, list_installed, list_marketplaces, list_sources, list_update_notices, prune_cache, read_installed, read_package, recommend, review_held_back, search
+marketplace: browse, cache_status, check_files, check_updates, clear_cache, create_dev_link_preview, create_source_refresh, create_update_check, get, list_held_back, list_installations, list_installed, list_marketplaces, list_sources, list_update_notices, preview_package, prune_cache, read_installed, read_package, recommend, review_held_back, search
 mcp: browser_preset, config, list, poll_signin
 memory: read, write
 mesh: agent_health, get_agent, list_agent_paths, list_agents, list_reachable_agents, status, topology
@@ -381,7 +394,7 @@ runtimes: openrouter_sign_in_status, read_account_usage_breakdown
 search: list
 session-relay: status
 session: compact
-sessions: create_agent_chat, create_location_chat, fork, get, get_chat_activity, get_limit_history, get_runtime_type, get_settings, hand_in_browser_result, hand_in_page_captures, list, list_daily_counts, list_pending_interactions, list_recent, mark_opened, read_app_resource, read_location, reload_plugins, report_stream_health, save_location, update
+sessions: create_agent_chat, create_location_chat, fork, get, get_chat_activity, get_limit_history, get_runtime_type, get_settings, hand_in_browser_result, hand_in_page_captures, list, list_daily_counts, list_pending_interactions, list_recent, mark_opened, read_app_resource, read_location, reload_plugins, remove_queued_message, report_stream_health, run_command_intent, save_location, send_message, send_queued_message, send_widget_action, update, update_queued_message
 shapes: fork, list
 space-computers: get, list
 subagents: list
@@ -413,6 +426,6 @@ agent: send
 canvas: allow_doc_route, recover_doc_file_save, send_doc_event
 extensions: allow_forward, create_media_ticket, drop_forward, forward, get_forward_agents, get_room_thread, get_room_unread, list_forward_replies, list_forward_stamps, list_rooms, mark_room_read, remove_secret, reply_in_room, reset_setting, save_data, save_prefs, set_forward_agents, set_secret, set_setting
 runs: halt
-runtimes: find_ollama, list_doe_credits_models, list_ollama_models
+runtimes: check_key, check_provider_key, find_ollama, list_doe_credits_models, list_ollama_models
 sessions: cancel_continue, close_canvas_document, continue, list_canvas, open_canvas_document, read_canvas_document, set_canvas_editing, update_canvas_document, wait_for_reset
 sign-in-landings: get, retry

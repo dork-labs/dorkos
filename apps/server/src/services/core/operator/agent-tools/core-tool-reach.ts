@@ -91,6 +91,15 @@ export interface CoreToolReach {
     args: Parameters<SessionStartHandler>[0],
     agentPath: string
   ) => Promise<{ error: string; code: string } | null>;
+  /**
+   * The mode a chat started from an API key's work will run at, for the card that asks about it;
+   * `undefined` for any other start. None in a test.
+   */
+  limitedStartMode?: (
+    deps: AgentToolDeps,
+    args: Parameters<SessionStartHandler>[0],
+    caller: NonNullable<ReturnType<SessionStartCallerResolver>>
+  ) => Promise<string | undefined>;
 }
 
 /**

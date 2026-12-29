@@ -9,6 +9,8 @@ import type {
   TurnPermissionCeiling,
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
+import { joinCeilings, keyLimitOf } from '@dorkos/shared/merged-holds';
+import { READ_ONLY_LEVEL } from '@dorkos/shared/permission-semantics';
 import {
   ceilingCarrying,
   marksHold,
@@ -41,6 +43,25 @@ import {
   parseStoredSources,
   storedSources,
 } from '../../../lib/mark-sources/stored-mark-sources.js';
+
+/** The calling chat, as the verified turn names it. */
+export interface ChatCaller {
+  /** The calling chat's id. */
+  sessionId: string;
+  /** The calling agent's home. */
+  agentPath: string;
+  /** For a report, set by the server alone: the marks of the turn it speaks for, read as it ended. */
+  marksAtTurnEnd?: TurnMarks;
+  /** Server report snapshot: outside words read before a restart remain outside words. */
+  outsideWordsAtTurnEnd?: boolean;
+  /** For a report, set by the server alone: the API key's limit on the turn it speaks for. */
+  keyLimitAtTurnEnd?: TurnPermissionCeiling;
+  /**
+   * Set by the server alone: the words came from a turn whose sources can't be named here (a
+   * heartbeat's lines from a marked beat), so the message holds its receiver with an unknown source.
+   */
+  carriesUnknown?: true;
+}
 
 /** What a row stores when its sender's turn carried no teammate's chain. */
 const NO_BOUND = 'none';
@@ -85,8 +106,9 @@ function carriedTrustedOf(sessionId: string): object | undefined {
  * (DOR-4029). Kept on the row, so a message queued before a restart still carries them.
  *
  * A report can go long after the turn it speaks for, while the sender's latest turn is unmarked,
- * so `caller.marksAtTurnEnd` keeps that turn's marks on the row (DOR-3720). Only the server's own
- * report path sets it; no tool's input reaches a caller.
+ * so `caller.marksAtTurnEnd` keeps that turn's marks on the row (DOR-3720), and
+ * `caller.keyLimitAtTurnEnd` the limit of the API key whose work it did. Only the server's own
+ * report path sets them; no tool's input reaches a caller.
  *
  * @param deps - Reads the sending chat's level (`passedOnLevelOf`).
  * @param caller - The sending chat and its agent, and for a report the marks of its turn.
@@ -96,13 +118,7 @@ export function senderCeilingJson(
     turnLevelOf: (sessionId: string) => TurnPermissionLevel | undefined;
     scheduledOriginOf?: (sessionId: string) => ScheduledOrigin | null;
   },
-  caller: {
-    sessionId: string;
-    agentPath: string;
-    marksAtTurnEnd?: TurnMarks;
-    outsideWordsAtTurnEnd?: boolean;
-    carriesUnknown?: true;
-  }
+  caller: ChatCaller
 ): string {
   const unknown = caller.carriesUnknown === true;
   const atTurnEnd = unknown
@@ -131,8 +147,10 @@ export function senderCeilingJson(
         ? CARRIED_WORDS
         : carriedTrustedOf(caller.sessionId);
   const scheduledOrigin = deps.scheduledOriginOf?.(caller.sessionId) ?? undefined;
-  const bounds = [carried, flag, scheduledOrigin && { scheduledOrigin }].filter(Boolean);
-  if (flag === undefined && !scheduledOrigin) return JSON.stringify(carried ?? NO_BOUND);
+  const keyLimit = caller.keyLimitAtTurnEnd && { keyLimit: caller.keyLimitAtTurnEnd };
+  const origin = scheduledOrigin && { scheduledOrigin };
+  const bounds = [carried, flag, origin, keyLimit].filter(Boolean);
+  if (!flag && !origin && !keyLimit) return JSON.stringify(carried ?? NO_BOUND);
   return JSON.stringify(bounds);
 }
 
@@ -409,9 +427,20 @@ export function boundsOf(ceiling: TurnPermissionCeiling): readonly TurnPermissio
 }
 
 /**
- * The teammate's chain a stored bound holds, as a record that lowers nothing, or `undefined` for any
- * other row. An earlier build stored the chain in a list beside its cap, so what it stored lowers
- * nothing either.
+ * The API key's limit a row's bounds name, or `undefined` for none. One that does not read back is
+ * the lowest there is.
+ */
+function storedKeyLimit(bounds: readonly object[]): TurnPermissionCeiling | undefined {
+  const named = bounds.find((bound) => bound !== null && 'keyLimit' in Object(bound));
+  if (named === undefined) return undefined;
+  const limit = keyLimitOf(JSON.stringify((named as { keyLimit: unknown }).keyLimit));
+  return limit ?? { ...READ_ONLY_LEVEL, byKey: true };
+}
+
+/**
+ * What a stored bound holds the turn it starts to: an API key's limit, and a teammate's chain, as a
+ * record that lowers nothing. `undefined` for any other row. An earlier build stored the chain in a
+ * list beside its cap, so what it stored lowers nothing either.
  *
  * @param json - The row's `ceilingJson`.
  */
@@ -422,16 +451,16 @@ export function parseCeiling(json: string): TurnPermissionCeiling | undefined {
     const carrier = bounds.find(
       (bound) => typeof bound === 'object' && bound !== null && Array.isArray(bound.teammate)
     );
-    if (carrier === undefined) return undefined;
-    return ceilingCarrying({ teammate: carrier.teammate as TurnPermissionLevel['teammate'] });
+    const chain = carrier && { teammate: carrier.teammate as TurnPermissionLevel['teammate'] };
+    return joinCeilings(chain && ceilingCarrying(chain), storedKeyLimit(bounds));
   } catch {
     return undefined;
   }
 }
 
 /**
- * The ceiling a queue row launches under, from every sending row behind it: a teammate's chain any
- * sender carried, or nothing.
+ * The ceiling a queue row launches under, from every sending row behind it: a teammate's chain or an
+ * API key's limit any of them carried, or nothing.
  *
  * @param rows - The chat message rows joined behind the queue row.
  */

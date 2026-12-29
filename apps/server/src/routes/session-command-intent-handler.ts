@@ -1,13 +1,10 @@
 /**
- * Handler for `POST /api/sessions/:id/command-intents/:intent` — the
- * runtime-fulfilled command-intent trigger (DOR-109, ADR-0273/ADR-0264),
- * extracted from `sessions.ts` (server-structure rule), mirroring
- * `session-ui-action-handler.ts`.
+ * What a chat command the runtime fulfils does on this computer (DOR-109,
+ * ADR-0273/ADR-0264), behind `sessions.run_command_intent`
+ * (`runtime-doors/chat-turns/command-intent-capability.ts`), which checks the
+ * chat id, the command and the body first.
  *
- * A runtime-fulfilled intent (currently `compact`) is recognized client-side and
- * dispatched here — the client-native intents (`clear`, `context`) never reach
- * this route. This validates `:intent` against the runtime-fulfilled set,
- * resolves the session's runtime, and gates on
+ * This resolves the chat's runtime and gates on
  * `capabilities.commandIntents[intent].supported`: an unsupported runtime is an
  * HONEST `422` (the adapter is NEVER called), never a silent no-op. When
  * supported, it starts the intent through the turn port (W9, DOR-5296), whose
@@ -22,90 +19,57 @@
  * is still starting: it answers `503` and nothing runs, so it fails closed.
  * The session must already exist (a compact operates on live context): mirroring
  * `/ui-action`, a session present in runtime storage cold-starts, one that exists
- * nowhere `404`s (this route never creates sessions).
+ * nowhere `404`s (this never creates sessions).
  *
  * @module routes/session-command-intent-handler
  */
-import type { Context } from 'hono';
-import { z } from 'zod';
-import { COMMAND_INTENTS } from '@dorkos/shared/command-intents';
-import type { RuntimeCommandIntentId } from '@dorkos/shared/command-intents';
+import type { Problem } from '@dorkos/shared/problem';
+import type { SessionTriggerResponse } from '@dorkos/shared/schemas';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
+import { problemBody } from '@dorkos/http-kit';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
-import type { ApiEnv } from '../http/api-chain.js';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { problem, readJsonBody, validationProblem } from '@dorkos/http-kit';
-import { parseSessionId } from '../lib/route-utils.js';
-import { httpLaunchOf } from './session-launcher.js';
+import type {
+  CommandIntentCall,
+  CommandIntentControl,
+} from '../services/core/runtime-doors/chat-turns/command-intent-capability.js';
 import { httpTurnOrigin } from '../services/session/origin/turn-origin.js';
-import { invalidSessionId, sessionNotFound } from './session-route-replies.js';
 import { STILL_STARTING, type SessionTurns } from './session-chat-box.js';
 import { handOverIntent } from './session-command-intent-handover.js';
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import { logger } from '../lib/logger.js';
 import { peekProjector } from '../services/session/index.js';
+import { chainAnswered } from './chat-work-answer.js';
+
+/** The command's path, for the log of a fault. */
+const INTENT_PATH = '/api/sessions/:id/command-intents/:intent';
 
 /**
- * Optional trigger body: trailing instructions the user typed after the intent
- * token (e.g. `/compact focus on the API changes`). An empty POST has no body,
- * so the whole body is optional.
- */
-const CommandIntentBodySchema = z.object({ instructions: z.string().optional() }).optional();
-
-/**
- * Narrow an arbitrary `:intent` param to a runtime-fulfilled intent id, reading
- * the shared registry so it stays the single source of truth (fulfillment
- * `'runtime'` ⟺ {@link RuntimeCommandIntentId} by design). Returns `null` for an
- * unknown token or a client-native intent that shouldn't hit this route.
+ * Build the work behind `sessions.run_command_intent`.
  *
- * @param param - The raw `:intent` route param.
+ * @param turns - The turn port, as startup hands it to the session routes. With none, every
+ *   command is refused as still starting.
+ * @param mayReadChat - The session read guard's rule.
  */
-function parseRuntimeIntent(param: unknown): RuntimeCommandIntentId | null {
-  const descriptor = COMMAND_INTENTS.find(
-    (intent) => intent.id === param && intent.fulfillment === 'runtime'
-  );
-  return descriptor ? (descriptor.id as RuntimeCommandIntentId) : null;
+export function commandIntentControl(
+  turns: SessionTurns | undefined,
+  mayReadChat: CommandIntentControl['mayReadChat']
+): CommandIntentControl {
+  return {
+    mayReadChat,
+    run: (call) => chainAnswered('POST', INTENT_PATH, () => commandIntent(turns, call)),
+  };
 }
 
 /**
- * Handler for `POST /api/sessions/:id/command-intents/:intent`, mounted by
- * `sessions.ts`; see the module doc for semantics. The intent starts only
- * through the turn port (W9); with none, it is refused as still starting.
+ * Start one checked command, or say why not.
  *
- * @param turns - The turn port, as startup hands it to the session routes.
- * @returns The handler: 202 trigger / 400 / 404 / 409 / 422 / 503 while starting.
+ * @param turns - The turn port.
+ * @param call - The command; its `launch` is what the capability read of its caller.
  */
-export function sessionCommandIntentHandler(
-  turns: SessionTurns | undefined
-): (c: Context<ApiEnv>) => Promise<Response> {
-  return (c) => commandIntent(c, turns);
-}
-
 async function commandIntent(
-  c: Context<ApiEnv>,
-  turns: SessionTurns | undefined
-): Promise<Response> {
-  const sessionId = parseSessionId(c.req.param('id'));
-  if (!sessionId) return invalidSessionId(c);
-
-  // Validate the intent against the runtime-fulfilled set. An unknown token (or a
-  // client-native intent that shouldn't reach the server) is a client bug → 422.
-  const intent = parseRuntimeIntent(c.req.param('intent'));
-  if (!intent) {
-    return problem(c, 'invalid_request', {
-      detail: `Unknown command intent: ${String(c.req.param('intent'))}`,
-      status: 422,
-    });
-  }
-
-  // Optional body: trailing instructions after the intent token. An empty
-  // POST has no body, so absence is valid.
-  const parsedBody = CommandIntentBodySchema.safeParse(readJsonBody(c));
-  if (!parsedBody.success) {
-    return validationProblem(c, parsedBody.error);
-  }
-  const instructions = parsedBody.data?.instructions;
-
+  turns: SessionTurns | undefined,
+  { chatId: sessionId, intent, instructions, windowId, launch }: CommandIntentCall
+): Promise<SessionTriggerResponse | { readonly refused: Problem }> {
   const runtime = await runtimeRegistry.resolveForSession(sessionId);
 
   // The session must already exist — a compact operates on live context. Mirror
@@ -116,9 +80,7 @@ async function commandIntent(
   if (!runtime.hasSession(sessionId)) {
     const probeCwd = peekProjector(sessionId)?.cwd ?? DEFAULT_CWD;
     const stored = await runtime.getSession(probeCwd, sessionId);
-    if (!stored) {
-      return sessionNotFound(c);
-    }
+    if (!stored) return { refused: problemBody('session_not_found') };
   }
 
   // Honest capability gate: an unsupported runtime is a 422 and the adapter's
@@ -126,10 +88,12 @@ async function commandIntent(
   // client; this is the server half of that honesty).
   const caps = runtime.getCapabilities();
   if (!caps.commandIntents[intent].supported) {
-    return problem(c, 'not_supported', {
-      detail: `${caps.type} does not support the ${intent} command intent`,
-      status: 422,
-    });
+    return {
+      refused: problemBody('not_supported', {
+        detail: `${caps.type} does not support the ${intent} command intent`,
+        status: 422,
+      }),
+    };
   }
 
   // The body carries no cwd (only optional instructions), so source it from
@@ -144,12 +108,14 @@ async function commandIntent(
 
   // Without the turn port DorkOS is still starting: the intent is refused, and
   // nothing runs it past the port (Security S2), so it fails closed.
-  if (!turns) return problem(c, 'temporarily_unavailable', { detail: STILL_STARTING });
+  const stillStarting = {
+    refused: problemBody('temporarily_unavailable', { detail: STILL_STARTING }),
+  };
+  if (!turns) return stillStarting;
 
   // Who asked decides the trust it runs under, exactly as for a typed message
   // (`session-chat-box.ts`): the origin, and the ceiling and marks its caller
   // carries (the network hold, an agent's marks, the Direct chat bound).
-  const launch = httpLaunchOf(honoRequestFacts(c), sessionId);
   const start: StartTurnInput = {
     sessionId,
     cwd,
@@ -162,8 +128,7 @@ async function commandIntent(
       : {}),
     ...(launch.carriedMarks ? { carriedMarks: launch.carriedMarks } : {}),
   };
-  return (
-    (await handOverIntent(c, turns, start, runtime, c.req.header('x-client-id') || undefined)) ??
-    problem(c, 'temporarily_unavailable', { detail: STILL_STARTING })
-  );
+  const answer = await handOverIntent(turns, start, runtime, windowId);
+  if (!answer) return stillStarting;
+  return answer === 'accepted' ? { sessionId } : answer;
 }

@@ -249,6 +249,14 @@ export const CommunityWakeAgentsFromSchema = z.strictObject({
 /** Who in a space may wake this install's agents there. */
 export type CommunityWakeAgentsFrom = z.infer<typeof CommunityWakeAgentsFromSchema>;
 
+/** The setting as it is read: its value, and whether DorkOS saved it for the owner. */
+export const CommunityWakeAgentsFromStateSchema = CommunityWakeAgentsFromSchema.extend({
+  /** Present while DorkOS saved the value and the owner has not picked one since. */
+  setByDorkos: z.literal(true).optional(),
+});
+/** Who may wake this install's agents in a space, and whether DorkOS saved that. */
+export type CommunityWakeAgentsFromState = z.infer<typeof CommunityWakeAgentsFromStateSchema>;
+
 /** The most channels one connection may answer in without a mention. */
 export const COMMUNITY_ANSWER_IN_MAX = 20;
 

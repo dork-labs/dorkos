@@ -74,6 +74,18 @@ describe('an empty ceiling is refused wherever a saved hand-off joins one', () =
     ]);
   });
 
+  it('keeps the key record through the saved copy and both joins', () => {
+    const byKey = { asks: 'when-risky', reach: 'edit', byKey: true } as const;
+    const saved = decodeHandoffEnvelope(envelopeJson(byKey));
+    expect(joinHandoffCurrentCarry(saved, { externalAuthor: false }).permissionCeiling).toEqual([
+      byKey,
+    ]);
+    expect(
+      joinProtectedHandoffCarry({}, { externalAuthor: false, permissionCeiling: byKey })
+        ?.permissionCeiling
+    ).toEqual([byKey]);
+  });
+
   it('the protected notice join refuses an empty current ceiling and keeps the saved bound otherwise', () => {
     const saved = { externalAuthor: false, permissionCeiling: READ_ASK };
     expect(() => joinProtectedHandoffCarry({ permissionCeiling: [] }, saved)).toThrow(

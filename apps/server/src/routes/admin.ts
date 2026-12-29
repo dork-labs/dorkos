@@ -2,14 +2,23 @@ import { spawn } from 'child_process';
 import fs from 'fs/promises';
 import { Hono, type Context } from 'hono';
 import type { ApiEnv } from '../http/api-chain.js';
-import { honoRateLimit } from '../http/rate-limiter.js';
+import { createSharedRateBudget, honoRateLimit } from '../http/rate-limiter.js';
 import { problem, problemBody, readJsonBody } from '@dorkos/http-kit';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { refuseFrontDoorChange } from '../lib/caller-authority.js';
 import { env } from '../env.js';
 import { ResetTokenStore, RESET_TOKEN_TTL_DESCRIPTION } from '../services/core/auth/reset-token.js';
 import { childEnvironment } from '@dorkos/shared/child-environment';
+import {
+  setServerRestart,
+  type RestartAskedBy,
+} from '../services/core/runtime-doors/server/server-restart-capability.js';
+import type { ActivityService } from '../services/record/activity/activity-service.js';
+import { activityActorForIdentity } from '../services/record/activity/activity-actor.js';
 import { noteRestartRequested } from '../services/telemetry/reporters/funnel-state.js';
+import { personBarActivityActor } from '@dorkos/shared/activity-schemas';
+import { setRateBudget } from './capability-rate-limit.js';
+import { DESKTOP_MANAGED_RESTART } from './cloud-account-prechecks.js';
 
 /**
  * A reset wipes the data folder, sign-ins and keys included, so it is a
@@ -56,7 +65,8 @@ const DESKTOP_MANAGED_RESET_REFUSAL =
  * which are better off being told to do it at the machine.
  */
 const DESKTOP_MANAGED_REFUSALS: Record<string, string> = {
-  '/restart': 'Quit DorkOS and open it again. That restarts the server.',
+  // The restart answers this itself (`http.precheck`); here for a spelling only this group matches.
+  '/restart': DESKTOP_MANAGED_RESTART,
   '/resets': DESKTOP_MANAGED_RESET_REFUSAL,
   // The first step of a reset gets the same answer as the second: a person who
   // arms a reset here is refused for the same reason and needs the same
@@ -101,6 +111,28 @@ export interface AdminDeps {
   shutdownServices: (reason?: 'authority' | 'shutdown') => Promise<void>;
   /** Closes the consolidated database connection. */
   closeDb: () => void;
+  /** The activity feed a restart is recorded in. */
+  activity?: Pick<ActivityService, 'emit'>;
+}
+
+/**
+ * Write the restart's Activity line, before anything is torn down.
+ *
+ * @param activity - The feed, when this server keeps one.
+ * @param askedBy - Who asked; an agent's own call has its line already.
+ */
+function recordRestart(activity: AdminDeps['activity'], askedBy: RestartAskedBy): void {
+  if (askedBy === 'recorded') return;
+  const actor =
+    askedBy === 'unidentified'
+      ? activityActorForIdentity(undefined)
+      : personBarActivityActor(askedBy);
+  void activity?.emit({
+    ...actor,
+    category: 'system',
+    eventType: 'system.restart_requested',
+    summary: `${actor.actorLabel} restarted DorkOS`,
+  });
 }
 
 /**
@@ -127,7 +159,8 @@ function triggerRestart(): void {
 }
 
 /**
- * Create the admin routes: reset and restart.
+ * Create the admin routes, which reset DorkOS, and install what the restart runs
+ * (`admin.restart`, served by the capability mount, DOR-4978).
  *
  * ## The `DORKOS_MANAGED_BY` contract
  *
@@ -199,8 +232,8 @@ export function createAdminRoutes(deps: AdminDeps): Hono<ApiEnv> {
   // and can delete the data directory is a budget worth being able to reach.
   //
   // Attached per route rather than to the whole mount, because the two kinds of
-  // request here cost different things. `adminLimiter` is ONE instance shared by
-  // `/resets` and `/restart`, so the budget for ending this process is exactly
+  // request here cost different things. `/resets` and the restart (`admin.restart`)
+  // count in ONE budget, handed over below, so the budget for ending this process is exactly
   // what it always was: three in five minutes, counted across both.
   //
   // A reset REFUSED for want of a token costs nothing, though. Counted, three
@@ -211,9 +244,12 @@ export function createAdminRoutes(deps: AdminDeps): Hono<ApiEnv> {
   // missing/expired/spent-token refusal. Everything else — the 200s that really
   // do end this process, the 400 on a bad `confirm` — still counts, so the
   // ceiling on acting is unchanged.
+  const acting = { windowMs: 5 * 60 * 1000, limit: 3 }; // 3 in 5 minutes
+  const actingBudget = createSharedRateBudget(acting);
+  setRateBudget('admin', actingBudget);
   const adminLimiter = honoRateLimit({
-    windowMs: 5 * 60 * 1000, // 5 minutes
-    limit: 3,
+    ...acting,
+    limiter: actingBudget,
     headers: 'legacy',
     message: TOO_MANY_ADMIN_REQUESTS,
     countsWhen: (c) => c.res.status !== 403,
@@ -278,9 +314,11 @@ export function createAdminRoutes(deps: AdminDeps): Hono<ApiEnv> {
     return c.json({ message: 'Reset initiated. Server will restart.' }, 200);
   });
 
-  router.post('/restart', adminLimiter, (c) => {
+  setServerRestart((askedBy) => {
+    recordRestart(deps.activity, askedBy);
     // So the next start reports a restart someone asked for, not an unclean stop.
     noteRestartRequested();
+    // Queued, so it runs after the answer has been written.
     setImmediate(async () => {
       try {
         await deps.shutdownServices();
@@ -289,7 +327,6 @@ export function createAdminRoutes(deps: AdminDeps): Hono<ApiEnv> {
       }
       triggerRestart();
     });
-    return c.json({ message: 'Restart initiated.' }, 200);
   });
 
   return router;

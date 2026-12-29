@@ -1,6 +1,12 @@
-/** @vitest-environment node */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+/**
+ * The first run's pick on both of its doors, its path and `/invoke`: who it refuses, what it
+ * answers, and that a key a person typed turns up nowhere but the key store.
+ *
+ * @vitest-environment node
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UserConfigSchema, type UserConfig } from '@dorkos/shared/config-schema';
+import { noopLogger } from '@dorkos/shared/logger';
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
@@ -30,7 +36,12 @@ import { configManager } from '../../services/core/config-manager.js';
 import type { FirstRunDeps } from '../../services/core/onboarding/first-run.js';
 import type { WelcomeDeps } from '../../services/core/onboarding/welcome.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { createOnboardingRoutes } from '../onboarding.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { onboardingDomain } from '../../services/core/onboarding/welcome-capability.js';
+import { createCapabilityHttpRoutes } from '../capability-http.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { installOnboarding } from '../onboarding.js';
+import { watchForSecrets, type SecretWatch } from './secret-watch.js';
 
 let config: UserConfig;
 const setDorkBotRuntime = vi.fn(async () => {});
@@ -63,12 +74,28 @@ const welcomeDeps = (): WelcomeDeps => ({
   personName: () => null,
 });
 
+installOnboarding({ firstRun: firstRunDeps, welcome: welcomeDeps });
+
+let watch: SecretWatch | undefined;
+const registry = composeRegistry(
+  [onboardingDomain],
+  {
+    logger: noopLogger,
+  },
+  (invocation) => watch?.observer(invocation)
+);
 const server = listeningServer(
   honoGroupListener(
-    {
-      path: '/api/onboarding',
-      routes: createOnboardingRoutes({ firstRun: firstRunDeps, welcome: welcomeDeps }),
-    },
+    [
+      {
+        path: '/',
+        routes: createCapabilityHttpRoutes({
+          registry: () => registry,
+          capabilities: onboardingDomain.capabilities,
+        }),
+      },
+      { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
+    ],
     {
       before: async (c, next) => {
         const kind = c.req.header('x-fixture-user');
@@ -157,6 +184,106 @@ describe('POST /api/onboarding/first-run', () => {
     expect(res.body).toMatchObject({
       code: 'already_resolved',
       detail: 'Setup is already finished.',
+    });
+  });
+});
+
+/** The two doors, each with the pick as that door takes it. */
+const DOORS = [
+  ['its path', '/api/onboarding/first-run', (pick: unknown) => pick],
+  ['/invoke', '/api/capabilities/onboarding.apply_first_run/invoke', (pick: unknown) => ({ pick })],
+] as const;
+
+describe.each(DOORS)('the pick through %s', (_door, url, bodyOf) => {
+  const send = (pick: unknown) =>
+    request(server)
+      .post(url)
+      .send(bodyOf(pick) as object);
+
+  it('is applied for the owner', async () => {
+    const res = await send({ path: 'dorkos' });
+    expect([res.status, res.body]).toEqual([200, { path: 'dorkos', runtime: 'doe' }]);
+  });
+
+  it('is refused to an agent, whatever it sends', async () => {
+    const res = await send({ path: 'nowhere' }).set('X-DorkOS-Agent', 'made-up-token');
+    expect([res.status, res.body.code, res.body.detail]).toEqual([403, 'person_only', SETUP]);
+  });
+
+  it.each([{ path: 'nowhere' }, { path: 'none', extra: true }, [1], 'none', undefined])(
+    'answers one fixed sentence to a pick it does not know: %j',
+    async (pick) => {
+      const res = await send(pick);
+      expect([res.status, res.body.code, res.body.detail]).toEqual([
+        400,
+        'invalid_request',
+        'Choose how your agents run.',
+      ]);
+    }
+  );
+
+  it('says a model on this computer did not answer', async () => {
+    fetchList.mockRejectedValue(new Error('made-up refusal'));
+    const res = await send({ path: 'own', choice: { kind: 'local' } });
+    expect([res.status, res.body.code]).toEqual([502, 'upstream_unavailable']);
+    expect(res.body.detail).toMatch(/^Couldn't reach .+ Check that it is running\.$/);
+  });
+
+  describe('with a key', () => {
+    const KEY = 'sk-made-up-northwind-key-7731';
+    const INFERENCE = {
+      source: 'api-key',
+      provider: 'northwind',
+      protocol: 'openai-chat-completions',
+      endpoint: 'http://127.0.0.1:9/v1',
+      model: 'northwind-model',
+      contextWindow: 32_000,
+      maxOutputTokens: 4_000,
+    } as const;
+    const typed = { path: 'own', choice: { kind: 'custom', inference: INFERENCE, apiKey: KEY } };
+    const hosted = { path: 'own', choice: { kind: 'openai', apiKey: KEY } };
+
+    beforeEach(() => {
+      watch = watchForSecrets();
+    });
+    afterEach(() => {
+      watch?.stop();
+      watch = undefined;
+    });
+
+    /** Send a pick, keep its answer, and say where the key turned up. */
+    const leaks = async (pick: unknown, status: number) => {
+      const res = watch!.saw(await send(pick));
+      expect(res.status).toBe(status);
+      return watch!.places(KEY);
+    };
+
+    it('hands the key to the key store and nothing else', async () => {
+      storeCredential.mockResolvedValue(INFERENCE);
+      expect(await leaks(typed, 200)).toEqual([]);
+      expect(storeCredential).toHaveBeenCalledWith(expect.anything(), KEY);
+    });
+
+    it('keeps it out when the key store fails, and logs which door failed', async () => {
+      storeCredential.mockRejectedValue(new Error(`could not write ${KEY}`));
+      expect(await leaks(typed, 500)).toEqual([]);
+      expect(watch!.written().answers).toContain('Couldn’t finish setup. Try again.');
+      expect(watch!.written().log).toContain('onboarding.apply_first_run');
+    });
+
+    it('keeps it out when the service says the key is bad', async () => {
+      fetchList.mockResolvedValue(new Response(`no such key: ${KEY}`, { status: 401 }));
+      expect(await leaks(hosted, 400)).toEqual([]);
+      expect(watch!.written().answers).toContain("didn't accept the key.");
+    });
+
+    it.each([
+      ['a kind it does not know', { path: 'own', choice: { kind: KEY } }],
+      ['the key as a field’s name', { path: 'own', choice: { kind: 'openai', [KEY]: 'x' } }],
+      ['the key as the path', { path: KEY }],
+    ])('does not repeat it when the pick is wrong: %s', async (_what, pick) => {
+      expect(await leaks(pick, 400)).toEqual([]);
+      expect(storeCredential).not.toHaveBeenCalled();
     });
   });
 });

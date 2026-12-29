@@ -66,7 +66,10 @@ describe('who can reach and wake your agents in a space waits for the owner', ()
           new CommunityAttentionCache(),
           new CommunityOwnerNoticeCache(),
           { announce: vi.fn() } as unknown as CommunityOwnerNoticeAnnouncer,
-          policy as unknown as Pick<RemoteWakePolicy, 'get' | 'set' | 'getAnswerIn' | 'setAnswerIn'>
+          policy as unknown as Pick<
+            RemoteWakePolicy,
+            'get' | 'set' | 'setByDorkos' | 'getAnswerIn' | 'setAnswerIn'
+          >
         ),
       },
     ];

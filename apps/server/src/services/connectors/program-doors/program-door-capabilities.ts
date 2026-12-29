@@ -4,15 +4,14 @@
  * notifications it may receive, how it used them, and how a change the program asked for stands.
  *
  * **Behind the `connector-program` bar, every door** (`http.callerBar: 'connector-program'`,
- * `lib/http/connector-program-bar.ts`): the check the hand routes for running an action and asking
- * for an account change run, on the REST path and on `/invoke` alike. No person, agent or browser
+ * `lib/http/connector-program-bar.ts`): the check the hand route for running an action runs, on the REST path and on `/invoke` alike. No person, agent or browser
  * session passes, and there is no MCP tool: an agent has its own tools for each. The handler reads
  * the program the bar resolved from `context.connectorProgram`, never from the input. Each answers
  * the connector store's `503` first (`http.precheck: 'connector-store'`).
  *
- * Running an action (`POST /executions`, `/cli/executions`) and asking for an account change
- * (`POST /reviews`) stay hand routes (`routes/connector-execution.ts`,
- * `routes/connector-management.ts`).
+ * Asking for an account change, which the owner may do too, has a bar of its own
+ * (`review-request-capability.ts`). Running an action (`POST /executions`, `/cli/executions`)
+ * stays a hand route (`routes/connector-execution.ts`).
  *
  * @module services/connectors/program-doors/program-door-capabilities
  */
@@ -53,6 +52,7 @@ import {
   knownConnectionRefusal,
   type RefusalFamilyOf,
 } from '../resources/owner-capabilities.js';
+import { requestReviewCapability } from './review-request-capability.js';
 
 /** Why these doors are closed to agents, for the catalog. */
 const PROGRAM_ONLY_NOTE = 'a program’s own reads, by its API key; agents use the connector tools';
@@ -299,7 +299,7 @@ const programReviewCapability = defineCapability({
   },
 });
 
-/** A program's own reads, served on `/api/connectors` by the mount. */
+/** A program's own reads and its requests, served on `/api/connectors` by the mount. */
 export const connectionProgramDomain: CapabilityDomain = {
   name: 'connectors',
   assertDeps: connectionOwnerDepsOf,
@@ -309,5 +309,6 @@ export const connectionProgramDomain: CapabilityDomain = {
     accessibleSubscriptionsCapability,
     agentUsageCapability,
     programReviewCapability,
+    requestReviewCapability,
   ],
 };

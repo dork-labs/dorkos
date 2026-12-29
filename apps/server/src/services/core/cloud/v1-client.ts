@@ -101,6 +101,14 @@ export function isCloudLinked(): boolean {
 }
 
 /**
+ * The account link as it stands, for a confirmation bound to it: a relink changes it. Only ever
+ * sealed, never sent or stored as it is, because it names the credential this computer holds.
+ */
+export function cloudLinkMark(): string {
+  return JSON.stringify([getCloudLinkGeneration() ?? null, readCloudInstanceToken()]);
+}
+
+/**
  * A `/v1` client bound to this instance's credential, or `null` when unlinked.
  *
  * Built per call rather than cached: the credential can be replaced by a

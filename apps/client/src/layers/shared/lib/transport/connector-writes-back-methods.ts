@@ -32,10 +32,10 @@ export function createConnectorWritesBackMethods(baseUrl: string) {
       connectionId: string,
       change: ConnectorWritesBackChangeRequest
     ): Promise<ConnectorWritesBackChange> {
-      return api.call('connectors.updateConnectionsWritesBack', {
+      return api.call('connectors.set_writes_back', {
         path: { connectionId },
         body: change,
-      });
+      }) as Promise<ConnectorWritesBackChange>;
     },
   };
 }

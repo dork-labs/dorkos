@@ -30,7 +30,12 @@ vi.mock('child_process', async (importOriginal) => ({
   spawn: vi.fn(() => ({ unref: vi.fn() })),
 }));
 
+import { noopLogger } from '@dorkos/shared/logger';
 import { createAdminRoutes } from '../admin.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { createCapabilityHttpRoutes } from '../capability-http.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { adminDomain } from '../../services/core/runtime-doors/server/server-restart-capability.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { RESET_TOKEN_TTL_MS } from '../../services/core/auth/reset-token.js';
 import { spawn } from 'child_process';
@@ -48,21 +53,35 @@ const mockExit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as
 describe('Admin routes', () => {
   let mockShutdownServices: ReturnType<typeof vi.fn>;
   let mockCloseDb: ReturnType<typeof vi.fn>;
+  const emit = vi.fn(async () => undefined);
 
   beforeEach(() => {
     vi.clearAllMocks();
     mockEnv.DORKOS_MANAGED_BY = undefined;
     mockShutdownServices = vi.fn().mockResolvedValue(undefined);
     mockCloseDb = vi.fn();
+    // The restart is a capability, mounted ahead of the hand routes as in the app.
+    const registry = composeRegistry([adminDomain], { logger: noopLogger });
     fixtureTarget.mount(
-      honoGroupListener({
-        path: '/api/admin',
-        routes: createAdminRoutes({
-          dorkHome: DORK_HOME,
-          shutdownServices: mockShutdownServices,
-          closeDb: mockCloseDb,
-        }),
-      })
+      honoGroupListener([
+        {
+          path: '/',
+          routes: createCapabilityHttpRoutes({
+            registry: () => registry,
+            capabilities: adminDomain.capabilities,
+          }),
+        },
+        { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
+        {
+          path: '/api/admin',
+          routes: createAdminRoutes({
+            dorkHome: DORK_HOME,
+            shutdownServices: mockShutdownServices,
+            closeDb: mockCloseDb,
+            activity: { emit },
+          }),
+        },
+      ])
     );
   });
 
@@ -215,6 +234,26 @@ describe('Admin routes', () => {
       expect(options.env).not.toBe(process.env);
       vi.unstubAllEnvs();
     });
+
+    it.each(['/api/admin/restart', '/api/capabilities/admin.restart/invoke'])(
+      'names the person who asked in the Activity feed, on %s',
+      async (path) => {
+        expect((await request(fixtureServer).post(path).send({})).status).toBe(200);
+        expect(emit).toHaveBeenCalledExactlyOnceWith({
+          actorType: 'user',
+          actorLabel: 'You',
+          category: 'system',
+          eventType: 'system.restart_requested',
+          summary: 'You restarted DorkOS',
+        });
+        await vi.waitFor(() => expect(mockShutdownServices).toHaveBeenCalledOnce());
+      }
+    );
+
+    it('never puts a caller it cannot name down as the person', async () => {
+      await request(fixtureServer).post('/api/admin/restart').set('X-DorkOS-Agent', 'made-up');
+      expect(emit).not.toHaveBeenCalledWith(expect.objectContaining({ actorType: 'user' }));
+    });
   });
 
   describe('when the desktop app manages the server (DORKOS_MANAGED_BY=desktop)', () => {
@@ -311,6 +350,12 @@ describe('Admin routes', () => {
       await request(fixtureServer).post('/api/admin/restart');
       const res = await request(fixtureServer).post('/api/admin/restart');
       expect(res.status).toBe(429);
+      expect(res.body.detail).toBe('Too many admin requests. Try again later.');
+      expect(res.headers['x-ratelimit-limit']).toBe('3');
+      const byId = await request(fixtureServer)
+        .post('/api/capabilities/admin.restart/invoke')
+        .send({});
+      expect(byId.status).toBe(429);
     });
 
     // Reset and restart still share one three-in-five-minutes budget, and arming

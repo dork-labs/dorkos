@@ -18,13 +18,15 @@
  *   registry's `callerBarContext` refuses a key at either; the `agent-shell`
  *   bar (DOR-5645) wants that too, and only through its own door, which a
  *   request carrying a key never is;
+ * - the `space-owner` bar (DOR-4978), run as the mount runs it: a key is never the owner;
  * - the `mini-app` bar (DOR-4978): a write behind it has a `person` answer in `KEY_WRITES`, so
  *   the key rule the mount runs refuses every key, whatever its level. Its forward reads run the
  *   forward read bar here; its room reads are listed, as on the paths they had;
  * - the `program` bar (DOR-5463) admits exactly a key: a program's claims on
  *   work are its own to take, so those doors are reached on purpose;
  * - the `connector-program` bar admits exactly a key too: a program's own reads of the
- *   connected apps, as their hand routes had it;
+ *   connected apps, as their hand routes had it; the `connector-requester` bar admits one beside
+ *   the owner, to ask for a change the owner still decides;
  * - a confirm-first hold with no condition: it waits for the owner's password
  *   at this computer, which a key never gives;
  * - the person bar, run as the mount runs it (`assessPerson`, on the
@@ -71,11 +73,14 @@ import { assessDecisionSubject } from '../../../../../lib/http/decision-subject-
 import {
   resolveProgramPrincipal,
   resolveReviewProgram,
+  resolveReviewRequester,
 } from '../../../../../lib/http/connector-program-bar.js';
 import { createServerPrincipal } from '../../../../connectors/principal/server-principal.js';
 import { refuseUntrustedSourceWrite } from '../../../../../lib/http/package-source-bar.js';
 import { assessPlace } from '../../../../../lib/http/place-bar.js';
 import { assessLocalBrowser } from '../../../../../lib/http/local-browser-bar.js';
+import { assessSpaceOwner } from '../../../../../routes/space-owner-bar.js';
+import { createRoomSubsystem, setRoomService } from '../../../../rooms/index.js';
 import { refuseForwardRead } from '../../../../../routes/extensions-forward-bar.js';
 import { keyWritesOf } from '../../../../../lib/program-reach/key-writes.js';
 import { runsPersonBar } from '@dorkos/shared/capabilities';
@@ -123,6 +128,7 @@ import {
 import { keepCreditsOutOfProjectCapability } from '../../../runtime-doors/account-rules/project-credits-capability.js';
 
 import { accountRuleCapabilities } from '../../../runtime-doors/account-rules/account-rule-capabilities.js';
+import '../../../../../__tests__/wire-member-directory.js';
 
 /** The domains that hold every person-barred capability, with stand-in deps. */
 const BARRED_DOMAINS = [
@@ -204,6 +210,10 @@ const SAMPLES = conformanceSampleInputs({ sandboxCwd: '/x', roomId: 'r', roomSlu
 /** Person-only capability doors that intentionally remain in the carried-over reach snapshot. */
 const PERSON_ONLY_REACH_TABLE = [
   {
+    id: 'approvals.list_declined_hooks',
+    reason: 'With login off its bar admits a key on this read, as it did on the hand route.',
+  },
+  {
     id: 'system.load_gate_waiting',
     reason: 'The read-only waiting line is an intentional residual of the no-login posture.',
   },
@@ -235,8 +245,10 @@ type Verdict =
   | 'local-browser'
   | 'decision-authority'
   | 'package-source'
+  | 'space-owner'
   | 'place'
   | 'connector-program'
+  | 'connector-requester'
   | 'chat-turn'
   | 'agent-shell'
   | 'key-rule'
@@ -330,6 +342,10 @@ async function verdictOf(
     const refused = refuseUntrustedSourceWrite(keyFacts(http.method), http.packageSourceWrite!);
     return refused ? 'package-source' : 'reached';
   }
+  // The owner's spaces (DOR-4978): the bar itself, on a read as on a write.
+  if (http.callerBar === 'space-owner') {
+    return assessSpaceOwner(keyFacts(http.method)).ok ? 'reached' : 'space-owner';
+  }
   // A mini app's own writes (DOR-4978): no key may, whatever its level.
   if (http.callerBar === 'mini-app') {
     if (http.miniAppDoor === 'forward-read' || http.miniAppDoor === 'forward-agents-read') {
@@ -345,7 +361,8 @@ async function verdictOf(
     return assessPlace(keyFacts(http.method), http.placeSentence!) ? 'place' : 'reached';
   }
   // A program's own connector reads: their hand routes' own check, which exists to let a key in.
-  if (http.callerBar === 'connector-program') {
+  // Asking for a change is a program's too, by the same key.
+  if (http.callerBar === 'connector-program' || http.callerBar === 'connector-requester') {
     const facts = {
       ...keyFacts(http.method),
       user: { userId: OWNER, credential: 'api-key', credentialId: 'fixture-key' },
@@ -358,11 +375,13 @@ async function verdictOf(
         mint: () => createServerPrincipal({ kind: 'program', owner, credentialId: 'fixture-key' }),
       },
     };
+    const check =
+      http.callerBar === 'connector-requester' ? resolveReviewRequester : resolveReviewProgram;
     const outcome =
       http.connectorProgramDoor === 'access'
         ? resolveProgramPrincipal(facts, policy)
-        : resolveReviewProgram(facts, policy);
-    return outcome.ok ? 'reached' : 'connector-program';
+        : check(facts, policy);
+    return outcome.ok ? 'reached' : http.callerBar;
   }
   if (!runsPersonBar(http.callerBar)) return 'reached';
   // `this-computer` is the person bar, then the place: the key's request is from this computer.
@@ -404,6 +423,8 @@ beforeAll(() => {
   configManager.set('auth', { enabled: false });
   const db = createTestDb();
   initAuth(db, home);
+  // The space-owner bar resolves its caller as a room author.
+  setRoomService(createRoomSubsystem({ db }).service);
   const now = new Date();
   db.insert(userTable)
     .values({
@@ -442,6 +463,16 @@ describe('what a carried-over program can reach (Security t2d, condition a)', ()
       'program.revoke': 'person-bar',
       'program.update': 'person-bar',
     });
+  });
+
+  it('stops the key at the space-owner bar for being a key, not for a missing service', () => {
+    const owner: RequestFacts = {
+      ...keyFacts('GET'),
+      headers: { host: 'localhost' },
+      user: { userId: OWNER, credential: 'cookie', sessionId: 'session-1' },
+    };
+    expect(assessSpaceOwner(owner).ok).toBe(true);
+    expect(assessSpaceOwner(keyFacts('GET')).ok).toBe(false);
   });
 
   it('invokes every person-barred capability boot composes, so a new one is counted', () => {

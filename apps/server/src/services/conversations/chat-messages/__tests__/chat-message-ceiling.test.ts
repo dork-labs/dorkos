@@ -24,6 +24,7 @@ import {
   parseCeiling,
   rowCarriedSources,
   rowsCarryWords,
+  rowsCeiling,
   senderCeilingJson,
 } from '../chat-message-ceiling.js';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
@@ -167,5 +168,35 @@ describe('the outside words a message row carries on (DOR-4029)', () => {
     noteRoomTurnWords(CALLER.sessionId, true);
     const marked = senderCeilingJson({ turnLevelOf: () => LEVEL }, CALLER);
     expect(rowsCarryWords([{ ceilingJson: clean }, { ceilingJson: marked }])).toBe(true);
+  });
+});
+
+describe('the API key’s limit a report’s row carries', () => {
+  const KEY_ACT = { asks: 'when-risky', reach: 'edit', byKey: true } as const;
+  const KEY_ASK = { asks: 'always', reach: 'edit', byKey: true } as const;
+  const rowOf = (
+    level: typeof LEVEL | typeof CHAIN,
+    keyLimitAtTurnEnd?: typeof KEY_ACT | typeof KEY_ASK
+  ) =>
+    senderCeilingJson(
+      { turnLevelOf: () => level },
+      { ...CALLER, ...(keyLimitAtTurnEnd ? { keyLimitAtTurnEnd } : {}) }
+    );
+
+  it('holds the turn it starts, beside a teammate’s chain, and marks nothing', () => {
+    expect(parseCeiling(rowOf(LEVEL, KEY_ACT))).toEqual(KEY_ACT);
+    expect(parseCarriedWords(rowOf(LEVEL, KEY_ACT))).toBe(false);
+    expect(parseCeiling(rowOf(CHAIN, KEY_ACT))).toEqual([CHAIN, KEY_ACT]);
+  });
+
+  it('is kept from every row behind one turn, and a row without one adds none', () => {
+    const rows = [rowOf(LEVEL, KEY_ACT), rowOf(LEVEL), rowOf(LEVEL, KEY_ASK)];
+    expect(rowsCeiling(rows.map((ceilingJson) => ({ ceilingJson })))).toEqual([KEY_ACT, KEY_ASK]);
+    expect(rowsCeiling([{ ceilingJson: rowOf(LEVEL) }])).toBeUndefined();
+  });
+
+  it('is the lowest level when it does not read back', () => {
+    const broken = JSON.stringify([{ keyLimit: { asks: 'sometimes' } }]);
+    expect(parseCeiling(broken)).toEqual({ asks: 'always', reach: 'read', byKey: true });
   });
 });

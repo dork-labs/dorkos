@@ -4,8 +4,7 @@
  * for every kind of caller on both doors.
  */
 import { describe, expect, it } from 'vitest';
-import { isPersonTurn } from '../../lib/caller-authority.js';
-import { personTurnBound, roomPostBound } from '../room-post-bound.js';
+import { roomPostBound } from '../room-post-bound.js';
 import { chatPlaceRefusal, httpLaunchOf, limitedTurnQueueRefusal } from '../session-launcher.js';
 import { CALLER_ROWS, callerFactsHarness, type CallerRow } from './caller-facts-harness.js';
 
@@ -19,19 +18,15 @@ const serve = (method: 'get' | 'post') =>
       launch: turnLaunch!.launchOf(CHAT),
       queue: turnLaunch!.queueRefusal(),
       place: await turnLaunch!.placeRefusal(undefined, CHAT),
-      direct: turnLaunch!.personTurnBound(true) ?? null,
       dm: turnLaunch!.roomPostBound('dm', 'human') ?? null,
       channel: turnLaunch!.roomPostBound('channel', 'human') ?? null,
-      byPerson: turnLaunch!.byPerson(),
     }),
     async (facts) => ({
       launch: httpLaunchOf(facts, CHAT),
       queue: limitedTurnQueueRefusal(facts),
       place: await chatPlaceRefusal(facts, undefined, CHAT),
-      direct: personTurnBound(facts, true) ?? null,
       dm: roomPostBound(facts, 'dm', 'human') ?? null,
       channel: roomPostBound(facts, 'channel', 'human') ?? null,
-      byPerson: isPersonTurn(facts),
     }),
     method
   );
@@ -98,7 +93,6 @@ describe('http.callerFacts, the turn a call starts', () => {
       const { rest, invoke } = await told(kind);
       for (const door of [rest, invoke]) {
         expect([kind, door.queue]).toEqual([kind, expect.stringMatching(/^Only the person/)]);
-        expect(door.byPerson).toBe(false);
       }
     }
   });

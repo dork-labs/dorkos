@@ -22,11 +22,11 @@ import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { clampModeToCeiling } from '@dorkos/shared/permission-semantics';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
+import { markedBoundOf } from '../chat-row/chat-key-limit.js';
 import {
   lastTurnLevelOf,
   noteEntryHeldToDefault,
   noteEntryLevel,
-  markedBoundOf,
   marksOf,
   passedOnLevelOf,
   postLevelFor,

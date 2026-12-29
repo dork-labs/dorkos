@@ -248,7 +248,7 @@ describe('contract: the space routes, driven by hand (login off)', () => {
       ['GET', '/api/communities'],
       ['GET', '/api/communities/remote_x/rooms'],
       ['GET', `/api/communities/remote_x/rooms/${FAKE_CHANNEL_ID}/events`],
-      ['POST', '/api/communities/remote_x/rules/accept', { version: 1 }],
+      ['PUT', '/api/communities/remote_x/rules/acceptance', { version: 1 }],
       ['GET', '/api/communities/remote_x/nope'],
     ] as const) {
       await check(server, {
@@ -706,14 +706,14 @@ describe('contract: the space routes, driven by hand (login off)', () => {
       expect: { status: 200, schema: about(RemoteCommunityStandingSchema, other) },
     });
     await check(server, {
-      method: 'POST',
-      path: `${base}/rules/accept`,
+      method: 'PUT',
+      path: `${base}/rules/acceptance`,
       body: { version: 1 },
       expect: { status: 200, schema: about(RemoteCommunityRulesResponseSchema, other) },
     });
     await check(server, {
-      method: 'POST',
-      path: `${base}/rules/accept`,
+      method: 'PUT',
+      path: `${base}/rules/acceptance`,
       body: { version: 0 },
       expect: { status: 400, schema: DETAIL('Read the rules first.') },
     });
@@ -765,8 +765,8 @@ describe('contract: the space routes, driven by hand (login off)', () => {
       expect: { status: 403, body: AGENT_REFUSED },
     });
     await check(server, {
-      method: 'POST',
-      path: `${base}/rules/accept`,
+      method: 'PUT',
+      path: `${base}/rules/acceptance`,
       headers: AGENT,
       body: { version: 1 },
       expect: { status: 403, body: AGENT_REFUSED },
@@ -860,7 +860,7 @@ describe('contract: the space routes, driven by hand (login off)', () => {
     }
     await check(server, {
       path: `/api/community-connections/${officialRef}/wake-agents-from`,
-      expect: { status: 200, body: { wakeAgentsFrom: 'me' } },
+      expect: { status: 200, body: { wakeAgentsFrom: 'me', setByDorkos: true } },
     });
     await check(server, {
       path: `/api/communities/${officialRef}/rooms/${FAKE_CHANNEL_ID}`,

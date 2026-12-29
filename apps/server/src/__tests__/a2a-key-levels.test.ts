@@ -133,9 +133,9 @@ afterEach(() => {
 
 describe('a key’s level on A2A', () => {
   it.each([
-    ['key-none', PROGRAM_LEVELS['Read only']],
-    ['key-ask', PROGRAM_LEVELS['Ask first']],
-    ['key-act', PROGRAM_LEVELS.Act],
+    ['key-none', { ...PROGRAM_LEVELS['Read only'], byKey: true }],
+    ['key-ask', { ...PROGRAM_LEVELS['Ask first'], byKey: true }],
+    ['key-act', { ...PROGRAM_LEVELS.Act, byKey: true }],
     ['key-full', PROGRAM_LEVELS['Full autonomy']],
   ])('holds the turn %s starts to its level, on both endpoints', async (key, level) => {
     for (const [index, path] of ENDPOINTS.entries()) {

@@ -89,6 +89,12 @@
  * (`lib/http/place-bar.ts`) and on a pass mints a `PlacePass` (`place-pass.ts`), in a slot of its
  * own. It is no person bar pass, opens no other bar, and adds nothing to the handler's context.
  *
+ * ## `space-owner`: the owner, for its spaces
+ *
+ * For `http.callerBar: 'space-owner'` the mount runs the space connections' own check on the real
+ * inbound request (`routes/space-owner-bar.ts`) and on a pass mints a `SpaceOwnerPass`
+ * (`passes/space-owner-pass.ts`) carrying the owner's author id. Only that class opens this bar.
+ *
  * ## `connector-program`: a program, at the connector doors made for one
  *
  * For `http.callerBar: 'connector-program'` the mount runs the check the connector routes for
@@ -119,8 +125,13 @@ import { CapabilityToolError } from '../mcp-envelope.js';
 import { agentShellOf, type AgentShellFacts } from './agent-shell-bar.js';
 import { chatTurnOf, type ChatTurn } from './chat-turn-bar.js';
 import { connectorProgramFor, type ConnectorProgramCaller } from './connector-program-pass.js';
+import {
+  connectorRequesterFor,
+  type ConnectorRequester,
+} from './connector/connector-requester-pass.js';
 import { assertProgramCaller } from './program-bar.js';
 import { DecisionAuthorityPassMarker } from './decision-authority-pass.js';
+import { SpaceOwnerPassMarker } from './passes/space-owner-pass.js';
 import { assertDocumentActor } from './document-actor.js';
 import { assertAtPlace } from './place-pass.js';
 import { assertMiniAppPassed, type MiniAppCaller } from './mini-app-pass.js';
@@ -317,6 +328,7 @@ export interface CallerBarContext {
   readonly chatTurn?: ChatTurn;
   readonly miniApp?: MiniAppCaller;
   readonly connectorProgram?: ConnectorProgramCaller;
+  readonly connectorRequester?: ConnectorRequester;
 }
 
 /**
@@ -330,13 +342,14 @@ export interface CallerBarContext {
  *   for a capability without a bar.
  * @throws CapabilityToolError `PERSON_ONLY` when the capability declares a
  *   person's bar (`account-decision`, `person`, `this-computer`, `account-owner`,
- *   `person-at-this-computer`, `front-door`, `local-browser`, `decision-authority`, `package-source`) and
+ *   `person-at-this-computer`, `front-door`, `local-browser`, `decision-authority`, `package-source`, `space-owner`) and
  *   the call carries no genuine proof for it, and
  *   `CHAT_TOKEN_REQUIRED` behind the `chat-turn` bar for a call that is not a
  *   chat's own live turn (and behind `agent-shell`, also `CALL_ENDED` for a turn that ended),
  *   and `PROGRAM_KEY_REQUIRED` behind the `program` bar
- *   for a call whose caller is not a program (behind the `connector-program` bar, for one with no
- *   genuine proof for its door), and `NOT_ON_THIS_SURFACE` for a document's
+ *   for a call whose caller is not a program (behind the `connector-program` and
+ *   `connector-requester` bars, for one with no genuine proof for its door), and
+ *   `NOT_ON_THIS_SURFACE` for a document's
  *   capability called anywhere but on its own path (`document-actor.ts`), behind the `place`
  *   bar for a call the mount did not find at this computer (`place-pass.ts`), behind the `mini-app`
  *   bar for a call without that door's own pass for that mini app (`mini-app-pass.ts`), or a guarded
@@ -348,6 +361,7 @@ export async function callerBarContext(
     readonly accountDecision?: unknown;
     readonly personBar?: unknown;
     readonly connectorProgramPass?: unknown;
+    readonly connectorRequesterPass?: unknown;
     readonly callerPass?: unknown;
     readonly documentActorPass?: unknown;
     readonly placePass?: unknown;
@@ -375,6 +389,9 @@ export async function callerBarContext(
     const http = capability.surfaces.http!;
     return { connectorProgram: connectorProgramFor(http, supplied.connectorProgramPass) };
   }
+  if (bar === 'connector-requester') {
+    return { connectorRequester: connectorRequesterFor(supplied.connectorRequesterPass) };
+  }
   if (bar === 'mini-app') {
     return assertMiniAppPassed(capability.surfaces.http!, supplied, input);
   }
@@ -386,9 +403,12 @@ export async function callerBarContext(
     bar === 'front-door' ||
     bar === 'local-browser' ||
     bar === 'decision-authority' ||
-    bar === 'package-source'
+    bar === 'package-source' ||
+    bar === 'space-owner'
   ) {
     const pass = supplied.personBar;
+    // The `space-owner` bar takes only its own pass, which is no person bar pass.
+    if (bar === 'space-owner' && pass instanceof SpaceOwnerPassMarker) return { personBar: pass };
     // The `decision-authority` bar takes only its own pass, which is no person bar pass.
     if (bar === 'decision-authority' && pass instanceof DecisionAuthorityPassMarker) {
       return { personBar: pass };

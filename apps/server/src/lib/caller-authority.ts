@@ -11,9 +11,9 @@
  * There is one predicate for that question — `resolveDecisionAuthority` — and two
  * kinds of surface that need it: the endpoints that DECIDE an approval
  * (`routes/approvals.ts`), and the mutation routes that must act without one when
- * the caller is a person (`routes/config.ts`, `routes/marketplace.ts`,
- * `routes/tasks.ts`, `routes/extensions-person-bar.ts` — the first two reach it both
- * directly and through `trustedCaller`, the last two through one path each. The
+ * the caller is a person (`routes/config.ts`, `routes/tasks.ts`,
+ * `routes/extensions-person-bar.ts` — the first reaches it both directly and
+ * through `trustedCaller`, the last two through one path each. The
  * extensions one is a shared bar serving four write routes since DOR-1507, not a
  * single route).
  *
@@ -128,7 +128,7 @@ function sessionAskedOf(facts: Pick<RequestFacts, 'headers' | 'user'> & GatedFac
  * Refusal code when login is on but this caller proved itself with something
  * other than a browser session — today, a per-user API key.
  */
-export const OPERATOR_COOKIE_REQUIRED_CODE = 'operator_cookie_required';
+const OPERATOR_COOKIE_REQUIRED_CODE = 'operator_cookie_required';
 
 /** A refused write, in the shape the routes answer with. */
 export interface OperatorCookieRefusal {

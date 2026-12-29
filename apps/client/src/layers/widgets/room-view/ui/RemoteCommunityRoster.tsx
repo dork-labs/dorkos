@@ -23,6 +23,7 @@ export function RemoteCommunityRoster({
   canEnroll,
   agentsKey,
   accessFingerprint,
+  showWake = 0,
 }: {
   roster: RemoteCommunityMembersResponse | undefined;
   failed: boolean;
@@ -34,6 +35,8 @@ export function RemoteCommunityRoster({
   canEnroll: boolean;
   agentsKey: string;
   accessFingerprint: string;
+  /** How often this was opened to show who can wake the person's agents; each one brings it into view. */
+  showWake?: number;
 }) {
   const dms = useRemoteCommunityDms(community, true, accessFingerprint);
   // The space that asked who can wake the person's agents, how often, and whether they've picked.
@@ -120,6 +123,7 @@ export function RemoteCommunityRoster({
         community={community}
         online={online}
         canEnroll={canEnroll}
+        showWake={showWake}
         wakeAsks={ask && !ask.saved ? ask.times : 0}
         onWakeChosen={() => setAsked((last) => last && { ...last, saved: true })}
       />

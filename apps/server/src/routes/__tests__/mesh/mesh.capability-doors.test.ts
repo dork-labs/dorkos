@@ -201,6 +201,29 @@ describe('a person’s registry doors', () => {
   });
 });
 
+describe('an agent changing another agent’s details', () => {
+  const asScout = { 'X-DorkOS-Agent': 'scout-token' };
+  const change = (body: object) =>
+    request(fixtureServer).patch('/api/mesh/agents/agent-ranger').set(asScout).send(body);
+
+  it('reads the answer without its private fields', async () => {
+    meshCore.update.mockResolvedValue({ ...RANGER, color: '#112233' });
+    serve(AS_SCOUT);
+    const res = await change({ color: '#112233' });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ id: RANGER.id, color: '#112233' });
+    for (const field of PRIVATE) expect(res.body).not.toHaveProperty(field);
+  });
+
+  it('is refused the switch for a person’s limits, and nothing is written', async () => {
+    serve(AS_SCOUT);
+    const res = await change({ conventions: { nope: false } });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('forbidden');
+    expect(meshCore.update).not.toHaveBeenCalled();
+  });
+});
+
 describe('the registry reads an agent may make', () => {
   /** The roster as `headers` reads it. */
   async function roster(headers: Record<string, string> = {}) {

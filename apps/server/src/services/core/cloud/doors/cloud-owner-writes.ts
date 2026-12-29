@@ -1,6 +1,7 @@
 /**
  * The DorkOS account's writes that take no hold, as capabilities the mount serves on the paths
- * the app always used (ADR 261123-170830, DOR-4978):
+ * the app always used (ADR 261123-170830, DOR-4978). Beside them is `cloud.set_default_credits`,
+ * which holds only to turn credits on (`credits-default-capability.ts`):
  *
  * | Capability                     | Path                                                  |
  * | ------------------------------ | ----------------------------------------------------- |
@@ -66,6 +67,7 @@ import {
 } from '../cloud-write-refusals.js';
 import { CLOUD_READ_SENTENCES as SAYS } from '../cloud-read-refusals.js';
 import { withUpload } from './hosted-space-reads.js';
+import { CREDITS_OWNER_COPY, setDefaultCreditsCapability } from './credits-default-capability.js';
 import { CloudSeatActionSchema } from '../cloud-account-schemas.js';
 import { CloudLinkSummarySchema } from '../cloud-read-schemas.js';
 import {
@@ -91,10 +93,7 @@ const OWNER_ONLY = {
     personOnly: 'Only you can change who holds a seat, from the DorkOS app.',
     ownerOnly: 'Only the owner of this DorkOS can change who holds a seat.',
   },
-  credits: {
-    personOnly: 'Only you can choose what runs on your DorkOS credits, from the DorkOS app.',
-    ownerOnly: 'Only the owner of this DorkOS can choose what runs on DorkOS credits.',
-  },
+  credits: CREDITS_OWNER_COPY,
   creditsNotice: {
     personOnly: 'Only you can dismiss a note about your DorkOS credits, from the DorkOS app.',
     ownerOnly: 'Only the owner of this DorkOS can dismiss a note about DorkOS credits.',
@@ -136,7 +135,7 @@ export interface CloudOwnerWritePorts {
 }
 
 /**
- * The DorkOS account's writes that take no hold, in the cloud domain.
+ * The DorkOS account's writes that take no hold, and the credits default, in the cloud domain.
  *
  * @param ports - What they take from other domains; see {@link CloudOwnerWritePorts}.
  */
@@ -365,6 +364,7 @@ export function createCloudOwnerWriteDomain(ports: CloudOwnerWritePorts): Capabi
       checkAccountLink,
       unlinkAccount,
       releaseSeatCapability,
+      setDefaultCreditsCapability,
       undoFilledCredits,
       dismissCreditsNoticeCapability,
       cancelMoveCapability,

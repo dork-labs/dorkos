@@ -33,6 +33,8 @@
  *
  * @module server/services/rooms/handoff/seat-report
  */
+import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import { joinCeilings } from '@dorkos/shared/merged-holds';
 import { joinSeatCarry } from '@dorkos/shared/turn-start-carries';
 import { logger } from '../../../lib/logger.js';
 import type { TurnMarks } from '../../core/turn-power/turn-marks.js';
@@ -69,6 +71,8 @@ export interface SeatReport {
   text: string;
   /** The marks of the turn it speaks for, read when that turn ended (DOR-3720). */
   marks?: TurnMarks;
+  /** The API key's limit on that turn, when a key's work was behind it. */
+  keyLimit?: TurnPermissionCeiling;
   /**
    * When the spin-off was first started (epoch ms), from the server's start record. A seat that
    * moved takes a report only from a spin-off started at or before the move (DOR-3753); with no
@@ -111,8 +115,11 @@ interface TriedTurn {
 
 /** What one report's spin-off carries into the seat. */
 function carryOf(report: SeatReport): AsideCarry {
+  const carried = carryFrom(report.fromSessionId, report.fromAgentPath, report.marks);
+  const permissionCeiling = joinCeilings(carried.permissionCeiling, report.keyLimit);
   return {
-    ...carryFrom(report.fromSessionId, report.fromAgentPath, report.marks),
+    ...carried,
+    ...(permissionCeiling !== undefined ? { permissionCeiling } : {}),
     ...(report.outsideWords ? { outsideWords: true as const } : {}),
   };
 }

@@ -5,6 +5,7 @@
  *
  * @module services/conversations/chat-messages/report-back/deliver-report
  */
+import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import type { TurnMarks } from '../../../core/turn-power/turn-marks.js';
 import type { ChatCaller } from '../chat-message-service.js';
 import type { ChatReportBackDeps } from '../chat-report-back.js';
@@ -22,6 +23,8 @@ export interface OutgoingReport {
   message: string;
   /** Its words count as outside words (a capture that could not be saved). */
   outsideWords: boolean;
+  /** The API key's limit on the turn it speaks for, when there is one. */
+  keyLimit?: TurnPermissionCeiling;
 }
 
 /**
@@ -34,7 +37,7 @@ export async function deliverReport(
   deps: Pick<ChatReportBackDeps, 'agentPathOf' | 'toRoomSeat' | 'service'>,
   report: OutgoingReport
 ): Promise<void> {
-  const { sessionId, parent, reason, marks, message, outsideWords } = report;
+  const { sessionId, parent, reason, marks, message, outsideWords, keyLimit } = report;
   const agentPath = await deps.agentPathOf(sessionId).catch(() => null);
   if (!agentPath) throw new Error('The chat has no agent home to report as.');
   // A room's seat gets the report as a turn of its own, never through chat_send's seat path,
@@ -48,6 +51,7 @@ export async function deliverReport(
       text: message,
       marks,
       ...(outsideWords ? { outsideWords: true } : {}),
+      ...(keyLimit ? { keyLimit } : {}),
     }))
   ) {
     return;
@@ -57,6 +61,7 @@ export async function deliverReport(
     agentPath,
     marksAtTurnEnd: marks,
     ...(outsideWords ? { outsideWordsAtTurnEnd: true } : {}),
+    ...(keyLimit ? { keyLimitAtTurnEnd: keyLimit } : {}),
   };
   await deps.service.send(caller, { to: parent, message, summary: SUMMARY[reason] }, 'report');
 }

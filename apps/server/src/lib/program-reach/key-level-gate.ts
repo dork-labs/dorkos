@@ -44,7 +44,6 @@ export const OPEN_WRITES: Readonly<Record<string, string>> = {
   'POST /api/capabilities/:id/invoke': 'Each tool answers by the key’s level (key-writes.ts).',
   'POST /api/connectors/executions': 'Each action answers by the key’s level (key-writes.ts).',
   'POST /api/connectors/cli/executions': 'Each action answers by the key’s level (key-writes.ts).',
-  'POST /api/sessions/:id/messages': 'The turn it starts is held to the key’s level.',
   'ALL /mcp': 'Each tool answers by the key’s level (key-writes.ts).',
   'POST /a2a': A2A_TURN,
   'POST /a2a/agents/:id': A2A_TURN,

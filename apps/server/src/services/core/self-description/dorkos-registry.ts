@@ -88,6 +88,7 @@ import { taskViewDomain } from '../../tasks/view/task-view-capabilities.js';
 import { tasksAgentToolsDomain } from '../../tasks/agent-tools/task-agent-capabilities.js';
 import { coreAgentToolsDomain } from '../operator/agent-tools/core-agent-capabilities.js';
 import { relaySettingsAgentToolsDomain } from '../../relay/agent-tools/relay-settings-capabilities.js';
+import { spacesDomain } from '../../communities/doors/spaces-domain.js';
 import { relayTraceAgentToolsDomain } from '../../relay/agent-tools/trace-capabilities.js';
 import { relaySetupReadDomain } from '../../relay/setup-reads/relay-setup-read-capabilities.js';
 import { claimFeedDomain } from '../../relay/claim-feed/claim-feed-capabilities.js';
@@ -116,6 +117,7 @@ import { CLOUD_FOLDER_READS } from '../cloud/cloud-read-capabilities.js';
 import { createCloudDomains } from '../cloud/doors/cloud-domains.js';
 import { communityMoveUploads } from '../cloud/community-move-upload.js';
 import { onboardingDomain } from '../onboarding/welcome-capability.js';
+import { adminDomain } from '../runtime-doors/server/server-restart-capability.js';
 import { spendingDomain } from '../../connectors/spending/spending-read-capability.js';
 import { getCloudLinkManager } from '../auth/cloud-link.js';
 import { connectionAccessDomain } from '../../connectors/owner-access/owner-access-capabilities.js';
@@ -361,9 +363,9 @@ export function composeDorkOsCapabilityRegistry(
     domains.push(marketplaceDomain, marketplaceReadsDomain, marketplaceDoorsDomain);
   }
   if (deps.connectorDeps) domains.push(connectorDomain);
-  if (deps.connectorExecutionDeps) domains.push(connectorExecutionDomain, connectorHoldDomain);
+  if (deps.connectorExecutionDeps) domains.push(connectorExecutionDomain);
   // On every server, so the document and the routes agree; with no connected apps they say so.
-  domains.push(agentShellDomain);
+  domains.push(connectorHoldDomain, agentShellDomain);
   if (deps.mcpDeps) domains.push(mcpDomain);
   // The MCP servers a person adds for every agent, on `/api/mcp-servers` (DOR-4978).
   if (deps.globalMcpPersonDeps) domains.push(globalMcpPersonDomain);
@@ -398,9 +400,9 @@ export function composeDorkOsCapabilityRegistry(
   if (deps.relaySetupReadDeps) domains.push(relaySetupReadDomain);
   // The claim feed on `/api/relay/unclaimed-chats`, where its hand routes were (DOR-4978).
   if (deps.claimFeedDeps) domains.push(claimFeedDomain);
-  // Relay's message and connection doors, on every server: while Relay or its chat-connection
-  // manager is off, each path's precheck answers the `/api` 404 first (DOR-4978).
-  domains.push(...RELAY_BUS_DOMAINS);
+  // On every server, Relay's doors and the owner's side of a space: each path answers its own 404
+  // first while Relay, its chat-connection manager or spaces are off (DOR-4978).
+  domains.push(...RELAY_BUS_DOMAINS, spacesDomain);
   // The room reads on their REST paths, beside the room tools (DOR-4978).
   if (deps.roomDeps) domains.push(...ROOM_DOMAINS);
   if (kitRuns(deps, sessionDomain)) domains.push(sessionDomain);
@@ -499,8 +501,8 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(...createRemoteAccessDomains(readRemoteAccessReport));
   // A person stops a chat or a task, reads its queue, a window's reads and report (starting until
   // the session routes wire them), where a chat out of usage could continue, the DorkOS account's
-  // reads and doors, and DorkBot's welcome, on every server as the hand routes were (DOR-4978).
-  domains.push(turnControlDomain, chatWindowDomain, ...cloudDomains, onboardingDomain);
+  // reads and doors, DorkBot's welcome and a restart, on every server as the hand routes were (DOR-4978).
+  domains.push(turnControlDomain, chatWindowDomain, ...cloudDomains, onboardingDomain, adminDomain);
   if (deps.continueOptionsDeps) domains.push(continueOptionsDomain);
   // Unconditional too: the folder picker, the diff review, the workspace reads, the file browser
   // and the docs read what every server has, so their paths answer wherever the hand routes did
@@ -610,6 +612,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     relaySetupReadDomain,
     claimFeedDomain,
     ...RELAY_BUS_DOMAINS,
+    spacesDomain,
     ...ROOM_DOMAINS,
     sessionDomain,
     chatDomainWithStops,
@@ -661,6 +664,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     continueOptionsDomain,
     ...cloudDomains,
     onboardingDomain,
+    adminDomain,
     spendingDomain,
     connectionAccessDomain,
     providerKeyDomain,

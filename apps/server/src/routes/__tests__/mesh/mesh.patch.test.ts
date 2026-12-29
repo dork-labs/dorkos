@@ -435,6 +435,14 @@ describe('PATCH /api/mesh/agents/:id', () => {
     });
   });
 
+  it('puts an agent on credits at once while no owner account exists', async () => {
+    setTestOwner(null);
+    meshCore.get.mockReturnValue(MOCK_MANIFEST);
+    meshCore.update.mockReturnValue({ ...MOCK_MANIFEST, account: 'dorkos-credits' });
+    expect((await patch({ account: 'dorkos-credits' })).status).toBe(200);
+    expect(setCreditsAllowedForAgent).toHaveBeenCalledExactlyOnceWith('agent-1', true);
+  });
+
   it('reads a null account as "bill the server default again"', async () => {
     meshCore.update.mockReturnValue(MOCK_MANIFEST);
 

@@ -60,7 +60,7 @@ describe('a program posting to a chat', () => {
     const request = facts({ user: keyUser(keyId) });
     expect(sessionLauncherOf(request)).toEqual({ kind: 'program', keyId });
     expect(turnOf(request)).toEqual({
-      permissionCeiling: bound,
+      permissionCeiling: { ...bound, byKey: true },
       ...(marked ? { carriedMarks: { outsider: true } } : {}),
     });
   });
@@ -81,6 +81,17 @@ describe('a program posting to a chat', () => {
     // Read when asked, so a level its owner changes counts at once.
     installPrograms(keys(act), [], 'key-saved');
     expect(agentFacts.keyHasFullAutonomy('key-full')).toBe(false);
+  });
+
+  it('runs a key at Full autonomy with no key record', () => {
+    const full = { asks: 'never', reach: 'everything' } as const;
+    installPrograms([
+      {
+        id: 'key-full',
+        row: { reach: 'all', levelJson: JSON.stringify(full), wordsTrusted: true },
+      },
+    ]);
+    expect(turnOf(facts({ user: keyUser('key-full') }))).toEqual({ permissionCeiling: full });
   });
 
   it('is the agent, not the program, when an agent token rides beside the key', () => {

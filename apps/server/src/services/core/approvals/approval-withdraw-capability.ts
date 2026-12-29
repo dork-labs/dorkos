@@ -19,6 +19,8 @@ import {
 } from '../capabilities/capability-definition.js';
 import { CapabilityToolError } from '../capabilities/mcp-envelope.js';
 import { approvalFullDetailCapability } from './doors/approval-full-detail-capability.js';
+import { declinedHooksCapability } from './doors/declined-hooks-capability.js';
+import type { ApprovalService } from './approval-service.js';
 import { WITHDRAW_REFUSALS, withdrawOwnApproval } from './approval-withdrawal.js';
 
 declare module '../capabilities/capability-definition.js' {
@@ -27,6 +29,8 @@ declare module '../capabilities/capability-definition.js' {
     approvalWithdrawDeps?: {
       /** The DorkOS database the approvals table lives in. */
       db: Db;
+      /** One page of the hook requests a person said no to, off the running approval service. */
+      declinedHooks?: ApprovalService['declinedHooks'];
     };
   }
 }
@@ -87,7 +91,8 @@ const withdrawApprovalRequest = defineCapability({
 
 /**
  * The approvals domain: what an agent may do about its own requests, and the full list behind a
- * waiting Marketplace card (`doors/approval-full-detail-capability.ts`).
+ * waiting Marketplace card (`doors/approval-full-detail-capability.ts`), and the person's own list of
+ * declined hook requests (`doors/declined-hooks-capability.ts`).
  */
 export const approvalsDomain: CapabilityDomain = {
   name: 'approvals',
@@ -96,5 +101,5 @@ export const approvalsDomain: CapabilityDomain = {
       throw new Error('The approvals capability requires approvalWithdrawDeps.');
     }
   },
-  capabilities: [withdrawApprovalRequest, approvalFullDetailCapability],
+  capabilities: [withdrawApprovalRequest, approvalFullDetailCapability, declinedHooksCapability],
 };

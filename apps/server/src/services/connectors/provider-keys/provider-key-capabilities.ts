@@ -5,17 +5,22 @@
  * | Capability                       | Path                                                    |
  * | -------------------------------- | ------------------------------------------------------- |
  * | `connectors.list_providers`      | `GET /api/connectors/providers`                         |
+ * | `connectors.save_provider_key`   | `PUT /api/connectors/providers/{provider}/credential`    |
  * | `connectors.remove_provider_key` | `DELETE /api/connectors/providers/{provider}/credential` |
  *
- * Saving a key stays a hand route (`routes/connector-providers.ts`).
- *
- * Both answer the connector store's `503` first (`http.precheck:
+ * All three answer the connector store's `503` first (`http.precheck:
  * 'connector-store'`), as the providers group's migration gate did. The list is
  * open to every caller the session gate let in, as the hand route was: the
- * statuses carry no secret and no credential reference. Removing a key is the
+ * statuses carry no secret and no credential reference. Changing a key is the
  * owner's alone (`http.callerBar: 'account-owner'`, DOR-2678): never an agent,
- * and with login on never another signed-in account. It answers at once, with no
- * confirmation, and never from the network. Neither has an MCP surface.
+ * and with login on never another signed-in account, and never from the network.
+ * Removing one answers at once; saving one waits for the owner to confirm it's
+ * them (DOR-4355), since a saved key decides which account every connection's
+ * calls go out on. None has an MCP surface.
+ *
+ * **The key itself** goes straight into the encrypted {@link CredentialStore}: the
+ * held statement names the provider only, no answer or log line carries it, and
+ * the mount drops it from the request once the input is read (`http.secretBody`).
  *
  * @module services/connectors/provider-keys/provider-key-capabilities
  */
@@ -31,6 +36,7 @@ import {
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import type { CredentialStore } from '../../core/credential-provider.js';
+import { logger } from '../../../lib/logger.js';
 import type { ConnectorProviderBootstrapper } from '../bootstrap.js';
 import { logUnknownFailure, orUnknownFailure } from '../unknown-failure.js';
 
@@ -42,12 +48,12 @@ interface ProviderKeyDeps {
     'listStatuses' | 'appConnections' | 'credentialNameFor' | 'reload'
   >;
   /** The encrypted write-only store the keys are kept in. */
-  readonly credentialStore: Pick<CredentialStore, 'delete'>;
+  readonly credentialStore: Pick<CredentialStore, 'delete' | 'put'>;
 }
 
 declare module '../../core/capabilities/capability-definition.js' {
   interface CapabilityDeps {
-    /** The provider statuses and key removal on `/api/connectors/providers` (DOR-4978). */
+    /** The provider statuses and the key writes on `/api/connectors/providers` (DOR-4978). */
     providerKeyDeps?: ProviderKeyDeps;
   }
 }
@@ -101,8 +107,11 @@ const OWNER_ONLY = {
   ownerOnly: 'Only the owner of this DorkOS can change the keys it uses.',
 } as const satisfies AccountOwnerCopy;
 
-/** The removal's own refusals: an unknown kind of key, and a failure with the `/api` chain's `500`. */
+/** The key writes' own refusals: an unknown kind of key, and a failure as a `500`. */
 const SAYS = {
+  PROVIDER_KEY_NOT_USED: 'DorkOS doesn’t use a key of this kind. Nothing was saved.',
+  PROVIDER_KEY_SAVE_BROKE: 'DorkOS hit an error. It’s in the server log.',
+  PROVIDER_KEY_NOT_STARTED: 'The key was saved, but DorkOS couldn’t start using it. Try again.',
   PROVIDER_KEY_UNKNOWN: 'DorkOS doesn’t use a key of this kind. Nothing was removed.',
   PROVIDER_KEY_REMOVE_BROKE: 'DorkOS hit an error. It’s in the server log.',
 } as const;
@@ -111,6 +120,120 @@ const SAYS = {
 function refuse(code: keyof typeof SAYS): never {
   throw new CapabilityToolError({ code, error: SAYS[code] });
 }
+
+/** The way to reach apps the path names. */
+const Provider = z.string().describe('The way to reach apps, like `composio`.');
+
+/**
+ * What a save sends. Whitespace around the key is dropped; a control character left inside it is
+ * refused.
+ */
+const ProviderKeySchema = z.object({
+  secret: z
+    .string()
+    .trim()
+    .min(1)
+    .refine((key) => !/\p{Cc}/u.test(key), {
+      message: 'A key can’t hold a line break or other control character',
+    })
+    .describe('The key. Spaces and line breaks around it are removed.'),
+});
+
+const SAVE_KEY_ID = 'connectors.save_provider_key';
+
+/**
+ * Check a save as its hand route did: the kind of key first, then the body.
+ *
+ * @throws CapabilityToolError `PROVIDER_KEY_NOT_USED` for a kind DorkOS has no key for.
+ * @throws ZodError For a body that fails its checks, answered with its `issues` and no value.
+ */
+function readSave(deps: CapabilityDeps, { provider, key }: { provider: string; key?: unknown }) {
+  const credentialName = providerKeyDepsOf(deps).bootstrapper.credentialNameFor(provider);
+  if (!credentialName) refuse('PROVIDER_KEY_NOT_USED');
+  return { credentialName, secret: ProviderKeySchema.parse(key ?? {}).secret };
+}
+
+/** `connectors.save_provider_key`: save the key DorkOS reaches apps with, and start using it. */
+const saveProviderKeyCapability = defineCapability({
+  id: SAVE_KEY_ID,
+  title: 'Save a key for reaching apps',
+  description:
+    'Saves the key for one way of reaching apps, encrypted, starts using it with no restart, and ' +
+    'answers with the fresh status, never the key. Waits for the owner to confirm it’s them ' +
+    '(`428`). Only the owner of this DorkOS, in the DorkOS app.',
+  tier: 'act',
+  area: null,
+  areaNote: 'the owner’s own keys; agents never change them',
+  // The body stays one open field, so an unknown kind of key is answered before a bad body.
+  input: z.object({ provider: Provider, key: z.unknown() }),
+  httpBody: ProviderKeySchema,
+  output: ConnectorProviderStatusSchema,
+  httpErrors: {
+    400: {
+      description:
+        '`invalid_request`: DorkOS doesn’t use a key of this kind, or the key is empty or has a ' +
+        'control character inside it.',
+      says: {
+        PROVIDER_KEY_NOT_USED: { code: 'invalid_request', detail: SAYS.PROVIDER_KEY_NOT_USED },
+      },
+    },
+    500: {
+      description: '`internal_error`: the key could not be saved, or was saved but not started.',
+      says: {
+        PROVIDER_KEY_SAVE_BROKE: { code: 'internal_error', detail: SAYS.PROVIDER_KEY_SAVE_BROKE },
+        PROVIDER_KEY_NOT_STARTED: {
+          code: 'internal_error',
+          detail: SAYS.PROVIDER_KEY_NOT_STARTED,
+        },
+      },
+    },
+  },
+  surfaces: {
+    http: {
+      method: 'put',
+      path: '/api/connectors/providers/{provider}/credential',
+      stability: 'stable',
+      precheck: 'connector-store',
+      bodyField: 'key',
+      secretBody: true,
+      audience: 'person',
+      callerBar: 'account-owner',
+      accountOwnerCopy: OWNER_ONLY,
+      stepUp: { kind: 'setting', subject: 'the keys DorkOS uses to reach apps' },
+    },
+  },
+  stepUpHold: {
+    action: 'connection.credential',
+    statement: (deps, input) => {
+      readSave(deps, input);
+      const { provider } = input;
+      return {
+        target: provider,
+        input: { op: 'save-key', provider },
+        reason: `Save a new ${provider} key for reaching your apps.`,
+      };
+    },
+  },
+  invoke: async (deps, input) => {
+    const { bootstrapper, credentialStore } = providerKeyDepsOf(deps);
+    const { credentialName, secret } = readSave(deps, input);
+    try {
+      await credentialStore.put(credentialName, secret);
+    } catch (err) {
+      logUnknownFailure({ id: SAVE_KEY_ID }, err);
+      refuse('PROVIDER_KEY_SAVE_BROKE');
+    }
+    try {
+      return await bootstrapper.reload(input.provider);
+    } catch {
+      // Nothing of the error: it could hold something made from the key.
+      logger.error('[Connectors] Provider reload failed after credential save', {
+        provider: input.provider,
+      });
+      refuse('PROVIDER_KEY_NOT_STARTED');
+    }
+  },
+});
 
 /** `connectors.remove_provider_key`: forget the key DorkOS reaches apps with. */
 const removeProviderKeyCapability = defineCapability({
@@ -123,7 +246,7 @@ const removeProviderKeyCapability = defineCapability({
   tier: 'act',
   area: null,
   areaNote: 'the owner’s own keys; agents never change them',
-  input: z.object({ provider: z.string().describe('The way to reach apps, like `composio`.') }),
+  input: z.object({ provider: Provider }),
   output: ConnectorProviderStatusSchema,
   httpErrors: {
     400: {
@@ -169,9 +292,9 @@ const removeProviderKeyCapability = defineCapability({
   },
 });
 
-/** The provider statuses and key removal, served on `/api/connectors/providers` by the mount. */
+/** The provider statuses and the key writes, served on `/api/connectors/providers` by the mount. */
 export const providerKeyDomain: CapabilityDomain = {
   name: 'connectors',
   assertDeps: providerKeyDepsOf,
-  capabilities: [listProvidersCapability, removeProviderKeyCapability],
+  capabilities: [listProvidersCapability, saveProviderKeyCapability, removeProviderKeyCapability],
 };

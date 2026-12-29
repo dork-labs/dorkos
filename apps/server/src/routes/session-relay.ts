@@ -4,16 +4,14 @@
  * DOR-2946; ADR 261015-042933 rules 4 and 5). The changes that open access
  * wider stay here, by hand; the reads and the changes that only narrow access
  * (the status, presence, devices and passkey list, Pause, ending use from the
- * web and Unlink), and what the web may do here (`PATCH /level`), are
- * capabilities the mount serves on the same paths
+ * web and Unlink), linking to a hub, and what the web may do here
+ * (`PATCH /level`), are capabilities the mount serves on the same paths
  * (`services/core/session-relay-doors/session-relay-capabilities.ts`, DOR-4978).
  *
- * - `POST /hub-link` and `POST /resume`: behind
+ * - `POST /resume`: behind
  *   {@link requirePersonAtThisComputer}, the owner using the app at this
  *   computer or signed in on an encrypted connection (DOR-3172), so neither
- *   the relay itself nor a plain-`http` network sign-in can link a computer,
- *   raise what the web may do, or undo a pause. Linking also needs an owner
- *   account, since the relay only ever serves one.
+ *   the relay itself nor a plain-`http` network sign-in can undo a pause.
  * - `/passkeys`: adding and removing the approvals passkeys a web approval is
  *   signed with, behind the same two bars held to this computer
  *   (`routes/session-relay-passkeys.ts`, B4c): a passkey strengthens a
@@ -43,13 +41,11 @@
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { runFrontDoorWrite } from './front-door-step-up.js';
 import {
-  SessionRelayLinkBodySchema,
   type SessionRelayDevice,
-  type SessionRelayLinkRefusal,
   type SessionRelayPresence,
 } from '@dorkos/shared/session-relay-link';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody, type ProblemStatus, sendProblem } from '@dorkos/http-kit';
+import { problem, type ProblemStatus, sendProblem } from '@dorkos/http-kit';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { honoRequestFacts } from '../http/request-facts.js';
 import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
@@ -77,11 +73,7 @@ import {
   withRelayPinLock,
   type RelayPin,
 } from '../services/core/session-relay/pin-store.js';
-import {
-  defaultComputerName,
-  linkToHub,
-  type LinkToHubResult,
-} from '../services/core/session-relay/relay-link.js';
+import { defaultComputerName, linkToHub } from '../services/core/session-relay/relay-link.js';
 import {
   createSessionRelayPasskeyRoutes,
   livePasskeyDeps,
@@ -113,7 +105,7 @@ export interface SessionRelayRouteDeps {
   /** The dialer: its connection, why its last dial failed, and keeping an agent-computer pin up. */
   dial: SessionRelayDoorDeps['dial'] & { keepUp: () => void };
   /** Link to a hub. */
-  link: (input: { linkCode: string; computerName: string }) => Promise<LinkToHubResult>;
+  link: SessionRelayDoorDeps['link'];
   /** The name to offer when linking. */
   suggestedName: () => string;
   /** Check the install owner's password. */
@@ -186,55 +178,6 @@ const PASSWORD_REFUSALS: Record<Exclude<OwnerPasswordCheck, 'ok'>, RelayRefusal>
   },
 };
 
-/** Each way linking can fail, with the sentence that says what to do. */
-const LINK_REFUSALS: Record<SessionRelayLinkRefusal, RelayRefusal> = {
-  'bad-code': {
-    code: 'invalid_request',
-    status: 400,
-    detail: 'That isn’t a link code. Copy it again from your hub.',
-  },
-  'hub-unreachable': {
-    code: 'temporarily_unavailable',
-    status: 502,
-    detail: 'Couldn’t reach your hub. Try again.',
-  },
-  'hub-refused': {
-    code: 'conflict',
-    status: 409,
-    detail: 'Your hub didn’t accept that code. Make a new one.',
-  },
-  'signature-failed': {
-    code: 'temporarily_unavailable',
-    status: 502,
-    detail: 'Your hub couldn’t be verified. Nothing was linked.',
-  },
-  'different-account': {
-    code: 'conflict',
-    status: 409,
-    detail: 'That hub isn’t owned by your DorkOS account.',
-  },
-  'not-public': {
-    code: 'invalid_request',
-    status: 400,
-    detail: 'That code points to a private address. Use your hub’s code.',
-  },
-  'already-linked': {
-    code: 'conflict',
-    status: 409,
-    detail: 'This computer is already linked. Remove it on your hub first.',
-  },
-  'account-unreadable': {
-    code: 'temporarily_unavailable',
-    status: 502,
-    detail: 'Couldn’t check your DorkOS account. Try again.',
-  },
-  'hub-too-old': {
-    code: 'conflict',
-    status: 409,
-    detail: 'Your hub needs a newer DorkOS for this. Update it, then link again.',
-  },
-};
-
 /** Answer one relay refusal. */
 function refuseWith(c: Context<ApiEnv>, refusal: RelayRefusal): Response {
   const { code, status, detail } = refusal;
@@ -246,8 +189,8 @@ const notLinked = (c: Context<ApiEnv>) =>
   problem(c, 'conflict', { detail: 'This computer isn’t linked.' });
 const linkChanged = (c: Context<ApiEnv>) =>
   problem(c, 'conflict', { detail: 'The link changed. Try again.' });
-const noOwner = (c: Context<ApiEnv>, then = '') =>
-  problem(c, 'conflict', { detail: `Create an owner account first${then}.` });
+const noOwner = (c: Context<ApiEnv>) =>
+  problem(c, 'conflict', { detail: 'Create an owner account first.' });
 
 /** Record one write, actor taken from the request's own scope. */
 function audit(
@@ -307,44 +250,6 @@ export function createSessionRelayRoutes(deps: SessionRelayRouteDeps = liveDeps)
     c.header('Cache-Control', 'no-store');
     await next();
   };
-
-  router.post('/hub-link', on, async (c) => {
-    const refusal = refusePerson(c);
-    if (refusal) return refusal;
-    const parsed = SessionRelayLinkBodySchema.safeParse(readJsonBody(c));
-    if (!parsed.success) return refuseWith(c, LINK_REFUSALS['bad-code']);
-    // The relay serves only an owner, so there must be one to serve.
-    if (!deps.ownerExists()) return noOwner(c, ', then link');
-    const input = {
-      linkCode: parsed.data.linkCode,
-      computerName: parsed.data.computerName ?? deps.suggestedName(),
-    };
-    return runFrontDoorWrite(c, {
-      kind: 'session-relay.link',
-      target: 'web-access',
-      input,
-      reason: 'Create a link for chatting from the web.',
-      subject: 'chatting from the web',
-      run: async () => {
-        if (!deps.enabled() || deps.isHub() || !deps.ownerExists()) {
-          return problem(c, 'conflict', { detail: 'Chat from the web is unavailable.' });
-        }
-        const result = await withRelayPinLock(() => deps.link(input));
-        if (!result.ok) {
-          audit(
-            'link',
-            'create',
-            'Could not link this computer to a hub',
-            'refused',
-            result.reason
-          );
-          return refuseWith(c, LINK_REFUSALS[result.reason]);
-        }
-        audit('link', 'create', `Linked this computer to ${result.pin.hubOrigin}`, 'ok');
-        return c.json(status());
-      },
-    });
-  });
 
   // Resume: the pin's flag, with the owner's password. Pausing is the mount's
   // (`session-relay.pause`), since it only narrows access.

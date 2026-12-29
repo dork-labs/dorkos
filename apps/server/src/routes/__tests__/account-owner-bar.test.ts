@@ -12,7 +12,7 @@ import type { IncomingMessage } from 'node:http';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -38,6 +38,8 @@ import {
   setWelcomeDeps,
 } from '../../services/core/onboarding/welcome-capability.js';
 import type { WelcomeDeps } from '../../services/core/onboarding/welcome.js';
+import { setFirstRunDeps } from '../../services/core/onboarding/first-run-capability.js';
+import type { FirstRunDeps } from '../../services/core/onboarding/first-run.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
 
@@ -125,11 +127,11 @@ function app(): Hono<ApiEnv> {
 interface Caller {
   readonly headers?: Record<string, string>;
   readonly peer?: string;
-  readonly ingress?: 'managed' | 'own-tunnel';
+  readonly ingress?: 'managed' | 'own-tunnel' | 'lan';
 }
 
 /** One POST, as the app's listener hands it over. */
-async function send(url: string, caller: Caller) {
+async function send(url: string, caller: Caller, body: unknown = {}) {
   const lower = Object.fromEntries(
     Object.entries(caller.headers ?? {}).map(([k, v]) => [k.toLowerCase(), v])
   );
@@ -144,7 +146,7 @@ async function send(url: string, caller: Caller) {
     {
       method: 'POST',
       headers: { 'content-type': 'application/json', ...(caller.headers ?? {}) },
-      body: '{}',
+      body: JSON.stringify(body),
     },
     { incoming }
   );
@@ -262,6 +264,61 @@ describe('who it lets through, on both doors', () => {
       detail: 'Setup is already finished.',
     });
   });
+});
+
+describe('the first run’s pick also asks where its owner is', () => {
+  const HERE = 'Setup is only available on this computer.';
+  const applied = vi.fn(async () => undefined);
+  beforeEach(() => {
+    configManager.set('auth', { enabled: true });
+    ownerExists(true);
+    setFirstRunDeps((): FirstRunDeps => ({
+      config: welcomeDeps().config,
+      setDorkBotRuntime: applied,
+      storeCredential: vi.fn(),
+      fetch: vi.fn(),
+      linked: () => false,
+      isRuntime: () => true,
+    }));
+  });
+  afterEach(() => setFirstRunDeps(undefined));
+
+  const pickBothDoors = async (caller: Caller) => [
+    await send('/api/onboarding/first-run', caller, { path: 'dorkos' }),
+    await send('/api/capabilities/onboarding.apply_first_run/invoke', caller, {
+      pick: { path: 'dorkos' },
+    }),
+  ];
+
+  it.each([
+    ['the owner', OWNER],
+    ['a key', KEY],
+    ['another account', MEMBER],
+    ['nobody signed in', undefined],
+  ])('on the plain network: operator_only for %s, before who they are', async (_who, who) => {
+    user = who;
+    const expected = { status: 403, code: 'operator_only', detail: HERE };
+    expect(await pickBothDoors({ ingress: 'lan', peer: '192.0.2.7' })).toEqual([
+      expected,
+      expected,
+    ]);
+    expect(applied).not.toHaveBeenCalled();
+  });
+
+  it.each(['own-tunnel', 'managed'] as const)(
+    'on an encrypted connection (%s): the owner passes, and nobody else',
+    async (ingress) => {
+      user = OWNER;
+      const answers = await pickBothDoors({ ingress });
+      expect(answers.map((answer) => answer.status)).toEqual([200, 200]);
+      user = MEMBER;
+      const refused = { status: 403, code: 'owner_only', detail: SETUP };
+      expect(await pickBothDoors({ ingress })).toEqual([refused, refused]);
+      user = KEY;
+      const notAPerson = { status: 403, code: 'person_only', detail: SETUP };
+      expect(await pickBothDoors({ ingress })).toEqual([notAPerson, notAPerson]);
+    }
+  );
 });
 
 describe('the running server’s welcome', () => {

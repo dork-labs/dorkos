@@ -23,11 +23,9 @@ import { MarketplaceCache } from '../../../services/marketplace/cache/marketplac
 import { PackageCacheRetention } from '../../../services/marketplace/cache/package-cache-retention.js';
 import { PackageFetcher } from '../../../services/marketplace/package-fetcher.js';
 import type { GitTreeSource } from '../../../services/marketplace/lib/git/git-tree.js';
-import type { InstallerLike } from '../../../services/marketplace/installer/marketplace-installer.js';
 import type { InstallResult, PermissionPreview } from '../../../services/marketplace/types.js';
 import type { DisclosedEffects } from '../../../services/marketplace/preview/disclosed-effects.js';
 import type { AgentIdentity } from '../../../services/core/agent-identity/agent-identity-service.js';
-import { createMarketplaceRoutes } from '../../marketplace.js';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
 import { marketplaceReadsDomain } from '../../../services/marketplace/doors/marketplace-read-capabilities.js';
 import { marketplaceDoorsDomain } from '../../../services/marketplace/doors/marketplace-door-capabilities.js';
@@ -203,10 +201,7 @@ export function useMarketplaceRoutes(): MarketplaceHarness {
       listAgentScopes: () => h.agentScopes,
       logger: noopLogger,
     });
-    const routes = createMarketplaceRoutes({
-      installer: h.installer as unknown as InstallerLike,
-    });
-    // The rest is served by the capability mount (DOR-4978), over the same services.
+    // Every route is served by the capability mount (DOR-4978), over the same services.
     const marketplaceDeps = {
       marketplaceDeps: {
         dorkHome: h.dorkHome,
@@ -229,7 +224,7 @@ export function useMarketplaceRoutes(): MarketplaceHarness {
     const reads = capabilityGroup(marketplaceReadsDomain, marketplaceDeps);
     const doors = capabilityGroup([marketplaceDoorsDomain, gated], marketplaceDeps);
     target.mount(
-      honoGroupListener([reads, doors, { path: '/api/marketplace', routes }], {
+      honoGroupListener([reads, doors], {
         before: async (c, next) => {
           // Stands in for the agent-identity middleware: with no agent
           // header the request is the app's own (DOR-467).

@@ -40,9 +40,9 @@ import { HUB_OWNED_CODE } from './hub-owned.js';
  */
 export const AGENT_COMPUTER_WRITES: ReadonlyMap<string, string> = new Map([
   // Sessions: the turns an agent's work is made of.
-  ['POST /api/sessions/:id/messages', 'sends a message, which starts a turn'],
-  ['PATCH /api/sessions/:id/queue/:messageId', 'edits a message waiting its turn'],
-  ['DELETE /api/sessions/:id/queue/:messageId', 'drops a message waiting its turn'],
+  ['POST /api/sessions/:sessionId/messages', 'sends a message, which starts a turn'],
+  ['PATCH /api/sessions/:sessionId/queue/:messageId', 'edits a message waiting its turn'],
+  ['DELETE /api/sessions/:sessionId/queue/:messageId', 'drops a message waiting its turn'],
   // Files: the work itself. An agent changes its folder with its own runtime's tools; the
   // file browser's writes on `/api/files` are a person's (DOR-4978), all but the copy, which
   // stays a hand route until it moves onto the mount.

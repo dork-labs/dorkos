@@ -35,14 +35,15 @@ describe('the wire table', () => {
     const homes = [WIRE_BUCKET_1, WIRE_BUCKET_2, WIRE_BUCKET_3, WIRE_UNBUCKETED];
     for (const id of HUB_OWNED_ACTIONS.keys()) {
       const filed = homes.filter((home) => home.has(id)).length;
-      // Bucket 2 wins over the hold list (Security, Q2); otherwise the hold list files it.
-      const onHoldList = HELD_IN_A_MARKED_TURN.has(id) && !WIRE_BUCKET_2.has(id);
+      // Buckets 2 and 3 win over the hold list (Security, Q2); otherwise the hold list files it.
+      const stricter = WIRE_BUCKET_2.has(id) || WIRE_BUCKET_3.has(id);
+      const onHoldList = HELD_IN_A_MARKED_TURN.has(id) && !stricter;
       expect({ id, filed: filed + (onHoldList ? 1 : 0) }).toEqual({ id, filed: 1 });
     }
     for (const home of homes) {
       for (const id of home) expect(HUB_OWNED_ACTIONS.has(id)).toBe(true);
     }
-    expect([WIRE_BUCKET_1.size, WIRE_BUCKET_2.size, WIRE_BUCKET_3.size]).toEqual([18, 10, 10]);
+    expect([WIRE_BUCKET_1.size, WIRE_BUCKET_2.size, WIRE_BUCKET_3.size]).toEqual([18, 10, 11]);
   });
 
   it.each([
@@ -56,6 +57,7 @@ describe('the wire table', () => {
     ['relay_enable_adapter', 'act', 'always-card', 'refused'],
     ['operator.update_agent_execution', 'act', 'always-card', 'refused'],
     ['mesh.register_agent', 'act', 'refused', 'refused'],
+    ['mesh.update_agent', 'act', 'refused', 'refused'],
     ['tasks_create', 'act', 'as-local', 'refused'],
     ['permissions.request_access', 'act', 'as-local', 'refused'],
     ['mesh_discover', 'act', 'refused', 'refused'],

@@ -3,7 +3,7 @@ import { createLocalBrowserRoutes } from '../routes/local-browser.js';
 import { createBrowserViewerRoutes, browserViewerBodyRule } from '../routes/browser-viewers.js';
 import { BrowserViewerRegistry } from '../services/session/browser-viewers/viewer-registry.js';
 import type { LocalBrowserService } from '../services/session/local-browser/service.js';
-import type { LocalBrowserProfileRouteDeps } from '../routes/local-browser-profiles.js';
+import type { LocalBrowserProfileDeps } from '../services/core/runtime-doors/local-browser/local-browser-door-deps.js';
 /**
  * The server's routing: the chain (`http/api-chain.ts`) with every route group
  * mounted on it, and the client build behind them in production.
@@ -67,7 +67,7 @@ import {
 } from '../routes/capability-http.js';
 import { createCommunityConnectionsRoutes } from '../routes/community-connections.js';
 import configRoutes from '../routes/config.js';
-import { createConfigBackupsRoutes } from '../routes/config-backups.js';
+import { installBackupActions } from '../routes/config-backups.js';
 import {
   mountComputerRoutes,
   withComputerPrecheck,
@@ -86,7 +86,6 @@ import { createFileRoutes } from '../routes/files.js';
 import { createHealthRoutes, type HealthRouteDeps } from '../routes/health.js';
 import { createHubComputerRoutes } from '../routes/hub-computers.js';
 import { createHubLinkingRoutes, hubLinkBodyRule } from '../routes/hub-link.js';
-import { createMarketplaceRoutes, type MarketplaceRouteDeps } from '../routes/marketplace.js';
 import {
   mountMarketplaceOff,
   mountMarketplaceOffWhen,
@@ -98,7 +97,7 @@ import { createMcpOAuthRoutes } from '../routes/mcp-oauth.js';
 import { createSignInLandingRoutes } from '../routes/sign-in-landings.js';
 import { createMeshRoutes, type MeshRouterDeps } from '../routes/mesh.js';
 import { createMockMcpOAuthRoutes } from '../routes/mock-mcp-oauth-server.js';
-import { createOnboardingRoutes, productionOnboardingDeps } from '../routes/onboarding.js';
+import { installOnboarding, productionOnboardingDeps } from '../routes/onboarding.js';
 import { createPermissionsRoutes, type PermissionsRouterDeps } from '../routes/permissions.js';
 import { createProfileRouter, type ProfileRouterDeps } from '../routes/profile.js';
 import projectRoutes from '../routes/projects.js';
@@ -167,11 +166,10 @@ export interface ComposedGroupDeps {
    */
   shapes?: ShapeDoorDeps;
   /**
-   * Package sources, installs, updates, held-back packages and dev links
-   * (`/api/marketplace`). Only handed over when the marketplace started
-   * (`startup/marketplace.ts`).
+   * Set when the marketplace started (`startup/marketplace.ts`). Its whole API is
+   * capabilities the mount serves (`services/marketplace/doors/`, DOR-4978).
    */
-  marketplace?: MarketplaceRouteDeps;
+  marketplace?: true;
   /**
    * Why the marketplace did not start, which every `/api/marketplace` call
    * then answers with (`routes/marketplace-off.ts`). Ignored while
@@ -211,7 +209,7 @@ export interface ComposedGroupDeps {
   terminal?: TerminalManager;
   computers?: ComputerRoutesService;
   localBrowser?: LocalBrowserService;
-  localBrowserProfiles?: LocalBrowserProfileRouteDeps;
+  localBrowserProfiles?: LocalBrowserProfileDeps;
   /** The MCP servers a person added for every agent (DOR-3213), served by their capabilities. */
   mcpServers?: GlobalMcpStore;
   /** First-seen tools for those servers' sheets (DOR-4118), read by their capabilities. */
@@ -410,14 +408,12 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   app.route('/api/runtimes', createRuntimesRoutes({ activity: deps.activity }));
   // Owner-only front doors (network access, DorkOS account), behind the same chain.
   app.route('/api/cloud', cloudRoutes);
-  // Settings → Backups: its own group, beside config (DOR-4253).
-  app.route('/api/config/backups', createConfigBackupsRoutes());
+  // Settings → Backups' Remove and Move, which the capability mount serves (DOR-4253, DOR-4978).
+  installBackupActions();
   app.route('/api/config', configRoutes);
-  app.route(
-    '/api/onboarding',
-    createOnboardingRoutes(
-      productionOnboardingDeps(() => deps.onboarding?.meshCore() ?? deps.mesh?.meshCore)
-    )
+  // The first run's pick and DorkBot's welcome, which the capability mount serves (DOR-4978).
+  installOnboarding(
+    productionOnboardingDeps(() => deps.onboarding?.meshCore() ?? deps.mesh?.meshCore)
   );
   app.route('/api/feedback', feedbackRoutes);
   // The first-run sharing card says it rendered (ADR 261122-133041).
@@ -430,7 +426,9 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     )
   );
   // The diagnostic reads (`GET /api/debug/*`) are capabilities the mount serves (DOR-4978).
-  if (deps.admin) app.route('/api/admin', createAdminRoutes(deps.admin));
+  if (deps.admin) {
+    app.route('/api/admin', createAdminRoutes({ activity: deps.activity, ...deps.admin }));
+  }
   // Test-only surfaces, imported always (no vitest or SDK deps) but mounted only
   // in test mode, so none of their paths exist in production.
   // The forced-limit seam for re-seating (DOR-3143), test runtime only.
@@ -444,9 +442,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   if (env.DORKOS_TEST_RUNTIME) app.route('/', createMockMcpOAuthRoutes());
   if (deps.sessionLocations) {
     app.route('/api/session-locations', createSessionLocationsRoutes());
-  }
-  if (deps.marketplace) {
-    app.route('/api/marketplace', createMarketplaceRoutes(deps.marketplace));
   }
   if (deps.profile) app.route('/api/profile', createProfileRouter(deps.profile));
   if (deps.tasks) {
@@ -529,10 +524,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   if (deps.localBrowser) {
     const viewerInput = () => env.DORKOS_AGENT_BROWSER_STREAM && env.DORKOS_AGENT_BROWSER_INPUT;
     const viewers = new BrowserViewerRegistry(deps.localBrowser.viewerPages.resolve, viewerInput);
-    app.route(
-      '/api/local-browser',
-      createLocalBrowserRoutes(deps.localBrowser, deps.localBrowserProfiles, viewers)
-    );
+    app.route('/api/local-browser', createLocalBrowserRoutes(deps.localBrowser, viewers));
     app.route(
       '/api/browser-viewers',
       createBrowserViewerRoutes(viewers, () => env.DORKOS_AGENT_BROWSER_STREAM, viewerInput)

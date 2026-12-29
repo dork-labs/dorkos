@@ -46,12 +46,14 @@ const OWNER_ID = 'user-owner';
 const ELSEWHERE = 'Use DorkOS on this computer to control its browser.';
 const NOT_OWNER = 'Only this DorkOS owner can choose its browser.';
 const UNSHARE = 'Only you can change browser sharing.';
+const SHARE = 'Only you can share a browser.';
 const GONE = 'That browser profile no longer exists. Refresh and try again.';
 const PROFILE = '11111111-1111-4111-8111-111111111111';
 
 const MODES = { platform: 'darwin' };
 const unbind = vi.fn();
-const profiles = { list: () => [], get: () => undefined, unbind };
+const bind = vi.fn();
+const profiles = { list: () => [], get: () => undefined, bind, unbind };
 const done = async () => ({});
 /** The browser, answering at once, for the controls a caller gets past the bar on. */
 const service = {
@@ -65,6 +67,7 @@ const registry = composeRegistry([localBrowserDoorDomain], {
   localBrowserDoorDeps: {
     modes: () => MODES as never,
     profiles,
+    sharing: { agent: () => undefined },
     controls: service,
     removal: { forget: async () => undefined, delete: async () => undefined },
     refusalOf: () => undefined,
@@ -123,13 +126,7 @@ function app(): Hono<ApiEnv> {
     })
   );
   router.route('/api/capabilities', createCapabilitiesInvokeRoutes(registry));
-  router.route(
-    '/api/local-browser',
-    createLocalBrowserRoutes(service, {
-      profiles: profiles as never,
-      agent: () => undefined,
-    })
-  );
+  router.route('/api/local-browser', createLocalBrowserRoutes(service));
   return router;
 }
 
@@ -358,7 +355,14 @@ describe('every caller, the same on the REST path, on /invoke and on a hand rout
     expect(await send('DELETE', `/api/local-browser/profiles/${PROFILE}`, caller)).toEqual(
       expected
     );
+    // Sharing one asks the same bar and person check, then finds the profile gone, with no hold.
+    const shared = `/api/local-browser/profiles/${PROFILE}/agents?sessionId=chat-atlas`;
+    expect(await send('POST', shared, caller, { agentId: 'atlas' })).toEqual(expected);
+    expect(await send('POST', invoke('local-browser.share_profile'), caller, body)).toEqual(
+      expected
+    );
     expect(unbind).not.toHaveBeenCalled();
+    expect(bind).not.toHaveBeenCalled();
   });
 
   it('refuses a new profile past the bar, whatever the body says', async () => {
@@ -396,6 +400,10 @@ describe('a program credential with no account, where only the person check refu
       code: removal.code,
     });
     if (unshare.code === 'person_only') expect(unshare.detail).toBe(UNSHARE);
+    const share = await send('POST', `/api/local-browser/profiles/${PROFILE}/agents`, caller, {
+      agentId: 'atlas',
+    });
+    expect(share).toEqual(unshare.code === 'person_only' ? { ...unshare, detail: SHARE } : unshare);
     expect(
       await send('POST', invoke('local-browser.stop_profile_share'), caller, {
         id: PROFILE,

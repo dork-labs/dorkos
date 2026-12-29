@@ -36,7 +36,8 @@ import { ConnectorEventIngressService } from '../../../events/ingress-service.js
 import { mountConnectorSignedIngress } from '../../../events/signed-ingress.js';
 import { createConnectorEventsRoutes } from '../../../../../routes/connector-events.js';
 import { createConnectorResourcesRoutes } from '../../../../../routes/connector-resources.js';
-import { createConnectorProvidersRoutes } from '../../../../../routes/connector-providers.js';
+import { capabilityGroup } from '../../../../../http/__tests__/capability-group.js';
+import { providerKeyDomain } from '../../../provider-keys/provider-key-capabilities.js';
 import { honoGroupListener } from '../../../../../http/__tests__/hono-group-listener.js';
 import { withOwnerDoors } from '../../../../../routes/__tests__/connector-owner-doors.js';
 import { useProgramKeys } from '../../../../../http/__tests__/program-keys.js';
@@ -130,13 +131,11 @@ async function fixture() {
   listener = honoGroupListener(
     [
       { path: '/api/test/composio', routes: upstream.routes },
-      {
-        path: '/api/connectors/providers',
-        routes: createConnectorProvidersRoutes({
-          bootstrapper: bootstrap,
-          credentialStore: secrets,
-        }),
-      },
+      capabilityGroup(
+        providerKeyDomain,
+        { providerKeyDeps: { bootstrapper: bootstrap, credentialStore: secrets } },
+        { prechecks: { 'connector-store': () => undefined } }
+      ),
       ...withOwnerDoors(
         createConnectorResourcesRoutes,
         {

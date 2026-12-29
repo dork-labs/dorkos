@@ -10,7 +10,8 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { problem } from '@dorkos/http-kit';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { honoRateLimit } from '../../http/rate-limiter.js';
+import { createSharedRateBudget, honoRateLimit } from '../../http/rate-limiter.js';
+import { setRateBudget } from '../capability-rate-limit.js';
 import { mountPieceHarness, probe } from './mount-piece-harness.js';
 
 const serve = mountPieceHarness();
@@ -73,6 +74,32 @@ describe('http.rateLimit', () => {
     }
   });
 
+  it('counts in the budget a hand route counts in, and gives a refused call back', async () => {
+    const limiter = createSharedRateBudget({ windowMs: 60_000, limit: 2 });
+    setRateBudget('admin', limiter);
+    const hand = new Hono<ApiEnv>();
+    const byHand = honoRateLimit({ ...rateLimit, message: {}, limiter });
+    hand.post('/', byHand, (c) => c.json({ ok: true }));
+    const server = handTarget.mount(honoGroupListener([{ path: '/api/hand', routes: hand }]));
+    const { call, invoke } = serve([
+      limited('probe.limited', {
+        audience: 'person',
+        rateLimit: { ...rateLimit, budget: 'admin' },
+      }),
+    ]);
+    // An agent is refused however often it asks, and spends nothing on either door.
+    for (let i = 0; i < 3; i += 1) {
+      for (const ask of [call('post', '/api/probe-limited'), invoke('probe.limited')]) {
+        expect((await ask.set('X-DorkOS-Agent', 'made-up-token')).status).toBe(403);
+      }
+    }
+    expect((await call('post', '/api/probe-limited')).status).toBe(200);
+    expect((await request(server).post('/api/hand')).status).toBe(200);
+    // One call on each: the budget is spent for both.
+    expect((await invoke('probe.limited')).status).toBe(429);
+    expect((await request(server).post('/api/hand')).status).toBe(429);
+  });
+
   it('refuses before a person-only bar says anything', async () => {
     const { call } = serve([limited('probe.limited', { audience: 'person' })]);
     const asAgent = () => call('post', '/api/probe-limited').set('X-DorkOS-Agent', 'made-up-token');
@@ -93,6 +120,7 @@ describe('http.rateLimit', () => {
     ['no window', { windowMs: 0 }, /whole numbers above zero/],
     ['no calls', { limit: 0 }, /whole numbers above zero/],
     ['its own sentence', { detail: 'Slow down.' }, /closed list/],
+    ['a budget of its own', { budget: 'made-up' }, /budget is on the closed list/],
   ])('refuses to build a mount for %s', (_what, extra, message) => {
     const bad = limited('probe.limited', { rateLimit: { ...rateLimit, ...extra } });
     expect(() => serve([bad])).toThrow(message);

@@ -21,6 +21,10 @@
  *   owner's full level. After a restart it is read from the chat's row
  *   (`chat-turn-record.ts`).
  *
+ * When a key below Full autonomy started the turn being carried on, that key's limit holds too
+ * (`TurnPermissionLevel.byKey`). It is read from what that turn started with, never from the key's
+ * settings now.
+ *
  * @module services/core/turn-power/carry-on-ceiling
  */
 import type {
@@ -38,6 +42,8 @@ import {
   limitToCarryOn,
   type CarryOnBound,
 } from '@dorkos/shared/merged-holds';
+import { ceilingIsByKey } from '@dorkos/shared/permission-semantics';
+import { chatKeyLimit } from './chat-row/chat-key-limit.js';
 import { latestTurnLevelAmong } from './turn-levels.js';
 import {
   storedTeammatesOf,
@@ -81,13 +87,11 @@ export function ceilingForContinuation(sessionId: string): CarryOnBound {
  */
 export function ceilingForCarryOn(sessionId: string): CarryOnBound {
   const teammate = teammateLimitOf(sessionId);
-  return {
-    ...bothHold(
-      ceilingForContinuation(sessionId),
-      teammate === undefined ? {} : { permissionCeiling: teammate }
-    ),
-    continues: true,
-  };
+  const bound = bothHold(
+    ceilingForContinuation(sessionId),
+    teammate === undefined ? {} : { permissionCeiling: teammate }
+  );
+  return { ...withChatKeyLimit(sessionId, bound), continues: true };
 }
 
 /**
@@ -104,7 +108,18 @@ export function ceilingForAutomaticMove(
   asked?: TurnPermissionCeiling
 ): TurnPermissionCeiling | undefined {
   const held = lastTurnHeld(sessionId) ? 'runtime-default' : undefined;
-  return joinCeilings(asked ?? held, teammateLimitOf(sessionId));
+  const permissionCeiling = joinCeilings(asked ?? held, teammateLimitOf(sessionId));
+  return withChatKeyLimit(sessionId, permissionCeiling === undefined ? {} : { permissionCeiling })
+    .permissionCeiling;
+}
+
+/** A bound with the limit of the key that started the chat's latest turn added ({@link chatKeyLimit}). */
+function withChatKeyLimit(sessionId: string, bound: CarryOnBound): CarryOnBound {
+  if (ceilingIsByKey(bound.permissionCeiling)) return bound;
+  const limit = chatKeyLimit(sessionId);
+  return limit === undefined
+    ? bound
+    : { ...bound, permissionCeiling: joinCeilings(bound.permissionCeiling, limit) };
 }
 
 /**

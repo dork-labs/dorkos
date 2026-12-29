@@ -181,15 +181,24 @@ const BY_LEVEL = [
 
 /** The capabilities only a key at Full autonomy runs. An id is here or in {@link BY_LEVEL}, never both. */
 const FULL_ONLY = [
+  'admin.restart',
+  'connectors.request_review',
   'lan-access.set',
   'marketplace.apply_updates',
   'marketplace.create_dev_link',
   'marketplace.install_package',
+  'marketplace.preview_package',
   'marketplace.uninstall_package',
+  // An agent's setup, the words it runs on included.
+  'mesh.update_agent',
   'relay.claim_chat',
+  'runtimes.check_key',
+  'runtimes.check_provider_key',
   'sessions.fork',
   'sessions.mark_opened',
   'sessions.reload_plugins',
+  'sessions.run_command_intent',
+  'sessions.send_widget_action',
   'sessions.update',
   'shapes.apply',
   'terminal.create',
@@ -207,6 +216,14 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A room shows who wrote each thing, and a key has no name there. The room
   // routes refuse every key's write too (`PERSON_SESSION_REQUIRED`).
   'rooms.*': 'person',
+  // What the owner does in a space is theirs: a key has no place there.
+  'spaces.*': 'person',
+  // What waits in a chat runs as that chat's agent: a key sends a message of its own instead.
+  'sessions.update_queued_message': 'person',
+  'sessions.remove_queued_message': 'person',
+  'sessions.send_queued_message': 'person',
+  // Whether a tool runs is a person's own answer, in the app.
+  'sessions.answer_ask': 'person',
   // Syncing a project's agent files and moving a skill are a person's.
   'harness.create_sync': 'person',
   'harness.move_skill': 'person',
@@ -256,6 +273,7 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   'work-claims.delete_program_claim': 'own',
   // A send runs at the key's own level; below Act, a halt stops only the key's own runs.
   'agent.send': 'own',
+  'sessions.send_message': 'own',
   'runs.halt': 'own',
   // A document takes a page's events from the person or an agent in its room, and its owner
   // alone finishes a file save.

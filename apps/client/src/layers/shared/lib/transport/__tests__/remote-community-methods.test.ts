@@ -410,7 +410,8 @@ describe('a person’s own conduct in a space (DOR-2770)', () => {
       version: 2,
       acceptedVersion: 2,
     });
-    expect(fetch.mock.calls[0]![0]).toBe('/api/communities/community-a/rules/accept');
+    expect(fetch.mock.calls[0]![0]).toBe('/api/communities/community-a/rules/acceptance');
+    expect(fetch.mock.calls[0]![1].method).toBe('PUT');
     expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual({ version: 2 });
 
     fetch = answer({ community: 'community-a', displayName: 'Ada' });

@@ -2,7 +2,8 @@
  * What the turns a chat runs on another computer leave on the chat's own row
  * (spec `space-computer-contract` §6.5; step W17), as the turn seam leaves it
  * for a turn that runs here (`chat-turn-record.ts`): whether one read words
- * DorkOS cannot vouch for, and the teammates its chain ran for.
+ * DorkOS cannot vouch for, the teammates its chain ran for, and the limit of the
+ * API key that started it.
  *
  * Kept from what the home itself sends and is told, so every later start in the
  * chat reads it, here or there, and after a restart of the home. Marks are only
@@ -13,20 +14,28 @@
  * @module startup/computers/remote-chat-marks
  */
 import type { RemoteRunInputs } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
+import { chatKeyLimit } from '../../services/core/turn-power/chat-row/chat-key-limit.js';
 import {
   TEAMMATES_UNREADABLE,
   noteChatTeammates,
   raiseChatRow,
+  replaceKeyLimit,
   storedTeammatesOf,
 } from '../../services/core/turn-power/chat-row/chat-turn-record.js';
 import { lastTurnHeld, noteTurnHold } from '../../services/core/turn-power/continuation-hold.js';
 import { hasMarks, type TurnMarks } from '../../services/core/turn-power/turn-marks.js';
 import { getRunRecord } from '../../services/runs/index.js';
-import { runMarksOf, type StoredMarks } from '../../services/runs/remote-runs/run-bounds.js';
+import {
+  runBoundsOf,
+  runMarksOf,
+  type StoredMarks,
+} from '../../services/runs/remote-runs/run-bounds.js';
 import { MarkNotKeptError } from '../../services/runs/turn-levels/run-marks.js';
 import { isRemoteRunOwner } from '../../services/runs/wire-receipts/remote-owner.js';
 import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
 import { isCleanStart } from './remote-clean-start.js';
+import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import { joinCeilings, keyLimitOf, storedLimitOf } from '@dorkos/shared/merged-holds';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 
 /**
@@ -47,15 +56,50 @@ export function chatMarksKept(sessionId: string): StoredMarks {
 const ending = new Map<string, string>();
 
 /**
- * Add marks to a chat's row. They outlast a clean turn whose end of them has not run yet.
+ * Add marks to a chat's row, and the limit of the key that starts a turn there. The marks outlast
+ * a clean turn whose end of them has not run yet; the limit, until another turn there starts.
  *
  * @param sessionId - The chat.
  * @param marks - The marks one of its turns carries.
+ * @param ceiling - The ceiling a turn about to be sent starts with.
  * @throws {MarkNotKeptError} When the row could not be written.
  */
-export function keepChatMarks(sessionId: string, marks: TurnMarks): void {
+export function keepChatMarks(
+  sessionId: string,
+  marks: TurnMarks,
+  ceiling?: TurnPermissionCeiling
+): void {
   if (hasMarks(marks)) ending.delete(primaryOf(sessionId));
-  if (!raiseChatRow(sessionId, marks)) throw new MarkNotKeptError();
+  const own = keyLimitOf(storedLimitOf(ceiling));
+  // A mark rewrites the row's limit, so what the chat already has goes back beside it.
+  const rewrites = own !== undefined || marks.outsider === true;
+  const limit = rewrites ? joinCeilings(chatKeyLimit(sessionId), own) : undefined;
+  if (!raiseChatRow(sessionId, marks, limit)) throw new MarkNotKeptError();
+}
+
+/**
+ * Give a chat the key limit of a turn that started there, in place of an earlier turn's. Read once
+ * the report that said so is written down, as {@link endChatMarks} is. The limit of a turn sent and
+ * not ended yet stays beside it. A run whose bounds cannot be read changes nothing.
+ *
+ * @param runId - The run that started.
+ * @param sessionId - Its chat.
+ */
+export function takeKeyLimitOf(runId: string, sessionId: string): void {
+  queueMicrotask(() => {
+    const store = getRunRecord()?.store;
+    const run = store?.get(runId);
+    if (!store || !run || run.startedAt === null) return;
+    let limit: TurnPermissionCeiling | undefined;
+    for (const { id, endedAt } of store.listForChat(run.sessionId)) {
+      if (id !== runId && endedAt !== null) continue;
+      const kept = runBoundsOf(store.frozen, id);
+      if (kept === undefined && id === runId) return;
+      limit = joinCeilings(limit, keyLimitOf(storedLimitOf(kept?.bounds.permissionCeiling)));
+    }
+    if (JSON.stringify(limit) === JSON.stringify(chatKeyLimit(sessionId))) return;
+    replaceKeyLimit(sessionId, limit);
+  });
 }
 
 /**

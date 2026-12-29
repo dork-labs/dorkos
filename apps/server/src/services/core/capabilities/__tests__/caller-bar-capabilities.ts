@@ -55,6 +55,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.get_owner_access_change': 'account-decision',
   'connectors.get_writes_back': 'account-decision',
   'connectors.list_mini_app_access': 'account-decision',
+  'connectors.set_writes_back': 'account-decision',
+  'connectors.configure_event_source': 'account-decision',
   'connectors.revoke_mini_app_access': 'account-decision',
   'connectors.set_chat_connection': 'account-decision',
   // A program's own reads of the connected apps, by its API key.
@@ -63,6 +65,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.list_accessible_subscriptions': 'connector-program',
   'connectors.list_agent_usage': 'connector-program',
   'connectors.get_program_review': 'connector-program',
+  // A program, or the owner in the app, asking for a review (DOR-4978).
+  'connectors.request_review': 'connector-requester',
   // The owner's spend limit read, tightened on purpose (DOR-4978, Security t2d R13).
   'connectors.get_spending': 'account-decision',
   // The document channels' metrics, the owner's alone as the hand route had it (DOR-4978).
@@ -147,6 +151,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'system.move_load_gate_job_to_front': 'this-computer',
   'system.continue_without_shell_check': 'this-computer',
   // The install's owner, in the area's own words: DorkBot's first-run welcome (DOR-4978).
+  'onboarding.apply_first_run': 'account-owner',
   'onboarding.post_welcome': 'account-owner',
   // Running a held message now, which ends the agent's background work (DOR-4978).
   'sessions.switch_now': 'account-owner',
@@ -166,10 +171,12 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // A person here or on an encrypted connection, in Backups' own words (DOR-4978).
   'config.list_backups': 'person-at-this-computer',
   'config.remove_backup': 'person-at-this-computer',
+  'config.move_backup': 'person-at-this-computer',
   // The spend limit and an app's price, behind the bar their hand routes ran (DOR-4978).
   'connectors.set_spending_limit': 'account-owner',
   // Removing a key DorkOS reaches apps with, in its hand route's words (DOR-4978).
   'connectors.remove_provider_key': 'account-owner',
+  'connectors.save_provider_key': 'account-owner',
   'connectors.set_spending_price': 'account-owner',
   // The owner's own view of one of their published pages, for the canvas frame (canvas-html).
   'page.view_token': 'account-owner',
@@ -177,6 +184,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'cloud.cancel_link_flow': 'account-owner',
   'cloud.check_account_link': 'account-owner',
   'cloud.release_seat': 'account-owner',
+  'cloud.set_default_credits': 'account-owner',
   'cloud.undo_filled_credits': 'account-owner',
   'cloud.dismiss_credits_notice': 'account-owner',
   'cloud.cancel_move': 'account-owner',
@@ -184,6 +192,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // in its hand route's own words (DOR-4978).
   'cloud.unlink_account': 'front-door',
   'tunnel.open_tunnel': 'front-door',
+  'session-relay.link_hub': 'front-door',
   'session-relay.set_level': 'front-door',
   'owner-factors.list': 'front-door',
   // Removing a group of Relay's dead letters, behind the owner bar (DOR-4978).
@@ -196,6 +205,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'permissions.set_preset': 'decision-authority',
   'permissions.set_defaults': 'decision-authority',
   'permissions.undo_change': 'decision-authority',
+  'approvals.list_declined_hooks': 'decision-authority',
+  'sessions.answer_ask': 'decision-authority',
   'canvas.allow_doc_route': 'decision-authority',
   // What agents are told, and a project's two agent-file writes, by their subjects (DOR-4978).
   'instructions.view_template': 'decision-authority',
@@ -211,6 +222,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // The Agent browser's human controls, in their hand routes' own decision (DOR-4978).
   'local-browser.get_modes': 'local-browser',
   'local-browser.list_profiles': 'local-browser',
+  'local-browser.share_profile': 'local-browser',
   'local-browser.stop_profile_share': 'local-browser',
   'local-browser.create_profile': 'local-browser',
   'local-browser.forget_sign_ins': 'local-browser',
@@ -250,8 +262,28 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'sign-in-landings.retry': 'place',
   'runtimes.start_login': 'front-door',
   'runtimes.set_doe_inference': 'front-door',
+  'runtimes.save_doe_key': 'front-door',
+  'runtimes.save_key': 'front-door',
+  'runtimes.save_openrouter_key': 'front-door',
+  'runtimes.save_provider_key': 'front-door',
+  'runtimes.check_key': 'place',
+  'runtimes.check_provider_key': 'place',
   'runtimes.check_account_usage': 'decision-authority',
   'runtimes.dismiss_found_folder': 'decision-authority',
+  // The owner's agents, direct messages and conduct in a space (DOR-4978).
+  'spaces.list_agents': 'space-owner',
+  'spaces.add_agent': 'space-owner',
+  'spaces.remove_agent': 'space-owner',
+  'spaces.add_agent_to_room': 'space-owner',
+  'spaces.remove_agent_from_room': 'space-owner',
+  'spaces.list_direct_messages': 'space-owner',
+  'spaces.start_direct_message': 'space-owner',
+  'spaces.set_agent_direct_messages': 'space-owner',
+  'spaces.read_agent_direct_message': 'space-owner',
+  'spaces.get_standing': 'space-owner',
+  'spaces.accept_rules': 'space-owner',
+  'spaces.set_display_name': 'space-owner',
+  'spaces.report_message': 'space-owner',
   'relay.confirm_connection_settings': 'account-owner',
   'relay.unconfirm_connection_settings': 'account-owner',
 };

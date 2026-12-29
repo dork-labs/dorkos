@@ -256,6 +256,13 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'chat.stop_background_work': SEAT_BY_ID,
   'sessions.interrupt': SEAT_BY_ID,
   'sessions.queue': SEAT_BY_ID,
+  'sessions.update_queued_message': SEAT_BY_ID,
+  'sessions.remove_queued_message': SEAT_BY_ID,
+  'sessions.send_message': { seat: 'id', mayOpenChat: true },
+  'sessions.send_queued_message': SEAT_BY_ID,
+  'sessions.run_command_intent': SEAT_BY_ID,
+  'sessions.send_widget_action': SEAT_BY_ID,
+  'sessions.answer_ask': SEAT_BY_ID,
   'sessions.links': SEAT_BY_ID,
   'sessions.continue_on_runtime': SEAT_BY_ID,
   'sessions.get_continue_options': SEAT_BY_SESSION,
@@ -349,6 +356,7 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'agent.current': 'person',
   'agent.migrate_persona': 'person',
   'operator.update_agent': 'person',
+  'mesh.update_agent': 'person',
   'operator.get_agent': 'person',
   'operator.update_agent_boundaries': 'person',
   'operator.update_agent_config': 'person',
@@ -370,6 +378,7 @@ const ON_DISK = 'files and folders on this computer';
  */
 export const PERSON_DOMAINS: Readonly<Record<string, string>> = {
   rooms: 'rooms, their direct messages, canvases and files',
+  spaces: 'the owner’s agents, direct messages and own conduct in a space',
   relay: 'the relay bus, its mailboxes, dead letters and chat platforms',
   canvas: 'documents and events of chats and rooms',
   ui: 'the person’s own window and its canvases',
@@ -398,6 +407,7 @@ export const PERSON_DOMAINS: Readonly<Record<string, string>> = {
   workspaces: ON_DISK,
   workbench: ON_DISK,
   terminal: 'a shell on this computer',
+  admin: 'running this computer’s server',
 };
 
 /** Why a domain is no chat door. */

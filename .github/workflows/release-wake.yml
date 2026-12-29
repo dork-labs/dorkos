@@ -5,13 +5,17 @@ name: release-wake
 # GITHUB_TOKEN dispatched starts no workflow_run when it ends, so its finish
 # wakes nothing, and GitHub drops many of the 20-minute net's ticks. And npm
 # shows a published version 10 to 20 minutes after Release Publish ends, so a
-# wake at that finish is too early whatever token dispatched it.
+# wake at that finish is too early whatever token dispatched it. The release PR
+# merges into release/vX.Y.Z, not main, so its merge wakes nothing either
+# (ledger 261229-130000).
 #
 # daily-release.yml's `advance` job dispatches this file on main once per run it
-# started and confirmed. It waits, then dispatches daily-release.yml with
-# action=advance, which only moves a release in flight and never starts a cut:
+# started and confirmed, and its `cut-wake` job once per release PR a cut opened
+# (wait_pr). It waits, then dispatches daily-release.yml with action=advance,
+# which only moves a release in flight and never starts a cut:
 #   1. until the run has completed, whatever its conclusion: a failed step is
-#      a REFUSE the next plan has to say out loud;
+#      a REFUSE the next plan has to say out loud. With wait_pr, until the
+#      release PR has merged, asked the way `facts` asks;
 #   2. for a successful Release Publish (wait_npm), until npm shows the version,
 #      asked the way scripts/daily-release.sh `facts` asks, then five minutes
 #      more: npm's caches keep an answer that long, so the plan could still
@@ -28,19 +32,19 @@ name: release-wake
 # No step runs twice: a wake dispatches no step itself. daily-release runs one
 # at a time, each reads the state fresh, and waits on a run still going.
 #
-# No loop: only a dispatched step starts this file, and this file starts one
-# advance. No secret, no environment, no checkout. The cron net and the
-# workflow_run wakes stay as the backup.
+# No loop: only a cut or a dispatched step starts this file, and this file
+# starts one advance. No secret, no environment, no checkout. The cron net and
+# the workflow_run wakes stay as the backup.
 # Fixtures: scripts/test-release-wake.sh.
 
-run-name: release-wake v${{ inputs.version }} run ${{ inputs.run_id }}
+run-name: release-wake v${{ inputs.version }} ${{ inputs.wait_pr && 'release PR' || format('run {0}', inputs.run_id) }}
 
 on:
   workflow_dispatch:
     inputs:
       run_id:
-        description: 'The run to wait for, by id'
-        required: true
+        description: 'The run to wait for, by id; empty with wait_pr'
+        required: false
         type: string
       version:
         description: 'The release in flight, X.Y.Z'
@@ -48,6 +52,10 @@ on:
         type: string
       wait_npm:
         description: 'true for Release Publish: once it succeeds, wait until npm shows the version'
+        default: false
+        type: boolean
+      wait_pr:
+        description: 'true after a cut: wait until the release PR has merged, instead of for a run'
         default: false
         type: boolean
 
@@ -67,18 +75,26 @@ jobs:
     permissions:
       # Reads the runs, and dispatches daily-release.yml.
       actions: write
+      # Reads whether the release PR has merged.
+      pull-requests: read
     steps:
-      - name: Wait for the run, then wake the release
+      - name: Wait for the run or the release PR, then wake the release
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           RUN_ID: ${{ inputs.run_id }}
           VERSION: ${{ inputs.version }}
           WAIT_NPM: ${{ inputs.wait_npm }}
+          WAIT_PR: ${{ inputs.wait_pr }}
         run: |
           set -euo pipefail
           # Every input is checked before anything reads, and never echoed back.
-          [[ "$RUN_ID" =~ ^[1-9][0-9]{0,19}$ ]] || { echo '::error::release-wake: run_id must be a run id. Nothing was read.'; exit 1; }
+          [[ "$WAIT_PR" =~ ^(true|false)$ ]] || { echo '::error::release-wake: wait_pr must be true or false. Nothing was read.'; exit 1; }
+          if [ "$WAIT_PR" = true ]; then
+            [ -z "$RUN_ID" ] && [ "$WAIT_NPM" = false ] || { echo '::error::release-wake: wait_pr goes with no run_id and no wait_npm. Nothing was read.'; exit 1; }
+          else
+            [[ "$RUN_ID" =~ ^[1-9][0-9]{0,19}$ ]] || { echo '::error::release-wake: run_id must be a run id. Nothing was read.'; exit 1; }
+          fi
           [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || { echo '::error::release-wake: version must be a plain X.Y.Z. Nothing was read.'; exit 1; }
           [[ "$WAIT_NPM" =~ ^(true|false)$ ]] || { echo '::error::release-wake: wait_npm must be true or false. Nothing was read.'; exit 1; }
 
@@ -92,6 +108,12 @@ jobs:
                 got=$(gh api "repos/$REPO/actions/runs/$RUN_ID" --jq '"\(.status) \(.conclusion)"' 2>/dev/null) || return 1
                 [[ "$got" == 'completed '* ]] || return 1
                 conclusion=${got#completed }
+                ;;
+              pr-merged)
+                # Only this repository's release-commit/vX.Y.Z is the release PR.
+                got=$(gh api "repos/$REPO/pulls?state=closed&base=release/v$VERSION&head=${REPO%%/*}:release-commit/v$VERSION&per_page=100" \
+                  --jq "any(.[]; .merged_at != null and .head.repo.full_name == \"$REPO\" and .head.ref == \"release-commit/v$VERSION\")" 2>/dev/null) || return 1
+                [ "$got" = true ]
                 ;;
               on-npm)
                 got=$(npm view "dorkos@$VERSION" version 2>/dev/null) || return 1
@@ -119,8 +141,16 @@ jobs:
             return 1
           }
 
+          if [ "$WAIT_PR" = true ]; then
+            # It merges within minutes; the wait is long so a slow one is not lost.
+            if until_yes 180 pr-merged; then
+              echo "The release PR for v$VERSION has merged."
+            else
+              echo "::error::release-wake: the release PR for v$VERSION has not merged after 180 minutes; waking the release anyway."
+              late=1
+            fi
           # Longer than any release workflow's own time limits add up to.
-          if until_yes 180 run-finished; then
+          elif until_yes 180 run-finished; then
             echo "Run $RUN_ID finished: $conclusion."
           else
             echo "::error::release-wake: run $RUN_ID has not finished after 180 minutes; waking the release anyway."

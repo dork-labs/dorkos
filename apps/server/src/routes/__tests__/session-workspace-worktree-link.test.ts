@@ -38,6 +38,7 @@ import { createWorkspaceSubsystem, setWorkspaceManager } from '../../services/wo
 import { installWorkLinkStore, uninstallWorkLinkStore } from '../../services/work-graph/index.js';
 import { wireWorktreeLinks } from '../../startup/steps/work-graph.js';
 import { createSessionRoutes } from '../sessions.js';
+import { chatDoorGroup } from './chat-read-routes.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
 let root: string;
@@ -100,6 +101,7 @@ const harness = frontDoorStepUpHarness(() => {
       path: '/api/sessions',
       routes: createSessionRoutes({ personBirth: sessionLocationStore(db) }),
     },
+    chatDoorGroup(),
   ];
 });
 

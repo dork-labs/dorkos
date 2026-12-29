@@ -14,6 +14,7 @@ import {
 import { setSigninPort } from '../services/core/runtime-doors/signin-capabilities.js';
 import {
   setRuntimeSetupPort,
+  type RuntimeKeyOutcome,
   type RuntimeSetupPort,
 } from '../services/core/runtime-doors/runtime-setup/runtime-setup-port.js';
 import { accountSigninPort } from './account-signin.js';
@@ -47,9 +48,15 @@ import {
 } from '../services/runtimes/opencode/providers/ollama-catalog.js';
 import { detectOllamaInstallMethod } from '../services/runtimes/opencode/providers/ollama-provision.js';
 import {
+  checkProviderCredential,
+  checkRuntimeCredential,
   readOpenCodeDirectSetup,
   readRuntimeKeyStatus,
+  storeProviderCredential,
+  storeRuntimeCredential,
 } from '../services/runtimes/connect/credentials.js';
+import { ConnectError } from '../services/runtimes/connect/connect-error.js';
+import { storeDoeCredential } from '../services/runtimes/connect/doe-credentials.js';
 import { doeCreditsInUse, peekDoeCreditsPick } from '../services/runtimes/doe/auto-model.js';
 import { readAccountEligibility } from './runtimes-account-eligibility.js';
 import { deriveRuntimeReadiness } from '@dorkos/shared/agent-runtime';
@@ -69,7 +76,11 @@ import {
   continueWithoutCheck,
   shellCheckStatus,
 } from '../services/runtimes/claude-code/shell-guard/guard-service.js';
-import { openRouterOAuthStore } from '../services/runtimes/opencode/providers/openrouter.js';
+import {
+  openRouterOAuthStore,
+  OpenRouterError,
+  storeOpenRouterKeyReference,
+} from '../services/runtimes/opencode/providers/openrouter.js';
 import {
   getSessionEventStore,
   peekProjector,
@@ -158,6 +169,33 @@ async function claudeLoginRoot(pin: {
   return !root || isNeverUseClaudeFolder(root) ? undefined : root;
 }
 
+/** Where a saved key is kept, and nothing else the save answered. */
+async function savedKey(saved: Promise<{ ref: string | null }>): Promise<{ ref: string | null }> {
+  const { ref } = await saved;
+  return { ref };
+}
+
+/** One key's save or check: the connect service's own no as an outcome, anything else thrown on. */
+async function keyOutcome<T>(work: Promise<T>): Promise<RuntimeKeyOutcome<T>> {
+  try {
+    return { kind: 'done', result: await work };
+  } catch (err) {
+    if (!(err instanceof ConnectError)) throw err;
+    return { kind: 'refused', status: err.status, said: err.message };
+  }
+}
+
+/** Save an OpenRouter key; one OpenRouter would not take is an answer, not a failure. */
+async function saveOpenRouterKey(key: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    await storeOpenRouterKeyReference(key);
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof OpenRouterError) return { ok: false, error: err.message };
+    throw err;
+  }
+}
+
 /**
  * The runtime setup work the running server does.
  *
@@ -165,6 +203,18 @@ async function claudeLoginRoot(pin: {
  */
 function runtimeSetupPort(): RuntimeSetupPort {
   return {
+    saveDoeKey: (inference, secret, profileId) =>
+      keyOutcome(
+        (profileId === undefined
+          ? storeDoeCredential(inference, secret)
+          : storeDoeCredential(inference, secret, { profileId })
+        ).then(() => undefined)
+      ),
+    saveKey: (type, secret) => keyOutcome(savedKey(storeRuntimeCredential(type, secret))),
+    saveOpenRouterKey,
+    saveProviderKey: (key) => keyOutcome(savedKey(storeProviderCredential(key))),
+    checkKey: (type, secret) => keyOutcome(checkRuntimeCredential(type, secret)),
+    checkProviderKey: (key) => keyOutcome(checkProviderCredential(key)),
     creditsModels: async (protocol) => {
       const models = await creditsModelsFor(protocol);
       const held = heldCreditsToken();

@@ -311,9 +311,9 @@ describe('a program’s own reads', () => {
   });
 
   it('are the reads the API document marks as API-key only', () => {
-    const served = connectionProgramDomain.capabilities.map(
-      ({ surfaces }) => `${surfaces.http!.method.toUpperCase()} ${surfaces.http!.path}`
-    );
+    const served = connectionProgramDomain.capabilities
+      .filter(({ tier }) => tier === 'observe')
+      .map(({ surfaces }) => `${surfaces.http!.method.toUpperCase()} ${surfaces.http!.path}`);
     const listed = [...programKeyOperationKeys()].filter((key) => key.startsWith('GET '));
     expect(served.sort()).toEqual(listed.sort());
   });

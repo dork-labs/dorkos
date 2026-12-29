@@ -1,4 +1,6 @@
 /** Durable report production and final delivery effects, distinct from public handoff admission. */
+import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
+import { joinCeilings } from '@dorkos/shared/merged-holds';
 import { logger, logError } from '../../../../lib/logger.js';
 import { chatCarriesOutsideWords } from '../../../core/turn-power/chat-outside-words.js';
 import type { TurnMarks } from '../../../core/turn-power/turn-marks.js';
@@ -18,9 +20,15 @@ import { cutReportDetail } from './report-words.js';
 /** Journal transitions and effects owned by one report producer lifetime. */
 export class DurableReportBack {
   private readonly unsavedSources = new Set<string>();
+  /** The key's limit of each report that could not be saved, for its live delivery. */
+  private readonly unsavedLimits = new Map<string, TurnPermissionCeiling>();
   /** Failed captures use conservative word evidence on the legacy live-delivery path. */
   fallbackOutsideWords(): boolean {
     return this.deps.outbox !== undefined;
+  }
+  /** The key's limit a report sent without a saved row carries: the chat's now, and any unsaved. */
+  fallbackKeyLimit(sessionId: string): TurnPermissionCeiling | undefined {
+    return joinCeilings(this.deps.keyLimitOfTurn?.(sessionId), this.unsavedLimits.get(sessionId));
   }
   constructor(
     private readonly deps: ChatReportBackDeps,
@@ -82,6 +90,7 @@ export class DurableReportBack {
     key = `${kind}:${reason}:${window.to ?? this.now()}`,
     wait?: SavedReport['wait']
   ): ReportOutboxRow | undefined {
+    const keyLimit = this.fallbackKeyLimit(sessionId);
     try {
       const row = this.deps.outbox?.reports.create(
         sessionId,
@@ -94,16 +103,21 @@ export class DurableReportBack {
           // Saved already cut: a runtime's error can be any length (DOR-3535).
           detail: detail === undefined ? undefined : cutReportDetail(detail),
           outsideWords: chatCarriesOutsideWords(sessionId) || this.unsavedSources.has(sessionId),
+          keyLimit,
           since: this.now(),
           wait,
         },
         key
       );
-      if (row) this.unsavedSources.delete(sessionId);
+      if (row) {
+        this.unsavedSources.delete(sessionId);
+        this.unsavedLimits.delete(sessionId);
+      }
       return row;
     } catch (error) {
       // A storage failure must not prevent the existing live delivery. Its carry stays restrictive.
       this.unsavedSources.add(sessionId);
+      if (keyLimit !== undefined) this.unsavedLimits.set(sessionId, keyLimit);
       logger.warn('[chat report-back] could not save report; using live delivery', {
         sessionId,
         ...logError(error),
@@ -145,7 +159,11 @@ export class DurableReportBack {
     const journal = this.deps.outbox!.reports;
     const source = journal.get(jobId)?.sourceSessionId;
     if (source === undefined) return;
-    journal.carryMore(jobId, { marks, outsideWords: chatCarriesOutsideWords(source) });
+    journal.carryMore(jobId, {
+      marks,
+      outsideWords: chatCarriesOutsideWords(source),
+      keyLimit: this.deps.keyLimitOfTurn?.(source),
+    });
   }
 
   /** A ready seat report stays replayable while busy; an effect claim is never replayed. */
@@ -170,6 +188,7 @@ export class DurableReportBack {
           text: saved.message!,
           marks: saved.marks,
           outsideWords: saved.outsideWords,
+          ...(saved.keyLimit ? { keyLimit: saved.keyLimit } : {}),
           waitDeadlineAt: row.waitDeadlineAt ?? undefined,
           ...(saved.seat && saved.seat !== 'unavailable'
             ? { seat: { roomId: saved.seat.roomId, authorId: saved.seat.authorId } }
@@ -199,6 +218,7 @@ export class DurableReportBack {
             agentPath,
             marksAtTurnEnd: saved.marks,
             outsideWordsAtTurnEnd: saved.outsideWords,
+            ...(saved.keyLimit ? { keyLimitAtTurnEnd: saved.keyLimit } : {}),
           },
           { to: parent, message: saved.message!, summary: this.summary[saved.reason] },
           'report'

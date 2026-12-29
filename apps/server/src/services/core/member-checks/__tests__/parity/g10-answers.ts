@@ -44,9 +44,9 @@ export const G10_SITE_NAMES = [
   'viewers.principal', // routes/browser-viewers.ts:96
   'viewers.still_person', // routes/browser-viewers.ts:106
   'profile_removal.person', // routes/local-browser-profile-removal.ts:20
-  'profiles.share', // routes/local-browser-profiles.ts:65
+  'profiles.share', // local-browser.share_profile, lib/http/local-browser-bar.ts
   'profiles.unshare', // local-browser.stop_profile_share, lib/http/local-browser-bar.ts
-  'profiles.share_commit', // routes/local-browser-profiles.ts:86-88, one answer for all three
+  'profiles.share_commit', // local-browser.share_profile's http.refusedConfirm, one answer for all three
   'local_browser.owner_read', // local-browser.get_modes, lib/http/local-browser-bar.ts on a read
   'local_browser.owner_write', // routes/local-browser.ts:153 on a write
   'local_browser.person_only', // routes/local-browser.ts:135

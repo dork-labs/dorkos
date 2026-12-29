@@ -184,9 +184,9 @@ describe('who declares a bar, and who mints its proof', () => {
         if (statSync(file).isDirectory()) walk(file);
         else if (
           /\.ts$/.test(name) &&
-          // The decision-authority, place and connector-program passes are each defined in their
+          // The decision-authority, place, connector-program and connector-requester passes are each defined in their
           // own file, so only a call counts there.
-          /accountDecisionPassed\(|personBarPassed\(|thisComputerPassed\(|accountOwnerPassed\(|packageSourcePassed\(|(?<!function )(?:decisionAuthorityPassed|placePassed|connectorProgramPassed)\(/.test(
+          /accountDecisionPassed\(|personBarPassed\(|thisComputerPassed\(|accountOwnerPassed\(|packageSourcePassed\(|(?<!function )(?:decisionAuthorityPassed|placePassed|connectorProgramPassed|connectorRequesterPassed)\(/.test(
             readFileSync(file, 'utf8')
           )
         ) {

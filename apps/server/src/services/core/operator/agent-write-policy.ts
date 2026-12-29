@@ -61,7 +61,7 @@
  * guarantee that is not on offer.
  *
  * - **The operator's own route is untouched.** `PATCH /api/mesh/agents/:id`
- *   (`routes/mesh.ts`) writes every field here and does not come through this
+ *   (`mesh.update_agent`) writes every field here and does not come through this
  *   module. A cockpit surface that edits an operator-only field must use it.
  *   Permissions have their own routes.
  * - **A shell-capable agent bypasses any route guard.** With local login off the

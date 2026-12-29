@@ -5,6 +5,7 @@
  * @module services/rooms/handoff/outbox/report-payload
  */
 import { z } from 'zod';
+import { TurnPermissionCeilingSchema } from '@dorkos/shared/turn-port';
 
 const marks = z
   .object({
@@ -43,6 +44,8 @@ export const payload = z
       .strict(),
     marks,
     outsideWords: z.boolean(),
+    /** The limit of the API key whose work the turn did, when a key's was behind it. */
+    keyLimit: TurnPermissionCeilingSchema.optional(),
     // An unbound startup can only leave a notice, never authorize a delivery.
     source: epoch.nullable(),
     parent: epoch,
@@ -82,5 +85,5 @@ export const payload = z
   );
 /** A saved report. */
 export type SavedReport = z.infer<typeof payload>;
-/** What a report's words may hold: the marks they were written under, and outside words. */
-export type ReportCarry = Pick<SavedReport, 'marks' | 'outsideWords'>;
+/** What a report's words may hold: the marks they were written under, outside words, a key's limit. */
+export type ReportCarry = Pick<SavedReport, 'marks' | 'outsideWords' | 'keyLimit'>;

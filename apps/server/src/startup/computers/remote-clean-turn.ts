@@ -18,7 +18,7 @@ import { getRunRecord } from '../../services/runs/index.js';
 import { runMarksOf } from '../../services/runs/remote-runs/run-bounds.js';
 import type { TurnRun } from '../../services/runs/run-store.js';
 import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
-import { endChatMarks } from './remote-chat-marks.js';
+import { endChatMarks, takeKeyLimitOf } from './remote-chat-marks.js';
 import { isCleanStart } from './remote-clean-start.js';
 
 /** How many sent starts are remembered, oldest dropped first: one dropped ends no mark. */
@@ -41,11 +41,18 @@ export function noteRemoteStart(request: TurnStartRequest): void {
 
 /**
  * A turn the home sent started on its computer: a clean one, whose row carries
- * no mark, ends what its chat's earlier read marked.
+ * no mark, ends what its chat's earlier read marked. Any turn brings its own key limit.
  *
  * @param run - The run.
  */
 export function remoteTurnStarted(run: Pick<TurnRun, 'id' | 'sessionId'>): void {
+  endMarksIfClean(run);
+  // After the marks: ending them writes the hold this keeps the limit beside.
+  takeKeyLimitOf(run.id, run.sessionId);
+}
+
+/** End what the chat's earlier read marked, when this turn is a clean one. */
+function endMarksIfClean(run: Pick<TurnRun, 'id' | 'sessionId'>): void {
   if (!cleanStarts.delete(run.id)) return;
   const store = getRunRecord()?.store;
   const marks = store && runMarksOf(store.frozen, run.id);

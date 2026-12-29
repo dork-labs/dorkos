@@ -32,12 +32,18 @@ const CLEAN = {
 /** Another chat's message. */
 const MESSAGE = { origin: { kind: 'chat-message' } } as Partial<TurnStartRequest>;
 
+/** An API key's limit, as its turn starts with it. */
+const KEY = { asks: 'when-risky', reach: 'edit', byKey: true } as const;
+const BY_KEY = { ...MESSAGE, permissionCeiling: KEY } as Partial<TurnStartRequest>;
+
 /** A new home process over `db`: nothing in memory, the same rows. */
 async function boot(db: Db) {
   vi.resetModules();
   const record = await import('../../../services/core/turn-power/chat-row/chat-turn-record.js');
   const { ceilingForCarryOn } =
     await import('../../../services/core/turn-power/carry-on-ceiling.js');
+  const { handedKeyLimit } =
+    await import('../../../services/core/turn-power/chat-row/chat-key-limit.js');
   const { withHeldChatMark } = await import('../../../services/core/turn-power/held-chat-mark.js');
   const { ceilingCarrying } = await import('../../../services/core/turn-power/turn-marks.js');
   const { ranUnder } =
@@ -126,6 +132,8 @@ async function boot(db: Db) {
     carryOn: () => ceilingForCarryOn(CHAT),
     /** A free turn of the owner's here, on this computer. */
     ranHere: () => ranUnder(CHAT),
+    /** What work the chat starts elsewhere takes from its latest turn. */
+    hands: () => handedKeyLimit(CHAT),
     /** A whole turn there: sent, started, ended. */
     runs(over: Partial<TurnStartRequest>): string {
       const id = sends(over);
@@ -435,5 +443,104 @@ describe('a chat on another computer, after the home restarts', () => {
     const later = await boot(other);
     expect(later.carryOn()).toMatchObject({ permissionCeiling: 'runtime-default' });
     expect(later.marksOf(later.runs(MESSAGE))).toMatchObject({ outsider: true });
+  });
+});
+
+describe('the limit of a key whose turn ran on another computer', () => {
+  it('holds the turn that carries the chat on, before and after a restart', async () => {
+    const db = createTestDb();
+    const first = await boot(db);
+    // An earlier free turn here says nothing about the turn there.
+    await first.ranHere();
+    first.runs(BY_KEY);
+    await Promise.resolve();
+    for (const home of [first, await boot(db)]) {
+      expect(home.carryOn()).toEqual({ permissionCeiling: KEY, continues: true });
+      expect(home.hands()).toEqual(KEY);
+      // Carrying it on keeps the limit for the turn after.
+      expect(home.wakes()).toEqual({});
+      await Promise.resolve();
+      expect(home.carryOn()).toMatchObject({ permissionCeiling: KEY });
+    }
+    const after = await boot(db);
+    after.runs({ origin: { kind: 'resume' }, ...after.carryOn() } as never);
+    await Promise.resolve();
+    expect((await boot(db)).carryOn()).toMatchObject({ permissionCeiling: KEY });
+  });
+
+  it('stays beside the hold when that turn read outside words', async () => {
+    const db = createTestDb();
+    const first = await boot(db);
+    await first.reads(first.runs(BY_KEY));
+    for (const home of [first, await boot(db)]) {
+      const { permissionCeiling, carriedMarks } = home.carryOn();
+      expect(permissionCeiling).toEqual(expect.arrayContaining(['runtime-default', KEY]));
+      expect(carriedMarks).toEqual({ outsider: true });
+      expect(home.hands()).toEqual(KEY);
+    }
+  });
+
+  it.each([
+    ['a person’s message', CLEAN],
+    ['another chat’s message', MESSAGE],
+  ])('ends when %s starts a turn there, not when it is sent', async (_who, start) => {
+    const db = createTestDb();
+    const first = await boot(db);
+    first.runs(BY_KEY);
+    const next = first.sends(start);
+    await Promise.resolve();
+    expect(first.hands()).toEqual(KEY);
+    expect(first.started(next, 'caller')).toBe(true);
+    await Promise.resolve();
+    expect(first.carryOn()).toEqual({ continues: true });
+    expect((await boot(db)).carryOn()).toEqual({ continues: true });
+  });
+
+  it('ends when a free turn starts on this computer', async () => {
+    const db = createTestDb();
+    const first = await boot(db);
+    first.runs(BY_KEY);
+    await Promise.resolve();
+    await first.ranHere();
+    expect(first.carryOn()).toEqual({ continues: true });
+    expect((await boot(db)).carryOn()).toEqual({ continues: true });
+  });
+
+  it('follows the limit of a turn that started here to a turn there', async () => {
+    const db = createTestDb();
+    const first = await boot(db);
+    first.record.noteChatTurn(CHAT, KEY, { permissionCeiling: KEY } as never);
+    await first.reads(first.runs({ ...MESSAGE, permissionCeiling: KEY }));
+    expect((await boot(db)).hands()).toEqual(KEY);
+    first.runs(CLEAN);
+    await Promise.resolve();
+    expect((await boot(db)).carryOn()).toEqual({ continues: true });
+  });
+
+  it('is kept as the turn is sent, or nothing is sent', async () => {
+    const db = createTestDb();
+    const home = await boot(db);
+    const allow = refuseChatRows(db);
+    expect(() => home.sends(BY_KEY)).toThrow();
+    allow();
+    db.update(turnRuns).set({ status: 'settled' }).run();
+    // Its start is never seen, and the home restarts.
+    home.ends(home.sends(BY_KEY));
+    for (const now of [home, await boot(db)]) {
+      expect(now.carryOn()).toMatchObject({ permissionCeiling: KEY });
+    }
+  });
+
+  it('leaves no limit after a turn of a person, an agent or a key at Full', async () => {
+    const db = createTestDb();
+    const full = { asks: 'never', reach: 'everything' };
+    const home = await boot(db);
+    for (const start of [CLEAN, MESSAGE, { ...MESSAGE, permissionCeiling: full }]) {
+      home.runs(start as Partial<TurnStartRequest>);
+      await Promise.resolve();
+      expect(home.carryOn()).toEqual({ continues: true });
+      expect(home.hands()).toBeUndefined();
+    }
+    expect((await boot(db)).carryOn()).toEqual({ continues: true });
   });
 });

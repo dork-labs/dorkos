@@ -33,18 +33,18 @@ const fixture = vi.hoisted(() => {
   return { ref, full, adapter, enrollments, dmsStore };
 });
 
-vi.mock('../community-problems.js', async (original) => ({
-  ...(await original<typeof import('../community-problems.js')>()),
-  resolveCommunityOwner: () => 'owner-a',
-}));
+vi.mock('../room-caller.js', () => ({ resolveCaller: () => ({ id: 'owner-a' }) }));
 vi.mock('../../services/core/config-manager.js', () => ({
-  configManager: { get: vi.fn(() => undefined) },
+  configManager: { get: (key: string) => (key === 'spaces' ? { enabled: true } : undefined) },
 }));
-vi.mock('../../services/rooms/index.js', () => ({ getRoomService: () => ({}) }));
+vi.mock('../../services/rooms/index.js', () => ({
+  getRoomService: () => ({ authorRegistry: { isOwner: () => true } }),
+}));
 vi.mock('../../services/communities/remote/dms/agent-dms-store.js', () => ({
   getAgentDmsStore: () => fixture.dmsStore,
 }));
 vi.mock('../../services/communities/remote/state.js', () => ({
+  getOfficialSpace: () => ({ origin: () => null }),
   getRemoteCommunityAdapter: () => fixture.adapter,
   getRemoteCommunityEnrollmentStore: () => ({ activeForOwner: () => fixture.enrollments }),
   getRemotePairingService: () => ({
@@ -70,14 +70,12 @@ vi.mock('../../services/communities/remote/state.js', () => ({
   }),
 }));
 
-import { createRemoteCommunitiesRoutes } from '../remote-communities.js';
+import { remoteCommunityGroups } from './remote-community-groups.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { PinnedHttpError } from '../../services/communities/remote/pinned-origin.js';
 import { entry as projectEntry } from '../../services/communities/remote/adapter/remote-community-projection.js';
 
-const server = listeningServer(
-  honoGroupListener({ path: '/api/communities', routes: createRemoteCommunitiesRoutes() })
-);
+const server = listeningServer(honoGroupListener(remoteCommunityGroups()));
 const base = `/api/communities/${fixture.ref}`;
 
 /** One message in the space, as the adapter projects it. */

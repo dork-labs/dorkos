@@ -241,6 +241,7 @@ const TurnPermissionLevelSchema = z.strictObject({
   auto: z.literal(true).optional(),
   outsider: z.literal(true).optional(),
   teammate: z.array(TeammateOriginSchema).readonly().optional(),
+  byKey: z.literal(true).optional(),
 });
 
 /** One bound: a level, or the receiving runtime's own default (`TurnPermissionBound`). */

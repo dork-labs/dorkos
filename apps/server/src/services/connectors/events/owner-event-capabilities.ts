@@ -14,8 +14,8 @@
  * the agent or the mini app they go to, bound to this owner and this request. It answers `201`
  * once they are on, and `202` while the hosted side has yet to acknowledge them.
  *
- * Saving a signing secret stays a hand route: it wipes the secret off the request before anything
- * else can read it, which the mount does not do.
+ * So does saving a signing secret. The mount drops the secret from the request once the input is
+ * read (`http.secretBody`), and the held statement names where updates come in, never the secret.
  *
  * @module services/connectors/events/owner-event-capabilities
  */
@@ -24,6 +24,7 @@ import { z } from 'zod';
 import { stableStringify } from '@dorkos/shared/capabilities';
 import type { HttpInputRefusal, HttpSurface } from '@dorkos/shared/capabilities';
 import {
+  ConfigureConnectionEventSourceSchema,
   ConnectionEventDefinitionPageSchema,
   ConnectionEventSourceStatusSchema,
   ConnectionEventSubscriptionPageSchema,
@@ -76,7 +77,7 @@ import {
 export interface ConnectionEventDoorDeps {
   readonly store: Pick<ConnectorSubscriptionStore, 'db' | 'list' | 'get' | 'connection'>;
   readonly subscriptions: Pick<ConnectorSubscriptionService, 'discover' | 'remove'>;
-  readonly settings: Pick<ConnectorEventSettingsService, 'describe'>;
+  readonly settings: Pick<ConnectorEventSettingsService, 'configure' | 'describe'>;
   /** Records the owner's choice of updates and switches them on. */
   readonly grants: Pick<ConnectorEventGrantPort, 'describe' | 'approve'>;
   readonly managed: Pick<ManagedEventConsentAuthority, 'reconcile'>;
@@ -372,6 +373,70 @@ const getSourceCapability = defineCapability({
   },
 });
 
+const CONFIGURE_SOURCE_ID = 'connectors.configure_event_source';
+
+/** `connectors.configure_event_source`: save the signing secret an account's updates come with. */
+const configureSourceCapability = defineCapability({
+  id: CONFIGURE_SOURCE_ID,
+  title: 'Save the signing secret for an account’s updates',
+  description:
+    'Save the webhook signing secret and the public address one connected account’s updates come ' +
+    'in at. Only when `setupMode` is `byo_webhook`. The secret never appears in an answer, and ' +
+    'saving it does not prove updates arrive. Waits for the owner to confirm it’s them (`428`). ' +
+    'Only the owner of this DorkOS.',
+  tier: 'act',
+  area: null,
+  areaNote: PERSON_ONLY_NOTE,
+  input: z
+    .object({
+      connectionId: ConnectionId,
+      source: ConfigureConnectionEventSourceSchema.describe('The secret, and the address.'),
+    })
+    .strict(),
+  output: ConnectionEventSourceStatusSchema,
+  surfaces: {
+    http: {
+      method: 'put',
+      path: `${PATH}/source`,
+      stability: 'stable',
+      bodyField: 'source',
+      secretBody: true,
+      stepUp: { kind: 'setting', subject: 'connected apps' },
+      ...EVENT_DOOR,
+    },
+  },
+  stepUpHold: {
+    action: 'connection.credential',
+    readsOwner: true,
+    statement: (deps, { connectionId, source }, { ownerAuthority }) => {
+      try {
+        if (!ownerAuthority) throw new Error('A notification hold needs its owner.');
+        eventDepsOf(deps).store.connection(ownerAuthority, connectionId);
+      } catch (error) {
+        eventsRefusal(deps, CONFIGURE_SOURCE_ID, error);
+      }
+      return {
+        target: connectionId,
+        input: { op: 'set-signing-secret', connectionId, publicOrigin: source.publicOrigin },
+        reason: 'Save a new signing secret for this app’s updates.',
+      };
+    },
+  },
+  invoke: async (deps, { connectionId, source }, context) => {
+    const owner = ownerOf(context);
+    try {
+      const events = eventDepsOf(deps);
+      const connection = events.store.connection(owner, connectionId);
+      return ConnectionEventSourceStatusSchema.parse({
+        ...(await events.settings.configure(owner, connection.providerInstanceId, source)),
+        ...receiversOf(events, connection.toolkit, connectionId),
+      });
+    } catch (error) {
+      eventsRefusal(deps, CONFIGURE_SOURCE_ID, error);
+    }
+  },
+});
+
 /** `connectors.remove_event_subscription`: stop one account's updates going somewhere. */
 const removeSubscriptionCapability = defineCapability({
   id: 'connectors.remove_event_subscription',
@@ -435,6 +500,7 @@ export const connectionEventDomain: CapabilityDomain = {
     listSubscriptionsCapability,
     addSubscriptionCapability,
     getSourceCapability,
+    configureSourceCapability,
     removeSubscriptionCapability,
   ],
 };

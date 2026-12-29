@@ -65,6 +65,7 @@ ask() {
     echo "found $url"
     return 0
   fi
+  # macOS's bash 3.2 cannot parse an odd number of apostrophes in this text.
   body=$(cat <<EOF
 The daily release of v$v waits for QA's GO on this exact commit before it tags.
 
@@ -73,14 +74,16 @@ The daily release of v$v waits for QA's GO on this exact commit before it tags.
 
 Check P, then post a comment on this issue with the GO line for this version and this full P, and DorkOS QA's agent provenance line. The format is in \`/system-release\`. The release tags on its next run once the GO is here. Close this issue after posting it.
 
-**Needs a GO from the PM naming P as well, not only the QA GO** (PM, Dec 16), if the range since the last release has any of:
-- a database or config migration
+**A green \`release-qa\` run for this version, P and release-branch tip counts as QA's GO by itself.** Then there is nothing to post here. A pick that lands after the run moves the tip, and that run stops counting.
+
+**QA's GO doesn't wait for the PM** (PM, Dec 29). These changes need the PM's GO on their own pull request, naming its merged head:
 - a permission, trust or auth change
-- a breaking or removed user feature
-- a default flipped
+- a migration that changes, moves or deletes stored data (not one that only adds tables, columns or indexes)
+- a breaking change or removed feature
+- a changed default
 - a public claim (pricing, sharing, privacy)
 
-If it does, take it to DorkOS PM and post your GO only after the PM names this P in its go.
+The release lead checks for these before each cut. If you find one with no PM GO, tell the release lead and DorkOS PM.
 
 _Opened by daily-release.yml (DOR-5689)._
 EOF

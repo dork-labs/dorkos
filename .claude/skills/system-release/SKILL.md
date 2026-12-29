@@ -122,7 +122,7 @@ If backfilling: write one fragment per missing change under `changelog/unrelease
 
 Verify that any changes to the user-config schema since the last release have a paired `conf` migration. Missing migrations silently break upgrades for existing users, so catch it here before the cut.
 
-Two parts of this are code (DOR-5123), so this check is a second look rather than the only one: every PR runs `scripts/config-migration/check-config-migration.ts` in the required `typecheck` job, and `release-commit.ts` raises the version to the newest `CONFIG_MIGRATIONS` key above the last release. A config migration also means the PM's own GO is needed (6.1).
+Two parts of this are code (DOR-5123), so this check is a second look rather than the only one: every PR runs `scripts/config-migration/check-config-migration.ts` in the required `typecheck` job, and `release-commit.ts` raises the version to the newest `CONFIG_MIGRATIONS` key above the last release. A config migration that changes, moves or deletes stored data also needs the PM's GO on its pull request (6.1).
 
 **Do this check inline in the main context (no subagent).** The diff is small (usually <500 lines) and the judgment calls ("is this an added field with a default? a rename? a type change?") benefit from full project knowledge.
 
@@ -355,26 +355,54 @@ A release is the natural checkpoint for the decision/docs/research records. Land
 
 ### 6.1: Who says go
 
-**Who says go for a daily release (PM, Dec 16).** A routine daily release ships
-on QA's GO at the exact P plus the gate's SHIP, with no PM go per release. The
-PM's own GO, naming P, is still needed when the release carries any of:
+**Who says go for a daily release (PM, Dec 29).** A daily release ships on QA's
+GO at the exact P plus the gate's SHIP. A green `release-qa.yml` run counts as
+QA's GO by itself, and QA doesn't hold it for the PM.
 
-- a database or config migration;
+**The PM's GO** is a comment on the pull request, naming its merged head, from an
+account with OWNER, MEMBER or COLLABORATOR standing and carrying the PM agent's
+provenance line (`contributing/ci.md`, "The PM's GO"). It counts for the release too, unless it
+says otherwise. There is no separate PM GO naming P. It is needed for:
+
 - a permission, trust or auth change;
-- a breaking or removed user feature;
-- a default flipped;
-- anything that makes a public claim (pricing, sharing, privacy).
+- a migration that changes, moves or deletes stored data (one that only adds
+  tables, columns or indexes needs none);
+- a breaking change or removed feature;
+- a changed default;
+- a public claim (pricing, sharing, privacy).
 
-The `QA GO needed` issue lists these, so QA checks the range for them and takes
-any it finds to the PM before posting its GO. The gate does not tell these apart:
-QA holding its GO until the PM's go is what enforces it.
+No code checks this. The release lead looks through the range before each cut,
+and holds the cut if one of those merges has no PM GO.
+
+**The second look, right after the cut.** The daily cut picks P itself, so a merge
+can land between the first look and P. Look at every merge since the first look, up
+to P. If one needs the PM's GO and has none:
+
+1. **Stop the tag at once**, before you ask anyone:
+   `gh variable set DAILY_RELEASE_LIVE -R dork-labs/dorkos --body off`.
+   `DAILY_RELEASE_HOLD` doesn't help here: it stops only new cuts.
+2. **Let any `daily-release` run in progress finish, then check for the tag.** A run
+   reads the switch while it plans, so one already past its plan can still tag.
+   With the tag made, the switch still stops npm: the publish starts in a later run.
+   It doesn't stop the Community image, which builds as soon as the tag is pushed,
+   or a Release Publish run that has already started.
+3. **Tell the PM.** The PM answers with a GO on the pull request, or with what has
+   to change first.
+4. **Only after that answer allows it**, turn the switch back on (`--body on`) and
+   run `action=advance` once (6.3).
+
+While the switch is off, never dispatch `release-publish.yml` by hand: it doesn't
+read the switch. This is the only case where the release lead turns the switch off
+without asking the PM first.
 
 **Every release needs QA and Security to have passed P itself** (DOR-5689).
 However few commits the release holds, the gate refuses without both:
 
-- **QA's GO, always.** A comment from the repo's owner, a member or a
-  collaborator, carrying QA's agent provenance line, with this line on a line
-  of its own:
+- **QA's GO, always, one of two ways.** Either a green `release-qa.yml` run for
+  this version, P and release-branch tip (a pick that lands later moves the
+  tip, and the old run stops counting), or a comment from the repo's owner, a
+  member or a collaborator, carrying QA's agent provenance line, with this line
+  on a line of its own:
   `dorkos-qa-go v1 repo=dork-labs/dorkos version=X.Y.Z p=<full 40-hex P>`
 - **Security, one of two ways.** Either Security's signed marker
   `dorkos-security-release-ok v1 repo=dork-labs/dorkos version=X.Y.Z p=<full 40-hex P>`,
@@ -393,7 +421,8 @@ version got for that same commit, if it is still on one of those issues. Ask
 Security for a RELEASE-OK only when the gate says the range needs it. When the
 gate refuses, it names what is missing and the P it wanted.
 
-**QA's GO, exactly as the gate reads it.** QA gets this same text.
+**A GO posted by hand, exactly as the gate reads it.** QA gets this same text. A
+green `release-qa.yml` run needs none of it.
 
 1. **Where:** a new comment on an issue labelled `release-ok`, one of the 10
    newest, open or closed. The `QA GO needed: vX.Y.Z at <P>` issue is the
@@ -457,7 +486,7 @@ A run that stops part way is safe: the next run resumes it (`RESUME`, or `ROLLBA
 gh run view <run-id> -R dork-labs/dorkos --log | grep -E "Decision: |Pick: "
 ```
 
-Right after the cut, send QA the version and the full P and ask for its GO; never paste the GO line itself when you ask (on a line of its own it counts). Check whether the range needs the PM's GO (6.1). Once the release PR has merged and the tag waits for QA's GO alone, the next run opens (or finds) a `release-ok` issue titled `QA GO needed: vX.Y.Z at <P>` and links it from its summary: QA posts the GO there.
+Right after the cut, send QA the version and the full P and ask for its GO; never paste the GO line itself when you ask (on a line of its own it counts). Then take the second look for merges that need the PM's GO (6.1). Once the release PR has merged and the tag waits for QA's GO alone, the next run opens (or finds) a `release-ok` issue titled `QA GO needed: vX.Y.Z at <P>` and links it from its summary: QA posts the GO there.
 
 ### 6.3: Move it along
 

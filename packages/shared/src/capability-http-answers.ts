@@ -122,6 +122,55 @@ export interface HttpAnswerHeaders {
   cacheControl?: 'private, no-store';
 }
 
+/**
+ * A check the mount runs before anything else on a path, before any bar
+ * (`HttpSurface.precheck`): the answer a hand group's middleware gave
+ * first, kept first once its routes moved onto the mount.
+ *
+ * - `connector-store`: `503` when the connected-apps store's migration
+ *   failed, as every `/api/connectors` route answered.
+ * - `hosted-spaces`: `spaces_disabled` while spaces are off, as the hosted-space
+ *   gate in front of `/api/cloud/communities` answered every write.
+ * - `hub-account-link`: `hub_linked_by_cloud` on a hub, whose DorkOS account
+ *   link belongs to DorkOS Cloud, as the link writes answered there.
+ * - `marketplace`: the marketplace-off `503` (`marketplace_needs_relay` or
+ *   `marketplace_not_started`, with its one sentence) while the marketplace did
+ *   not start or its first extension scan failed, as every `/api/marketplace`
+ *   path answered.
+ * - `relay`: the bare `/api` 404 while Relay is off or did not start, as a
+ *   path under `/api/relay` answered with its routes unmounted.
+ * - `relay-connections`: the same 404 while Relay or its chat-connection
+ *   manager is not running, as the connection routes answered unmounted.
+ * - `computers`: the same 404 while this server holds no agent computer, as
+ *   a path under `/api/computers` answered with its routes unmounted.
+ * - `desktop-managed`: `managed_by_desktop` while the desktop app owns this server's lifecycle, as
+ *   every `/api/admin` path answered, ahead of its rate limit.
+ * - `official-space`: `hosted-spaces`, but a `GET` answers while an official space is configured.
+ * - `session-relay`: the bare `/api` 404 on a hub, or with chatting from the web off.
+ */
+export type HttpPrecheck =
+  | 'connector-store'
+  | 'hosted-spaces'
+  | 'hub-account-link'
+  | 'marketplace'
+  | 'relay'
+  | 'relay-connections'
+  | 'computers'
+  | 'desktop-managed'
+  | 'official-space'
+  | 'session-relay';
+
+/**
+ * The counts a declared rate limit may share with a hand route ({@link HttpRateLimit.budget}). A
+ * closed list.
+ *
+ * - `admin`: ending this process: a restart, and the hand `POST /api/admin/resets`.
+ */
+export const HTTP_RATE_BUDGETS = ['admin'] as const;
+
+/** One of {@link HTTP_RATE_BUDGETS}. */
+export type HttpRateBudget = (typeof HTTP_RATE_BUDGETS)[number];
+
 /** A capability's own rate limit ({@link HttpAnswerSurface.rateLimit}). */
 export interface HttpRateLimit {
   /** The window, in milliseconds. */
@@ -132,7 +181,25 @@ export interface HttpRateLimit {
   headers: 'standard' | 'legacy';
   /** The whole sentence of its `429`. */
   detail: HttpRateLimitSentence;
+  /**
+   * Count in the one budget a hand route counts in too, instead of its own. A call answered `403`
+   * is given back, so a refused caller never spends the calls of one who may act.
+   */
+  budget?: HttpRateBudget;
 }
+
+/**
+ * What a held call may answer when its own caller bar refuses the request that confirms it
+ * ({@link HttpAnswerSurface.refusedConfirm}, `owner_only`). A closed list, each a sentence its hand
+ * route said.
+ */
+export const REFUSED_CONFIRM_SENTENCES = [
+  // Letting an agent use a browser profile (`local-browser.share_profile`).
+  'Only this DorkOS owner, on this computer, can change who uses a profile.',
+] as const;
+
+/** One of {@link REFUSED_CONFIRM_SENTENCES}. */
+export type RefusedConfirmSentence = (typeof REFUSED_CONFIRM_SENTENCES)[number];
 
 /** The optional answer and caller fields of an `HttpSurface`. */
 export interface HttpAnswerSurface {
@@ -166,10 +233,22 @@ export interface HttpAnswerSurface {
    */
   refuseUnknownQuery?: true;
   /**
+   * The body carries a secret (a key, a signing secret), so the mount drops the body from the
+   * request once the input is read: nothing later in the request, and no hold that keeps it, can
+   * read it there. Only on a surface that reads a body.
+   */
+  secretBody?: true;
+  /**
    * Its own rate limit, counted right after its prechecks and before any bar. The path and
    * `/invoke` share one count per caller.
    */
   rateLimit?: HttpRateLimit;
+  /**
+   * With a caller bar and a `hold` step-up: what the browser that asked reads when the bar refuses
+   * its confirm. The bar still runs before anything about the hold, which stays held. Absent, and to
+   * any other browser, a refused confirm reads as no hold.
+   */
+  refusedConfirm?: RefusedConfirmSentence;
   /** With `roomCaller`, the hand route's name the caller is resolved under. Absent, the room routes'. */
   roomCallerDoor?: HttpRoomCallerDoor;
   /**

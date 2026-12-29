@@ -22,9 +22,16 @@ import type {
   MessageOpts,
   TeammateOrigin,
   TurnPermissionBound,
+  TurnPermissionCeiling,
   TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
-import { parseTeammates, remember, storedLimitOf, WRITTEN_MAX } from '@dorkos/shared/merged-holds';
+import {
+  joinCeilings,
+  parseTeammates,
+  remember,
+  storedLimitOf,
+  WRITTEN_MAX,
+} from '@dorkos/shared/merged-holds';
 import { levelOfMode, mergeTeammateOrigins } from '@dorkos/shared/permission-semantics';
 import { logger } from '../../../../lib/logger.js';
 import {
@@ -63,6 +70,12 @@ function noteRaisedElsewhere(id: string): void {
 }
 
 /**
+ * The limit of the API key behind a chat's latest turn, where that turn ran on another computer
+ * since the last one here; `null` when no key below Full autonomy started it.
+ */
+const keyLimits = new Map<string, TurnPermissionCeiling | null>();
+
+/**
  * Hand over (or clear) the database a chat's turn record is kept in: the hold's too.
  *
  * @param handle - The consolidated database; `undefined` clears it.
@@ -73,6 +86,7 @@ export function setChatTurnRecordDb(handle: Db | undefined): void {
   written.clear();
   raisedElsewhere.clear();
   raisedDropped = false;
+  keyLimits.clear();
 }
 
 /**
@@ -118,6 +132,7 @@ export function noteChatTurn(
   opts: MessageOpts | undefined,
   runtime?: AgentRuntime
 ): void {
+  for (const id of chatKeys(sessionId)) keyLimits.delete(id);
   noteTurnLimit(
     sessionId,
     storedLimitOf(opts?.permissionCeiling, startHeldTo(runtime, level, opts))
@@ -159,21 +174,31 @@ export function noteChatTeammates(
 
 /**
  * Add what a turn on another computer carried to its chat's row (W17), under every id the chat
- * answers to, in the caller's transaction when one is open. Its limit is not known here, so a held
- * one reads as the runtime's default. Nothing this process remembers writing is trusted after: the
+ * answers to, in the caller's transaction when one is open. A held one reads as the runtime's
+ * default, with the limit of the API key behind it beside that. Nothing this process remembers writing is trusted after: the
  * caller's transaction may be undone. A row that exists is changed as it is, whatever its birth
  * still waits for ({@link writeChatRow} would refuse it, each time).
  *
  * @param sessionId - The chat, by any id it answers to.
  * @param marks - The marks to add.
+ * @param keyLimit - The whole key limit the chat then has, when one is to be kept.
  * @returns Whether they were written. Never throws.
  */
-export function raiseChatRow(sessionId: string, marks: TurnMarks): boolean {
+export function raiseChatRow(
+  sessionId: string,
+  marks: TurnMarks,
+  keyLimit?: TurnPermissionCeiling
+): boolean {
   const handle = db;
   const set: Parameters<typeof writeChatRow>[1] = {};
-  if (marks.outsider === true) {
-    holdWithNoLimit(sessionId);
-    Object.assign(set, { lastTurnHeld: true, lastTurnLimit: null });
+  if (marks.outsider === true || keyLimit !== undefined) {
+    const held = marks.outsider === true || lastTurnHeld(sessionId);
+    holdWithNoLimit(sessionId, held);
+    if (held) set.lastTurnHeld = true;
+    set.lastTurnLimit = keyLimit === undefined ? null : limitElsewhere(held, keyLimit);
+  }
+  if (keyLimit !== undefined) {
+    for (const id of chatKeys(sessionId)) remember(keyLimits, id, keyLimit);
   }
   const kept = marks.teammate === undefined ? undefined : storedTeammatesOf(sessionId);
   // A record that cannot be read stays as it is: it already holds every later start.
@@ -201,6 +226,39 @@ export function raiseChatRow(sessionId: string, marks: TurnMarks): boolean {
     });
     return false;
   }
+}
+
+/** A key's limit as the row keeps it after a turn elsewhere, beside the hold when there is one. */
+function limitElsewhere(held: boolean, keyLimit: TurnPermissionCeiling | undefined): string {
+  return storedLimitOf(held ? joinCeilings('runtime-default', keyLimit) : keyLimit);
+}
+
+/**
+ * The key limit a turn on another computer left on a chat since the last turn here: `null` when
+ * that turn had none, `undefined` when no such turn is known to this process.
+ *
+ * @param sessionId - The chat, by any id it answers to.
+ */
+export function keyLimitElsewhere(sessionId: string): TurnPermissionCeiling | null | undefined {
+  const id = chatKeys(sessionId).find((key) => keyLimits.has(key));
+  return id === undefined ? undefined : keyLimits.get(id);
+}
+
+/**
+ * Replace a chat's key limit with that of a turn that started on another computer, as a turn here
+ * does ({@link noteChatTurn}). The hold stays as it is. Never throws.
+ *
+ * @param sessionId - The chat, by any id it answers to.
+ * @param keyLimit - The turn's key limit; `undefined` for none.
+ */
+export function replaceKeyLimit(
+  sessionId: string,
+  keyLimit: TurnPermissionCeiling | undefined
+): void {
+  for (const id of chatKeys(sessionId)) remember(keyLimits, id, keyLimit ?? null);
+  const held = lastTurnHeld(sessionId);
+  noteTurnLimit(sessionId, limitElsewhere(held, keyLimit));
+  noteTurnHold(sessionId, held);
 }
 
 /**

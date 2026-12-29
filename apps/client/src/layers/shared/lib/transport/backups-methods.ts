@@ -23,8 +23,10 @@ export function createBackupsMethods(
     async removeBackup(name: string): Promise<void> {
       await api.call('config.remove_backup', { path: { name } });
     },
-    moveBackup(name: string, destination: string): Promise<BackupMoveResponse> {
-      return moveApi.call('config.move_backup', { path: { name }, body: { destination } });
+    async moveBackup(name: string, destination: string): Promise<BackupMoveResponse> {
+      // The person's own write: it never answers `202 approval_required`.
+      const call = { path: { name }, body: { destination } };
+      return (await moveApi.call('config.move_backup', call)) as BackupMoveResponse;
     },
   };
 }

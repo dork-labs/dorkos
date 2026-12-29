@@ -54,11 +54,11 @@ export interface HoldRecord {
   action: HeldActionDescription;
 }
 
-/** Who is cancelling a hold. */
+/** Who is cancelling a hold. `chats` is every chat the call was verified to come from. */
 export type HoldCanceller =
   | { kind: 'person' }
-  | { kind: 'agent'; agentPath: string; name: string; sessionId?: string }
-  | { kind: 'unidentified'; sessionId?: string };
+  | { kind: 'agent'; agentPath: string; name: string; chats?: readonly string[] }
+  | { kind: 'unidentified'; chats?: readonly string[] };
 
 /**
  * A canceller's name, as the agent's tool result and the row say it.

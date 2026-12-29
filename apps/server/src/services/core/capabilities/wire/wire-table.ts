@@ -135,6 +135,8 @@ export const WIRE_BUCKET_3: ReadonlySet<string> = new Set([
   'marketplace.link',
   'mcp.test',
   'mcp.browser_preset',
+  // The app's own way to change an agent; an agent uses `operator.update_agent`.
+  'mesh.update_agent',
 ]);
 
 /**
@@ -182,6 +184,7 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'local-browser.forget_sign_ins',
   'local-browser.delete_profile',
   'local-browser.open_window',
+  'local-browser.share_profile',
   'local-browser.select_tab',
   'local-browser.navigate',
   'local-browser.take_over',
@@ -204,6 +207,7 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'relay.test_binding',
   'diff.revert',
   'relay.add_mailbox',
+  'admin.restart',
   'config.set_default_agent',
   'templates.create',
   'templates.delete',
@@ -232,6 +236,7 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'marketplace.check_files',
   'marketplace.create_source_refresh',
   'marketplace.install_package',
+  'marketplace.preview_package',
   'marketplace.apply_updates',
   'marketplace.create_dev_link',
   'marketplace.uninstall_package',
@@ -267,6 +272,9 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'runtime-control.release',
   'runtime-control.cancel',
   'sessions.report_stream_health',
+  'sessions.send_queued_message',
+  'sessions.run_command_intent',
+  'sessions.send_widget_action',
   'sessions.mark_opened',
   'sessions.update',
   'sessions.fork',
@@ -300,8 +308,12 @@ export const WIRE_UNBUCKETED: ReadonlySet<string> = new Set([
   'harness.create_sync',
   'harness.move_skill',
   'lan-access.set',
+  'session-relay.link_hub',
   'session-relay.set_level',
   'feedback.create',
+  'runtimes.check_key',
+  'runtimes.check_provider_key',
+  'connectors.request_review',
 ]);
 
 /** What the home does with one call from an agent computer. */

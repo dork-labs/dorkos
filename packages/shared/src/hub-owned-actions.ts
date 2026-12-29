@@ -29,6 +29,7 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   // agent computer, so the same changes the hand routes refused there are named here.
   ['mesh.register_agent', 'agents'],
   ['mesh.remove_agent', 'agents'],
+  ['mesh.update_agent', 'agents'],
   ['mesh.delete_agent_data', 'agents'],
   ['mesh.deny_folder', 'agents'],
   ['mesh.clear_denial', 'agents'],
@@ -110,6 +111,7 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['local-browser.forget_sign_ins', 'browser'],
   ['local-browser.delete_profile', 'browser'],
   ['local-browser.open_window', 'browser'],
+  ['local-browser.share_profile', 'browser'],
   ['local-browser.select_tab', 'browser'],
   ['local-browser.navigate', 'browser'],
   ['local-browser.take_over', 'browser'],
@@ -137,6 +139,7 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['mesh_discover', 'agents'],
   ['diff.revert', 'reviewed edits'],
   ['relay.add_mailbox', 'connections'],
+  ['admin.restart', 'restarts'],
   ['config.set_default_agent', 'settings'],
   ['templates.create', 'agent templates'],
   ['templates.delete', 'agent templates'],
@@ -190,6 +193,7 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['marketplace.prune_cache', 'packages'],
   ['marketplace.review_held_back', 'packages'],
   ['marketplace.check_files', 'packages'],
+  ['marketplace.preview_package', 'packages'],
   ['marketplace.create_source_refresh', 'packages'],
   ['marketplace.install_package', 'packages'],
   ['marketplace.apply_updates', 'packages'],
@@ -229,6 +233,9 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['runtime-control.cancel', 'chat starts'],
   // What the app's own window reports or looks up, and no window opens on an agent computer.
   ['sessions.report_stream_health', 'window reports'],
+  ['sessions.send_queued_message', 'chat queue'],
+  ['sessions.run_command_intent', 'chat commands'],
+  ['sessions.send_widget_action', 'widget clicks'],
   ['sessions.mark_opened', 'window reports'],
   // A chat's settings and title, changed where the person's app is.
   ['sessions.update', 'chat settings'],
@@ -264,7 +271,12 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['harness.move_skill', 'agent files'],
   ['lan-access.set', 'network access'],
   ['session-relay.set_level', 'chat from the web'],
+  ['session-relay.link_hub', 'chat from the web'],
   ['feedback.create', 'reports to the DorkOS team'],
+  // Trying a runtime's key, and asking the owner to review an account change (DOR-4978).
+  ['runtimes.check_key', 'sign-ins'],
+  ['runtimes.check_provider_key', 'sign-ins'],
+  ['connectors.request_review', 'connections'],
 ]);
 
 /**

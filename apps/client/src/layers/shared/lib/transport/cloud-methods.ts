@@ -201,7 +201,7 @@ export function createCloudMethods(baseUrl: string) {
       useCredits: boolean
     ): Promise<CloudCreditsStatus> {
       const body = { runtime, useCredits };
-      return (await api.call('cloud.updateCreditsDefault', { body })) as CloudCreditsStatus;
+      return (await api.call('cloud.set_default_credits', { body })) as CloudCreditsStatus;
     },
 
     async undoFilledCloudCredits(): Promise<CloudCreditsStatus> {

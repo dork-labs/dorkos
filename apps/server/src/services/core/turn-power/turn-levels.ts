@@ -37,7 +37,6 @@ import type { StreamEvent } from '@dorkos/shared/types';
 import {
   agentMarksRunning,
   applyTurnMarks,
-  ceilingCarrying,
   marksForTurn,
   marksHold,
   marksOfLevel,
@@ -263,21 +262,6 @@ function deepFreeze<T>(value: T): T {
     Object.freeze(value);
   }
   return value;
-}
-
-/**
- * The record work a caller starts must carry because a teammate's chain started the caller's turn,
- * or `undefined` when none did. Read by `session_start`, which sends it as the new session's
- * ceiling. It lowers nothing (`ceilingCarrying`).
- *
- * @param sessionId - The calling session, when the surface verified one.
- * @param agentPath - The calling agent's home, from its verified identity.
- */
-export function markedBoundOf(
-  sessionId: string | null | undefined,
-  agentPath: string | undefined
-): TurnPermissionCeiling | undefined {
-  return ceilingCarrying(marksOf(sessionId, agentPath));
 }
 
 /**

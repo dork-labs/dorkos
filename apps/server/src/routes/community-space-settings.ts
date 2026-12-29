@@ -12,7 +12,7 @@
  * @module routes/community-space-settings
  */
 import type { Context, Hono } from 'hono';
-import { problem, problemBody, sendProblem, type ProblemStatus } from '@dorkos/http-kit';
+import { problem, sendProblem, type ProblemStatus } from '@dorkos/http-kit';
 import type { ProblemCode } from '@dorkos/shared/problem';
 import { CommunityRefSchema } from '@dorkos/shared/community-adapter';
 import {
@@ -21,7 +21,6 @@ import {
 } from '@dorkos/shared/community-space-settings';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
-import { assessPerson, type PersonBarCopy, type PersonRefusal } from '../lib/http/person-bar.js';
 import {
   RemoteConnectionAuthorizationError,
   RemoteConnectionNotFoundError,
@@ -30,7 +29,7 @@ import {
   SpaceReadRefusedError,
   type SpaceSettingsReader,
 } from '../services/communities/remote/settings/index.js';
-import { presentsProgramCredential } from '../lib/http/program-credential.js';
+import { assessSpaceReader } from './space-owner-bar.js';
 
 /**
  * The problem code a space's own refusal goes out as, by its status. Its
@@ -45,36 +44,6 @@ const CODE_BY_SPACE_STATUS: Readonly<Record<SpaceReadRefusedError['status'], Pro
   502: 'upstream_unavailable',
   503: 'temporarily_unavailable',
 };
-
-/** What these reads say when the caller is not the person at the app. */
-const PERSON_BAR: PersonBarCopy = {
-  code: 'person_only',
-  subject: 'a space’s settings',
-  agent: 'Only a person can read a space’s settings, not an agent.',
-};
-
-/**
- * The person bar every person-only route shares (`assessPerson`: another site's page, an agent's
- * identity or an approval token, and anything but a browser session under login), and one more:
- * no bearer of any kind, so an API key never reads a space's settings in any posture. Run before
- * the owner check, so a refused caller learns nothing about which connections exist.
- *
- * @param c - The request's context.
- * @returns The refusal to answer with, or `null` when the person at the app is asking.
- */
-export function refuseNonPerson(c: Context<ApiEnv>): PersonRefusal | null {
-  const facts = honoRequestFacts(c);
-  const refusal = assessPerson(facts, PERSON_BAR);
-  if (refusal) return refusal;
-  if (facts.user?.credential === 'api-key' || presentsProgramCredential(facts))
-    return {
-      status: 403,
-      body: problemBody(PERSON_BAR.code, {
-        detail: 'Read a space’s settings in the app, not with a key.',
-      }),
-    };
-  return null;
-}
 
 /**
  * Add the four space settings reads to the connection routes.
@@ -92,8 +61,8 @@ export function addSpaceSettingsRoutes(
     router.get(`/:ref/space/${read}`, async (c) => {
       // Nothing here, answer or refusal, is for any cache between the app and this server.
       c.header('Cache-Control', 'no-store');
-      const refused = refuseNonPerson(c);
-      if (refused) return sendProblem(c, refused.body);
+      const refused = assessSpaceReader(honoRequestFacts(c));
+      if (refused) return sendProblem(c, refused);
       const owner = resolveCommunityOwner(c);
       if (typeof owner !== 'string') return owner;
       const ref = CommunityRefSchema.safeParse(c.req.param('ref'));

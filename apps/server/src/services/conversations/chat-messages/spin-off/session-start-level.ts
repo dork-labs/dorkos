@@ -1,12 +1,14 @@
 /**
- * The permission level a start reports: the one the new chat's turns run at.
+ * The permission level a start reports: the one the new chat's turns run at, in its answer and,
+ * for a start an API key's work asks for, on its approval card.
  *
  * @module services/conversations/chat-messages/spin-off/session-start-level
  */
 import type { AgentRuntime, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
-import { isNoLooserThan, levelOfMode } from '@dorkos/shared/permission-semantics';
+import { ceilingIsByKey, isNoLooserThan, levelOfMode } from '@dorkos/shared/permission-semantics';
 import type { CallingChat, SessionStartPermission } from './session-start-permission.js';
 import type { StartServices } from './start-services.js';
+import { checkedStart, type SessionStartCallerResolver } from './session-start-preflight.js';
 
 /**
  * The granted permission, restated at the mode the chat runs at.
@@ -50,4 +52,30 @@ export async function permissionItRunsAt(
       isNoLooserThan(level, callerLevel) &&
       isNoLooserThan(callerLevel, level),
   };
+}
+
+/**
+ * The mode a chat will run at when the calling chat's turn is held to an API key's limit, for its
+ * approval card: the agent's own level may be higher than what the start names. `undefined` for any
+ * other call, and for a start that would be refused, whose card shows what was asked.
+ *
+ * @param services - The live services supplied by startup.
+ * @param deps - Shared MCP tool dependencies.
+ * @param args - The call's arguments.
+ * @param caller - The calling chat, from server-bound state.
+ */
+export async function limitedStartMode(
+  services: StartServices,
+  deps: Parameters<typeof checkedStart>[1],
+  args: Parameters<typeof checkedStart>[2],
+  caller: NonNullable<ReturnType<SessionStartCallerResolver>>
+): Promise<string | undefined> {
+  if (!ceilingIsByKey(services.markedBoundOf(caller.sessionId, caller.agentPath))) return undefined;
+  const checked = await checkedStart(services, deps, args, () => ({ ...caller, raisedCard: true }));
+  if ('content' in checked) return undefined;
+  const { runtime, sessionId, agentPath, cwd, permission, markedCeiling } = checked;
+  const { permissionCeiling } = markedCeiling;
+  const chat = checked.caller.chat;
+  const start = { runtime, sessionId, agentPath, cwd, chat, permissionCeiling };
+  return (await permissionItRunsAt(services, permission, start)).mode;
 }

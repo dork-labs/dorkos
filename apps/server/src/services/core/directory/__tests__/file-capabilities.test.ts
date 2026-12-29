@@ -98,11 +98,12 @@ describe('the file doors', () => {
     }
   });
 
-  it('are one of only five refusals that carry fields to the caller', () => {
+  it('are one of only six refusals that carry fields to the caller', () => {
     // The others are a chat route's "another agent answers that chat" (A1 ruling R6), the claim
-    // feed's own (DOR-4978), the rule a shell's Linear query broke (DOR-5645), and the address of
-    // a link that is already on.
+    // feed's own (DOR-4978), the rule a shell's Linear query broke (DOR-5645), the address of
+    // a link that is already on, and what a service said no to a runtime's key with.
     expect(codesThatCarry()).toEqual([
+      'RUNTIME_KEY_REFUSED',
       'FILE_CHANGED_SINCE_OPENED',
       'CHAT_ALREADY_BOUND',
       'LINEAR_QUERY_REFUSED',

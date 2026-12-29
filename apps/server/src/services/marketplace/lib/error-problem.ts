@@ -1,7 +1,6 @@
 /**
  * What a marketplace error answers over HTTP: a problem document with a fixed
- * sentence, shared by the hand routes (`routes/marketplace/*`) and the reads
- * the capability mount serves (`../doors/`).
+ * sentence, for the marketplace's capabilities (`../doors/`).
  *
  * @module services/marketplace/lib/error-problem
  */
@@ -42,7 +41,7 @@ import { logger } from '../../../lib/logger.js';
  *
  * An error another domain throws through an install (a chat app connection's
  * clash, say) is mapped by the caller's own `known`, so this module imports
- * no other domain (`routes/marketplace/shared.ts` passes it).
+ * no other domain (`doors/marketplace-write-refusals.ts` passes it).
  *
  * @param err - The error thrown by the installer, uninstall flow, update
  *   flow, resolver, or fetcher.

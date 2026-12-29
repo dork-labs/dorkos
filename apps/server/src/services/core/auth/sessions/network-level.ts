@@ -67,29 +67,6 @@ export const NOT_FROM_NETWORK = 'NOT_FROM_NETWORK';
  */
 export const NETWORK_ACTION_REFUSAL = 'Do this at this computer.';
 
-/**
- * What a network sign-in reads when it answers with a standing yes: an
- * approval's "Always allow", a tool prompt's always-allow, an extension's "next
- * time, on its own". From the network an answer is Allow once or Deny, never a yes
- * that outlives the request (DOR-2969).
- */
-export const NETWORK_STANDING_YES_REFUSAL = 'Always allow is only available at this computer.';
-
-/**
- * The refusal for a standing yes from the network, or `undefined` when the request
- * is not from the network or the answer is not a standing one.
- *
- * @param facts - The request's TCP peer, raw headers and ingress.
- * @param standing - Whether the answer would outlive this request.
- */
-export function refuseStandingYesFromNetwork(
-  facts: ClassifierFacts,
-  standing: boolean
-): { error: string; code: typeof NOT_FROM_NETWORK } | undefined {
-  if (!standing || !isFromNetwork(facts)) return undefined;
-  return { error: NETWORK_STANDING_YES_REFUSAL, code: NOT_FROM_NETWORK };
-}
-
 /** What kind of action a refused route is, for tests and the audit of the list. */
 export type NetworkRefusedSurface =
   | 'terminal'

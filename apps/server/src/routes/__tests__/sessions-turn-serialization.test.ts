@@ -80,7 +80,7 @@ vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn(async () => null
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import {
   getOrCreateProjector,
   disposeProjector,
@@ -92,7 +92,7 @@ import { sessionTurnQueue } from '../../services/session/trigger-turn.js';
 const admission = new MainRequestAdmission();
 
 /** ONE listener for the whole file (DOR-483); see the cross-client suite. */
-const server = listeningServer(composedListener(admission));
+const server = listeningServer(composedListener(admission, withTurnControls()));
 
 const SESSION_ID = '00000000-0000-4000-8000-0000000000bb';
 /** The id the runtime assigns to a brand-new session mid-first-turn. */

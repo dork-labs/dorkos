@@ -89,6 +89,7 @@ import {
   type ConnectionOwnerServices,
 } from '../../services/connectors/resources/owner-capabilities.js';
 import { enrichTopology } from '../../routes/mesh-topology.js';
+import { agentUpdatePort } from '../../routes/mesh-agent-patch-http.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
 import { captureClientError } from '../../services/telemetry/reporters/error-reporter.js';
 import { feedbackDoorDeps } from './capability-wiring/doors/feedback-wiring.js';
@@ -144,6 +145,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   deps: WireMcpTasksAndSkillsResult['deps'];
   connectorRoutes: MountCoreRoutesResult['connectorRoutes'];
   connectionAccessDeps: MountCoreRoutesResult['connectionAccessDeps'];
+  providerKeyDeps: MountCoreRoutesResult['providerKeyDeps'];
   connectorProgramPrincipals: WireConnectorServicesResult['connectorProgramPrincipals'];
   connectorEventSubscriptions: WireConnectorEventsAndApprovalsResult['connectorEventSubscriptions'];
   connectorOwnsAgent: WireConnectorServicesResult['connectorOwnsAgent'];
@@ -315,7 +317,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       },
       // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
       connectionAccessDeps: built.connectionAccessDeps,
-      providerKeyDeps: connectorRoutes.providers,
+      providerKeyDeps: built.providerKeyDeps,
       // DOR-4978: the stores live where the extension routes keep them.
       ...extensionPersonDoorDeps(refs.extensionManager, activityService, deps.extensions),
       ...extensionCallDoorDeps(() => refs.meshCore), // a mini app's forwards and rooms
@@ -343,7 +345,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         chatTurnCapabilityDeps(() => refs.meshCore).chatTurnDeps
       ), // agent.send and its runs (DOR-5319)
       // `approvals.withdraw`: an agent takes back its own waiting request (DOR-4586).
-      approvalWithdrawDeps: { db },
+      approvalWithdrawDeps: { db, declinedHooks: (page) => approvalService.declinedHooks(page) },
       // `link.resolve`: what a `/r/<dork-uri>` link opens, for the caller (DOR-5046).
       linkDeps: {
         lookups: createDorkLinkLookups({
@@ -380,6 +382,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
             projectPlacementById: projectComputerPlacementById,
           },
           seedHeartbeatFile,
+          agentUpdate: agentUpdatePort,
         },
       }),
       workClaimDeps: workClaims.capabilityDeps,

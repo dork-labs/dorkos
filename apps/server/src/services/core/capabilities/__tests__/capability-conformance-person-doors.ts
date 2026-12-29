@@ -60,7 +60,13 @@ export const conformancePersonDoorDeps: Pick<
     modes: () => {
       throw new Error('no Agent browser runs in conformance');
     },
-    profiles: { list: () => [], get: () => undefined, unbind: () => undefined },
+    profiles: {
+      list: () => [],
+      get: () => undefined,
+      bind: () => undefined,
+      unbind: () => undefined,
+    },
+    sharing: { agent: () => undefined },
     controls: {} as never,
     removal: {} as never,
     refusalOf: () => undefined,
@@ -118,7 +124,12 @@ export const conformancePersonDoorDeps: Pick<
         throw new Error('no provider runs in conformance');
       },
     },
-    credentialStore: { delete: async () => undefined },
+    credentialStore: {
+      put: async () => {
+        throw new Error('no key is saved in conformance');
+      },
+      delete: async () => undefined,
+    },
   },
   // `GET /api/notifications`: an empty Inbox (DOR-4978).
   // Its writes refuse a caller the mount handed no answer about, before these run.
@@ -256,6 +267,7 @@ export const conformancePersonDoorDeps: Pick<
     devices: () => [],
     passkeys: { readKeys: () => null, keysUnreadable: () => false },
     withPinLock: async (change) => change(),
+    link: async () => ({ ok: false, reason: 'bad-code' }),
     recordAudit: () => undefined,
   },
   // Published pages (publish-and-share §8): no DorkOS Publish address and no key, so every

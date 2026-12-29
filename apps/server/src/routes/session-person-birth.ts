@@ -3,7 +3,6 @@ import type { MeshCore } from '@dorkos/mesh';
 import type { Problem } from '@dorkos/shared/problem';
 import type { RequestFacts } from '../http/request-facts.js';
 import { BoundaryError, validateBoundaryOrDorkHome } from '../lib/boundary.js';
-import { clearsTheAgentBar } from '../lib/caller-authority.js';
 import { readOwnerAccount } from '../services/core/auth/index.js';
 import { PreparedSettingsWriteError } from '../services/core/runtime-seam/prepared-settings-write.js';
 import type { PersonChatBinding } from '../services/core/runtime-seam/person-draft-settings.js';
@@ -128,20 +127,6 @@ export function personChatCallerOf(facts: RequestFacts): PersonChatCaller {
   return {
     refusal: () => assessSessionLocationPerson(facts),
     ownerKey: () => sessionLocationOwnerId(facts),
-  };
-}
-
-/**
- * Who asks a hand route for a pending room seat, from its own request facts.
- *
- * @param facts - The request's facts.
- */
-export function roomSeatCallerOf(facts: RequestFacts): RoomSeatCaller {
-  return {
-    refusal: () => assessSessionLocationPerson(facts),
-    get clearsAgentBar() {
-      return clearsTheAgentBar(facts);
-    },
   };
 }
 

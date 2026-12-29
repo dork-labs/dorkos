@@ -8,6 +8,10 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { ApprovalService } from '../../services/core/approvals/approval-service.js';
 import { approvalGroups } from './approval-groups.js';
+import { createCapabilityHttpRoutes } from '../capability-http.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { declinedHooksCapability } from '../../services/core/approvals/doors/declined-hooks-capability.js';
+import { noopLogger } from '@dorkos/shared/logger';
 import { hookProjectionBinding } from '../../services/core/approvals/computer-asks/index.js';
 import {
   describeHookProjection,
@@ -69,10 +73,25 @@ afterEach(() => {
   db.$client.close();
   vi.restoreAllMocks();
 });
+/** The declined list, which the capability mount serves (DOR-4978). */
+function declinedList() {
+  const capabilities = [declinedHooksCapability];
+  const registry = composeRegistry([{ name: 'approvals', capabilities }], {
+    logger: noopLogger,
+    approvalWithdrawDeps: { db, declinedHooks: (page) => service.declinedHooks(page) },
+  });
+  return {
+    path: '/',
+    routes: createCapabilityHttpRoutes({ registry: () => registry, capabilities }),
+  };
+}
 function app(login: boolean, credential?: 'cookie' | 'api-key') {
   return target.mount(
     honoGroupListener(
-      approvalGroups(service, { dorkHome: '/test-home', isLoginEnabled: () => login }),
+      [
+        ...approvalGroups(service, { dorkHome: '/test-home', isLoginEnabled: () => login }),
+        declinedList(),
+      ],
       {
         before: async (c, next) => {
           if (credential) {

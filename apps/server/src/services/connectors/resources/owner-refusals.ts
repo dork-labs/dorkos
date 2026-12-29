@@ -347,6 +347,18 @@ export const NOT_FROM_THIS_DEVICE: ConnectorProblem = {
   detail: 'Do this at this computer, or on a device you let run agents.',
 };
 
+/** A write that raises an agent's power, from the network, as every raise from there answers. */
+export const RAISE_NOT_FROM_NETWORK: ConnectorProblem = {
+  code: 'not_from_network',
+  detail: 'Raising permissions works only at this computer.',
+};
+
+/** A write no caller of its kind may run from the network, as the mount answers one. */
+export const WRITE_NOT_FROM_NETWORK: ConnectorProblem = {
+  code: 'not_from_network',
+  detail: 'Do this at this computer.',
+};
+
 /** The tool code {@link NOT_FROM_THIS_DEVICE} is thrown with. */
 export const NOT_FROM_THIS_DEVICE_TOOL_CODE = 'CONNECTION_NOT_FROM_THIS_DEVICE';
 

@@ -1,18 +1,12 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
-  agents,
   notifications,
   authors,
   rooms,
   roomMembers,
   roomSessions,
   eq,
-  createDb,
   roomReportOutbox,
-  runMigrations,
   sessionMetadata,
   sessionStartedBy,
   type Db,
@@ -25,84 +19,14 @@ import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
 import type { TurnMarks } from '../../../core/turn-power/turn-marks.js';
 import { HandoffOutboxStore } from '../../../rooms/handoff/outbox/handoff-outbox-store.js';
 import { ChatReportBack, type ChatReportBackDeps } from '../chat-report-back.js';
+import { AT, closeReportFixture, fixture, MARKS, PATH } from './report-back-restart.fixture.js';
 import { REPORT_DETAIL_MAX } from '../report-back/report-words.js';
 
-const AT = '2026-11-20T12:00:00.000Z';
-const PATH = '/agents/river';
-const MARKS = { outsider: true as const, teammate: [{ roomId: 'space', authorId: 'a-teammate' }] };
-let home: string | undefined;
-const handles: Db[] = [];
 afterEach(() => {
   noteRoomTurnWords('child', false);
   vi.useRealTimers();
-  for (const db of handles.splice(0)) if (db.$client.open) db.$client.close();
-  if (home) rmSync(home, { recursive: true, force: true });
+  closeReportFixture();
 });
-
-function fixture() {
-  home = mkdtempSync(join(tmpdir(), 'report-restart-'));
-  const file = join(home, 'reports.sqlite');
-  const open = () => {
-    const db = createDb(file);
-    handles.push(db);
-    runMigrations(db);
-    return db;
-  };
-  const db = open();
-  db.insert(agents)
-    .values({
-      id: 'river',
-      name: 'river',
-      runtime: 'claude-code',
-      projectPath: PATH,
-      registeredAt: AT,
-      updatedAt: AT,
-    })
-    .run();
-  for (const sessionId of ['child', 'parent'])
-    db.insert(sessionMetadata)
-      .values({
-        sessionId,
-        runtime: 'claude-code',
-        agentPath: PATH,
-        launchOrigin: 'interactive',
-        createdAt: AT,
-      })
-      .run();
-  db.insert(sessionStartedBy)
-    .values({
-      sessionId: 'child',
-      kind: 'chat',
-      startedBySessionId: 'parent',
-      reportBack: true,
-      createdAt: AT,
-    })
-    .run();
-  const send = vi
-    .fn()
-    .mockResolvedValue({ messageId: 'one-report', chatId: 'parent', status: 'queued' });
-  const deps: ChatReportBackDeps = {
-    service: { send },
-    store: { listStopsOf: () => [], latestInterruptFrom: () => undefined },
-    reportTargetOf: () => ({ parentSessionId: 'parent' }),
-    agentPathOf: async () => PATH,
-    marksOfTurn: () => MARKS,
-    holdsBackgroundWork: async () => true,
-    statusOf: () => null,
-    history: async () => [
-      {
-        id: 'last-answer',
-        role: 'assistant',
-        content: 'The waiting work is ready.',
-        timestamp: AT,
-      },
-    ],
-    delay: async () => {},
-    later: () => {},
-    now: () => Date.parse(AT),
-  };
-  return { db, open, send, deps };
-}
 
 function makeSeat(db: Db) {
   db.insert(authors)

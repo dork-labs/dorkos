@@ -39,6 +39,7 @@ const KEPT: Record<string, string> = {
   'services/core/approvals/agent-raise/agent-raise-cards.ts': 'config',
   'services/core/operator/agent-config.ts': "other agents' config",
   'services/core/operator/agent-file-inputs.ts': 'setup files',
+  'routes/mesh-agent-patch-http.ts': 'setup files (an agent’s details, by its id)',
   'services/core/operator/agent-tools/account-tools.ts': 'config (through core-tool-reach)',
   'services/core/operator/agent-chats/max-agent-chats-capability.ts': 'config',
   'services/runtimes/claude-code/folder-settings/agent-extensions-deny.ts': 'extensions folder',

@@ -148,6 +148,22 @@
       "reason": "The chat-connection setup reads' titles and documented refusals (DOR-4978), worded as the hand routes' OpenAPI summaries were: a chat connection is the Connections-domain entity the person set up (Telegram, Slack)."
     },
     {
+      "path": "apps/server/src/services/core/runtime-doors/chat-turns/command-intent-capability.ts",
+      "terms": ["session", "sessions"],
+      "reason": "The chat command's API description, moved from the API document word for word (DOR-4978): a session id, the `/api/sessions` paths and a runtime's own session are API terms a program reads, not words the app shows."
+    },
+    {
+      "path": "apps/server/src/services/core/runtime-doors/chat-turns/send-message-capability.ts",
+      "terms": ["session", "sessions", "conversation"],
+      "reason": "The message endpoint's API description and refusals, moved from the API document word for word (DOR-4978): a session id, the `/api/sessions` paths and a runtime's own session are API terms a program reads, not words the app shows."
+    },
+    {
+      "path": "apps/server/src/routes/session-send-message.ts",
+      "terms": ["session"],
+      "contains": "No session has this id. To start a new one, send create: true.",
+      "reason": "The 404 a program gets for an id nobody started, moved from the message route word for word (DOR-4978). It is about the `sessionId` the caller sent."
+    },
+    {
       "path": "apps/server/src/services/relay/bus-doors/relay-connection-doors.ts",
       "terms": ["connection"],
       "reason": "The chat-connection doors' titles and documented refusals (turn off, event log, recent chats) moved onto the capability mount (DOR-4978), worded as the hand routes' OpenAPI summaries were: a chat connection is the Connections-domain entity the person set up (Telegram, Slack), not network health."
@@ -1251,6 +1267,28 @@
       "terms": ["connection"],
       "contains": "A chat route keeps its connection and chat kind.",
       "reason": "The chat route writes (A1 ruling R6, DOR-4978): a Telegram, Slack or webhook hookup is a connection, the Connections-domain noun the app uses, not network health."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/space-agent-capabilities.ts",
+      "terms": ["connection"],
+      "reason": "DOR-4978. Descriptions of the owner's agents in a space, for the developer API reference: the connection is the owner's link to a space, the resource /api/community-connections names, never network health."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/space-doors.ts",
+      "terms": ["connection", "community", "session"],
+      "reason": "DOR-4978. The refusals every /api/communities door documents, for the developer API reference: the owner's link to a space, the X-DorkOS-Community-Owner header by its code name, and a signed-in browser session, which is a sign-in, not a chat."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/space-conduct-capabilities.ts",
+      "terms": ["community"],
+      "contains": "X-DorkOS-Community-Owner",
+      "reason": "DOR-4978. The request header's own code name, for the developer API reference."
+    },
+    {
+      "path": "apps/server/src/services/communities/doors/connection-problem.ts",
+      "terms": ["connection"],
+      "contains": "That space connection doesn’t exist.",
+      "reason": "The owner's stored link to a space (DOR-4978): the resource /api/community-connections names, a Connections-domain noun, not network health."
     }
   ]
 }

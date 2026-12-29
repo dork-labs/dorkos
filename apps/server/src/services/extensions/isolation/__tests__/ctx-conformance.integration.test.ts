@@ -10,7 +10,7 @@ import fs from 'node:fs/promises';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as extensionServerApi from '@dorkos/extension-api/server';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import { createDataProviderContext } from '../../extension-server-api-factory.js';
@@ -45,6 +45,9 @@ function loadInProcess(): {
       .probes,
   };
 }
+
+// On a slow Windows runner, setup has passed the default 10 s hook limit and a test the 5 s one.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 let h: Harness;
 let bundlePath: string;

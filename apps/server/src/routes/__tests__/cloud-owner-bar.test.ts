@@ -9,7 +9,7 @@
  * `routes/cloud-communities.ts` without the bar has to be added here to be
  * covered, and the reads below pin that the bar did not spread to them.
  */
-import { describe, it, expect, vi, beforeAll, beforeEach, type Mock } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 import { mkdtempSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -52,6 +52,7 @@ vi.mock('../../services/core/cloud/plan.js', () => plan);
 
 vi.mock('../../services/core/cloud/v1-client.js', () => ({
   isCloudLinked: () => true,
+  cloudLinkMark: () => 'made-up link',
   problemOf: () => null,
   isAbsent: () => false,
 }));
@@ -78,10 +79,9 @@ vi.mock('../../services/core/cloud/credits-availability.js', () => ({
 vi.mock('../../services/core/cloud/credits-runtimes.js', () => ({
   creditsStatus: async () => ({}),
   creditsRuntimeViews: () => [{ type: 'claude-code', wired: true }],
+  creditsSwitchWouldInterrupt: () => false,
 }));
 const credits = vi.hoisted(() => ({
-  // The default route asks whether a change changes anything before it asks
-  // whether a whole-runtime switch would cut a reply off.
   creditsIsDefaultFor: vi.fn(() => false),
   setCreditsDefault: vi.fn(),
   undoFilledDefaults: vi.fn(() => []),
@@ -460,19 +460,16 @@ describe('DorkOS account confirmation', () => {
       }
     );
   });
-  // Who may change the default credits choice today, a hand route (Security t2d).
+  // Who may change the default credits choice (Security t2d).
   it.each([
     ['an agent token', 'direct', true, 403, 'person_only'],
     ['a program key', 'direct', true, 403, 'person_only'],
     ['another signed-in account', 'direct', true, 403, 'owner_only'],
     ['the owner at this computer', 'direct', true, 428, 'step_up_required'],
     ['the owner at this computer', 'direct', false, 200, undefined],
-    ['the owner on the network', 'lan', true, 403, 'operator_only'],
-    ['the owner on the network', 'lan', false, 200, undefined],
   ] as const)('credits default: %s via %s, credits on %s', async (who, route, on, status, code) => {
     via = route;
-    posture.authEnabled =
-      who !== 'the owner at this computer' && who !== 'the owner on the network';
+    posture.authEnabled = who !== 'the owner at this computer';
     asKey = who === 'a program key';
     if (who === 'another signed-in account') confirmer = 'user_member';
     const ask = request(confirmedServer).put('/api/cloud/credits/default').set('Origin', origin);
