@@ -386,4 +386,12 @@ describe('isSafeGitUrl — the exported predicate', () => {
       expect(isSafeGitUrl(url), url).toBe(false);
     }
   });
+
+  it('answers a very long hostile address at once', () => {
+    // The single-regex form took several seconds here (code scanning alert 400).
+    const started = performance.now();
+    expect(isSafeGitUrl(`ssh://${'%'.repeat(200_000)}`)).toBe(true);
+    expect(isSafeGitUrl(`ssh://${'%'.repeat(200_000)}@host/x`)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(1_000);
+  });
 });
