@@ -79,6 +79,9 @@ async function saveClick(
   turnLaunch: NonNullable<HttpCallerFacts['turnLaunch']>
 ): Promise<SessionTriggerResponse | { readonly refused: Problem }> {
   const { cwd } = action;
+  // A key without files names only a registered agent's folder, before anything looks there.
+  const folderRefused = await turnLaunch.folderRefusal(meshCore, [cwd], sessionId);
+  if (folderRefused) return { refused: folderRefused };
   const runtime = await runtimeRegistry.resolveForSession(sessionId);
   // The live session map is process-local: it empties on a server restart and
   // on session eviction, while the widget the user is clicking outlives both

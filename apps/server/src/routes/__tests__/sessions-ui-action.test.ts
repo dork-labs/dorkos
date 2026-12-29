@@ -80,6 +80,8 @@ import {
   runtimeRegistry,
 } from '../../services/core/runtime-registry.js';
 import { AmbiguousSessionError } from '../../services/session/resolution/session-lookup-error.js';
+import { problemBody } from '@dorkos/http-kit';
+import { widgetActionControl } from '../session-ui-action-handler.js';
 
 const admission = new MainRequestAdmission();
 const testServer = listeningServer(composedListener(admission, withTurnControls()));
@@ -142,6 +144,20 @@ describe('POST /api/sessions/:id/ui-action', () => {
     // `whenBusy: 'refuse'` became a short deadline: a busy chat is waited for, briefly.
     expect(start.notAfter).toBeGreaterThan(before);
     expect(fakeRuntime.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('asks the folder rule about the folder a click names, before anything looks there', async () => {
+    const folderRefusal = vi.fn(async () => problemBody('forbidden', { detail: 'made-up' }));
+    const click = { actionId: 'refresh', cwd: '/made-up/elsewhere' };
+    type Launch = Parameters<ReturnType<typeof widgetActionControl>['send']>[2];
+    const answer = await widgetActionControl(undefined, () => true).send(SESSION_ID, click, {
+      folderRefusal,
+    } as unknown as Launch);
+
+    expect(answer).toMatchObject({ refused: { code: 'forbidden', detail: 'made-up' } });
+    expect(folderRefusal).toHaveBeenCalledWith(undefined, ['/made-up/elsewhere'], SESSION_ID);
+    expect(runtimeRegistry.resolveForSession).not.toHaveBeenCalled();
+    expect(wakes()).toEqual([]);
   });
 
   it('renders "(none)" for the payload when none is supplied', async () => {
