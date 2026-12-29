@@ -11,21 +11,10 @@ export function filesUnder(dir: string): string[] {
   });
 }
 
-/**
- * The files that hold any of `words`. SQLite deletes its own side files when a
- * write ends, so one can be gone by the time it is read; gone, it holds
- * nothing. Any other missing file still throws.
- */
+/** The files that hold any of `words`. Stop whatever writes them first: a file that has gone throws. */
 export function filesHolding(files: string[], words: string[]): string[] {
   return files.filter((file) => {
-    let text: string;
-    try {
-      text = fs.readFileSync(file).toString('latin1');
-    } catch (error) {
-      const gone = (error as NodeJS.ErrnoException).code === 'ENOENT';
-      if (gone && /\.sqlite-(journal|wal|shm)$/.test(file)) return false;
-      throw error;
-    }
+    const text = fs.readFileSync(file).toString('latin1');
     return words.some((word) => text.includes(word));
   });
 }
