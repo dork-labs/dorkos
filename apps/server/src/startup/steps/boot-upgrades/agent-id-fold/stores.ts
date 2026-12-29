@@ -563,6 +563,7 @@ export const AGENT_ID_STORES: Readonly<Record<string, AgentIdStore>> = {
   'vapid.json': notKeyed('push keys'),
   'version.json': notKeyed("a kept package version's facts, by install folder"),
   'wake-agents-from.json': notKeyed('space connection side record, by owner and ref'),
+  'wake-set-by-dorkos.json': notKeyed('space connection side record, by owner and ref'),
   'warm-processes.json': notKeyed('warm processes, by session'),
   'workspace.json': notKeyed('a workspace, by path'),
   '-${threadId}.jsonl': notKeyed("a Codex thread's file, by thread"),
