@@ -10,7 +10,7 @@ import type { AgentSyncServer } from '../agent-sync/agent-sync-server.js';
 import { homeKeyOf, type RelayPin } from '../pin-store.js';
 import type { ComputerRules } from '../rules-copy/computer-rules.js';
 import { chatEnder } from './end-chats.js';
-import { RunnerLeases } from './runner-leases.js';
+import { RunnerLeases, type RunnerLeasesDeps } from './runner-leases.js';
 
 /** What a lease's end reaches, each read when it is needed. */
 export interface LeaseHolders {
@@ -34,12 +34,16 @@ export interface LeaseHolders {
  * is held, and says so only once those chats have ended.
  *
  * @param holders - See {@link LeaseHolders}.
+ * @param reads - What the leases read; this process's own clock and timers by default.
  */
-export function composeRunnerLeases(holders: LeaseHolders): RunnerLeases {
-  const leases = new RunnerLeases();
+export function composeRunnerLeases(
+  holders: LeaseHolders,
+  reads: RunnerLeasesDeps = {}
+): RunnerLeases {
+  const leases = new RunnerLeases(reads);
   const endChats = chatEnder(async (agentId, why) => {
-    const alone = why === 'lapsed' || why === 'slept';
-    const tellHome = alone ? leases.stopped.counter(why) : undefined;
+    const asked = why === 'released' || why === 'cleared';
+    const tellHome = asked ? undefined : leases.stopped.counter(why);
     const stopped = (chats: number): void => {
       if (chats < 1) return;
       logger.info('[SessionRelay] Ended an agent’s chats with its runner lease', { why, chats });

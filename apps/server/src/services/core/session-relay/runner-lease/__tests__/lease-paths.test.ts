@@ -33,6 +33,7 @@ import { turnStartOf } from '../../../hub-relay/__tests__/wire-turns-parts.js';
 import { AGENT } from '../../rules-copy/__tests__/rules-fixture.js';
 import { leaseClock } from '../lease-clock.js';
 import { RunnerLeases } from '../runner-leases.js';
+import { composeRunnerLeases } from '../compose-leases.js';
 import { chatEnder, endChatsUnder } from '../end-chats.js';
 import type { AgentSyncServer } from '../../agent-sync/agent-sync-server.js';
 import type { ComputerRules } from '../../rules-copy/computer-rules.js';
@@ -255,6 +256,36 @@ describe('the composed entry’s reason', () => {
     await settle();
     expect(leases.held().ended).toEqual(one);
     leases.clear();
+  });
+});
+
+describe('the composed leases, on a boot-time clock that cannot be read (C3)', () => {
+  it('end the agent’s chat, and the home is told why', async () => {
+    const t: { boot: number | null } = { boot: 10_000 };
+    const ended: string[] = [];
+    const leases = composeRunnerLeases(
+      {
+        agents: () => ({ agentRootOf: () => '/data/prober', useLeases: () => undefined }),
+        rules: () => ({ dropAgent: () => undefined, holdsCopyOf: () => false }),
+        endChatsUnder: async (folder, stopped) => {
+          ended.push(folder);
+          stopped(1);
+          return true;
+        },
+      },
+      {
+        clock: leaseClock({ boot: () => t.boot, steady: () => 0, wall: () => 0 }, false),
+        schedule: () => () => undefined,
+      }
+    );
+    leases.apply([{ agentId: AGENT, lifeMs: LIFE }], leases.now());
+    t.boot = null;
+    expect(leases.holds(AGENT)).toBe(false);
+    await settle();
+    expect(ended).toEqual(['/data/prober']);
+    expect(leases.stopped.untold()).toEqual([
+      { why: 'clock-unreadable', chats: 1, since: expect.any(String) },
+    ]);
   });
 });
 
