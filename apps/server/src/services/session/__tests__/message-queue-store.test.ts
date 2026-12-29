@@ -376,7 +376,7 @@ describe('MessageQueueStore', () => {
 describe('the limits a row keeps (DOR-4350)', () => {
   const LIMITS = {
     outsider: true,
-    ceiling: [{ asks: 'never', reach: 'everything' }, 'runtime-default'],
+    ceiling: [{ asks: 'when-risky', reach: 'edit', byKey: true }, 'runtime-default'],
     unattended: true,
   } as const;
 

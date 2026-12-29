@@ -18,6 +18,8 @@ import type {
 import {
   ceilingBounds,
   ceilingHoldsForOutsider,
+  ceilingIsByKey,
+  KEY_RECORD_LEVEL,
   mergeTeammateOrigins,
 } from './permission-semantics.js';
 import { TurnPermissionCeilingSchema } from './turn-port.js';
@@ -25,7 +27,8 @@ import { TurnPermissionCeilingSchema } from './turn-port.js';
 /**
  * What a merged chat row keeps of the holds (DOR-4593): held if either row was, and a stranger's
  * if either was, or if either is not known. Only two vouched rows stay vouched. A held row's limit
- * is kept only when no other held row says something else.
+ * is kept only when no other held row says something else. A row that isn't held keeps a limit only
+ * for its key record ({@link limitIsByKey}), which the merged row keeps too.
  *
  * @param a - One row's holds.
  * @param b - The other row's holds.
@@ -33,9 +36,11 @@ import { TurnPermissionCeilingSchema } from './turn-port.js';
 export function mergedHolds(a: RowHolds, b: RowHolds): RowHolds {
   const held = [a, b].filter((row) => row.lastTurnHeld === true);
   const limits = new Set(held.map((row) => row.lastTurnLimit));
+  const byKey = [a, b].find((row) => limitIsByKey(row.lastTurnLimit))?.lastTurnLimit ?? null;
+  const limit = limits.size === 1 ? [...limits][0]! : null;
   return {
     lastTurnHeld: held.length > 0 ? true : (a.lastTurnHeld ?? b.lastTurnHeld),
-    lastTurnLimit: limits.size === 1 ? [...limits][0]! : null,
+    lastTurnLimit: held.length === 0 ? byKey : withKeyRecordKept(limit, byKey !== null),
     bridgedSender: mergedSender(a.bridgedSender, b.bridgedSender),
   };
 }
@@ -107,6 +112,27 @@ export function limitToCarryOn(stored: string | null): {
     return { holds: true, ...(own.length > 0 ? { permissionCeiling: own } : {}) };
   } catch {
     return { holds: true };
+  }
+}
+
+/**
+ * Whether a row's kept limit carries the key record (`TurnPermissionLevel.byKey`).
+ *
+ * @param stored - The row's `last_turn_limit`.
+ */
+export function limitIsByKey(stored: string | null): boolean {
+  return stored !== null && ceilingIsByKey(limitToCarryOn(stored).permissionCeiling);
+}
+
+/** A held row's limit with the key record added when the other row had it; unknown stays unknown. */
+function withKeyRecordKept(limit: string | null, byKey: boolean): string | null {
+  if (!byKey || limit === null || limitIsByKey(limit)) return limit;
+  if (limit === NO_LIMIT) return JSON.stringify(KEY_RECORD_LEVEL);
+  try {
+    const parsed = TurnPermissionCeilingSchema.safeParse(JSON.parse(limit));
+    return parsed.success ? JSON.stringify(joinCeilings(parsed.data, KEY_RECORD_LEVEL)) : limit;
+  } catch {
+    return limit;
   }
 }
 

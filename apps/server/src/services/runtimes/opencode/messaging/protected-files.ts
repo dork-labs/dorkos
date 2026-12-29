@@ -1,10 +1,14 @@
 /** OpenCode's file permissions, checked before grants and automatic approval. */
+import { isSameOrInside } from '@dorkos/shared/directory-grants';
+import { ceilingIsByKey } from '@dorkos/shared/permission-semantics';
 import type { ApprovalEvent } from '@dorkos/shared/types';
 import {
+  canonical,
   isProtectedPath,
   searchTouchesProtectedPath,
   type ProtectedPathRoots,
 } from '../../../core/protected-paths/protected-path-check.js';
+import type { ApprovalRouting } from './approvals.js';
 import { nativeReadDenied } from './session-rules.js';
 
 /** A read or edit permission's concrete paths; malformed file asks fail closed. */
@@ -67,4 +71,36 @@ export function askedPaths(details: Record<string, unknown>): string[] | null {
     }
   }
   return paths;
+}
+
+/**
+ * Whether an `edit` ask goes to a person though the turn's mode would approve it. In work a key
+ * below Full autonomy started (`TurnPermissionLevel.byKey`), an edit is approved on its own only
+ * when every file it names really sits in the chat's folder or in a folder the turn may write.
+ * Each path is read as the disk resolves it, links first and `..` after; one that can't be read
+ * goes to a person. Always `false` outside a key's work, and for any other ask.
+ *
+ * @param turn - The turn's folder, its write grants and the ceiling it was sent with.
+ * @param approval - The mapped ask.
+ */
+export function editNeedsPerson(
+  turn: Pick<ApprovalRouting, 'cwd' | 'directory' | 'grants' | 'permissionCeiling'>,
+  approval: Pick<ApprovalEvent, 'toolName' | 'input'>
+): boolean {
+  if (approval.toolName !== 'edit' || !ceilingIsByKey(turn.permissionCeiling)) return false;
+  const base = turn.directory || turn.cwd;
+  try {
+    const files = askedPaths(JSON.parse(approval.input) as Record<string, unknown>);
+    if (files === null || files.length === 0) return true;
+    const writable = (turn.grants ?? []).filter((grant) => grant.access === 'write');
+    const folders = [base, ...writable.map((grant) => grant.path)].map((folder) =>
+      canonical(folder, base)
+    );
+    return files.some((file) => {
+      const real = canonical(file, base);
+      return !folders.some((folder) => isSameOrInside(real, folder));
+    });
+  } catch {
+    return true;
+  }
 }

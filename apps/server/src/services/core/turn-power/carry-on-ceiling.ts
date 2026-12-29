@@ -21,6 +21,9 @@
  *   owner's full level. After a restart it is read from the chat's row
  *   (`chat-turn-record.ts`).
  *
+ * The key record (`TurnPermissionLevel.byKey`) of the turn being carried on rides along too. It
+ * lowers nothing.
+ *
  * @module services/core/turn-power/carry-on-ceiling
  */
 import type {
@@ -33,9 +36,11 @@ import { chatKeys, chatLaunchedByBinding, lastTurnHeld, turnHoldOf } from './con
 import {
   bothHold,
   joinCeilings,
+  limitIsByKey,
   limitToCarryOn,
   type CarryOnBound,
 } from '@dorkos/shared/merged-holds';
+import { ceilingIsByKey, KEY_RECORD_LEVEL } from '@dorkos/shared/permission-semantics';
 import { latestTurnLevelAmong } from './turn-levels.js';
 import {
   storedTeammatesOf,
@@ -79,13 +84,11 @@ export function ceilingForContinuation(sessionId: string): CarryOnBound {
  */
 export function ceilingForCarryOn(sessionId: string): CarryOnBound {
   const teammate = teammateLimitOf(sessionId);
-  return {
-    ...bothHold(
-      ceilingForContinuation(sessionId),
-      teammate === undefined ? {} : { permissionCeiling: teammate }
-    ),
-    continues: true,
-  };
+  const bound = bothHold(
+    ceilingForContinuation(sessionId),
+    teammate === undefined ? {} : { permissionCeiling: teammate }
+  );
+  return { ...withChatKeyRecord(sessionId, bound), continues: true };
 }
 
 /**
@@ -102,7 +105,23 @@ export function ceilingForAutomaticMove(
   asked?: TurnPermissionCeiling
 ): TurnPermissionCeiling | undefined {
   const held = lastTurnHeld(sessionId) ? 'runtime-default' : undefined;
-  return joinCeilings(asked ?? held, teammateLimitOf(sessionId));
+  const permissionCeiling = joinCeilings(asked ?? held, teammateLimitOf(sessionId));
+  return withChatKeyRecord(sessionId, permissionCeiling === undefined ? {} : { permissionCeiling })
+    .permissionCeiling;
+}
+
+/**
+ * A bound with the key record added when the chat's latest turn had it and the bound doesn't: read
+ * from this process's record of that turn, or after a restart from the chat's row.
+ */
+function withChatKeyRecord(sessionId: string, bound: CarryOnBound): CarryOnBound {
+  if (ceilingIsByKey(bound.permissionCeiling)) return bound;
+  const latest = latestTurnLevelAmong(chatKeys(sessionId));
+  const byKey =
+    latest !== undefined ? latest.byKey === true : limitIsByKey(turnHoldOf(sessionId).limit);
+  return byKey
+    ? { ...bound, permissionCeiling: joinCeilings(bound.permissionCeiling, KEY_RECORD_LEVEL) }
+    : bound;
 }
 
 /**

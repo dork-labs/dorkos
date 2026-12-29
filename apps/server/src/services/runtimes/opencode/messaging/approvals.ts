@@ -54,7 +54,7 @@ import {
 } from './turn-options.js';
 import { resolveGrantVerdict } from './directory-grants.js';
 import { installedPackageReadGrants } from './package-grants.js';
-import { protectedFileVerdict } from './protected-files.js';
+import { editNeedsPerson, protectedFileVerdict } from './protected-files.js';
 import { turnProtectedRoots } from '../../shared/policy/turn-protected-roots.js';
 import type { ProtectedPathRoots } from '../../../core/protected-paths/protected-path-check.js';
 import { heldEditRefusal, recordHeldRefusal, shellGuardVerdict } from './ask-guards.js';
@@ -653,7 +653,8 @@ async function* decideApproval(
     }
     if (
       grantVerdict !== 'deny' &&
-      resolveApprovalDecision(mode, approval.toolName) === 'auto-approve'
+      resolveApprovalDecision(mode, approval.toolName) === 'auto-approve' &&
+      !editNeedsPerson(turn, approval)
     ) {
       try {
         await respondPermission(

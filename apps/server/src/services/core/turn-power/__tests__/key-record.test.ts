@@ -1,0 +1,172 @@
+/**
+ * The key record (`TurnPermissionLevel.byKey`): work an API key below Full autonomy starts says so
+ * through the real turn seam and the chat's row, wherever that work goes on, and a turn somebody
+ * else starts in the same chat does not. It never changes a level.
+ *
+ * @vitest-environment node
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { eq, sessionMetadata, type Db } from '@dorkos/db';
+import { createTestDb } from '@dorkos/test-utils/db';
+import type { TurnPermissionCeiling, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import { mergedHolds, storedLimitOf } from '@dorkos/shared/merged-holds';
+import {
+  ceilingIsByKey,
+  KEY_RECORD_LEVEL,
+  resolveCeilingLevel,
+  stricterLevel,
+  withKeyRecord,
+} from '@dorkos/shared/permission-semantics';
+import { TurnPermissionCeilingSchema } from '@dorkos/shared/turn-port';
+import { ceilingForAutomaticMove, ceilingForCarryOn } from '../carry-on-ceiling.js';
+import { setChatTurnRecordDb } from '../chat-row/chat-turn-record.js';
+import { resetLiveOutsiderTurns } from '../live-outsider-turns.js';
+import {
+  aliasTurnLevel,
+  carryTurnLevel,
+  lastTurnLevelOf,
+  markedBoundOf,
+  markRunningTurnOutsider,
+} from '../turn-levels.js';
+import { CLAUDE_CODE_CAPABILITIES } from '../../../runtimes/claude-code/runtime-constants.js';
+import { TEAMMATE_LIMIT, ranUnder, ranWith } from './teammate-turn.fixture.js';
+
+const ACT: TurnPermissionLevel = { asks: 'when-risky', reach: 'edit' };
+const KEY_ACT: TurnPermissionLevel = { ...ACT, byKey: true };
+const FULL: TurnPermissionLevel = { asks: 'never', reach: 'everything' };
+
+let db: Db;
+let counter = 0;
+const fresh = () => `key-record-${(counter += 1)}`;
+
+/** A new process: the same rows under a chat id this process holds no turn for. */
+function restarted(chat: string): string {
+  const later = fresh();
+  const row = db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, chat)).get()!;
+  db.insert(sessionMetadata)
+    .values({ ...row, sessionId: later })
+    .run();
+  setChatTurnRecordDb(db);
+  resetLiveOutsiderTurns();
+  return later;
+}
+
+beforeEach(() => {
+  db = createTestDb();
+  setChatTurnRecordDb(db);
+});
+afterEach(() => {
+  setChatTurnRecordDb(undefined);
+  resetLiveOutsiderTurns();
+});
+
+describe('which bounds carry the key record', () => {
+  it('is every level below Full autonomy, and no other bound', () => {
+    expect(withKeyRecord(ACT)).toEqual(KEY_ACT);
+    expect(withKeyRecord(FULL)).toEqual(FULL);
+    expect(withKeyRecord<TurnPermissionCeiling>(['runtime-default', ACT, FULL])).toEqual([
+      'runtime-default',
+      KEY_ACT,
+      FULL,
+    ]);
+  });
+
+  it('is kept by the stricter of two levels, whichever had it, with the same power', () => {
+    for (const other of [FULL, { asks: 'always', reach: 'read' }, { ...ACT, outsider: true }]) {
+      const level = other as TurnPermissionLevel;
+      const plain = stricterLevel(ACT, level);
+      expect(stricterLevel(KEY_ACT, level)).toEqual({ ...plain, byKey: true });
+      expect(stricterLevel(level, KEY_ACT)).toEqual({ ...stricterLevel(level, ACT), byKey: true });
+    }
+  });
+
+  it('is read from any of several bounds, and survives being saved', () => {
+    const bounds = ['runtime-default', FULL, KEY_ACT] as const;
+    const saved = TurnPermissionCeilingSchema.parse(JSON.parse(JSON.stringify(bounds)));
+    expect(ceilingIsByKey(saved)).toBe(true);
+    expect(resolveCeilingLevel(CLAUDE_CODE_CAPABILITIES.permissionModes, saved).byKey).toBe(true);
+    expect(ceilingIsByKey(['runtime-default', FULL, ACT])).toBe(false);
+    expect(ceilingIsByKey(undefined)).toBe(false);
+  });
+});
+
+describe('a turn DorkOS starts to carry a key’s work on', () => {
+  it('keeps the record in this process and after two restarts, and lowers nothing', async () => {
+    // Purpose: fails if a wake, or a wake after a restart, loses whose work it is.
+    let chat = fresh();
+    await ranUnder(chat, KEY_ACT);
+    expect(ceilingForCarryOn(chat)).toEqual({
+      permissionCeiling: KEY_RECORD_LEVEL,
+      continues: true,
+    });
+    expect(ceilingForAutomaticMove(chat)).toEqual(KEY_RECORD_LEVEL);
+    for (const _ of [1, 2]) {
+      chat = restarted(chat);
+      const bound = ceilingForCarryOn(chat);
+      expect(bound).toEqual({ permissionCeiling: KEY_RECORD_LEVEL, continues: true });
+      await ranWith(chat, bound);
+      expect(lastTurnLevelOf(chat)).toEqual({ ...FULL, byKey: true });
+    }
+  });
+
+  it('keeps it beside the limit of a turn that read outside words', async () => {
+    const chat = fresh();
+    await ranUnder(chat, KEY_ACT);
+    markRunningTurnOutsider(chat);
+    const expected = { permissionCeiling: KEY_ACT, carriedMarks: { outsider: true } };
+    expect(ceilingForCarryOn(restarted(chat))).toEqual({ ...expected, continues: true });
+  });
+
+  it('has none once a person’s turn has run in the chat', async () => {
+    // Purpose: the record belongs to the key's work, not to the chat.
+    const chat = fresh();
+    await ranUnder(chat, KEY_ACT);
+    await ranUnder(chat);
+    expect(lastTurnLevelOf(chat)).toEqual(FULL);
+    expect(ceilingForCarryOn(chat)).toEqual({ continues: true });
+    expect(ceilingForCarryOn(restarted(chat))).toEqual({ continues: true });
+  });
+});
+
+describe('where a key’s chat goes on under another id', () => {
+  it('keeps the record through a rename and a move to a fresh chat', async () => {
+    const [from, renamed, moved] = [fresh(), fresh(), fresh()];
+    await ranUnder(from, KEY_ACT);
+    aliasTurnLevel(from, renamed);
+    carryTurnLevel(from, moved);
+    expect(lastTurnLevelOf(renamed)?.byKey).toBe(true);
+    expect(lastTurnLevelOf(moved)?.byKey).toBe(true);
+  });
+
+  it('keeps it when two rows of one chat are joined, held or not', () => {
+    const row = (held: boolean, limit: string | null) => ({
+      lastTurnHeld: held,
+      lastTurnLimit: limit,
+      bridgedSender: null,
+    });
+    const key = storedLimitOf(KEY_ACT);
+    const limitOf = (a: ReturnType<typeof row>, b: ReturnType<typeof row>) =>
+      mergedHolds(a, b).lastTurnLimit;
+    expect(limitOf(row(false, key), row(false, null))).toBe(key);
+    expect(limitOf(row(false, null), row(false, null))).toBeNull();
+    expect(limitOf(row(true, 'none'), row(false, key))).toBe(JSON.stringify(KEY_RECORD_LEVEL));
+    expect(JSON.parse(limitOf(row(true, storedLimitOf(ACT)), row(false, key))!)).toEqual([
+      ACT,
+      KEY_RECORD_LEVEL,
+    ]);
+    // A limit nobody knows stays unknown, which holds the turn to the runtime's default.
+    expect(limitOf(row(true, null), row(false, key))).toBeNull();
+  });
+});
+
+describe('a chat an agent starts during a key’s turn', () => {
+  it('carries the record, beside a teammate’s, and an ordinary turn’s carries none', async () => {
+    const [key, both, plain] = [fresh(), fresh(), fresh()];
+    await ranUnder(key, KEY_ACT);
+    await ranUnder(both, [KEY_ACT, TEAMMATE_LIMIT as TurnPermissionLevel]);
+    await ranUnder(plain, ACT);
+    expect(markedBoundOf(key, undefined)).toEqual(KEY_RECORD_LEVEL);
+    expect(markedBoundOf(both, undefined)).toEqual({ ...(TEAMMATE_LIMIT as object), byKey: true });
+    expect(markedBoundOf(plain, undefined)).toBeUndefined();
+  });
+});

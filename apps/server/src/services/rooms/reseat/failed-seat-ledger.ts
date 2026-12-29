@@ -58,6 +58,7 @@ const levelSchema = z
     teammate: z
       .array(z.object({ roomId: z.string().min(1), authorId: z.string().min(1) }).strict())
       .optional(),
+    byKey: z.literal(true).optional(),
   })
   .strict();
 const boundSchema = z.union([levelSchema, z.literal('runtime-default')]);

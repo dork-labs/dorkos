@@ -188,7 +188,7 @@ describe('an approved send', () => {
       .prepare('UPDATE program_callers SET level_json = NULL, words_trusted = 0')
       .run();
     const res = await send(BUILD, token);
-    expect(ceilingOf(world, res.body.runId)).toEqual(LOWEST_LEVEL);
+    expect(ceilingOf(world, res.body.runId)).toEqual({ ...LOWEST_LEVEL, byKey: true });
     expect(runRow(world.db, res.body.runId).marks).toEqual({ outsider: true });
   });
 

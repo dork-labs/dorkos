@@ -144,6 +144,13 @@ export interface TurnPermissionLevel {
    * Present (even empty) means marked.
    */
   readonly teammate?: readonly TeammateOrigin[];
+  /**
+   * True when the turn is work one of the owner's API keys below Full autonomy started. A record,
+   * not a power axis: no mode is admitted or refused by it. OpenCode reads it before it approves
+   * a file edit on its own (`editNeedsPerson`). It belongs to that work, so a turn a person
+   * starts later in the same chat has none.
+   */
+  readonly byKey?: true;
 }
 
 /**

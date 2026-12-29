@@ -92,7 +92,8 @@ const BASELINE: Record<string, number> = {
   'server/services/runs/admission.ts': 9,
   'server/services/runs/effects/handlers/follow-moved-chat.ts': 1,
   'server/services/runs/effects/handlers/start-handover.ts': 1,
-  'server/services/runs/effects/handlers/start-turn.ts': 1,
+  // + a program's direct send with no key record gets it, which lowers and raises nothing.
+  'server/services/runs/effects/handlers/start-turn.ts': 2,
   'server/services/runs/effects/move-waiting-run.ts': 1,
   'server/services/runs/effects/start-turns.ts': 3,
   'server/services/runs/effects/todo-wake.ts': 2,
