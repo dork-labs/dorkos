@@ -33,8 +33,10 @@ export function createApprovalMethods(baseUrl: string) {
   return {
     // Both lists come in pages (DOR-4982); every screen shows them whole.
     async listDeclinedHookApprovals(): Promise<DeclinedHookApprovalsResponse> {
-      const read = (cursor?: string) =>
-        api.call('approvals.listDeclinedHooks', { query: pageOf(cursor) });
+      type Page = DeclinedHookApprovalsResponse & { nextCursor: string | null };
+      // An observe read with no permission area: it never answers `202 approval_required`.
+      const read = async (cursor?: string) =>
+        (await api.call('approvals.list_declined_hooks', { query: pageOf(cursor) })) as Page;
       return { approvals: (await readAllPages(read, (page) => page.approvals, DECLINED)).rows };
     },
     async askAgainHookApproval(approvalId: string): Promise<{ ok: true; approvalId: string }> {

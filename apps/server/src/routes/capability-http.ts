@@ -56,6 +56,7 @@ import { SKIPPABLE_MIDDLEWARE } from './capability-mount-skips.js';
 import { keyLevelGate } from '../lib/program-reach/key-level-gate.js';
 import { assertHttpShape } from './capability-http-shape.js';
 import { bodyDisagreesWithPath, requestInput } from './capability-http-input.js';
+import { givingBackRefusals } from './capability-rate-limit.js';
 
 /**
  * Capabilities whose declared path a hand route still serves, each with the
@@ -192,7 +193,7 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
       if (clash) {
         return problem(c, 'invalid_request', { detail: `The body's ${clash} isn't the path's.` });
       }
-      return dispatchCapability(c, {
+      const answering = dispatchCapability(c, {
         registry,
         id: served.id,
         input: requestInput(c, surface),
@@ -200,6 +201,7 @@ export function createCapabilityHttpRoutes(deps: CapabilityHttpDeps): Hono<ApiEn
         rest: true,
         ...(deps.ports ? { ports: deps.ports } : {}),
       });
+      return givingBackRefusals(c, answering);
     };
     MOUNT_HANDLERS.add(handler);
     router.on(surface.method.toUpperCase(), path, handler);

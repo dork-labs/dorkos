@@ -58,6 +58,7 @@ import {
 } from './capability-dispatch.js';
 import { problem, readJsonBody } from '@dorkos/http-kit';
 import { answersOnOwnPathOnly } from './own-path-only.js';
+import { givingBackRefusals } from './capability-rate-limit.js';
 
 /**
  * Build the capability-invoke router over a composed registry.
@@ -89,12 +90,13 @@ export function createCapabilitiesInvokeRoutes(
     if (capability && answersOnOwnPathOnly(capability)) {
       return problem(c, 'unknown_capability', { detail: UNKNOWN_CAPABILITY });
     }
-    return dispatchCapability(c, {
+    const answering = dispatchCapability(c, {
       registry,
       id,
       input: readJsonBody(c, { emptyAs: {} }),
       ...(ports ? { ports } : {}),
     });
+    return givingBackRefusals(c, answering);
   });
   return router;
 }

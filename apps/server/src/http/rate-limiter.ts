@@ -197,6 +197,8 @@ const UNNAMED_CLIENT = problemBody('malformed_request', {
 
 /** Options for {@link honoRateLimit}. */
 export interface HonoRateLimitOptions extends RateLimitAnswer {
+  /** Count here instead of in buckets of its own: a budget another door shares. */
+  readonly limiter?: RateLimiter;
   /** Count nothing for this request. */
   readonly skip?: (c: Context<RequestFactsEnv>) => boolean;
   /** Answer a refusal yourself instead of sending `message`. */
@@ -221,7 +223,7 @@ export interface HonoRateLimitOptions extends RateLimitAnswer {
  * @returns Hono middleware.
  */
 export function honoRateLimit(options: HonoRateLimitOptions): MiddlewareHandler<RequestFactsEnv> {
-  const limiter = createRateLimiter(options);
+  const limiter = options.limiter ?? createRateLimiter(options);
   return async (c, next) => {
     if (options.skip?.(c)) {
       await next();
@@ -262,10 +264,14 @@ export interface RateLimitVerdict {
   readonly allowed: boolean;
   /** The headers to answer with, `Retry-After` included on a refusal. */
   readonly headers: Record<string, string>;
+  /** Give this request's count back. Does nothing for a refused request. */
+  refund(): void;
 }
 
 /** Options for {@link factsRateLimit}. */
 export interface FactsRateLimitOptions extends RateLimitPolicy {
+  /** Count here instead of in buckets of its own: a budget another door shares. */
+  readonly limiter?: RateLimiter;
   /** Which header family to answer with. */
   readonly headers: RateLimitHeaders;
 }
@@ -282,13 +288,14 @@ export interface FactsRateLimitOptions extends RateLimitPolicy {
 export function factsRateLimit(
   options: FactsRateLimitOptions
 ): (caller: RequestFacts) => RateLimitVerdict {
-  const limiter = createRateLimiter(options);
+  const limiter = options.limiter ?? createRateLimiter(options);
   return (caller) => {
     const now = Date.now();
     const decision = limiter.hit(rateLimitKey(caller), now);
     return {
       allowed: decision.allowed,
       headers: rateLimitHeaders(decision, limiter.policy, options.headers, now),
+      refund: () => decision.refund(),
     };
   };
 }
@@ -305,5 +312,17 @@ export function factsRateLimit(
  * @returns The limiter; key each hit by the account.
  */
 export function createAccountRateLimiter(policy: RateLimitPolicy): RateLimiter {
+  return createRateLimiter(policy);
+}
+
+/**
+ * One budget several doors count in: a hand route's middleware (`limiter`) and a capability that
+ * names it (`http.rateLimit.budget`). Kept here so every limiter is still built in this module; each
+ * door still keys it through `rateLimitKey`.
+ *
+ * @param policy - The window, the limit and the bucket bound.
+ * @returns The limiter to hand to each door.
+ */
+export function createSharedRateBudget(policy: RateLimitPolicy): RateLimiter {
   return createRateLimiter(policy);
 }

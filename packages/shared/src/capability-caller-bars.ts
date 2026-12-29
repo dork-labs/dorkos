@@ -159,8 +159,9 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  *   the front door.
  * - `model settings`: the DorkOS model setup (`PUT /api/runtimes/doe/inference`): this computer,
  *   the `account-owner` bar, then the front door.
- * - `chatting from the web`: what the web may do here (`PATCH /api/session-relay/level`): the
- *   owner in person, `operator_only` in two sentences of its own.
+ * - `chatting from the web`: what the web may do here (`PATCH /api/session-relay/level`), and
+ *   linking to a hub (`POST /api/session-relay/hub-link`): the owner in person, `operator_only`
+ *   in two sentences of its own.
  * - `network access`: opening DorkOS to the network (`POST /api/lan-access`): the cookie bar, the
  *   trusted-caller bar, then the front door. Asked per call (the `frontDoorPerCall` request
  *   fact), since turning it off asks nobody.
@@ -293,6 +294,8 @@ export const ACCOUNT_OWNER_SENTENCES = [
   // Running a message that waits for a chat's background work now (`POST /api/sessions/:id/process/switch`).
   'Only you can switch now, from the DorkOS app.',
   'Only the owner of this DorkOS can switch a chat now.',
+  // Putting an agent on DorkOS credits (`mesh.update_agent`): the confirm's sentence, for both.
+  'Only the owner can change this account.',
   // Clearing the mark on an agent's HEARTBEAT.md (`heartbeat.clear_file_mark`).
   'Only a person can clear a file’s mark, in the DorkOS app.',
   'Only the owner of this DorkOS can clear a file’s mark.',
@@ -315,7 +318,7 @@ export interface AccountOwnerCopy {
  * new one is an edit here.
  */
 export const PERSON_AT_THIS_COMPUTER_PERSON_ONLY = [
-  // Settings → Backups (`config.list_backups`, `config.remove_backup`, DOR-4978).
+  // Settings → Backups (`config.list_backups`, `config.remove_backup`, `config.move_backup`, DOR-4978).
   'Only you can do this, from DorkOS.',
 ] as const;
 
@@ -370,9 +373,10 @@ export interface PersonAtThisComputerCopy {
  * - `which sources DorkOS trusts`: trusting a code source (`extensions.trust_source`, DOR-4978),
  *   as `POST /api/extensions/trusted-sources` held it.
  * - `which code runs here`: a package's code starting to run here: an install, an update, a dev
- *   link and a yes to a held-back package (`routes/marketplace/`).
+ *   link and a yes to a held-back package (`services/marketplace/doors/`).
  * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
- * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`).
+ * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`), and
+ *   linking to a hub (`POST /api/session-relay/hub-link`).
  * - `Network access`: opening DorkOS to the network (`POST /api/lan-access`).
  * - `which setup commands run here`: a person's yes to a workspace's setup or removal commands
  *   (`workspaces.create_workspace`, `workspaces.delete`, DOR-4978), as their hand routes held it.
@@ -542,8 +546,6 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Send { project, value }.',
   // Saving a folder to start chats in (`sessions.save_location`).
   'Choose a valid chat folder.',
-  // The first run's one choice (`POST /api/onboarding/first-run`).
-  'Choose how your agents run.',
   // A runtime's key (`routes/runtimes.ts`, `routes/runtimes-doe-setup.ts`), never with the key.
   'An API key is required.',
   'An OpenRouter key is required.',
@@ -553,7 +555,7 @@ export const INPUT_REFUSAL_SENTENCES = [
   'DorkOS doesn’t use a key of this kind. Nothing was saved.',
   // What runs on DorkOS credits by default (`PUT /api/cloud/credits/default`).
   'Name a runtime and whether to use credits.',
-  // Linking this computer to a hub (`POST /api/session-relay/hub-link`).
+  // Linking this computer to a hub (`session-relay.link_hub`).
   'That isn’t a link code. Copy it again from your hub.',
 ] as const;
 

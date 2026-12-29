@@ -478,6 +478,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'session-relay.pause': 'local',
   'session-relay.end_presence': 'local',
   'session-relay.unlink': 'local',
+  'session-relay.link_hub': 'local',
   'session-relay.set_level': 'local',
   'approvals.withdraw': 'local',
   'local_browser.state': 'local',
@@ -485,6 +486,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // The Agent browser's human controls (DOR-4978): its modes, and profiles a person named.
   'local-browser.get_modes': 'local',
   'local-browser.list_profiles': 'local',
+  'local-browser.share_profile': 'local',
   'local-browser.stop_profile_share': 'local',
   'local-browser.create_profile': 'local',
   'local-browser.forget_sign_ins': 'local',
@@ -603,6 +605,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'diff.advance_baseline': 'local',
   'diff.pending': 'local',
   'diff.revert': 'local',
+  // A restart (DOR-4978): one fixed sentence.
+  'admin.restart': 'local',
   // The default agent (DOR-4978): the name the caller sent.
   'config.set_default_agent': 'local',
   // The settings write answers with DorkOS's own settings, secrets withheld (DOR-4978).
@@ -611,6 +615,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'config.get': 'local',
   'config.list_backups': 'local',
   'config.remove_backup': 'local',
+  'config.move_backup': 'local',
   ping: 'local',
   get_server_info: 'local',
   get_session_count: 'local',

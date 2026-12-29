@@ -208,6 +208,16 @@ describe('a message sent from the network', () => {
     expect(resolveModeDecision(mode as 'default')).toBe('ask');
   });
 
+  it('holds the turn to the runtime default on /invoke', async () => {
+    fakeRuntime.withScenarios([doneTurn]);
+    const res = await request(app())
+      .post('/api/capabilities/sessions.send_message/invoke')
+      .set('x-test-via', 'lan')
+      .send({ id: SESSION_ID, content: 'clean up the build folder' });
+    expect(res.status).toBe(200);
+    expect(optsFor('clean up the build folder')?.permissionCeiling).toBe('runtime-default');
+  });
+
   // Only a sign-in the gate verified on the network route can be the owner's own
   // (DOR-3242); anything less vouches for nobody, so it gets no more than Default.
   it('holds it there when the gate verified no network sign-in', async () => {
@@ -235,6 +245,15 @@ describe('a message sent from the network', () => {
       .set('x-test-via', 'lan')
       .send({ actionId: 'approve', label: 'Approve' });
     expect(res.status).toBe(202);
+    expect(savedClick()).toMatchObject({ permissionCeiling: 'runtime-default' });
+  });
+
+  it('holds a widget action from the network to the runtime default on /invoke', async () => {
+    const res = await request(app())
+      .post('/api/capabilities/sessions.send_widget_action/invoke')
+      .set('x-test-via', 'lan')
+      .send({ id: SESSION_ID, click: { actionId: 'approve', label: 'Approve' } });
+    expect(res.status).toBe(200);
     expect(savedClick()).toMatchObject({ permissionCeiling: 'runtime-default' });
   });
 });
@@ -455,6 +474,27 @@ describe('a queued message', () => {
     release();
     await vi.waitFor(() => expect(optsFor('reworded from the phone')).toBeDefined());
     expect(optsFor('reworded from the phone')?.permissionCeiling).toBe('runtime-default');
+  });
+
+  it('is held once somebody on the network rewords it on /invoke', async () => {
+    const waiting = store.enqueue({
+      sessionId: SESSION_ID,
+      content: 'typed at this computer',
+      clientId: 'desk',
+    });
+    const edited = await request(app())
+      .post('/api/capabilities/sessions.update_queued_message/invoke')
+      .set('x-test-via', 'lan')
+      .send({
+        id: SESSION_ID,
+        messageId: waiting.id,
+        change: { content: 'reworded from the phone' },
+      });
+    expect(edited.status).toBe(200);
+    expect(store.get(waiting.id)).toMatchObject({
+      content: 'reworded from the phone',
+      heldToDefault: true,
+    });
   });
 
   it('is not held when the owner rewords it from the network (DOR-3242)', async () => {

@@ -25,7 +25,6 @@
  * @module services/openapi-registry
  */
 import { documentFrontDoorStepUps } from './auth/step-up/front-door-openapi.js';
-import { registerSessionApprovalOpenApi } from '../session/asks/session-approval-openapi.js';
 import { CreateAgentOptionsSchema } from '@dorkos/shared/mesh-schemas';
 import { OpenAPIRegistry, OpenApiGeneratorV31 } from '@asteasolutions/zod-to-openapi';
 import { env } from '../../env.js';
@@ -43,16 +42,7 @@ import {
 } from './openapi/security-schemes.js';
 import { SERVER_VERSION } from '../../lib/version.js';
 import { registerExtensionMediaOpenApi } from '../extensions/http/media-openapi.js';
-import { registerConfigBackupsOpenApi } from './config/backups/backups-openapi.js';
 import {
-  SendMessageRequestSchema,
-  SendMessageResponseSchema,
-  SessionTriggerResponseSchema,
-  SessionQueueResponseSchema,
-  UpdateQueuedMessageRequestSchema,
-  UpdateQueuedMessageResponseSchema,
-  SteerQueuedChatMessageResponseSchema,
-  UiActionRequestSchema,
   HealthResponseSchema,
   AuthRequiredBodySchema,
   HistoryReadSchema,
@@ -74,7 +64,7 @@ import {
   RelayFlowEventSchema,
   RelayFlowDirectionSchema,
 } from '@dorkos/shared/relay-schemas';
-import { AgentManifestSchema, UpdateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
+import { AgentManifestSchema } from '@dorkos/shared/mesh-schemas';
 import { RoomAttachmentUploadResponseSchema } from '@dorkos/shared/room-schemas';
 import { ROOM_EXPORT_CONTENT_TYPE, RoomExportLineSchema } from '@dorkos/shared/room-export-schemas';
 import {
@@ -114,11 +104,7 @@ import {
   TrustedSourcesChangeResponseSchema,
 } from '@dorkos/shared/permissions';
 import { z } from 'zod';
-import { PackageTypeSchema } from '@dorkos/marketplace';
-import {
-  DisclosedEffectsSchema,
-  PermissionPreviewSchema,
-} from '../marketplace/doors/marketplace-package-schemas.js';
+import { DisclosedEffectsSchema } from '../marketplace/doors/marketplace-package-schemas.js';
 import {
   INTERNAL_ERROR_RESPONSE,
   PERMISSION_WRITE_REFUSALS,
@@ -126,51 +112,6 @@ import {
 } from './openapi/problem-openapi.js';
 import { documentSpacesGate } from './openapi/spaces-gate-openapi.js';
 import { ProblemSchema } from '@dorkos/shared/problem';
-
-/**
- * Simplified documentation mirror of the server-side `InstallRequest` minus `name`
- * (the package name is taken from the URL `:name` parameter). Keep in sync
- * with `apps/server/src/services/marketplace/types.ts`.
- */
-const LocalInstallRequestBodySchema = z.object({
-  marketplace: z.string().optional(),
-  source: z.string().optional(),
-  force: z.boolean().optional(),
-  yes: z.boolean().optional(),
-  projectPath: z.string().optional(),
-  approvedDisclosure: DisclosedEffectsSchema.optional().describe(
-    "Install only: the preview's `disclosed`, sent back untouched. The install refuses a " +
-      'package that now runs anything else (412 `precondition_failed`).'
-  ),
-  approvedContentHash: z
-    .string()
-    .optional()
-    .describe(
-      "Install only: the preview's `contentHash`. A global package that runs anything loads into " +
-        'sessions only when its installed files hash the same.'
-    ),
-  confirmationToken: z
-    .string()
-    .optional()
-    .describe("Install only: the token an agent's earlier 202 carried, once a person approved."),
-});
-
-// The marketplace hand routes' documentation mirrors (the reads' own schemas
-// are their capabilities', `services/marketplace/doors/`).
-/**
- * Simplified documentation mirror of `@dorkos/marketplace`'s `MarketplacePackageManifest`.
- * Only the fields surfaced by the HTTP API are modelled. Keep in sync with
- * `packages/marketplace/src/package-manifest-schema.ts`.
- */
-const MarketplacePackageManifestSchema = z
-  .object({
-    schemaVersion: z.number(),
-    name: z.string(),
-    version: z.string(),
-    type: PackageTypeSchema,
-    description: z.string().optional(),
-  })
-  .catchall(z.unknown());
 
 const registry = new OpenAPIRegistry();
 
@@ -413,78 +354,8 @@ registry.registerPath({
 
 // `PATCH /api/sessions/{sessionId}` is `sessions.update`, described by the mount (DOR-4978).
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/sessions/{sessionId}/messages',
-  tags: ['Sessions'],
-  summary: 'Send message (accept-only)',
-  description:
-    'ACCEPTS a message and returns immediately — it does NOT stream tokens (ADR-0264) ' +
-    'and does NOT wait for the session to be free. If the session is idle the turn ' +
-    'starts now; if a turn is already running the message joins the session queue and ' +
-    'runs when that turn ends. Either way the events are delivered solely on the ' +
-    'durable `GET /api/sessions/{sessionId}/events` stream (the single delivery path) — ' +
-    '`turn_start` there is the only signal that THIS message actually started running. ' +
-    'The `202` body cannot say which of the two happened: `queuePosition` reads `1` ' +
-    'both when the turn started immediately and when the message became the sole entry ' +
-    'in a queue behind a still-running turn, and `outcome` carries the requested and ' +
-    'applied disposition (queue/steer/stage), not whether a turn began. A busy session ' +
-    'is never a `409` here — read and edit what is waiting through ' +
-    '`/api/sessions/{sessionId}/queue`; a `409` means the turn was refused for WHERE it would ' +
-    "run (`desk_not_own`: inside a room's files, or a room's agent outside its own " +
-    'folder; `room_session_moved`: a room conversation its runtime keeps inside the ' +
-    "room's files), or because the account the new session would run on may not work in " +
-    "its folder's project (`account_not_allowed_here`, with `project` and `accountId`), " +
-    "or because the open session's account is out of usage (`conflict`), " +
-    'and nothing was started. An id this server does not know is a `404 ' +
-    'SESSION_NOT_FOUND` and starts nothing, unless the body sends `create: true`, which ' +
-    'starts a new session under that id (and is harmless on one that exists). The `202` ' +
-    'also carries the CANONICAL session id. A new Claude Code session keeps the id it ' +
-    'was started under; a runtime that names its own sessions may answer with another, ' +
-    'and the client re-keys its URL and `/events` subscription to it. To avoid missing ' +
-    'the turn, a client should be subscribed to `/events` before (or concurrently with) ' +
-    'this POST.',
-  request: {
-    params: z.object({ sessionId: z.string().uuid() }),
-    body: {
-      content: { 'application/json': { schema: SendMessageRequestSchema } },
-    },
-  },
-  responses: {
-    202: {
-      description: 'Message accepted; body carries the canonical session id and the receipt',
-      content: {
-        'application/json': { schema: SendMessageResponseSchema },
-      },
-    },
-    400: problemResponse('Validation error'),
-    403: problemResponse(
-      'The message names DorkOS credits (`account: "dorkos-credits"`) and the caller is not ' +
-        'the owner of this DorkOS (`person_only`, `owner_only`); or a caller other than the ' +
-        "person named another agent's folder, home or chat, or a caller DorkOS cannot name " +
-        "named any agent's (`desk_not_own`); nothing started"
-    ),
-    404: problemResponse(
-      'No session has this id and the body did not send `create: true` ' +
-        '(`session_not_found`), or the exact restored draft is gone ' +
-        '(`queued_message_not_found`); nothing started'
-    ),
-    409: problemResponse(
-      'Refused before anything started, for where the turn would run ' +
-        '(`desk_not_own`, `room_session_moved`), or because the account may not work in ' +
-        'this project (`account_not_allowed_here`, whose body also names `project` and ' +
-        '`accountId`), or because the agent is paused (`agent_paused`, whose body also ' +
-        'names `agentId`), or because the installed command the message runs is gone or ' +
-        'changed (`package_command_unavailable`), or because the account an open chat runs ' +
-        'on is out of usage (`conflict`; the chat then holds a usage limit that offers ' +
-        'continuing on another account, or waiting); the body says what to do instead'
-    ),
-    503: problemResponse('The chat could not accept a restored command draft right now.'),
-  },
-});
-
-// `POST /api/sessions/{sessionId}/opened` is `sessions.mark_opened`, described by the mount
-// (DOR-4978).
+// `POST /api/sessions/{sessionId}/messages` and `POST /api/sessions/{sessionId}/opened` are
+// `sessions.send_message` and `sessions.mark_opened`, described by the mount (DOR-4978).
 
 // `POST /api/sessions/{sessionId}/stream-health` is `sessions.report_stream_health`, described
 // by the mount (DOR-4978).
@@ -492,152 +363,8 @@ registry.registerPath({
 // `GET /api/sessions/{sessionId}/chat-messages` is `sessions.get_chat_activity`, described by
 // the mount (DOR-4978).
 
-registry.registerPath({
-  method: 'patch',
-  path: '/api/sessions/{sessionId}/queue/{messageId}',
-  tags: ['Sessions'],
-  summary: 'Edit or move a waiting message',
-  description:
-    "Changes a waiting message's words, its place in the queue, or both. A move names " +
-    'another message to land before or after rather than an index, because an index changes ' +
-    'whenever anybody else edits the queue. Any window the person has open may edit any ' +
-    'message, but one another chat sent may be moved, never reworded (409).',
-  request: {
-    params: z.object({ sessionId: z.string().uuid(), messageId: z.string() }),
-    body: {
-      content: { 'application/json': { schema: UpdateQueuedMessageRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'The edited message and the queue around it',
-      content: { 'application/json': { schema: UpdateQueuedMessageResponseSchema } },
-    },
-    400: problemResponse('Invalid ids, or a body that asks for no change'),
-    403: problemResponse('Not the person or the chat’s own agent, or under limits'),
-    404: problemResponse('No such message on this queue (dispatched, removed, or never here)'),
-    409: problemResponse('Another chat sent the message, or it is already being sent'),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/sessions/{sessionId}/queue/{messageId}',
-  tags: ['Sessions'],
-  summary: 'Remove a waiting message',
-  description:
-    'Takes a waiting message off the queue; it will not run. A message another chat sent is ' +
-    'marked not delivered, naming the person who removed it, so its sender sees why.',
-  request: { params: z.object({ sessionId: z.string().uuid(), messageId: z.string() }) },
-  responses: {
-    200: {
-      description: 'The queue as it now stands',
-      content: { 'application/json': { schema: SessionQueueResponseSchema } },
-    },
-    400: problemResponse('Invalid ids'),
-    403: problemResponse('Not the person or the chat’s own agent, or under limits'),
-    404: problemResponse('No such message on this queue'),
-    409: problemResponse('The message is already being sent'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/sessions/{sessionId}/queue/{messageId}/steer',
-  tags: ['Sessions'],
-  summary: 'Send a queued agent message now',
-  description:
-    "Joins another chat's queued message to the running turn when every sender may join " +
-    'that turn: the turn already runs no looser than each sender and carries its marks. ' +
-    "Otherwise it moves the row to the front so it runs next, at the senders' own level. " +
-    'The model still reads the fenced message. A person in the app only; an agent is refused.',
-  request: { params: z.object({ sessionId: z.string().uuid(), messageId: z.string() }) },
-  responses: {
-    200: {
-      description: 'The message joined the running turn or moved to the front',
-      content: { 'application/json': { schema: SteerQueuedChatMessageResponseSchema } },
-    },
-    400: problemResponse('Invalid ids'),
-    403: problemResponse('The caller cannot act on this chat, or is not a person'),
-    404: problemResponse('No such message on this queue'),
-    409: problemResponse('The row is not from another chat, or it is already starting'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/sessions/{sessionId}/command-intents/{intent}',
-  tags: ['Sessions'],
-  summary: 'Trigger a runtime-fulfilled command intent (trigger-only)',
-  description:
-    'TRIGGERS a RUNTIME-fulfilled command intent (currently `compact`) and returns ' +
-    'immediately (DOR-109, ADR-0273/ADR-0264). The runtime expands the neutral intent ' +
-    'into its native mechanism (Claude: bare `/compact`; OpenCode: `session.summarize`), ' +
-    'and the outcome — a compaction — is delivered solely on the durable ' +
-    '`GET /api/sessions/{sessionId}/events` stream (e.g. a `compact_boundary`), NOT in this ' +
-    'response. The client-native intents (`clear`, `context`) are handled entirely ' +
-    'client-side and never reach this route. Capability-gated: a runtime that does not ' +
-    'support the intent (e.g. Codex) returns `422` and the adapter is never called — ' +
-    'never a silent no-op. Unlike the message trigger (which queues instead), this ' +
-    'route still answers `409` `session_locked` when a turn is already running: a ' +
-    "command intent is not a person's words, so it is refused rather than queued.",
-  request: {
-    params: z.object({ sessionId: z.string().uuid(), intent: z.enum(['compact']) }),
-    body: {
-      description:
-        'Optional trailing instructions the user typed after the intent token ' +
-        '(e.g. `/compact focus on the API changes`). Forwarded to runtimes whose ' +
-        'native mechanism accepts guidance (claude-code); ignored by those whose ' +
-        'mechanism takes none (opencode).',
-      required: false,
-      content: {
-        'application/json': {
-          schema: z.object({ instructions: z.string().optional() }),
-        },
-      },
-    },
-  },
-  responses: {
-    202: {
-      description: 'Intent accepted and started; body carries the session id',
-      content: {
-        'application/json': { schema: SessionTriggerResponseSchema },
-      },
-    },
-    400: problemResponse('Invalid session id or malformed request body'),
-    404: problemResponse('Session not found'),
-    409: problemResponse('The chat is busy, its agent is paused, or its account is out'),
-    422: problemResponse('Unknown intent, or the session runtime does not support it'),
-    503: problemResponse('DorkOS is still starting, or this computer is running all it can'),
-  },
-});
-
-registerSessionApprovalOpenApi(registry);
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/sessions/{sessionId}/ui-action',
-  tags: ['Sessions'],
-  summary: 'Dispatch a generative-UI widget agent action',
-  description:
-    'A click on an `agent`-kind widget action. Injects a structured `<ui_action>` block as the next user turn (trigger-only, 202; the turn streams over /events). The click is saved once per `eventId` (minted by the app per click, else by the server per request), so a retried request starts one turn. While the agent is still working, the click waits for its turn to end, for a few minutes at most; past that it is dropped rather than run against a later turn. It never waits in the composer as a queued message.',
-  request: {
-    params: z.object({ sessionId: z.string().uuid() }),
-    body: {
-      content: { 'application/json': { schema: UiActionRequestSchema } },
-    },
-  },
-  responses: {
-    202: {
-      description: 'Action accepted; the turn is delivered over /events',
-      content: {
-        'application/json': { schema: SessionTriggerResponseSchema },
-      },
-    },
-    400: problemResponse('Validation error'),
-    404: problemResponse('Session not found'),
-  },
-});
+// The changes to a waiting message (`/api/sessions/{sessionId}/queue/{messageId}`) are
+// described by the mount (DOR-4978).
 
 // `POST /api/sessions/{sessionId}/mcp-app/resource` is `sessions.read_app_resource`, described by
 // the mount (DOR-4978).
@@ -967,25 +694,7 @@ registry.registerPath({
 
 // --- Mesh ---
 
-registry.registerPath({
-  method: 'patch',
-  path: '/api/mesh/agents/{id}',
-  tags: ['Mesh'],
-  summary: 'Update mesh agent',
-  request: {
-    params: z.object({ id: z.string() }),
-    body: {
-      content: { 'application/json': { schema: UpdateAgentRequestSchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Updated agent',
-      content: { 'application/json': { schema: AgentManifestSchema } },
-    },
-    400: problemResponse('Validation error'),
-  },
-});
+// `PATCH /api/mesh/agents/{id}` is `mesh.update_agent`, described by the mount (DOR-4978).
 
 // --- Marketplace ---
 
@@ -998,43 +707,8 @@ registry.registerPath({
 
 // `GET /api/marketplace/packages/{name}` is `marketplace.read_package`, described by the mount.
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/marketplace/packages/{name}/previews',
-  operationId: 'marketplace.previewPackages',
-  tags: ['Marketplace'],
-  summary: 'Build a permission preview without installing',
-  request: {
-    params: z.object({ name: z.string() }),
-    body: {
-      content: { 'application/json': { schema: LocalInstallRequestBodySchema } },
-    },
-  },
-  responses: {
-    200: {
-      description: 'Permission preview, manifest, and staged path',
-      content: {
-        'application/json': {
-          schema: z.object({
-            preview: PermissionPreviewSchema,
-            manifest: MarketplacePackageManifestSchema,
-            packagePath: z.string(),
-            disclosed: DisclosedEffectsSchema.describe(
-              'What the package runs on its own, in the form an install is held to: send it back as `approvedDisclosure`.'
-            ),
-            contentHash: z
-              .string()
-              .describe('The staged files, hashed: send it back as `approvedContentHash`.'),
-          }),
-        },
-      },
-    },
-    400: problemResponse(
-      '`invalid_request`: validation error or invalid package (`errors` and `codes` say what failed)'
-    ),
-    404: problemResponse('`not_found`: marketplace or package not found'),
-  },
-});
+// `POST /api/marketplace/packages/{name}/previews` is `marketplace.preview_package`, described by
+// the mount (DOR-4978).
 
 // Installing a package is `marketplace.install_package`, described by the mount (DOR-4978).
 
@@ -1874,7 +1548,6 @@ const capabilityRoutes = registerCapabilitiesInOpenApi(
 );
 
 registerExtensionMediaOpenApi(registry);
-registerConfigBackupsOpenApi(registry);
 registerLateDomainOpenApi(registry);
 
 documentFrontDoorStepUps(registry);

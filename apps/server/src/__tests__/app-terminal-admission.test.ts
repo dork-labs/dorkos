@@ -270,7 +270,7 @@ describe('main HTTP admission through the real app', () => {
     // 72 -> 70: the API docs are one `/api` mount on Hono (`routes/api-docs.ts`),
     // so their two paths are asked for by hand below too.
     // 70 -> 71: `/api/onboarding`, the first-run routes (spec `one-minute-onboarding` §4).
-    expect(mounts).toContain('/api/onboarding');
+    // Both are capabilities the mount serves now (DOR-4978), so it is asked for by hand below.
     // 71 -> 70: the connector groups are one `/api/connectors` mount on Hono
     // (`routes/connectors.ts`), so `/api/connectors/providers` is asked for by
     // hand below.
@@ -332,7 +332,6 @@ describe('main HTTP admission through the real app', () => {
     // 91 -> 92: the owner's passkeys and authenticator apps (DOR-3647).
     expect(mounts).toContain('/api/owner-factors');
     // 92 -> 93: the person's own backup copies, ahead of `/api/config` (DOR-4253).
-    expect(mounts).toContain('/api/config/backups');
     // 93 -> 90: the activity feed, the audit reads and every chat running now are capabilities
     // the mount serves (DOR-4978), asked for by hand below. 90 -> 88: work queue doors too.
     // 88 -> 86: what cannot wake and a person's "add a promise" moved there
@@ -368,8 +367,14 @@ describe('main HTTP admission through the real app', () => {
     // 62 -> 60: network access and message search moved there too, so both are asked for by hand.
     // 60 -> 59: answering a mini app moved there too, so `/api/extension-decisions` is asked
     // for by hand.
-    expect(mounts).toHaveLength(59);
+    // 59 -> 56: first run, moving a backup and previewing a package moved there too, so all three
+    // are asked for by hand.
+    expect(mounts).toHaveLength(56);
     const byHand = [
+      '/api/onboarding',
+      '/api/config/backups',
+      '/api/marketplace',
+      '/api/shapes',
       '/api/lan-access',
       '/api/search',
       '/',

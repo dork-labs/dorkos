@@ -30,7 +30,7 @@ function refuseNonLoopback(c: Context<ApiEnv>): Response | undefined {
 }
 
 /** Credential and billing choices require the local owner, not merely a loopback socket. */
-export function refuseDoeAccountChange(c: Context<ApiEnv>): Response | undefined {
+function refuseDoeAccountChange(c: Context<ApiEnv>): Response | undefined {
   const notLocal = refuseNonLoopback(c);
   if (notLocal) return notLocal;
   const refusal = refuseUnlessAccountOwner(honoRequestFacts(c));

@@ -34,7 +34,7 @@ const ConflictReportSchema = z.object({
 });
 
 /** What installing a package would add, run and reach. Mirrors `PermissionPreview`. */
-export const PermissionPreviewSchema = z.object({
+const PermissionPreviewSchema = z.object({
   fileChanges: z.array(
     z.object({
       path: z.string(),

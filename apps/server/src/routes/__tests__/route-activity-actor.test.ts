@@ -108,6 +108,15 @@ const EXEMPT_SITES: Record<string, Array<{ contains: string; reason: string }>> 
     { contains: 'may work in any project again', reason: ACCOUNT_RULE_WRITES },
     { contains: 'Agents may now pick', reason: ACCOUNT_RULE_WRITES },
   ],
+  'admin.ts': [
+    {
+      contains: 'restarted DorkOS',
+      reason:
+        'A restart is `admin.restart` on the mount (DOR-4978), which has read who is calling and ' +
+        'hands this route that answer: `personBarActivityActor` names the person or the program, ' +
+        'and a caller nobody could name is the unidentified actor. An agent’s own call has its line.',
+    },
+  ],
   'runtimes-account-eligibility.ts': [
     {
       contains: 'no longer uses DorkOS credits',

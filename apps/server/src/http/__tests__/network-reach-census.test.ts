@@ -13,7 +13,8 @@
  *
  * A moved `refused` row declares no caller bar and no front-door confirm-first
  * hold, but for the `this-computer` bar (or, on the Agent browser's rows, the `local-browser`
- * bar, and on the backup removal, the `person-at-this-computer` bar) on a row whose handler refused every other caller itself, and the `decision-authority`
+ * bar, and on the backup removal, the `person-at-this-computer` bar, and on the first run's pick, the
+ * `account-owner` bar with its place check) on a row whose handler refused every other caller itself, and the `decision-authority`
  * bar on a refused row that names it, which the mount runs after the network line. Every rule a moved `handler-rules` handler keeps names a runnable test
  * on the REST path and one on `/invoke` (`network-reach-proofs.ts`), and no
  * `handler-rules` capability has an MCP surface.
@@ -197,6 +198,7 @@ const THIS_COMPUTER_ROWS: ReadonlySet<string> = new Set([
  * `operator_only` before anything else, as the bar does (DOR-4978, mount gaps condition 1).
  */
 const LOCAL_BROWSER_ROWS: ReadonlySet<string> = new Set([
+  'POST /api/local-browser/profiles/:id/agents',
   'DELETE /api/local-browser/profiles/:id/agents/:agentId',
   'DELETE /api/local-browser/handoff',
   'DELETE /api/local-browser/profiles/:id',
@@ -216,12 +218,22 @@ const LOCAL_BROWSER_ROWS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The only refused row whose capability may declare the `person-at-this-computer` bar, by row key:
- * removing a backup, whose hand route ran the same bar before it read anything (DOR-4978).
+ * The only refused rows whose capability may declare the `person-at-this-computer` bar, by row key:
+ * removing and moving a backup, whose hand routes ran the same bar before they read anything
+ * (DOR-4978).
  */
 const PERSON_AT_THIS_COMPUTER_ROWS: ReadonlySet<string> = new Set([
   'DELETE /api/config/backups/:name',
+  'PATCH /api/config/backups/:name',
 ]);
+
+/**
+ * The only refused row whose capability may declare the `account-owner` bar, by row key: the first
+ * run's pick, whose hand route refused every caller neither at this computer nor on an encrypted
+ * connection `operator_only` before anything else, as the bar's place check does
+ * (`http.accountOwnerPlace`, DOR-4978).
+ */
+const ACCOUNT_OWNER_PLACE_ROWS: ReadonlySet<string> = new Set(['POST /api/onboarding/first-run']);
 
 /**
  * The only refused row whose capability may declare the `place` bar, by row key: Try again on the
@@ -279,9 +291,11 @@ describe('the network reach baseline', () => {
   // `observe` (DOR-4978). The next three are a person's answers to a mini app, and a mini app's two
   // saves and its media link now name the mini-app bar (DOR-4978). The next four are what a mini app
   // sends, marks or starts for the person: a forward, a room reply, a read mark and a new chat
-  // (DOR-4978). The last eight are following somebody's browser in a room and changing its canvas,
-  // and allowing a document's route now names its person bar (DOR-4978).
-  it('holds its rows: 184, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // (DOR-4978). Eight more are following somebody's browser in a room and changing its canvas,
+  // and allowing a document's route now names its person bar (DOR-4978). The last four change a
+  // message that waits on a chat, and send one (DOR-4978), and one more chooses what runs on DorkOS
+  // credits by default, which keeps no-raise (DOR-4978).
+  it('holds its rows: 189, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -292,13 +306,13 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 184,
+      all: 189,
       list: 9,
       refused: 45,
       observe: 20,
-      handlerRules: 110,
-      barred: 61,
-      movesWith: 2,
+      handlerRules: 115,
+      barred: 63,
+      movesWith: 0,
     });
   });
 
@@ -327,7 +341,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '87e7dd57cb53b99fa2c18ae39a2eba9f81511d9b0162736d51b41e171324636c'
+      'e26b2ddb92623717a2b67f9401fe3a2aebfb1be44af16931e17ac062ac97c943'
     );
   });
 
@@ -393,6 +407,10 @@ describe('a moved route keeps its network reach', () => {
       const place =
         PLACE_ROWS.has(entry) &&
         row.reason.startsWith('This computer only: the group middleware refuses');
+      const ownerHere =
+        ACCOUNT_OWNER_PLACE_ROWS.has(entry) &&
+        row.reason.startsWith('This computer only: the handler refuses') &&
+        capability.surfaces.http?.accountOwnerPlace !== undefined;
       const bar = capability.surfaces.http?.callerBar;
       // The permission writes' bar runs after the network line, so every network caller of a
       // refused row it names still hears `not_from_network` first (`capability-dispatch.ts`).
@@ -402,6 +420,7 @@ describe('a moved route keeps its network reach', () => {
         (browser && bar === 'local-browser') ||
         (backup && bar === 'person-at-this-computer') ||
         (place && bar === 'place') ||
+        (ownerHere && bar === 'account-owner') ||
         afterNetwork;
       expect(allowed ? undefined : bar, 'caller bar').toBeUndefined();
       expect(capability.confirmFirst?.bar, 'front-door hold').not.toBe('front-door');
@@ -427,6 +446,7 @@ describe('a moved route keeps its network reach', () => {
       ...LOCAL_BROWSER_ROWS,
       ...PERSON_AT_THIS_COMPUTER_ROWS,
       ...PLACE_ROWS,
+      ...ACCOUNT_OWNER_PLACE_ROWS,
     ];
     for (const key of pinned) expect(byKey.get(key)?.reach, key).toBe('refused');
   });

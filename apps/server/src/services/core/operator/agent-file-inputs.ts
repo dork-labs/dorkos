@@ -159,8 +159,10 @@ function namesPersonSetField(input: unknown): boolean {
 /**
  * Whether a write names NOPE.md or its switch. For a turn with no hold, `update_agent` itself refuses
  * them, and says where the write does live; a held turn is refused here, Full included.
+ *
+ * @param input - The write's body, any shape.
  */
-function namesBoundaries(input: unknown): boolean {
+export function namesBoundaries(input: unknown): boolean {
   if (typeof input !== 'object' || input === null) return false;
   const { nopeContent, conventions } = input as { nopeContent?: unknown; conventions?: unknown };
   if (nopeContent !== undefined) return true;

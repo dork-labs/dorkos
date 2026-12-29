@@ -4,6 +4,7 @@ import path from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 import { CONFIRM_FIRST_ROUTES, exportedHandler, unguardedWrites } from './front-door-write-flow.js';
+import { meshUpdateAgentCapability } from '../../services/mesh/doors/agent-update-capability.js';
 import { HELD_WRITES } from '../../services/core/auth/step-up/front-door-openapi.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
 import { claimChatDomain } from '../../services/relay/claim-feed/claim-chat.js';
@@ -20,7 +21,6 @@ const M3_GROUPS = [
   'connector-providers',
   'connector-writes-back',
   'mini-app-access-page',
-  'marketplace/package-actions',
   'task-file-approve',
   'task-connector-reads',
   'task-mode-undo',
@@ -44,7 +44,6 @@ const GROUPS = [
   'config',
   'tasks',
   'mesh',
-  'session-send-message',
   // DOR-4355 M3, checked per route (Security S4): reverting any one hold turns its row red.
   ...M3_GROUPS,
 ];
@@ -71,8 +70,6 @@ const EXCEPTIONS: Record<string, string> = {
     'Confirms the secret the confirmed /authenticator-setups made; needs its code.',
   // DOR-4355 M3, route by route: each of these only narrows, reads or answers once.
   'connector-management POST /reviews': 'Asks the owner to review an agent; grants nothing.',
-  'marketplace/package-actions POST /packages/:name/previews':
-    'Shows what an install would do; installs nothing.',
   'runtimes POST /opencode/provision':
     'Installs OpenCode at this computer only; grants no account or key.',
   'runtimes POST /codex/provision':
@@ -121,7 +118,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
     'Browser controls and handoff-state reads are local owner-only; actions retain their person checks.',
   'browser-viewers.ts':
     'Local owner-session viewing plus six person verbs (take-over, input, hand-back, copy, paste, files): each is local-only and owner-only, refused before its body is read, and rechecks the live session around every effect; programs and API keys are refused. None adds a lasting grant or touches a front-door setting, so none needs front-door step-up (N). No remote access is mounted.',
-  'local-browser-profiles.ts': 'Browser profiles retain their existing person checks.',
   'local-browser-profile-removal.ts': 'Only removes access.',
   'your-browser.ts': 'Browser handoff retains its existing person checks.',
   'capability-request-facts.ts':
@@ -136,7 +132,7 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'session-continue.ts':
     'Per-session Runs on is N; limit-plans-eligibility proves automatic carry-over uses its independently allowed target.',
   'mesh-agent-patch-http.ts':
-    'Delegated mesh PATCH holds credits-on and rechecks the agent and manifest; mesh-credits-step-up.test.ts covers it.',
+    'The checks behind the confirm-first mesh.update_agent capability, which holds credits-on; mesh-credits-step-up.test.ts covers it.',
   'front-door-step-up.ts': 'The shared helper itself rechecks the bar.',
   'capability-dispatch.ts':
     'Reads the person bar only to open the person-only door (audience person, or the declared person bar) on a capability, and runs a confirm-first capability’s declared bar (account owner, or front door) before anything is held; it grants nothing, and the tier and permission gate still run inside registry.invoke (N). Confirm-first capabilities are checked below.',
@@ -233,7 +229,6 @@ function callsFrom(
 const NARROWING: Record<string, string[]> = {
   'session-relay POST /resume': ['paused'],
   'devices DELETE /sessions/:id': ['own'],
-  'cloud PUT /credits/default': ['!useCredits'],
   // DOR-4794: turning writes back off only narrows, so it answers at once.
   'connector-writes-back PUT /connections/:connectionId/writes-back': ['!on'],
 };
@@ -259,9 +254,7 @@ function functionsOf(source: ts.SourceFile): Map<string, ts.Node> {
   return functions;
 }
 
-// Named credits for an ordinary send apply to one chat. Child credits have separate tests.
-const PER_SESSION_WRITE = 'session-send-message POST /:id/messages';
-type WritePolicy = 'exception' | 'per-session' | 'step-up';
+type WritePolicy = 'exception' | 'step-up';
 
 const rows = GROUPS.flatMap((name) => {
   const source = parse(name);
@@ -295,8 +288,7 @@ const rows = GROUPS.flatMap((name) => {
         )
           return;
         const calls = new Set(handlers.flatMap((handler) => [...callsFrom(handler, functions)]));
-        const policy =
-          id === PER_SESSION_WRITE ? 'per-session' : EXCEPTIONS[id] ? 'exception' : 'step-up';
+        const policy = EXCEPTIONS[id] ? 'exception' : 'step-up';
         found.push({ id, calls, policy, handlers });
       }
     }
@@ -306,10 +298,8 @@ const rows = GROUPS.flatMap((name) => {
   return found;
 });
 
-const heldOrExemptRows = rows.filter(({ policy }) => policy !== 'per-session');
-
 describe('front-door write census', () => {
-  it.each(heldOrExemptRows)('$id: $policy', ({ id, calls, policy, handlers }) => {
+  it.each(rows)('$id: $policy', ({ id, calls, policy, handlers }) => {
     if (policy === 'exception') {
       expect(EXCEPTIONS[id]).toMatch(/\S.+\.$/);
       return;
@@ -321,50 +311,12 @@ describe('front-door write census', () => {
       [...HOLD_HELPERS.keys()].some((helper) => calls.has(helper)) ||
       (id === 'cloud-communities POST /moves' && calls.has('startHostedSpaceMove')) ||
       (id === 'tasks POST /' && calls.has('createTaskHttp')) ||
-      (id === 'tasks PATCH /:id' && calls.has('updateTaskHttp')) ||
-      (id === 'mesh PATCH /agents/:id' && calls.has('patchMeshAgent'));
+      (id === 'tasks PATCH /:id' && calls.has('updateTaskHttp'));
     expect(guarded, `${id} needs a step-up before writing`).toBe(true);
     expect(
       unguardedWrites(handlers, NARROWING[id] ?? [], DELEGATES),
       `${id} writes before its hold or in an unclassified branch`
     ).toEqual([]);
-  });
-
-  it('keeps ordinary chat send behind its person and session credits checks', () => {
-    const matching = rows.filter(
-      ({ id, policy }) => id === PER_SESSION_WRITE && policy === 'per-session'
-    );
-    expect(matching).toHaveLength(1);
-    const handlers = matching[0]!.handlers;
-    expect(handlers).toHaveLength(2);
-    const [personBar, send] = handlers;
-    expect(personBar?.getText()).toBe('askForPersonBeforeChat()');
-    if (!send || !ts.isArrowFunction(send) || !ts.isBlock(send.body))
-      throw new Error('Expected the ordinary chat handler after its person check');
-
-    const credits = send.body.statements.find(
-      (statement): statement is ts.IfStatement =>
-        ts.isIfStatement(statement) &&
-        statement.expression.getText().replace(/\s+/g, '') ===
-          'parsed.data.account===CREDITS_ACCOUNT_ID'
-    );
-    const ownerRefusal = `{
-      const refusal = errorRefusalUnlessOwner(honoRequestFacts(c), RUN_ON_CREDITS);
-      if (refusal) return ownerRefusalReply(c, refusal);
-    }`;
-    expect(credits?.thenStatement.getText().replace(/\s+/g, '')).toBe(
-      ownerRefusal.replace(/\s+/g, '')
-    );
-    const dispatches: ts.CallExpression[] = [];
-    function visit(node: ts.Node) {
-      if (ts.isCallExpression(node) && node.expression.getText() === 'dispatchSessionMessage')
-        dispatches.push(node);
-      ts.forEachChild(node, visit);
-    }
-    visit(send.body);
-    expect(dispatches).toHaveLength(1);
-    expect(dispatches[0]!.getStart()).toBeGreaterThan(credits!.end);
-    expect(unguardedWrites(handlers, [], DELEGATES)).toEqual([]);
   });
 
   it.each([...HOLD_HELPERS])('the shared hold %s really holds', (helper, file) => {
@@ -429,12 +381,6 @@ describe('front-door write census', () => {
       'createScheduledTask',
     ],
     ['tasks-update-http', 'updateTaskHttp', 'grantsCredits && !confirming', 'applyTaskFileUpdate'],
-    [
-      'mesh-agent-patch-http',
-      'patchMeshAgent',
-      'grantsCredits && !confirmation',
-      'setCreditsAllowedForAgent',
-    ],
   ])('%s keeps its credits hold before the lasting write', (file, name, condition, write) => {
     const handler = exportedHandler(parse(file), name);
     expect(handler.body && ts.isBlock(handler.body)).toBe(true);
@@ -486,7 +432,6 @@ describe('front-door write census', () => {
       'connector-writes-back': '/api/connectors',
       'mini-app-access-page': '/api/connectors',
       'connector-providers': '/api/connectors/providers',
-      'marketplace/package-actions': '/api/marketplace',
       'runtimes-account-eligibility': '/api/runtimes',
       'community-connections': '/api/community-connections',
       'community-answer-in': '/api/community-connections',
@@ -594,6 +539,11 @@ describe('front-door write census', () => {
     // The general settings write is `config.update` on the capability mount (DOR-4978): its
     // `http.stepUp` setting hold is served by `runFrontDoorWrite` (`capability-step-up.ts`).
     expect(patchSettingsCapability.surfaces.http?.stepUp?.kind).toBe('setting');
+    // Putting an agent on DorkOS credits: its confirm asks for the account owner again.
+    expect(meshUpdateAgentCapability.surfaces.http?.stepUp).toEqual({
+      kind: 'hold',
+      recheck: 'account-owner',
+    });
     // Turning a mini app on and trusting a code source, held the same way.
     expect(extensionSwitchCapabilities[0].surfaces.http?.stepUp?.kind).toBe('setting');
     expect(extensionTrustCapabilities[0].surfaces.http?.stepUp?.kind).toBe('setting');

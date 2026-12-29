@@ -15,7 +15,8 @@
  */
 import { Hono } from 'hono';
 import { sessionSettingsControl } from './session-settings-patch.js';
-import { mountSessionSendMessage } from './session-send-message.js';
+import { sendMessageControl } from './session-send-message.js';
+import { setSendMessageControl } from '../services/core/runtime-doors/chat-turns/send-message-capability.js';
 import type { SessionTurns } from './session-chat-box.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import type { SessionLocationStore } from '../services/core/runtime-seam/session-location-store.js';
@@ -29,7 +30,6 @@ import { problem, sendProblem } from '@dorkos/http-kit';
 import { invalidSessionId, sessionNotFound } from './session-route-replies.js';
 import { readQuery } from '../http/request-query.js';
 import { boundaryRefusal, parseSessionId } from '../lib/route-utils.js';
-import { askForPersonBeforeChat } from '../http/person-session-refusal.js';
 import type { CallerPrincipal } from '../lib/caller-principal.js';
 import { askEntitlement, type AskSubject } from '../services/session/asks/ask-entitlement.js';
 import type { RoomBindingsPort, SessionOriginResolvers } from '../services/session/index.js';
@@ -42,7 +42,8 @@ import {
   sessionListAgentOf,
 } from '../services/session/index.js';
 import { projectsOfFolders } from '../services/projects/project-registry.js';
-import { createSessionAnswerRoutes } from './session-answers.js';
+import { answerAskControl } from './session-answers.js';
+import { setAnswerAskControl } from '../services/core/runtime-doors/chat-turns/answer-ask-capability.js';
 import {
   setTurnControl,
   type TurnControl,
@@ -55,9 +56,11 @@ import { logStreamHealth } from './session-stream-health-handler.js';
 import { readerFor } from '../services/record/audit/audit-capabilities.js';
 import { auditTrail } from '../services/record/audit/audit-trail.js';
 import { readableSessionIds } from '../services/record/audit/session-visibility.js';
-import { sessionUiActionHandler } from './session-ui-action-handler.js';
+import { widgetActionControl } from './session-ui-action-handler.js';
+import { setWidgetActionControl } from '../services/core/runtime-doors/chat-turns/widget-action-capability.js';
 import { sessionCommandRetry } from './session-command-retry.js';
-import { registerSessionQueueRoutes } from './session-queue-handler.js';
+import { queuedMessageControl } from './session-queue-handler.js';
+import { setQueuedMessageControl } from '../services/core/runtime-doors/chat-turns/queued-message-capabilities.js';
 import { sessionEventsHandler } from './session-events-handler.js';
 import { guardSessionParam } from './session-read-guard.js';
 import { getComputerTurnPort } from '../services/session/turn-port/computer-face.js';
@@ -68,7 +71,8 @@ import {
 } from '../services/conversations/chat-messages/chat-message-wiring.js';
 import { recordBackgroundStop } from '../services/conversations/chat-messages/stops/background-stop-record.js';
 import { recordOpened } from './session-touch-handler.js';
-import { sessionCommandIntentHandler } from './session-command-intent-handler.js';
+import { commandIntentControl } from './session-command-intent-handler.js';
+import { setCommandIntentControl } from '../services/core/runtime-doors/chat-turns/command-intent-capability.js';
 import { interruptSessionChat } from './session-interrupt.js';
 import { stopChatTask } from '../services/runs/intents/stop-chat-task.js';
 import { setChatDevtoolsControl } from '../services/core/runtime-doors/chat-doors/chat-devtools-capabilities.js';
@@ -376,39 +380,23 @@ export function createSessionRoutes(
   );
   setChatDevtoolsControl(sessionDevtoolsControl(sessionTurnControl.mayReadChat));
 
-  mountSessionSendMessage(router, deps, personBirth);
+  // POST /api/sessions/:id/messages, sending a chat a message, is a capability the mount serves
+  // (DOR-4978); the send acts here.
+  setSendMessageControl(sendMessageControl(deps, sessionTurnControl.mayReadChat, personBirth));
 
-  // GET|PATCH|DELETE|POST /api/sessions/:id/queue — the messages waiting on a session.
-  // Handlers live in `session-queue-handler.ts` so this file stays under the size
-  // rule. The queue is per SESSION: any window may edit or remove any message on
-  // it, whichever window typed it. See the handler's module doc.
-  registerSessionQueueRoutes(router, deps.meshCore);
+  // GET|PATCH|DELETE|POST /api/sessions/:id/queue, the messages waiting on a session, are
+  // capabilities the mount serves (DOR-4978); the changes to one act here.
+  setQueuedMessageControl(queuedMessageControl(deps.meshCore, sessionTurnControl.mayReadChat));
 
-  // POST /api/sessions/:id/answers — answering a prompt, by kind (`session-answers.ts`).
-  // The answer guard runs first on every kind, after the read guard.
-  router.route('/', createSessionAnswerRoutes());
+  // POST /api/sessions/:id/answers, answering a prompt by kind, is a capability the mount serves
+  // (DOR-4978); its work is in `session-answers.ts`.
+  setAnswerAskControl(answerAskControl(sessionTurnControl.mayReadChat));
 
-  // POST /api/sessions/:id/ui-action — Generative-UI widget interactivity channel
-  // (spec gen-ui-tier1 §3). The handler lives in `session-ui-action-handler.ts`
-  // so this route file stays under the file-size rule, mirroring `/:id/events`.
-  // Semantics: a click saves one wake (spec `turns-survive-restarts` §6.3), 202,
-  // and its turn streams over /events. A session still working waits for it,
-  // briefly, and never as a queued message: a widget action is answered by the
-  // turn it was clicked in, so one run long after is dropped. See the handler's module doc.
-  // A click is a chat message too, so it asks for the owner's step-up exactly as `/messages`
-  // does (DOR-5071): without it, an unproven click into a Direct chat ran at the stranger's
-  // bound with no step-up offered.
-  router.post('/:id/ui-action', askForPersonBeforeChat(), sessionUiActionHandler);
-
-  // POST /api/sessions/:id/command-intents/:intent — Runtime-fulfilled command
-  // intent (currently `compact`), DOR-109. The handler lives in
-  // `session-command-intent-handler.ts` to keep this file under the size rule.
-  // Semantics: capability-gated (unsupported runtime → honest 422, adapter never
-  // called), else drives runtime.executeCommandIntent through the durable
-  // projector (trigger-only, 202; delivery over /events, e.g. compact_boundary);
-  // busy → 409 SESSION_LOCKED — see the handler's module doc. It starts through
-  // the turn port when one is wired (W9).
-  router.post('/:id/command-intents/:intent', sessionCommandIntentHandler(deps.turns));
+  // POST /api/sessions/:id/ui-action (a click on an agent's widget) and POST
+  // /api/sessions/:id/command-intents/:intent (a runtime's own command, such as `compact`) are
+  // capabilities the mount serves (DOR-4978); their work is here.
+  setWidgetActionControl(widgetActionControl(deps.meshCore, sessionTurnControl.mayReadChat));
+  setCommandIntentControl(commandIntentControl(deps.turns, sessionTurnControl.mayReadChat));
 
   // Out of usage: continue on another account or model, or wait for the reset
   // (spec claude-account-fleet D9): `sessions.continue` and `sessions.wait_for_reset` on the

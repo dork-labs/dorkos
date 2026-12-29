@@ -36,6 +36,7 @@ import {
   OpenCodeInstalledCommandBindings,
   installedCommandReference,
 } from '../messaging/installed-command-bindings.js';
+import { chatDoorGroup } from '../../../../routes/__tests__/chat-read-routes.js';
 import { OpenCodeRuntime } from '../opencode-runtime.js';
 import { OpenCodeSessionMap } from '../sessions/session-map.js';
 import { COMMAND, installFixture } from './installed-command-package-fixture.js';
@@ -94,6 +95,7 @@ const harness = frontDoorStepUpHarness(() => {
   setRuntimeMenuReader(runtimeMenuReader(() => ({ personBirth, meshCore: mesh })));
   return [
     { path: '/api/sessions', routes: createSessionRoutes({ personBirth, meshCore: mesh }) },
+    chatDoorGroup(),
     // Saving a folder and starting a chat are capabilities on the mount (DOR-4978).
     capabilityGroup(sessionLocationDomain, {
       sessionLocationDeps: { store: personBirth, agentPath: (id) => mesh?.getProjectPath(id) },

@@ -266,7 +266,19 @@ const NO_ROW: Record<string, string[]> = {
     'connectors.execute_write',
   ],
   'it asks, or waits for a person to confirm': ['marketplace.link', 'relay.turn_on_connection'],
-  'its own rules decide, setting by setting': ['config.update', 'sessions.update'],
+  'its own rules decide, setting by setting': [
+    'config.update',
+    'mesh.update_agent',
+    'sessions.update',
+  ],
+  'the chat it works in, under what its caller’s own turns may do': [
+    'sessions.remove_queued_message',
+    'sessions.run_command_intent',
+    'sessions.send_message',
+    'sessions.send_queued_message',
+    'sessions.send_widget_action',
+    'sessions.update_queued_message',
+  ],
   'an agent can only turn it off: turning it on is the owner’s': ['lan-access.set'],
   'the commands a workspace runs have their own card': [
     'workspaces.create_workspace',
@@ -320,6 +332,7 @@ const NO_ROW: Record<string, string[]> = {
   'a look at this computer that changes nothing': [
     'accounts_probe',
     'marketplace.create_dev_link_preview',
+    'marketplace.preview_package',
     'runtimes.find_ollama',
     'runtimes.list_doe_credits_models',
     'runtimes.list_ollama_models',
@@ -343,6 +356,7 @@ const NO_ROW: Record<string, string[]> = {
     'sessions.report_stream_health',
   ],
   'the app’s own panels': [
+    'admin.restart',
     'config.set_default_agent',
     'diff.revert',
     'extensions.follow_folder',

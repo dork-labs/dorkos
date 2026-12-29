@@ -1,8 +1,8 @@
 /**
  * The host's own lifecycle routes, in the internal part of the API document:
- * reset and restart (`/api/admin`, `routes/admin.ts`). The load gate's waiting
+ * reset (`/api/admin`, `routes/admin.ts`). Restart, the load gate's waiting
  * line and going on without the shell check are capabilities the mount
- * describes itself (`runtime-doors/this-computer-switches.ts`, DOR-4978).
+ * describes itself (`runtime-doors/`, DOR-4978).
  * These entries describe what the routes answer; they validate nothing.
  *
  * @module services/core/openapi/host/admin-system-openapi
@@ -25,7 +25,7 @@ const adminRefusals = {
   429: problemResponse('`rate_limited`: too many admin requests; try again later'),
 };
 
-/** Reset and restart. */
+/** Reset. */
 function registerAdminOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'post',
@@ -90,23 +90,6 @@ function registerAdminOpenApi(registry: OpenAPIRegistry): void {
         '`operator_only` (not the owner in the app at this computer), `forbidden` (the token ' +
           'is missing, wrong, expired or spent; nothing was deleted), or `not_from_network`'
       ),
-      ...adminRefusals,
-    },
-  });
-
-  registry.registerPath({
-    method: 'post',
-    path: '/api/admin/restart',
-    operationId: 'admin.restart',
-    tags: ['Admin'],
-    summary: 'Restart the DorkOS server',
-    description: ADMIN + 'Shares 3 requests in 5 minutes with resets. Deletes nothing.',
-    responses: {
-      200: {
-        description: 'The restart has begun',
-        content: { 'application/json': { schema: z.object({ message: z.string() }) } },
-      },
-      403: problemResponse('`not_from_network`: a device on your network'),
       ...adminRefusals,
     },
   });

@@ -106,7 +106,12 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 102 -> 87: what a mini app forwards, its rooms, and the work it starts (DOR-4978).
 // 87 -> 76: following somebody's browser in a room, changing its canvas, giving it files of its own,
 // allowing a document's route, and reading a saved chat folder back (DOR-4978).
-const PENDING_CEILING = 76;
+// 76 -> 69: changing, removing and sending on a waiting message, a runtime's own command, a widget
+// click, an answer to what a chat waits on, and the declined hook requests (DOR-4978).
+// 69 -> 68: sending a chat a message (DOR-4978).
+// 68 -> 60: a backup copy, first run, a shared browser profile, a restart, the credits choice, an
+// agent’s details, linking to a hub and previewing a package (DOR-4978).
+const PENDING_CEILING = 60;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';

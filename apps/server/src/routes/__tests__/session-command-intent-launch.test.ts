@@ -2,20 +2,22 @@
  * W9 (DOR-5296): a `/compact` is not a new origin, so it starts under exactly
  * the ceiling and marks its caller's typed message would: the network hold
  * (DOR-3037), a marked agent's carried marks (DOR-3644) and the Direct chat
- * bound (DOR-3088), all from `httpLaunchOf`.
+ * bound (DOR-3088), all from `httpLaunchOf`. A click on an agent's widget is
+ * held the same way, on its own path and on `/invoke`.
  *
  * Driven through the real session routes on the real `/api` chain, with the
  * real runtime registry over a runtime double. The turn port is the edge: it
  * records the start each route hands it, so the two routes' starts compare.
  */
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import type { StartTurnInput } from '@dorkos/shared/turn-port';
 import { initBoundary } from '../../lib/boundary.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
@@ -34,13 +36,21 @@ import {
   initSessionVisibility,
   resetSessionVisibility,
 } from '../../services/record/audit/session-visibility.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
+import { installPrograms, keyUser } from '../../lib/program-reach/__tests__/program-fixture.js';
+import { setProtectedAccountRoots } from '../../services/core/protected-paths/protected-path-roots.js';
+import { wakeSavedBy } from '../../services/runs/__tests__/wake-harness.js';
 import { createSessionRoutes } from '../sessions.js';
+import { chatDoorGroup } from './chat-read-routes.js';
 
 const SESSION_ID = '00000000-0000-4000-8000-0000000052c1';
 const target = swappableServer();
 
 let root: string;
 let agentHome: string;
+let otherHome: string;
+/** The folder the chat stands in, as its runtime records it. */
+let chatFolder: string;
 let inner: FakeAgentRuntime;
 /** The start each route handed the turn port, in order. */
 let starts: StartTurnInput[];
@@ -54,11 +64,11 @@ const turns = {
   port: () => undefined,
 };
 
-/** The session routes on the real chain; `x-test-via` and `x-test-agent` name the caller. */
+/** The session routes on the real chain; the `x-test-*` headers name the caller. */
 function app() {
   return target.mount(
     honoGroupListener(
-      { path: '/api/sessions', routes: createSessionRoutes({ turns }) },
+      [{ path: '/api/sessions', routes: createSessionRoutes({ turns }) }, chatDoorGroup()],
       {
         before: async (c, next) => {
           if (c.req.header('x-test-via') === 'lan') markIngress(c.env.incoming, 'lan');
@@ -69,6 +79,8 @@ function app() {
               createdAt: '2026-12-01T00:00:00.000Z',
             });
           }
+          const key = c.req.header('x-test-key');
+          if (key !== undefined) c.set('user', keyUser(key));
           await next();
         },
       }
@@ -80,6 +92,12 @@ function app() {
 type Caller = Record<string, string>;
 const FROM_NETWORK: Caller = { 'x-test-via': 'lan' };
 const AN_AGENT: Caller = { 'x-test-agent': '1', 'x-dorkos-agent': 'made-up-token' };
+
+/** A key its owner set to Full autonomy, one whose words the owner trusts too, and one at Act. */
+const A_KEY: Caller = { 'x-test-key': 'key-full' };
+const A_TRUSTED_KEY: Caller = { 'x-test-key': 'key-trusted' };
+const A_KEY_AT_ACT: Caller = { 'x-test-key': 'key-act' };
+const FULL = PROGRAM_LEVELS['Full autonomy'];
 
 /** Send a typed message and a `/compact` as `caller`, and return both starts. */
 async function bothStarts(
@@ -99,6 +117,38 @@ async function bothStarts(
   return { words: starts[0]!, intent: starts[1]! };
 }
 
+/** Click a widget as `caller`, on its own path or on `/invoke`: the answer and any turn it saved. */
+async function clickAnswer(caller: Caller, door: 'path' | 'invoke', cwd?: string) {
+  const click = { actionId: 'approve', label: 'Approve', ...(cwd !== undefined && { cwd }) };
+  const [url, body] =
+    door === 'path'
+      ? [`/api/sessions/${SESSION_ID}/ui-action`, click]
+      : ['/api/capabilities/sessions.send_widget_action/invoke', { id: SESSION_ID, click }];
+  let answer: { status: number; body: Record<string, unknown> } | undefined;
+  const wake = await wakeSavedBy(async () => {
+    answer = await request(app()).post(url).set(caller).send(body);
+  });
+  return { status: answer!.status, body: answer!.body, start: wake?.start };
+}
+
+/** Click a widget as `caller`, and return the turn it saved. */
+async function clickStart(caller: Caller, door: 'path' | 'invoke' = 'path') {
+  const { status, start } = await clickAnswer(caller, door);
+  expect(status).toBe(door === 'path' ? 202 : 200);
+  return start!;
+}
+
+/** Give the agent a running turn that read outside words. */
+function markTheAgent(): void {
+  void countWhileRunning(
+    { forAgent: agentHome },
+    { outsider: true },
+    (async function* () {
+      await new Promise(() => undefined);
+    })()
+  ).next();
+}
+
 /** What a start runs under: who launched it, its ceiling and marks, its origin and tier. */
 function trustOf(start: StartTurnInput) {
   return {
@@ -113,8 +163,12 @@ function trustOf(start: StartTurnInput) {
 beforeAll(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'compact-launch-')));
   agentHome = join(root, 'agent');
+  otherHome = join(root, 'other-agent');
   await mkdir(agentHome);
+  await mkdir(otherHome);
   await initBoundary(root);
+  // As boot does: until then the place rule can check no folder, and refuses them all.
+  setProtectedAccountRoots(() => []);
   // The chain's host guard reads the config, as boot wires it.
   initConfigManager(join(root, 'dork'));
 });
@@ -129,15 +183,24 @@ beforeEach(() => {
   inner.hasSession.mockReturnValue(true);
   inner.getInternalSessionId.mockReturnValue(undefined);
   inner.getLockInfo.mockReturnValue(null);
+  chatFolder = root;
+  Object.assign(inner, { getSessionCwd: () => chatFolder });
   runtimeRegistry.setDb(createTestDb());
   runtimeRegistry.register(inner);
   runtimeRegistry.setDefault(inner.type);
-  registerTestHomes([agentHome]);
+  registerTestHomes([agentHome, otherHome]);
+  const level = { reach: 'all' as const, levelJson: JSON.stringify(FULL) };
+  installPrograms([
+    { id: 'key-full', row: level },
+    { id: 'key-act', row: { ...level, levelJson: JSON.stringify(PROGRAM_LEVELS.Act) } },
+    { id: 'key-trusted', row: { ...level, wordsTrusted: true } },
+  ]);
   initSessionVisibility((ids) => new Map(ids.map((id) => [id, 'space'] as const)));
 });
 
 afterEach(() => {
   clearTestHomes();
+  installProgramReach(null);
   resetLiveOutsiderTurns();
   resetSessionVisibility();
   vi.restoreAllMocks();
@@ -154,13 +217,7 @@ describe('a /compact sent to the route', () => {
   });
 
   it('from a marked agent carries that agent’s marks', async () => {
-    void countWhileRunning(
-      { forAgent: agentHome },
-      { outsider: true },
-      (async function* () {
-        await new Promise(() => undefined);
-      })()
-    ).next();
+    markTheAgent();
     const { intent } = await bothStarts(AN_AGENT);
     expect(intent.carriedMarks).toEqual({ outsider: true });
     expect(intent.launcher).toEqual({ kind: 'agent', agentPath: agentHome });
@@ -176,10 +233,110 @@ describe('a /compact sent to the route', () => {
   });
 });
 
+describe.each(['path', 'invoke'] as const)('a click on a widget, by %s', (door) => {
+  it('from a key below Full autonomy is refused, and so is a /compact', async () => {
+    const click = await clickAnswer(A_KEY_AT_ACT, door);
+    const [url, body] =
+      door === 'path'
+        ? [`/api/sessions/${SESSION_ID}/command-intents/compact`, {}]
+        : [
+            '/api/capabilities/sessions.run_command_intent/invoke',
+            { id: SESSION_ID, intent: 'compact' },
+          ];
+    const compact = await request(app()).post(url).set(A_KEY_AT_ACT).send(body);
+    for (const { status, body: said } of [click, compact]) {
+      expect([status, said.detail]).toEqual([403, expect.stringContaining('needs Full autonomy')]);
+    }
+    expect([click.start, starts]).toEqual([undefined, []]);
+  });
+
+  it('from a key runs at the level its owner set, marked as outside words', async () => {
+    const start = await clickStart(A_KEY, door);
+    expect(start.permissionCeiling).toEqual(FULL);
+    expect(start.carriedMarks).toEqual({ outsider: true });
+  });
+
+  it('from a key whose words its owner trusts runs at that level, unmarked', async () => {
+    const start = await clickStart(A_TRUSTED_KEY, door);
+    expect(start.permissionCeiling).toEqual(FULL);
+    expect(start.carriedMarks).toBeUndefined();
+  });
+
+  it('from a marked agent carries that agent’s marks', async () => {
+    markTheAgent();
+    const start = await clickStart(AN_AGENT, door);
+    expect(start.carriedMarks).toEqual({ outsider: true });
+  });
+
+  it.each([
+    ['at this computer', {}],
+    ['from the network', FROM_NETWORK],
+    ['from an agent', AN_AGENT],
+    ['from a key', A_KEY],
+  ])('%s is held as the same caller’s typed message is', async (_name, caller) => {
+    const { words } = await bothStarts(caller);
+    const { permissionCeiling, carriedMarks, origin, tier } = trustOf(words);
+    expect(trustOf((await clickStart(caller, door)) as StartTurnInput)).toMatchObject({
+      permissionCeiling,
+      carriedMarks,
+      origin,
+      tier,
+    });
+  });
+});
+
+describe.each(['path', 'invoke'] as const)(
+  'where a click on a widget may start work, by %s',
+  (door) => {
+    const NOT_OWN = { status: 403, body: { code: 'desk_not_own' }, start: undefined };
+    const PROTECTED = { status: 403, body: { code: 'protected_folder' }, start: undefined };
+
+    it('is not another agent’s chat', async () => {
+      chatFolder = otherHome;
+      expect(await clickAnswer(AN_AGENT, door)).toMatchObject(NOT_OWN);
+    });
+
+    it('is not a chat in a protected folder', async () => {
+      chatFolder = homedir();
+      expect(await clickAnswer(AN_AGENT, door)).toMatchObject(PROTECTED);
+    });
+
+    it('is not another agent’s folder named with the click, even in its own chat', async () => {
+      chatFolder = agentHome;
+      expect(await clickAnswer(AN_AGENT, door, otherHome)).toMatchObject(NOT_OWN);
+    });
+
+    it('is not a protected folder named with the click', async () => {
+      chatFolder = agentHome;
+      expect(await clickAnswer(AN_AGENT, door, homedir())).toMatchObject(PROTECTED);
+      expect(await clickAnswer(A_KEY, door, homedir())).toMatchObject(PROTECTED);
+    });
+
+    it('is not an agent’s chat, for a caller DorkOS cannot name', async () => {
+      chatFolder = agentHome;
+      expect(await clickAnswer(FROM_NETWORK, door)).toMatchObject(NOT_OWN);
+    });
+
+    it('is an agent’s own chat and folder', async () => {
+      chatFolder = agentHome;
+      expect((await clickAnswer(AN_AGENT, door, agentHome)).start?.cwd).toBe(agentHome);
+    });
+
+    it('is any chat and folder, for the person', async () => {
+      chatFolder = otherHome;
+      expect((await clickAnswer({}, door)).start).toBeDefined();
+      expect((await clickAnswer({}, door, agentHome)).start?.cwd).toBe(agentHome);
+    });
+  }
+);
+
 describe('a /compact sent before the turn port is wired (Security S2)', () => {
   it('is refused as still starting, and nothing runs it', async () => {
     const bare = target.mount(
-      honoGroupListener({ path: '/api/sessions', routes: createSessionRoutes({}) })
+      honoGroupListener([
+        { path: '/api/sessions', routes: createSessionRoutes({}) },
+        chatDoorGroup(),
+      ])
     );
 
     const res = await request(bare)

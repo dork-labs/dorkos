@@ -204,6 +204,10 @@ const SAMPLES = conformanceSampleInputs({ sandboxCwd: '/x', roomId: 'r', roomSlu
 /** Person-only capability doors that intentionally remain in the carried-over reach snapshot. */
 const PERSON_ONLY_REACH_TABLE = [
   {
+    id: 'approvals.list_declined_hooks',
+    reason: 'With login off its bar admits a key on this read, as it did on the hand route.',
+  },
+  {
     id: 'system.load_gate_waiting',
     reason: 'The read-only waiting line is an intentional residual of the no-login posture.',
   },

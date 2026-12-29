@@ -3,18 +3,10 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { problemResponse } from '../openapi/problem-openapi.js';
 import { StepUpRequiredBodySchema } from '@dorkos/shared/step-up';
-import { PageQuerySchema } from '@dorkos/shared/paging';
 import {
   ApprovalDecisionBodySchema,
   ApprovalDecisionResponseSchema,
-  DeclinedHookApprovalsPageSchema,
 } from '@dorkos/shared/approval-schemas';
-
-/** A page query the list can't page by. */
-const PAGE_REFUSED = problemResponse(
-  '`invalid_request`: `limit` is out of range, the query has another field, or the cursor was ' +
-    'not given by this list'
-);
 
 /** Register approval reads and person-only answers. */
 export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
@@ -114,26 +106,6 @@ export function registerApprovalsOpenApi(registry: OpenAPIRegistry): void {
       ),
       404: problemResponse('`not_found`: no such approval'),
       409: problemResponse('`always_not_offered`: this request never suggests Always allow'),
-    },
-  });
-  registry.registerPath({
-    method: 'get',
-    path: '/api/approvals/declined-hooks',
-    tags: ['Approvals'],
-    summary: 'Read individual declined hook requests',
-    description:
-      'Person-only history, newest decision first: the latest decline of each package in each ' +
-      'folder. No tokens or saved full request objects are returned. A page at a time: pass ' +
-      '`nextCursor` back as `cursor` for the next page; null on the last one.',
-    request: { query: PageQuerySchema },
-    responses: {
-      200: {
-        description: 'One page of the declined hook requests',
-        content: { 'application/json': { schema: DeclinedHookApprovalsPageSchema } },
-      },
-      400: PAGE_REFUSED,
-      401: problemResponse('`unauthenticated`: sign-in required'),
-      403: problemResponse('`person_only`: a person must read this history'),
     },
   });
   registry.registerPath({

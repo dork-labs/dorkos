@@ -33,6 +33,7 @@ function doors(
     localBrowserDoorDeps: {
       modes,
       profiles,
+      sharing: { agent: () => undefined },
       controls: {} as never,
       removal: {} as never,
       refusalOf: () => undefined,
@@ -90,6 +91,7 @@ describe('where the Agent browser did not start', () => {
       'local-browser.get_modes': {},
       'local-browser.list_profiles': {},
       'local-browser.stop_profile_share': { id: 'default', agentId: 'atlas' },
+      'local-browser.share_profile': { id: 'default', agentId: 'atlas' },
       'local-browser.forget_sign_ins': { id: 'default' },
       'local-browser.delete_profile': { id: '00000000-0000-4000-8000-000000000000' },
       'local-browser.open_window': { mode: 'embedded' },

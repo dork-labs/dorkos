@@ -13,6 +13,7 @@ import {
   setClaudeCodeFacts,
 } from '../../../session/resolution/claude-code-facts.js';
 import { frontDoorStepUpHarness } from '../../../../routes/__tests__/front-door-step-up-harness.js';
+import { chatDoorGroup } from '../../../../routes/__tests__/chat-read-routes.js';
 import { createSessionRoutes } from '../../../../routes/sessions.js';
 import uploads from '../../../../routes/uploads.js';
 import { runtimeRegistry } from '../../../core/runtime-registry.js';
@@ -123,6 +124,7 @@ const harness = frontDoorStepUpHarness(() => {
       path: '/api/sessions',
       routes: createSessionRoutes({ personBirth: sessionLocationStore(db) }),
     },
+    chatDoorGroup(),
     { path: '/api/uploads', routes: uploads },
   ];
 });

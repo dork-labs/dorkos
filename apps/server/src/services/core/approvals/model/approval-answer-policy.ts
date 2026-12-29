@@ -28,9 +28,12 @@ export function grantsPower(decision: ApprovalDecisionEffect): boolean {
   }
 }
 
+/** What a yes from the network is told. */
+export const APPROVAL_YES_NOT_FROM_NETWORK = 'Answer at your computer or over Remote Access.';
+
 /** No approval yes on the network opens a password sheet or reaches a grant. */
 export function refuseApprovalYesFromNetwork(facts: RequestFacts) {
   return isFromNetwork(facts)
-    ? { code: NOT_FROM_NETWORK, error: 'Answer at your computer or over Remote Access.' }
+    ? { code: NOT_FROM_NETWORK, error: APPROVAL_YES_NOT_FROM_NETWORK }
     : undefined;
 }

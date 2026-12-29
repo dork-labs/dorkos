@@ -128,6 +128,18 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['sessions.create_agent_chat', 'handler-rules'],
   // Showing a tool server's app inside a chat (DOR-4978): its signed row keeps no rule.
   ['sessions.read_app_resource', 'handler-rules'],
+  // Sending a chat a message (DOR-4978): its turn is held as a turn from the network is.
+  ['sessions.send_message', 'handler-rules'],
+  // Changing a message that waits on a chat (DOR-4978): new words are held as a turn from the
+  // network is; taking one off or sending it now keeps no rule.
+  ['sessions.update_queued_message', 'handler-rules'],
+  ['sessions.remove_queued_message', 'handler-rules'],
+  ['sessions.send_queued_message', 'handler-rules'],
+  // A runtime's own command runs at the chat's level; a widget click is held as a turn from the
+  // network is; an answer from there is never a yes (DOR-4978).
+  ['sessions.run_command_intent', 'handler-rules'],
+  ['sessions.send_widget_action', 'handler-rules'],
+  ['sessions.answer_ask', 'handler-rules'],
   // Forking a chat, reloading its plugins, Switch now, and what its preview page reported
   // (DOR-4978): their signed rows keep no rule, and Switch now keeps its owner bar.
   ['sessions.fork', 'handler-rules'],
@@ -169,6 +181,7 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['marketplace.prune_cache', 'handler-rules'],
   ['marketplace.review_held_back', 'handler-rules'],
   ['marketplace.check_files', 'handler-rules'],
+  ['marketplace.preview_package', 'handler-rules'],
   ['shapes.fork', 'handler-rules'],
   ['config.set_default_agent', 'handler-rules'],
   ['config.update', 'handler-rules'],
@@ -188,6 +201,8 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['cloud.cancel_link_flow', 'handler-rules'],
   ['cloud.check_account_link', 'handler-rules'],
   ['cloud.release_seat', 'handler-rules'],
+  // Choosing a credits default keeps `no-raise`: turning credits on is held behind the front door.
+  ['cloud.set_default_credits', 'handler-rules'],
   ['cloud.undo_filled_credits', 'handler-rules'],
   ['cloud.dismiss_credits_notice', 'handler-rules'],
   ['cloud.cancel_move', 'handler-rules'],

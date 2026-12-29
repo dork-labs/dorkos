@@ -63,6 +63,9 @@ const GATES: Record<string, string> = {
     'services/core/approvals/agent-raise/agent-raise-cards.ts',
   'services/core/operator/agent-config.ts': 'services/core/operator/agent-config.ts',
   'services/core/operator/agent-file-inputs.ts': 'services/core/operator/agent-file-inputs.ts',
+  // A change its card could not show whole writes the row here. The words an agent runs on are
+  // refused, and written, by `agent-file-inputs.ts`. Whatever else it stops, a yes never saves.
+  'routes/mesh-agent-patch-http.ts': 'routes/mesh-agent-patch-http.ts',
   'services/core/operator/agent-tools/account-tools.ts':
     'services/core/operator/agent-tools/account-tools.ts',
   'services/core/operator/agent-chats/max-agent-chats-capability.ts':

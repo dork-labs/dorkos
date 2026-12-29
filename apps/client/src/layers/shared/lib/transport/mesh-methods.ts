@@ -77,7 +77,7 @@ export function createMeshMethods(baseUrl: string) {
     },
 
     async updateMeshAgent(id: string, updates: AgentManifestUpdate): Promise<AgentManifest> {
-      return (await api.call('mesh.updateAgents', {
+      return (await api.call('mesh.update_agent', {
         path: { id },
         body: updates,
       })) as AgentManifest;

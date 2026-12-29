@@ -8,10 +8,7 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { problem } from '@dorkos/http-kit';
 import type { ApiEnv } from '../../http/api-chain.js';
 import { honoRequestFacts } from '../../http/request-facts.js';
-import {
-  askForPersonBeforeChat,
-  askForPersonBeforeTaskWrite,
-} from '../../http/person-session-refusal.js';
+import { askForPersonBeforeTaskWrite } from '../../http/person-session-refusal.js';
 import { isPersonAtTheApp } from '../../lib/caller-authority.js';
 import {
   CapabilityToolError,
@@ -95,7 +92,6 @@ describe('http.callerFacts, the missing person session', () => {
   const serve = () => {
     const registry = composeRegistry([{ name: 'probe', capabilities }], { logger: noopLogger });
     const hand = new Hono<ApiEnv>();
-    hand.post('/window', askForPersonBeforeChat(), (c) => c.json({ ran: true }));
     hand.post('/app', askForPersonBeforeTaskWrite(), (c) =>
       honoRequestFacts(c) ? c.json({ ran: true }) : problem(c, 'internal_error')
     );
@@ -115,12 +111,14 @@ describe('http.callerFacts, the missing person session', () => {
       const { status, body } = await install.as(row.kind, 'post', url).set(row.headers).send({});
       return { status, code: body.code, detail: body.detail };
     };
-    const hand = await send(`/api/hand/${row.from}`);
-    const want = hand.status === 401 ? hand : { status: 200, code: undefined, detail: undefined };
-    expect(await send(`/api/probe-${row.from}`)).toEqual(want);
-    expect(await send(`/api/capabilities/probe.${row.from}/invoke`)).toEqual(want);
+    // A window is asked by its id alone; a task write also asks the app's own calls.
     const asked =
       'X-Client-Id' in row.headers || (row.from === 'app' && 'X-DorkOS-App' in row.headers);
+    // Anyone else by hand fell through to the settings write's own refusal.
+    const hand = await send('/api/hand/app');
+    const want = asked ? hand : { status: 200, code: undefined, detail: undefined };
+    expect(await send(`/api/probe-${row.from}`)).toEqual(want);
+    expect(await send(`/api/capabilities/probe.${row.from}/invoke`)).toEqual(want);
     expect(want.status).toBe(asked ? 401 : 200);
   });
 

@@ -6,7 +6,6 @@
  * told it failed never has it run afterwards.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Hono } from 'hono';
 import type { Db } from '@dorkos/db';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -71,6 +70,16 @@ afterEach(() => {
 /** The window sending the `/compact`. */
 const WINDOW = 'web-7d1c2f00-0000-4000-8000-0000000000c2';
 
+/** What a hand-over came to, as the status and body its route sends. */
+function sent(answer: Awaited<ReturnType<typeof handOverIntent>>): {
+  status: number;
+  body: Record<string, unknown>;
+} {
+  if (answer === 'accepted') return { status: 202, body: { sessionId } };
+  if (!answer) return { status: 500, body: {} };
+  return { status: answer.refused.status, body: { ...answer.refused } };
+}
+
 /** Answer one `/compact` through the route's hand-over, as the route answers it. */
 async function compact(
   windowId?: string,
@@ -83,14 +92,7 @@ async function compact(
     origin: { kind: 'interactive' },
     tier: 'owner',
   };
-  const app = new Hono();
-  app.post(
-    '/c',
-    async (c) =>
-      (await handOverIntent(c as never, turns, start, inner, windowId, waitMs)) ?? c.body(null, 500)
-  );
-  const res = await app.request('/c', { method: 'POST' });
-  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  return sent(await handOverIntent(turns, start, inner, windowId, waitMs));
 }
 
 /** A `running` run of the chat, by legal moves only: the chat is busy. */
@@ -247,16 +249,9 @@ describe('a /compact the computer face refuses because its agent is paused', () 
       origin: { kind: 'interactive' },
       tier: 'owner',
     };
-    const app = new Hono();
-    app.post(
-      '/c',
-      async (c) => (await handOverIntent(c as never, refusing, start, inner)) ?? c.body(null, 500)
-    );
+    const { status, body } = sent(await handOverIntent(refusing, start, inner));
 
-    const res = await app.request('/c', { method: 'POST' });
-    const body = (await res.json()) as Record<string, unknown>;
-
-    expect(res.status).toBe(409);
+    expect(status).toBe(409);
     expect(body).toMatchObject({
       code: 'agent_paused',
       detail: 'Scout is paused.',

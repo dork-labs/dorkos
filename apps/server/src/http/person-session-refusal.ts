@@ -65,26 +65,6 @@ export function personSessionRefusal(): MiddlewareHandler<ApiEnv> {
   };
 }
 
-/**
- * Before a chat message or a widget action from the app at this computer, ask
- * for the owner's step-up when no session proves the person yet (DOR-3330,
- * DOR-5071: the two routes share this one guard, so a click and a typed
- * message are never treated differently).
- *
- * Without the person's session a message runs as agent work, and agent work
- * is readable by every agent, which the owner's own chat must never be. So
- * the app window (its `X-Client-Id`) is asked once, and its message goes
- * after. A program with no window marker still runs, as agent work.
- */
-export function askForPersonBeforeChat(): MiddlewareHandler<ApiEnv> {
-  return async (c, next) => {
-    const facts = honoRequestFacts(c);
-    if (facts.headers['x-client-id'] && isPersonWithoutSession(facts))
-      return stepUpAnswer(c, facts);
-    await next();
-  };
-}
-
 /** The step-up answer, for a caller that is the person missing only their session. */
 function stepUpAnswer(c: Context<ApiEnv>, facts: RequestFacts): Response {
   notePersonSessionMissing(facts);

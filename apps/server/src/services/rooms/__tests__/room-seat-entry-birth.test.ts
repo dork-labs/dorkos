@@ -25,6 +25,7 @@ import {
   setRoomService,
   type RoomSubsystem,
 } from '../index.js';
+import { chatDoorGroup } from '../../../routes/__tests__/chat-read-routes.js';
 import { wireDirectChats } from '../direct-chat/index.js';
 import { decodeHandoffEnvelope } from '../handoff/handoff-envelope.js';
 import { ANA, BO, REAL_ROOT, useRealRoomTurnDoor } from './room-real-door.fixture.js';
@@ -153,6 +154,7 @@ it('opens Direct on its own seat and hands its draft to a different fresh room s
           turns: { handOver: handOverTurn, port: turnPort },
         }),
       },
+      chatDoorGroup(),
     ])
   );
   const open = () => request(server).post('/api/direct-chats').send({ agentPath: ANA.home });

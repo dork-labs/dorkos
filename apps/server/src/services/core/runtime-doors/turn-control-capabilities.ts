@@ -10,6 +10,10 @@
  * | `sessions.queue`      | `GET /api/sessions/{sessionId}/queue`                 |
  * | `chat.stop_background_work` | `POST /api/sessions/{sessionId}/background-stops`     |
  *
+ * The calls that start or shape a turn are served in this domain too, each in its own file under
+ * `chat-turns/`: sending a message, changing a waiting one, a runtime's own command, a widget click, and an answer
+ * to what a chat waits on.
+ *
  * ## Who may call them: a person
  *
  * All three are person-only (`audience: 'person'`): an agent, and a program
@@ -47,6 +51,11 @@ import {
   type CapabilityDomain,
 } from '../capabilities/capability-definition.js';
 import type { CapabilityHandlerContext } from '../capabilities/index.js';
+import { answerAskCapability } from './chat-turns/answer-ask-capability.js';
+import { runCommandIntentCapability } from './chat-turns/command-intent-capability.js';
+import { sendWidgetActionCapability } from './chat-turns/widget-action-capability.js';
+import { sendMessageCapability } from './chat-turns/send-message-capability.js';
+import { queuedMessageCapabilities } from './chat-turns/queued-message-capabilities.js';
 import { RUNTIME_READ_SENTENCES as SAYS } from './runtime-read-refusals.js';
 
 /** What a stop of a task concluded: the runtime's receipt, or that there was no such task. */
@@ -267,6 +276,11 @@ export const turnControlDomain: CapabilityDomain = {
         return { queue: turns.queue(id) };
       },
     }),
+    sendMessageCapability,
+    ...queuedMessageCapabilities,
+    runCommandIntentCapability,
+    sendWidgetActionCapability,
+    answerAskCapability,
   ],
 };
 

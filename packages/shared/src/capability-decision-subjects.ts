@@ -15,7 +15,7 @@
  * - `agent instructions`: reading what agents are told (`GET /api/agent-instructions`,
  *   `GET /api/agents/:id/instructions`): the permission writes' two bars, `401` when signed out.
  * - `unlinking a dev link`, `a held-back package`, `keeping changed files`: the marketplace's
- *   (`routes/marketplace/`): `operator_only` for an agent, an approval token or nobody signed in,
+ *   (`services/marketplace/doors/`): `operator_only` for an agent, an approval token or nobody signed in,
  *   then `person_only` for an API key.
  * - `an account's usage check`, `which account folders are hidden`: a Claude account's
  *   (`routes/runtimes.ts`): the browser session first, then the agent check, both `person_only`.

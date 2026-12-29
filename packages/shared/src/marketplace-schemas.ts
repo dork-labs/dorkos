@@ -9,7 +9,8 @@
  * export must remain browser-safe (no Node.js imports).
  *
  * Server-side source of truth:
- *   - `apps/server/src/routes/marketplace.ts` — AggregatedPackage
+ *   - `apps/server/src/services/marketplace/doors/marketplace-read-capabilities.ts` —
+ *     AggregatedPackage
  *   - `apps/server/src/services/marketplace/installed-scanner.ts` — InstalledPackage
  *   - `apps/server/src/services/marketplace/doors/marketplace-source-write-capabilities.ts` —
  *     AddSourceInput (the input of `marketplace.add_source`)
@@ -1110,8 +1111,8 @@ export interface ConflictReport {
 /**
  * Options for `POST /api/marketplace/packages/:name/install`.
  *
- * Mirrors the body of `InstallRequestBodySchema` in
- * `apps/server/src/routes/marketplace/shared.ts`.
+ * Mirrors the input of `marketplace.install_package`
+ * (`apps/server/src/services/marketplace/doors/marketplace-install-capability.ts`).
  */
 export interface InstallOptions {
   /** Restrict lookup to a specific marketplace source. */

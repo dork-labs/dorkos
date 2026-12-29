@@ -363,6 +363,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // keep-awake, a folder's git status) ride here with no words of their own (DOR-4978).
       'debug.',
       'system.',
+      // Restarting the server (DOR-4978) rides here too.
+      'admin.',
       'keep-awake.',
       'git.',
       // Where network access and remote access stand, and the Inbox an agent reads as empty
@@ -397,6 +399,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // The full list behind a waiting card (DOR-4978) rides here too, with no words of its own:
       // no MCP tool.
       'approvals.get_full_detail',
+      'approvals.list_declined_hooks',
       'operator.config_',
       // How many agent chats run at once (DOR-3441 follow-up) is a setting with its own action.
       'runtimes.set_max_agent_chats',
@@ -464,7 +467,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // A person's own API keys (`program.*`, DOR-5313) ride here with no words of their own:
       // each is person-only, so no agent can call one.
       'program.',
-      // DorkBot's first-run welcome (DOR-4978) rides here too: the account owner only.
+      // The first run's pick and DorkBot's welcome (DOR-4978) ride here too: the owner only.
       'onboarding.',
       // The agent computer's reads (`computers.*`, DOR-4978) ride here too: the account owner only.
       'computers.',
@@ -484,9 +487,10 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'config.update',
       // The settings read the app starts from (DOR-4978); agents use `config_get`.
       'config.get',
-      // Settings → Backups' list and Remove (DOR-4978): person-only, no MCP tool.
+      // Settings → Backups' list, Remove and Move (DOR-4978): person-only, no MCP tool.
       'config.list_backups',
       'config.remove_backup',
+      'config.move_backup',
     ],
     areas: ['settings', 'permissions'],
   },

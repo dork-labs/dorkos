@@ -72,7 +72,7 @@ vi.mock('@dorkos/shared/manifest', () => ({ readManifest: vi.fn(async () => null
 
 import request from '@dorkos/test-utils/supertest';
 import { listeningServer } from '@dorkos/test-utils/listening-server';
-import { composedListener } from '../../http/__tests__/composed-listener.js';
+import { composedListener, withTurnControls } from '../../http/__tests__/composed-listener.js';
 import {
   getOrCreateProjector,
   peekProjector,
@@ -95,7 +95,7 @@ const admission = new MainRequestAdmission();
  * same, so a pooled keep-alive socket for a reclaimed port could land on the
  * wrong server. See {@link listeningServer}.
  */
-const server = listeningServer(composedListener(admission));
+const server = listeningServer(composedListener(admission, withTurnControls()));
 
 const SESSION_ID = '00000000-0000-4000-8000-000000000001';
 /** The canonical id the adapter assigns to a brand-new session mid-turn. */

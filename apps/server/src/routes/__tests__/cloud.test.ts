@@ -28,6 +28,7 @@ const mockManager = vi.hoisted(() => ({
 }));
 vi.mock('../../services/core/auth/cloud-link.js', () => ({
   getCloudLinkManager: () => mockManager,
+  getCloudLinkGeneration: () => 1,
 }));
 
 // The plan-aware routes are equally thin over `services/core/cloud`, so they
@@ -48,6 +49,7 @@ vi.mock('../../services/core/cloud/plan.js', () => mockPlan);
 
 const mockV1 = vi.hoisted(() => ({
   isCloudLinked: vi.fn(() => true),
+  cloudLinkMark: () => 'made-up link',
   problemOf: vi.fn(() => null as unknown),
   isAbsent: vi.fn(() => false),
 }));
@@ -62,6 +64,7 @@ const STATUS = { enabled: true, killed: false, linked: true, ready: false, runti
 const mockCreditsRuntimes = vi.hoisted(() => ({
   creditsStatus: vi.fn(async () => STATUS as unknown),
   creditsRuntimeViews: vi.fn(() => [] as unknown[]),
+  creditsSwitchWouldInterrupt: vi.fn(() => false),
 }));
 vi.mock('../../services/core/cloud/credits-runtimes.js', () => mockCreditsRuntimes);
 
@@ -75,14 +78,11 @@ vi.mock('../../services/core/cloud/credits-defaults.js', () => mockCreditsDefaul
 
 // Whether login is on, for the person-only bar on the link check.
 const posture = vi.hoisted(() => ({ authEnabled: false }));
-// The live runtimes the default route asks whether a whole-runtime switch
-// would cut a reply off.
-const liveRuntimes = vi.hoisted(() => ({ list: [] as unknown[] }));
 vi.mock('../../services/core/runtime-registry.js', () => ({
   runtimeRegistry: {
     computerRuntimeForAgentPath: () => undefined,
     getNativeSessionCwd: vi.fn(() => null),
-    listRuntimes: () => liveRuntimes.list,
+    listRuntimes: () => [],
   },
 }));
 vi.mock('../../services/core/config-manager.js', () => ({
@@ -446,15 +446,7 @@ describe('cloud routes', () => {
     });
 
     it('refuses to switch a whole runtime while it is in the middle of a reply, and says why', async () => {
-      liveRuntimes.list = [
-        {
-          type: 'opencode',
-          getCapabilities: () => ({
-            credits: { protocol: 'openai-chat-completions', scope: 'runtime' },
-          }),
-          hasRunningTurns: () => true,
-        },
-      ];
+      mockCreditsRuntimes.creditsSwitchWouldInterrupt.mockReturnValue(true);
       try {
         for (const [useCredits, current] of [
           [true, false],
@@ -478,7 +470,7 @@ describe('cloud routes', () => {
           .send({ runtime: 'opencode', useCredits: false })
           .expect(200);
       } finally {
-        liveRuntimes.list = [];
+        mockCreditsRuntimes.creditsSwitchWouldInterrupt.mockReturnValue(false);
       }
     });
 

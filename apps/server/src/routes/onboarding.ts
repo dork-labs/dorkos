@@ -1,84 +1,39 @@
 /**
- * The first-run API (spec `one-minute-onboarding` §4):
- *
- * - `POST /api/onboarding/first-run` records the path picked on the Welcome
- *   screen and sets it up. It saves keys and moves the default runtime, so it
- *   sits behind the same bars as the DorkOS model setup
- *   (`routes/runtimes-doe-setup.ts`): this computer, and a person who owns the install.
- *
- * DorkBot's welcome (`POST /api/onboarding/welcome`) is a capability the mount serves, behind the
- * `account-owner` bar (`services/core/onboarding/welcome-capability.ts`, DOR-4978); these routes
- * install its deps.
- *
- * Mounted on the Hono `/api` app by `http/hono-api.ts`.
+ * What the first-run API runs with (spec `one-minute-onboarding` §4). Both doors are capabilities
+ * the mount serves, behind the `account-owner` bar (DOR-4978): `POST /api/onboarding/first-run`
+ * (`services/core/onboarding/first-run-capability.ts`), which also asks that the owner is at this
+ * computer or on an encrypted connection, and `POST /api/onboarding/welcome`
+ * (`services/core/onboarding/welcome-capability.ts`). This file hands them the running server's
+ * config, writers and rooms; `http/hono-api.ts` installs them.
  *
  * @module routes/onboarding
  */
 import path from 'node:path';
-import { Hono, type Context } from 'hono';
 import type { MeshCore } from '@dorkos/mesh';
-import { FirstRunRequestSchema, type FirstRunRefusalCode } from '@dorkos/shared/onboarding-schemas';
-import type { ProblemCode } from '@dorkos/shared/problem';
-import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody, sendProblem } from '@dorkos/http-kit';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { assessAccountOwner } from '../lib/http/account-owner-bar.js';
 import { resolveDorkHome } from '../lib/dork-home.js';
-import { logger, logError } from '../lib/logger.js';
+import { logger } from '../lib/logger.js';
 import { configManager } from '../services/core/config-manager.js';
 import { getUserById, readOwnerAccount } from '../services/core/auth/index.js';
 import { accountNameForDisplay } from '../services/identity/operator-profile.js';
 import { isCloudLinked } from '../services/core/cloud/v1-client.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
 import { AgentUpdateError, updateAgentManifest } from '../services/core/operator/agent-updater.js';
-import {
-  FirstRunError,
-  applyFirstRun,
-  type FirstRunDeps,
-} from '../services/core/onboarding/first-run.js';
+import type { FirstRunDeps } from '../services/core/onboarding/first-run.js';
+import { setFirstRunDeps } from '../services/core/onboarding/first-run-capability.js';
 import type { WelcomeDeps } from '../services/core/onboarding/welcome.js';
-import {
-  OWNER_ONLY_SETUP,
-  setWelcomeDeps,
-} from '../services/core/onboarding/welcome-capability.js';
+import { setWelcomeDeps } from '../services/core/onboarding/welcome-capability.js';
 import { DORKBOT_AGENT_NAME } from '../services/mesh/ensure-dorkbot.js';
 import { isDorkBotOn } from '../lib/dorkbot/dorkbot-switch.js';
 import { getRoomService } from '../services/rooms/index.js';
 import { storeDoeCredential } from '../services/runtimes/connect/doe-credentials.js';
 import type { PresetFetch } from '../services/runtimes/doe/presets.js';
-import { isAtThisComputer, isOnEncryptedConnection } from '../services/core/auth/gate-policy.js';
 
-/** What the routes build their deps from, per request. */
-export interface OnboardingRouterDeps {
-  /** The first-run writers, for one request. */
+/** What the two doors build their deps from, per call. */
+interface OnboardingDeps {
+  /** The first-run writers, for one call (`first-run-capability.ts`). */
   firstRun: () => FirstRunDeps;
   /** The welcome's config, rooms and name, for one call (`welcome-capability.ts`). */
   welcome: () => WelcomeDeps;
-}
-
-/**
- * The person bar, then the owner bar: the 403 with the sentence, or `undefined`. The same
- * decision and words as the welcome's `account-owner` bar (`lib/http/account-owner-bar.ts`).
- */
-function refuseUnlessOwner(c: Context<ApiEnv>): Response | undefined {
-  const refused = assessAccountOwner(honoRequestFacts(c), OWNER_ONLY_SETUP);
-  return refused ? sendProblem(c, refused) : undefined;
-}
-
-/**
- * The problem code for each first-run refusal. The sentence is the service's
- * own: each is written there, never an upstream service's text.
- */
-const FIRST_RUN_PROBLEM: Record<FirstRunRefusalCode, ProblemCode> = {
-  onboarding_complete: 'already_resolved',
-  invalid_key: 'invalid_request',
-  invalid_setup: 'invalid_request',
-  models_unreachable: 'upstream_unavailable',
-};
-
-/** Answer a first-run refusal as a problem document. */
-function firstRunProblem(c: Context<ApiEnv>, error: FirstRunError): Response {
-  return problem(c, FIRST_RUN_PROBLEM[error.code], { detail: error.message });
 }
 
 /** DorkBot's directory. */
@@ -93,9 +48,7 @@ function dorkbotPath(): string {
  *   mesh is not running, and DorkBot's manifest is then written without its
  *   registry sync.
  */
-export function productionOnboardingDeps(
-  meshCore: () => MeshCore | undefined
-): OnboardingRouterDeps {
+export function productionOnboardingDeps(meshCore: () => MeshCore | undefined): OnboardingDeps {
   return {
     firstRun: () => ({
       config: configManager,
@@ -139,36 +92,12 @@ export function productionOnboardingDeps(
 }
 
 /**
- * Build the first-run route, and install the welcome capability's deps.
+ * Hand both doors what they run with. Until this runs a pick is refused as a failure and the welcome
+ * says #team isn't ready.
  *
- * @param deps - Where each request's writers come from.
- * @returns The routes, to mount at `/api/onboarding`.
+ * @param deps - Where each call's writers come from.
  */
-export function createOnboardingRoutes(deps: OnboardingRouterDeps): Hono<ApiEnv> {
-  const router = new Hono<ApiEnv>();
-  // The welcome is served by the capability mount; until this runs it says #team isn't ready.
+export function installOnboarding(deps: OnboardingDeps): void {
+  setFirstRunDeps(deps.firstRun);
   setWelcomeDeps(deps.welcome);
-
-  router.post('/first-run', async (c) => {
-    // Where the owner is changes nothing over an encrypted connection (DOR-3172).
-    const facts = honoRequestFacts(c);
-    if (!isAtThisComputer(facts) && !isOnEncryptedConnection(facts)) {
-      return problem(c, 'operator_only', { detail: 'Setup is only available on this computer.' });
-    }
-    const refused = refuseUnlessOwner(c);
-    if (refused) return refused;
-    const parsed = FirstRunRequestSchema.safeParse(readJsonBody(c));
-    if (!parsed.success) {
-      return problem(c, 'invalid_request', { detail: 'Choose how your agents run.' });
-    }
-    try {
-      return c.json(await applyFirstRun(parsed.data, deps.firstRun()));
-    } catch (error) {
-      if (error instanceof FirstRunError) return firstRunProblem(c, error);
-      logger.warn('[Onboarding] first-run setup failed', logError(error));
-      return problem(c, 'internal_error', { detail: 'Couldn’t finish setup. Try again.' });
-    }
-  });
-
-  return router;
 }

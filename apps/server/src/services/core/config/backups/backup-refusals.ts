@@ -1,8 +1,7 @@
 /**
- * What acting on one older backup copy shares, whichever door it came through (DOR-4253): the
- * shape of a copy's name, and the refusals both Remove and Move give. Remove is
- * `config.remove_backup` on the capability mount (`backup-capabilities.ts`); Move is a hand route
- * (`routes/config-backups.ts`).
+ * What acting on one older backup copy shares (DOR-4253): the shape of a copy's name, and the
+ * refusals both Remove and Move give (`config.remove_backup`, `config.move_backup`,
+ * `backup-capabilities.ts`).
  *
  * @module services/core/config/backups/backup-refusals
  */

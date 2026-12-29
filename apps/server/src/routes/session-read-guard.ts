@@ -12,10 +12,8 @@
  * or a malformed id, which the route answers 400. So does a path no session
  * route answers, which gets the `/api` 404 like any other unknown path.
  *
- * **One exception: starting a new chat.** `POST /:id/messages` with
- * `create: true` names an id nobody has used yet, and starting a chat is not
- * reading one. It passes only while no session has that id; one that exists is
- * checked like any other.
+ * Sending a chat a message is a capability on the mount, with its own exception for starting a
+ * new chat (`runtime-doors/chat-turns/send-message-capability.ts`).
  *
  * A capability on the mount asks the same question through {@link sessionWithheld}
  * (`http.sessionReadGuard`, `capability-session-guard.ts`).
@@ -25,10 +23,8 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { matchedRoutes } from 'hono/route';
 import type { ApiEnv } from '../http/api-chain.js';
-import { readJsonBody } from '@dorkos/http-kit';
 import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
 import { parseSessionId } from '../lib/route-utils.js';
-import { sessionExists } from '../services/session/launch/session-exists.js';
 import { sessionIsReserved } from '../services/record/audit/session-visibility.js';
 import { canReadSession, readerOfRequest } from './audit-reader.js';
 import { sessionNotFound } from './session-route-replies.js';
@@ -44,16 +40,6 @@ export function sessionWithheld(facts: RequestFacts, sessionId: string): boolean
   return readerOfRequest(facts).kind === 'owner'
     ? sessionIsReserved(sessionId)
     : !canReadSession(facts, sessionId);
-}
-
-/** Whether this request starts a new chat under an id nobody has used. */
-async function startsNewSession(c: Context<ApiEnv>, sessionId: string): Promise<boolean> {
-  if (c.req.method !== 'POST' || !c.req.path.endsWith(`/${sessionId}/messages`)) return false;
-  const body = readJsonBody(c) as { create?: unknown; cwd?: unknown } | undefined;
-  if (body?.create !== true) return false;
-  const cwd = typeof body.cwd === 'string' ? body.cwd : undefined;
-  // A lookup that fails counts as "exists": the cautious answer is the check.
-  return !(await sessionExists(sessionId, cwd).catch(() => true));
 }
 
 /**
@@ -74,9 +60,5 @@ function answeredBySessionRoute(c: Context<ApiEnv>): boolean {
 export const guardSessionParam: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const sessionId = parseSessionId(c.req.param('id'));
   if (!sessionId || !answeredBySessionRoute(c)) return next();
-  const facts = honoRequestFacts(c);
-  // Starting a chat is not reading one; the owner's answer is the same either way.
-  const starts = readerOfRequest(facts).kind !== 'owner' && (await startsNewSession(c, sessionId));
-  const withheld = starts ? sessionIsReserved(sessionId) : sessionWithheld(facts, sessionId);
-  return withheld ? sessionNotFound(c) : next();
+  return sessionWithheld(honoRequestFacts(c), sessionId) ? sessionNotFound(c) : next();
 };

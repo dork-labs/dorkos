@@ -27,6 +27,7 @@ import {
   runtimeMenuDomains,
   setRuntimeMenuReader,
 } from '../../../../services/core/runtime-doors/runtime-menu-capabilities.js';
+import { chatDoorGroup } from '../../../../routes/__tests__/chat-read-routes.js';
 import { sessionLocationStore } from '../../../../services/core/runtime-seam/session-location-store.js';
 import {
   MessageQueueStore,
@@ -77,6 +78,8 @@ const harness = frontDoorStepUpHarness(() => {
     { path: '/api/sessions', routes: createSessionRoutes({ personBirth: people }) },
     { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
     capabilityGroup(commands),
+    // Last, so `/invoke` above still runs the commands list.
+    chatDoorGroup(),
   ];
 });
 

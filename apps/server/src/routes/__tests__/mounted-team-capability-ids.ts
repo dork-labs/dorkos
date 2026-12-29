@@ -37,6 +37,7 @@ export const MOUNTED_TEAM_CAPABILITY_IDS: readonly string[] = [
   'mesh.deny_folder',
   'mesh.clear_denial',
   'mesh.set_access_rule',
+  'mesh.update_agent',
   // A program's claims on work, behind the program bar (DOR-5463).
   'work-claims.create_program_claim',
   'work-claims.delete_program_claim',

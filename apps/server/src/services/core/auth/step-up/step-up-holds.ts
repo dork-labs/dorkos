@@ -37,6 +37,8 @@ import {
   type StepUpActionKind,
 } from '@dorkos/shared/step-up';
 
+import type { Problem } from '@dorkos/shared/problem';
+
 import type { RequestFacts } from '../../../../http/request-facts.js';
 import { hashApprovalInput } from '../../approvals/approval-input-hash.js';
 import { logger, logError } from '../../../../lib/logger.js';
@@ -92,6 +94,11 @@ export interface StepUpActionInput {
    */
   admit?: (confirming: RequestFacts) => string | undefined;
   /**
+   * What the browser that asked reads when {@link admit} refuses its confirm for the caller bar,
+   * instead of a missing hold. Any other browser still reads a missing hold.
+   */
+  refusedConfirm?: Problem;
+  /**
    * Run the action. Called once, only after a step-up passed, never with the
    * request that held it in scope: it must re-check anything that may have
    * changed in the meantime, its own person bar included, and answer the way
@@ -119,6 +126,7 @@ export interface HeldStepUp {
   sessionId: string | null;
   commit: StepUpActionInput['commit'];
   admit?: StepUpActionInput['admit'];
+  refusedConfirm?: Problem;
   binding?: StepUpActionInput['binding'];
   /** Wrong passwords it will still take. */
   triesLeft: number;
@@ -229,6 +237,7 @@ export function holdStepUp(
     sessionId,
     commit: action.commit,
     ...(action.admit ? { admit: action.admit } : {}),
+    ...(action.refusedConfirm ? { refusedConfirm: action.refusedConfirm } : {}),
     onDiscard: action.onDiscard,
     ...(action.binding ? { binding: { ...action.binding } } : {}),
     triesLeft: STEP_UP_MAX_PASSWORD_TRIES,
@@ -251,6 +260,23 @@ export function holdStepUp(
 export function admitsConfirm(heldActionId: string, confirming: RequestFacts): boolean {
   const admit = held.get(heldActionId)?.admit;
   return admit === undefined || admit(confirming) === undefined;
+}
+
+/**
+ * What a confirm its hold's own bars refused may answer besides a missing hold
+ * ({@link StepUpActionInput.refusedConfirm}): only for the caller bar, and only to the browser
+ * session that asked, so nobody else learns that a hold is there.
+ *
+ * @param heldActionId - The id the caller named.
+ * @param confirming - The confirming request, which {@link admitsConfirm} refused.
+ */
+export function refusedConfirmOf(
+  heldActionId: string,
+  confirming: RequestFacts
+): Problem | undefined {
+  const entry = peekHeldStepUp(heldActionId);
+  if (!entry || entry.sessionId !== (confirming.user?.sessionId ?? null)) return undefined;
+  return entry.admit?.(confirming) === 'caller-bar' ? entry.refusedConfirm : undefined;
 }
 
 /**

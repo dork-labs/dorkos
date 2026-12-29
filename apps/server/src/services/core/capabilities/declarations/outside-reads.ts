@@ -63,12 +63,15 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   // the package's own text (DOR-4978).
   'marketplace.browse': 'outside',
   'marketplace.read_package': 'outside',
+  'marketplace.preview_package': 'outside',
   'marketplace.check_updates': 'outside',
   'marketplace.list_held_back': 'outside',
   // What applying a Shape did, in its manifest's own names: its agents, schedules and warnings.
   'shapes.apply': 'outside',
   // The full list behind a waiting package card quotes the package's own text (DOR-4978).
   'approvals.get_full_detail': 'outside',
+  // A declined hook request quotes the package's own command.
+  'approvals.list_declined_hooks': 'outside',
   // "Check now" answers the source's whole listing, as `marketplace.browse` does (DOR-4978).
   'marketplace.create_source_refresh': 'outside',
   // One package's check carries a newer version's notes and security summary, as
@@ -112,6 +115,9 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   // another chat may have sent (DOR-4978).
   'sessions.interrupt': 'outside',
   'sessions.queue': 'outside',
+  // So do an edit and a removal, which answer with what still waits.
+  'sessions.update_queued_message': 'outside',
+  'sessions.remove_queued_message': 'outside',
   // What a chat sent other chats, and why another chat stopped it: the words of both (DOR-4978).
   'sessions.get_chat_activity': 'outside',
   // A chat and the latest chats: titles, which a chat's own words may set (DOR-4978).

@@ -1,47 +1,24 @@
 /**
- * Answering a prompt a session's turn is waiting on: the one answers door,
- * `POST /api/sessions/:id/answers`, whose body names its `kind` (`approve`,
- * `deny`, `approve-batch`, `deny-batch`, `answer`, `elicitation`; DOR-4982),
- * who may answer, and who is named on the receipt (DOR-2335). Split out of
- * `routes/sessions.ts`, which mounts it under `/api/sessions`.
+ * What answering a prompt a chat's turn is waiting on does on this computer, behind
+ * `sessions.answer_ask` (`runtime-doors/chat-turns/answer-ask-capability.ts`), which checks who
+ * answers, the chat id and the body first. One door takes every kind the body names (`approve`,
+ * `deny`, `approve-batch`, `deny-batch`, `answer`, `elicitation`; DOR-4982), and this names who
+ * answered on the receipt (DOR-2335).
  *
  * @module routes/session-answers
  */
-import { refuseApprovalYesFromNetwork } from '../services/core/approvals/model/approval-answer-policy.js';
-import { isAtThisComputer } from '../services/core/auth/gate-policy.js';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
-import {
-  holdRemoteToolApproval,
-  pendingToolApprovalHash,
-  DIFFERENT_TOOL_APPROVAL,
-} from './tool-approval-step-up.js';
-import { Hono, type Context } from 'hono';
 import type { Problem } from '@dorkos/shared/problem';
-import { SessionAnswerRequestSchema, type SessionAnswerRequest } from '@dorkos/shared/schemas';
-import type { ApiEnv } from '../http/api-chain.js';
-import {
-  problem,
-  problemBody,
-  readJsonBody,
-  sendProblem,
-  validationProblem,
-} from '@dorkos/http-kit';
-import { honoRequestFacts, type RequestFacts } from '../http/request-facts.js';
-import {
-  OPERATOR_COOKIE_REQUIRED_CODE,
-  readCallerAuthority,
-  requireOperatorCookieUnderLogin,
-} from '../lib/caller-authority.js';
+import type { SessionAnswerRequest } from '@dorkos/shared/schemas';
+import { problemBody } from '@dorkos/http-kit';
 import { logger } from '../lib/logger.js';
-import { refuseStandingYesFromNetwork } from '../services/core/auth/sessions/network-level.js';
-import {
-  refuseDenyReason,
-  refuseTypedAnswers,
-  refuseTypedElicitation,
-} from './session-answer-network.js';
-import { parseSessionId } from '../lib/route-utils.js';
-import { invalidSessionId } from './session-route-replies.js';
-import { resolveDecisionAuthority } from '../services/core/approvals/index.js';
+import { APPROVAL_YES_NOT_FROM_NETWORK } from '../services/core/approvals/model/approval-answer-policy.js';
+import { sealHeldState } from '../services/core/capabilities/capability-definition.js';
+import type {
+  AnswerAskControl,
+  AnswerCaller,
+  AskAnswered,
+} from '../services/core/runtime-doors/chat-turns/answer-ask-capability.js';
 import { getUserById, readOwnerAccount } from '../services/core/auth/index.js';
 import { configManager } from '../services/core/config-manager.js';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
@@ -50,88 +27,19 @@ import {
   answersOnAnotherComputer,
 } from '../services/runs/intents/answer-chat-turn.js';
 import { resolveAnswererName } from '../services/identity/operator-profile.js';
-
-/**
- * What a caller is told when it tried to answer a prompt without being a person
- * signed in on this machine.
- *
- * Written for whoever ends up reading it, which is often an agent relaying it to
- * a person: it says WHERE the answer has to happen, not which header was
- * missing. A refusal that names a header reads as a hint about how to get around
- * it. The same reasoning, and nearly the same sentence, as the capability
- * approvals' `DECIDE_NEEDS_APP`.
- */
-const ANSWERING_NEEDS_APP =
-  'A program with an API key can’t answer. Open DorkOS and answer it there.';
-
-/**
- * The problem document for a refusal of the answer bar: signing in, a cookie
- * under login, or anything that is not a person.
- */
-function answerRefusal(refusal: { code: string; error: string }): Problem {
-  if (refusal.code === 'AUTH_REQUIRED') {
-    return problemBody('unauthenticated', { detail: refusal.error });
-  }
-  if (refusal.code === OPERATOR_COOKIE_REQUIRED_CODE) {
-    return problemBody('person_only', { detail: ANSWERING_NEEDS_APP });
-  }
-  return problemBody('person_only', { detail: refusal.error });
-}
-
-/**
- * Refuse anything that is not a person in the app answering for themselves.
- *
- * Every kind of answer was protected by the session gate alone, which was defensible
- * while the only way to reach them was the session you were looking at.
- * Broadcasting the Ask to every route makes them reachable from everywhere, and
- * DOR-609's lesson is that _who acted_ is not _who may_.
- *
- * **Fail-closed and structural.** An agent that presents its identity header can
- * never answer ANY prompt, its own included, because `readCallerAuthority`
- * reports `agentIdentityPresented` for a header that did not even resolve — a
- * revoked token still means a machine is calling. There is therefore no id to
- * compare and no way to spoof one: "the requester never self-approves" is a
- * property of what the path accepts, not a check it runs.
- *
- * Under login-on, a caller holding a per-user API key is refused too. An agent
- * legitimately holds one of the person's keys — it is how a Codex or OpenCode
- * agent reaches the operator surface at all — which is exactly the residual
- * DOR-474 closed for capability approvals and this closes for tool prompts.
- *
- * With login off `requireOperatorCookieUnderLogin` allows, because there is no
- * cookie for anyone to present. That is the named, documented residual, and it
- * is identical to the one capability approvals carry: see
- * `lib/caller-authority.ts`.
- *
- * Composed from shipped pieces, with no new predicate, so "who counts as a
- * person" cannot mean one thing at an approval and another at a tool prompt.
- *
- * ## Its relationship to `askEntitlement`
- *
- * `services/session/asks/ask-entitlement.ts` is the shared statement of who may
- * answer, and every surface that SHOWS an Ask reads it. This guard is not
- * changed to call it and is not given a second gate: under one account an
- * entitlement check behind this bar could never fail, and a check that cannot
- * discriminate is worse than none. What holds the two together instead is
- * `services/session/asks/__tests__/ask-answer-conformance.test.ts`, which drives
- * the same callers through both and fails if they disagree — so the day a
- * second person exists, one of them cannot quietly widen.
- *
- * @param facts - The request's facts, with the session gate's resolved user.
- * @returns `undefined` when the caller may answer, or the problem to answer with.
- */
-function requirePersonToAnswer(facts: RequestFacts): Problem | undefined {
-  const authority = resolveDecisionAuthority(readCallerAuthority(facts));
-  if (!authority.allowed) return answerRefusal(authority);
-  const notAPerson = requireOperatorCookieUnderLogin(facts, 'whether a tool runs');
-  return notAPerson ? answerRefusal(notAPerson) : undefined;
-}
+import { chainAnswered, type ChatWorkRefusal } from './chat-work-answer.js';
+import {
+  refuseDenyReason,
+  refuseTypedAnswers,
+  refuseTypedElicitation,
+} from './session-answer-network.js';
+import { pendingToolApprovalHash, toolApprovalStatement } from './tool-approval-step-up.js';
 
 /**
  * What to call whoever is answering, so the receipt in every OTHER window can
  * name them instead of saying only "Already answered at 2:01".
  *
- * Runs only after {@link requirePersonToAnswer} has already decided the caller
+ * Runs only after the capability's person check has already decided the caller
  * is a person, which is what makes the answer honest: this resolves a NAME, not
  * an identity, and would be a claim about who acted if anything else could get
  * this far.
@@ -149,18 +57,17 @@ function requirePersonToAnswer(facts: RequestFacts): Problem | undefined {
  * lookup the day DorkOS has more than one, which is the same day the Ask needs
  * a per-caller entitlement filter.
  *
- * @param facts - The request's facts, with the session gate's resolved user.
+ * @param userId - The account the session gate resolved, if any.
  * @returns The answerer, as the `answeredBy` option the runtime takes: empty
  *   when no name is known or the lookup failed.
  */
-function answeredBy(facts: RequestFacts): { answeredBy?: string } {
-  const { user } = facts;
+function answeredBy(userId: string | undefined): { answeredBy?: string } {
   try {
     const name = resolveAnswererName({
       // Read with its email either way, so a name that is only the email is
       // ignored rather than printed (DOR-2964).
       account: () => {
-        const id = user?.userId ?? readOwnerAccount()?.id;
+        const id = userId ?? readOwnerAccount()?.id;
         return id ? getUserById(id) : null;
       },
       configDisplayName: () => configManager.get('profile')?.displayName ?? null,
@@ -178,112 +85,88 @@ function answeredBy(facts: RequestFacts): { answeredBy?: string } {
   }
 }
 
-/** What the answers door has read, once the caller may answer and the session id parses. */
-interface Answering {
-  sessionId: string;
-  facts: RequestFacts;
-}
-
 /** One kind of answer, as the body names it. */
 type AnswerOf<K extends SessionAnswerRequest['kind']> = Extract<SessionAnswerRequest, { kind: K }>;
 
-/** How the door finds the runtime a chat runs on. */
+/** How an answer finds the runtime a chat runs on. */
 type ResolveRuntime = (sessionId: string) => Promise<AgentRuntime>;
 
-/**
- * Run the answer bar, then read the session id: the order every answer has
- * always been refused in.
- *
- * @returns What the route reads, or the refusal to return.
- */
-function startAnswer(c: Context<ApiEnv>): Answering | Response {
-  const facts = honoRequestFacts(c);
-  const refusal = requirePersonToAnswer(facts);
-  if (refusal) return sendProblem(c, refusal);
-  const sessionId = parseSessionId(c.req.param('id'));
-  if (!sessionId) return invalidSessionId(c);
-  return { sessionId, facts };
+/** Who answers which chat, once the capability let them. */
+interface Answering {
+  readonly sessionId: string;
+  readonly caller: AnswerCaller;
+  readonly runtime: AgentRuntime;
 }
 
-/** The answer was already given, by this window or another. */
-const ALREADY_RESOLVED = (): Problem =>
-  problemBody('already_resolved', {
-    detail: 'This was already answered. Nothing else changed.',
-  });
+/** An answer's refusal, with the problem to send. */
+const refused = (problem: Problem): ChatWorkRefusal => ({ refused: problem });
 
-/** Nothing of this kind is waiting on the session. */
-const NOTHING_PENDING = (what: 'approval' | 'question' | 'elicitation'): Problem =>
-  problemBody('not_found', {
-    detail:
-      what === 'approval'
-        ? 'No request is waiting for an answer here.'
-        : what === 'question'
-          ? 'No question is waiting for an answer here.'
-          : 'No form is waiting for an answer here.',
-  });
+/** A refusal the network hears, in the given words. */
+const notFromNetwork = (detail: string): ChatWorkRefusal =>
+  refused(problemBody('not_from_network', { detail }));
+
+/** What each kind says when nothing of it waits. */
+const NOTHING_PENDING = {
+  approval: 'No request is waiting for an answer here.',
+  question: 'No question is waiting for an answer here.',
+  elicitation: 'No form is waiting for an answer here.',
+} as const;
+
+/** One answer's outcome: taken, given already by this window or another, or nothing waiting. */
+function outcomeOf(
+  answered: boolean,
+  { runtime, sessionId }: Answering,
+  what: keyof typeof NOTHING_PENDING
+): AskAnswered | ChatWorkRefusal {
+  if (answered) return { ok: true };
+  return refused(
+    runtime.hasSession(sessionId)
+      ? problemBody('already_resolved', {
+          detail: 'This was already answered. Nothing else changed.',
+        })
+      : problemBody('not_found', { detail: NOTHING_PENDING[what] })
+  );
+}
 
 /**
- * `approve`: a yes to one tool call. Away from this computer it waits for the
- * "Confirm it's you" sheet, bound to the pending request (`holdRemoteToolApproval`).
+ * Whether a yes outlives its request. A standing yes never crosses to another computer: there,
+ * Always allow is a one-time yes, which grants nothing lasting and so needs no confirmation (W16).
  */
+function standingYes(sessionId: string, { alwaysAllow }: AnswerOf<'approve'>): boolean | undefined {
+  return answersOnAnotherComputer(sessionId) ? undefined : alwaysAllow;
+}
+
+/** `approve`: a yes to one tool call. One the person confirmed runs only on the request they saw. */
 async function approveOne(
-  c: Context<ApiEnv>,
-  { sessionId, facts }: Answering,
-  { toolCallId, alwaysAllow: asked, alwaysAllowBreadth }: AnswerOf<'approve'>,
-  resolveRuntime: ResolveRuntime
-): Promise<Response> {
-  let alwaysAllow = asked;
-  const network = refuseApprovalYesFromNetwork(facts);
-  if (network) return problem(c, 'not_from_network', { detail: network.error });
-  // A standing yes never crosses to another computer: there, Always allow is a one-time
-  // yes, which grants nothing lasting and so needs no confirmation from away (W16).
-  if (answersOnAnotherComputer(sessionId)) alwaysAllow = undefined;
-  const yes = {
-    kind: 'tool',
-    approved: true,
-    alwaysAllow,
-    ...(alwaysAllowBreadth ? { alwaysAllowBreadth } : {}),
-  } as const;
-  const held = holdRemoteToolApproval(
-    c,
-    { sessionId, ids: [toolCallId], always: alwaysAllow, breadth: alwaysAllowBreadth },
-    async (confirming, hash) => {
-      const refused = requirePersonToAnswer(confirming);
-      if (refused) return { status: refused.status, body: refused };
-      const standing = refuseStandingYesFromNetwork(confirming, alwaysAllow === true);
-      if (standing)
-        return { status: 403, body: problemBody('not_from_network', { detail: standing.error }) };
-      const runtime = await resolveRuntime(sessionId);
-      if (pendingToolApprovalHash(sessionId, [toolCallId]) !== hash) return DIFFERENT_TOOL_APPROVAL;
-      const approved = await answerChatTurn(
-        sessionId,
-        toolCallId,
-        {
-          ...yes,
-          ...answeredBy(confirming),
-        },
-        runtime
+  answering: Answering,
+  answer: AnswerOf<'approve'>,
+  heldState: string | undefined
+): Promise<AskAnswered | ChatWorkRefusal> {
+  const { sessionId, caller, runtime } = answering;
+  const { toolCallId, alwaysAllowBreadth } = answer;
+  if (heldState !== undefined) {
+    const now = pendingToolApprovalHash(sessionId, toolCallId);
+    if (now === undefined || sealHeldState(now) !== heldState) {
+      return refused(
+        problemBody('precondition_failed', {
+          detail: 'That confirmation was for a different request. Confirm this one.',
+        })
       );
-      return approved
-        ? { status: 200, body: { ok: true } }
-        : runtime.hasSession(sessionId)
-          ? { status: 409, body: ALREADY_RESOLVED() }
-          : { status: 404, body: NOTHING_PENDING('approval') };
     }
-  );
-  if (held) return held;
-  const runtime = await resolveRuntime(sessionId);
+  }
   const approved = await answerChatTurn(
     sessionId,
     toolCallId,
-    { ...yes, ...answeredBy(facts) },
+    {
+      kind: 'tool',
+      approved: true,
+      alwaysAllow: standingYes(sessionId, answer),
+      ...(alwaysAllowBreadth ? { alwaysAllowBreadth } : {}),
+      ...answeredBy(caller.userId),
+    },
     runtime
   );
-  if (!approved) {
-    if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
-    return sendProblem(c, NOTHING_PENDING('approval'));
-  }
-  return c.json({ ok: true });
+  return outcomeOf(approved, answering, 'approval');
 }
 
 /**
@@ -293,28 +176,22 @@ async function approveOne(
  * route makes.
  */
 async function denyOne(
-  c: Context<ApiEnv>,
-  { sessionId, facts }: Answering,
-  { toolCallId, reason }: AnswerOf<'deny'>,
-  resolveRuntime: ResolveRuntime
-): Promise<Response> {
-  const runtime = await resolveRuntime(sessionId);
+  answering: Answering,
+  { toolCallId, reason }: AnswerOf<'deny'>
+): Promise<AskAnswered | ChatWorkRefusal> {
+  const { sessionId, caller, runtime } = answering;
   // A blank field is not a reason. Normalising here keeps every runtime and the
   // receipt copy from having to re-decide what an empty string means.
   const denyReason = reason?.trim() ? reason.trim() : undefined;
-  const typed = refuseDenyReason(facts, runtime, sessionId, denyReason);
-  if (typed) return problem(c, 'not_from_network', { detail: typed.error });
+  const typed = refuseDenyReason(caller.turnHeld, runtime, sessionId, denyReason);
+  if (typed) return notFromNetwork(typed.error);
   const denied = await answerChatTurn(
     sessionId,
     toolCallId,
-    { kind: 'tool', approved: false, denyReason, ...answeredBy(facts) },
+    { kind: 'tool', approved: false, denyReason, ...answeredBy(caller.userId) },
     runtime
   );
-  if (!denied) {
-    if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
-    return sendProblem(c, NOTHING_PENDING('approval'));
-  }
-  return c.json({ ok: true });
+  return outcomeOf(denied, answering, 'approval');
 }
 
 /**
@@ -325,31 +202,17 @@ async function denyOne(
  * explained it, and the transcript receipts say so.
  */
 async function answerBatch(
-  c: Context<ApiEnv>,
-  { sessionId, facts }: Answering,
-  { kind, toolCallIds }: AnswerOf<'approve-batch' | 'deny-batch'>,
-  resolveRuntime: ResolveRuntime
-): Promise<Response> {
-  const approved = kind === 'approve-batch';
-  if (approved) {
-    const network = refuseApprovalYesFromNetwork(facts);
-    if (network) return problem(c, 'not_from_network', { detail: network.error });
-    // A remote batch of two or more is refused whole, before anything runs;
-    // the app sends remote answers one card at a time. Each is a one-time
-    // Allow, which goes straight through like the single answer's.
-    if (toolCallIds.length > 1 && !isAtThisComputer(facts)) {
-      return problem(c, 'forbidden', { detail: 'Confirm each request separately.' });
-    }
-  }
-  const runtime = await resolveRuntime(sessionId);
-  const answerer = answeredBy(facts);
+  { sessionId, caller, runtime }: Answering,
+  { kind, toolCallIds }: AnswerOf<'approve-batch' | 'deny-batch'>
+): Promise<AskAnswered> {
+  const answerer = answeredBy(caller.userId);
   // One at a time, in order, as the runtime was asked before.
   const results: { toolCallId: string; ok: boolean }[] = [];
   for (const id of toolCallIds) {
-    const response = { kind: 'tool', approved, ...answerer } as const;
+    const response = { kind: 'tool', approved: kind === 'approve-batch', ...answerer } as const;
     results.push({ toolCallId: id, ok: await answerChatTurn(sessionId, id, response, runtime) });
   }
-  return c.json({ results });
+  return { results };
 }
 
 /**
@@ -358,90 +221,96 @@ async function answerBatch(
  * whoever is being asked.
  */
 async function answerQuestion(
-  c: Context<ApiEnv>,
-  { sessionId, facts }: Answering,
-  { toolCallId, answers }: AnswerOf<'answer'>,
-  resolveRuntime: ResolveRuntime
-): Promise<Response> {
-  const runtime = await resolveRuntime(sessionId);
-  const typed = refuseTypedAnswers(facts, runtime, sessionId, toolCallId, answers);
-  if (typed) return problem(c, 'not_from_network', { detail: typed.error });
+  answering: Answering,
+  { toolCallId, answers }: AnswerOf<'answer'>
+): Promise<AskAnswered | ChatWorkRefusal> {
+  const { sessionId, caller, runtime } = answering;
+  const typed = refuseTypedAnswers(caller.turnHeld, runtime, sessionId, toolCallId, answers);
+  if (typed) return notFromNetwork(typed.error);
   const ok = await answerChatTurn(
     sessionId,
     toolCallId,
-    { kind: 'question', answers, ...answeredBy(facts) },
+    { kind: 'question', answers, ...answeredBy(caller.userId) },
     runtime
   );
-  if (!ok) {
-    if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
-    return sendProblem(c, NOTHING_PENDING('question'));
-  }
-  return c.json({ ok: true });
+  return outcomeOf(ok, answering, 'question');
 }
 
 /** `elicitation`: the response to an MCP server's form. */
 async function answerElicitation(
-  c: Context<ApiEnv>,
-  { sessionId, facts }: Answering,
-  { interactionId, action, content }: AnswerOf<'elicitation'>,
-  resolveRuntime: ResolveRuntime
-): Promise<Response> {
-  const runtime = await resolveRuntime(sessionId);
-  const typed = refuseTypedElicitation(facts, runtime, sessionId, interactionId, action, content);
-  if (typed) return problem(c, 'not_from_network', { detail: typed.error });
+  answering: Answering,
+  { interactionId, action, content }: AnswerOf<'elicitation'>
+): Promise<AskAnswered | ChatWorkRefusal> {
+  const { sessionId, caller, runtime } = answering;
+  const typed = refuseTypedElicitation(
+    caller.turnHeld,
+    runtime,
+    sessionId,
+    interactionId,
+    action,
+    content
+  );
+  if (typed) return notFromNetwork(typed.error);
   const ok = await answerChatTurn(
     sessionId,
     interactionId,
-    { kind: 'elicitation', action, content, ...answeredBy(facts) },
+    { kind: 'elicitation', action, content, ...answeredBy(caller.userId) },
     runtime
   );
-  if (!ok) {
-    if (runtime.hasSession(sessionId)) return sendProblem(c, ALREADY_RESOLVED());
-    return sendProblem(c, NOTHING_PENDING('elicitation'));
+  return outcomeOf(ok, answering, 'elicitation');
+}
+
+/** Why this yes may not be given from where the caller is, or `undefined` to go on. */
+function refuseYes(
+  answer: SessionAnswerRequest,
+  caller: Pick<AnswerCaller, 'fromNetwork' | 'atThisComputer'>
+): ChatWorkRefusal | undefined {
+  if (answer.kind !== 'approve' && answer.kind !== 'approve-batch') return undefined;
+  if (caller.fromNetwork) return notFromNetwork(APPROVAL_YES_NOT_FROM_NETWORK);
+  // A remote batch of two or more is refused whole, before anything runs;
+  // the app sends remote answers one card at a time. Each is a one-time
+  // Allow, which goes straight through like the single answer's.
+  if (answer.kind === 'approve-batch' && answer.toolCallIds.length > 1 && !caller.atThisComputer) {
+    return refused(problemBody('forbidden', { detail: 'Confirm each request separately.' }));
   }
-  return c.json({ ok: true });
+  return undefined;
 }
 
 /**
- * The answers door, behind {@link requirePersonToAnswer}, and behind the
- * session read guard `routes/sessions.ts` puts in front of every path under
- * `/:id` before it mounts it: the Ask is reachable from every route in the
- * app, so who may answer it is a property of the endpoint rather than of where
- * the card happened to be drawn.
+ * Build the work behind `sessions.answer_ask`. The Ask is reachable from every route in the app,
+ * so who may answer it is the capability's, not of where the card happened to be drawn.
  *
- * The bar and the session id come first, then the body, then each kind's own
- * checks: the order each kind's own route refused in before they were one door.
- *
- * @returns The routes, for `routes/sessions.ts` to mount at its root.
+ * @param mayReadChat - The session read guard's rule.
+ * @param deps - How an answer finds the runtime a chat runs on.
  */
-export function createSessionAnswerRoutes(
+export function answerAskControl(
+  mayReadChat: AnswerAskControl['mayReadChat'],
   deps: { resolveRuntime: ResolveRuntime } = {
     resolveRuntime: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
   }
-): Hono<ApiEnv> {
-  const router = new Hono<ApiEnv>();
-
-  // POST /api/sessions/:id/answers - Answer what the turn waits on, by kind.
-  router.post('/:id/answers', async (c) => {
-    const answering = startAnswer(c);
-    if (answering instanceof Response) return answering;
-    const parsed = SessionAnswerRequestSchema.safeParse(readJsonBody(c));
-    if (!parsed.success) return validationProblem(c, parsed.error);
-    const answer = parsed.data;
-    switch (answer.kind) {
-      case 'approve':
-        return approveOne(c, answering, answer, deps.resolveRuntime);
-      case 'deny':
-        return denyOne(c, answering, answer, deps.resolveRuntime);
-      case 'approve-batch':
-      case 'deny-batch':
-        return answerBatch(c, answering, answer, deps.resolveRuntime);
-      case 'answer':
-        return answerQuestion(c, answering, answer, deps.resolveRuntime);
-      case 'elicitation':
-        return answerElicitation(c, answering, answer, deps.resolveRuntime);
-    }
-  });
-
-  return router;
+): AnswerAskControl {
+  return {
+    mayReadChat,
+    refuseYes: (answer, caller) => refuseYes(answer, caller)?.refused,
+    standing: (chatId, answer) => standingYes(chatId, answer) === true,
+    statement: (chatId, answer) => toolApprovalStatement(chatId, answer),
+    answer: (chatId, answer, caller, heldState) =>
+      chainAnswered('POST', '/api/sessions/:id/answers', async () => {
+        const runtime = await deps.resolveRuntime(chatId);
+        const answering = { sessionId: chatId, caller, runtime };
+        switch (answer.kind) {
+          case 'approve':
+            return approveOne(answering, answer, heldState);
+          case 'deny':
+            return denyOne(answering, answer);
+          case 'approve-batch':
+          case 'deny-batch':
+            return answerBatch(answering, answer);
+          case 'answer':
+            return answerQuestion(answering, answer);
+          case 'elicitation':
+            return answerElicitation(answering, answer);
+        }
+      }),
+  };
 }

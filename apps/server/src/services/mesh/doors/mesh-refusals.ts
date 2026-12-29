@@ -41,6 +41,10 @@ const BLANK_DISPLAY_NAME =
 /** The registry doors' entries in the refusal table, keyed by tool code. */
 export const MESH_TOOL_REFUSALS: Readonly<Record<string, MeshToolRefusal>> = {
   MESH_AGENT_NOT_FOUND: { code: 'not_found', detail: 'No agent with that id.' },
+  MESH_AGENT_UPDATE_NEEDS_REQUEST: {
+    code: 'forbidden',
+    detail: 'An agent’s details are changed through the agent route.',
+  },
   MESH_AGENT_FOLDER_UNKNOWN: { code: 'not_found', detail: 'This agent’s folder isn’t known.' },
   MESH_SCAN_ROOT_NOT_ANCESTOR: {
     code: 'invalid_request',

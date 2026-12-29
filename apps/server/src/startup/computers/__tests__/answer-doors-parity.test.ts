@@ -26,7 +26,7 @@ import { createTestDb } from '@dorkos/test-utils/db';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import { honoGroupListener } from '../../../http/__tests__/hono-group-listener.js';
 import { createApprovalsRoutes } from '../../../routes/approvals.js';
-import { createSessionAnswerRoutes } from '../../../routes/session-answers.js';
+import { answerDoorGroup } from '../../../routes/__tests__/chat-read-routes.js';
 import { createStepUpRoutes } from '../../../routes/step-up.js';
 import { setTestOwner } from '../../../routes/__tests__/test-owner.js';
 import { ApprovalService } from '../../../services/core/approvals/index.js';
@@ -186,10 +186,7 @@ function away() {
   return target.mount(
     honoGroupListener(
       [
-        {
-          path: '/api/sessions',
-          routes: createSessionAnswerRoutes({ resolveRuntime: async () => forwarding }),
-        },
+        answerDoorGroup(() => forwarding),
         {
           path: '/api/approvals',
           routes: createApprovalsRoutes(approvals, {

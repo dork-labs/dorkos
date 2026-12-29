@@ -60,7 +60,13 @@ export const conformancePersonDoorDeps: Pick<
     modes: () => {
       throw new Error('no Agent browser runs in conformance');
     },
-    profiles: { list: () => [], get: () => undefined, unbind: () => undefined },
+    profiles: {
+      list: () => [],
+      get: () => undefined,
+      bind: () => undefined,
+      unbind: () => undefined,
+    },
+    sharing: { agent: () => undefined },
     controls: {} as never,
     removal: {} as never,
     refusalOf: () => undefined,
@@ -256,6 +262,7 @@ export const conformancePersonDoorDeps: Pick<
     devices: () => [],
     passkeys: { readKeys: () => null, keysUnreadable: () => false },
     withPinLock: async (change) => change(),
+    link: async () => ({ ok: false, reason: 'bad-code' }),
     recordAudit: () => undefined,
   },
   // Published pages (publish-and-share §8): no DorkOS Publish address and no key, so every
