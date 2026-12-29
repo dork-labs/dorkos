@@ -219,6 +219,7 @@ export const OPERATION_ROUTES = {
   "connectors.list_usage": { method: "GET", path: "/connectors/usage/operator" },
   "connectors.pause_connection": { method: "POST", path: "/connectors/connections/{connectionId}/pause" },
   "connectors.preview_reconciliation": { method: "POST", path: "/connectors/reconciliation/previews" },
+  "connectors.pull_request_states": { method: "GET", path: "/connectors/pull-request-states" },
   "connectors.remove_connection": { method: "DELETE", path: "/connectors/connections/{connectionId}/listing" },
   "connectors.remove_event_subscription": { method: "DELETE", path: "/connectors/connections/{connectionId}/events/subscriptions/{subscriptionId}" },
   "connectors.remove_provider_key": { method: "DELETE", path: "/connectors/providers/{provider}/credential" },

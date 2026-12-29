@@ -187,6 +187,7 @@
   "GET /api/connectors/mini-app-access": "connectors.list_mini_app_access",
   "GET /api/connectors/program/reviews/{reviewRequestId}": "connectors.get_program_review",
   "GET /api/connectors/providers": "connectors.list_providers",
+  "GET /api/connectors/pull-request-states": "connectors.pull_request_states",
   "GET /api/connectors/reviews": "connectors.list_reviews",
   "GET /api/connectors/reviews/{reviewRequestId}": "connectors.get_review",
   "GET /api/connectors/sessions/{sessionId}/connections": "connectors.list_session_connections",

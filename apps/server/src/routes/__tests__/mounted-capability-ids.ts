@@ -129,6 +129,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'connectors.preview_reconciliation',
   'connectors.reverse_access_change',
   'connectors.list_app_actions',
+  'connectors.pull_request_states',
   'connectors.list_event_definitions',
   'connectors.list_event_subscriptions',
   'connectors.add_event_subscription',

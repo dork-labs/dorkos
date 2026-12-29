@@ -3864,6 +3864,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/connectors/pull-request-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See whether pull requests are open, merged or closed
+         * @description **Preview.** This operation may change in any release.
+         *
+         *     Whether each pull request is open, merged or closed, read through the owner’s connected GitHub account. Only pull requests a chat here is linked to. One it can’t tell is left out, so with no GitHub account the list is empty. Only the owner of this DorkOS.
+         */
+        get: operations["connectors.pull_request_states"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/connectors/connections/{connectionId}/events/definitions": {
         parameters: {
             query?: never;
@@ -19533,6 +19555,16 @@ export interface components {
             changeId: string;
             undoId: string;
         };
+        PullRequestStates: {
+            states: components["schemas"]["PullRequestStateItem"][];
+        };
+        PullRequestStateItem: {
+            /** @description The pull request, `owner/repo#number` in lower case. */
+            ref: string;
+            state: components["schemas"]["PullRequestState"];
+        };
+        /** @enum {string} */
+        PullRequestState: "open" | "merged" | "closed";
         ExtensionListPage: {
             extensions: components["schemas"]["ExtensionListItem"][];
             /** @description Pass as `cursor` for the next page; null on the last one. */
@@ -56090,6 +56122,123 @@ export interface operations {
                         status: "unlisted";
                         toolkit: string;
                     };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Refused: `forbidden`, `declined` or `needs_approval` from the permission check (with `capabilityId`, `tier`, `approvable` and any `approvalId`), `not_from_network` for an action from a network sign-in, or the capability’s own refusal */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unknown_capability`: not available on this computer; `not_found`: the thing it names */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The capability refused because of the state it met, such as `conflict` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed`: something changed since the caller looked */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "connectors.pull_request_states": {
+        parameters: {
+            query: {
+                /** @description Up to 50 pull requests, each `owner/repo#number`, with commas between. */
+                refs: string;
+                /** @description The agent the list is about. Its GitHub access is tried first. */
+                agentId?: string;
+                /** @description The chat the list is about. Its agent’s GitHub access is tried first. */
+                chatId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description See whether pull requests are open, merged or closed result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PullRequestStates"];
                 };
             };
             /** @description A person must allow the call first; nothing ran */

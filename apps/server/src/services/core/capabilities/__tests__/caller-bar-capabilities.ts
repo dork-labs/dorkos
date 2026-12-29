@@ -40,6 +40,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // Which agents change an app without asking (DOR-5645): the person's yes, never an agent's.
   'connectors.list_agent_allowances': 'account-decision',
   'connectors.list_allowance_teams': 'account-decision',
+  // Whether the app's pull requests are open, merged or closed (DOR-5458).
+  'connectors.pull_request_states': 'account-decision',
   'connectors.allow_agent_writes': 'account-decision',
   'connectors.stop_agent_allowance': 'account-decision',
   // Agents' requests, the preview, Undo of an access change and an app's actions (DOR-4978).

@@ -32,11 +32,8 @@ import type {
   ConnectorOwnerAuthority,
   ServerPrincipalProof,
 } from '../../core/connections-lease/index.js';
-import { mintOwnerReadPrincipal } from '../principal/owner-read-principals.js';
+import { mintOwnerReadPrincipal, OWNER_READS } from '../principal/owner-read-principals.js';
 import type { AuthorizedConnectorExecution } from '../execution/authorization-service.js';
-
-/** Linear's reads that list teams, newest name first. */
-const TEAM_LIST_SLUGS = ['LINEAR_LIST_LINEAR_TEAMS', 'LINEAR_GET_ALL_LINEAR_TEAMS'];
 
 /** How many of a read's newest revisions are tried for one the agent may run. */
 const REVISIONS_TRIED = 5;
@@ -120,8 +117,8 @@ export async function listAllowanceTeams(
     return answer(null);
   }
 
-  const principal = mintOwnerReadPrincipal(owner);
-  for (const slug of TEAM_LIST_SLUGS) {
+  const principal = mintOwnerReadPrincipal(owner, 'linear-teams');
+  for (const slug of OWNER_READS['linear-teams'].operations) {
     const revisions = deps.db
       .select({ id: connectorOperationRevisions.id })
       .from(connectorOperationRevisions)

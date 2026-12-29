@@ -411,6 +411,7 @@ export function conformanceSampleInputs(
     'connectors.list_usage': {},
     'connectors.let_agent_back_in': { connectionId: 'conformance-connection', agentId: 'agent-a' },
     'connectors.list_agent_allowances': { connectionId: 'conformance-connection' },
+    'connectors.pull_request_states': { refs: 'example-org/northwind#42' },
     'connectors.list_allowance_teams': {
       connectionId: 'conformance-connection',
       agentId: 'conformance-agent',

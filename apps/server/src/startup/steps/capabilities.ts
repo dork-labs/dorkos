@@ -64,7 +64,7 @@ import { getExtensionConnectionServices } from '../../services/connectors/extens
 import { isConnectorRuntimeCapabilityId } from '../../services/connectors/runtime-capability-scope.js';
 import { operationsListNote } from '../../services/connectors/access/level-gap-lines.js';
 import { env } from '../../env.js';
-import { chatTurnCapabilityDeps } from './work-graph.js';
+import { chatTurnCapabilityDeps, pullRequestStatesFor } from './work-graph.js';
 import { configureDocFrameSdkProbe } from '../../services/runtimes/test-mode/doc-frame/doc-frame-sdk-scenario.js';
 import { wireTestRuntimeProbes } from './test-runtime/connector-probes.js';
 import { ConnectorEventAccessQueryService } from '../../services/connectors/events/access-query-service.js';
@@ -214,6 +214,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // §3.1). Unattributed calls write nothing, so the no-token path is unchanged.
   //
   const mcpDeps = mcpCapabilityDepsOf(refs);
+  const ownerReads = { authorization: connectorAuthorization, broker: connectorBroker, db };
   // Every gate asks an agent's allowance through the tool's own preflight (DOR-5645).
   const allowanceReads = wireAllowanceGate(connectorAuthorization, connectorBroker, db);
   registerNotifyUserHold(() => refs.mcpToolDeps);
@@ -296,11 +297,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...wirePrograms(db, { onRevoked: (keyId) => programClaims.service.endForKey(keyId) }),
       // The owner's doors (DOR-4978) on the hand routes' services; teams read as allowances do.
       connectionOwnerDeps: {
-        ...connectionOwnerDepsFor(built, refs.connectorAgentRequests, managedCloudRefusalCode, {
-          authorization: connectorAuthorization,
-          broker: connectorBroker,
-          db,
-        }),
+        ...connectionOwnerDepsFor(
+          built,
+          refs.connectorAgentRequests,
+          managedCloudRefusalCode,
+          ownerReads
+        ),
+        pullRequestStates: pullRequestStatesFor(ownerReads, () => refs.meshCore), // DOR-5458
         events: connectorRoutes.events, // a connection's notifications (DOR-5520)
         // The notifications an agent may receive, as a program reads them by its API key.
         eventAccess: new ConnectorEventAccessQueryService(

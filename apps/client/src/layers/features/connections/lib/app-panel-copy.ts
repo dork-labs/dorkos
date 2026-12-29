@@ -70,9 +70,11 @@ export function eventNoticeLabel(toolkit: string, appName: string): string {
  * @param agentNames - Agent display names by id.
  */
 function actorName(item: ConnectorUsageItem, agentNames: Readonly<Record<string, string>>): string {
-  // A person's own read names the agent whose access it ran under; the person did it (DOR-5645).
-  if (item.actorKind === 'operator') return 'You';
-  if (item.agentId && agentNames[item.agentId]) return agentNames[item.agentId];
+  const agent = item.agentId ? agentNames[item.agentId] : undefined;
+  // The person did it, under one agent's access (DOR-5645). DorkOS may have picked the agent
+  // (DOR-5458), so the line names it too.
+  if (item.actorKind === 'operator') return agent ? `You, using ${agent}’s access` : 'You';
+  if (agent) return agent;
   switch (item.actorKind) {
     case 'program':
       return 'A program';
@@ -81,6 +83,33 @@ function actorName(item: ConnectorUsageItem, agentNames: Readonly<Record<string,
     default:
       return 'An agent';
   }
+}
+
+/** The reads that tell the app's lists whether a pull request is open, merged or closed. */
+const PULL_REQUEST_STATE_READS = new Set([
+  'GITHUB_GET_A_PULL_REQUEST',
+  'GITHUB_LIST_PULL_REQUESTS',
+]);
+
+/** Whether the app itself made this read, to show pull requests' states to the person (DOR-5458). */
+function isStateRead(item: ConnectorUsageItem): boolean {
+  return item.actorKind === 'operator' && PULL_REQUEST_STATE_READS.has(item.operationSlug);
+}
+
+/**
+ * The records "Recently" shows: opening one list of pull requests can make a dozen reads, so
+ * those under one agent's access are one line, the newest, and what agents did stays in view.
+ *
+ * @param items - Usage records, newest first.
+ */
+export function recentUsage(items: readonly ConnectorUsageItem[]): ConnectorUsageItem[] {
+  const seen = new Set<string | undefined>();
+  return items.filter((item) => {
+    if (!isStateRead(item)) return true;
+    if (seen.has(item.agentId)) return false;
+    seen.add(item.agentId);
+    return true;
+  });
 }
 
 /**
@@ -96,7 +125,10 @@ export function usageLine(
   toolkit: string,
   agentNames: Readonly<Record<string, string>>
 ): string {
-  const line = `${actorName(item, agentNames)} · ${actionNameFromSlug(item.operationSlug, toolkit)}`;
+  const action = isStateRead(item)
+    ? 'Check pull requests'
+    : actionNameFromSlug(item.operationSlug, toolkit);
+  const line = `${actorName(item, agentNames)} · ${action}`;
   if (item.outcome === undefined) return item.completedAt ? line : `${line} (in progress)`;
   if (item.outcome === 'success') return line;
   if (item.outcome === 'outcome_unknown') return `${line} (result unknown)`;

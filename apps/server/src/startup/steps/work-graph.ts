@@ -21,6 +21,10 @@ import { sessionAgentById } from '../../services/core/agent-identity/session-age
 import { marksOf } from '../../services/core/turn-power/turn-levels.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import { setProcessTokenPort } from '../../services/runtimes/shared/references/process-token-port.js';
+import {
+  PullRequestStateReader,
+  type PullRequestStateDeps,
+} from '../../services/connectors/pull-request-states/pull-request-states.js';
 import { setWorkClaimRecorder } from '../../services/conversations/claims/work-claim-links.js';
 import { setProgramClaimRecorder } from '../../services/conversations/claims/program-claim-links.js';
 import { peekProjector } from '../../services/session/session-state-projector.js';
@@ -118,4 +122,26 @@ export function chatTurnCapabilityDeps(
     workGraphDeps: { ...chatTurnDeps, store: getWorkLinkStore, marksOf },
     agentShellPrincipals: { forChat: chatPrincipalFor },
   };
+}
+
+/**
+ * What tells the app's lists whether their pull requests are open, merged or closed (DOR-5458):
+ * the connectors' own read path, held to the pull requests the work graph links.
+ *
+ * @param reads - The connector authorization, broker and database.
+ * @param meshCore - The agent registry, read at call time since it starts later in boot.
+ */
+export function pullRequestStatesFor(
+  reads: Pick<PullRequestStateDeps, 'authorization' | 'broker' | 'db'>,
+  meshCore: () => MeshCore | undefined
+): PullRequestStateReader {
+  return new PullRequestStateReader({
+    ...reads,
+    agentIds: () => (meshCore()?.list() ?? []).map((agent) => agent.id),
+    agentOfChat: async (chatId) => {
+      const agentPath = await sessionAgentById(chatId);
+      return agentPath === undefined ? undefined : meshCore()?.getByPath(agentPath)?.id;
+    },
+    isLinked: (ref) => (getWorkLinkStore()?.to({ kind: 'pr', id: ref }).length ?? 0) > 0,
+  });
 }

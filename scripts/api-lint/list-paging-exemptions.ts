@@ -101,6 +101,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     "One connection's setup, with the few mini apps here that may receive its events."
   ),
   e(
+    '/api/connectors/pull-request-states',
+    'small-fixed',
+    'One word for each pull request the caller names, 50 at most.'
+  ),
+  e(
     '/api/agents/{agentId}/heartbeat',
     'small-fixed',
     "One agent's Heartbeat page: its last 50 beats."

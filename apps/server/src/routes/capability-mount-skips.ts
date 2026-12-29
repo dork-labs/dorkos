@@ -283,6 +283,8 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'POST /api/connectors/reconciliation/previews',
       'POST /api/connectors/access-changes/:changeId/reversal',
       'GET /api/connectors/apps/:toolkit/actions',
+      // The state word on a pull request list (DOR-5458).
+      'GET /api/connectors/pull-request-states',
       // The app catalog, and a program’s own reads (`program-door-capabilities.ts`).
       'GET /api/connectors/catalog',
       'GET /api/connectors/accessible',

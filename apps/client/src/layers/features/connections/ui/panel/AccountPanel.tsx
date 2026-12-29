@@ -31,7 +31,7 @@ import {
 } from '@/layers/shared/ui';
 import { accountChangeError } from '../../lib/account-change-error';
 import { accountAppName } from '../../lib/app-list';
-import { retryLine, tryItPrompts, usageLine } from '../../lib/app-panel-copy';
+import { recentUsage, retryLine, tryItPrompts, usageLine } from '../../lib/app-panel-copy';
 import { ConnectionAccessCard } from '../access/ConnectionAccessCard';
 import { LoadFailedState } from '../LoadFailedState';
 import { AccountPanelMore } from './AccountPanelMore';
@@ -359,7 +359,7 @@ function Recently({ detail }: { detail: ConnectorConnectionDetail }) {
   for (const agent of agentsData?.agents ?? []) {
     agentNames[agent.id] ??= getAgentDisplayName(agent);
   }
-  const items = usage.data?.items ?? [];
+  const items = recentUsage(usage.data?.items ?? []);
   const shown = showAll ? items : items.slice(0, RECENT_LIMIT);
 
   let body: ReactNode;

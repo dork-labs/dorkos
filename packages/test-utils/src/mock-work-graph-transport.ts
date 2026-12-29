@@ -20,5 +20,6 @@ export function createMockWorkGraphTransport(): WorkGraphTransport {
     })),
     getAgentWork: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
     getChatWork: vi.fn().mockResolvedValue({ items: [], nextCursor: null }),
+    getPullRequestStates: vi.fn().mockResolvedValue({ states: [] }),
   };
 }

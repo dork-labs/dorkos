@@ -23,6 +23,7 @@ import { connectionListDomain } from '../../services/connectors/owner-lists/owne
 import { connectionAccountDomain } from '../../services/connectors/owner-accounts/owner-account-capabilities.js';
 import { connectionAllowanceDomain } from '../../services/connectors/owner-access/agent-allowance-capabilities.js';
 import { connectionRequestDomain } from '../../services/connectors/owner-requests/owner-request-capabilities.js';
+import { connectionPullRequestDomain } from '../../services/connectors/pull-request-states/pull-request-state-capability.js';
 import { connectionEventDomain } from '../../services/connectors/events/owner-event-capabilities.js';
 import { connectionProgramDomain } from '../../services/connectors/program-doors/program-door-capabilities.js';
 import {
@@ -72,6 +73,7 @@ export function withOwnerDoors<D extends DoorDeps>(
     capabilityGroup(connectionAllowanceDomain, doors, ports),
     capabilityGroup(connectionAccessDomain, doors, ports),
     capabilityGroup(connectionRequestDomain, doors, ports),
+    capabilityGroup(connectionPullRequestDomain, doors, ports),
     capabilityGroup(connectionEventDomain, doors, ports),
     capabilityGroup(connectionCatalogDomain, doors, ports),
     capabilityGroup(connectionProgramDomain, doors, ports),
