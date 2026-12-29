@@ -16,7 +16,7 @@ import { ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { describeApprovalCapability } from '../../../../startup/describe-approval-capability.js';
 import { registerClaudeCodeFacts } from '../../../../startup/register-claude-code-facts.js';
 import { agentToolsServer } from '../../../../startup/agent-tool-reach/agent-tools-port.js';
-import { loopbackHiddenToolNames } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
+import { runtimeHiddenToolNames } from '../../../../startup/agent-tool-reach/loopback-hidden-tools.js';
 import { loopbackHold } from '../../../../startup/agent-tool-reach/loopback-hold.js';
 import { createMeshToolReach } from '../../../../startup/agent-tool-reach/mesh-tool-reach.js';
 import {
@@ -55,6 +55,8 @@ import { connectorInjectionForTurn } from '../../connectors/open-connector-turn.
 import { AgentIdentitySnapshotPrincipalPort } from '../agent-identity-snapshots.js';
 import { startConnectorRuntimeMcpListener } from '../listener.js';
 import { relayMessagingWitness } from './relay-messaging-witness.fixture.js';
+import { spinOffWitness } from './native-spin-off.fixture.js';
+import { isFullLevel } from '../../../core/turn-power/full-autonomy.js';
 import { registerWitnessAgents, WITNESS_AGENT_ID } from './agent-directory-witness.fixture.js';
 
 export { WITNESS_AGENT_ID };
@@ -73,7 +75,7 @@ export async function nativeToolsWitness(
     | 'chat-off'
     | 'actions-blocked'
     | 'initiation-refused' = 'running',
-  options: { unattended?: boolean; schedules?: boolean } = {}
+  options: { unattended?: boolean; schedules?: boolean; spinOff?: boolean } = {}
 ) {
   const home = await realpath(await mkdtemp(path.join(tmpdir(), 'native-tools-witness-')));
   const chatId = randomUUID();
@@ -81,11 +83,13 @@ export async function nativeToolsWitness(
   const mesh = new MeshCore({ db, defaultScanRoot: home, logger: noopLogger });
   const abort = new AbortController();
   let closeListener: (() => Promise<void>) | undefined;
+  let spinOff: Awaited<ReturnType<typeof spinOffWitness>> | undefined;
   const dispose = async () => {
     abort.abort();
     try {
       await closeListener?.();
     } finally {
+      spinOff?.dispose();
       uninstallRunRecord();
       resetAgentIdentityService();
       resetCapabilityTierGate();
@@ -118,10 +122,15 @@ export async function nativeToolsWitness(
     );
     setTasksEnabled(options.schedules !== false);
     const taskStore = new TaskStore(db);
+    if (options.spinOff && runtime !== 'computer-local') {
+      spinOff = await spinOffWitness(db, mesh, home, chatId, runtime);
+    }
     const registry = composeDorkOsCapabilityRegistry({
       logger: noopLogger,
       ...scheduleHistoryTurns({ resolveToolTurn: (proof) => service.resolveToolTurn(proof) }),
+      spinOffTurn: { resolve: (proof) => service.resolveToolTurn(proof), isFullLevel },
       operatorDeps: {
+        ...spinOff?.tools,
         transcriptReader: { listSessions: async () => [] },
         defaultCwd: home,
         dorkHome: path.join(home, 'test-config'),
@@ -141,6 +150,7 @@ export async function nativeToolsWitness(
       tasks_delete: 'ask',
       mesh_unregister: 'ask',
     };
+    if (spinOff) actions.session_start = 'allowed';
     if (relay === 'trace-blocked') actions.relay_get_trace = 'blocked';
     if (relay === 'actions-blocked') {
       actions.relay_notify_user = 'blocked';
@@ -157,9 +167,18 @@ export async function nativeToolsWitness(
           actions,
         },
       }),
+      // The owner set this agent to Ask. A trusted preset on its own defaults to Full.
+      ...(spinOff && {
+        readAgentPermissions: async () => ({ filesAndCommands: 'ask' as const }),
+        personSetFilesAndCommands: () => 'ask' as const,
+      }),
       listActions: () => permissionActions(registry),
     });
-    const store = installRunRecord(db, { epoch: BOOT_EPOCH, ownerHolds: () => true });
+    const store = installRunRecord(db, {
+      epoch: BOOT_EPOCH,
+      ...spinOff?.run,
+      ownerHolds: () => true,
+    });
     const run = store.create({
       chatKey: chatId,
       status: 'running',
@@ -171,7 +190,7 @@ export async function nativeToolsWitness(
     const threadKeys = new ConnectorThreadKeyRegistry();
     const authority = new CanonicalConnectorRuntimeAuthorityResolver({
       owner: { kind: 'local_install', installationId: 'witness-install' },
-      sessions: {
+      sessions: spinOff?.tools.runtimeRegistry ?? {
         resolveSessionRuntime: async () => ({ type: runtime, bound: true }),
         getSessionAgentPath: async () => home,
       },
@@ -190,7 +209,12 @@ export async function nativeToolsWitness(
       },
     });
     const eventQueue: StreamEvent[] = [];
-    const session = { cwd: home, sdkSessionId: chatId, eventQueue };
+    const session = {
+      cwd: home,
+      permissionMode: 'default' as const,
+      sdkSessionId: chatId,
+      eventQueue,
+    };
     const binding = await principals.openTurn(
       {
         runtime,
@@ -216,7 +240,6 @@ export async function nativeToolsWitness(
     });
     initCapabilityTierGate({ approvals });
     const hold = loopbackHold(principals, approvals, (p) => service.isPrincipalCurrent(p));
-    const runtimeHidden = new Set(loopbackHiddenToolNames(runtime));
     const agentServerFactory = async (principal: ServerPrincipalProof) => {
       const identity = await principals.identityFor(principal);
       if (!identity) return null;
@@ -224,6 +247,10 @@ export async function nativeToolsWitness(
         identity.agentPath,
         { inactive: Boolean(identity.inactive) },
         agentRuntimeCallerFacts(principal, identity)
+      );
+      const runtimeHidden = runtimeHiddenToolNames(
+        principal.claims,
+        spinOff?.tools.runtimeRegistry.listRuntimes() ?? []
       );
       return agentToolsServer(
         { db, registry, hold },
@@ -270,6 +297,7 @@ export async function nativeToolsWitness(
       chatId,
       signal: abort.signal,
       session,
+      spinOff,
       approvals,
       taskStore,
       deliveries: messaging.deliveries,

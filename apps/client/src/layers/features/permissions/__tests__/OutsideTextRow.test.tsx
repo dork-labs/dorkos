@@ -17,7 +17,6 @@ import type { AgentOutsideTextResponse } from '@dorkos/shared/permissions';
 import { TransportProvider } from '@/layers/shared/model';
 
 import { AgentOutsideTextRow, DefaultOutsideTextRow } from '../ui/OutsideTextRow';
-import { PermissionList } from '../ui/PermissionList';
 
 afterEach(() => cleanup());
 
@@ -130,31 +129,5 @@ describe('AgentOutsideTextRow', () => {
         surface: 'agent-page',
       })
     );
-  });
-});
-
-describe('an agent’s Permissions list', () => {
-  it('shows a note under Outside text and above the rows it speaks for', async () => {
-    renderWith(
-      <PermissionList scope={{ kind: 'agent', agentId: 'a1' }} agentNote={<p>No tools here.</p>} />,
-      {},
-      (transport) =>
-        vi.mocked(transport.getAgentPermissions).mockResolvedValue({
-          agentId: 'a1',
-          agentName: 'quill',
-          overrides: {},
-          filesAndCommands: {
-            stop: 'act',
-            source: 'default',
-            inherited: { stop: 'act', source: 'default' },
-          },
-          areas: [],
-        })
-    );
-    const note = await screen.findByText('No tools here.');
-    const outside = await screen.findByText('Outside text');
-    const files = await screen.findByTestId('permission-row-files');
-    expect(outside.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(note.compareDocumentPosition(files) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

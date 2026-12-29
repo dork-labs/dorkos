@@ -27,8 +27,8 @@ import { RUNTIME_STOP_ACK_TIMEOUT_MS } from '../shared/timing/stop-ack.js';
  *   `session_status`.
  * - `supportsResume: true` — sessions live in OpenCode's durable store and
  *   are re-listable/promptable across DorkOS and sidecar restarts.
- * - `supportsMcp: false` — DorkOS does not inject its own in-process `dorkos`
- *   tool server into OpenCode. User-configured OpenCode MCP servers are SURFACED
+ * - `supportsMcp: false` — OpenCode calls DorkOS tools over the authenticated
+ *   loopback MCP server for the turn. User-configured MCP servers are shown
  *   read-only via {@link OpenCodeRuntime.getMcpStatus} (DOR-893), which reads the
  *   sidecar's `GET /mcp`. Distinct from managed servers below.
  * - `supportsManagedMcpServers: true` — DorkOS registers an agent's ENABLED

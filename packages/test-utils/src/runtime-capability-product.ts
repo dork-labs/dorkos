@@ -5,6 +5,8 @@
  */
 import type { MatrixCell, RuntimeCapability } from './runtime-capability-types.js';
 
+const TOOL_CALLS =
+  'apps/server/src/services/runtimes/connector-mcp/__tests__/native-tools-witness.test.ts';
 const ROOM_CONTEXT =
   'apps/server/src/services/runtimes/shared/__tests__/room-context-runtime-neutrality.test.ts';
 const ROOM_REPLIES = 'apps/e2e/tests/rooms/room-tool-only-replies.spec.ts';
@@ -80,6 +82,33 @@ export const OPENCODE_SESSION_ID_EVIDENCE: MatrixCell = {
         'finishes a timed-out cold list through the registry stream once, sharing the owned project read',
     },
   ],
+};
+
+/** Each transport demonstrates tool access independently of the runtime's supportsMcp flag. */
+export const DORKOS_TOOL_CAPABILITY: RuntimeCapability = {
+  id: 'RT-MCP-01',
+  group: 'MCP',
+  title: 'DorkOS’s own tools',
+  expected: 'The agent can list and call DorkOS tools during its turn, subject to its permissions.',
+  cells: {
+    'claude-code': tested(
+      'U',
+      TOOL_CALLS,
+      'Claude Code lists and calls through the in-process SDK MCP server'
+    ),
+    codex: tested(
+      'U',
+      TOOL_CALLS,
+      'Codex lists and calls DorkOS tools through its generated MCP entry'
+    ),
+    opencode: tested(
+      'U',
+      TOOL_CALLS,
+      'OpenCode lists and calls DorkOS tools through its generated MCP entry'
+    ),
+    doe: tested('U', TOOL_CALLS, 'Doe discovers and executes the real host tool over the listener'),
+    'test-mode': { status: 'n/a', reason: 'The scripted runtime does not call tools.' },
+  },
 };
 
 function unverified(reason: string): MatrixCell {

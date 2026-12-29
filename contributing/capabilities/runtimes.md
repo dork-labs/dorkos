@@ -21,8 +21,8 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 | Runtime | yes | partial | unverified | planned | no | n/a |
 | --- | --- | --- | --- | --- | --- | --- |
 | claude-code | 48 | 2 | 2 | 0 | 0 | 2 |
-| codex | 39 | 5 | 0 | 2 | 7 | 1 |
-| opencode | 36 | 3 | 0 | 3 | 9 | 3 |
+| codex | 40 | 5 | 0 | 2 | 6 | 1 |
+| opencode | 37 | 3 | 0 | 3 | 8 | 3 |
 | doe | 40 | 0 | 0 | 2 | 11 | 1 |
 | test-mode | 28 | 0 | 10 | 0 | 0 | 16 |
 
@@ -125,10 +125,14 @@ An `L` reference names a passing case in a JSON receipt under `contributing/capa
 
 | ID | Capability | claude-code | codex | opencode | doe | test-mode |
 | --- | --- | --- | --- | --- | --- | --- |
-| RT-MCP-01 | DorkOS’s own tools | yes (U) | no | no | yes (U) | n/a |
+| RT-MCP-01 | DorkOS’s own tools | yes (U) | yes (U) | yes (U) | yes (U) | n/a |
 | RT-MCP-02 | The person’s MCP servers | partial (U) | partial (U) | partial (U) | yes (U) | n/a |
 
-- **RT-MCP-01** The agent can use DorkOS’s tools (rooms, relay, tasks, connections) from inside its turn. _(flag `supportsMcp`)_
+- **RT-MCP-01** The agent can list and call DorkOS tools during its turn, subject to its permissions.
+  - claude-code. U [Claude Code lists and calls through the in-process SDK MCP server](../../apps/server/src/services/runtimes/connector-mcp/__tests__/native-tools-witness.test.ts)
+  - codex. U [Codex lists and calls DorkOS tools through its generated MCP entry](../../apps/server/src/services/runtimes/connector-mcp/__tests__/native-tools-witness.test.ts)
+  - opencode. U [OpenCode lists and calls DorkOS tools through its generated MCP entry](../../apps/server/src/services/runtimes/connector-mcp/__tests__/native-tools-witness.test.ts)
+  - doe. U [Doe discovers and executes the real host tool over the listener](../../apps/server/src/services/runtimes/connector-mcp/__tests__/native-tools-witness.test.ts)
 - **RT-MCP-02** MCP servers the person added in DorkOS are available to the agent. _(flag `supportsManagedMcpServers`)_
   - claude-code. U [injects only the ENABLED server, and dorkos is present and unshadowed](../../apps/server/src/services/runtimes/claude-code/__tests__/mcp-server-config.test.ts)
   - codex. U [carries tools, identity and trust over the wire, authenticated by a thread key](../../apps/server/src/services/runtimes/codex/app-server/__tests__/thread-loader.test.ts), U [drops an sse managed server (Codex has no SSE transport) and injects the rest](../../apps/server/src/services/runtimes/codex/__tests__/codex-runtime.test.ts)
