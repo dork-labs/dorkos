@@ -45,6 +45,9 @@ export function RemoteCommunityTeammates({
 }) {
   const id = useId();
   const wakeRef = useRef<HTMLButtonElement>(null);
+  // A quick save can answer the ask before the menu has closed. Focus has moved on by then, so the
+  // closing menu must not take it back.
+  const answered = useRef(false);
   useEffect(() => {
     if (wakeAsks === 0) return;
     // Nearest keeps the message just above the menu on screen with it.
@@ -86,18 +89,33 @@ export function RemoteCommunityTeammates({
             <Label htmlFor={`${id}-wake`}>Who can wake your agents</Label>
             <Select
               value={wakeAsks > 0 ? '' : teammates.data.wakeAgentsFrom}
-              onValueChange={(value) =>
+              onValueChange={(value) => {
+                answered.current = false;
                 update.mutate(
                   { wakeAgentsFrom: value === 'me' ? 'me' : 'members' },
-                  { onSuccess: onWakeChosen }
-                )
-              }
+                  {
+                    onSuccess: () => {
+                      answered.current = wakeAsks > 0;
+                      onWakeChosen?.();
+                    },
+                  }
+                );
+              }}
               disabled={!online || update.isPending}
             >
-              <SelectTrigger ref={wakeRef} id={`${id}-wake`} className="max-w-64">
+              <SelectTrigger
+                ref={wakeRef}
+                id={`${id}-wake`}
+                className="max-w-64 scroll-mb-2 sm:scroll-mb-4"
+              >
                 <SelectValue placeholder="Choose who" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent
+                onCloseAutoFocus={(event) => {
+                  if (answered.current) event.preventDefault();
+                  answered.current = false;
+                }}
+              >
                 <SelectItem value="members">Anyone in this space</SelectItem>
                 <SelectItem value="me">Only me</SelectItem>
               </SelectContent>
