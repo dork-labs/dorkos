@@ -128,11 +128,13 @@ describe('LeaseGrants', () => {
     const since = '2026-12-20T10:00:00.000Z';
     store.leaseEnded(hostId, { why: 'lapsed', chats: 2, since });
     store.leaseEnded(hostId, { why: 'slept', chats: 1, since });
+    store.leaseEnded(hostId, { why: 'clock-unreadable', chats: 4, since });
     store.leaseEnded(hostId, { why: 'lapsed', chats: 1, since: '2026-12-20T11:00:00.000Z' });
     expect(store.get(hostId)?.events.filter((one) => one.code.startsWith('lease-'))).toEqual(
       expect.arrayContaining([
         { code: 'lease-lapsed', at: since, count: 3 },
         { code: 'lease-slept', at: since, count: 1 },
+        { code: 'lease-clock-unreadable', at: since, count: 4 },
       ])
     );
   });

@@ -253,8 +253,8 @@ export function computerRunnerLeases(): RunnerLeases {
   if (!runnerLeases) {
     const leases = new RunnerLeases();
     const endChats = chatEnder(async (agentId, why) => {
-      const alone = why === 'lapsed' || why === 'slept';
-      const tellHome = alone ? leases.stopped.counter(why) : undefined;
+      const asked = why === 'released' || why === 'cleared';
+      const tellHome = asked ? undefined : leases.stopped.counter(why);
       const stopped = (chats: number): void => {
         if (chats < 1) return;
         logger.info('[SessionRelay] Ended an agent’s chats with its runner lease', { why, chats });

@@ -27,6 +27,7 @@ import {
   type SpaceComputerEvent,
   type SpaceComputerKind,
 } from '@dorkos/shared/space-computers';
+import type { RunnerLeaseEnded, RunnerLeaseEndReason } from '@dorkos/shared/wire/status';
 import { z } from 'zod';
 
 /** One record as stored, its JSON read. */
@@ -469,7 +470,7 @@ export class SpaceComputerStore {
    * @param id - The record's ULID.
    * @param ended - What the computer reported.
    */
-  leaseEnded(id: string, ended: { why: 'lapsed' | 'slept'; chats: number; since: string }): void {
+  leaseEnded(id: string, ended: RunnerLeaseEnded): void {
     this.countEvent(id, `lease-${ended.why}`, { count: ended.chats, since: ended.since });
   }
 
@@ -480,7 +481,7 @@ export class SpaceComputerStore {
    */
   private countEvent(
     id: string,
-    code: 'home-refused' | 'no-runner-lease' | 'lease-lapsed' | 'lease-slept',
+    code: 'home-refused' | 'no-runner-lease' | `lease-${RunnerLeaseEndReason}`,
     run: { count: number; since: string }
   ): void {
     this.appendEvent(id, { code, at: run.since, count: run.count }, (events) => {

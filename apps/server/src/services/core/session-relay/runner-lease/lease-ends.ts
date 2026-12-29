@@ -5,9 +5,9 @@
  *
  * The home sees such a run only as one whose computer went quiet, so the
  * computer says why: a reason from a closed set, how many chats it stopped,
- * and since when. Only an end the computer decided alone is told: a lapse, or
- * a sleep it noticed. A remove was the home's own ask, and a changed or
- * removed pin leaves no home to tell.
+ * and since when. Only an end the computer decided alone is told: a lapse, a
+ * sleep it noticed, or a clock it could not read. A remove was the home's own
+ * ask, and a changed or removed pin leaves no home to tell.
  *
  * In memory only, like the leases: a restarted computer has stopped
  * everything, and its home sees the new boot.

@@ -24973,7 +24973,8 @@
                     "clock-ahead",
                     "no-runner-lease",
                     "lease-lapsed",
-                    "lease-slept"
+                    "lease-slept",
+                    "lease-clock-unreadable"
                   ]
                 },
                 "at": {
