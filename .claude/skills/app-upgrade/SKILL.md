@@ -283,10 +283,11 @@ dismiss them by hand.
 
 ## Lane 2: Take over a red Dependabot PR
 
-Dependabot's weekly group PR is the cheapest freshness this repo gets, and
-when it goes red it stays red: Dependabot never diagnoses, and the next week's
-run just force-pushes a bigger version of the same problem. This lane lands
-the green part and quarantines the rest.
+Dependabot opens two kinds of PR here: security updates, and a monthly GitHub
+Actions bump. Its npm version updates are off, so there is no weekly group PR;
+Lane 3 owns those bumps. When a Dependabot PR goes red it stays red, because
+Dependabot never diagnoses. This lane lands the green part and quarantines the
+rest.
 
 Skip the lane when the PR is `CLEAN` and either has auto-merge on or is in the queue. It is
 already on its way. A `CLEAN` PR with `autoMergeRequest: null` **and** no
@@ -363,7 +364,7 @@ Then close Dependabot's PR with the reason, so the next person reading it does
 not re-diagnose:
 
 ```bash
-gh pr close <n> --comment "Landed via #<takeover-pr> minus <culprits> (held: <ticket ids>; signatures in the PR body). Dependabot will re-propose the rest next week."
+gh pr close <n> --comment "Landed via #<takeover-pr> minus <culprits> (held: <ticket ids>; signatures in the PR body). The held packages wait on their tickets."
 ```
 
 `--dry-run` and `interactive` stop before the close; `interactive` asks.
@@ -372,8 +373,9 @@ gh pr close <n> --comment "Landed via #<takeover-pr> minus <culprits> (held: <ti
 
 ## Lane 3: Routine freshness
 
-What Dependabot's weekly PR does not cover: direct-dep patch and minor bumps
-that cleared cooldown and are not in flight elsewhere.
+Direct-dep patch and minor bumps that cleared cooldown and are not in flight
+elsewhere. This lane is the only thing that makes them: npm version updates are
+off in `.github/dependabot.yml`.
 
 ### 3.1 Candidate list
 
@@ -396,9 +398,9 @@ Drop from the list:
 
 - anything `--patch` / `--minor` / `[package...]` excludes.
 
-What survives is usually small (Dependabot's own cooldown is 3 days, so it
-sees most versions first). Small is fine — this lane exists for the weeks
-Dependabot's PR is red and Lane 2 had to hold things.
+Expect a full list: Dependabot no longer opens npm version updates, so this
+lane is where every routine npm bump lands. A long list is normal, not a sign
+that something upstream broke.
 
 ### 3.2 Bump by cluster
 
@@ -541,7 +543,7 @@ Read each failed run's log and classify:
 | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | `The latest possible version of <pkg> that can be installed is <current>` on a `for <pkg>` (security) job | Structural: the package is transitive and Dependabot cannot write a pnpm override. **Lane 1 is the fix.**                     | none — say so in the report, once per package                  |
 | `HelperSubprocessFailed` on one package inside a version-update job, and the group PR still opened        | Cosmetic: one dependency skipped (often `minimumReleaseAge` refusing a version younger than 3 days). The PR carries the rest. | none                                                           |
-| Anything else, or no group PR opened on a scheduled Monday                                                | The updater is broken                                                                                                         | ticket: `Dependabot updater failing since <date>`, log excerpt |
+| Anything else                                                                                             | The updater is broken                                                                                                         | ticket: `Dependabot updater failing since <date>`, log excerpt |
 
 ### 6.2 Lockfile repair
 
