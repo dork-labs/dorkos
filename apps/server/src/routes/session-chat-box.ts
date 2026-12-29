@@ -25,15 +25,14 @@
  * @module routes/session-chat-box
  */
 import type { MoveRunPort } from '../services/session/fleet/carry-over-launch.js';
-import type { Context } from 'hono';
 import type { MeshCore } from '@dorkos/mesh';
-import { problem, sendProblem } from '@dorkos/http-kit';
-import type { SendMessageRequest } from '@dorkos/shared/schemas';
+import { problemBody } from '@dorkos/http-kit';
+import type { SendMessageRequest, SendMessageResponse } from '@dorkos/shared/schemas';
+import type { Problem } from '@dorkos/shared/problem';
 import type { StartTurnInput, TurnOrigin } from '@dorkos/shared/turn-port';
 import type { HandOverNowAnswer, HandOverRefusal } from '@dorkos/shared/turn-hand-over';
 import { isDorkosWindowId } from '@dorkos/shared/turn-chat-box';
-import type { ApiEnv } from '../http/api-chain.js';
-import type { RequestFacts } from '../http/request-facts.js';
+import type { HttpCallerFacts } from '../services/core/capabilities/context/caller-facts.js';
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import { env } from '../env.js';
 import type { ChatBirthSource } from '../services/session/launch/resolve-chat-place.js';
@@ -45,10 +44,10 @@ import type {
 } from '../services/session/launch/launch-session.js';
 import { registeredSpellingOf } from '../services/session/launch/verify-chat-agent.js';
 import type { httpLaunchOf } from './session-launcher.js';
-import { recordAccepted } from './session-message-accepted.js';
+import type { ChatWorkRefusal } from './chat-work-answer.js';
 import { sessionMessageReceipt } from './session-message-receipt.js';
 import { isPersonChatWriteRefusal, personChatMissing } from './session-person-birth.js';
-import { accountNotAllowedReply, launchRefusalReply } from './session-route-replies.js';
+import { accountNotAllowedProblem, launchRefusalProblem } from './session-route-replies.js';
 
 /** The turn port, as startup hands it to the session routes. */
 export interface SessionTurns {
@@ -77,7 +76,8 @@ export interface ChatBoxMessage {
   messageId?: string;
   /** The person's chat source or owned room seat, when the route prepared one. */
   personSource?: ChatBirthSource;
-  facts: RequestFacts;
+  /** Records the message once it is accepted, against the sign-in that sent it. */
+  sender: NonNullable<HttpCallerFacts['messageSender']>;
   meshCore: Pick<MeshCore, 'listWithPaths'> | undefined;
 }
 
@@ -120,27 +120,25 @@ const RESERVED_WINDOW = 'This window id is reserved. Send the message without it
 const NO_SUCH_AGENT = 'Choose a registered agent before starting this chat';
 
 /**
- * Hand a checked message over through the turn port and answer the request,
+ * Hand a checked message over through the turn port and say what became of it,
  * or `undefined` when the run record is not wired yet: the route then answers
  * that DorkOS is still starting, and nothing is saved.
  *
- * @param c - The request.
  * @param turns - The turn port.
  * @param message - The checked message.
  */
 export async function handOverChatBox(
-  c: Context<ApiEnv>,
   turns: SessionTurns,
   message: ChatBoxMessage
-): Promise<Response | undefined> {
-  const { request, sessionId, clientId, facts } = message;
+): Promise<SendMessageResponse | ChatWorkRefusal | undefined> {
+  const { request, sessionId, clientId, sender } = message;
   // A window may not present an id DorkOS writes for a caller of its own
   // (a chat's, a mini app's, a beat's): the dispatcher would read it as one.
   if (isDorkosWindowId(clientId)) {
-    return problem(c, 'invalid_request', { detail: RESERVED_WINDOW });
+    return { refused: problemBody('invalid_request', { detail: RESERVED_WINDOW }) };
   }
   const agentId = request.agentPath === undefined ? null : agentIdAt(message, request.agentPath);
-  if (agentId === undefined) return unregisteredAgentReply(c, message);
+  if (agentId === undefined) return { refused: unregisteredAgent(message) };
   const messageId = crypto.randomUUID();
   let answered: Promise<HandOverNowAnswer> | undefined;
   let answer: HandOverNowAnswer;
@@ -152,16 +150,16 @@ export async function handOverChatBox(
     // Refused before anything was saved, with the plain sentence: words past
     // the port's cap, or a request it cannot carry.
     if (error instanceof Error && error.name === 'TurnStartRefusedError') {
-      return problem(c, 'invalid_request', { detail: error.message });
+      return { refused: problemBody('invalid_request', { detail: error.message }) };
     }
     // The person's chat source no longer matches, thrown by the launch path's
     // own write: the run is cancelled, and the answer is today's.
     if (message.personSource && isPersonChatWriteRefusal(error)) {
-      return sendProblem(c, personChatMissing.body);
+      return { refused: personChatMissing.body };
     }
     throw error;
   }
-  if (answer.kind === 'refused') return refusedReply(c, answer);
+  if (answer.kind === 'refused') return { refused: refusedHandOver(answer) };
   const outcome =
     answer.kind === 'handed' && answer.receipt
       ? answer.receipt.outcome
@@ -181,15 +179,10 @@ export async function handOverChatBox(
   };
   // Accepted, so it counts as you writing here; signing the sending device
   // out takes back what it sent, waiting runs included.
-  recordAccepted(
-    facts,
-    accepted,
-    sessionId,
-    clientId,
-    (runId) => Boolean(turns.port()?.withdraw(runId, 'signed_out')),
-    answer.runId
+  sender.accepted({ accepted, sessionId, clientId, runId: answer.runId }, (runId) =>
+    Boolean(turns.port()?.withdraw(runId, 'signed_out'))
   );
-  return c.json(sessionMessageReceipt(accepted), 202);
+  return sessionMessageReceipt(accepted);
 }
 
 /**
@@ -297,7 +290,7 @@ function agentIdAt(message: ChatBoxMessage, agentPath: string): string | undefin
  * a caller other than the person is held to its own place first, on what the
  * request names (DOR-3644), and only then told no agent lives there.
  */
-function unregisteredAgentReply(c: Context<ApiEnv>, message: ChatBoxMessage): Response {
+function unregisteredAgent(message: ChatBoxMessage): Problem {
   const { request, launch } = message;
   const named = request.cwd ?? (request.workspaceKey ? DEFAULT_CWD : undefined);
   const place = {
@@ -308,31 +301,28 @@ function unregisteredAgentReply(c: Context<ApiEnv>, message: ChatBoxMessage): Re
   if (refusal) {
     const by = launchedByOf(message.meshCore, launch.launcher);
     auditRefusedLaunch(message.sessionId, refusal, by, place);
-    return launchRefusalReply(c, {
+    return launchRefusalProblem({
       refused: 'DESK_NOT_OWN',
       message: refusal.message,
       launcherRefused: refusal.code,
     });
   }
-  return launchRefusalReply(c, { refused: 'INVALID_AGENT_PATH', message: NO_SUCH_AGENT });
+  return launchRefusalProblem({ refused: 'INVALID_AGENT_PATH', message: NO_SUCH_AGENT });
 }
 
 /** A refusal at the computer face's door, answered with the launch path's own code and sentence. */
-function refusedReply(
-  c: Context<ApiEnv>,
-  answer: Extract<HandOverNowAnswer, { kind: 'refused' }>
-): Response {
+function refusedHandOver(answer: Extract<HandOverNowAnswer, { kind: 'refused' }>): Problem {
   const refusal: HandOverRefusal | undefined = answer.refusal;
   // The chat's account is out: nothing was sent, and the composer offers the
   // continue choices from the chat's usage limit (DOR-5190).
   if (answer.reason === 'account_out') {
-    return problem(c, 'conflict', {
+    return problemBody('conflict', {
       detail: refusal?.message ?? 'This chat’s account is out of usage.',
     });
   }
   if (refusal?.account) {
     const { projectName, accountId } = refusal.account;
-    return accountNotAllowedReply(c, {
+    return accountNotAllowedProblem({
       message: refusal.message,
       accountId,
       project: projectName === null ? null : { name: projectName },
@@ -342,9 +332,9 @@ function refusedReply(
   // route answered that as a failure, and still does.
   if (answer.reason === 'runtime_mismatch') throw new Error('COMPUTER_RUNTIME_MISMATCH');
   if (!refusal) {
-    return launchRefusalReply(c, { refused: 'INVALID_AGENT_PATH', message: NO_SUCH_AGENT });
+    return launchRefusalProblem({ refused: 'INVALID_AGENT_PATH', message: NO_SUCH_AGENT });
   }
-  return launchRefusalReply(c, {
+  return launchRefusalProblem({
     refused: refusal.code as SessionLaunchRefusal['refused'],
     message: refusal.message,
     ...(refusal.agentId !== undefined ? { agentId: refusal.agentId } : {}),

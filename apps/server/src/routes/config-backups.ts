@@ -1,112 +1,24 @@
 /**
- * Settings → Backups (DOR-4253): the copies of this computer's DorkOS database
- * in `<dorkHome>/backups`, and a person's Move on the older ones that automatic
- * retention never touches.
+ * What Settings → Backups' Remove and Move run (DOR-4253), handed to `config.remove_backup` and
+ * `config.move_backup` on the capability mount as the app is built (DOR-4978;
+ * `services/core/config/backups/backup-capabilities.ts`, which also says who may ask).
  *
- * Person-only (the list and Remove are `config.list_backups` and `config.remove_backup` on the
- * capability mount, behind the same bar, DOR-4978): an agent, an approval token, a program
- * credential or a request from another computer (except the owner over an encrypted
- * connection) is refused before anything is read. A copy is named by its
- * file name only; `@dorkos/db`'s `backup-copies` decides which names a writer
- * produced and re-checks the file right before it acts. A Move's destination
- * must sit inside this computer's directory boundary or on an external drive,
- * and never in the data folder.
- *
- * Mounted at `/api/config/backups`, beside the config group.
+ * A copy is named by its file name only; `@dorkos/db`'s `backup-copies` decides which names a
+ * writer produced and re-checks the file right before it acts. A Move's destination must sit
+ * inside this computer's directory boundary or on an external drive, and never in the data folder.
+ * Each finished action is recorded in the audit trail.
  *
  * @module routes/config-backups
  */
-import { Hono, type Context } from 'hono';
-import { z } from 'zod';
-import type { ApiEnv } from '../http/api-chain.js';
-import { problemBody, readJsonBody, sendProblem, type ProblemStatus } from '@dorkos/http-kit';
-import type { Problem, ProblemCode } from '@dorkos/shared/problem';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { assessPersonAtThisComputer } from '../lib/http/person-at-this-computer-bar.js';
-import {
-  BACKUPS_BAR_COPY,
-  setBackupRemover,
-} from '../services/core/config/backups/backup-capabilities.js';
+import { setBackupActions } from '../services/core/config/backups/backup-capabilities.js';
 import { expandTilde } from '../lib/boundary.js';
 import { recordAudit } from '../services/record/audit/audit-trail.js';
-import {
-  BACKUP_COPY_REFUSALS,
-  BackupNameSchema,
-} from '../services/core/config/backups/backup-refusals.js';
 import {
   backupsDir,
   moveOlderDatabaseBackup,
   removeOlderDatabaseBackup,
   resolveBackupDestination,
-  type BackupMoveRefusal,
 } from '../services/core/config/database-backups.js';
-
-/** The body of a Move. */
-const MoveBackupRequestSchema = z.object({ destination: z.string().min(1).max(4096) }).strict();
-
-/** Refusals the route decides before `@dorkos/db` is asked, past the bar. */
-type RouteRefusal = 'destination_outside' | 'destination_in_data_folder';
-
-/** What each refusal says, and the problem code it answers with. */
-const REFUSAL_WORDS: Record<
-  BackupMoveRefusal | RouteRefusal,
-  { code: ProblemCode; detail: string; status?: ProblemStatus }
-> = {
-  destination_outside: {
-    code: 'invalid_request',
-    detail: 'Pick a folder DorkOS can reach, or one on an external drive.',
-  },
-  destination_in_data_folder: {
-    code: 'invalid_request',
-    detail: 'Pick a folder outside DorkOS’s data folder.',
-  },
-  ...BACKUP_COPY_REFUSALS,
-  destination_invalid: { code: 'invalid_request', detail: 'Pick a folder that exists.' },
-  destination_is_backups: {
-    code: 'invalid_request',
-    detail: 'Pick a folder outside the backups folder.',
-  },
-  destination_exists: {
-    code: 'conflict',
-    detail: 'That folder already has a file with this name.',
-  },
-  // A full disk is the server's to report, at the status HTTP names for it.
-  destination_full: {
-    code: 'internal_error',
-    status: 507,
-    detail: 'That disk is full. The original stays.',
-  },
-  destination_not_writable: {
-    code: 'forbidden',
-    detail: 'DorkOS can’t write to that folder. The original stays.',
-  },
-  copy_failed: {
-    code: 'conflict',
-    detail: 'The copy couldn’t be written there. The original stays.',
-  },
-  verify_failed: {
-    code: 'conflict',
-    detail: 'The copy didn’t check out, so the original stays. You can still remove it.',
-  },
-};
-
-/** Each refusal's problem document, answered as it is. */
-const REFUSALS = Object.fromEntries(
-  Object.entries(REFUSAL_WORDS).map(([refusal, { code, ...options }]) => [
-    refusal,
-    problemBody(code, options),
-  ])
-) as Record<keyof typeof REFUSAL_WORDS, Problem>;
-
-/**
- * The Backups bar's refusal, or `undefined` for a person at this computer (or the owner over an
- * encrypted connection): the one function the list and Remove run too
- * (`config.list_backups`, `config.remove_backup`, `lib/http/person-at-this-computer-bar.ts`), in
- * the same sentences. The owner on plain-http network is told where to go, not that only they can do it.
- */
-function personRefusal(c: Context<ApiEnv>): Problem | undefined {
-  return assessPersonAtThisComputer(honoRequestFacts(c), BACKUPS_BAR_COPY) ?? undefined;
-}
 
 /** Record a person's action on one copy; a Move says where it went. */
 function audit(name: string, movedTo?: string): void {
@@ -121,47 +33,32 @@ function audit(name: string, movedTo?: string): void {
   });
 }
 
-// What `config.remove_backup` runs, on its REST path and on `/invoke` (DOR-4978).
-setBackupRemover((name) => {
-  const result = removeOlderDatabaseBackup(name);
-  if (result === 'removed') audit(name);
-  return result;
-});
-
-/** Options for {@link createConfigBackupsRoutes}. */
-export interface ConfigBackupsRoutesOptions {
+/** Options for {@link installBackupActions}. */
+export interface BackupActionsOptions {
   /** Where external drives are mounted; `/Volumes` (macOS). A test points it at a temp folder. */
   volumesRoot?: string;
 }
 
 /**
- * The Backups route that stays by hand: Move.
+ * Hand the capability mount what removes and moves an older copy.
  *
- * @param options - See {@link ConfigBackupsRoutesOptions}.
- * @returns The router, mounted at `/api/config/backups`.
+ * @param options - See {@link BackupActionsOptions}.
  */
-export function createConfigBackupsRoutes(options: ConfigBackupsRoutesOptions = {}): Hono<ApiEnv> {
+export function installBackupActions(options: BackupActionsOptions = {}): void {
   const volumesRoot = options.volumesRoot ?? '/Volumes';
-  const router = new Hono<ApiEnv>();
-
-  // GET / and DELETE /:name are `config.list_backups` and `config.remove_backup` on the capability
-  // mount (`services/core/config/backups/backup-capabilities.ts`).
-
-  /** PATCH /:name `{ destination }` — copy one older backup to a folder the person chose, check it, then remove the original. */
-  router.patch('/:name', async (c) => {
-    const refused = personRefusal(c);
-    if (refused) return sendProblem(c, refused);
-    const name = BackupNameSchema.safeParse(c.req.param('name'));
-    if (!name.success) return sendProblem(c, REFUSALS.not_found);
-    const body = MoveBackupRequestSchema.safeParse(readJsonBody(c));
-    if (!body.success) return sendProblem(c, REFUSALS.destination_invalid);
-    const destination = resolveBackupDestination(expandTilde(body.data.destination), volumesRoot);
-    if ('refused' in destination) return sendProblem(c, REFUSALS[destination.refused]);
-    const result = await moveOlderDatabaseBackup(name.data, destination.folder);
-    if (result.status !== 'moved') return sendProblem(c, REFUSALS[result.status]);
-    audit(name.data, result.destinationPath);
-    return c.json({ destinationPath: result.destinationPath });
+  setBackupActions({
+    remove: (name) => {
+      const result = removeOlderDatabaseBackup(name);
+      if (result === 'removed') audit(name);
+      return result;
+    },
+    move: async (name, asked) => {
+      const destination = resolveBackupDestination(expandTilde(asked), volumesRoot);
+      if ('refused' in destination) return destination;
+      const result = await moveOlderDatabaseBackup(name, destination.folder);
+      if (result.status !== 'moved') return { refused: result.status };
+      audit(name, result.destinationPath);
+      return { destinationPath: result.destinationPath };
+    },
   });
-
-  return router;
 }

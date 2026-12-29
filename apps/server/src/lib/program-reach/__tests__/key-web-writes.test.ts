@@ -82,6 +82,7 @@ const LOOSER_ON_PURPOSE: Readonly<Record<string, readonly string[]>> = {
     'push.remove_subscription',
     'push.save_subscription',
     'runs.halt',
+    'sessions.send_message',
     'work-claims.create_program_claim',
     'work-claims.delete_program_claim',
   ],

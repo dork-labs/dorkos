@@ -1,14 +1,14 @@
 /**
- * Handler for `POST /api/sessions/:id/ui-action` — the generative-UI widget
- * interactivity return channel (spec gen-ui-tier1 §3, PR E), extracted from
- * `sessions.ts` so that route file stays under the 500-line rule
- * (`max-lines` in `packages/eslint-config/base.js`), mirroring
- * `session-events-handler.ts`.
+ * What a widget click does on this computer: the generative-UI widget
+ * interactivity return channel (spec gen-ui-tier1 §3, PR E), behind
+ * `sessions.send_widget_action`
+ * (`runtime-doors/chat-turns/widget-action-capability.ts`), which checks the
+ * caller, the chat id and the click first.
  *
  * A click on an `agent`-kind widget action lands here. Unlike an `answer` on
  * `/answers` (which resolves a runtime interaction the agent is already blocked on), a
  * widget action starts a FRESH turn — so this mirrors `/messages` exactly: it
- * validates, formats a runtime-neutral `<ui_action>` block as the user message,
+ * formats a runtime-neutral `<ui_action>` block as the user message,
  * and hands it to the message dispatcher (trigger-only, 202; the turn streams over
  * `/events`, ADR-0264). Like `/messages`, a session absent from the live map
  * but present in runtime storage cold-starts (the map empties on restart and
@@ -27,52 +27,58 @@
  * @module routes/session-ui-action-handler
  */
 import { randomUUID } from 'node:crypto';
-import type { Context } from 'hono';
-import { UiActionRequestSchema } from '@dorkos/shared/schemas';
+import type { MeshCore } from '@dorkos/mesh';
+import type { Problem } from '@dorkos/shared/problem';
+import type { SessionTriggerResponse, UiActionRequest } from '@dorkos/shared/schemas';
 import { formatUiActionMessage } from '@dorkos/shared/ui-widget';
+import { WAKE_NOT_LATE_MS } from '@dorkos/shared/turn-port';
+import { problemBody } from '@dorkos/http-kit';
 import { runtimeRegistry } from '../services/core/runtime-registry.js';
-import type { ApiEnv } from '../http/api-chain.js';
-import { readJsonBody, validationProblem } from '@dorkos/http-kit';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { isPersonTurn } from '../lib/caller-authority.js';
+import type { HttpCallerFacts } from '../services/core/capabilities/context/caller-facts.js';
+import type { WidgetActionControl } from '../services/core/runtime-doors/chat-turns/widget-action-capability.js';
 import { httpTurnOrigin } from '../services/session/origin/turn-origin.js';
-import type { RequestFacts } from '../http/request-facts.js';
-import { getDirectChats } from '../services/rooms/direct-chat/index.js';
-import { personTurnBound } from './room-post-bound.js';
-import { parseSessionId } from '../lib/route-utils.js';
-import { invalidSessionId, sessionNotFound } from './session-route-replies.js';
 import { DEFAULT_CWD } from '../lib/resolve-root.js';
 import { logger } from '../lib/logger.js';
 import { peekProjector } from '../services/session/index.js';
 import { wakeChat } from '../services/runs/index.js';
-import { WAKE_NOT_LATE_MS } from '@dorkos/shared/turn-port';
+import { SESSION_LAUNCH_ACTION } from '../services/session/launch/launch-audit.js';
+import { chainAnswered } from './chat-work-answer.js';
+import { placeProblem } from './session-launcher.js';
 
-/** The ceiling a widget action's turn carries: see {@link personTurnBound}. */
-function uiActionCeiling(
-  facts: RequestFacts,
-  sessionId: string
-): { permissionCeiling?: 'runtime-default' } {
-  const bound = personTurnBound(facts, getDirectChats()?.forSession(sessionId) != null);
-  return bound ? { permissionCeiling: bound } : {};
-}
 /**
- * Handler for `POST /api/sessions/:id/ui-action`, mounted by `sessions.ts`; see
- * the module doc for semantics.
+ * Build the work behind `sessions.send_widget_action`.
  *
- * @param c - The request context (`:id` route param + `UiActionRequest` body);
- *   answers 202 trigger / 400 / 404
+ * @param meshCore - Mesh, which lists the registered homes.
+ * @param mayReadChat - The session read guard's rule.
  */
-export async function sessionUiActionHandler(c: Context<ApiEnv>): Promise<Response> {
-  const sessionId = parseSessionId(c.req.param('id'));
-  if (!sessionId) return invalidSessionId(c);
+export function widgetActionControl(
+  meshCore: MeshCore | undefined,
+  mayReadChat: WidgetActionControl['mayReadChat']
+): WidgetActionControl {
+  return {
+    mayReadChat,
+    send: (chatId, action, turnLaunch) =>
+      chainAnswered('POST', '/api/sessions/:id/ui-action', () =>
+        saveClick(meshCore, chatId, action, turnLaunch)
+      ),
+  };
+}
 
-  const parsed = UiActionRequestSchema.safeParse(readJsonBody(c));
-  if (!parsed.success) {
-    // The detail names the first issue (e.g. the serialized-payload size cap) —
-    // every field feeds the injected turn prompt, so a clear reject beats a generic one.
-    return validationProblem(c, parsed.error);
-  }
-
+/**
+ * Save one click as a wake of its chat, or say why not.
+ *
+ * @param meshCore - Mesh, which lists the registered homes.
+ * @param sessionId - The chat, by the id the caller named.
+ * @param action - The click.
+ * @param turnLaunch - Who clicked, and what holds their turn.
+ */
+async function saveClick(
+  meshCore: MeshCore | undefined,
+  sessionId: string,
+  action: UiActionRequest,
+  turnLaunch: NonNullable<HttpCallerFacts['turnLaunch']>
+): Promise<SessionTriggerResponse | { readonly refused: Problem }> {
+  const { cwd } = action;
   const runtime = await runtimeRegistry.resolveForSession(sessionId);
   // The live session map is process-local: it empties on a server restart and
   // on session eviction, while the widget the user is clicking outlives both
@@ -80,39 +86,44 @@ export async function sessionUiActionHandler(c: Context<ApiEnv>): Promise<Respon
   // map-less session from runtime storage, so a stored session proceeds. Only
   // a session that exists NOWHERE — no live entry AND no stored session — is a
   // client bug worth a 404 (a widget can only exist because a session rendered
-  // it; this route never creates sessions). Probe storage with the request
+  // it; this never creates sessions). Probe storage with the request
   // cwd, else the projector's (minted by the /events connect with the
   // session's real cwd), else the default root.
   if (!runtime.hasSession(sessionId)) {
-    const probeCwd = parsed.data.cwd ?? peekProjector(sessionId)?.cwd ?? DEFAULT_CWD;
+    const probeCwd = cwd ?? peekProjector(sessionId)?.cwd ?? DEFAULT_CWD;
     const stored = await runtime.getSession(probeCwd, sessionId);
-    if (!stored) {
-      return sessionNotFound(c);
-    }
+    if (!stored) return { refused: problemBody('session_not_found') };
   }
 
-  const facts = honoRequestFacts(c);
-  const { cwd } = parsed.data;
+  // The chat, and the folder the click names, meet the place rule a typed message meets. The turn
+  // stands in that folder when the chat has none recorded (`resolveChatPlace`).
+  const place = await turnLaunch.placeRefusal(meshCore, sessionId, SESSION_LAUNCH_ACTION, cwd);
+  if (place) return { refused: placeProblem(place) };
+
   // One click, one turn: the app's id for the click, else one per request. Scoped to
   // this chat, so a click id reused in another chat never answers for this one.
-  const eventId = `${sessionId}:${parsed.data.eventId ?? randomUUID()}`;
-  logger.info('[POST /ui-action] trigger', { sessionId, actionId: parsed.data.actionId, eventId });
+  const eventId = `${sessionId}:${action.eventId ?? randomUUID()}`;
+  logger.info('[POST /ui-action] trigger', { sessionId, actionId: action.actionId, eventId });
+  // Held exactly as the same caller's typed message is (`session-chat-box.ts`): the ceiling and
+  // the marks their turn carries are saved with the click.
+  const launch = turnLaunch.launchOf(sessionId);
   wakeChat({
     sourceKind: 'ui-action',
     eventId,
     start: {
       sessionId,
       ...(cwd !== undefined ? { cwd } : {}),
-      content: formatUiActionMessage(parsed.data),
-      origin: httpTurnOrigin(!isPersonTurn(facts)),
+      content: formatUiActionMessage(action),
+      origin: httpTurnOrigin(launch.launcher.kind !== 'person'),
       tier: 'owner',
       // Not late: a widget action answers the turn it was rendered in (see the module doc).
       notAfter: Date.now() + WAKE_NOT_LATE_MS,
-      // From the network, the turn runs at the runtime's default at most (DOR-3037), and an unproven
-      // action in a Direct chat's own session is held the same way (DOR-3088 G2).
-      ...uiActionCeiling(facts, sessionId),
+      ...(launch.permissionCeiling !== undefined
+        ? { permissionCeiling: launch.permissionCeiling }
+        : {}),
+      ...(launch.carriedMarks ? { carriedMarks: launch.carriedMarks } : {}),
     },
   });
   // The id the runtime knows the chat by, as every trigger answers (DOR-1262).
-  return c.json({ sessionId: runtime.getInternalSessionId(sessionId) ?? sessionId }, 202);
+  return { sessionId: runtime.getInternalSessionId(sessionId) ?? sessionId };
 }

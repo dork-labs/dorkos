@@ -16,9 +16,7 @@
 import type { PendingInteractionDTO } from '@dorkos/shared/schemas';
 import type { AgentRuntime, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { isNoLooserThan, resolveCeilingLevel } from '@dorkos/shared/permission-semantics';
-import type { RequestFacts } from '../http/request-facts.js';
 import { NOT_FROM_NETWORK } from '../services/core/auth/sessions/network-level.js';
-import { networkTurnHeld } from '../services/core/auth/sessions/network-turn-ceiling.js';
 import { lastTurnLevelOf } from '../services/core/turn-power/turn-levels.js';
 import { peekProjector } from '../services/session/session-state-projector.js';
 
@@ -55,8 +53,8 @@ function turnAboveDefault(runtime: AgentRuntime, sessionId: string): boolean {
  * Whether the gate applies: a network request whose own message would be held
  * (not the owner's own, DOR-3242) into a turn above Default.
  */
-function gated(facts: RequestFacts, runtime: AgentRuntime, sessionId: string): boolean {
-  return networkTurnHeld(facts) && turnAboveDefault(runtime, sessionId);
+function gated(held: boolean, runtime: AgentRuntime, sessionId: string): boolean {
+  return held && turnAboveDefault(runtime, sessionId);
 }
 
 /** The pending interaction with this id, when the session's projector has one. */
@@ -71,20 +69,20 @@ function pendingOf(sessionId: string, id: string): PendingInteractionDTO | undef
  * above Default, or `undefined` when they may go on. A dismissal (no answers)
  * always may.
  *
- * @param facts - The request facts.
+ * @param held - Whether the caller's own message would be held (`networkTurnHeld`).
  * @param runtime - The session's runtime.
  * @param sessionId - The session.
  * @param toolCallId - The question's id.
  * @param answers - Each question's index to its picked label(s), joined by `, `.
  */
 export function refuseTypedAnswers(
-  facts: RequestFacts,
+  held: boolean,
   runtime: AgentRuntime,
   sessionId: string,
   toolCallId: string,
   answers: Record<string, string>
 ): Refusal | undefined {
-  if (Object.keys(answers).length === 0 || !gated(facts, runtime, sessionId)) return undefined;
+  if (Object.keys(answers).length === 0 || !gated(held, runtime, sessionId)) return undefined;
   const pending = pendingOf(sessionId, toolCallId);
   const picksOnly =
     pending?.type === 'question' &&
@@ -126,7 +124,7 @@ function isPick(value: unknown, field: unknown): boolean {
  * turn above Default, or `undefined` when it may go on. Declining or
  * cancelling always may.
  *
- * @param facts - The request facts.
+ * @param held - Whether the caller's own message would be held (`networkTurnHeld`).
  * @param runtime - The session's runtime.
  * @param sessionId - The session.
  * @param interactionId - The elicitation's id.
@@ -134,7 +132,7 @@ function isPick(value: unknown, field: unknown): boolean {
  * @param content - The accepted form's values.
  */
 export function refuseTypedElicitation(
-  facts: RequestFacts,
+  held: boolean,
   runtime: AgentRuntime,
   sessionId: string,
   interactionId: string,
@@ -142,7 +140,7 @@ export function refuseTypedElicitation(
   content: Record<string, unknown> | undefined
 ): Refusal | undefined {
   if (action !== 'accept' || !content || Object.keys(content).length === 0) return undefined;
-  if (!gated(facts, runtime, sessionId)) return undefined;
+  if (!gated(held, runtime, sessionId)) return undefined;
   const pending = pendingOf(sessionId, interactionId);
   const properties =
     pending?.type === 'elicitation'
@@ -158,17 +156,17 @@ export function refuseTypedElicitation(
  * The refusal for a Deny from the network that carries a reason into a turn above
  * Default: the reason is words the agent reads. A Deny with no reason may go on.
  *
- * @param facts - The request facts.
+ * @param held - Whether the caller's own message would be held (`networkTurnHeld`).
  * @param runtime - The session's runtime.
  * @param sessionId - The session.
  * @param denyReason - The reason, when one was typed.
  */
 export function refuseDenyReason(
-  facts: RequestFacts,
+  held: boolean,
   runtime: AgentRuntime,
   sessionId: string,
   denyReason: string | undefined
 ): Refusal | undefined {
-  if (!denyReason?.trim() || !gated(facts, runtime, sessionId)) return undefined;
+  if (!denyReason?.trim() || !gated(held, runtime, sessionId)) return undefined;
   return { error: NETWORK_FREE_TEXT_REFUSAL, code: NOT_FROM_NETWORK };
 }

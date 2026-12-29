@@ -147,6 +147,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'system.move_load_gate_job_to_front': 'this-computer',
   'system.continue_without_shell_check': 'this-computer',
   // The install's owner, in the area's own words: DorkBot's first-run welcome (DOR-4978).
+  'onboarding.apply_first_run': 'account-owner',
   'onboarding.post_welcome': 'account-owner',
   // Running a held message now, which ends the agent's background work (DOR-4978).
   'sessions.switch_now': 'account-owner',
@@ -166,6 +167,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // A person here or on an encrypted connection, in Backups' own words (DOR-4978).
   'config.list_backups': 'person-at-this-computer',
   'config.remove_backup': 'person-at-this-computer',
+  'config.move_backup': 'person-at-this-computer',
   // The spend limit and an app's price, behind the bar their hand routes ran (DOR-4978).
   'connectors.set_spending_limit': 'account-owner',
   // Removing a key DorkOS reaches apps with, in its hand route's words (DOR-4978).
@@ -177,6 +179,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'cloud.cancel_link_flow': 'account-owner',
   'cloud.check_account_link': 'account-owner',
   'cloud.release_seat': 'account-owner',
+  'cloud.set_default_credits': 'account-owner',
   'cloud.undo_filled_credits': 'account-owner',
   'cloud.dismiss_credits_notice': 'account-owner',
   'cloud.cancel_move': 'account-owner',
@@ -184,6 +187,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // in its hand route's own words (DOR-4978).
   'cloud.unlink_account': 'front-door',
   'tunnel.open_tunnel': 'front-door',
+  'session-relay.link_hub': 'front-door',
   'session-relay.set_level': 'front-door',
   'owner-factors.list': 'front-door',
   // Removing a group of Relay's dead letters, behind the owner bar (DOR-4978).
@@ -196,6 +200,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'permissions.set_preset': 'decision-authority',
   'permissions.set_defaults': 'decision-authority',
   'permissions.undo_change': 'decision-authority',
+  'approvals.list_declined_hooks': 'decision-authority',
+  'sessions.answer_ask': 'decision-authority',
   'canvas.allow_doc_route': 'decision-authority',
   // What agents are told, and a project's two agent-file writes, by their subjects (DOR-4978).
   'instructions.view_template': 'decision-authority',
@@ -211,6 +217,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // The Agent browser's human controls, in their hand routes' own decision (DOR-4978).
   'local-browser.get_modes': 'local-browser',
   'local-browser.list_profiles': 'local-browser',
+  'local-browser.share_profile': 'local-browser',
   'local-browser.stop_profile_share': 'local-browser',
   'local-browser.create_profile': 'local-browser',
   'local-browser.forget_sign_ins': 'local-browser',

@@ -1,7 +1,8 @@
 /**
  * The Agent browser's human controls the capability mount serves (DOR-4978), with the answers
  * their hand routes in `routes/local-browser*.ts` gave: which browser modes this computer has,
- * the named profiles a page at a time, stopping an agent using a profile, the refused new
+ * the named profiles a page at a time, letting an agent use a profile
+ * (`local-browser-share-capability.ts`) and stopping it, the refused new
  * profile, clearing a profile's sign-ins and deleting a profile; and, from
  * `local-browser-controls.ts`, the page and handoff controls.
  *
@@ -41,6 +42,7 @@ import {
 } from '../../capabilities/capability-definition.js';
 import { localBrowserControlCapabilities } from './local-browser-controls.js';
 import { AREA_NOTE, OFF, OFF_404, doorDeps } from './local-browser-door-deps.js';
+import { PROFILE_GONE, shareProfileCapability } from './local-browser-share-capability.js';
 import {
   BROWSER_CONTROL_ERRORS,
   BROWSER_INPUT,
@@ -50,9 +52,6 @@ import {
 
 /** The list's name, bound into its cursors, as the hand route named it. */
 const PROFILES_LIST = 'local-browser-profiles';
-
-/** A profile that is gone, in the hand route's words. */
-const PROFILE_GONE = 'That browser profile no longer exists. Refresh and try again.';
 
 /** The 404 a profile door documents: the profile is gone, or no browser is here. */
 const PROFILE_404 = {
@@ -307,6 +306,7 @@ export const localBrowserDoorDomain: CapabilityDomain = {
   capabilities: [
     getModesCapability,
     listProfilesCapability,
+    shareProfileCapability,
     stopProfileShareCapability,
     createProfileCapability,
     forgetSignInsCapability,

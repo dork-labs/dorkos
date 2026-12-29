@@ -89,6 +89,7 @@ import {
   type ConnectionOwnerServices,
 } from '../../services/connectors/resources/owner-capabilities.js';
 import { enrichTopology } from '../../routes/mesh-topology.js';
+import { agentUpdatePort } from '../../routes/mesh-agent-patch-http.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
 import { captureClientError } from '../../services/telemetry/reporters/error-reporter.js';
 import { feedbackDoorDeps } from './capability-wiring/doors/feedback-wiring.js';
@@ -343,7 +344,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
         chatTurnCapabilityDeps(() => refs.meshCore).chatTurnDeps
       ), // agent.send and its runs (DOR-5319)
       // `approvals.withdraw`: an agent takes back its own waiting request (DOR-4586).
-      approvalWithdrawDeps: { db },
+      approvalWithdrawDeps: { db, declinedHooks: (page) => approvalService.declinedHooks(page) },
       // `link.resolve`: what a `/r/<dork-uri>` link opens, for the caller (DOR-5046).
       linkDeps: {
         lookups: createDorkLinkLookups({
@@ -380,6 +381,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
             projectPlacementById: projectComputerPlacementById,
           },
           seedHeartbeatFile,
+          agentUpdate: agentUpdatePort,
         },
       }),
       workClaimDeps: workClaims.capabilityDeps,

@@ -43,7 +43,7 @@ import { isWithinDirectory } from '@dorkos/shared/paths';
  * network has to tell them apart: {@link InvalidPackageNameError} quotes only
  * the name the caller itself sent, while {@link PathEscapeError} names a root
  * on this machine — a cache directory under dork-home, which spells the
- * operator's home directory and therefore their username. `routes/marketplace`
+ * operator's home directory and therefore their username. `error-problem.ts`
  * maps the first to its own message and the second to a fixed string for
  * exactly that reason.
  */

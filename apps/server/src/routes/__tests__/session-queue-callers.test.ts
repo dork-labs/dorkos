@@ -7,11 +7,9 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Hono } from 'hono';
 import { createTestDb } from '@dorkos/test-utils/db';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
-import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
@@ -25,18 +23,25 @@ import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import {
+  countWhileRunning,
+  resetLiveOutsiderTurns,
+} from '../../services/core/turn-power/live-outsider-turns.js';
+import {
   MessageQueueStore,
   setMessageQueueStore,
 } from '../../services/session/message-queue-store.js';
 import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
-import { registerSessionQueueRoutes } from '../session-queue-handler.js';
+import { setQueuedMessageControl } from '../../services/core/runtime-doors/chat-turns/queued-message-capabilities.js';
+import { markIngress } from '../../services/core/remote/ingress-mark.js';
+import { queuedMessageControl } from '../session-queue-handler.js';
+import { chatReadRoutes } from './chat-read-routes.js';
 
 // Unregistered, the protected-folder rule refuses every folder.
 registerClaudeCodeFacts();
 
 const CHAT = '00000000-0000-4000-8000-0000000000ce';
 const site = swappableServer();
-const as: { user?: RequestUser; identity?: AgentIdentity } = {};
+const as: { user?: RequestUser; identity?: AgentIdentity; network?: boolean } = {};
 let root: string;
 let home: string;
 let shared: string;
@@ -66,15 +71,16 @@ beforeEach(() => {
   second = waiting('Then check the links.');
   delete as.user;
   delete as.identity;
-  const routes = new Hono<ApiEnv>();
-  registerSessionQueueRoutes(routes, undefined);
+  delete as.network;
+  setQueuedMessageControl(queuedMessageControl(undefined, () => true));
   site.mount(
     honoGroupListener(
-      { path: '/api/sessions', routes },
+      { path: '/', routes: chatReadRoutes() },
       {
         before: async (c, next) => {
           if (as.user) c.set('user', as.user);
           if (as.identity) c.set('agentIdentity', as.identity);
+          if (as.network) markIngress(c.env.incoming, 'lan');
           await next();
         },
       }
@@ -85,7 +91,9 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   setMessageQueueStore(undefined);
+  setQueuedMessageControl(undefined);
   installProgramReach(null);
+  resetLiveOutsiderTurns();
   clearTestHomes();
   rmSync(root, { recursive: true, force: true });
 });
@@ -102,6 +110,17 @@ const agent = (inactive?: 'revoked'): AgentIdentity => ({
   createdAt: '2026-12-01T00:00:00.000Z',
   ...(inactive ? { inactive } : {}),
 });
+
+/** A turn of the agent's that read words from outside the team is running. */
+function agentTurnIsMarked(): void {
+  void countWhileRunning(
+    { forAgent: home },
+    { outsider: true },
+    (async function* () {
+      await new Promise(() => undefined);
+    })()
+  ).next();
+}
 
 const path = () => `/api/sessions/${CHAT}/queue/${second}`;
 const CHANGES = {
@@ -126,7 +145,7 @@ describe.each(changes)('a waiting message, to %s it', (change) => {
     chatRunsAs(home);
     as.user = keyUser(keyId) as RequestUser;
     const res = await CHANGES[change]();
-    expect([res.status, res.body.code]).toEqual([403, 'forbidden']);
+    expect([res.status, res.body.code]).toEqual([403, 'person_only']);
     expect(words()).toEqual(UNCHANGED);
   });
 
@@ -150,4 +169,80 @@ describe.each(changes)('a waiting message, to %s it', (change) => {
     expect((await CHANGES[change]()).status).toBe(200);
     expect(words()).toEqual(CHANGED[change]);
   });
+
+  it('refuses the chat’s own agent while a turn of its reads outside words', async () => {
+    chatRunsAs(home);
+    as.identity = agent();
+    agentTurnIsMarked();
+    const res = await CHANGES[change]();
+    expect([res.status, res.body.code]).toEqual([403, 'forbidden']);
+    expect(words()).toEqual(UNCHANGED);
+  });
+});
+
+describe('a waiting message, by id', () => {
+  const invoke = (id: string, input: object) =>
+    request(site.server).post(`/api/capabilities/${id}/invoke`).send(input);
+  const removeById = () =>
+    invoke('sessions.remove_queued_message', { id: CHAT, messageId: second });
+
+  it('refuses a key, whatever its level', async () => {
+    chatRunsAs(home);
+    as.user = keyUser('full') as RequestUser;
+    for (const verb of ['update', 'remove', 'send']) {
+      const res = await invoke(`sessions.${verb}_queued_message`, {
+        id: CHAT,
+        messageId: second,
+        ...(verb === 'update' && { change: { content: 'Something else.' } }),
+      });
+      expect([res.status, res.body.code], verb).toEqual([403, 'person_only']);
+    }
+    expect(words()).toEqual(UNCHANGED);
+  });
+
+  it('lets the person remove one', async () => {
+    chatRunsAs(home);
+    expect((await removeById()).status).toBe(200);
+    expect(words()).toEqual(CHANGED.remove);
+  });
+
+  it('refuses an agent a change while a turn of its reads outside words', async () => {
+    chatRunsAs(home);
+    as.identity = agent();
+    agentTurnIsMarked();
+    const change = { content: 'Something else.' };
+    for (const res of [
+      await removeById(),
+      await invoke('sessions.update_queued_message', { id: CHAT, messageId: second, change }),
+    ]) {
+      expect([res.status, res.body.code]).toEqual([403, 'forbidden']);
+    }
+    expect(words()).toEqual(UNCHANGED);
+  });
+
+  it('refuses an agent whose turns the network holds a removal on /invoke', async () => {
+    chatRunsAs(home);
+    as.identity = agent();
+    as.network = true;
+    const res = await removeById();
+    expect([res.status, res.body.code]).toEqual([403, 'forbidden']);
+    expect(words()).toEqual(UNCHANGED);
+  });
+});
+
+it('refuses an agent whose turns the network holds a removal on the REST path', async () => {
+  chatRunsAs(home);
+  as.identity = agent();
+  as.network = true;
+  const res = await CHANGES.remove();
+  expect([res.status, res.body.code]).toEqual([403, 'forbidden']);
+  expect(words()).toEqual(UNCHANGED);
+});
+
+it('sends one now for a person in the app only, never for the chat’s own agent', async () => {
+  chatRunsAs(home);
+  as.identity = agent();
+  const res = await request(site.server).post(`${path()}/steer`);
+  expect([res.status, res.body.code]).toEqual([403, 'person_only']);
+  expect(words()).toEqual(UNCHANGED);
 });

@@ -17,7 +17,6 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Hono } from 'hono';
 import {
   cp,
   lstat,
@@ -44,7 +43,7 @@ import {
 import { buildInstallerForTests } from './installer-harness.js';
 import { ConflictError } from '../installer/errors.js';
 import { AdapterError } from '../../relay/adapter-error.js';
-import { errorResponse } from '../../../routes/marketplace/shared.js';
+import { orWriteRefusal } from '../doors/marketplace-write-refusals.js';
 import { MarketplaceSourceManager } from '../sources/marketplace-source-manager.js';
 import { UpdateFlow } from '../flows/update.js';
 import { pickInstallation } from '../flows/update-selection.js';
@@ -217,12 +216,11 @@ describe('marketplace install pipeline — integration', () => {
       .install({ name: fixturePath('valid-adapter'), force: true })
       .catch((err: unknown) => err);
     expect(forced).toBeInstanceOf(AdapterError);
-    const answered = await new Hono().get('/', (c) => errorResponse(c, forced)).request('/');
-    expect(await answered.json()).toMatchObject({
-      status: 409,
-      code: 'conflict',
-      detail:
-        'An app with that name is already connected. Remove or rename it, then install again.',
+    const detail =
+      'An app with that name is already connected. Remove or rename it, then install again.';
+    const refused = orWriteRefusal('install the fixture', () => Promise.reject(forced));
+    await expect(refused).rejects.toMatchObject({
+      payload: { problem: { status: 409, code: 'conflict', detail } },
     });
     expect(spies.adapterRemove).not.toHaveBeenCalled();
   });

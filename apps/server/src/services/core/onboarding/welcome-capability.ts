@@ -14,7 +14,6 @@
  *
  * @module services/core/onboarding/welcome-capability
  */
-import type { AccountOwnerCopy } from '@dorkos/shared/capabilities';
 import { DORKBOT_OFF_MESSAGE } from '@dorkos/shared/dorkbot-templates';
 import { OnboardingWelcomeResultSchema } from '@dorkos/shared/onboarding-schemas';
 import { z } from 'zod';
@@ -25,6 +24,7 @@ import {
   defineCapability,
   type CapabilityDomain,
 } from '../capabilities/capability-definition.js';
+import { applyFirstRunCapability, OWNER_ONLY_SETUP } from './first-run-capability.js';
 import { FirstRunError } from './first-run.js';
 import {
   WelcomeDorkBotOffError,
@@ -51,18 +51,12 @@ function refuse(code: WelcomeRefusal): never {
   throw new CapabilityToolError({ code, error: ONBOARDING_TOOL_REFUSALS[code].detail });
 }
 
-/** What both of the bar's refusals say, as the hand route said them; first-run says it too. */
-export const OWNER_ONLY_SETUP: AccountOwnerCopy = {
-  personOnly: 'Only the owner can set up DorkOS.',
-  ownerOnly: 'Only the owner can set up DorkOS.',
-};
-
 /**
  * The welcome, posting with the deps it is handed for each call.
  *
  * @param welcome - The config, rooms and name for one call: the running server's, installed by
  *   the onboarding routes ({@link setWelcomeDeps}), or a test's.
- * @returns The domain, served on `/api/onboarding/welcome`.
+ * @returns The domain, with the Welcome screen's pick beside it (`first-run-capability.ts`).
  * @internal Exported for testing.
  */
 export function createOnboardingDomain(
@@ -111,7 +105,7 @@ export function createOnboardingDomain(
       }
     },
   });
-  return { name: 'onboarding', capabilities: [postWelcome] };
+  return { name: 'onboarding', capabilities: [applyFirstRunCapability, postWelcome] };
 }
 
 /** The running server's deps, installed by the onboarding routes (`routes/onboarding.ts`). */

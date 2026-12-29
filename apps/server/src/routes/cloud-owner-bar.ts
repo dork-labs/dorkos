@@ -11,8 +11,7 @@
  * sentence out of its `detail`.
  *
  * One older shape is left, `errorRefusalUnlessOwner` (`{ error, code }`), for
- * the credits choices on chats and tasks (`session-send-message.ts`, `tasks*.ts`) that have
- * not moved to problems yet.
+ * the credits choice on tasks (`tasks*.ts`), which has not moved to problems yet.
  *
  * @module routes/cloud-owner-bar
  */

@@ -1,13 +1,8 @@
 /**
- * The agent registry routes still served by hand (DOR-4978). Every other
- * `/api/mesh/*` path is a capability the mount serves
+ * The one agent registry route still served by hand (DOR-4978): `POST /agents/:id/heartbeat`,
+ * which a network sign-in may send on purpose, so it waits for Security to approve a network mode
+ * for it. Every other `/api/mesh/*` path is a capability the mount serves
  * (`services/mesh/doors/mesh-capabilities.ts`).
- *
- * - `PATCH /agents/:id` holds a credits change for "Confirm it's you" and
- *   refuses an agent's runtime, model and effort changes in middleware
- *   (`mesh-agent-patch-http.ts`).
- * - `POST /agents/:id/heartbeat` is one a network sign-in may send on purpose,
- *   so it waits for Security to approve a network mode for it.
  *
  * The heartbeat's `agent.status_changed` event is not the caller's doing: it
  * records DorkOS noticing a health transition, so it stays `system` /
@@ -19,15 +14,10 @@
 import { Hono } from 'hono';
 import { HeartbeatRequestSchema } from '@dorkos/shared/mesh-schemas';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
-import {
-  refuseAgentExecutionWrites,
-  refuseAgentSelfFilesFromNetwork,
-} from '../middleware/agent-execution-gate.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import { readJsonBody } from '@dorkos/http-kit';
 import { agentNotFound } from './mesh-problems.js';
 import type { TopologyEnrichmentDeps } from './mesh-topology.js';
-import { patchMeshAgent } from './mesh-agent-patch-http.js';
 
 /** Registry, activity and topology services the Mesh HTTP routes use. */
 export interface MeshRouterDeps extends TopologyEnrichmentDeps {
@@ -36,7 +26,7 @@ export interface MeshRouterDeps extends TopologyEnrichmentDeps {
 }
 
 /**
- * Create the hand-served Mesh routes: an agent's update and its heartbeat.
+ * Create the hand-served Mesh route: an agent's heartbeat.
  *
  * @param deps - MeshCore, the activity feed, and the subsystems topology enrichment reads
  * @returns The routes, to mount at `/api/mesh`.
@@ -81,13 +71,6 @@ export function createMeshRoutes(deps: MeshRouterDeps): Hono<ApiEnv> {
 
     return c.json({ success: true });
   });
-
-  // PATCH /agents/:id — Update agent fields
-  // An agent's runtime, model and effort move every schedule that follows it,
-  // so an agent changing them is sent to the tool that asks a person (DOR-2328).
-  router.patch('/agents/:id', refuseAgentExecutionWrites, refuseAgentSelfFilesFromNetwork, (c) =>
-    patchMeshAgent(c, deps)
-  );
 
   return router;
 }

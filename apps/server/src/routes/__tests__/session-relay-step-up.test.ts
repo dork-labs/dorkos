@@ -6,6 +6,7 @@ import {
   type RelayPin,
 } from '../../services/core/session-relay/pin-store.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
+import { watchForSecrets } from './secret-watch.js';
 
 describe('chat from the web confirmation', () => {
   const linked: RelayPin = {
@@ -151,6 +152,48 @@ describe('chat from the web confirmation', () => {
       result: { code: 'conflict', detail: 'The link changed. Try again.' },
     });
     expect(updatePin).not.toHaveBeenCalled();
+  });
+
+  describe('the link code', () => {
+    const linkCode = 'ZQXJ-MADE-UPCD-WXYZ@northwind.example.test';
+    /** Ask to link, change the computer, then confirm; and say where the code turned up. */
+    async function linkAfter(change: () => void) {
+      const watch = watchForSecrets();
+      try {
+        const held = watch.saw(
+          await owner.call('post', '/api/session-relay/hub-link').send({ linkCode })
+        );
+        expect(held.status).toBe(428);
+        change();
+        const confirmed = watch.saw(await owner.confirm(held.body.heldActionId));
+        expect(watch.places('ZQXJ')).toEqual([]);
+        return confirmed.body;
+      } finally {
+        watch.stop();
+      }
+    }
+
+    it('goes to the hub and nowhere else', async () => {
+      expect(await linkAfter(() => undefined)).toMatchObject({ ok: true, status: 200 });
+      expect(link).toHaveBeenCalledWith({ linkCode, computerName: 'Northwind desk' });
+    });
+
+    it('stays out of the answer and the record when the hub says no', async () => {
+      const refuse = () =>
+        void link.mockResolvedValueOnce({ ok: false, reason: 'hub-refused' } as never);
+      expect(await linkAfter(refuse)).toMatchObject({
+        status: 409,
+        result: { detail: 'Your hub didn’t accept that code. Make a new one.' },
+      });
+    });
+
+    it('is not used once chat from the web is switched off', async () => {
+      const res = await linkAfter(() => {
+        on = false;
+      });
+      expect(res).toMatchObject({ status: 409, result: { code: 'conflict' } });
+      expect(link).not.toHaveBeenCalled();
+    });
   });
 
   it('refuses Full control while there is no owner account, and holds nothing', async () => {

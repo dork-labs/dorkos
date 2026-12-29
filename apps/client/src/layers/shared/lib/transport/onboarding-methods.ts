@@ -16,8 +16,9 @@ import { createTransportApiClient } from './api-client';
 export function createOnboardingMethods(baseUrl: string) {
   const api = createTransportApiClient(baseUrl);
   return {
-    chooseFirstRunPath(request: FirstRunRequest): Promise<FirstRunResult> {
-      return api.call('onboarding.createFirstRun', { body: request });
+    async chooseFirstRunPath(request: FirstRunRequest): Promise<FirstRunResult> {
+      // The owner's own write: it never answers `202 approval_required`.
+      return (await api.call('onboarding.apply_first_run', { body: request })) as FirstRunResult;
     },
 
     async postOnboardingWelcome(): Promise<OnboardingWelcomeResult> {

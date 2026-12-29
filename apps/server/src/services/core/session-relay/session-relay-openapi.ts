@@ -1,8 +1,8 @@
 /**
  * OpenAPI entries for a computer's own switch for chatting from the web
  * (step B3, DOR-2946, `routes/session-relay.ts`): the hand routes. The reads,
- * Pause, ending use from the web, Unlink and what the web may do here are capabilities, whose entries
- * the registry projects (`session-relay-doors/session-relay-capabilities.ts`,
+ * Pause, ending use from the web, linking to a hub, Unlink and what the web may do here are
+ * capabilities, whose entries the registry projects (`session-relay-doors/session-relay-capabilities.ts`,
  * DOR-4978). Bodies are the protocol's own (`@dorkos/shared/session-relay-link`).
  *
  * @module services/core/session-relay/session-relay-openapi
@@ -11,7 +11,6 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { links } from '@dorkos/shared/links';
 import {
-  SessionRelayLinkBodySchema,
   SessionRelayPasskeyFinishBodySchema,
   SessionRelayPasskeyListSchema,
   SessionRelayPasskeyRemoveBodySchema,
@@ -74,29 +73,6 @@ function registerWrite(
  * @param registry - The server's OpenAPI registry.
  */
 export function registerSessionRelayOpenApi(registry: OpenAPIRegistry): void {
-  registerWrite(
-    registry,
-    'post',
-    '/hub-link',
-    'Link this computer to a hub',
-    'Sends a signed link request to the hub the code names (https only, no redirects, 15 s), ' +
-      "checks the hub's signed answer, and pins the hub's key. Needs an owner account and the " +
-      "owner's confirmation in a separate sheet. A code naming this computer or a private address is refused, and a " +
-      'computer linked to a DorkOS account accepts only a hub naming that account as its owner.',
-    {
-      400: problemResponse('Not a link code, or it names a private address'),
-      403: PASSWORD,
-      429: THROTTLED,
-      409: problemResponse(
-        'No owner account, already linked, the hub said no, or a different DorkOS account'
-      ),
-      502: problemResponse('The hub could not be reached or verified'),
-    },
-    SessionRelayLinkBodySchema,
-    STATUS,
-    'sessionRelay.link_hub'
-  );
-
   registerWrite(
     registry,
     'post',

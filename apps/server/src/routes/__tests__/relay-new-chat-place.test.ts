@@ -15,13 +15,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Hono } from 'hono';
 import request from '@dorkos/test-utils/supertest';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { sessionMetadata, type Db } from '@dorkos/db';
 import { CARRIED_TURN_LIMITS_FIELD, isSealedTurnLimits, type RelayCore } from '@dorkos/relay';
-import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { initBoundary } from '../../lib/boundary.js';
 import { DEFAULT_CWD } from '../../lib/resolve-root.js';
@@ -34,7 +32,9 @@ import {
 import { setSessionAgentSources } from '../../services/core/agent-identity/session-agent.js';
 import { CHAT_UNCHECKED_MESSAGE } from '../relay-chat-place.js';
 import { createRelayRoutes } from '../relay.js';
-import { mountSessionSendMessage } from '../session-send-message.js';
+import { sendMessageControl } from '../session-send-message.js';
+import { setSendMessageControl } from '../../services/core/runtime-doors/chat-turns/send-message-capability.js';
+import { chatDoorGroup } from './chat-read-routes.js';
 import { createMockRelayCore, target, useLoginOffConfig } from './relay/relay.fixtures.js';
 import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
 
@@ -76,8 +76,7 @@ const mesh = {
 
 /** The Relay routes and the sessions message route on one `/api` chain. */
 function mount(): void {
-  const sessions = new Hono<ApiEnv>();
-  mountSessionSendMessage(sessions, { meshCore: mesh as never });
+  setSendMessageControl(sendMessageControl({ meshCore: mesh as never }, () => true));
   target.mount(
     honoGroupListener(
       [
@@ -92,7 +91,7 @@ function mount(): void {
             agentSessions: () => ({ get: () => undefined, set: () => undefined }),
           }),
         },
-        { path: '/api/sessions', routes: sessions },
+        chatDoorGroup(),
       ],
       {
         before: async (c, next) => {

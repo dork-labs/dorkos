@@ -69,6 +69,7 @@ const PATHS_LEFT_OPEN: readonly string[] = [
   'marketplace.install_package',
   'marketplace.link',
   'marketplace.list_installations',
+  'marketplace.preview_package',
   'marketplace.uninstall',
   'marketplace.uninstall_package',
   'marketplace.update',

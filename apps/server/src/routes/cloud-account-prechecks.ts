@@ -10,6 +10,9 @@
  * - `hub-account-link`: on a hub, whose account link belongs to DorkOS Cloud,
  *   a link write answers `hub_linked_by_cloud`.
  *
+ * Beside them, `desktop-managed`: while the desktop app owns this server's lifecycle, a restart
+ * answers `managed_by_desktop`, as `/api/admin` did (`routes/admin.ts`).
+ *
  * And the one the chat-from-the-web level answers first (`session-relay`, {@link
  * sessionRelayRefusal}): the `/api` 404, as its group's hand routes do.
  *
@@ -24,6 +27,7 @@ import type { HttpPrecheck } from '@dorkos/shared/capabilities';
 import type { CapabilityDoorPorts } from './capability-dispatch.js';
 import type { Problem } from '@dorkos/shared/problem';
 
+import { env } from '../env.js';
 import { currentServerRole } from '../lib/server-role.js';
 import { spacesEnabled } from '../services/communities/spaces-config.js';
 import { officialSpaceRefusal, spacesOffProblem } from '../middleware/spaces-enabled.js';
@@ -44,16 +48,26 @@ function hubAccountLinkRefusal(): Problem | undefined {
     : undefined;
 }
 
-/** The `/api/cloud` prechecks, by name. */
-const CLOUD_PRECHECKS = {
+/**
+ * What a restart says while the desktop app runs this server. Quitting and reopening the app IS a
+ * restart, so the advice does what the person asked for.
+ */
+export const DESKTOP_MANAGED_RESTART = 'Quit DorkOS and open it again. That restarts the server.';
+
+/** The server's own prechecks, by name. */
+const OWN_PRECHECKS = {
   'hosted-spaces': () => (spacesEnabled() ? undefined : spacesOffProblem()),
   'official-space': (method: string) => officialSpaceRefusal(method),
   'hub-account-link': hubAccountLinkRefusal,
+  'desktop-managed': () =>
+    env.DORKOS_MANAGED_BY === 'desktop'
+      ? problemBody('managed_by_desktop', { detail: DESKTOP_MANAGED_RESTART })
+      : undefined,
 } as const satisfies Partial<Record<HttpPrecheck, (method: string) => Problem | undefined>>;
 
 /**
  * The check a declared precheck runs: the one the doors were handed, else the
- * server's own, else none.
+ * server's own (`OWN_PRECHECKS`), else none.
  *
  * @param name - The capability's declared precheck.
  * @param ports - What the doors were handed.
@@ -63,7 +77,7 @@ export function precheckOf(
   ports: CapabilityDoorPorts | undefined
 ): ((method: string) => Problem | undefined) | undefined {
   const own: Partial<Record<HttpPrecheck, (method: string) => Problem | undefined>> = {
-    ...CLOUD_PRECHECKS,
+    ...OWN_PRECHECKS,
     'session-relay': () => sessionRelayRefusal(),
   };
   return ports?.prechecks?.[name] ?? own[name];

@@ -93,14 +93,14 @@ interface TurnLaunchFact {
    * @param meshCore - Mesh, which lists the registered homes.
    * @param sessionId - The chat.
    * @param action - What a refusal is recorded as.
+   * @param named - The folder the request itself names, when it names one.
    */
   readonly placeRefusal: (
     meshCore: Pick<MeshCore, 'listWithPaths'> | undefined,
     sessionId: string,
-    action?: string
+    action?: string,
+    named?: string
   ) => Promise<LaunchPlaceRefusal | null>;
-  /** The bound a person's turn in one session carries (`personTurnBound`). */
-  readonly personTurnBound: (directChat: boolean) => 'runtime-default' | undefined;
   /**
    * The bound a room post's turn starts at (`roomPostBound`).
    *
@@ -111,8 +111,6 @@ interface TurnLaunchFact {
     roomKind: string | undefined,
     callerKind: string
   ) => 'runtime-default' | undefined;
-  /** Whether the person themselves starts it (`isPersonTurn`). */
-  readonly byPerson: () => boolean;
 }
 
 /** Which installed commands a chat may run for this caller, as the send route asks it. */

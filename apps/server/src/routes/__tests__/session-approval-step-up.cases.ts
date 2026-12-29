@@ -12,7 +12,7 @@ import {
   rekeyProjector,
 } from '../../services/session/session-state-projector.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
-import { createSessionAnswerRoutes } from '../session-answers.js';
+import { answerDoorGroup } from './chat-read-routes.js';
 import { requestCodeForHash } from '@dorkos/shared/approval-text';
 import { pendingToolApprovalHash } from '../tool-approval-step-up.js';
 import { createStepUpRoutes } from '../step-up.js';
@@ -50,10 +50,7 @@ export function registerSessionApprovalStepUpCases(): void {
       return target.mount(
         honoGroupListener(
           [
-            {
-              path: '/api/sessions',
-              routes: createSessionAnswerRoutes({ resolveRuntime: async () => runtime }),
-            },
+            answerDoorGroup(() => runtime),
             {
               path: '/api/step-up',
               routes: createStepUpRoutes({
@@ -162,7 +159,7 @@ export function registerSessionApprovalStepUpCases(): void {
         '/made-up/kestrel'
       ).getPendingInteractions()[0];
       expect(card.type === 'approval' && card.requestCode).toBe(firstCode);
-      const hash = pendingToolApprovalHash(sessionId, ['tool-one']);
+      const hash = pendingToolApprovalHash(sessionId, 'tool-one');
       expect(hash).toBeDefined();
       expect(card.type === 'approval' && card.requestCode).toBe(requestCodeForHash(hash!));
       const held = await approve(true, { alwaysAllow: true });

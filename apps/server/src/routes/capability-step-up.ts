@@ -16,7 +16,8 @@
  * a caller bar only the asking caller's kind tag. The confirming request runs the bar afresh
  * before anything about the hold (`admit`), its tag must match, and the call then runs with the
  * confirm's own pass and a confirmation for exactly that capability and that input, once. With
- * no owner account yet, the helpers run the call at once, as the hand routes did. A statement that
+ * no owner account yet, `credential` and `setting` run the call at once, as the hand routes did;
+ * a `hold` capability says so in its own `when` (`goesOnWithoutSheet`). A statement that
  * names what the ask worked out (`boundTo`) runs only while the server still reads the same.
  *
  * Only the HTTP mount reaches this file. An MCP surface never composes with `http.stepUp`, and an
@@ -25,7 +26,7 @@
  * @module routes/capability-step-up
  */
 import type { Context } from 'hono';
-import { problem, sendProblem } from '@dorkos/http-kit';
+import { problem, problemBody, sendProblem } from '@dorkos/http-kit';
 import type { HttpSuccessStatus, HttpSurface } from '@dorkos/shared/capabilities';
 
 import type { ApiEnv } from '../http/api-chain.js';
@@ -58,7 +59,7 @@ export interface HeldCall {
 }
 
 /** What a step-up hold reads of its capability's HTTP surface. */
-type HeldSurface = Pick<HttpSurface, 'stepUp' | 'accountOwnerCopy'>;
+type HeldSurface = Pick<HttpSurface, 'stepUp' | 'accountOwnerCopy' | 'refusedConfirm'>;
 
 /** The caller bar a held call stands behind, and the asking caller's kind tag. */
 export interface HeldBar {
@@ -197,6 +198,9 @@ function holdStepUpCall(
         reason,
         ...lines,
         ...(admit ? { admit } : {}),
+        ...(http?.refusedConfirm
+          ? { refusedConfirm: problemBody('owner_only', { detail: http.refusedConfirm }) }
+          : {}),
         commit: async (confirming) => {
           // No caller bar: the confirm must still be the owner's (the hand commits' recheck).
           const copy = stepUp.recheck === 'account-owner' ? http?.accountOwnerCopy : undefined;

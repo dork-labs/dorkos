@@ -21,7 +21,7 @@ import type { RequestFacts } from '../http/request-facts.js';
 import { presentsProgramCredential } from '../lib/http/program-credential.js';
 import { assessPerson } from '../lib/http/person-bar.js';
 import { assessThisComputer } from '../lib/http/this-computer-bar.js';
-import { assessAccountOwner } from '../lib/http/account-owner-bar.js';
+import { assessAccountOwner, assessAccountOwnerPlace } from '../lib/http/account-owner-bar.js';
 import { assessPersonAtThisComputer } from '../lib/http/person-at-this-computer-bar.js';
 import { assessFrontDoor } from '../lib/http/front-door-bar.js';
 import { assessLocalBrowser } from '../lib/http/local-browser-bar.js';
@@ -93,13 +93,16 @@ function callerOf(facts: RequestFacts): 'person' | 'program' {
 
 /**
  * The `account-owner` bar: `refuseUnlessAccountOwner` on the real request, in the surface's own
- * sentences (compose requires them).
+ * sentences (compose requires them), after the place it asks for, if it asks (`http.accountOwnerPlace`).
  *
  * @param http - The capability's HTTP surface.
  */
 function accountOwnerCheck(http: HttpSurface): CallerBarCheck {
+  const place = http.accountOwnerPlace;
   return (facts) => {
-    const refused = assessAccountOwner(facts, http.accountOwnerCopy!);
+    const refused =
+      (place === undefined ? null : assessAccountOwnerPlace(facts, place)) ??
+      assessAccountOwner(facts, http.accountOwnerCopy!);
     if (refused) return { ok: false, problem: refused };
     const caller = callerOf(facts);
     return {

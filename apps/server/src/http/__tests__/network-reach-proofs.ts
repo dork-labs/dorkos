@@ -56,6 +56,13 @@ export interface NetworkRuleProof {
   readonly invoke: string;
 }
 
+/** A waiting message reworded from the network runs at the default level at most. */
+const REWORDED_FROM_THE_NETWORK: NetworkRuleProof = {
+  file: 'routes/__tests__/network-chat-turns.test.ts',
+  rest: 'is held once somebody on the network rewords it',
+  invoke: 'is held once somebody on the network rewords it on /invoke',
+};
+
 /** The proofs, by the baseline's route key (`METHOD /path`), then by {@link requiredProofs}. */
 export const NETWORK_REACH_PROOFS: Readonly<
   Record<string, Readonly<Partial<Record<NetworkProofKey, NetworkRuleProof>>>>
@@ -68,11 +75,75 @@ export const NETWORK_REACH_PROOFS: Readonly<
       invoke: 'refuses Trusted from the network on /invoke',
     },
   },
+  // Turning credits on is held behind the front door, which the network never reaches (DOR-4978).
+  'PUT /api/cloud/credits/default': {
+    'no-raise': {
+      file: 'routes/__tests__/credits-default.test.ts',
+      rest: 'refuses turning credits on from the network',
+      invoke: 'refuses turning credits on from the network on /invoke',
+    },
+  },
   'PATCH /api/config': {
     'no-raise': {
       file: 'routes/__tests__/config/config.remote-access.test.ts',
       rest: 'refuses a looser one, for everyone or for one runtime, and changes nothing',
       invoke: 'refuses a looser one from the network on /invoke, and changes nothing',
+    },
+  },
+  // Sending a chat a message starts a turn (DOR-4978).
+  'POST /api/sessions/:id/messages': {
+    'turn-limit': {
+      file: 'routes/__tests__/network-chat-turns.test.ts',
+      rest: 'holds the turn to the runtime default, so a Full autonomy agent asks before Bash',
+      invoke: 'holds the turn to the runtime default on /invoke',
+    },
+  },
+  // Changing what waits on a chat (DOR-4978): words from the network run at the default level at
+  // most, and an agent whose turns the network holds takes nothing off.
+  'PATCH /api/sessions/:id/queue/:messageId': {
+    'turn-limit': REWORDED_FROM_THE_NETWORK,
+    'no-raise': REWORDED_FROM_THE_NETWORK,
+  },
+  'DELETE /api/sessions/:id/queue/:messageId': {
+    'turn-limit': {
+      file: 'routes/__tests__/session-queue-callers.test.ts',
+      rest: 'refuses an agent whose turns the network holds a removal on the REST path',
+      invoke: 'refuses an agent whose turns the network holds a removal on /invoke',
+    },
+  },
+  // Answering a chat, and a click on a widget, which starts a turn (DOR-4978).
+  'POST /api/sessions/:id/answers': {
+    'no-yes': {
+      file: 'routes/__tests__/session-answer-doors.test.ts',
+      rest: 'refuses a yes on the REST path',
+      invoke: 'refuses a yes on /invoke',
+    },
+    'no-standing-yes': {
+      file: 'routes/__tests__/session-answer-doors.test.ts',
+      rest: 'refuses an always allow on the REST path',
+      invoke: 'refuses an always allow on /invoke',
+    },
+    'turn-limit': {
+      file: 'routes/__tests__/session-answer-doors.test.ts',
+      rest: 'refuses typed words into a turn above the default on the REST path',
+      invoke: 'refuses typed words into a turn above the default on /invoke',
+    },
+    'no-reason-on-held-deny': {
+      file: 'routes/__tests__/session-answer-doors.test.ts',
+      rest: 'refuses a no that carries words on the REST path',
+      invoke: 'refuses a no that carries words on /invoke',
+    },
+    'deny-runs': {
+      file: 'routes/__tests__/session-answer-doors.test.ts',
+      rest: 'takes a plain no on the REST path',
+      invoke: 'takes a plain no on /invoke',
+    },
+  },
+  'POST /api/sessions/:id/ui-action': {
+    'turn-limit': {
+      file: 'routes/__tests__/network-chat-turns.test.ts',
+      rest: 'holds a widget action from the network to the runtime default',
+      invoke: 'holds a widget action from the network to the runtime default on /invoke',
     },
   },
   'PATCH /api/sessions/:id': {

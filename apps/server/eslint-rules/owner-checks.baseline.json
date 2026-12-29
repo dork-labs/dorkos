@@ -323,13 +323,6 @@
           "n": 1,
           "reason": "front door: link/unlink the DorkOS account"
         }
-      ],
-      "problemRefusalUnlessOwner": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: link/unlink the DorkOS account"
-        }
       ]
     },
     "routes/community-problems.ts": {
@@ -424,7 +417,7 @@
       ]
     },
     "routes/mesh-agent-patch-http.ts": {
-      "refuseUnlessAccountOwner": [
+      "accountOwner": [
         {
           "class": "b",
           "n": 2,
@@ -597,7 +590,7 @@
       "ownerExists": [
         {
           "class": "b",
-          "n": 4,
+          "n": 2,
           "reason": "front door: session relay on/level/link"
         }
       ],
@@ -767,6 +760,15 @@
           "class": "b",
           "n": 1,
           "reason": "front door: config writes to the linked account's settings"
+        }
+      ]
+    },
+    "services/core/session-relay-doors/link-hub-capability.ts": {
+      "ownerExists": [
+        {
+          "class": "b",
+          "n": 2,
+          "reason": "front door: session relay on/level/link"
         }
       ]
     },

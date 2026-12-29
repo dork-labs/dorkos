@@ -20,7 +20,7 @@ import {
 import { PERSON_APP_HEADER } from '@dorkos/shared/person-session';
 
 import type { RequestFacts } from '../http/request-facts.js';
-import { isPersonAtTheApp, isPersonTurn } from '../lib/caller-authority.js';
+import { isPersonAtTheApp } from '../lib/caller-authority.js';
 import { assessFrontDoor } from '../lib/http/front-door-bar.js';
 import { isPersonWithoutSession, notePersonSessionMissing } from '../lib/person-without-session.js';
 import { credentialGated, isAtThisComputer } from '../services/core/auth/gate-policy.js';
@@ -34,7 +34,7 @@ import { accountOwnerRefusalCode } from './cloud-owner-bar.js';
 import { feedbackReaderOf } from './feedback-reader.js';
 import { agentSecretWriteOf } from './extension-secret-agent-gate.js';
 import { deskGoesOnWithoutSheet } from './step-up-guard.js';
-import { personTurnBound, roomPostBound } from './room-post-bound.js';
+import { roomPostBound } from './room-post-bound.js';
 import {
   chatPlaceRefusal,
   httpLaunchOf,
@@ -102,12 +102,11 @@ const FACTS: {
       placeRefusal: (
         meshCore: Parameters<typeof chatPlaceRefusal>[1],
         sessionId: string,
-        action?: string
-      ) => chatPlaceRefusal(facts, meshCore, sessionId, action),
-      personTurnBound: (directChat: boolean) => personTurnBound(facts, directChat),
+        action?: string,
+        named?: string
+      ) => chatPlaceRefusal(facts, meshCore, sessionId, action, named),
       roomPostBound: (roomKind: string | undefined, callerKind: string) =>
         roomPostBound(facts, roomKind, callerKind),
-      byPerson: () => isPersonTurn(facts),
     }),
   commandScope: (facts) => Object.freeze(commandScopeCallerOf(facts)),
   workspaceCaller: (facts) => Object.freeze(workspaceCallerOf(facts)),

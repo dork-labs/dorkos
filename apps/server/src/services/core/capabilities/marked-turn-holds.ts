@@ -32,6 +32,8 @@ import { actionsHeldByInput, markedHoldByInput } from './pre-gate-refusals.js';
 /** Actions that ask in a marked turn, by capability id or hand-registered tool name. */
 export const HELD_IN_A_MARKED_TURN: ReadonlySet<string> = new Set([
   'operator.update_agent',
+  // The same change by the agent's id, on the capability mount (DOR-4978).
+  'mesh.update_agent',
   'operator.update_agent_execution',
   'operator.config_patch',
   // The settings write on the capability mount (DOR-4978): the same change as `config_patch`.
@@ -81,7 +83,23 @@ const CARD_AREA_WITHOUT_ONE: Readonly<Record<string, PermissionAreaId>> = {
   'runs.clear_turn_usage': 'settings',
   // The settings write (DOR-4978), which an agent otherwise saves preferences through unasked.
   'config.update': 'settings',
+  // An agent's details by its id (DOR-4978), filed where `update_agent` is.
+  'mesh.update_agent': 'agents',
 };
+
+/** Held actions with no area that only change something on this DorkOS, and can be changed back. */
+const STAYS_INSIDE: ReadonlySet<string> = new Set(['mesh.update_agent']);
+
+/**
+ * Whether a call may reach people outside the team or be past undoing, which a marked turn asks
+ * about in a chat set to Full too (DOR-3683). `true` unless something says it does not.
+ *
+ * @param actionId - The action's id.
+ * @param outward - What the connector preflight says, when the call is a connected app's.
+ */
+export function mayReachOutside(actionId: string, outward: boolean | undefined): boolean {
+  return outward !== false && !STAYS_INSIDE.has(actionId);
+}
 
 /**
  * The area a held action with no area of its own asks under in a marked turn, or `undefined`

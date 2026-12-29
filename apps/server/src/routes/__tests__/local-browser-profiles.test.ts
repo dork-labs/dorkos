@@ -1,180 +1,176 @@
-/** Adding an agent to a browser profile waits on a person, and changes nothing until then. */
+/**
+ * Letting an agent use a browser profile waits on the person, and changes nothing until then:
+ * `local-browser.share_profile` on its path and on `/invoke`, with a real owner and a real
+ * "Confirm it's you". Who the bar refuses is pinned in `local-browser-bar.test.ts`.
+ */
 import { randomBytes } from 'node:crypto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Hono } from 'hono';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { noopLogger } from '@dorkos/shared/logger';
 import { createTestDb } from '@dorkos/test-utils/db';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { createLocalBrowserProfileStore } from '../../services/session/local-browser/profile-store.js';
-import { peekHeldStepUp, takeHeldStepUp } from '../../services/core/auth/step-up/step-up-holds.js';
 import { profileLeaseFixture } from '../../services/session/local-browser/__tests__/agent-profile-fixture.js';
 import { createBrowserSharePolicy } from '../../services/session/local-browser/agent-profiles/sharing-policy.js';
-import {
-  mountLocalBrowserProfileRoutes,
-  type LocalBrowserProfileRouteDeps,
-} from '../local-browser-profiles.js';
-import type { ApiEnv } from '../../http/api-chain.js';
-import type { RequestFacts } from '../../http/request-facts.js';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { peekHeldStepUp } from '../../services/core/auth/step-up/step-up-holds.js';
 import { setComputerOwner } from '../../services/core/computer-owner/computer-owner.js';
+import type { LocalBrowserProfileDeps } from '../../services/core/runtime-doors/local-browser/local-browser-door-deps.js';
+import { localBrowserDoorDomain } from '../../services/core/runtime-doors/local-browser/local-browser-doors.js';
+import type { LocalBrowserService } from '../../services/session/local-browser/service.js';
+import { wireLocalBrowserDoors } from '../../startup/steps/capability-wiring/local-browser/local-browser-door-wiring.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
 
-/** The request that confirmed the step-up: the same browser session that held it. */
-const CONFIRMING = { user: { sessionId: 'sess-a' } } as unknown as RequestFacts;
+const key = randomBytes(32);
+const real = createLocalBrowserProfileStore(createTestDb(), () => key);
 
-/** The router's bar as the confirming request meets it: on this computer, and the owner. */
-const bar = vi.hoisted(() => ({ atThisComputer: true, owner: true, person: true, marked: false }));
-vi.mock('../../services/core/auth/gate-policy.js', () => ({
-  isAtThisComputer: () => bar.atThisComputer,
-  personSessionRequired: () => true,
-}));
-vi.mock('../../lib/caller-authority.js', () => ({
-  personHereRefusal: () => (bar.person ? undefined : 'not-a-person'),
-  clearsTheAgentBar: () => true,
-}));
-// The confirming account is this computer's owner unless a test says otherwise.
-setComputerOwner({ is: () => bar.owner, accountId: () => 'made-up-owner' });
-vi.mock('../../http/request-facts.js', () => ({
-  honoRequestFacts: () => ({ user: { sessionId: 'sess-a' } }),
-}));
-
-const agents: Record<string, { name: string; projectPath: string }> = {
-  atlas: { name: 'Atlas', projectPath: '/agents/atlas' },
+let owner: boolean;
+let outsideTurn: boolean;
+let agents: Record<string, { name: string; projectPath: string }>;
+const plain: LocalBrowserProfileDeps = {
+  profiles: real,
+  agent: (id) => agents[id],
+  mayShare: async (agentId, sessionId) => outsideTurn && sessionId === `chat-${agentId}`,
 };
+/** What the doors read now; a test swaps it for real agent pages. */
+let live: LocalBrowserProfileDeps;
 
-function setup(overrides: Partial<LocalBrowserProfileRouteDeps> = {}) {
-  const key = randomBytes(32);
-  const profiles = overrides.profiles ?? createLocalBrowserProfileStore(createTestDb(), () => key);
-  const app = new Hono<ApiEnv>();
-  app.use('*', async (c, next) => {
-    if (c.req.method !== 'GET' && c.req.method !== 'DELETE')
-      c.set('body' as never, (await c.req.json()) as never);
-    await next();
-  });
-  mountLocalBrowserProfileRoutes(app, {
-    profiles,
-    agent: (id) => agents[id],
-    mayShare: async (agentId, sessionId) => !bar.marked && sessionId === `chat-${agentId}`,
-    ...overrides,
-  });
-  const post = (url: string, body: unknown) =>
-    app.request(`${url}?sessionId=chat-${(body as { agentId: string }).agentId}`, {
-      method: 'POST',
-      body: JSON.stringify(body),
-    });
-  return { profiles, app, post };
-}
+/** The doors, reading {@link live} on every call. */
+const wired = wireLocalBrowserDoors({} as LocalBrowserService, {
+  profiles: new Proxy(real, {
+    get: (_target, name) => Reflect.get(live.profiles, name, live.profiles) as unknown,
+  }),
+  agent: (id) => live.agent(id),
+  mayShare: (agentId, sessionId) => live.mayShare!(agentId, sessionId),
+});
+const registry = composeRegistry([localBrowserDoorDomain], { logger: noopLogger, ...wired });
+const harness = frontDoorStepUpHarness(() => [
+  capabilityGroup(localBrowserDoorDomain, wired),
+  { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
+]);
 
-describe('browser profile routes', () => {
-  let t: ReturnType<typeof setup>;
-  beforeEach(() => {
-    bar.atThisComputer = true;
-    bar.owner = true;
-    bar.person = true;
-    bar.marked = false;
-    t = setup();
-  });
-
-  it('re-checks the owner on the confirming request, and binds nothing for anyone else', async () => {
-    for (const confirmer of [
-      { atThisComputer: true, owner: false },
-      { atThisComputer: false, owner: true },
-    ]) {
-      const profile = t.profiles.create(`Work ${String(confirmer.owner)}`);
-      const res = await t.post(`/profiles/${profile.id}/agents`, { agentId: 'atlas' });
-      const { heldActionId } = (await res.json()) as { heldActionId: string };
-      // The sheet was up; the request that confirms it no longer clears the router's bar.
-      Object.assign(bar, confirmer);
-      const result = await takeHeldStepUp(heldActionId)!.commit(CONFIRMING);
-      Object.assign(bar, { atThisComputer: true, owner: true });
-      expect(result).toMatchObject({ status: 403, body: { code: 'owner_only' } });
-      expect(t.profiles.isBound(profile.id, 'atlas', '/agents/atlas')).toBe(false);
-    }
-  });
-
-  it('refuses an agent without creating a step-up card', async () => {
-    const profile = t.profiles.create('Example');
-    bar.person = false;
-    const response = await t.post(`/profiles/${profile.id}/agents`, { agentId: 'atlas' });
-    expect(response.status).toBe(403);
-    expect(response.headers.get('content-type')).toBe('application/problem+json');
-    expect(await response.json()).toMatchObject({
-      status: 403,
-      code: 'person_only',
-      detail: 'Only you can share a browser.',
-    });
-    expect(t.profiles.get(profile.id)?.agentIds).toEqual([]);
-  });
-
-  it('refuses marked turns before asking and again when step-up commits', async () => {
-    const profile = t.profiles.create('Example');
-    bar.marked = true;
-    expect((await t.post(`/profiles/${profile.id}/agents`, { agentId: 'atlas' })).status).toBe(403);
-    bar.marked = false;
-    const response = await t.post(`/profiles/${profile.id}/agents`, { agentId: 'atlas' });
-    const { heldActionId } = (await response.json()) as { heldActionId: string };
-    bar.marked = true;
-    expect(await takeHeldStepUp(heldActionId)!.commit(CONFIRMING)).toMatchObject({
-      status: 403,
-      body: { code: 'outside_turn' },
-    });
-    expect(t.profiles.get(profile.id)?.agentIds).toEqual([]);
-  });
-
-  it('holds a bind for step-up and writes nothing until it passes', async () => {
-    const profile = t.profiles.create('Work');
-    const res = await t.post(`/profiles/${profile.id}/agents`, { agentId: 'atlas' });
-    expect(res.status).toBe(428);
-    const { heldActionId } = (await res.json()) as { heldActionId: string };
-    expect(t.profiles.isBound(profile.id, 'atlas', '/agents/atlas')).toBe(false);
-    const held = peekHeldStepUp(heldActionId)!;
-    expect(held.statement.kind).toBe('browser-profile.bind');
-    // The agent chose its name, so the sentence also names its real folder.
-    expect(held.reason).toContain('/agents/atlas');
-    const result = await takeHeldStepUp(heldActionId)!.commit(CONFIRMING);
-    expect(result.status).toBe(200);
-    expect(t.profiles.isBound(profile.id, 'atlas', '/agents/atlas')).toBe(true);
-  });
-
-  it('refuses at commit time when the agent moved after the person was asked', async () => {
-    const profile = t.profiles.create('Work');
-    agents.moved = { name: 'Moved', projectPath: '/agents/before' };
-    const res = await t.post(`/profiles/${profile.id}/agents`, { agentId: 'moved' });
-    const { heldActionId } = (await res.json()) as { heldActionId: string };
-    agents.moved = { name: 'Moved', projectPath: '/agents/after' };
-    const result = await takeHeldStepUp(heldActionId)!.commit(CONFIRMING);
-    delete agents.moved;
-    expect(result.status).toBe(404);
-    expect(t.profiles.isBound(profile.id, 'moved', '/agents/after')).toBe(false);
-  });
-
-  it('re-checks the agent at commit time', async () => {
-    const profile = t.profiles.create('Work');
-    agents.gone = { name: 'Gone', projectPath: '/agents/gone' };
-    const res = await t.post(`/profiles/${profile.id}/agents`, { agentId: 'gone' });
-    const { heldActionId } = (await res.json()) as { heldActionId: string };
-    delete agents.gone;
-    const result = await takeHeldStepUp(heldActionId)!.commit(CONFIRMING);
-    expect(result.status).toBe(404);
-    expect(t.profiles.isBound(profile.id, 'gone', '/agents/gone')).toBe(false);
-  });
-
-  it('refuses an unknown profile or agent without holding anything', async () => {
-    const profile = t.profiles.create('Work');
-    expect(
-      (await t.post('/profiles/00000000-0000-4000-8000-000000000000/agents', { agentId: 'atlas' }))
-        .status
-    ).toBe(404);
-    expect((await t.post(`/profiles/${profile.id}/agents`, { agentId: 'nobody' })).status).toBe(
-      404
-    );
-  });
+beforeEach(() => {
+  owner = true;
+  outsideTurn = true;
+  agents = { atlas: { name: 'Atlas', projectPath: '/agents/atlas' } };
+  live = plain;
+  setComputerOwner({ is: () => owner, accountId: () => 'made-up-owner' });
 });
 
-it('refuses sharing without a chat selector', async () => {
-  const t = setup();
-  const profile = t.profiles.create('Example');
-  const response = await t.app.request(`/profiles/${profile.id}/agents`, {
-    method: 'POST',
-    body: JSON.stringify({ agentId: 'atlas' }),
+/** Ask to share on the path. */
+const share = (id: string, agentId = 'atlas', sessionId: string | undefined = `chat-${agentId}`) =>
+  harness
+    .call(
+      'post',
+      `/api/local-browser/profiles/${id}/agents${sessionId ? `?sessionId=${sessionId}` : ''}`
+    )
+    .send({ agentId });
+
+/** Ask to share by id. */
+const shareById = (id: string, agentId = 'atlas') =>
+  harness
+    .call('post', '/api/capabilities/local-browser.share_profile/invoke')
+    .send({ id, agentId, sessionId: `chat-${agentId}` });
+
+/** Ask, and return the held action's id. */
+async function held(id: string, agentId = 'atlas'): Promise<string> {
+  const asked = await share(id, agentId);
+  expect(asked.status).toBe(428);
+  return asked.body.heldActionId as string;
+}
+
+describe('letting an agent use a browser profile', () => {
+  it.each([
+    ['its path', share],
+    ['/invoke', shareById],
+  ] as const)('holds for the person on %s, and binds only once they confirm', async (_d, ask) => {
+    const profile = real.create('Work');
+    const asked = await ask(profile.id);
+    expect(asked.status).toBe(428);
+    const hold = peekHeldStepUp(asked.body.heldActionId)!;
+    expect(hold.statement.kind).toBe('browser-profile.bind');
+    // The agent chose its name, so the sentence also names its real folder.
+    expect(hold.reason).toBe(
+      'Atlas (/agents/atlas) can use everything you’re signed in to in this profile.'
+    );
+    expect(real.isBound(profile.id, 'atlas', '/agents/atlas')).toBe(false);
+
+    const confirmed = await harness.confirm(asked.body.heldActionId);
+    expect(confirmed.status).toBe(200);
+    expect(real.isBound(profile.id, 'atlas', '/agents/atlas')).toBe(true);
+    expect(real.get(profile.id)?.agentIds).toEqual(['atlas']);
   });
-  expect(response.status).toBe(403);
+
+  it('refuses a confirm once the owner changed, in its own words, and binds nothing', async () => {
+    const profile = real.create('Work');
+    const id = await held(profile.id);
+    owner = false;
+    const refused = await harness.confirm(id);
+    expect(refused.status).toBe(403);
+    expect(refused.body).toMatchObject({
+      code: 'owner_only',
+      detail: 'Only this DorkOS owner, on this computer, can change who uses a profile.',
+    });
+    expect(real.get(profile.id)?.agentIds).toEqual([]);
+    // Another sign-in learns nothing about the hold.
+    const other = await harness.confirm(id, 'direct', true);
+    expect(other.body.detail).not.toBe(refused.body.detail);
+    // Nothing was spent: the owner may still answer.
+    owner = true;
+    expect((await harness.confirm(id)).status).toBe(200);
+  });
+
+  it('refuses while the agent is in a turn, before asking and again on the confirm', async () => {
+    const profile = real.create('Work');
+    const inTurn = {
+      code: 'outside_turn',
+      detail: 'Wait until this agent’s turn ends, then share.',
+    };
+    outsideTurn = false;
+    const early = await share(profile.id);
+    expect(early.status).toBe(403);
+    expect(early.body).toMatchObject(inTurn);
+
+    outsideTurn = true;
+    const id = await held(profile.id);
+    outsideTurn = false;
+    const late = await harness.confirm(id);
+    expect(late.body).toMatchObject({ status: 403, result: inTurn });
+    expect(real.get(profile.id)?.agentIds).toEqual([]);
+  });
+
+  it.each([
+    ['moved to another folder', { atlas: { name: 'Atlas', projectPath: '/agents/after' } }],
+    ['was removed', {}],
+  ])('refuses the confirm when the agent %s after the person was asked', async (_why, after) => {
+    const profile = real.create('Work');
+    const id = await held(profile.id);
+    agents = after;
+    const refused = await harness.confirm(id);
+    expect(refused.body).toMatchObject({
+      status: 404,
+      result: { detail: 'That agent no longer exists.' },
+    });
+    expect(real.get(profile.id)?.agentIds).toEqual([]);
+  });
+
+  it('refuses a missing profile, agent or chat, and a body it does not know, holding nothing', async () => {
+    const profile = real.create('Work');
+    const missing = await share('00000000-0000-4000-8000-000000000000');
+    expect([missing.status, missing.body.detail]).toEqual([
+      404,
+      'That browser profile no longer exists. Refresh and try again.',
+    ]);
+    expect((await share(profile.id, 'nobody')).status).toBe(404);
+    expect((await share(profile.id, 'atlas', '')).status).toBe(403);
+    const unknown = await harness
+      .call('post', `/api/local-browser/profiles/${profile.id}/agents?sessionId=chat-atlas`)
+      .send({ agentId: 'atlas', extra: true });
+    expect([unknown.status, unknown.body.detail]).toEqual([
+      400,
+      'Check your browser choice and try again.',
+    ]);
+  });
 });
 
 it('with two real agent pages open, sharing for chat A binds only agent A', async () => {
@@ -182,29 +178,22 @@ it('with two real agent pages open, sharing for chat A binds only agent A', asyn
   try {
     await f.personOpen('atlas');
     await f.personOpen('bolt');
-    const mayShare = createBrowserSharePolicy({
-      state: (id) => f.service.personState(id),
-      agentForSession: async (id) => f.facts.get(id)?.agentPath.split('/').at(-1),
-      resolveSessionRuntime: async (id) => ({ type: 'test', bound: f.facts.has(id) }),
-      outsideTurn: async () => null,
-      runtime: () => ({ getLockInfo: () => null }),
-    });
-    const t = setup({
+    live = {
       profiles: f.profiles,
-      mayShare,
+      mayShare: createBrowserSharePolicy({
+        state: (id) => f.service.personState(id),
+        agentForSession: async (id) => f.facts.get(id)?.agentPath.split('/').at(-1),
+        resolveSessionRuntime: async (id) => ({ type: 'test', bound: f.facts.has(id) }),
+        outsideTurn: async () => null,
+        runtime: () => ({ getLockInfo: () => null }),
+      }),
       agent: (id) =>
         ['atlas', 'bolt'].includes(id) ? { name: id, projectPath: `/agents/${id}` } : undefined,
-    });
-    const post = (agentId: string) =>
-      t.app.request('/profiles/default/agents?sessionId=atlas', {
-        method: 'POST',
-        body: JSON.stringify({ agentId }),
-      });
-    expect((await post('bolt')).status).toBe(403);
-    const response = await post('atlas');
-    expect(response.status).toBe(428);
-    const { heldActionId } = (await response.json()) as { heldActionId: string };
-    expect((await takeHeldStepUp(heldActionId)!.commit(CONFIRMING)).status).toBe(200);
+    };
+    expect((await share('default', 'bolt', 'atlas')).status).toBe(403);
+    const asked = await share('default', 'atlas', 'atlas');
+    expect(asked.status).toBe(428);
+    expect((await harness.confirm(asked.body.heldActionId)).status).toBe(200);
     expect(f.profiles.get('default')?.agentIds).toEqual(['atlas']);
   } finally {
     await f.cleanup();

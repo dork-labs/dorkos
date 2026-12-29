@@ -19,7 +19,9 @@ import { noopLogger } from '@dorkos/shared/logger';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import {
   listBackupsCapability,
+  moveBackupCapability,
   removeBackupCapability,
+  setBackupActions,
 } from '../../services/core/config/backups/backup-capabilities.js';
 import { logger } from '../../lib/logger.js';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -30,7 +32,7 @@ import { AuditLog } from '../../services/record/audit/audit-log.js';
 import { initAuditTrail, resetAuditTrail } from '../../services/record/audit/audit-trail.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
-import { createConfigBackupsRoutes } from '../config-backups.js';
+import { installBackupActions } from '../config-backups.js';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 
 const server = swappableServer();
@@ -68,8 +70,8 @@ beforeEach(async () => {
   initConfigManager(home);
   configManager.set('auth', { enabled: false });
   await initBoundary(path.join(root, 'boundary'));
-  // The list and Remove are on the capability mount (DOR-4978); Move stays by hand.
-  const capabilities = [listBackupsCapability, removeBackupCapability];
+  const capabilities = [listBackupsCapability, removeBackupCapability, moveBackupCapability];
+  installBackupActions({ volumesRoot: volumes });
   // Boot's own observer, so the audit trail reads as it does on a running server.
   const registry = composeRegistry(
     [{ name: 'config', capabilities }],
@@ -80,10 +82,6 @@ beforeEach(async () => {
     honoGroupListener([
       { path: '/', routes: createCapabilityHttpRoutes({ registry: () => registry, capabilities }) },
       { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
-      {
-        path: '/api/config/backups',
-        routes: createConfigBackupsRoutes({ volumesRoot: volumes }),
-      },
     ])
   );
   for (const name of [OLDER, OLDER_PRE, MANAGED]) sqliteCopy(path.join(backups, name));
@@ -271,6 +269,67 @@ describe('a person at this computer', () => {
     expect(res.body.destinationPath).toBe(path.join(inside, OLDER_PRE));
     expect(fs.existsSync(path.join(inside, OLDER_PRE))).toBe(true);
     expect(fs.existsSync(path.join(backups, OLDER_PRE))).toBe(false);
+  });
+
+  it('moves on /invoke as on the REST path, and records where each copy went', async () => {
+    const db = createTestDb();
+    initAuditTrail({
+      log: new AuditLog(db),
+      accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
+    });
+    const rest = await request(server.server)
+      .patch(`/api/config/backups/${OLDER}`)
+      .send({ destination: inside });
+    const invoked = await request(server.server)
+      .post('/api/capabilities/config.move_backup/invoke')
+      .send({ name: OLDER_PRE, move: { destination: inside } });
+    expect([rest.status, rest.body]).toEqual([200, { destinationPath: path.join(inside, OLDER) }]);
+    expect([invoked.status, invoked.body]).toEqual([
+      200,
+      { destinationPath: path.join(inside, OLDER_PRE) },
+    ]);
+    const rows = db.select().from(auditEvents).all();
+    expect(rows.map((row) => [row.action, row.targetId, row.outcome])).toEqual([
+      ['backups.copy.move', OLDER, 'ok'],
+      ['capability.invoked', 'config.move_backup', 'ok'],
+      ['backups.copy.move', OLDER_PRE, 'ok'],
+      ['capability.invoked', 'config.move_backup', 'ok'],
+    ]);
+    expect(JSON.stringify(rows[0])).toContain(path.join(inside, OLDER));
+    expect(activity).not.toHaveBeenCalled();
+  });
+
+  it('answers a bad name before a bad body, and every bad body in one sentence', async () => {
+    const asked = async (name: string, body: unknown) => {
+      const res = await request(server.server)
+        .patch(`/api/config/backups/${name}`)
+        .send(body as object);
+      return [res.status, res.body.code, res.body.detail];
+    };
+    expect(await asked('a%20b', {})).toEqual([404, 'not_found', 'That backup is no longer there.']);
+    for (const body of [{}, { destination: 7 }, { destination: inside, extra: true }, []]) {
+      expect(await asked(OLDER, body)).toEqual([
+        400,
+        'invalid_request',
+        'Pick a folder that exists.',
+      ]);
+    }
+    expect(fs.existsSync(path.join(backups, OLDER))).toBe(true);
+  });
+
+  it('says a full disk at its own status, and keeps the original', async () => {
+    setBackupActions({
+      remove: () => 'not_found',
+      move: async () => ({ refused: 'destination_full' }),
+    });
+    const res = await request(server.server)
+      .patch(`/api/config/backups/${OLDER}`)
+      .send({ destination: inside });
+    expect([res.status, res.body.code, res.body.detail]).toEqual([
+      507,
+      'internal_error',
+      'That disk is full. The original stays.',
+    ]);
   });
 
   it('refuses a destination outside the boundary, and keeps the original', async () => {

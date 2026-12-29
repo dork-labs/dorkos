@@ -7,10 +7,13 @@
  * @module routes/capability-http-shape
  */
 import {
+  ACCOUNT_OWNER_PLACE_SENTENCES,
   HTTP_CALLER_FACTS,
+  HTTP_RATE_BUDGETS,
   HTTP_RATE_LIMIT_SENTENCES,
   HTTP_ROOM_CALLER_DOORS,
   HTTP_VARY_HEADERS,
+  REFUSED_CONFIRM_SENTENCES,
   type HttpSurface,
 } from '@dorkos/shared/capabilities';
 
@@ -82,6 +85,25 @@ export function assertHttpShape(id: CapabilityDefinition['id'], http: HttpSurfac
     }
     if (!HTTP_RATE_LIMIT_SENTENCES.includes(rate.detail)) {
       fail('declares a rate limit, so it refuses with a sentence from the closed list');
+    }
+    if (rate.budget !== undefined && !HTTP_RATE_BUDGETS.includes(rate.budget)) {
+      fail('shares a rate limit, so its budget is on the closed list');
+    }
+  }
+  if (http.accountOwnerPlace !== undefined) {
+    if (http.callerBar !== 'account-owner') {
+      fail('asks where its owner is, so it has the account-owner bar');
+    }
+    if (!ACCOUNT_OWNER_PLACE_SENTENCES.includes(http.accountOwnerPlace)) {
+      fail('asks where its owner is, so it refuses with a sentence from the closed list');
+    }
+  }
+  if (http.refusedConfirm !== undefined) {
+    if (http.callerBar === undefined || http.stepUp?.kind !== 'hold') {
+      fail('words a refused confirm, so it has a caller bar and holds for one');
+    }
+    if (!REFUSED_CONFIRM_SENTENCES.includes(http.refusedConfirm)) {
+      fail('words a refused confirm, so its sentence is on the closed list');
     }
   }
   const headers = http.answerHeaders;

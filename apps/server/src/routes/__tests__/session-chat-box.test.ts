@@ -9,7 +9,6 @@
  * field, for a person and for an agent (F38).
  */
 import { describe, expect, it, vi } from 'vitest';
-import { Hono } from 'hono';
 import { sessionDraftSources, sessionMetadata } from '@dorkos/db';
 import type { SendMessageRequest } from '@dorkos/shared/schemas';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
@@ -46,7 +45,8 @@ import {
   MODEL_CONTINUE_PROMPT,
 } from '../../services/session/fleet/continue-on-model.js';
 import { isPersonChatWriteRefusal } from '../session-person-birth.js';
-import { launchRefusalReply } from '../session-route-replies.js';
+import { callerFactsFor } from '../capability-caller-facts.js';
+import { launchRefusalProblem } from '../session-route-replies.js';
 import {
   assertChatBoxTurns,
   STILL_STARTING,
@@ -74,6 +74,11 @@ const AS_AGENT = {
   carriedMarks: { outsider: true as const },
 };
 
+/** Who sent it, as the mount works it out from the request. */
+const senderOf = (facts: Partial<RequestFacts>): ChatBoxMessage['sender'] =>
+  callerFactsFor({ headers: {}, ...facts } as RequestFacts, { callerFacts: ['messageSender'] })!
+    .messageSender!;
+
 /** A message the route checked, from a person unless a case says otherwise. */
 function message(
   sessionId: string,
@@ -87,7 +92,7 @@ function message(
     launch: AS_PERSON,
     clientId: WINDOW,
     workspaceCaller: { trusted: true },
-    facts: { headers: {} } as unknown as RequestFacts,
+    sender: senderOf({}),
     meshCore: mesh,
     ...over,
   };
@@ -106,10 +111,11 @@ function fromAgent(sessionId: string, request: Partial<SendMessageRequest> = {})
 async function send(
   msg: ChatBoxMessage
 ): Promise<{ status: number; body: Record<string, unknown> }> {
-  const app = new Hono();
-  app.post('/m', async (c) => (await handOverChatBox(c as never, turns, msg)) ?? c.body(null, 500));
-  const res = await app.request('/m', { method: 'POST' });
-  return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+  const answer = await handOverChatBox(turns, msg);
+  if (!answer) throw new Error('The run record is not wired.');
+  return 'refused' in answer
+    ? { status: answer.refused.status, body: answer.refused }
+    : { status: 202, body: { ...answer } };
 }
 
 /** The fields the launch path reads from a chat box message, as handed. */
@@ -335,16 +341,11 @@ describe('F42: an account refusal answers the same body as the direct call', () 
     chats.push(id);
     const msg = message(id, { account: 'work' });
     const viaPort = await send(msg);
-    const app = new Hono();
-    app.post('/d', async (c) => {
-      const result = await dispatchSessionMessage(
-        directLaunchOf(msg, { meshCore: undefined, roomSessionPlace: undefined })
-      );
-      return 'refused' in result ? launchRefusalReply(c as never, result) : c.body(null, 500);
-    });
-    const res = await app.request('/d', { method: 'POST' });
-    expect(viaPort.status).toBe(res.status);
-    expect(viaPort.body).toEqual(await res.json());
+    const direct = await dispatchSessionMessage(
+      directLaunchOf(msg, { meshCore: undefined, roomSessionPlace: undefined })
+    );
+    if (!('refused' in direct)) throw new Error('The direct call was not refused.');
+    expect(viaPort.body).toEqual(launchRefusalProblem(direct));
     expect(viaPort.body).toMatchObject({ projectName: 'acme', accountId: 'work' });
   });
 });
@@ -420,12 +421,11 @@ describe('F44: an agent’s message to a busy machine waits instead of failing',
     fillMachine();
     const id = chat();
     const signIn = 'sign-in-chat-box-1';
-    const facts = {
-      headers: {},
-      user: { userId: 'person-1', credential: 'cookie', sessionId: signIn },
-    } as unknown as RequestFacts;
+    const sender = senderOf({
+      user: { userId: 'person-1', credential: 'cookie', sessionId: signIn } as never,
+    });
     try {
-      await send({ ...fromAgent(id, { content: 'later' }), facts });
+      await send({ ...fromAgent(id, { content: 'later' }), sender });
       const [run] = record.store.listForChat(id);
       expect(run).toMatchObject({ status: 'queued', queueMessageId: null });
       endSession(signIn);
@@ -480,14 +480,7 @@ describe('F47: only a test server takes the launch path directly', () => {
     // The route answers this `undefined` with 503 `temporarily_unavailable` and STILL_STARTING.
     const id = chat();
     const unwired = { handOver: () => undefined, port: () => undefined };
-    const app = new Hono();
-    let result: Response | undefined | 'unset' = 'unset';
-    app.post('/m', async (c) => {
-      result = await handOverChatBox(c as never, unwired, message(id, {}));
-      return c.body(null, 204);
-    });
-    await app.request('/m', { method: 'POST' });
-    expect(result).toBeUndefined();
+    expect(await handOverChatBox(unwired, message(id, {}))).toBeUndefined();
     expect(STILL_STARTING).toBe('DorkOS is still starting. Try again in a moment.');
     expect(launched).toEqual([]);
     expect(record.store.listForChat(id)).toEqual([]);

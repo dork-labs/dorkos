@@ -4,13 +4,14 @@
  * agent's private fields left out (`mesh-read-capabilities.ts`), and a
  * person's changes (`mesh-write-capabilities.ts`).
  *
- * Two routes stay by hand for now (`routes/mesh.ts`): `PATCH
- * /api/mesh/agents/:id`, which holds a credits change for "Confirm it's you",
- * and the heartbeat, which a network sign-in may send on purpose.
+ * An agent's details change through `mesh.update_agent` (`agent-update-capability.ts`), open to
+ * agents within its own rules. The heartbeat, which a network sign-in may send on purpose, stays
+ * by hand (`routes/mesh.ts`).
  *
  * @module services/mesh/doors/mesh-capabilities
  */
 import type { CapabilityDomain } from '../../core/capabilities/index.js';
+import { meshUpdateAgentCapability } from './agent-update-capability.js';
 import { meshOf } from './mesh-capability-deps.js';
 import { MESH_READ_CAPABILITIES } from './mesh-read-capabilities.js';
 import { MESH_WRITE_CAPABILITIES } from './mesh-write-capabilities.js';
@@ -19,5 +20,5 @@ import { MESH_WRITE_CAPABILITIES } from './mesh-write-capabilities.js';
 export const meshDomain: CapabilityDomain = {
   name: 'mesh',
   assertDeps: meshOf,
-  capabilities: [...MESH_READ_CAPABILITIES, ...MESH_WRITE_CAPABILITIES],
+  capabilities: [...MESH_READ_CAPABILITIES, ...MESH_WRITE_CAPABILITIES, meshUpdateAgentCapability],
 };

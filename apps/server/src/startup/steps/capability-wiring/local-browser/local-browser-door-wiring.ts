@@ -13,7 +13,7 @@ import { LocalBrowserError } from '../../../../services/session/local-browser/er
  * The doors' deps, as the capability step spreads them in.
  *
  * @param browser - The browser service.
- * @param profiles - The profile routes' deps, once the profile store started.
+ * @param profiles - The profiles and their sharing rules, once the profile store started.
  */
 export function wireLocalBrowserDoors(
   browser: Parameters<typeof localBrowserDoorDepsOf>[0],

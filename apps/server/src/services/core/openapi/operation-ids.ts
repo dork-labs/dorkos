@@ -55,7 +55,7 @@
  * | `GET`    | `/api/health/deep` (no `/api/health/deep/{id}`)         | `health.getDeep`                                  |
  * | `GET`    | `/api/rooms/{id}/entries` (takes `cursor`)              | `rooms.listEntries`                               |
  * | `POST`   | `/api/sessions`                                         | `sessions.create`                                 |
- * | `POST`   | `/api/sessions/{sessionId}/messages`                           | `sessions.createMessages`                         |
+ * | `POST`   | `/api/sessions/{sessionId}/devtools/recording`          | `sessions.createDevtoolsRecording`                |
  * | `POST`   | `/api/canvas/docs/{id}/work/{batchId}/replay`           | `canvas.createDocsWorkReplay`                     |
  * | `POST`   | `/api/session-relay/passkeys/start`                     | `sessionRelay.startPasskeys`                      |
  * | `POST`   | `/api/agents/{agentId}/pause`                           | `agents.pause`                                    |

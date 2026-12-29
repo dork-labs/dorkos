@@ -39,6 +39,7 @@ export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
   'cloud.cancel_link_flow': 'local',
   'cloud.check_account_link': 'local',
   'cloud.release_seat': 'local',
+  'cloud.set_default_credits': 'local',
   'cloud.undo_filled_credits': 'local',
   'cloud.dismiss_credits_notice': 'local',
   'cloud.cancel_move': 'local',
@@ -47,6 +48,8 @@ export const ACCOUNT_READS: Readonly<Record<string, DorkosToolRead>> = {
   'cloud.get_community_sign_in_hosts': 'local',
   // DorkBot's first-run welcome (DOR-4978): the #team entry this server posted.
   'onboarding.post_welcome': 'local',
+  // The first run's pick: this server's own settings, and sentences written here.
+  'onboarding.apply_first_run': 'local',
   // The owner's spend limit and an app's price (DOR-4978): the spending summary DorkOS keeps.
   'connectors.set_spending_limit': 'local',
   'connectors.set_spending_price': 'local',

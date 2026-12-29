@@ -34,14 +34,14 @@ import {
 } from '../../services/core/capabilities/context/owner-authority.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import {
-  BACKUPS_BAR_COPY,
   listBackupsCapability,
+  moveBackupCapability,
   removeBackupCapability,
 } from '../../services/core/config/backups/backup-capabilities.js';
 import { env } from '../../env.js';
+import { installBackupActions } from '../config-backups.js';
 import { createCapabilityHttpRoutes } from '../capability-http.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
-import { createConfigBackupsRoutes } from '../config-backups.js';
 
 const OWNER_ID = 'user-owner';
 const ID = 'config.list_backups';
@@ -56,7 +56,7 @@ const NOT_HERE = {
   detail: 'Do this on the computer DorkOS runs on.',
 };
 
-const capabilities = [listBackupsCapability, removeBackupCapability];
+const capabilities = [listBackupsCapability, removeBackupCapability, moveBackupCapability];
 const registry = composeRegistry([{ name: 'config', capabilities }], { logger: noopLogger });
 
 let home: string;
@@ -88,6 +88,7 @@ beforeAll(() => {
   initConfigManager(home);
   db = createTestDb();
   initAuth(db, home);
+  installBackupActions();
 });
 afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
 
@@ -103,7 +104,7 @@ afterEach(() => {
   mutable.DORKOS_ALLOW_INSECURE_BIND = bindBefore;
 });
 
-/** The mount, `/invoke` and the Backups hand routes, with no chain in front. */
+/** The mount and `/invoke`, with no chain in front. */
 function app(): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
   router.use(async (c, next) => {
@@ -113,7 +114,6 @@ function app(): Hono<ApiEnv> {
   });
   router.route('/', createCapabilityHttpRoutes({ registry: () => registry, capabilities }));
   router.route('/api/capabilities', createCapabilitiesInvokeRoutes(registry));
-  router.route('/api/config/backups', createConfigBackupsRoutes());
   return router;
 }
 
@@ -153,7 +153,7 @@ async function send(method: string, url: string, caller: Caller, body: unknown =
 const GONE = 'dork-20260101-daily.db';
 
 /**
- * The list's two doors, then Remove's two and the Move hand route's for a copy that isn't there
+ * The list's two doors, then Remove's two and Move's two for a copy that isn't there
  * ({@link GONE}).
  */
 async function everyDoor(caller: Caller) {
@@ -163,11 +163,15 @@ async function everyDoor(caller: Caller) {
     await send('DELETE', `/api/config/backups/${GONE}`, caller),
     await send('POST', '/api/capabilities/config.remove_backup/invoke', caller, { name: GONE }),
     await send('PATCH', `/api/config/backups/${GONE}`, caller, { destination: home }),
+    await send('POST', '/api/capabilities/config.move_backup/invoke', caller, {
+      name: GONE,
+      move: { destination: home },
+    }),
   ];
 }
 
 /** Every door of {@link everyDoor} giving one refusal. */
-const onEveryDoor = (refusal: typeof NOT_HERE) => Array.from({ length: 5 }, () => refusal);
+const onEveryDoor = (refusal: typeof NOT_HERE) => Array.from({ length: 6 }, () => refusal);
 
 const OWNER: RequestUser = { userId: OWNER_ID, credential: 'cookie' };
 const MEMBER: RequestUser = { userId: 'user-member', credential: 'cookie' };
@@ -176,7 +180,7 @@ const KEY: RequestUser = { userId: OWNER_ID, credential: 'api-key', credentialId
 /** `[name, login on, owner exists, user, caller, the refusal]`. */
 type Row = readonly [string, boolean, boolean, RequestUser | undefined, Caller, typeof NOT_HERE];
 
-describe('who it refuses: the same on the REST paths, on /invoke and on the hand route', () => {
+describe('who it refuses: the same on the REST paths and on /invoke', () => {
   const ROWS: readonly Row[] = [
     [
       'an agent header',
@@ -414,7 +418,7 @@ describe('below the mount', () => {
     expect(() =>
       compose({ http, mcp: { toolName: 'probe_backups', servers: ['external'] } })
     ).toThrow(/no MCP surface/);
-    expect(BACKUPS_BAR_COPY).toEqual({
+    expect(listBackupsCapability.surfaces.http?.personAtThisComputerCopy).toEqual({
       personOnly: PERSON_ONLY.detail,
       notHere: NOT_HERE.detail,
     });

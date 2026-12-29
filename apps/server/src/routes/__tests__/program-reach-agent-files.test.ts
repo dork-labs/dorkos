@@ -10,10 +10,12 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import os from 'node:os';
 import path from 'node:path';
 import type { MeshCore } from '@dorkos/mesh';
+import { Hono } from 'hono';
 import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
+import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
 import { initBoundary } from '../../lib/boundary.js';
@@ -24,7 +26,12 @@ import { setAgentHomeRegistry } from '../../services/core/agent-identity/agent-h
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { markIngress, type RequestIngress } from '../../services/core/remote/ingress-mark.js';
 import { createAgentsRoutes } from '../agents.js';
-import { createMeshRoutes } from '../mesh.js';
+import { noopLogger } from '@dorkos/shared/logger';
+import { composeRegistry } from '../../services/core/capabilities/index.js';
+import { meshDomain } from '../../services/mesh/doors/mesh-capabilities.js';
+import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
+import { createCapabilityHttpRoutes } from '../capability-http.js';
+import { meshDoorPorts } from './mesh/mesh-read-views.js';
 
 const target = swappableServer();
 useProgramKeys([
@@ -100,14 +107,25 @@ beforeEach(() => {
       return { id: AGENT_ID, name: 'made-up-agent', runtime: 'claude-code' };
     },
   } as unknown as MeshCore;
-  const listener = honoGroupListener(
-    [
-      { path: '/api/agents', routes: createAgentsRoutes() },
-      { path: '/api/mesh', routes: createMeshRoutes({ meshCore }) },
-    ],
-    // Where `http/hono-api.ts` mounts it: after the chain, ahead of the hand groups.
-    { before: keyLevelGate }
-  );
+  const registry = composeRegistry([meshDomain], {
+    logger: noopLogger,
+    meshDeps: { meshCore, ...meshDoorPorts },
+  });
+  // Where `http/hono-api.ts` mounts them: the mount, then the key gate ahead of the hand groups.
+  const listener = honoGroupListener([
+    {
+      path: '/',
+      routes: createCapabilityHttpRoutes({
+        registry: () => registry,
+        capabilities: meshDomain.capabilities,
+      }),
+    },
+    { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
+    {
+      path: '/api/agents',
+      routes: new Hono<ApiEnv>().use(keyLevelGate).route('/', createAgentsRoutes()),
+    },
+  ]);
   target.mount((req, res) => {
     if (via !== 'direct') markIngress(req, via);
     listener(req, res);
@@ -126,6 +144,12 @@ const write = (headers: Record<string, string> = {}, body: object = { memoryCont
     .send(body);
 const writeMesh = (headers: Record<string, string>, body: object = { persona: 'made-up' }) =>
   request(target.server).patch(`/api/mesh/agents/${AGENT_ID}`).set(headers).send(body);
+/** The same change by the capability's id. */
+const invokeMesh = (headers: Record<string, string>, patch: object = { persona: 'made-up' }) =>
+  request(target.server)
+    .post('/api/capabilities/mesh.update_agent/invoke')
+    .set(headers)
+    .send({ agentId: AGENT_ID, patch });
 const WAYS = ['direct', 'own-tunnel', 'managed'] as const;
 
 describe.each([false, true])('an agent’s files, login on: %s', (login) => {
@@ -139,8 +163,10 @@ describe.each([false, true])('an agent’s files, login on: %s', (login) => {
         const refused = await write(key);
         expect(refused.status).toBe(403);
         expect(refused.body.code).toBe('person_only');
+        expect((await invokeMesh(key)).status).toBe(403);
       }
       expect(readFileSync(memory, 'utf8')).toBe(BEFORE);
+      expect(meshWrites).toEqual([]);
     }
   );
 
@@ -154,7 +180,13 @@ describe.each([false, true])('an agent’s files, login on: %s', (login) => {
         'X-DorkOS-Approval': 'made-up-approval',
       };
       const color = { color: '#112233' };
-      for (const refused of [await write(key), await writeMesh(key), await writeMesh(key, color)]) {
+      for (const refused of [
+        await write(key),
+        await writeMesh(key),
+        await writeMesh(key, color),
+        await invokeMesh(key),
+        await invokeMesh(key, color),
+      ]) {
         expect(refused.status).toBe(403);
         expect(refused.body.code).toBe('forbidden');
       }
@@ -164,7 +196,8 @@ describe.each([false, true])('an agent’s files, login on: %s', (login) => {
     expect((await write(allFull)).status).toBe(200);
     expect(readFileSync(memory, 'utf8')).toContain(AFTER);
     expect((await writeMesh(allFull)).status).toBe(200);
-    expect(meshWrites).toHaveLength(1);
+    expect((await invokeMesh(allFull)).status).toBe(200);
+    expect(meshWrites).toHaveLength(2);
   });
 
   it('take the command line’s saved key at this computer only', async () => {
@@ -173,11 +206,13 @@ describe.each([false, true])('an agent’s files, login on: %s', (login) => {
       via = ingress;
       expect((await write(all)).status).toBe(403);
       expect((await writeMesh(all)).status).toBe(403);
+      expect((await invokeMesh(all)).status).toBe(403);
     }
     expect(readFileSync(memory, 'utf8')).toBe(BEFORE);
     via = 'direct';
     expect((await write(all)).status).toBe(200);
     expect((await writeMesh(all)).status).toBe(200);
+    expect((await invokeMesh(all)).status).toBe(200);
     expect(readFileSync(memory, 'utf8')).toContain(AFTER);
   });
 });

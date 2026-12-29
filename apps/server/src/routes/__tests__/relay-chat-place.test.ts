@@ -13,13 +13,11 @@
  */
 import os from 'node:os';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Hono } from 'hono';
 import request from '@dorkos/test-utils/supertest';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { createTestDb } from '@dorkos/test-utils/db';
 import { sessionMetadata, type Db } from '@dorkos/db';
 import type { RelayCore } from '@dorkos/relay';
-import type { ApiEnv } from '../../http/api-chain.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import {
@@ -32,8 +30,11 @@ import {
   PROTECTED_CHAT_MESSAGE,
 } from '../../services/session/launch/launch-caller.js';
 import { createRelayRoutes } from '../relay.js';
-import { registerSessionQueueRoutes } from '../session-queue-handler.js';
-import { mountSessionSendMessage } from '../session-send-message.js';
+import { setQueuedMessageControl } from '../../services/core/runtime-doors/chat-turns/queued-message-capabilities.js';
+import { queuedMessageControl } from '../session-queue-handler.js';
+import { chatReadRoutes } from './chat-read-routes.js';
+import { sendMessageControl } from '../session-send-message.js';
+import { setSendMessageControl } from '../../services/core/runtime-doors/chat-turns/send-message-capability.js';
 import { createMockRelayCore, target, useLoginOffConfig } from './relay/relay.fixtures.js';
 import { registerClaudeCodeFacts } from '../../startup/register-claude-code-facts.js';
 
@@ -99,9 +100,8 @@ function chat(
 
 /** The Relay routes and the sessions queue routes on one `/api` chain. */
 function mount(): void {
-  const sessions = new Hono<ApiEnv>();
-  registerSessionQueueRoutes(sessions, mesh as never);
-  mountSessionSendMessage(sessions, { meshCore: mesh as never });
+  setQueuedMessageControl(queuedMessageControl(mesh as never, () => true));
+  setSendMessageControl(sendMessageControl({ meshCore: mesh as never }, () => true));
   target.mount(
     honoGroupListener(
       [
@@ -119,7 +119,7 @@ function mount(): void {
             }),
           }),
         },
-        { path: '/api/sessions', routes: sessions },
+        { path: '/', routes: chatReadRoutes() },
       ],
       {
         before: async (c, next) => {
@@ -439,10 +439,9 @@ describe('which chat a message reaches', () => {
       const queue = await request(target.server)
         .delete(`/api/sessions/${RUNTIME_ONLY_CHAT}/queue/waiting-1`)
         .set(unnamed);
-      expect(sessions.status).toBe(403);
-      expect(sessions.body.detail).toBe(PROTECTED_CHAT_MESSAGE);
-      expect(queue.status).toBe(403);
-      expect(queue.body.detail).toBe(PROTECTED_CHAT_MESSAGE);
+      // Both doors refuse that caller before they look at the chat.
+      expect([sessions.status, sessions.body.code]).toEqual([403, 'forbidden']);
+      expect([queue.status, queue.body.code]).toEqual([403, 'forbidden']);
     });
 
     it('is delivered in a folder no agent owns, on both routes alike', async () => {

@@ -14,11 +14,7 @@
 import { describe, it, expect } from 'vitest';
 import type { RequestUser } from '../../services/core/auth/session-gate.js';
 import { requestFactsFor } from '../../http/__tests__/described-request.js';
-import {
-  OPERATOR_COOKIE_REQUIRED_CODE,
-  isPersonAtTheApp,
-  requireOperatorCookieUnderLogin,
-} from '../caller-authority.js';
+import { isPersonAtTheApp, requireOperatorCookieUnderLogin } from '../caller-authority.js';
 
 const KEY: RequestUser = {
   userId: 'user_owner',
@@ -42,7 +38,7 @@ describe("on a request's facts", () => {
         'this',
         () => true
       );
-      expect(refusal?.code).toBe(OPERATOR_COOKIE_REQUIRED_CODE);
+      expect(refusal?.code).toBe('operator_cookie_required');
       expect(refusal?.status).toBe(403);
     });
 
@@ -52,7 +48,7 @@ describe("on a request's facts", () => {
         'this',
         () => true
       );
-      expect(refusal?.code).toBe(OPERATOR_COOKIE_REQUIRED_CODE);
+      expect(refusal?.code).toBe('operator_cookie_required');
     });
 
     it('allows a person signed in to the cockpit', async () => {

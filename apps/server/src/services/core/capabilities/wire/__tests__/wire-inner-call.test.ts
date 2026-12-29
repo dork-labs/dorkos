@@ -119,8 +119,12 @@ function askFor(target: CapabilityDefinition, fromComputer: boolean) {
 describe('an action asked for through permissions.request_access', () => {
   it('covers every refused action an agent has a tool for', () => {
     const covered = new Set(REFUSED.map(gateName));
-    // A browser preset is a person's: no agent has a tool for it.
-    expect([...WIRE_BUCKET_3].filter((id) => !covered.has(id))).toEqual(['mcp.browser_preset']);
+    // A browser preset is a person's, and `mesh.update_agent` is the app's own path: no agent has a
+    // tool for either.
+    expect([...WIRE_BUCKET_3].filter((id) => !covered.has(id))).toEqual([
+      'mcp.browser_preset',
+      'mesh.update_agent',
+    ]);
   });
 
   it.each(REFUSED.map((c) => [gateName(c), c] as const))(

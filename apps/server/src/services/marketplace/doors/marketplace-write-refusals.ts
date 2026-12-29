@@ -111,7 +111,7 @@ const ID_IN_USE: { name: AdapterError['name']; code: AdapterErrorCode } = {
  * @param err - What was thrown.
  * @returns The problem, or `null` for any other error.
  */
-export function adapterClash(err: unknown): Problem | null {
+function adapterClash(err: unknown): Problem | null {
   if (!(err instanceof Error) || err.name !== ID_IN_USE.name) return null;
   if (!('code' in err) || err.code !== ID_IN_USE.code) return null;
   return problemBody('conflict', {

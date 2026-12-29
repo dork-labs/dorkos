@@ -1,10 +1,9 @@
 /**
  * Route guard for an agent's runtime, model and effort (DOR-2328).
  *
- * Mounted on the two routes that edit an agent's manifest, `PATCH
- * /api/agents/current` and `PATCH /api/mesh/agents/:id`, ahead of their
- * handlers, so the refusal comes before anything is read or written. The
- * reasoning, and who is and is not asked, lives with the rule it enforces in
+ * Mounted on `PATCH /api/agents/current`, ahead of its handler, so the refusal
+ * comes before anything is read or written. The reasoning, and who is and is not
+ * asked, lives with the rule it enforces in
  * `services/core/operator/agent-execution.ts`. A second guard keeps a network
  * sign-in from rewriting an agent's instructions (DOR-3037).
  *

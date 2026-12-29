@@ -37,6 +37,10 @@ const TASK_STEP_UP_WRITES_ONLY = 'The task step-up asks only before a write, and
 const SESSION_READS_FOLD_THE_GUARD =
   'The chat reads fold the session read guard in: an agent gets 404 for a chat it may not read.';
 
+/** Why the doors that start or shape a turn (`runtime-doors/chat-turns/`) may skip the session read guard. */
+const CHAT_TURNS_FOLD_THE_GUARD =
+  'The call folds the session read guard in, ahead of its own checks: an agent gets 404 for a chat it may not read.';
+
 /** Why a chat's settings and its open (`runtime-doors/chat-writes/`) may skip the session read guard. */
 const CHAT_WRITES_FOLD_THE_GUARD =
   'The call folds the session read guard in, ahead of its own checks: an agent gets 404 for a chat it may not read.';
@@ -110,6 +114,36 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
   'GET /api/sessions/:sessionId/queue skips ALL /api/sessions/:id/*': covers(
     1,
     SESSION_READS_FOLD_THE_GUARD
+  ),
+  // Sending a message, and changing what waits there (`runtime-doors/chat-turns/`).
+  'POST /api/sessions/:sessionId/messages skips ALL /api/sessions/:id/*': covers(
+    1,
+    CHAT_TURNS_FOLD_THE_GUARD
+  ),
+  'PATCH /api/sessions/:sessionId/queue/:messageId skips ALL /api/sessions/:id/*': covers(
+    1,
+    CHAT_TURNS_FOLD_THE_GUARD
+  ),
+  'DELETE /api/sessions/:sessionId/queue/:messageId skips ALL /api/sessions/:id/*': covers(
+    1,
+    CHAT_TURNS_FOLD_THE_GUARD
+  ),
+  'POST /api/sessions/:sessionId/queue/:messageId/steer skips ALL /api/sessions/:id/*': covers(
+    1,
+    CHAT_TURNS_FOLD_THE_GUARD
+  ),
+  // A runtime's own command, a widget click, and an answer to what the chat waits on.
+  'POST /api/sessions/:sessionId/command-intents/:intent skips ALL /api/sessions/:id/*': covers(
+    1,
+    CHAT_TURNS_FOLD_THE_GUARD
+  ),
+  'POST /api/sessions/:sessionId/ui-action skips ALL /api/sessions/:id/*': covers(
+    1,
+    CHAT_TURNS_FOLD_THE_GUARD
+  ),
+  'POST /api/sessions/:sessionId/answers skips ALL /api/sessions/:id/*': covers(
+    1,
+    CHAT_TURNS_FOLD_THE_GUARD
   ),
   // A chat continued on another runtime folds it in too (`runtime-doors/runtime-move-capabilities.ts`).
   'GET /api/sessions/:sessionId/continue-on-runtime skips ALL /api/sessions/:id/*': covers(
@@ -425,6 +459,11 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       `${door} skips ALL /api/local-browser/*`,
       covers(1, 'Its `local-browser` bar runs the same check, `refuseLocalBrowserCaller`, first.'),
     ])
+  ),
+  // Restarting the server (`runtime-doors/server/server-restart-capability.ts`, DOR-4978).
+  'POST /api/admin/restart skips ALL /api/admin/*': covers(
+    1,
+    'The capability declares the desktop-managed precheck, which answers the same 409 first.'
   ),
   // The page a sign-in ends on (DOR-4978): both doors declare the `place` bar.
   ...Object.fromEntries(

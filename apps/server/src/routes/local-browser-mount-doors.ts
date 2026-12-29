@@ -10,6 +10,7 @@
 export const LOCAL_BROWSER_MOUNT_DOORS: readonly string[] = [
   'GET /api/local-browser/capabilities',
   'GET /api/local-browser/profiles',
+  'POST /api/local-browser/profiles/:id/agents',
   'DELETE /api/local-browser/profiles/:id/agents/:agentId',
   'DELETE /api/local-browser/handoff',
   'DELETE /api/local-browser/profiles/:id',

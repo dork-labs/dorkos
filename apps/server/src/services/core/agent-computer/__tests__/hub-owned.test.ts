@@ -98,6 +98,7 @@ const MINI_APP_WRITES: HomeOwnedRow[] = [
 const HOME_OWNED: HomeOwnedRow[] = [
   ['diff.revert', { cwd: '/made-up', path: 'a.ts', sessionId: 'made-up-chat' }, 'reviewed edits'],
   ['relay.add_mailbox', { subject: 'made-up.mailbox' }, 'connections'],
+  ['admin.restart', {}, 'restarts'],
   ['config.set_default_agent', { value: 'scout' }, 'settings'],
   [
     'templates.create',
@@ -191,6 +192,7 @@ describe('the hub-owned table', () => {
       'mesh_deny',
       'mesh.register_agent',
       'mesh.remove_agent',
+      'mesh.update_agent',
       'mesh.delete_agent_data',
       'mesh.deny_folder',
       'tasks_create',
@@ -303,6 +305,7 @@ describe('the gates that run actions', () => {
     ['local-browser.step_history', {}, 'browser'],
     ['local-browser.pause', {}, 'browser'],
     ['local-browser.resume', {}, 'browser'],
+    ['local-browser.share_profile', {}, 'browser'],
     ['local-browser.open_sign_in_window', {}, 'browser'],
     ['local-browser.finish_sign_in', {}, 'browser'],
     ['local-browser.hand_back', {}, 'browser'],
@@ -321,6 +324,7 @@ describe('the gates that run actions', () => {
     ['harness.move_skill', { projectPath: '/made-up', name: 'made-up' }, 'agent files'],
     ['lan-access.set', { enabled: false }, 'network access'],
     ['session-relay.set_level', { level: 'chat' }, 'chat from the web'],
+    ['session-relay.link_hub', { linkCode: 'made-up@hub.example.test' }, 'chat from the web'],
     ['feedback.create', { kind: 'bug', message: 'made up' }, 'reports to the DorkOS team'],
     // An agent on an agent computer leaves what its home owns alone.
     ...HOME_OWNED,
@@ -337,6 +341,7 @@ describe('the gates that run actions', () => {
       'packages',
     ],
     ['marketplace.create_update_check', { name: 'made-up-package' }, 'packages'],
+    ['marketplace.preview_package', { name: 'made-up-package', options: {} }, 'packages'],
   ])('refuses %s through invoke, not approvable', async (id, input, what) => {
     expect(HUB_OWNED_ACTIONS.get(id)).toBe(what);
     const registry = composeCapabilityRegistryForDocs();

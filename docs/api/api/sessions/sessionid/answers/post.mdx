@@ -13,9 +13,9 @@ _openapi:
       - content: 'One door for every answer: the body names its `kind`. `approve` and
           `deny` answer one tool call; `approve-batch` and `deny-batch` answer
           several; `answer` answers an AskUserQuestion; `elicitation` answers an
-          MCP server’s form. A body that mixes two kinds is refused. Away from
-          this computer, a yes needs fresh confirmation bound to the pending
-          request, and a batch yes of more than one is refused: confirm each
+          MCP server’s form. A body that mixes two kinds is refused. An Always
+          allow needs fresh confirmation bound to the pending request. Away from
+          this computer, a batch yes of more than one is refused: confirm each
           request separately. Denying does not ask for confirmation.'
 ---
 

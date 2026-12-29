@@ -10,6 +10,7 @@ import type { PageCaller } from '../../../lib/paging/caller-reader-key.js';
 
 import type { CapabilityDeps } from '../../core/capabilities/index.js';
 import type { ActivityService } from '../../record/activity/activity-service.js';
+import type { AgentUpdatePort } from './agent-update-capability.js';
 import type { seedHeartbeatFile } from '../../heartbeats/heartbeat-file.js';
 
 declare module '../../core/capabilities/capability-definition.js' {
@@ -70,6 +71,8 @@ export interface MeshCapabilityDeps extends MeshTopologySources {
    * `services/heartbeats/heartbeat-file.ts`'s own.
    */
   seedHeartbeatFile: typeof seedHeartbeatFile;
+  /** The checks and the write behind `mesh.update_agent` (`routes/mesh-agent-patch-http.ts`). */
+  agentUpdate: AgentUpdatePort;
 }
 
 /**

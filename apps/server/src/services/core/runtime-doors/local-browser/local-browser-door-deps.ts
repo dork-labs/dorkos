@@ -21,12 +21,24 @@ import type { BrowserRefusalFacts } from './local-browser-refusals.js';
 /** The browser service's human controls the doors call. */
 type LocalBrowserControls = Pick<LocalBrowserService, 'handover' | 'personSession'>;
 
+/** The named profiles, and what decides whether one may be shared with an agent. */
+export interface LocalBrowserProfileDeps {
+  /** The profile records. */
+  profiles: LocalBrowserProfileStore;
+  /** Share admission for the explicitly selected agent chat and its live turn. */
+  mayShare?(agentId: string, sessionId?: string): Promise<boolean>;
+  /** The registered agent with this id and its folder's real path, or undefined. */
+  agent(agentId: string): { name: string; projectPath: string } | undefined;
+}
+
 /** What the doors read from the composition root. */
 export interface LocalBrowserDoorDeps {
   /** The browser modes this computer has (`LocalBrowserService.capabilities`). */
   modes: () => LocalBrowserCapabilities;
   /** The named profiles and who may use them (`LocalBrowserProfileStore`). */
-  profiles: Pick<LocalBrowserProfileStore, 'list' | 'get' | 'unbind'>;
+  profiles: Pick<LocalBrowserProfileStore, 'list' | 'get' | 'bind' | 'unbind'>;
+  /** Which agents a profile may be shared with, and when. */
+  sharing: Pick<LocalBrowserProfileDeps, 'mayShare' | 'agent'>;
   /** The browser's handoff and the person's page controls. */
   controls: LocalBrowserControls;
   /** Clearing a profile's sign-ins, or deleting it (`LocalBrowserService.profileRemoval`). */
@@ -58,12 +70,12 @@ type BrowserService = Pick<
  * where the hand routes did not run either.
  *
  * @param browser - The browser service.
- * @param profiles - The profile routes' deps, once the profile store started.
+ * @param profiles - The profiles and their sharing rules, once the profile store started.
  * @param wiring - Boot's test for a browser refusal, and the audit trail's writer.
  */
 export function localBrowserDoorDepsOf(
   browser: BrowserService,
-  profiles: { profiles: LocalBrowserProfileStore } | undefined,
+  profiles: LocalBrowserProfileDeps | undefined,
   wiring: Pick<LocalBrowserDoorDeps, 'refusalOf' | 'audit'>
 ): Pick<CapabilityDeps, 'localBrowserDoorDeps'> {
   if (!profiles) return {};
@@ -72,6 +84,7 @@ export function localBrowserDoorDepsOf(
     localBrowserDoorDeps: {
       modes: () => browser.capabilities(),
       profiles: store,
+      sharing: profiles,
       controls: browser,
       removal: {
         forget: (profileId) => browser.profileRemoval.forget(profileId),

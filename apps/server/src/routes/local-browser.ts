@@ -1,7 +1,6 @@
 /**
- * The Agent browser's human controls still served by hand: reading the browser's state, which a
- * viewer may ask for with its own headers, and letting an agent use a profile, which waits on
- * "Confirm it's you". Every other control is a capability on the mount, behind the same bar
+ * The Agent browser's one human control still served by hand: reading the browser's state, which a
+ * viewer may ask for with its own headers. Every other control is a capability on the mount, behind the same bar
  * (`services/core/runtime-doors/local-browser/local-browser-doors.ts`). Agent actions travel through the
  * capability gate.
  */
@@ -29,24 +28,18 @@ import {
   browserRefusalCode,
   browserRefusalSentence,
 } from '../services/core/runtime-doors/local-browser/local-browser-refusals.js';
-import {
-  mountLocalBrowserProfileRoutes,
-  type LocalBrowserProfileRouteDeps,
-} from './local-browser-profiles.js';
 
 /** What a browser viewer that lost its standing is told. */
 const VIEWER_DENIED = 'Open the browser view again.';
 
 /**
- * Mount the hand-served human controls under /api/local-browser.
+ * Mount the hand-served state read under /api/local-browser.
  *
  * @param service - The browser service.
- * @param profiles - The profile routes' deps, once the profile store started.
  * @param viewers - The browser viewers, for a viewer's own state read.
  */
 export function createLocalBrowserRoutes(
   service: LocalBrowserService,
-  profiles?: LocalBrowserProfileRouteDeps,
   viewers?: BrowserViewerRegistry
 ): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
@@ -113,6 +106,5 @@ export function createLocalBrowserRoutes(
     viewers.assertLive(person, id, nonce);
     return c.json(state);
   });
-  if (profiles) mountLocalBrowserProfileRoutes(router, profiles);
   return router;
 }
