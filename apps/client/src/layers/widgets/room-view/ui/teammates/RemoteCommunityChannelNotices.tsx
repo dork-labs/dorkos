@@ -6,7 +6,8 @@ export function RemoteCommunityChannelNotices({
   status,
   loadFailed,
   canEnroll,
-  onOpenMembers,
+  onChangeWake,
+  onWakeKept,
 }: {
   community: string;
   /** The channel's live stream: `live`, or why it isn't. */
@@ -14,7 +15,10 @@ export function RemoteCommunityChannelNotices({
   loadFailed: boolean;
   /** Whether the owner may add an agent here. */
   canEnroll: boolean;
-  onOpenMembers: () => void;
+  /** Open Members at who can wake the owner's agents. */
+  onChangeWake: () => void;
+  /** The owner kept what DorkOS set, so its notice is gone. */
+  onWakeKept: () => void;
 }) {
   return (
     <>
@@ -33,7 +37,8 @@ export function RemoteCommunityChannelNotices({
       <RemoteCommunityWakeNotice
         community={community}
         canEnroll={canEnroll}
-        onChange={onOpenMembers}
+        onChange={onChangeWake}
+        onKept={onWakeKept}
       />
     </>
   );

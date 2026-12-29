@@ -182,7 +182,8 @@ export function RemoteCommunitySurface({
     heldReceipts.current = receipts;
   }, [receipts]);
   const [receiptRevision, setReceiptRevision] = useState(0);
-  const [showMembers, setShowMembers] = useState(false);
+  // `null` while Members is closed; open, how often it was asked to show who can wake their agents.
+  const [members, setMembers] = useState<number | null>(null);
   const [dialog, setDialog] = useState<'rules' | 'name' | null>(null);
   const [reporting, setReporting] = useState<RemoteCommunityEntry | null>(null);
   const conduct = useRemoteCommunityConduct({
@@ -419,9 +420,9 @@ export function RemoteCommunitySurface({
               variant="ghost"
               size="sm"
               disabled={removed}
-              onClick={() => setShowMembers(!showMembers)}
+              onClick={() => setMembers(members === null ? 0 : null)}
             >
-              {showMembers ? 'Hide members' : 'Members'}
+              {members === null ? 'Members' : 'Hide members'}
             </Button>
           )}
           {conduct.standing?.rules.text && (
@@ -481,11 +482,13 @@ export function RemoteCommunitySurface({
               status={stream.status}
               loadFailed={roomQuery.isError}
               canEnroll={access.capabilities.enrollAgent}
-              onOpenMembers={() => setShowMembers(true)}
+              onChangeWake={() => setMembers((times) => (times ?? 0) + 1)}
+              onWakeKept={() => composer.current?.focusUnlessTouch()}
             />
-            {showMembers && (
+            {members !== null && (
               <RemoteCommunityRoster
                 roster={roster.data}
+                showWake={members}
                 failed={roster.isError}
                 canMention={canPost}
                 onMention={(handle) => {

@@ -197,7 +197,7 @@ describe('a space that asks who can wake the agents first', () => {
 });
 
 describe('the note that DorkOS saved who can wake the agents', () => {
-  const NOTE = 'DorkOS set this space so only you can wake your agents. Change it in Members.';
+  const NOTE = 'Only you can wake your agents in this space. DorkOS set this to start.';
 
   it('shows where to change it, and goes once the owner keeps it', async () => {
     const transport = withSpacesExperiment(createMockTransport());
@@ -210,20 +210,22 @@ describe('the note that DorkOS saved who can wake the agents', () => {
       return { wakeAgentsFrom: to };
     });
     const openMembers = vi.fn();
+    const kept = vi.fn();
     render(
       <QueryClientProvider
         client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
       >
         <TransportProvider transport={transport}>
-          <RemoteCommunityWakeNotice community="a" canEnroll onChange={openMembers} />
+          <RemoteCommunityWakeNotice community="a" canEnroll onChange={openMembers} onKept={kept} />
         </TransportProvider>
       </QueryClientProvider>
     );
     expect(await screen.findByText(NOTE)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Open Members' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Change in Members' }));
     expect(openMembers).toHaveBeenCalledOnce();
     fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
     await waitFor(() => expect(screen.queryByText(NOTE)).not.toBeInTheDocument());
     expect(transport.setCommunityWakeAgentsFrom).toHaveBeenCalledWith('a', 'me');
+    await waitFor(() => expect(kept).toHaveBeenCalledOnce());
   });
 });

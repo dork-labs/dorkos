@@ -21,7 +21,7 @@
     "apps/client/src/layers/shared/model/app-store/app-store-canvas.ts": 685,
     "apps/client/src/layers/shared/ui/navigation-layout.tsx": 570,
     "apps/client/src/layers/shared/ui/sidebar-menu-node.tsx": 617,
-    "apps/client/src/layers/widgets/room-view/ui/RemoteCommunitySurface.tsx": 588,
+    "apps/client/src/layers/widgets/room-view/ui/RemoteCommunitySurface.tsx": 590,
     "apps/client/src/space/CommunityApp.tsx": 527,
     "apps/client/src/space/components/Admission.tsx": 517,
     "apps/client/src/space/components/Channel.tsx": 744,

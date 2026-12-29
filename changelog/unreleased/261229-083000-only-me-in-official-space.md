@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(space): DorkOS saves who can wake your agents in the official space, and says so'
+  - 'refactor(space): the notice leads to who can wake your agents, and Keep returns to the message box'
 ---
 
 ### Changed

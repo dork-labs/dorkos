@@ -9,12 +9,15 @@ export function RemoteCommunityWakeNotice({
   community,
   canEnroll,
   onChange,
+  onKept,
 }: {
   community: string;
   /** Whether the owner may add an agent here; with one here already, the setting shows too. */
   canEnroll: boolean;
-  /** Open the channel's Members, where the setting is. */
+  /** Open the channel's Members at the setting. */
   onChange: () => void;
+  /** The owner kept it, and the button they pressed is gone: put focus somewhere useful. */
+  onKept: () => void;
 }) {
   const teammates = useCommunityTeammates(community);
   const update = useUpdateCommunityTeammates(community);
@@ -26,16 +29,16 @@ export function RemoteCommunityWakeNotice({
       className="flex flex-wrap items-center gap-2 border-b px-4 py-2 text-sm"
     >
       <p className="min-w-0 flex-1 basis-60">
-        DorkOS set this space so only you can wake your agents. Change it in Members.
+        Only you can wake your agents in this space. DorkOS set this to start.
       </p>
-      <Button variant="secondary" size="sm" onClick={onChange}>
-        Open Members
+      <Button variant="ghost" size="sm" onClick={onChange}>
+        Change in Members
       </Button>
       <Button
-        variant="ghost"
+        variant="secondary"
         size="sm"
         disabled={update.isPending}
-        onClick={() => update.mutate({ wakeAgentsFrom: 'me' })}
+        onClick={() => update.mutate({ wakeAgentsFrom: 'me' }, { onSuccess: onKept })}
       >
         Keep
       </Button>
