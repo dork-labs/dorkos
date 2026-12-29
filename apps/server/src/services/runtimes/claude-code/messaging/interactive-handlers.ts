@@ -48,6 +48,7 @@ import { randomUUID } from 'node:crypto';
 import type { ReadFolders } from '../tool-gate/held-turn-reads.js';
 import { FAIL_CLOSED_CHECKS, statusReadRunsUnasked } from '../tool-gate/never-ask-status-reads.js';
 import { allowanceSkipsClaudeCard, isAllowanceTool } from '../tool-gate/allowance-skips-card.js';
+import { canvasReadTarget, isStartTool, shownStartInput } from '../tool-gate/cards/card-details.js';
 import {
   autoAllowedByCall,
   DORKOS_AGENT_TOOLS,
@@ -620,7 +621,10 @@ export function createCanUseTool(
         context.toolUseID,
         toolName,
         input,
-        keepAlwaysAllowToAgent(toolName, offered, nobodyToAsk(session) ? undefined : session.cwd)
+        keepAlwaysAllowToAgent(toolName, offered, nobodyToAsk(session) ? undefined : session.cwd),
+        isStartTool(toolName)
+          ? await shownStartInput(session, input, resolveIdentity, sentSessionId)
+          : input
       );
     }
     log.debug('[canUseTool] auto-allow', {
@@ -633,27 +637,6 @@ export function createCanUseTool(
 }
 
 /**
- * The file a `read_canvas_document` call would read, so its card names it rather
- * than an opaque document id (DOR-4060). `undefined` for any other tool, or a
- * document that names no file.
- *
- * @param toolName - The tool being asked about.
- * @param input - Its arguments.
- * @param sessionId - The chat whose canvas the document is on.
- */
-function canvasReadTarget(
-  toolName: string,
-  input: Record<string, unknown>,
-  sessionId: string | undefined
-): string | undefined {
-  if (toolName !== `${IN_SESSION_TOOL_PREFIX}read_canvas_document` || sessionId === undefined)
-    return undefined;
-  return typeof input.documentId === 'string'
-    ? runtimeFacts().documentFilePath(sessionId, input.documentId)
-    : undefined;
-}
-
-/**
  * Handle tool approval — pause and wait for a person.
  *
  * Reached for every mode except `bypassPermissions` (see
@@ -662,14 +645,20 @@ function canvasReadTarget(
  * Pushes an `approval_required` SSE event to the client, registers a pending
  * interaction, and waits for the user's response (approve, always-allow, or deny).
  * Auto-denies on timeout or if the SDK query is aborted.
+ *
+ * `shown` is the input as the card words it; the tool runs with `input`.
  */
 export function handleToolApproval(
   session: InteractiveSession,
   toolUseId: string,
   toolName: string,
   input: Record<string, unknown>,
-  context: ToolApprovalContext
+  context: ToolApprovalContext,
+  shown = input
 ): Promise<PermissionResult> {
+  // Stopped while the card was being worked out: nobody is left to answer it.
+  if (context.signal.aborted)
+    return Promise.resolve({ behavior: 'deny', message: WITHDRAWN_DENIALS.approval });
   if (nobodyToAsk(session)) {
     refuseWithNobodyToAsk(session, { interactionId: toolUseId, kind: 'approval', toolName });
     return Promise.resolve({ behavior: 'deny', message: NO_APPROVAL_SURFACE_DENIAL });
@@ -696,7 +685,7 @@ export function handleToolApproval(
     data: {
       toolCallId: toolUseId,
       toolName,
-      input: JSON.stringify(input),
+      input: JSON.stringify(shown),
       timeoutMs: PENDING_APPROVAL_TIMING.attended.countdownMs,
       startedAt,
       // SDK-provided rich context for the approval UI
@@ -748,7 +737,7 @@ export function handleToolApproval(
       startedAwake: performance.now(),
       snapshot: {
         toolName,
-        input: JSON.stringify(input),
+        input: JSON.stringify(shown),
         title: context.title,
         displayName: context.displayName,
         description: context.description,

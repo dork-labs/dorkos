@@ -1,6 +1,8 @@
 import { env } from '../../env.js';
 import type { McpServerFactory } from '../../routes/mcp.js';
 import { broadcastExtensionReloaded } from '../../routes/extensions.js';
+import { startCardLevelFor } from '../../services/core/operator/agent-tools/start-spin-off-capability.js';
+import { setStartCardLevel } from '../../services/runtimes/start-card.js';
 import type { AgentToolDeps } from '../../services/core/agent-tool-kit/agent-tool-kit.js';
 import { homeOf, resolveAgentHome } from '../../services/core/agent-identity/index.js';
 import { createExternalMcpServer, externalMcpCallerFacts } from '../../services/core/mcp-server.js';
@@ -115,6 +117,8 @@ export function wireMcpToolSurfaces(
     listVisibleRooms: (caller) => visibleRoomsForCaller(roomService, caller),
   };
   refs.mcpToolDeps = deps;
+  // Claude Code's own card names the level a start will run at, as DorkOS's card does.
+  setStartCardLevel(startCardLevelFor(() => refs.mcpToolDeps));
 
   if (refs.claudeRuntime) {
     // Everything Claude Code's in-session server lists and calls, composed here so its glue

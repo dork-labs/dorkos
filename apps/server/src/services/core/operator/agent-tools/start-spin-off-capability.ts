@@ -57,6 +57,9 @@ declare module '../../capabilities/capability-definition.js' {
   }
 }
 
+/** The tool's input, as the registry and Claude Code's card both read it. */
+const StartInput = z.object(SessionStartInputShape);
+
 /** What a call answers when the registry was composed without the tool deps. */
 const NOTHING_WIRED = 'The DorkOS tools are still starting on this server.';
 
@@ -204,6 +207,26 @@ function callerOf(context: CapabilityHandlerContext) {
   };
 }
 
+/**
+ * The level Claude Code's own card names for a start, asked before the call reaches the gate
+ * (`runtimes/start-card.ts`): worked out as DorkOS's card works it out, from the same facts.
+ *
+ * @param read - The agent tools' dependencies, as they are when a call comes.
+ */
+export function startCardLevelFor(
+  read: () => CapabilityDeps['operatorDeps']
+): (
+  input: unknown,
+  caller: Pick<CapabilityHandlerContext, 'identity' | 'sessionId' | 'sessionTurnFacts'>
+) => Promise<string | undefined> {
+  return async (input, facts) => {
+    const tools = read();
+    const caller = callerOf({ ...facts, mcpServer: 'in-session' } as CapabilityHandlerContext);
+    if (!tools?.coreReach?.limitedStartMode || !caller) return undefined;
+    return tools.coreReach.limitedStartMode(tools, StartInput.parse(input), caller);
+  };
+}
+
 /** `session_start`, on the in-session and external MCP servers. */
 export const chatStartSpinOffToolsDomain: CapabilityDomain = {
   name: 'chat',
@@ -224,7 +247,7 @@ export const chatStartSpinOffToolsDomain: CapabilityDomain = {
         return { ...(input as object), ...(mode !== undefined ? { permissionMode: mode } : {}) };
       },
       auditAction: 'mcp.session_start',
-      input: z.object(SessionStartInputShape),
+      input: StartInput,
       output: z.unknown(),
       surfaces: {
         mcp: {
