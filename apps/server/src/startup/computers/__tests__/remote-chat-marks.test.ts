@@ -452,6 +452,16 @@ describe('the limit of a key whose turn ran on another computer', () => {
     expect((await boot(db)).carryOn()).toMatchObject({ permissionCeiling: KEY });
   });
 
+  it('stays while its turn waits in line and a person’s starts, across a restart', async () => {
+    const db = createTestDb();
+    const home = await boot(db);
+    const waits = eq(turnRuns.id, home.sends(BY_KEY));
+    db.update(turnRuns).set({ status: 'queued', ownerEpoch: null }).where(waits).run();
+    home.runs(CLEAN);
+    await Promise.resolve();
+    for (const now of [home, await boot(db)]) expect(now.hands()).toEqual(KEY);
+  });
+
   it('stays beside the hold when that turn read outside words', async () => {
     const db = createTestDb();
     const first = await boot(db);

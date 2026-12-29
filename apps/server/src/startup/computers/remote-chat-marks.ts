@@ -97,7 +97,8 @@ export function takeKeyLimitOf(runId: string, sessionId: string): void {
       if (kept === undefined && id === runId) return;
       limit = joinCeilings(limit, keyLimitOf(storedLimitOf(kept?.bounds.permissionCeiling)));
     }
-    if (JSON.stringify(limit) === JSON.stringify(chatKeyLimit(sessionId))) return;
+    // A limit is written even when it reads the same here: ending the marks clears it from the row.
+    if (limit === undefined && chatKeyLimit(sessionId) === undefined) return;
     replaceKeyLimit(sessionId, limit);
   });
 }
