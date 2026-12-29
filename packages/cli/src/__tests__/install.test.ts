@@ -199,6 +199,46 @@ describe('runInstall', () => {
     );
   });
 
+  it('waits when a person must allow the install, and the printed line finishes it', async () => {
+    // Purpose: this yes goes back in a header, not the body, and the retry has to
+    // install the same package from the same place or it is a different request.
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(mockResponse(200, PREVIEW_BODY))
+      .mockResolvedValueOnce(
+        mockResponse(202, {
+          status: 'approval_required',
+          approvalId: 'made-up-approval',
+          approvalToken: 'ask-1',
+          message: 'DorkOS has asked a person.',
+        })
+      )
+      .mockResolvedValueOnce(mockResponse(200, PREVIEW_BODY))
+      .mockResolvedValueOnce(mockResponse(200, INSTALL_BODY));
+    vi.stubGlobal('fetch', fetchMock);
+    const argv = ['demo-pkg@made-up', '--force', '--yes', '--project', '/made-up/web'];
+
+    expect(await runInstall(parseInstallArgs(argv))).toBe(1);
+    expect(logSpy.mock.calls.flat().join('\n')).not.toContain('Installed');
+    const lines = errSpy.mock.calls.map((c) => String(c[0]));
+    expect(lines.slice(0, 3)).toEqual([
+      "Nothing was installed yet. It is waiting for a person's yes.",
+      'DorkOS has asked a person.',
+      'To answer, open the DorkOS app and look under "Needs you".',
+    ]);
+    const start = 'Retry with: dorkos marketplace install ';
+    expect(lines[3]).toBe(
+      `${start}demo-pkg --marketplace made-up --force --yes --project /made-up/web --permission ask-1`
+    );
+
+    const retry = parseInstallArgs(lines[3]!.replace(start, '').split(' '));
+    expect(await runInstall(retry)).toBe(0);
+    const [, asked, , retried] = fetchMock.mock.calls;
+    expect(asked![1].headers['X-DorkOS-Approval']).toBeUndefined();
+    expect(retried![1].headers['X-DorkOS-Approval']).toBe('ask-1');
+    expect(JSON.parse(retried![1].body)).toEqual(JSON.parse(asked![1].body));
+  });
+
   it('non-TTY without --yes treats the prompt as a decline and cancels', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(mockResponse(200, PREVIEW_BODY));
     vi.stubGlobal('fetch', fetchMock);
