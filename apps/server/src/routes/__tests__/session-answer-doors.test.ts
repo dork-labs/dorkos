@@ -15,11 +15,13 @@ import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { initConfigManager } from '../../services/core/config-manager.js';
+import { RuntimeNotRegisteredError } from '../../services/core/runtime-registry.js';
 import { answerDoorGroup } from './chat-read-routes.js';
 
 const CHAT = '00000000-0000-4000-8000-0000000000da';
 const target = swappableServer();
 let runtime: FakeAgentRuntime;
+let runtimeOf: () => FakeAgentRuntime;
 let home: string;
 
 type Door = 'rest' | 'invoke';
@@ -28,7 +30,7 @@ type Door = 'rest' | 'invoke';
 function answer(door: Door, body: Record<string, unknown>) {
   target.mount(
     honoGroupListener(
-      answerDoorGroup(() => runtime),
+      answerDoorGroup(() => runtimeOf()),
       {
         before: async (c, next) => {
           markIngress(c.env.incoming, 'lan');
@@ -70,6 +72,7 @@ afterAll(() => rmSync(home, { recursive: true, force: true }));
 
 beforeEach(() => {
   runtime = new FakeAgentRuntime();
+  runtimeOf = () => runtime;
   runtime.approveTool.mockReturnValue(true);
   runtime.submitAnswers.mockReturnValue(true);
 });
@@ -110,5 +113,16 @@ describe('an answer from the network', () => {
   it('takes a plain no on /invoke', async () => {
     expect((await answer('invoke', NO)).status).toBe(200);
     expect(runtime.approveTool).toHaveBeenCalledOnce();
+  });
+});
+
+describe('an answer to a chat whose runtime isn’t running here', () => {
+  it.each(['rest', 'invoke'] as const)('says so, on %s', async (door) => {
+    runtimeOf = () => {
+      throw new RuntimeNotRegisteredError('made-up-runtime', CHAT);
+    };
+    const res = await answer(door, NO);
+    expect([res.status, res.body.code]).toEqual([503, 'runtime_not_available']);
+    expect(runtime.approveTool).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 ---
 covers:
   - 'feat(api): sending a message, seven more chat routes and eight settings routes move onto the capability mount'
+  - 'fix(api): two chat routes say when the chat’s runtime isn’t running here'
 ---
 
 ### Changed
