@@ -33,11 +33,8 @@ import {
 } from '../../services/core/turn-power/chat-outside-words.js';
 import { renderChatMessage } from '../../services/conversations/chat-messages/chat-message-fence.js';
 import { chatHistoryOf } from '../../services/conversations/chat-messages/chat-message-wiring.js';
-import {
-  carriedHoldOf,
-  lastTurnLevelOf,
-  markedBoundOf,
-} from '../../services/core/turn-power/turn-levels.js';
+import { markedBoundOf } from '../../services/core/turn-power/chat-row/chat-key-limit.js';
+import { carriedHoldOf, lastTurnLevelOf } from '../../services/core/turn-power/turn-levels.js';
 import {
   callerChatOf,
   type ChatTurnPorts,

@@ -31,18 +31,17 @@ import type {
   AgentRuntime,
   MessageOpts,
   TurnPermissionCeiling,
-  TurnPermissionLevel,
 } from '@dorkos/shared/agent-runtime';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { chatKeys, chatLaunchedByBinding, lastTurnHeld, turnHoldOf } from './continuation-hold.js';
 import {
   bothHold,
   joinCeilings,
-  keyLimitOf,
   limitToCarryOn,
   type CarryOnBound,
 } from '@dorkos/shared/merged-holds';
 import { ceilingIsByKey } from '@dorkos/shared/permission-semantics';
+import { chatKeyLimit } from './chat-row/chat-key-limit.js';
 import { latestTurnLevelAmong } from './turn-levels.js';
 import {
   storedTeammatesOf,
@@ -112,22 +111,10 @@ export function ceilingForAutomaticMove(
     .permissionCeiling;
 }
 
-/**
- * A bound with the limit of the key that started the chat's latest turn added, when one did and the
- * bound doesn't have it: from what that turn started with, kept on the chat's row. When this
- * process ran the turn but the row's limit is not known, the level the turn ran at stands in.
- */
+/** A bound with the limit of the key that started the chat's latest turn added ({@link chatKeyLimit}). */
 function withChatKeyLimit(sessionId: string, bound: CarryOnBound): CarryOnBound {
   if (ceilingIsByKey(bound.permissionCeiling)) return bound;
-  const latest = latestTurnLevelAmong(chatKeys(sessionId));
-  if (latest !== undefined && latest.byKey !== true) return bound;
-  const kept = keyLimitOf(turnHoldOf(sessionId).limit);
-  const ranAt: TurnPermissionLevel | undefined = latest && {
-    asks: latest.asks,
-    reach: latest.reach,
-    byKey: true,
-  };
-  const limit = kept ?? ranAt;
+  const limit = chatKeyLimit(sessionId);
   return limit === undefined
     ? bound
     : { ...bound, permissionCeiling: joinCeilings(bound.permissionCeiling, limit) };

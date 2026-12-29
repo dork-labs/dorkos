@@ -21,6 +21,7 @@ import { epoch, payload, type ReportCarry, type SavedReport } from './report-pay
 import { reportSeatScope, type ReportSeatScope } from './report-seat-scope.js';
 import { RoomSessionLedger } from '../../session-bindings/room-session-ledger.js';
 import { OUTBOX_RETENTION_MS } from './outbox-retention.js';
+import { joinCeilings } from '@dorkos/shared/merged-holds';
 import { mergeMarks } from '../../../core/turn-power/turn-marks.js';
 import { heldHere, outboxLeases, settleLease } from './outbox-leases.js';
 
@@ -123,6 +124,7 @@ export class ReportOutboxStore {
             ...saved,
             marks: mergeMarks(saved.marks, old.marks),
             outsideWords: saved.outsideWords || old.outsideWords,
+            keyLimit: joinCeilings(saved.keyLimit, old.keyLimit),
             earliestFrom: old.earliestFrom ?? old.window.from ?? saved.earliestFrom,
             since: Math.min(saved.since, old.since),
           };
@@ -191,6 +193,7 @@ export class ReportOutboxStore {
           carry = {
             marks: mergeMarks(carry.marks, saved.marks),
             outsideWords: carry.outsideWords || saved.outsideWords,
+            keyLimit: joinCeilings(carry.keyLimit, saved.keyLimit),
           };
           this.set(row.id, { state: 'superseded', settledAt: now });
           settleLease(KIND, row.id);
@@ -346,6 +349,7 @@ export class ReportOutboxStore {
       ...saved,
       marks: mergeMarks(saved.marks, more.marks),
       outsideWords: saved.outsideWords || more.outsideWords,
+      keyLimit: joinCeilings(saved.keyLimit, more.keyLimit),
     });
   }
 
