@@ -150,7 +150,8 @@ describe('list_capabilities filtering + pagination (DOR-940)', () => {
   });
 
   it('paging with a small limit reaches every capability, id-sorted, no duplicates', async () => {
-    const pageSize = 2;
+    // 20 keeps this to a few dozen pages; at 2 it came close to the 5 s limit as the catalog grew.
+    const pageSize = 20;
     const collected: string[] = [];
     let cursor: string | undefined;
     // Bound the loop well above the page count so a stuck cursor fails loudly.
