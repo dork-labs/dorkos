@@ -13,6 +13,9 @@
 import { ulid } from 'ulidx';
 import { UNWIRED_AGENT_FACTS, type AgentHome } from '@dorkos/shared/agent-facts';
 import type { RunFact } from '@dorkos/shared/turn-port';
+import { UNWIRED_COMPUTER_ASKS } from '@dorkos/shared/computer-asks';
+import { USER_CONFIG_DEFAULTS } from '@dorkos/shared/config-schema';
+import { TURN_RULES_LABEL } from '@dorkos/shared/turn-rules';
 import type { ComputerSpacePorts } from '../../../computer-entry.js';
 
 /** One made-up agent, at home in a folder the test made. */
@@ -39,6 +42,9 @@ export interface SpaceDouble {
 }
 
 const nothing = (): void => undefined;
+
+/** How long the double's rules objects last before the holder renews them. */
+const DOUBLE_RULES_LEASE_MS = 60_000;
 
 /** The bearer the double knows, and the one turn it stands for. */
 export const DOUBLE_BEARER = 'double-bearer-for-one-turn';
@@ -139,6 +145,56 @@ export function createSpaceDouble(agent: DoubleAgent): SpaceDouble {
       takes: () => true,
     },
     pauses: () => [],
+    // Fail closed: the send's own bound, or the strictest level when it names
+    // none; no Full, no standing allow, no git, no desk.
+    rules: {
+      build: (request) => ({
+        label: TURN_RULES_LABEL,
+        version: 1,
+        computerId: request.computerId,
+        agentId: agent.id,
+        runId: request.runId,
+        sessionId: request.sessionId,
+        level: request.permissionCeiling ?? { asks: 'always', reach: 'read' },
+        ownBounds: null,
+        tier: 'owner',
+        marks: { outsider: false, teammate: [] },
+        outsideText: { note: false, letThrough: false, chatRead: false },
+        tools: { built: false, hidden: [], held: [], blockedAreas: [], blockedNote: '' },
+        chosenFull: false,
+        unattended: request.unattended,
+        areas: {},
+        protectedPaths: [],
+        roots: [agent.home],
+        readFolders: [],
+        heldFolders: [],
+        nativeAllow: [],
+        repoConsent: { allowed: [], refused: [] },
+        toolsVersion: null,
+        notAfter: Date.now() + DOUBLE_RULES_LEASE_MS,
+        mayRunGit: false,
+        desk: null,
+        devLinks: [],
+        trustedPackagePaths: [],
+        enabledExtensions: [],
+      }),
+      leaseMs: DOUBLE_RULES_LEASE_MS,
+    },
+    // The defaults, read-only: the double takes no config write.
+    config: {
+      reader: {
+        get: (key) => USER_CONFIG_DEFAULTS[key],
+        getAll: () => USER_CONFIG_DEFAULTS,
+        onChange: () => nothing,
+      },
+      writer: {
+        set: (key) => {
+          throw new Error(`The space double takes no config write (${key}).`);
+        },
+      },
+    },
+    // Nobody is asked and nothing is recorded.
+    asks: UNWIRED_COMPUTER_ASKS,
     // The home knows no chat of this computer's: every answer is the strict one.
     spaceTurns: {
       lastTurnLevel: () => undefined,

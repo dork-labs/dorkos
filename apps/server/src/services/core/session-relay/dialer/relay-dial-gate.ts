@@ -20,6 +20,7 @@
  */
 import type { ServerRole } from '../../../../lib/server-role.js';
 import type { RelayPin } from '../pin-store.js';
+import type { RelayDialerDeps } from './relay-dialer-types.js';
 
 /** What the gate reads. Each is read only when the answer needs it. */
 export interface RelayDialFacts {
@@ -66,4 +67,20 @@ export function relayDialGate(facts: RelayDialFacts): RelayDialGate {
   // Remote Access off closes every way in from another device, this one too (DOR-3650).
   if (!facts.experimentOn() || !facts.remoteAccessOn()) return { pin: null, ownerOk: false };
   return { pin, ownerOk: facts.exposureAllowed() };
+}
+
+/**
+ * The dialer's two reads of the gate, on facts read each time: the pin to
+ * dial, and whether the owner fact holds. The one place a dialer's owner
+ * check is made, for the full server's dialer and the computer entry's alike.
+ *
+ * @param facts - What the gate reads, made fresh for each read.
+ */
+export function gatedDial(
+  facts: () => RelayDialFacts
+): Pick<RelayDialerDeps, 'readPin' | 'ownerExists'> {
+  return {
+    readPin: () => relayDialGate(facts()).pin,
+    ownerExists: () => relayDialGate(facts()).ownerOk,
+  };
 }

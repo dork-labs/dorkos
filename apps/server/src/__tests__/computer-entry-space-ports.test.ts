@@ -39,7 +39,9 @@ async function load() {
   const { createSpaceDouble } = await import('../startup/compose/__tests__/space-double.js');
   const double = createSpaceDouble({ id: 'agent-1', name: 'tide-reader', home });
   const start = (ports = double.ports, runtimes: AgentRuntime[] = []) =>
-    startComputer(ports, {
+    startComputer({
+      home: 'in-process',
+      ports,
       dorkHome: path.join(root, 'dork'),
       port: 0,
       runtimes,
@@ -154,7 +156,6 @@ describe('the computer entry', () => {
         () => import('../services/session/turn-context/record-turn-context.js'),
         {},
       ],
-      ['setSessionEventStore', () => import('../services/session/session-state-projector.js'), {}],
     ];
     const writers: Record<string, (filled: boolean) => void> = {};
     for (const [name, open, filler] of slots) {
