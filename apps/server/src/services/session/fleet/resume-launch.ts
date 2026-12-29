@@ -26,6 +26,7 @@ import { logger } from '../../../lib/logger.js';
 import { dispatchSessionMessage, isSessionLaunchRefusal } from '../launch/launch-session.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import type { MeshCore } from '@dorkos/mesh';
+import type { CarryOverTurns } from './carry-over-launch.js';
 import { readStoredLimit } from './limit-plans.js';
 import type { StoredSessionLimit } from './session-limit-store.js';
 
@@ -145,13 +146,20 @@ export interface ResumeSend {
   };
   port: ResumeRunPort | undefined;
   marks: ResumeMarks;
-  launch: { meshCore: MeshCore | undefined; roomSessionPlace: RoomSessionPlacePort | undefined };
+  launch: {
+    meshCore: MeshCore | undefined;
+    roomSessionPlace: RoomSessionPlacePort | undefined;
+    turns?: Pick<CarryOverTurns, 'staysOn'>;
+  };
 }
 
 /**
  * Save the chat's one automatic resume for this reset: through the port when
  * it is wired, else (a test server) the launch path directly. The mark is set
  * first, in the same step, and restored when nothing was saved.
+ *
+ * A chat that stays on a computer its agent has left takes no turn (W18):
+ * nothing is saved, and the mark stays, so this reset never resumes it later.
  *
  * @param send - The chat, its reset's earlier mark, and the port.
  * @returns Whether a run was saved (or, directly, a turn accepted).
@@ -161,6 +169,10 @@ export async function sendResume(send: ResumeSend): Promise<boolean> {
   const sessionId = stored.sessionId;
   const reset = resumeKeyOf(stored);
   marks.mark(sessionId, reset);
+  if (send.launch.turns?.staysOn?.(sessionId)) {
+    logger.info('[resume] the chat stays on a computer its agent left; not resumed', { sessionId });
+    return false;
+  }
   try {
     if (port) {
       const ref = `${ACCOUNT_RESUME_SOURCE}:${sourceIdOf(sessionId, reset)}`;

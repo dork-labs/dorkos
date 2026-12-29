@@ -137,7 +137,8 @@ export const PROGRAM_CLAIMS_REFUSED: RefusedGroup = [
  */
 export const SPACE_COMPUTERS_REFUSED: RefusedGroup = [
   'the computer record is the home’s, and a person’s to change; an agent computer is no home',
-  ['PATCH /api/space-computers/:hostId'],
+  // The second says where an agent runs (W18).
+  ['PATCH /api/space-computers/:hostId', 'PUT /api/agents/:agentId/placement'],
 ];
 
 /** A Mac home's two paths: 404 on every listener here, served only on its pipes' own (W6). */

@@ -65,6 +65,10 @@ export function reconcileRemoteRuns(recordId: string | null, computerId: string)
         if (face?.kind !== 'remote') return { outcome: 'unconfirmed', runtime: 'unknown' };
         return recordedControls(face.face, hostId).stop(runId);
       },
+      stopTried: (runId: string): boolean => {
+        const face = computerFaces()?.for(computerId);
+        return face?.kind !== 'remote' || face.face.stopTried(runId);
+      },
       awaiting,
       onAwaiting: (runId: string) => recordLeftover(runId, hostId, 'awaiting'),
       chatEnded: (run: TurnRun) => chatOver(run.sessionId, run.id),

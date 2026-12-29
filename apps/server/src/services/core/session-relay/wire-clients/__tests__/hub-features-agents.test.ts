@@ -44,6 +44,7 @@ describe('HubFeatureLink and agents.sync', () => {
       kind: 'agents',
       frame: { type: 'request', id: 'r1', request: PUT },
       launch: false,
+      lease: false,
     });
   });
 

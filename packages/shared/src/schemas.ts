@@ -680,6 +680,24 @@ export const SessionStartedBySchema = z
   ])
   .openapi('SessionStartedBy');
 
+/**
+ * The computer a chat stays on after its agent moved to another one (spec
+ * `space-computer-contract` §9): the chat takes no new turn. The home fills it
+ * from its own records; nothing the other computer says is in it.
+ */
+export const SessionStaysOnSchema = z
+  .object({
+    /**
+     * The name this home gave that computer. ABSENT when the chat stays on the
+     * home itself, or the home no longer knows the computer.
+     */
+    computerName: z.string().optional(),
+  })
+  .openapi('SessionStaysOn');
+
+/** The computer a chat stays on. See {@link SessionStaysOnSchema}. */
+export type SessionStaysOn = z.infer<typeof SessionStaysOnSchema>;
+
 /** Who started a chat. See {@link SessionStartedBySchema}. */
 export type SessionStartedBy = z.infer<typeof SessionStartedBySchema>;
 
@@ -798,6 +816,12 @@ export const SessionSchema = z
      * started.
      */
     startedBy: SessionStartedBySchema.optional(),
+    /**
+     * Set by `GET /api/sessions/:id` when the chat's agent has moved to another
+     * computer, so the chat takes no new turn (spec `space-computer-contract`
+     * §9). ABSENT otherwise, and always absent on the list.
+     */
+    staysOn: SessionStaysOnSchema.optional(),
     /**
      * ISO-8601 timestamp of the last message a PERSON sent in this session —
      * the server half of the sidebar's interaction-recency order key

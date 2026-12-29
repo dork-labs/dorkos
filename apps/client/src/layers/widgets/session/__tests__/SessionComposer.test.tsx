@@ -97,6 +97,8 @@ vi.mock('@/layers/entities/agent', () => ({
 vi.mock('@/layers/entities/session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/layers/entities/session')>()),
   useDirectoryState: () => [null, vi.fn()],
+  useSessionRow: () => ({ data: null, refetch: vi.fn() }),
+  useStartNewSession: () => vi.fn(),
   useSessionChatState: () => ({ messages: [] }),
   useSessionRuntime: () => 'claude-code',
   useSessionStreamState: () => ({

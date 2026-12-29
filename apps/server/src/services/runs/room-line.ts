@@ -17,6 +17,7 @@
  *
  * @module services/runs/room-line
  */
+import { AGENT_ID_PATTERN } from '@dorkos/shared/dork-ref';
 import type { TurnOrigin } from '@dorkos/shared/turn-port';
 import type { EffectStore } from './effects/effect-store.js';
 import { StartPayloadSchema, type StartPayload } from './effects/start-payload.js';
@@ -36,7 +37,10 @@ import { moveWaitingRun } from './effects/move-waiting-run.js';
 interface RoomTriggerSave {
   /** The room's seat for the member, when the run is saved: its chat. */
   sessionId: string;
-  /** The agent's Mesh id, when known. */
+  /**
+   * The agent's Mesh id, when known. One that is not a ULID (an old name no start
+   * may carry, whose agent runs on no other computer) is left off the run.
+   */
   agentId?: string;
   /** What it holds: the room, the member and the first entry. */
   hold: RoomHold;
@@ -238,6 +242,7 @@ export class RoomLine {
    */
   save(save: RoomTriggerSave): TurnRun {
     const { runs, effects } = this.deps;
+    const { agentId } = save;
     return runs.transaction(() => {
       const run = runs.create({
         chatKey: save.sessionId,
@@ -248,7 +253,7 @@ export class RoomLine {
         ...(save.notAfter !== undefined ? { notAfter: save.notAfter } : {}),
         // Above every place ever given, so a run back in line keeps its turn.
         agentPlace: runs.highestAgentPlace() + 1,
-        ...(save.agentId !== undefined ? { agentId: save.agentId } : {}),
+        ...(agentId !== undefined && AGENT_ID_PATTERN.test(agentId) ? { agentId } : {}),
       });
       effects.insert({
         kind: 'start_turn',

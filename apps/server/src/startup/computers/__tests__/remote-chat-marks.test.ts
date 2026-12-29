@@ -39,6 +39,8 @@ async function boot(db: Db) {
     await import('../../../services/core/turn-power/carry-on-ceiling.js');
   const { withHeldChatMark } = await import('../../../services/core/turn-power/held-chat-mark.js');
   const { ceilingCarrying } = await import('../../../services/core/turn-power/turn-marks.js');
+  const { ranUnder } =
+    await import('../../../services/core/turn-power/__tests__/teammate-turn.fixture.js');
   const { installRunRecord } = await import('../../../services/runs/index.js');
   const { addOutsiderMark } = await import('../../../services/runs/turn-levels/run-marks.js');
   const { runMarksOf } = await import('../../../services/runs/remote-runs/run-bounds.js');
@@ -46,7 +48,9 @@ async function boot(db: Db) {
   const { ChatComputerBindings } =
     await import('../../../services/runs/remote-runs/chat-bindings.js');
   const { remoteRunOwner } = await import('../../../services/runs/wire-receipts/remote-owner.js');
+  const { RemoteLeases } = await import('../../../services/runs/remote-runs/remote-lease.js');
   const { runStartSources } = await import('../remote-hand-over.js');
+  const { endRemoteRunsOutOfContact } = await import('../remote-lost-contact.js');
   const { remoteFactPorts } = await import('../remote-fact-ports.js');
 
   record.setChatTurnRecordDb(db);
@@ -119,6 +123,8 @@ async function boot(db: Db) {
     teammateLimit: ceilingCarrying({ teammate: TEAMMATE })!,
     /** The bound a turn DorkOS starts on its own in the chat takes. */
     carryOn: () => ceilingForCarryOn(CHAT),
+    /** A free turn of the owner's here, on this computer. */
+    ranHere: () => ranUnder(CHAT),
     /** A whole turn there: sent, started, ended. */
     runs(over: Partial<TurnStartRequest>): string {
       const id = sends(over);
@@ -131,6 +137,15 @@ async function boot(db: Db) {
       addOutsiderMark(store, runId);
       await Promise.resolve();
     },
+    /** A lease's whole length passes with no word from the computer. */
+    losesContact() {
+      let now = 0;
+      const leases = new RemoteLeases(() => now);
+      for (const run of store.liveRuns()) leases.ensure(run.id, 0);
+      now = 24 * 3_600_000;
+      endRemoteRunsOutOfContact(leases);
+    },
+    endingOf: (runId: string) => store.get(runId)?.ending ?? null,
     /** The computer's runtime opens a turn by itself. */
     opens(): string {
       const id = ulid();
@@ -250,6 +265,44 @@ describe('a chat on another computer, after the home restarts', () => {
     expect(home.carryOn()).toMatchObject(marked);
     home.record.noteChatTurn(CHAT, { asks: 'never', reach: 'everything' } as never, undefined);
     expect(home.carryOn()).toEqual({ continues: true });
+  });
+
+  it('marks what DorkOS starts after contact was lost, and never the person’s own message', async () => {
+    const db = createTestDb();
+    const first = await boot(db);
+    const lost = first.sends(CLEAN);
+    expect(first.started(lost, 'caller')).toBe(true);
+    first.losesContact();
+    expect(first.endingOf(lost)).toBe('lost_contact');
+    expect(first.wakes()).toEqual({ outsider: true });
+    const after = await boot(db);
+    expect(after.wakes()).toEqual({ outsider: true });
+    expect(after.marksOf(after.runs(CLEAN))).toEqual({});
+    await Promise.resolve();
+    expect(after.wakes()).toEqual({});
+  });
+
+  it('keeps a teammate’s limit from a turn there over the free turn that ran here before it', async () => {
+    const home = await boot(createTestDb());
+    await home.ranHere();
+    home.runs({ ...MESSAGE, permissionCeiling: home.teammateLimit });
+    expect(home.carryOn()).toMatchObject({ permissionCeiling: home.teammateLimit });
+    // The next free turn here is the chat's latest again.
+    await home.ranHere();
+    expect(home.carryOn()).toEqual({ continues: true });
+  });
+
+  it('leaves a run out of contact live while its chat cannot keep the mark', async () => {
+    const db = createTestDb();
+    const home = await boot(db);
+    const lost = home.sends(CLEAN);
+    const allow = refuseChatRows(db);
+    home.losesContact();
+    expect(home.endingOf(lost)).toBeNull();
+    allow();
+    home.losesContact();
+    expect(home.endingOf(lost)).toBe('lost_contact');
+    expect(home.wakes()).toEqual({ outsider: true });
   });
 
   it('carries on under both the chat’s limit and the start’s own, whichever is stricter', async () => {

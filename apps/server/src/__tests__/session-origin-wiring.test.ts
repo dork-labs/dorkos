@@ -30,10 +30,18 @@
  *
  * @vitest-environment node
  */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { COMPOSITION_ROOT_PATH, compositionRootSource } from './composition-root.js';
 
 import { lexWithoutComments } from '../../../../scripts/lib/code-only.mjs';
+
+/** Where the lookups are built, called from the composition root. */
+const ORIGINS_PATH = path.join(
+  path.dirname(COMPOSITION_ROOT_PATH),
+  'startup/reads/session-origins.ts'
+);
 
 /** The composition root (`index.ts` with its `startup/` steps), in boot order. A read failure throws rather than passing empty. */
 function compositionRoot(): string {
@@ -105,14 +113,21 @@ describe('the composition root wires the session-list stream to the origin looku
     // so a lookup assigned after it reaches the routes and never the live
     // stream — a chat you touched would lose `lastTouchedByYouAt` on its next
     // upsert (spec your-activity-first D5).
-    const wiring = lineOf(WIRING);
+    // `sessionOriginResolvers` sets them all, so its call must come first and
+    // nothing may be added to its answer afterwards.
+    const built = lineOf('const origins = sessionOriginResolvers(');
+    expect(built, 'the origin lookups are never built in the boot').toBeGreaterThan(-1);
+    expect(built, 'the origin lookups are built after the broadcaster takes them').toBeLessThan(
+      lineOf(WIRING)
+    );
+    expect(lineOf('origins.resolve'), 'a lookup is set outside sessionOriginResolvers').toBe(-1);
+    const { code, parseErrors } = lexWithoutComments(
+      readFileSync(ORIGINS_PATH, 'utf8'),
+      ORIGINS_PATH
+    );
+    expect(parseErrors).toBe(0);
     for (const key of ['resolveRoomOrigins', 'resolveStartedBy', 'resolveTouches']) {
-      const assigned = lineOf(`origins.${key} =`);
-      expect(assigned, `origins.${key} is never assigned in index.ts`).toBeGreaterThan(-1);
-      expect(
-        assigned,
-        `origins.${key} is set after the broadcaster takes its lookups`
-      ).toBeLessThan(wiring);
+      expect(code, `origins.${key} is never set`).toContain(`origins.${key} =`);
     }
   });
 

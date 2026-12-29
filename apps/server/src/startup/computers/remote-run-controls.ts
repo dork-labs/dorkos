@@ -111,10 +111,18 @@ function recordAnswer(
  *
  * @param face - The computer's remote face.
  * @param hostRef - Its record, as a `dork:host:` reference.
+ * @param itemStopped - Keeps a stop of one background item, before it is sent. A caller that
+ *   only stops whole runs leaves it out.
  */
-export function recordedControls(face: RemoteComputerFace, hostRef: string): RemoteRunControls {
+export function recordedControls(
+  face: RemoteComputerFace,
+  hostRef: string,
+  itemStopped?: (runId: string, backgroundWorkId: string) => void
+): RemoteRunControls {
   return {
     async stop(runId, backgroundWorkId) {
+      // Saved first: a home that restarts now must not sign a copy that names it again.
+      if (backgroundWorkId !== undefined) itemStopped?.(runId, backgroundWorkId);
       const receipt = await face.stop(runId, backgroundWorkId);
       const ok = receipt.outcome === 'acked' || receipt.outcome === 'closed';
       recordControl(hostRef, runId, {
@@ -142,18 +150,20 @@ export function recordedControls(face: RemoteComputerFace, hostRef: string): Rem
  * @param computers - The home's computer records.
  * @param faces - The home's computer faces.
  * @param rules - The home's rules copies.
+ * @param itemStopped - Keeps a stop of one background item on its record.
  */
 export function composeRemoteRunControls(
   computers: ComputerRecords,
   faces: Pick<ComputerFaces<unknown>, 'for' | 'statusApplied'>,
-  rules: Pick<HomeRules, 'onUnacknowledged'>
+  rules: Pick<HomeRules, 'onUnacknowledged'>,
+  itemStopped: (runId: string, backgroundWorkId: string) => void
 ): void {
   installRemoteRunRouting({
     leases: remoteRunLeases,
     controlsOf: (hostRef) => {
       const computerId = computers.channelOf(hostRef);
       const face = computerId === null ? null : faces.for(computerId);
-      return face?.kind === 'remote' ? recordedControls(face.face, hostRef) : null;
+      return face?.kind === 'remote' ? recordedControls(face.face, hostRef, itemStopped) : null;
     },
   });
   installRunLiveness(remoteRunLiveness);

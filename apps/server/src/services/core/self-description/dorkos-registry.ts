@@ -82,6 +82,7 @@ import { runsDomain } from '../../runs/run-capabilities.js';
 import { agentSendDomain } from '../../runs/sends/send-capability.js';
 import { wakesDomain } from '../../runs/wakes/wake-capabilities.js';
 import { runtimeMoveDomain } from '../runtime-doors/runtime-move-capabilities.js';
+import { agentPlacementDomain } from '../../space-computers/placement-capabilities.js';
 import { spaceComputersDomain } from '../../space-computers/space-computer-capabilities.js';
 import { taskViewDomain } from '../../tasks/view/task-view-capabilities.js';
 import { tasksAgentToolsDomain } from '../../tasks/agent-tools/task-agent-capabilities.js';
@@ -454,7 +455,7 @@ export function composeDorkOsCapabilityRegistry(
   domains.push(runsDomain, wakesDomain, runtimeMoveDomain);
   // Unconditional too: the computer record's doors say DorkOS is still starting until boot
   // installs the store (spec `space-computer-contract` §8, W5).
-  domains.push(spaceComputersDomain);
+  domains.push(spaceComputersDomain, agentPlacementDomain);
   // The app's task reads (DOR-4978); they say so themselves when Tasks is not running.
   domains.push(taskViewDomain);
   // Unconditional, as their hand rows were (C9a): the settings list them, and with no tool
@@ -645,6 +646,7 @@ export function composeCapabilityRegistryForDocs(): CapabilityRegistry {
     wakesDomain,
     runtimeMoveDomain,
     spaceComputersDomain,
+    agentPlacementDomain,
     taskViewDomain,
     sessionReadsDomain,
     runtimeReadsDomain,

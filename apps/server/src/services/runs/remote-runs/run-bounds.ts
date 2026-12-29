@@ -28,6 +28,8 @@ export interface StoredMarks {
 /** What a run's start held it to, beside its marks. */
 export interface RunBounds {
   readonly permissionCeiling?: TurnPermissionCeiling;
+  /** The level the start itself named, beside its bound. */
+  readonly sendMode?: string;
   readonly unattended?: true;
 }
 

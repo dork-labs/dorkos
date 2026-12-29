@@ -12,8 +12,8 @@
  *   still has out on that computer, soonest to end first, at most
  *   {@link COMPUTER_STATUS_MAX_RENEWALS} per answer; the rest are renewed at
  *   the next status. Each takes a higher version and a fresh life counted
- *   from the status's arrival. The status handler asks only while the
- *   computer is present (until W18's runner lease bounds it instead).
+ *   from the status's arrival, never past its agent's runner lease there
+ *   (W18, `rules-signer.ts`).
  * - **The turn's end** ({@link HomeRules.endTurn}): with registered background
  *   work still running, the copy is signed again in the `background` phase,
  *   naming those items and the time left until the deadline; with none, it is
@@ -138,7 +138,7 @@ export type BackgroundCopyEvent =
       readonly kind: 'dropped';
       readonly computerId: string;
       readonly runId: string;
-      readonly why: 'no_items' | BackgroundEnd;
+      readonly why: 'no_items' | 'moved' | BackgroundEnd;
     };
 
 /** What ends a background copy whose items may still run (§5.6 item 5). */
@@ -269,10 +269,7 @@ export class HomeRules {
    * @param runId - The run.
    */
   async dropRules(channel: RulesChannel, runId: string): Promise<RulesSendResult> {
-    this.views.drop(runId);
-    this.turnEnds.delete(runId);
-    this.unacked.delete(runId);
-    this.stoppedItems.delete(runId);
+    this.forget(runId);
     const request: RulesDrop = { op: 'rules.drop', runId };
     const answer = await channel.sendControl(
       RULES_FEATURES,
@@ -403,6 +400,41 @@ export class HomeRules {
   }
 
   /**
+   * An agent is leaving a computer (W18): the home forgets every copy of its
+   * runs there now, so none is renewed or sent again, and tells the computer
+   * to drop each. While the computer is away nothing is sent, and each copy
+   * ends there with its life, inside the agent's runner lease.
+   *
+   * @param computerId - The computer's channel id.
+   * @param agentId - The agent.
+   * @param channel - The computer's live connection, or `null` while it is away.
+   */
+  async dropAgent(
+    computerId: string,
+    agentId: string,
+    channel: RulesChannel | null
+  ): Promise<void> {
+    const copies = this.views.onComputer(computerId).filter((view) => view.run.agentId === agentId);
+    await Promise.all(
+      copies.map(async ({ run }) => {
+        if (run.phase === 'background') {
+          this.told({ kind: 'dropped', computerId, runId: run.runId, why: 'moved' });
+        }
+        if (channel) await this.dropRules(channel, run.runId);
+        else this.forget(run.runId);
+      })
+    );
+  }
+
+  /** Forget a run's copy on the home: its view, its turn's end, its stopped items and an unacknowledged put. */
+  private forget(runId: string): void {
+    this.views.drop(runId);
+    this.turnEnds.delete(runId);
+    this.unacked.delete(runId);
+    this.stoppedItems.delete(runId);
+  }
+
+  /**
    * Be told of each background copy signed or ended.
    *
    * @param listener - Called with the copy's run, its items and why it ended.
@@ -477,6 +509,8 @@ export class HomeRules {
       const renewal = this.renewalOf(view.run);
       if (renewal === null) continue;
       const signed = signRulesCopy(renewal.run, this.ports, renewal.lifeMs);
+      // An agent leaving that computer has no lease left: its copy ends by itself.
+      if (!signed.ok && signed.reason === 'no_runner_lease') continue;
       if (!signed.ok) {
         logger.warn('[HubRelay] A rules copy could not be renewed', {
           runId: view.run.runId,

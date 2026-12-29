@@ -136,7 +136,8 @@ describe('the lost-contact pass', () => {
     const move = vi.spyOn(record.store, 'move').mockImplementation(() => {
       throw new Error('database is locked');
     });
-    expect(() => pass()).toThrow('database is locked');
+    // The pass goes on to the next run, and tries this one again next time.
+    expect(pass()).toEqual([]);
     expect(released).toEqual([]);
     move.mockRestore();
     expect(pass()).toEqual([lost.id]);

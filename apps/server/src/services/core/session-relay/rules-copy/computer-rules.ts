@@ -18,6 +18,9 @@
  *   deadline, and the copy ends with its life.
  * - **The disk** gets each accepted copy and loses it on a drop, an end or
  *   its expiry seen here. It is never read (`rules-disk.ts`).
+ * - **No copy outlives the runner lease** (W18): {@link ComputerRules.decides}
+ *   needs the agent's lease held now, and the lease's end drops every copy of
+ *   the agent at once ({@link ComputerRules.dropAgent}).
  *
  * @module services/core/session-relay/rules-copy/computer-rules
  */
@@ -49,8 +52,9 @@ const NOT_LINKED: RelayError = {
   message: 'This computer is not linked to a home yet.',
 };
 
-/** One copy held: its version, its exact text, when it ends here, and its background items. */
+/** One copy held: its agent, version, exact text, when it ends here, and its background items. */
 interface Held extends HeldVersion {
+  readonly agentId: string;
   readonly endsAt: number;
   /** The items a `background` copy decides calls for; `null` for a turn copy. */
   readonly backgroundWorkIds: readonly string[] | null;
@@ -62,6 +66,8 @@ export interface ComputerRulesDeps {
   pin: () => { hubKey: string; computerId: string } | null;
   /** The agents the home synced here (W11). */
   agents: { holds(agentId: string): boolean };
+  /** The agents whose runner lease this computer holds now (W18). */
+  leases: { holds(agentId: string): boolean };
   /** Where accepted copies are written; never read. */
   disk: Pick<RulesDisk, 'write' | 'remove'>;
   /** The steady clock; `performance.now` by default. */
@@ -143,6 +149,7 @@ export class ComputerRules {
     if (!checked.ok) return checked;
     const { copy } = checked;
     const held: Held = {
+      agentId: copy.agentId,
       version: copy.version,
       text: signed.copy,
       endsAt: arrivedAt + copy.lifeMs,
@@ -187,6 +194,32 @@ export class ComputerRules {
     if (held) this.bound.set(runId, { ...held, text: '', endsAt: Number.NEGATIVE_INFINITY });
     this.pending.delete(runId);
     void this.deps.disk.remove(runId);
+  }
+
+  /**
+   * End every copy of one agent at once: its runner lease ended here (W18).
+   * Each run keeps its version as a floor, as a drop does.
+   *
+   * @param agentId - The agent.
+   */
+  dropAgent(agentId: string): void {
+    for (const [runId, held] of [...this.bound, ...this.pending]) {
+      if (held?.agentId === agentId) this.drop(runId);
+    }
+  }
+
+  /**
+   * Whether any copy of the agent is held here with life left, bound or
+   * pending, turn or background: a remove gives the lease up only without one.
+   *
+   * @param agentId - The agent.
+   */
+  holdsCopyOf(agentId: string): boolean {
+    const now = this.now();
+    for (const held of [...this.bound.values(), ...this.pending.values()]) {
+      if (held?.agentId === agentId && now < held.endsAt) return true;
+    }
+    return false;
   }
 
   /**
@@ -239,6 +272,8 @@ export class ComputerRules {
   decides(runId: string, backgroundWorkId?: string): boolean {
     if (!this.hasValidCopy(runId)) return false;
     const held = (this.bound.get(runId) ?? this.pending.get(runId))!;
+    // No copy decides anything once the agent's runner lease has ended here (§5.6).
+    if (!this.deps.leases.holds(held.agentId)) return false;
     if (held.backgroundWorkIds === null) return true;
     return backgroundWorkId !== undefined && held.backgroundWorkIds.includes(backgroundWorkId);
   }

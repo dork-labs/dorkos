@@ -18,10 +18,11 @@ export interface RemoteQueueSeat {
   edit(
     sessionId: string,
     messageId: string,
-    edit: { content?: string; move?: MoveTarget }
-  ): QueuedMessage | undefined;
-  remove(sessionId: string, messageId: string): QueuedMessage | undefined;
-  clear(sessionId: string): QueuedMessage[];
+    edit: { content?: string; move?: MoveTarget; holdToDefault?: boolean }
+  ): QueuedMessage | 'launching' | 'not-yours' | 'package-command' | undefined;
+  remove(sessionId: string, messageId: string): QueuedMessage | 'launching' | undefined;
+  /** Empty it: how many rows went, and the ones that hold the person's own words. */
+  clear(sessionId: string): { removed: number; own: QueuedMessage[] };
 }
 
 let seated: RemoteQueueSeat | undefined;

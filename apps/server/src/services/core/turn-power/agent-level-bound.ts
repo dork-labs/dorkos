@@ -268,8 +268,8 @@ function turnIsMarked(opts: MessageOpts | undefined): boolean {
  * @param opts - The send's options.
  * @param mayRise - Whether the chat may follow its agent up.
  */
-function rises(
-  runtime: AgentRuntime,
+export function rises(
+  runtime: Pick<AgentRuntime, 'type' | 'getCapabilities'>,
   sessionId: string,
   agentPath: string,
   stored: string | null | undefined,

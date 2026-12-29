@@ -56,6 +56,7 @@ import {
   selectRowlessWithoutStart,
   selectRunsForChat,
   selectStartOwner,
+  selectWaitingRuns,
 } from './run-queries.js';
 import {
   IllegalRunTransitionError,
@@ -436,13 +437,12 @@ export class RunStore {
 
   /** The runs waiting for an account with room (`account_out`, DOR-5190), oldest first. */
   accountWaits(): TurnRun[] {
-    return this.db
-      .select()
-      .from(turnRuns)
-      .where(and(eq(turnRuns.status, 'queued'), eq(turnRuns.waitReason, 'account_out')))
-      .orderBy(turnRuns.createdAt)
-      .all()
-      .map(toRun);
+    return selectWaitingRuns(this.db).filter((run) => run.waitReason === 'account_out');
+  }
+
+  /** Every run that waits to start, in any chat, oldest first. */
+  waitingRuns(): TurnRun[] {
+    return selectWaitingRuns(this.db);
   }
 
   /** The highest `agent_place` any run has had, or 0: a new place goes above it. */

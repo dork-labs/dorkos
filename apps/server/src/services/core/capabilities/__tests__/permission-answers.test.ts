@@ -434,6 +434,7 @@ async function pageAnswers(): Promise<Map<string, Record<Layer, string>>> {
  */
 const PAGE_DIFFERS: Record<string, string[]> = {
   'a read runs in every preset; its row shows the area’s state': [
+    'agents.placement',
     'binding_list',
     'binding_list_sessions',
     'mesh_inspect',

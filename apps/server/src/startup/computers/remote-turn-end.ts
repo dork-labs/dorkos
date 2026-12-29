@@ -32,7 +32,7 @@ export interface RemoteTurnEndDeps {
   channelOf(hostRef: string): RulesChannel | null;
   /** The boot the computer's latest status names, by its record. */
   bootOf(hostRef: string): string | null;
-  /** The items the run registered while it ran. */
+  /** The items the run registered while it ran that nobody stopped. */
   itemsOf(runId: string): string[];
   /** The marks the run's row carries now. */
   marksOf(runId: string): StoredMarks | undefined;

@@ -2,8 +2,8 @@
  * What the home records of each placed agent's sync to its computer (spec
  * `space-computer-contract` §5.5 and §9, step W11, DOR-5290): the version of
  * the facts it last made and sent, and the folders the computer answered
- * with. The only writer of `space_computer_agents`: its one placement writer
- * ({@link PlacementSync.place}) has no caller before W18's move.
+ * with. The only writer of `space_computer_agents`: where an agent is placed
+ * is written by a move alone (`agent-moves.ts`, step W18).
  *
  * **"Synced to H"** is the home's own record of a put it sent and H
  * acknowledged: the placement names H and its `home_path` is set. The paths
@@ -20,14 +20,26 @@
  *   and raises the version, so from that moment nothing counts as synced to H
  *   and no answer to an earlier put matches `synced`'s guard.
  *
- * **Every placement write goes through {@link PlacementSync.place}** (W18's
- * move included): a change of computer forgets the folders and raises the
- * version in the same transaction, so folders one computer answered never
- * count for another.
+ * **Every placement write goes through {@link PlacementSync.place}**, or
+ * {@link PlacementSync.unplace} for the home: a change of computer forgets the
+ * folders and raises the version in the same transaction, so folders one
+ * computer answered never count for another. It forgets the old computer's
+ * runner lease mark too.
  *
  * @module services/space-computers/placement-sync
  */
-import { and, eq, lt, spaceComputerAgents, sql, type Db } from '@dorkos/db';
+import {
+  and,
+  asc,
+  eq,
+  inArray,
+  isNotNull,
+  lt,
+  spaceComputerAgents,
+  sql,
+  type Db,
+} from '@dorkos/db';
+import { RUNNER_LEASE_MAX_LIFE_MS } from '@dorkos/shared/wire/status';
 
 /** One placed agent, as its sync stands. */
 interface SyncedPlacement {
@@ -106,6 +118,8 @@ export class PlacementSync {
           placedAt,
           homePath: null,
           deskPath: null,
+          leaseUntil: null,
+          leaseBootId: null,
           factsVersion: sql`${spaceComputerAgents.factsVersion} + 1`,
         })
         .where(eq(spaceComputerAgents.agentId, agentId))
@@ -114,7 +128,69 @@ export class PlacementSync {
   }
 
   /**
-   * Every agent placed on one computer.
+   * Place an agent back on the home: it is placed on no other computer.
+   *
+   * @param agentId - The agent.
+   */
+  unplace(agentId: string): void {
+    this.db.delete(spaceComputerAgents).where(eq(spaceComputerAgents.agentId, agentId)).run();
+  }
+
+  /**
+   * The boot an agent's runner lease last went out to, or `null` when none did.
+   *
+   * @param agentId - The agent.
+   */
+  leaseBoot(agentId: string): string | null {
+    return (
+      this.db
+        .select({ bootId: spaceComputerAgents.leaseBootId })
+        .from(spaceComputerAgents)
+        .where(eq(spaceComputerAgents.agentId, agentId))
+        .get()?.bootId ?? null
+    );
+  }
+
+  /**
+   * Record that the agents' runner leases go out to one boot of their
+   * computer, before the answer that grants them leaves. The time is only a
+   * mark that one was out: nothing compares it.
+   *
+   * @param hostId - The computer.
+   * @param agentIds - The agents, each placed there.
+   * @param bootId - The boot that gets them.
+   * @param at - Now, on the wall clock.
+   */
+  leaseGranted(hostId: string, agentIds: readonly string[], bootId: string, at: number): void {
+    const leaseUntil = new Date(at + RUNNER_LEASE_MAX_LIFE_MS).toISOString();
+    this.db.transaction((tx) => {
+      tx.update(spaceComputerAgents)
+        .set({ leaseUntil, leaseBootId: bootId })
+        .where(
+          and(
+            eq(spaceComputerAgents.hostId, hostId),
+            inArray(spaceComputerAgents.agentId, [...agentIds])
+          )
+        )
+        .run();
+    });
+  }
+
+  /** Each placement a runner lease was ever granted for, for a home that just started. */
+  leasesBeforeRestart(): { agentId: string; hostId: string; bootId: string | null }[] {
+    return this.db
+      .select({
+        agentId: spaceComputerAgents.agentId,
+        hostId: spaceComputerAgents.hostId,
+        bootId: spaceComputerAgents.leaseBootId,
+      })
+      .from(spaceComputerAgents)
+      .where(isNotNull(spaceComputerAgents.leaseUntil))
+      .all();
+  }
+
+  /**
+   * Every agent placed on one computer, the longest placed first.
    *
    * @param hostId - The computer's record id.
    */
@@ -123,6 +199,7 @@ export class PlacementSync {
       .select(columns)
       .from(spaceComputerAgents)
       .where(eq(spaceComputerAgents.hostId, hostId))
+      .orderBy(asc(spaceComputerAgents.placedAt), asc(spaceComputerAgents.agentId))
       .all();
   }
 

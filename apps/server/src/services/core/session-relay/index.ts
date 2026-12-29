@@ -40,6 +40,8 @@ import { AgentComputerReadServer } from './agent-computer-server.js';
 import { AgentSyncServer } from './agent-sync/agent-sync-server.js';
 import { ComputerRules } from './rules-copy/computer-rules.js';
 import { RulesDisk } from './rules-copy/rules-disk.js';
+import { chatEnder } from './runner-lease/end-chats.js';
+import { RunnerLeases } from './runner-lease/runner-leases.js';
 import { recordRelayAudit, recordRelayHomeRefusal, relayAuditWriter } from './relay-audit.js';
 import { RelayDeviceStore, announceNewDevice } from './relay-devices.js';
 import { RelayPresence } from './relay-presence.js';
@@ -228,10 +230,59 @@ function computerRules(): ComputerRules {
     rulesCopies = new ComputerRules({
       pin: () => readRelayPin(),
       agents: agentSyncServer(),
+      leases: { holds: (agentId) => computerRunnerLeases().holds(agentId) },
       disk,
     });
   }
   return rulesCopies;
+}
+
+let runnerLeases: RunnerLeases | null = null;
+
+/**
+ * This computer's runner leases (W18): which agents it may run now, by its own
+ * clock. Made on first use. When one ends here, in the same tick, every copy
+ * of that agent is dropped and every chat under its folder is ended on each
+ * runtime here (`endChatsUnder`); why is logged, and told to the home when this
+ * computer decided it (`lease-ends.ts`). A remove gives a lease up only when no copy
+ * of the agent is held, and says so only once those chats have ended.
+ *
+ * @internal Exported for testing.
+ */
+export function computerRunnerLeases(): RunnerLeases {
+  if (!runnerLeases) {
+    const leases = new RunnerLeases();
+    const endChats = chatEnder(async (agentId, why) => {
+      const alone = why === 'lapsed' || why === 'slept';
+      const tellHome = alone ? leases.stopped.counter(why) : undefined;
+      const stopped = (chats: number): void => {
+        if (chats < 1) return;
+        logger.info('[SessionRelay] Ended an agent’s chats with its runner lease', { why, chats });
+        tellHome?.(chats);
+      };
+      const root = agentSyncServer().agentRootOf(agentId);
+      return (root && (await wiring?.endChatsUnder?.(root, stopped))) || false;
+    });
+    leases.onLapse((agentId, why) => {
+      computerRules().dropAgent(agentId);
+      void endChats(agentId, why);
+    });
+    agentSyncServer().useLeases({
+      releaseIfIdle: async (agentId) => {
+        if (computerRules().holdsCopyOf(agentId)) return false;
+        leases.release(agentId);
+        return endChats(agentId, 'released');
+      },
+    });
+    runnerLeases = leases;
+  }
+  return runnerLeases;
+}
+
+/** The pin's home, as one key the leases follow: a new one, or none, ends them (C12). */
+function leasesFollowPin(pin: RelayPin | null): RelayPin | null {
+  computerRunnerLeases().homeIs(pin ? `${pin.hubOrigin}\n${pin.hubKey}\n${pin.computerId}` : null);
+  return pin;
 }
 
 /**
@@ -274,7 +325,7 @@ export function createSessionRelayDialer(
 ): RelayDialer {
   return new RelayDialer({
     // Every way in reads the one gate (`dialer/relay-dial-gate.ts`).
-    readPin: () => dialablePin(),
+    readPin: () => leasesFollowPin(dialablePin()),
     ownerExists: () => dialOwnerFact(),
     computerKey: () => computerSigningKey(),
     appVersion: SERVER_VERSION,
@@ -282,6 +333,7 @@ export function createSessionRelayDialer(
     reads: new AgentComputerReadServer(liveReadDeps()),
     agents: agentSyncServer(),
     rules: computerRules(),
+    leases: computerRunnerLeases(),
     kit: sessionRelayKitServer(),
     onLinkState: (state) => sessionRelayPresence().update(state),
     onDevice: (device) => {

@@ -12,7 +12,9 @@
  *
  * **How long.** `content` is cut out at the first of: the write that records
  * the run's queue row (from then the row is the one copy, and a person may
- * edit it), or the run reaching an end status. The end cut also takes
+ * edit it; a remote chat's row is recorded by `start()` itself, and
+ * {@link keepWordsAgain} puts its words back when the row goes and the run
+ * stays), or the run reaching an end status. The end cut also takes
  * `seedContext` and the chat box's launch details (`chatBox`, §3.8). Levels, marks, groups and `systemPromptAppend` stay: a
  * continuation after a restart reads them (`carriedStartOf`).
  *
@@ -83,6 +85,23 @@ export function composerWordsOf(
  */
 export function cutWordsAtRow(effects: Pick<EffectStore, 'cutStartField'>, runId: string): void {
   for (const field of CUT_AT_ROW) effects.cutStartField(runId, field);
+}
+
+/**
+ * The run's queue row goes and the run still waits: its payload keeps the
+ * row's words, as they read now, inside the write that takes the row.
+ *
+ * @param effects - The outbox.
+ * @param runId - The run.
+ * @param content - The row's words.
+ */
+export function keepWordsAgain(
+  effects: Pick<EffectStore, 'openStartOf' | 'rewriteStartOf'>,
+  runId: string,
+  content: string
+): void {
+  const payload = effects.openStartOf(runId)?.payload;
+  if (payload !== undefined) effects.rewriteStartOf(runId, { ...(payload as object), content });
 }
 
 /**

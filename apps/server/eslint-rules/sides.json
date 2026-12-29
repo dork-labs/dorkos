@@ -305,6 +305,7 @@
       "sessionStartedBy",
       "sessionSwitchReads",
       "sessionTouches",
+      "spaceComputerAgentMoves",
       "spaceComputerAgents",
       "spaceComputers",
       "spendingPrices",

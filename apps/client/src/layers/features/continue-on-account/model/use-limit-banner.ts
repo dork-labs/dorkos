@@ -14,8 +14,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
+import type { Session } from '@dorkos/shared/types';
 import { creditsWiredFor, useRuntimeCapabilities } from '@/layers/entities/runtime';
-import { useModels, useSessionId } from '@/layers/entities/session';
+import { useModels, useSessionId, useSessionRow } from '@/layers/entities/session';
 import { useSessionAccount, type SessionAccount } from '@/layers/features/status';
 import {
   limitStateOf,
@@ -28,6 +29,7 @@ import {
   useAccountNamer,
   useClaudeAccounts,
   useCloudCredits,
+  useNow,
   useTransport,
   type NamedAccount,
 } from '@/layers/shared/model';
@@ -90,6 +92,11 @@ export interface LimitBanner {
   nameOf: (accountId: string) => NamedAccount;
   /** The runtime's models, for display names. */
   models: readonly ModelName[];
+  /**
+   * Whether the chat stays on a computer its agent has left, so it takes no
+   * message: the message box is closed and says where.
+   */
+  staysOn: boolean;
   /** Whether the person chose to continue here in this episode. */
   continuedHere: boolean;
   /** Choose to continue here for this episode. */
@@ -114,6 +121,8 @@ export interface LimitBanner {
 function saidNo(choice: { runsOn: string; chosenBy: string } | undefined): boolean {
   return choice?.runsOn === 'own-sign-in' && choice.chosenBy === 'user';
 }
+
+const staysOnOf = (session: Session) => session.staysOn !== undefined;
 
 /** The message a refused write carries, for the inline alert. */
 function messageOf(error: unknown): string {
@@ -171,6 +180,19 @@ export function useLimitBanner(sessionId: string, injected?: LimitBannerAccount)
       ? identityGate && (options.data?.ranking.accounts.some(isSelectable) ?? false)
       : canOpenPicker(identityGate, options.data?.ranking, runtime));
 
+  const readsRow = limit !== null && injected === undefined;
+  const { data: staysOn = false, refetch } = useSessionRow(sessionId || null, {
+    select: staysOnOf,
+    enabled: readsRow,
+  });
+  // The agent may move while the person waits, and nothing is sent that would say
+  // so: read the chat again each minute of the wait and when it ends, so an open
+  // window stops promising to continue and its box says where the chat stays.
+  const minute = useNow();
+  const rereadKey = state === 'waiting-reset' ? minute : state === 'reset-ready' ? 'ended' : null;
+  useEffect(() => {
+    if (readsRow && rereadKey !== null) void refetch();
+  }, [readsRow, rereadKey, refetch]);
   const { continuedHere, continueHere } = useContinuedHere(sessionId, limit?.since ?? null);
 
   const { data: credits } = useCloudCredits();
@@ -199,7 +221,11 @@ export function useLimitBanner(sessionId: string, injected?: LimitBannerAccount)
     mutationFn: (body: { account?: string; model?: string }) =>
       transport.continueSession(sessionId, body),
     retry: false,
-    onError,
+    onError: (error) => {
+      onError(error);
+      // It may be refused because the agent has moved since the chat was read.
+      void refetch();
+    },
     onSuccess: (answer) => {
       // A carry-over names the new session; a model switch names this one; a
       // flow run names none (flow reports the move, and the banner shows it).
@@ -228,6 +254,7 @@ export function useLimitBanner(sessionId: string, injected?: LimitBannerAccount)
     creditsOffered,
     nameOf,
     models,
+    staysOn,
     continuedHere,
     continueHere,
     wait: (autoResume) => {

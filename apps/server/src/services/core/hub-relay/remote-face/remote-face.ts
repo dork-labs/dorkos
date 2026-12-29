@@ -178,6 +178,16 @@ export class RemoteComputerFace {
   }
 
   /**
+   * Whether this process was asked to stop the whole run (W18): what its stop
+   * still owes is this face's. False after the home restarted.
+   *
+   * @param runId - The run.
+   */
+  stopTried(runId: string): boolean {
+    return this.stops.tried(runId);
+  }
+
+  /**
    * Send a person's answer to one native ask of a run, once, against the
    * home's own card (W16, `native-answer.ts`).
    *
@@ -192,8 +202,8 @@ export class RemoteComputerFace {
 
   /**
    * A status from the computer was applied: it is back. Send what each stop
-   * still owes for a run it holds (`rules.drop` after a stop while away, the
-   * stop again after one lost to a drop), every rules push it never
+   * still owes for a run it holds (`rules.drop` and the stop after a stop while
+   * away, the stop again after one lost to a drop), every rules push it never
    * acknowledged, again at its version, and every answer kept for an ask it
    * still lists (W16, D6, D8, D13, D17, D19).
    */

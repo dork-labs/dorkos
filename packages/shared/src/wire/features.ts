@@ -52,8 +52,9 @@ export const AGENT_COMPUTER_FEATURES = [
   'turn.stop',
   'turn.answer',
   'sessions.end',
-  // The rules copy (§5.6).
+  // The rules copy (§5.6), and the runner lease no copy outlives (§9).
   'rules.copy',
+  'runner.lease',
   // Tools (§5.3, §5.4).
   'tools.list',
   'tools.list.exposure',
@@ -105,7 +106,10 @@ export type WireFeature = (typeof WIRE_FEATURES)[number];
  * What a computer must name to be ready for turns (spec §5.1). A computer that
  * lacks any of them gets no turns: its runs wait with a reason a person can
  * read, and nothing is refused. The rules copy without the run id on tool
- * calls is not enough, so both are here.
+ * calls is not enough, so both are here. Only agent-computer features may be
+ * listed: the home checks this list against what both sides agreed, and a chat
+ * operation's feature is never agreed. The raw `session.stream` a turn is
+ * watched on comes with `session.snapshot` (§6.2), so that is the id named.
  */
 export const REMOTE_COMPUTER_MIN_FEATURES = [
   'turn.start',
@@ -115,6 +119,7 @@ export const REMOTE_COMPUTER_MIN_FEATURES = [
   'rules.copy',
   'computer.status',
   'computer.status.runs',
+  'runner.lease',
   'run.fact',
   'records.put',
   'asks.raise',
@@ -124,10 +129,10 @@ export const REMOTE_COMPUTER_MIN_FEATURES = [
   'tools.call',
   'tools.call.run',
   'call.cancel',
-  'session.stream',
+  'session.snapshot',
   'agent.pause',
   'sessions.end',
-] as const satisfies readonly WireFeature[];
+] as const satisfies readonly AgentComputerFeature[];
 
 const AGENT_COMPUTER_FEATURE_SET: ReadonlySet<string> = new Set(AGENT_COMPUTER_FEATURES);
 

@@ -868,11 +868,11 @@ export interface RoomAgent {
    * The manifest ULID of the agent occupying this directory right now.
    *
    * **Derived, never caller-supplied.** It is read off the registry row by
-   * whoever implements {@link RoomAgentLookup}, and it exists for exactly one
+   * whoever implements {@link RoomAgentLookup}, and it exists mainly for one
    * comparison: an author row stamped for a DIFFERENT occupant of this same
    * directory is a previous generation, and claims no handle and receives no
-   * turn (ADR 260801-003051). Nothing keys identity, storage or routing on it
-   * here.
+   * turn (ADR 260801-003051). Nothing here keys identity on it; a waiting run
+   * is saved with it, which is how a first turn finds its computer (W18).
    */
   id: string;
   /** The agent's handle — what somebody types after an `@`. */

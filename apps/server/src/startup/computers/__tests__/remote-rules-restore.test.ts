@@ -9,8 +9,7 @@
  */
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { eq, turnRuns, type Db } from '@dorkos/db';
-import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
+import { eq, sessionMetadata, turnRuns, type Db } from '@dorkos/db';
 import { levelOfMode } from '@dorkos/shared/permission-semantics';
 import { hostRefOf } from '@dorkos/shared/space-computers';
 import { RulesRequestFrameSchema, readRulesCopy, type RulesCopy } from '@dorkos/shared/wire/rules';
@@ -21,11 +20,15 @@ import {
   HomeRules,
   type RulesChannel,
 } from '../../../services/core/hub-relay/rules-copy/home-rules.js';
-import { RemoteRunRules } from '../../../services/core/hub-relay/rules-copy/remote-run-rules.js';
+import {
+  RemoteRunRules,
+  type RemoteRunRulesDeps,
+} from '../../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { RunStore } from '../../../services/runs/run-store.js';
 import { writeStopReceipt, writeStopRequest } from '../../../services/runs/run-stops.js';
 import { keepRunBounds, runBoundsOf } from '../../../services/runs/remote-runs/run-bounds.js';
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
+import { homeLevelOf } from '../remote-level.js';
 import { RemoteRulesRestore } from '../remote-rules-restore.js';
 
 const homeKey = generateKeyPairSync('ed25519');
@@ -47,13 +50,13 @@ let channel: RulesChannel;
 let versions: Map<string, number>;
 
 /** One process of the home: its kept rules and its copies, in memory. */
-function homeProcess(level: TurnPermissionLevel = FULL) {
+function homeProcess(levelOf: RemoteRunRulesDeps['levelOf'] = async () => FULL) {
   const ref: { home: HomeRules | null } = { home: null };
   const kept = new RemoteRunRules({
     build: (input) => buildTurnRules({ ...input, chatIds: [input.sessionId] }),
     rules: () => ref.home!,
     channel: () => channel,
-    levelOf: async () => level,
+    levelOf,
   });
   const home = new HomeRules(
     {
@@ -65,6 +68,7 @@ function homeProcess(level: TurnPermissionLevel = FULL) {
           return version;
         },
       },
+      lease: { leftMs: () => 300_000 },
       sign: (data) => sign(null, data, homeKey.privateKey),
     },
     () => 0
@@ -162,6 +166,32 @@ describe('after the home restarts (D12, D16)', () => {
     await restoreOver(second, [runId]).statusApplied(COMPUTER);
     expect(puts()).toHaveLength(2);
   });
+
+  it.each([
+    { stored: 'plan', bounds: {}, level: 'plan' },
+    { stored: 'bypassPermissions', bounds: { sendMode: 'default' }, level: 'default' },
+  ])(
+    'signs it again at the chat’s level and its start’s ($level)',
+    async ({ stored, bounds, level }) => {
+      const runId = runIn('running');
+      keepRunBounds(store.frozen, runId, bounds, {});
+      db.insert(sessionMetadata)
+        .values({ sessionId: CHAT, permissionMode: stored, createdAt: '2026-12-01T00:00:00.000Z' })
+        .run();
+      const levels = {
+        agentPath: () => '/home/agents/agent-1',
+        runtimeOf: () => 'claude-code',
+        capabilitiesOf: () => CLAUDE_CODE_CAPABILITIES,
+        readLevel: async () => ({ stop: 'autonomy' as const, mode: 'bypassPermissions' }),
+        chatMode: (sessionId: string) =>
+          db.select().from(sessionMetadata).where(eq(sessionMetadata.sessionId, sessionId)).get()
+            ?.permissionMode ?? null,
+      };
+      const restarted = homeProcess((_run, inputs) => homeLevelOf(levels, inputs));
+      await restoreOver(restarted, [runId]).statusApplied(COMPUTER);
+      expect(puts().map((copy) => copy.rules.level)).toEqual([levelOfMode(MODES, level)]);
+    }
+  );
 
   it('drops the copy of a run that ended here, and never signs a background copy again (C3)', async () => {
     const runId = runIn('ended');

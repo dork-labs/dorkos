@@ -59,6 +59,22 @@ describe('a remote run’s stop and answer, recorded on the home', () => {
     ]);
   });
 
+  it('keeps a stop of one background item before it is sent, and none for a whole run', async () => {
+    const order: string[] = [];
+    const sending = {
+      stop: async (_runId: string, item?: string) => {
+        order.push(`sent ${item ?? 'the run'}`);
+        return { outcome: 'closed', runtime: 'claude-code' };
+      },
+    } as unknown as RemoteComputerFace;
+    const controls = recordedControls(sending, HOST, (runId, item) => {
+      order.push(`kept ${runId} ${item}`);
+    });
+    await controls.stop(RUN, 'bash-1');
+    await controls.stop(RUN);
+    expect(order).toEqual([`kept ${RUN} bash-1`, 'sent bash-1', 'sent the run']);
+  });
+
   it('tells the person, in Activity, of an answer a computer’s restart left unused (D19)', () => {
     recordUnusedAnswer(HOST, RUN);
     expect(rows()).toEqual([
