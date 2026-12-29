@@ -333,6 +333,8 @@ const NO_ROW: Record<string, string[]> = {
     'accounts_probe',
     'marketplace.create_dev_link_preview',
     'marketplace.preview_package',
+    'runtimes.check_key',
+    'runtimes.check_provider_key',
     'runtimes.find_ollama',
     'runtimes.list_doe_credits_models',
     'runtimes.list_ollama_models',

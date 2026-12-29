@@ -211,6 +211,17 @@ export class DestructiveHoldService {
   }
 
   /**
+   * A hold a cancel would still stop, for the card that asks a person about that cancel.
+   *
+   * @param holdId - The hold.
+   * @returns Who asked and for what, or `undefined` when nothing is waiting under that id.
+   */
+  cancellable(holdId: string): Pick<HoldRecord, 'requester' | 'action'> | undefined {
+    const hold = this.waiting.get(holdId) ?? this.due.get(holdId);
+    return hold && { requester: hold.requester, action: hold.action };
+  }
+
+  /**
    * Cancel a hold that has not been let run. Anyone may, except the agent
    * that asked for it: its own cancel is refused, whether it names itself by
    * agent or by chat. A cancel wins until {@link release} hands back the
@@ -218,15 +229,22 @@ export class DestructiveHoldService {
    *
    * @param holdId - The hold.
    * @param canceller - Who is cancelling.
+   * @param currentChat - A chat's current id, for one whose id changed since it asked.
    * @returns Whether it was cancelled, and why not when it was not.
    */
-  cancel(holdId: string, canceller: HoldCanceller): CancelHoldResult {
+  cancel(
+    holdId: string,
+    canceller: HoldCanceller,
+    currentChat: (chatId: string) => string = (chatId) => chatId
+  ): CancelHoldResult {
     const hold = this.waiting.get(holdId) ?? this.due.get(holdId);
     if (!hold) return { ok: false, code: 'HOLD_NOT_FOUND' };
     const sameAgent =
       canceller.kind === 'agent' && canceller.agentPath === hold.requester.agentPath;
-    const sameChat =
-      canceller.kind !== 'person' && canceller.sessionId === hold.requester.sessionId;
+    const chats = canceller.kind === 'person' ? [] : (canceller.chats ?? []);
+    const sameChat = chats.some(
+      (chat) => currentChat(chat) === currentChat(hold.requester.sessionId)
+    );
     if (sameAgent || sameChat) {
       return { ok: false, code: 'HOLD_REQUESTER' };
     }

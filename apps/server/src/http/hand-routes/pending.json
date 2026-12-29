@@ -5,7 +5,6 @@
     "DELETE /api/communities/:ref/rooms/:roomId/agents/:localAgentId/membership",
     "DELETE /api/communities/:ref/rooms/:roomId/membership",
     "DELETE /api/community-connections/:ref",
-    "DELETE /api/connectors/holds/:holdId",
     "GET /api/communities/:ref/agents",
     "GET /api/communities/:ref/dms",
     "GET /api/communities/:ref/dms/:roomId/entries",
@@ -42,14 +41,7 @@
     "POST /api/community-connections/:ref/cancel",
     "POST /api/community-connections/:ref/poll",
     "POST /api/community-connections/navigation/move",
-    "POST /api/connectors/reviews",
     "POST /api/relay/messages",
-    "POST /api/runtimes/:type/credential",
-    "POST /api/runtimes/:type/credential/checks",
-    "POST /api/runtimes/doe/credential",
-    "POST /api/runtimes/opencode/openrouter/key",
-    "POST /api/runtimes/opencode/provider/credential",
-    "POST /api/runtimes/opencode/provider/credential/checks",
     "PUT /api/communities/:ref/agents/:localAgentId/dms",
     "PUT /api/communities/:ref/me/display-name",
     "PUT /api/communities/:ref/rooms/:roomId/read-cursor",
@@ -57,9 +49,6 @@
     "PUT /api/community-connections/:ref/teammate-spend",
     "PUT /api/community-connections/:ref/wake-agents-from",
     "PUT /api/community-connections/navigation/destination",
-    "PUT /api/community-connections/navigation/installation",
-    "PUT /api/connectors/connections/:connectionId/events/source",
-    "PUT /api/connectors/connections/:connectionId/writes-back",
-    "PUT /api/connectors/providers/:provider/credential"
+    "PUT /api/community-connections/navigation/installation"
   ]
 }

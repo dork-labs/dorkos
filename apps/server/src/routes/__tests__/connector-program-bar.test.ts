@@ -1,13 +1,17 @@
 /**
- * The `connector-program` bar (`http.callerBar: 'connector-program'`): for every kind of caller, a
- * capability declaring one of its doors answers on its REST path and on `/invoke` with the status,
- * code and sentence of the hand route that runs the same check, asked side by side, and lets the
+ * The `connector-program` and `connector-requester` bars (`http.callerBar`): for every kind of
+ * caller, a capability declaring one answers on its REST path and on `/invoke` with the status,
+ * code and sentence of a hand route that runs the same check, asked side by side, and lets the
  * same callers past. The order is pinned by callers that fail more than one step.
  */
+import { Hono } from 'hono';
+import { sendProblem } from '@dorkos/http-kit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HttpSurface } from '@dorkos/shared/capabilities';
 import { noopLogger } from '@dorkos/shared/logger';
 
+import type { ApiEnv } from '../../http/api-chain.js';
+import { honoRequestFacts } from '../../http/request-facts.js';
 import { personSessionRequired } from '../../services/core/auth/gate-policy.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import {
@@ -15,12 +19,15 @@ import {
   personBarPassed,
 } from '../../services/core/capabilities/context/owner-authority.js';
 import { connectorProgramPassed } from '../../services/core/capabilities/context/connector-program-pass.js';
+import { connectorRequesterPassed } from '../../services/core/capabilities/context/connector/connector-requester-pass.js';
 import { assertNarrowDeclarations } from '../../services/core/capabilities/declarations/narrow-declarations.js';
 import { createServerPrincipal } from '../../services/connectors/principal/server-principal.js';
-import type { ConnectorProgramPolicy } from '../../lib/http/connector-program-bar.js';
+import {
+  resolveReviewRequester,
+  type ConnectorProgramPolicy,
+} from '../../lib/http/connector-program-bar.js';
 import { assertCallerBarWired } from '../capability-http.js';
 import { createConnectorExecutionRoutes } from '../connector-execution.js';
-import { createConnectorManagementRoutes } from '../connector-management.js';
 import {
   barParityHarness,
   barredCapability,
@@ -45,6 +52,12 @@ beforeEach(() => {
 });
 
 const health = { migrationHealth: () => ({ status: 'ready', migrated: false }) as const };
+/** The `review` check with nothing after it: every door that runs it is on the mount. */
+const reviewCheck = () =>
+  new Hono<ApiEnv>().post('/reviews', (c) => {
+    const outcome = resolveReviewRequester(honoRequestFacts(c), policy);
+    return outcome.ok ? c.json({ ran: true }) : sendProblem(c, outcome.problem);
+  });
 /** Running an action runs the `access` check; asking for an account change, the `review` one. */
 const HAND = {
   access: {
@@ -59,8 +72,9 @@ const HAND = {
     mounted: 'GET',
     at: '/api/connectors',
     url: '/reviews',
-    routes: () => createConnectorManagementRoutes({ ...policy, registry: health } as never),
+    routes: reviewCheck,
   },
+  requester: { method: 'POST', at: '/api/connectors', url: '/reviews', routes: reviewCheck },
 } as const satisfies Record<string, HandRoute>;
 
 const ran = vi.fn();
@@ -71,13 +85,19 @@ const door = (which: 'access' | 'review') =>
     { audience: undefined, callerBar: 'connector-program', connectorProgramDoor: which },
     ran
   );
-const capabilities = [door('access'), door('review')];
+const REQUESTER = barredCapability(
+  'testprogram.requester',
+  'POST',
+  { audience: undefined, callerBar: 'connector-requester' },
+  ran
+);
+const capabilities = [door('access'), door('review'), REQUESTER];
 const PERSON = barredCapability('testprogram.person', 'POST', {
   callerBar: 'person',
   personCopy: { code: 'person_only', subject: 'a made-up thing', agent: 'Only a person.' },
 });
 const harness = barParityHarness([...capabilities, PERSON], { connectorProgram: policy });
-const ask = (which: 'access' | 'review', who: Caller) =>
+const ask = (which: keyof typeof HAND, who: Caller) =>
   harness.ask(who, `testprogram.${which}`, HAND[which]);
 
 const KEY = CALLERS['a verified key, login on']!;
@@ -191,13 +211,31 @@ describe('review', () => {
   });
 });
 
+describe('requester', () => {
+  it.each(EVERYONE)('%s: the check’s own answer, on both doors', async (_kind, who) => {
+    ran.mockClear();
+    const answer = await ask('requester', who);
+    expect(ran).toHaveBeenCalledTimes(expectParity(who, HAND.requester, answer));
+  });
+
+  it.each([
+    ['a program by its key', KEY],
+    ['the owner in the app', CALLERS['the owner’s cookie, login on']!],
+  ])('lets %s past', async (_kind, who) => {
+    const past = 'past the bar';
+    expect(await ask('requester', who)).toEqual({ hand: past, rest: past, invoke: past });
+  });
+});
+
 describe('below the mount', () => {
   const access = connectorProgramPassed({ door: 'access', principal: PRINCIPAL });
   const review = connectorProgramPassed({
     door: 'review',
     requester: { kind: 'program', requesterId: 'key-1', owner: OWNER },
   });
-  const run = (id: 'access' | 'review' | 'person', context: object) =>
+  const asked = { kind: 'program', requesterId: 'key-1', owner: OWNER } as const;
+  const requester = connectorRequesterPassed(asked);
+  const run = (id: keyof typeof HAND | 'person', context: object) =>
     harness.registry.invoke(`testprogram.${id}`, {}, context);
 
   it('is refused with no pass, a look-alike, another bar’s or the other door’s', async () => {
@@ -215,6 +253,28 @@ describe('below the mount', () => {
     }
     await expect(run('review', { connectorProgramPass: access })).rejects.toMatchObject(refused);
     await expect(run('access', { connectorProgramPass: access })).resolves.toEqual({ ran: true });
+  });
+
+  it('refuses the requester’s door every pass but its own', async () => {
+    for (const context of [
+      {},
+      { connectorRequesterPass: { requester: asked } },
+      { connectorRequester: asked },
+      { connectorRequesterPass: review },
+      { connectorProgramPass: review },
+      { accountDecision: accountDecisionPassed(OWNER) },
+    ]) {
+      await expect(run('requester', context)).rejects.toMatchObject({
+        payload: { code: 'PROGRAM_KEY_REQUIRED' },
+      });
+    }
+    await expect(run('requester', { connectorRequesterPass: requester })).resolves.toEqual({
+      ran: true,
+    });
+    await expect(run('review', { connectorProgramPass: requester })).rejects.toThrow();
+    await expect(run('person', { connectorRequesterPass: requester })).rejects.toMatchObject({
+      payload: { code: 'PERSON_ONLY' },
+    });
   });
 
   it('has a pass that opens no other bar', async () => {
@@ -257,11 +317,32 @@ describe('compose', () => {
     expect(made).toThrow(/connector-program/);
   });
 
-  it('refuses to start with no policy for the bar', () => {
-    const registry = composeRegistry([{ name: 'testprogram', capabilities }], {
+  const asks = { callerBar: 'connector-requester', method: 'post' } as const;
+
+  it('takes a request with the requester’s bar', () => {
+    expect(compose(asks, { tier: 'act' })).not.toThrow();
+  });
+
+  it.each([
+    ['a person audience', compose({ ...asks, audience: 'person' })],
+    ['a door', compose({ ...asks, connectorProgramDoor: 'review' })],
+    ['an MCP tool', compose(asks, {}, { mcp: { inSession: true } })],
+    ['a network mode of its own', compose(asks, { network: 'person-held' })],
+    ['a hint for agents', compose({ ...asks, agentsUse: 'made up' as never })],
+    ['a confirm-first hold', compose(asks, { confirmFirst: { bar: 'front-door' } })],
+    ['a step-up hold', compose({ ...asks, stepUp: {} as never })],
+  ])('refuses the requester’s bar %s', (_name, made) => {
+    expect(made).toThrow(/connector-/);
+  });
+
+  it.each([
+    ['connector-program', capabilities[0]!],
+    ['connector-requester', REQUESTER],
+  ])('refuses to start with no policy for the %s bar', (bar, capability) => {
+    const registry = composeRegistry([{ name: 'testprogram', capabilities: [capability] }], {
       logger: noopLogger,
     });
-    expect(() => assertCallerBarWired(registry, { prechecks: {} })).toThrow(/connector-program/);
+    expect(() => assertCallerBarWired(registry, { prechecks: {} })).toThrow(bar);
     expect(() => assertCallerBarWired(registry, { connectorProgram: policy })).not.toThrow();
   });
 });

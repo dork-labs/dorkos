@@ -447,7 +447,6 @@ const MOUNTS: Readonly<Record<string, string>> = {
   'ALL /api/connectors/*': 'Group middleware; connected-app writes are refused by path.',
   'ALL /api/connectors/connections/:connectionId/events': 'An app’s event stream.',
   'ALL /api/connectors/connections/:connectionId/events/*': 'An app’s event stream.',
-  'ALL /api/connectors/providers/*': 'Group middleware; stored keys are refused by path.',
   'ALL /api/devices/*': 'Group middleware; signing out everywhere else is refused by path.',
   'ALL /api/owner-factors/*': 'Group middleware; its writes are refused by path.',
   'ALL /api/docs': 'The API reference, read only.',

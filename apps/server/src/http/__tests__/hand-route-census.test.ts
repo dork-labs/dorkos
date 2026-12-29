@@ -111,7 +111,8 @@ const PENDING = path.join(HERE, '..', 'hand-routes', 'pending.json');
 // 69 -> 68: sending a chat a message (DOR-4978).
 // 68 -> 60: a backup copy, first run, a shared browser profile, a restart, the credits choice, an
 // agent’s details, linking to a hub and previewing a package (DOR-4978).
-const PENDING_CEILING = 60;
+// 60 -> 49: saving and trying a runtime's key, and five connected-app changes (DOR-4978).
+const PENDING_CEILING = 49;
 
 /** The gate that holds extension requests until the first extension scan is done. */
 const WAITS_FOR_EXTENSIONS = 'middleware: waits for the first extension scan';
@@ -141,7 +142,6 @@ const KNOWN_ALL: Readonly<Record<string, string>> = {
     'middleware (`use`) in front of the group',
   'ALL /api/connectors/connections/:connectionId/events/*':
     'middleware (`use`) in front of the group',
-  'ALL /api/connectors/providers/*': 'middleware (`use`) in front of the group',
   'ALL /api/connectors/mini-app-access': WAITS_FOR_EXTENSIONS,
   'ALL /api/connectors/mini-app-access/*': WAITS_FOR_EXTENSIONS,
   'ALL /api/devices/*': 'middleware (`use`) in front of the group',

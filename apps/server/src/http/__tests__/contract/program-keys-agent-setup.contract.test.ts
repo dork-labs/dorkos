@@ -138,6 +138,19 @@ describe('an agent’s setup', () => {
     expect(files()).toEqual(before);
   });
 
+  it('leaves the path that cancels a waiting action to the person and a key with all reach', async () => {
+    const at = '/api/connectors/holds/made-up-hold';
+    const own = await send('DELETE', at, undefined, callers.own);
+    expect([own.status, JSON.parse(own.text)]).toMatchObject([403, { code: 'person_only' }]);
+    // The local token opens `/mcp`, and no path here.
+    expect((await send('DELETE', at, undefined, callers.peer)).status).toBe(401);
+    // Past the reach, nothing is waiting under that id.
+    for (const headers of [callers.all, {}]) {
+      const { status, text } = await send('DELETE', at, undefined, headers);
+      expect([status, JSON.parse(text)]).toMatchObject([404, { code: 'hold_not_waiting' }]);
+    }
+  });
+
   it('leaves a mini app’s routes to the person and a live agent', async () => {
     const at = '/api/ext/made-up-app/items';
     expect((await send('GET', at, undefined, callers.own)).status).toBe(403);

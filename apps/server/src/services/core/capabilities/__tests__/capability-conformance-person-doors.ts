@@ -124,7 +124,12 @@ export const conformancePersonDoorDeps: Pick<
         throw new Error('no provider runs in conformance');
       },
     },
-    credentialStore: { delete: async () => undefined },
+    credentialStore: {
+      put: async () => {
+        throw new Error('no key is saved in conformance');
+      },
+      delete: async () => undefined,
+    },
   },
   // `GET /api/notifications`: an empty Inbox (DOR-4978).
   // Its writes refuse a caller the mount handed no answer about, before these run.

@@ -119,6 +119,10 @@ import { CapabilityToolError } from '../mcp-envelope.js';
 import { agentShellOf, type AgentShellFacts } from './agent-shell-bar.js';
 import { chatTurnOf, type ChatTurn } from './chat-turn-bar.js';
 import { connectorProgramFor, type ConnectorProgramCaller } from './connector-program-pass.js';
+import {
+  connectorRequesterFor,
+  type ConnectorRequester,
+} from './connector/connector-requester-pass.js';
 import { assertProgramCaller } from './program-bar.js';
 import { DecisionAuthorityPassMarker } from './decision-authority-pass.js';
 import { assertDocumentActor } from './document-actor.js';
@@ -317,6 +321,7 @@ export interface CallerBarContext {
   readonly chatTurn?: ChatTurn;
   readonly miniApp?: MiniAppCaller;
   readonly connectorProgram?: ConnectorProgramCaller;
+  readonly connectorRequester?: ConnectorRequester;
 }
 
 /**
@@ -335,8 +340,9 @@ export interface CallerBarContext {
  *   `CHAT_TOKEN_REQUIRED` behind the `chat-turn` bar for a call that is not a
  *   chat's own live turn (and behind `agent-shell`, also `CALL_ENDED` for a turn that ended),
  *   and `PROGRAM_KEY_REQUIRED` behind the `program` bar
- *   for a call whose caller is not a program (behind the `connector-program` bar, for one with no
- *   genuine proof for its door), and `NOT_ON_THIS_SURFACE` for a document's
+ *   for a call whose caller is not a program (behind the `connector-program` and
+ *   `connector-requester` bars, for one with no genuine proof for its door), and
+ *   `NOT_ON_THIS_SURFACE` for a document's
  *   capability called anywhere but on its own path (`document-actor.ts`), behind the `place`
  *   bar for a call the mount did not find at this computer (`place-pass.ts`), behind the `mini-app`
  *   bar for a call without that door's own pass for that mini app (`mini-app-pass.ts`), or a guarded
@@ -348,6 +354,7 @@ export async function callerBarContext(
     readonly accountDecision?: unknown;
     readonly personBar?: unknown;
     readonly connectorProgramPass?: unknown;
+    readonly connectorRequesterPass?: unknown;
     readonly callerPass?: unknown;
     readonly documentActorPass?: unknown;
     readonly placePass?: unknown;
@@ -374,6 +381,9 @@ export async function callerBarContext(
   if (bar === 'connector-program') {
     const http = capability.surfaces.http!;
     return { connectorProgram: connectorProgramFor(http, supplied.connectorProgramPass) };
+  }
+  if (bar === 'connector-requester') {
+    return { connectorRequester: connectorRequesterFor(supplied.connectorRequesterPass) };
   }
   if (bar === 'mini-app') {
     return assertMiniAppPassed(capability.surfaces.http!, supplied, input);

@@ -55,6 +55,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.get_owner_access_change': 'account-decision',
   'connectors.get_writes_back': 'account-decision',
   'connectors.list_mini_app_access': 'account-decision',
+  'connectors.set_writes_back': 'account-decision',
+  'connectors.configure_event_source': 'account-decision',
   'connectors.revoke_mini_app_access': 'account-decision',
   'connectors.set_chat_connection': 'account-decision',
   // A program's own reads of the connected apps, by its API key.
@@ -63,6 +65,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.list_accessible_subscriptions': 'connector-program',
   'connectors.list_agent_usage': 'connector-program',
   'connectors.get_program_review': 'connector-program',
+  // A program, or the owner in the app, asking for a review (DOR-4978).
+  'connectors.request_review': 'connector-requester',
   // The owner's spend limit read, tightened on purpose (DOR-4978, Security t2d R13).
   'connectors.get_spending': 'account-decision',
   // The document channels' metrics, the owner's alone as the hand route had it (DOR-4978).
@@ -172,6 +176,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'connectors.set_spending_limit': 'account-owner',
   // Removing a key DorkOS reaches apps with, in its hand route's words (DOR-4978).
   'connectors.remove_provider_key': 'account-owner',
+  'connectors.save_provider_key': 'account-owner',
   'connectors.set_spending_price': 'account-owner',
   // The owner's own view of one of their published pages, for the canvas frame (canvas-html).
   'page.view_token': 'account-owner',
@@ -257,6 +262,12 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'sign-in-landings.retry': 'place',
   'runtimes.start_login': 'front-door',
   'runtimes.set_doe_inference': 'front-door',
+  'runtimes.save_doe_key': 'front-door',
+  'runtimes.save_key': 'front-door',
+  'runtimes.save_openrouter_key': 'front-door',
+  'runtimes.save_provider_key': 'front-door',
+  'runtimes.check_key': 'place',
+  'runtimes.check_provider_key': 'place',
   'runtimes.check_account_usage': 'decision-authority',
   'runtimes.dismiss_found_folder': 'decision-authority',
   'relay.confirm_connection_settings': 'account-owner',

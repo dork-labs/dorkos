@@ -9,8 +9,9 @@
  * writes to any other app still ask.
  *
  * Only a person changes it: the one writer, {@link setWritesBack}, takes a verified owner and is
- * reached only from the operator-only route `routes/connector-writes-back.ts`. No capability, MCP
- * tool or management action names it, which `same-source-writes-census.test.ts` proves.
+ * reached only from `connectors.set_writes_back`, which only the owner in the app may call
+ * (`owner-access/owner-access-capabilities.ts`). No MCP tool, management action or other
+ * capability names it, which `same-source-writes-census.test.ts` proves.
  *
  * DorkOS can't see whether an app copies what it holds somewhere else on its own (a two-way sync
  * that posts tracker comments to a public site). So turning it on records when the person
@@ -131,10 +132,10 @@ function readWritesBack(
  * person confirmed the app copies nothing elsewhere on its own; turning it off clears the stamp.
  * Setting the state it already has changes nothing, so an earlier confirmation keeps its time.
  *
- * Only the operator-only route calls this. Never call it from anything an agent can reach.
+ * Only the owner's own capability calls this. Never call it from anything an agent can reach.
  *
  * @param db - The connector database.
- * @param owner - The verified connection owner, from `resolveConnectorOperator`.
+ * @param owner - The verified connection owner, from the account-decision bar.
  * @param connectionId - The connection.
  * @param on - The person's choice.
  * @param now - The time to stamp.
@@ -186,11 +187,11 @@ export function setWritesBack(
   });
 }
 
-/** The person's writes-back switch, bound to one database: what the writes-back routes call. */
+/** The person's writes-back switch, bound to one database: what the owner's doors call. */
 export interface WritesBackStore {
   /** {@link readWritesBack}. */
   readWritesBack(owner: ConnectorOwnerAuthority, connectionId: string): ConnectorWritesBack;
-  /** {@link setWritesBack}: the switch's one writer, which only the operator-only route calls. */
+  /** {@link setWritesBack}: the switch's one writer, which only `connectors.set_writes_back` calls. */
   setWritesBack(
     owner: ConnectorOwnerAuthority,
     connectionId: string,
@@ -200,10 +201,10 @@ export interface WritesBackStore {
 }
 
 /**
- * Bind the writes-back switch to the connector database, so the routes never hold it.
+ * Bind the writes-back switch to the connector database, so the doors never hold it.
  *
  * @param db - The connector database.
- * @returns The store the writes-back routes call.
+ * @returns The store the owner's doors call.
  */
 export function writesBackStore(db: Db): WritesBackStore {
   return {

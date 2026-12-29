@@ -1,7 +1,7 @@
 /**
  * Which program a request to the connected apps comes from: the checks behind the connector doors
- * only an API key may use, and the `connector-program` caller bar (`http.callerBar:
- * 'connector-program'`).
+ * only an API key may use, and the `connector-program` and `connector-requester` caller bars
+ * (`http.callerBar`).
  *
  * The hand routes (`routes/connector-execution.ts`, `routes/connector-management.ts`) and the
  * capability mount (`routes/capability-connector-program-bar.ts`) run the same functions here, so

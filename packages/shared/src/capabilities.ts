@@ -303,7 +303,7 @@ export interface HttpSurface extends HttpAnswerSurface {
    *   person's authority: the handler reads only the bar's own pass, `context.personBar`.
    * - `chat-turn` (never with an audience): the handler reads `context.chatTurn`.
    * - `program` (never with an audience): the handler reads `context.caller`, a program.
-   * - `connector-program` (never with an audience): the handler reads `context.connectorProgram`.
+   * - `connector-program`, `connector-requester` (no audience): `context.connectorProgram`, `.connectorRequester`.
    * - `account-owner`, `front-door` (`audience: 'person'`): `accountOwnerCopy`, `frontDoorSubject`.
    * - `person-at-this-computer` (with `audience: 'person'`): a person here or on an encrypted
    *   connection (`personAtThisComputerCopy`).

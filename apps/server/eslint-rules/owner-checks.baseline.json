@@ -375,15 +375,6 @@
         }
       ]
     },
-    "routes/connector-providers.ts": {
-      "refuseUnlessAccountOwner": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: connect an outside account for a connection"
-        }
-      ]
-    },
     "routes/devices.ts": {
       "readOwnerAccount": [
         {
@@ -531,22 +522,6 @@
           "class": "e",
           "n": 2,
           "reason": "who is calling, or names the owner: direct-chat post hold when an owner exists"
-        }
-      ]
-    },
-    "routes/runtimes-doe-setup.ts": {
-      "refuseFrontDoorChange": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: Doe model setup"
-        }
-      ],
-      "refuseUnlessAccountOwner": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: Doe model setup"
         }
       ]
     },

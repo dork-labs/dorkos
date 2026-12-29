@@ -273,6 +273,10 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['session-relay.set_level', 'chat from the web'],
   ['session-relay.link_hub', 'chat from the web'],
   ['feedback.create', 'reports to the DorkOS team'],
+  // Trying a runtime's key, and asking the owner to review an account change (DOR-4978).
+  ['runtimes.check_key', 'sign-ins'],
+  ['runtimes.check_provider_key', 'sign-ins'],
+  ['connectors.request_review', 'connections'],
 ]);
 
 /**

@@ -41,6 +41,7 @@ import {
   type PersonBarPass,
 } from '../services/core/capabilities/context/owner-authority.js';
 import type { ConnectorProgramPass } from '../services/core/capabilities/context/connector-program-pass.js';
+import type { ConnectorRequesterPass } from '../services/core/capabilities/context/connector/connector-requester-pass.js';
 import { decisionAuthorityPassed } from '../services/core/capabilities/context/decision-authority-pass.js';
 import { placePassed, type PlacePass } from '../services/core/capabilities/context/place-pass.js';
 import type { MiniAppPass } from '../services/core/capabilities/context/mini-app-pass.js';
@@ -53,6 +54,7 @@ export interface CallerBarPasses {
   personBar?: PersonBarPass;
   placePass?: PlacePass;
   connectorProgramPass?: ConnectorProgramPass;
+  connectorRequesterPass?: ConnectorRequesterPass;
   miniAppPass?: MiniAppPass;
 }
 
@@ -67,6 +69,7 @@ export function passesOf(call: CallerBarPasses): CallerBarPasses {
     ...(call.personBar ? { personBar: call.personBar } : {}),
     ...(call.placePass ? { placePass: call.placePass } : {}),
     ...(call.connectorProgramPass ? { connectorProgramPass: call.connectorProgramPass } : {}),
+    ...(call.connectorRequesterPass ? { connectorRequesterPass: call.connectorRequesterPass } : {}),
     ...(call.miniAppPass ? { miniAppPass: call.miniAppPass } : {}),
   };
 }

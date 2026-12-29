@@ -1,21 +1,18 @@
 /**
- * Owner review and exact permission-reconciliation HTTP boundary for connectors.
- * The owner's reads of agents' requests and the reconciliation preview are
+ * The owner's answer to a requested change to their connected apps.
+ * Asking for one, the owner's reads of agents' requests and the reconciliation preview are
  * capabilities the mount serves (`services/connectors/owner-requests/owner-request-capabilities.ts`,
  * DOR-4978), and so is applying a reviewed grant change
  * (`services/connectors/reconciliation/apply-capability.ts`) and a program's read of its own
  * request (`services/connectors/program-doors/program-door-capabilities.ts`).
+ *
+ * @module routes/connector-management
  */
 import { Hono, type Context } from 'hono';
-import {
-  ConnectorManagementReviewCreateRequestSchema,
-  ConnectorManagementReviewDecisionSchema,
-} from '@dorkos/shared/connector-schemas';
+import { ConnectorManagementReviewDecisionSchema } from '@dorkos/shared/connector-schemas';
 import type { ApiEnv } from '../http/api-chain.js';
 import { ConnectorGrantExclusionError } from '../services/connectors/access/grant-exclusions.js';
-import { honoRequestFacts } from '../http/request-facts.js';
-import { resolveReviewRequester } from '../lib/http/connector-program-bar.js';
-import { readJsonBody, sendProblem, validationProblem } from '@dorkos/http-kit';
+import { readJsonBody, validationProblem } from '@dorkos/http-kit';
 import {
   ConnectorManagementReviewError,
   type ConnectorManagementReviewService,
@@ -46,10 +43,7 @@ export interface ConnectorManagementRouterDeps extends ConnectorOwnerBoundaryDep
   /** Stable connector migration health shared with every connector route. */
   readonly registry: Pick<ConnectorRegistry, 'migrationHealth'>;
   /** Durable management review lifecycle. */
-  readonly reviews: Pick<
-    ConnectorManagementReviewService,
-    'create' | 'getProgramStatus' | 'resolve'
-  >;
+  readonly reviews: Pick<ConnectorManagementReviewService, 'resolve'>;
 }
 
 /**
@@ -93,28 +87,6 @@ export function createConnectorManagementRoutes(deps: ConnectorManagementRouterD
   // request that reaches this group, its routes or the groups after it, is
   // refused while the connector migration has failed.
   router.use(migrationHealthGate(deps.registry));
-
-  router.post('/reviews', async (c) => {
-    // Who is asking: a program proving an API key, or the operator at the app.
-    const outcome = resolveReviewRequester(honoRequestFacts(c), deps);
-    if (!outcome.ok) return sendProblem(c, outcome.problem);
-    const requester = outcome.caller;
-    const input = ConnectorManagementReviewCreateRequestSchema.safeParse(
-      readJsonBody(c, { emptyAs: {} })
-    );
-    if (!input.success) return validationProblem(c, input.error);
-    try {
-      const review = deps.reviews.create(requester, input.data);
-      return c.json(
-        requester.kind === 'program'
-          ? deps.reviews.getProgramStatus(requester, review.reviewRequestId)
-          : review,
-        201
-      );
-    } catch (error) {
-      return managementErrorResponse(c, error);
-    }
-  });
 
   router.post('/reviews/:reviewRequestId/decision', async (c) => {
     const owner = resolveConnectorOperator(c, deps);

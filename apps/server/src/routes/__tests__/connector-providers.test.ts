@@ -42,7 +42,6 @@ import {
 } from '../../services/connectors/bootstrap.js';
 import type { ComposioHttpClient } from '../../services/connectors/providers/composio-client.js';
 import type { NangoHttpClient } from '../../services/connectors/providers/nango-client.js';
-import { createConnectorProvidersRoutes } from '../connector-providers.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { providerKeyDomain } from '../../services/connectors/provider-keys/provider-key-capabilities.js';
@@ -118,7 +117,7 @@ function fakeCredentialBackend() {
   return { store, credentials };
 }
 
-describe('connector-providers router', () => {
+describe('the provider key doors', () => {
   let db: Db;
   let registry: ConnectorRegistry;
   let store: CredentialStore;
@@ -152,7 +151,7 @@ describe('connector-providers router', () => {
     const ports = { prechecks: { 'connector-store': () => connectorStoreUnavailable(registry) } };
     return honoGroupListener(
       [
-        // The statuses and key removal are on the mount (DOR-4978).
+        // The statuses, and saving and removing a key, are on the mount (DOR-4978).
         capabilityGroup(providerKeyDomain, doorDeps, ports),
         {
           path: '/api/capabilities',
@@ -160,10 +159,6 @@ describe('connector-providers router', () => {
             composeRegistry([providerKeyDomain], { logger: noopLogger, ...doorDeps }),
             ports
           ),
-        },
-        {
-          path: '/api/connectors/providers',
-          routes: createConnectorProvidersRoutes({ bootstrapper, credentialStore: store }),
         },
         stepUpFixtureRoutes({
           ownerId: () => OWNER_ACCOUNT.id,

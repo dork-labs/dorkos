@@ -20,7 +20,10 @@ import type { ConnectorAppActionsService } from './app-actions-service.js';
 /** What the owner's management doors read, beside the connection doors' deps. */
 export interface ConnectionManagementDeps {
   /** Programs' requests for an account change, as the owner reviews them and the program reads its own. */
-  readonly reviews: Pick<ConnectorManagementReviewService, 'get' | 'list' | 'getProgramStatus'>;
+  readonly reviews: Pick<
+    ConnectorManagementReviewService,
+    'create' | 'get' | 'list' | 'getProgramStatus'
+  >;
   /** Agents' requests for an app; absent while agent identity is off. */
   readonly agentRequests?: Pick<
     ConnectorAgentRequestService,

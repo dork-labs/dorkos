@@ -21,18 +21,15 @@ import { connectionAccountDomain } from '../../services/connectors/owner-account
 import { connectionManagementDomain } from '../../services/connectors/resources/owner-management-capabilities.js';
 import { connectionAllowanceDomain } from '../../services/connectors/owner-access/agent-allowance-capabilities.js';
 import { connectionEventDomain } from '../../services/connectors/events/owner-event-capabilities.js';
+import {
+  connectionAccessDomain,
+  type ConnectionAccessDeps,
+} from '../../services/connectors/owner-access/owner-access-capabilities.js';
 import type { ConnectionOwnerDeps } from '../../services/connectors/resources/owner-capabilities.js';
 import { NOT_FROM_THIS_DEVICE } from '../../services/connectors/resources/owner-refusals.js';
 import { NETWORK_RAISE_REFUSAL } from '../../services/core/auth/sessions/network-raise-guard.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
-import {
-  createConnectorEventsRoutes,
-  type ConnectorEventsRouterDeps,
-} from '../connector-events.js';
-import {
-  createConnectorWritesBackRoutes,
-  type ConnectorWritesBackRouterDeps,
-} from '../connector-writes-back.js';
+import { createConnectorEventsRoutes } from '../connector-events.js';
 import { managedCloudRefusalCode } from '../managed-cloud-error.js';
 import { withOwnerDoors } from './connector-owner-doors.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
@@ -76,7 +73,7 @@ const allowances = {
     changed: true,
   })),
 };
-const store = {
+const writesBack = {
   readWritesBack: vi.fn(() => ({ supported: true })),
   setWritesBack: vi.fn((_owner: unknown, connectionId: string, on: boolean) => ({
     change: {
@@ -115,7 +112,7 @@ const deps = {
   exclusions,
   reconciliation,
   allowances,
-  store,
+  writesBack,
   ...bar,
 };
 
@@ -126,6 +123,7 @@ const owner = frontDoorStepUpHarness(() => {
       connectionManagementDomain,
       connectionAllowanceDomain,
       connectionEventDomain,
+      connectionAccessDomain,
     ],
     {
       logger: noopLogger,
@@ -134,21 +132,13 @@ const owner = frontDoorStepUpHarness(() => {
         ...deps,
         events,
       } as unknown as ConnectionOwnerDeps,
+      connectionAccessDeps: deps as unknown as ConnectionAccessDeps,
     }
   );
   return [
-    ...withOwnerDoors(
-      createConnectorWritesBackRoutes,
-      deps as unknown as ConnectorWritesBackRouterDeps,
-      { events } as unknown as Partial<ConnectionOwnerDeps>
-    ),
-    {
-      path: '/api/connectors',
-      routes: createConnectorEventsRoutes({
-        ...events,
-        ...bar,
-      } as unknown as ConnectorEventsRouterDeps),
-    },
+    ...withOwnerDoors(createConnectorEventsRoutes, deps, {
+      events,
+    } as unknown as Partial<ConnectionOwnerDeps>),
     {
       path: '/api/capabilities',
       routes: createCapabilitiesInvokeRoutes(registry, { accountDecision: deps }),
@@ -217,7 +207,7 @@ const LOWERS: [string, Method, string, object | undefined, () => unknown, number
     'put',
     `${C}/writes-back`,
     { writesBackUnasked: false },
-    () => store.setWritesBack,
+    () => writesBack.setWritesBack,
     200,
   ],
 ];
@@ -291,6 +281,32 @@ describe('the owner-lowers rule on the moved pause', () => {
     expect(events.subscriptions.remove).not.toHaveBeenCalled();
   });
 
+  it('refuses turning writes back off from a held device on the REST path', async () => {
+    const res = await lower('put', `${C}/writes-back`, { writesBackUnasked: false }, true);
+    expect(res.status).toBe(403);
+    expect(res.body).toMatchObject({
+      code: 'not_from_network',
+      detail: NETWORK_OWNER_LOWERS_REFUSAL,
+    });
+    expect(writesBack.setWritesBack).not.toHaveBeenCalled();
+  });
+
+  it('refuses turning writes back off from a held device on /invoke, and runs it from an allowed one', async () => {
+    const off = (other: boolean) =>
+      owner
+        .call('post', '/api/capabilities/connectors.set_writes_back/invoke', 'lan', other)
+        .send({ connectionId: 'connection-a', change: { writesBackUnasked: false } });
+    const held = await off(true);
+    expect(held.status).toBe(403);
+    expect(held.body).toMatchObject({
+      code: 'not_from_network',
+      detail: NETWORK_OWNER_LOWERS_REFUSAL,
+    });
+    expect(writesBack.setWritesBack).not.toHaveBeenCalled();
+    expect((await off(false)).status).toBe(200);
+    expect(writesBack.setWritesBack).toHaveBeenCalledOnce();
+  });
+
   it('keeps the mount’s lowers-power check on /invoke too', async () => {
     const res = await owner
       .call('post', '/api/capabilities/connectors.leave_agent_out/invoke', 'lan', true)
@@ -329,7 +345,15 @@ describe('a raise from the network, even from a device let run agents', () => {
     expect(res.status).toBe(403);
     expect(res.body).toMatchObject({ code: 'not_from_network', detail: NETWORK_RAISE_REFUSAL });
     expect(res.body.heldActionId).toBeUndefined();
-    expect(store.setWritesBack).not.toHaveBeenCalled();
+    const invoked = await owner
+      .call('post', '/api/capabilities/connectors.set_writes_back/invoke', 'lan')
+      .send({
+        connectionId: 'connection-a',
+        change: { writesBackUnasked: true, confirmsNoOutsideSync: true },
+      });
+    expect(invoked.status).toBe(403);
+    expect(invoked.body).toMatchObject({ code: 'not_from_network', detail: NETWORK_RAISE_REFUSAL });
+    expect(writesBack.setWritesBack).not.toHaveBeenCalled();
   });
 
   it('reads the raise from the parsed body, never a flag the client adds', async () => {
@@ -339,10 +363,10 @@ describe('a raise from the network, even from a device let run agents', () => {
       raises: false,
     });
     expect(res.status).not.toBe(200);
-    expect(store.setWritesBack).not.toHaveBeenCalled();
+    expect(writesBack.setWritesBack).not.toHaveBeenCalled();
     const unreadable = await lower('put', `${C}/writes-back`, { writesBackUnasked: 'on' });
     expect(unreadable.status).toBe(400);
-    expect(store.setWritesBack).not.toHaveBeenCalled();
+    expect(writesBack.setWritesBack).not.toHaveBeenCalled();
   });
 });
 
@@ -381,7 +405,7 @@ describe('the gate matrix for the lowering writes, from the network', () => {
       confirmsNoOutsideSync: true,
     }).set(other);
     expect(on.status).toBe(403);
-    expect(store.setWritesBack).not.toHaveBeenCalled();
+    expect(writesBack.setWritesBack).not.toHaveBeenCalled();
     // The held laptop's cookie, copied: held wherever it is used, since the hold is the sign-in's.
     const held = await owner.call('post', `${C}/pause`, 'lan', true).set(other);
     expect(held.status).toBe(403);

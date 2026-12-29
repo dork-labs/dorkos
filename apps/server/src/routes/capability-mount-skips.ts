@@ -300,6 +300,9 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'POST /api/connectors/reconciliation/revisions',
       'GET /api/connectors/access-changes/:changeId',
       'GET /api/connectors/connections/:connectionId/writes-back',
+      'PUT /api/connectors/connections/:connectionId/writes-back',
+      'DELETE /api/connectors/holds/:holdId',
+      'POST /api/connectors/reviews',
       'GET /api/connectors/mini-app-access',
       'DELETE /api/connectors/mini-app-access/:approvalId',
       'PUT /api/connectors/sessions/:sessionId/connections/:connectionId',
@@ -336,6 +339,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'GET /api/connectors/connections/:connectionId/events/subscriptions',
       'POST /api/connectors/connections/:connectionId/events/subscriptions',
       'GET /api/connectors/connections/:connectionId/events/source',
+      'PUT /api/connectors/connections/:connectionId/events/source',
       'DELETE /api/connectors/connections/:connectionId/events/subscriptions/:subscriptionId',
     ].flatMap((door) => [
       [`${door} skips ALL /api/connectors/*`, covers(2, CONNECTOR_GATE_FOLDED_IN)],
@@ -345,13 +349,13 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       ],
     ])
   ),
-  // The providers group's own gate, and the one in front of every group, folded in the same way.
+  // The gate in front of every connector group, folded in the same way.
   ...Object.fromEntries(
     [
       'GET /api/connectors/providers',
       'DELETE /api/connectors/providers/:provider/credential',
+      'PUT /api/connectors/providers/:provider/credential',
     ].flatMap((door) => [
-      [`${door} skips ALL /api/connectors/providers/*`, covers(1, CONNECTOR_GATE_FOLDED_IN)],
       [`${door} skips ALL /api/connectors/*`, covers(2, CONNECTOR_GATE_FOLDED_IN)],
     ])
   ),

@@ -18,10 +18,18 @@ import { ConnectorAgentRequestError } from '../../services/connectors/agent-requ
 import { ConnectorGrantExclusionError } from '../../services/connectors/access/grant-exclusions.js';
 import { ManagedConnectorCloudError } from '../../services/core/auth/cloud-link-client.js';
 import { ApiError } from '../../../../../packages/cli/src/lib/api-client.js';
+import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { serveProgramKeys } from '../../http/__tests__/program-keys.js';
+import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
+import { installProgramReach } from '../../lib/program-reach/program-reach.js';
 
 const OWNER = { kind: 'local_install', installationId: 'install-a' } as const;
 const fixtureTarget = swappableServer();
+/** A program's request to pause one account. */
+const PAUSE = {
+  action: { version: 1, kind: 'pause', connectionId: 'connection-a' },
+  idempotencyKey: 'pause-a',
+};
 /**
  * This server's own loopback origin: the chain's CORS lets it through, and the
  * routes' injected trusted list does not name it, so the routes' own origin
@@ -52,8 +60,12 @@ beforeEach(async () => {
     { bearer: 'machine', keyId: 'key-machine', userId: 'user-a' },
     { bearer: 'program-key', keyId: 'key-program', userId: 'user-a' },
   ]);
+  everyKeyReachesAll(PROGRAM_LEVELS['Full autonomy']);
 });
-afterEach(() => closeProgramKeys());
+afterEach(() => {
+  installProgramReach(null);
+  closeProgramKeys();
+});
 
 describe('connector management routes', () => {
   const reviews = {
@@ -332,10 +344,7 @@ describe('connector management routes', () => {
     )
       .post('/api/connectors/reviews')
       .set('Authorization', 'Bearer verified')
-      .send({
-        action: { version: 1, kind: 'pause', connectionId: 'connection-a' },
-        idempotencyKey: 'pause-a',
-      });
+      .send(PAUSE);
 
     expect(response.status).toBe(201);
     expect(response.body).toEqual({
@@ -352,15 +361,22 @@ describe('connector management routes', () => {
     );
   });
 
+  it('refuses a key at Act, and asks the owner nothing', async () => {
+    everyKeyReachesAll(PROGRAM_LEVELS.Act);
+    const res = await request(fixtureTarget.mount(buildApp()))
+      .post('/api/connectors/reviews')
+      .set('Authorization', 'Bearer verified')
+      .send(PAUSE);
+    expect([res.status, res.text]).toEqual([403, expect.stringContaining('needs Full autonomy')]);
+    expect(reviews.create).not.toHaveBeenCalled();
+  });
+
   it('reads the program the gate verified, login off, and returns only its own status', async () => {
     const app = fixtureTarget.mount(buildApp());
     await request(app)
       .post('/api/connectors/reviews')
       .set('Authorization', 'Bearer verified')
-      .send({
-        action: { version: 1, kind: 'pause', connectionId: 'connection-a' },
-        idempotencyKey: 'pause-a',
-      })
+      .send(PAUSE)
       .expect(201);
     await request(app)
       .get('/api/connectors/program/reviews/review-a')
@@ -726,10 +742,7 @@ describe('connector management routes', () => {
     )
       .post('/api/connectors/reviews')
       .set('Authorization', 'Bearer verified')
-      .send({
-        action: { version: 1, kind: 'pause', connectionId: 'connection-a' },
-        idempotencyKey: 'pause-a',
-      })
+      .send(PAUSE)
       .expect(401);
     await request(fixtureTarget.mount(buildApp()))
       .get('/api/connectors/reviews')
@@ -760,19 +773,15 @@ describe('connector management routes', () => {
   });
 
   it('refuses invalid bearer and approval-token signals before creating a review', async () => {
-    const body = {
-      action: { version: 1, kind: 'pause', connectionId: 'connection-a' },
-      idempotencyKey: 'pause-a',
-    };
     await request(fixtureTarget.mount(buildApp()))
       .post('/api/connectors/reviews')
       .set('Authorization', 'Bearer invalid')
-      .send(body)
+      .send(PAUSE)
       .expect(401);
     await request(fixtureTarget.mount(buildApp()))
       .post('/api/connectors/reviews')
       .set('x-dorkos-approval', 'approval-token')
-      .send(body)
+      .send(PAUSE)
       .expect(403);
     expect(reviews.create).not.toHaveBeenCalled();
   });
@@ -833,13 +842,7 @@ describe('connector management routes', () => {
         explanation: 'DorkOS couldn’t confirm who owns this account.',
       },
       {
-        response: await request(
-          fixtureTarget.mount(
-            buildApp({
-              ownerUnavailable: true,
-            })
-          )
-        )
+        response: await request(fixtureTarget.mount(buildApp({ ownerUnavailable: true })))
           .post('/api/connectors/reviews')
           .set('Authorization', 'Bearer verified')
           .send(reviewInput),
@@ -879,10 +882,7 @@ describe('connector management routes', () => {
   it('fails closed before every management route when connector migration failed', async () => {
     await request(fixtureTarget.mount(buildApp({ migrationFailed: true })))
       .post('/api/connectors/reviews')
-      .send({
-        action: { version: 1, kind: 'pause', connectionId: 'connection-a' },
-        idempotencyKey: 'pause-a',
-      })
+      .send(PAUSE)
       .expect(503)
       .expect((res) => {
         expect(res.body.code).toBe('temporarily_unavailable');
@@ -907,16 +907,15 @@ describe('connector management routes', () => {
       const created = await auth.api.createApiKey({
         body: { userId: 'owner-user', name: 'connector-review' },
       });
-      const app = honoGroupListener({
-        path: '/api/connectors',
-        routes: createConnectorManagementRoutes({
+      const app = honoGroupListener(
+        withOwnerDoors(createConnectorManagementRoutes, {
           registry: { migrationHealth: () => ({ status: 'ready', migrated: false }) },
           reviews,
           resolveOwner: (user) => (user ? { kind: 'user', userId: user.userId } : undefined),
           loginEnabled: () => false,
           trustedOrigins: () => ['http://localhost:4242'],
-        }),
-      });
+        })
+      );
 
       await request(fixtureTarget.mount(app))
         .post('/api/connectors/reviews')

@@ -89,6 +89,8 @@ interface RuntimeToolRefusal {
   readonly code: ProblemCode;
   readonly detail: string;
   readonly alsoSays?: readonly string[];
+  /** Fields the mount keeps out of the log (`loggableRefusal`). */
+  readonly carries?: readonly string[];
   /** The extension members drawn from the refusal, for one that carries more than a sentence. */
   readonly extensions?: (payload: unknown) => Readonly<Record<string, unknown>> | undefined;
 }
@@ -160,6 +162,13 @@ export const RUNTIME_TOOL_REFUSALS: Readonly<Record<string, RuntimeToolRefusal>>
     alsoSays: SHIPPED_RUNTIMES.map(runtimeNotAvailableSentence),
   },
   LIMIT_HISTORY_FAILED: { code: 'internal_error', detail: S.limitHistoryFailed },
+  // A key its service would not take (`runtime-setup/runtime-key-capabilities.ts`), which the
+  // capability words itself; the service's sentence never goes in the log.
+  RUNTIME_KEY_REFUSED: {
+    code: 'invalid_request',
+    detail: 'The key was not accepted.',
+    carries: ['said'],
+  },
   // Which Claude accounts work in which projects (`account-rules/account-rule-words.ts`).
   ...ACCOUNT_RULE_TOOL_REFUSALS,
   PROJECT_CREDITS_NO_CHAT: { code: 'session_not_found', detail: S.projectCreditsNoChat },

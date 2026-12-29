@@ -25,9 +25,9 @@
  * | The place bar refused (`http.callerBar: 'place'`) | `403` problem, `operator_only`, before the input is read |
  * | The chat-turn bar refused (`http.callerBar: 'chat-turn'`, run in `registry.invoke`) | `403` problem, `chat_token_required`, before the input is read |
  * | The program bar refused (`http.callerBar: 'program'`, run in `registry.invoke`) | `403` problem, `program_key_required`, before the input is read |
- * | The connector-program bar refused (`http.callerBar: 'connector-program'`) | its `403`/`401` problem, before the input is read |
+ * | A connector bar refused (`connector-program`, `connector-requester`) | its `403`/`401` problem, before the input is read |
  * | The gate refused for good | `403` problem, {@link gateRefusalProblem} |
- * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`network`) | `403` problem, `not_from_network` |
+ * | A network sign-in asked for an `act` or `destructive` one that declares no network mode (`network`), or by id one on `NETWORK_BY_PATH_ONLY` | `403` problem, `not_from_network` |
  * | A network sign-in that doesn't prove the owner asked for a `lowers-power` one behind the account-decision bar | `403` problem, `not_from_network` |
  * | Its own path was sent a query field it does not read (`http.refuseUnknownQuery`) | the same `400` as the next row, before the body is read |
  * | The input failed the capability's schema | `400` problem, `invalid_request` |
@@ -96,9 +96,9 @@ import { answerSuccess, setRefusalHeaders } from './capability-answer.js';
 import { declaredRefusal } from '../services/core/capabilities/declarations/refusal-sentences.js';
 import { holdWithoutPass, type HeldCall } from './capability-step-up.js';
 import { inputRefusalProblem } from './capability-input-refusal.js';
-import { unknownQuery } from './capability-http-input.js';
+import { dropRequestBody, unknownQuery } from './capability-http-input.js';
 import { agentCardAnswer, type AgentCardPort } from './capability-agent-card.js';
-import { mountRefusesNetwork } from './capability-network.js';
+import { doorRefusesNetwork, mountRefusesNetwork } from './capability-network.js';
 import { requestAbortSignal } from './connector-owner-boundary.js';
 import type { DocChannelActor } from '../services/canvas/doc-channel/authorization.js';
 import { isDocOperatorAccount } from '../services/canvas/doc-channel/doc-source-policy.js';
@@ -122,7 +122,7 @@ import {
   type CallerBarCheck,
   type CallerBarPasses,
 } from './capability-person-bars.js';
-import { connectorProgramCheck } from './capability-connector-program-bar.js';
+import { connectorBarCheck } from './capability-connector-program-bar.js';
 import type { ConnectorProgramPolicy } from '../lib/http/connector-program-bar.js';
 import { callerOfRequest } from './capability-caller.js';
 import type { FindMiniApp } from './mini-app-caller-doors.js';
@@ -205,9 +205,8 @@ export interface CapabilityDoorPorts {
    */
   accountDecision?: AccountDecisionPolicy;
   /**
-   * The connector-program bar's policy, for a capability that declares
-   * `http.callerBar: 'connector-program'`. Absent, no pass is minted and the
-   * registry refuses such a capability `program_key_required`.
+   * The policy of the `connector-program` and `connector-requester` bars. Absent, no pass is
+   * minted and the registry refuses such a capability `program_key_required`.
    */
   connectorProgram?: ConnectorProgramPolicy;
   /** Each declared precheck (`http.precheck`): its problem, or `undefined` to go on. */
@@ -255,6 +254,7 @@ export async function dispatchCapability(
   }
 
   const http = capability.surfaces.http;
+  if (http?.secretBody) dropRequestBody(c); // `input` is the one copy left (DOR-4978).
   // An experiment that is off, then a declared precheck, answers first, as hand middleware did.
   const unavailable = doorPrecheck(http, dispatch.ports, c.req.method);
   if (unavailable) return sendProblem(c, unavailable);
@@ -300,7 +300,7 @@ export async function dispatchCapability(
   // handler keeps its own network rules through `fromNetwork` and `networkTurnHeld`.
   // The person bar does not depend on this line: `registry.invoke` re-checks
   // the audience on every call, whatever door or network it came through.
-  if (isFromNetwork(facts) && mountRefusesNetwork(capability)) {
+  if (isFromNetwork(facts) && doorRefusesNetwork(capability, dispatch.rest === true)) {
     return problem(c, 'not_from_network', { detail: NETWORK_ACTION_REFUSAL });
   }
   // Behind the account-decision bar, `lowers-power` takes a connection's power away
@@ -344,8 +344,8 @@ export async function dispatchCapability(
 
 /**
  * The caller bar a capability declares (`http.callerBar`), or `undefined`
- * when it declares none, or the policy of the account-decision or the
- * connector-program bar was not handed over (the registry then refuses it).
+ * when it declares none, or the policy of the account-decision or a
+ * connector bar was not handed over (the registry then refuses it).
  *
  * @param http - The capability's HTTP surface.
  * @param ports - What the doors were handed: the two policies a bar needs, and the mini apps.
@@ -356,9 +356,8 @@ function callerBarOf(
   ports: CapabilityDoorPorts | undefined,
   input: unknown
 ): CallerBarCheck | undefined {
-  if (http.callerBar === 'connector-program') {
-    return connectorProgramCheck(http, ports?.connectorProgram);
-  }
+  const connector = connectorBarCheck(http, ports?.connectorProgram);
+  if (connector) return connector;
   const policy = ports?.accountDecision;
   if (http.callerBar === 'account-decision' && policy) {
     return (facts) => {
@@ -520,6 +519,7 @@ async function invokeAs(
         accountDecision: _owner,
         personBar: _person,
         connectorProgramPass: _program,
+        connectorRequesterPass: _requester,
         miniAppPass: _app,
         bar,
         ...held

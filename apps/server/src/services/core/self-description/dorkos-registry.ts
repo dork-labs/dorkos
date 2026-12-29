@@ -362,9 +362,9 @@ export function composeDorkOsCapabilityRegistry(
     domains.push(marketplaceDomain, marketplaceReadsDomain, marketplaceDoorsDomain);
   }
   if (deps.connectorDeps) domains.push(connectorDomain);
-  if (deps.connectorExecutionDeps) domains.push(connectorExecutionDomain, connectorHoldDomain);
+  if (deps.connectorExecutionDeps) domains.push(connectorExecutionDomain);
   // On every server, so the document and the routes agree; with no connected apps they say so.
-  domains.push(agentShellDomain);
+  domains.push(connectorHoldDomain, agentShellDomain);
   if (deps.mcpDeps) domains.push(mcpDomain);
   // The MCP servers a person adds for every agent, on `/api/mcp-servers` (DOR-4978).
   if (deps.globalMcpPersonDeps) domains.push(globalMcpPersonDomain);

@@ -174,6 +174,14 @@ export const NETWORK_REACH_PROOFS: Readonly<
       invoke: 'refuses removing an app’s updates from a held device on /invoke',
     },
   },
+  'PUT /api/connectors/connections/:connectionId/writes-back': {
+    'owner-lowers': {
+      file: 'routes/__tests__/connection-network-lowering.test.ts',
+      rest: 'refuses turning writes back off from a held device on the REST path',
+      invoke:
+        'refuses turning writes back off from a held device on /invoke, and runs it from an allowed one',
+    },
+  },
   // Going on with a chat keeps the runtime's-default bound on a held caller's turn (DOR-4978).
   'POST /api/sessions/:id/continue': {
     'turn-limit': {

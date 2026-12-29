@@ -5,11 +5,13 @@
  * those answers), asked side by side, and lets the same callers past. `front-door-bar.test.ts`
  * pins the bar itself and the subjects other capabilities serve.
  */
+import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 import type { FrontDoorSubject } from '@dorkos/shared/capabilities';
 
+import type { ApiEnv } from '../../http/api-chain.js';
 import { assertNarrowDeclarations } from '../../services/core/capabilities/declarations/narrow-declarations.js';
-import { createRuntimesRoutes } from '../runtimes.js';
+import { refuseCredentialChange } from '../runtimes-http.js';
 import { createSessionRelayRoutes } from '../session-relay.js';
 import {
   barParityHarness,
@@ -51,17 +53,14 @@ const SUBJECTS: Partial<Record<FrontDoorSubject, HandRoute & { agent: string }>>
   "a runtime's sign-in": {
     method: 'POST',
     at: '/api/runtimes',
-    // Saving a runtime's key, which runs the same check as its sign-in did.
-    url: '/made-up/credential',
-    routes: createRuntimesRoutes,
+    url: '/made-up/sign-in',
+    // The check OpenRouter's sign-in runs, with nothing after it.
+    routes: () =>
+      new Hono<ApiEnv>().post(
+        '/made-up/sign-in',
+        (c) => refuseCredentialChange(c) ?? c.body(null, 204)
+      ),
     agent: "Only the owner can change a runtime's sign-in, in the app.",
-  },
-  'model settings': {
-    method: 'POST',
-    at: '/api/runtimes',
-    url: '/doe/credential',
-    routes: createRuntimesRoutes,
-    agent: 'Only the owner can change model settings.',
   },
   'network access': {
     method: 'POST',

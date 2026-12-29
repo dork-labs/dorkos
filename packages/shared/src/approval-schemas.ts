@@ -98,7 +98,9 @@ export const APPROVAL_SUBJECT_PLACE_MAX_LENGTH = 160;
  * (`describeApprovalSubject`), by its title on DorkOS Publish. Neither has a
  * watch (`wake`): `wakes.cancel` names it itself, by the label it was saved with. Nor has a
  * chat a marked turn's message would land in (`chat`): `relay.notify_user` names the chat its
- * own check found, and the approval is bound to it (spec `fewer-asks` §8.2.1).
+ * own check found, and the approval is bound to it (spec `fewer-asks` §8.2.1). Nor has an action
+ * waiting in a connected app (`held_action`): `connectors.cancel_held_action` names the action, its
+ * app and the agent that asked, from the hold itself.
  */
 export const APPROVAL_SUBJECT_KINDS = [
   'agent',
@@ -108,6 +110,7 @@ export const APPROVAL_SUBJECT_KINDS = [
   'page',
   'wake',
   'chat',
+  'held_action',
 ] as const;
 
 /** What kind of thing an approval acts on. */

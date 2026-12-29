@@ -145,6 +145,7 @@ export interface ComposeCapabilitiesInput extends ConnectionOwnerServices {
   deps: WireMcpTasksAndSkillsResult['deps'];
   connectorRoutes: MountCoreRoutesResult['connectorRoutes'];
   connectionAccessDeps: MountCoreRoutesResult['connectionAccessDeps'];
+  providerKeyDeps: MountCoreRoutesResult['providerKeyDeps'];
   connectorProgramPrincipals: WireConnectorServicesResult['connectorProgramPrincipals'];
   connectorEventSubscriptions: WireConnectorEventsAndApprovalsResult['connectorEventSubscriptions'];
   connectorOwnsAgent: WireConnectorServicesResult['connectorOwnsAgent'];
@@ -316,7 +317,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       },
       // The owner's access doors and the app keys, on the hand routes' instances (DOR-4978).
       connectionAccessDeps: built.connectionAccessDeps,
-      providerKeyDeps: connectorRoutes.providers,
+      providerKeyDeps: built.providerKeyDeps,
       // DOR-4978: the stores live where the extension routes keep them.
       ...extensionPersonDoorDeps(refs.extensionManager, activityService, deps.extensions),
       ...extensionCallDoorDeps(() => refs.meshCore), // a mini app's forwards and rooms

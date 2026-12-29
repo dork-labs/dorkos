@@ -24,7 +24,8 @@
  * - the `program` bar (DOR-5463) admits exactly a key: a program's claims on
  *   work are its own to take, so those doors are reached on purpose;
  * - the `connector-program` bar admits exactly a key too: a program's own reads of the
- *   connected apps, as their hand routes had it;
+ *   connected apps, as their hand routes had it; the `connector-requester` bar admits one beside
+ *   the owner, to ask for a change the owner still decides;
  * - a confirm-first hold with no condition: it waits for the owner's password
  *   at this computer, which a key never gives;
  * - the person bar, run as the mount runs it (`assessPerson`, on the
@@ -71,6 +72,7 @@ import { assessDecisionSubject } from '../../../../../lib/http/decision-subject-
 import {
   resolveProgramPrincipal,
   resolveReviewProgram,
+  resolveReviewRequester,
 } from '../../../../../lib/http/connector-program-bar.js';
 import { createServerPrincipal } from '../../../../connectors/principal/server-principal.js';
 import { refuseUntrustedSourceWrite } from '../../../../../lib/http/package-source-bar.js';
@@ -241,6 +243,7 @@ type Verdict =
   | 'package-source'
   | 'place'
   | 'connector-program'
+  | 'connector-requester'
   | 'chat-turn'
   | 'agent-shell'
   | 'key-rule'
@@ -349,7 +352,8 @@ async function verdictOf(
     return assessPlace(keyFacts(http.method), http.placeSentence!) ? 'place' : 'reached';
   }
   // A program's own connector reads: their hand routes' own check, which exists to let a key in.
-  if (http.callerBar === 'connector-program') {
+  // Asking for a change is a program's too, by the same key.
+  if (http.callerBar === 'connector-program' || http.callerBar === 'connector-requester') {
     const facts = {
       ...keyFacts(http.method),
       user: { userId: OWNER, credential: 'api-key', credentialId: 'fixture-key' },
@@ -362,11 +366,13 @@ async function verdictOf(
         mint: () => createServerPrincipal({ kind: 'program', owner, credentialId: 'fixture-key' }),
       },
     };
+    const check =
+      http.callerBar === 'connector-requester' ? resolveReviewRequester : resolveReviewProgram;
     const outcome =
       http.connectorProgramDoor === 'access'
         ? resolveProgramPrincipal(facts, policy)
-        : resolveReviewProgram(facts, policy);
-    return outcome.ok ? 'reached' : 'connector-program';
+        : check(facts, policy);
+    return outcome.ok ? 'reached' : http.callerBar;
   }
   if (!runsPersonBar(http.callerBar)) return 'reached';
   // `this-computer` is the person bar, then the place: the key's request is from this computer.

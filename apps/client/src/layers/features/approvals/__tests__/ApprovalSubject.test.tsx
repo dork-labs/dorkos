@@ -4,6 +4,8 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { ApprovalSubjectSchema } from '@dorkos/shared/approval-schemas';
+import { DESTRUCTIVE_HOLD_MS } from '@dorkos/shared/connector-hold-schemas';
 import type { ConnectorAgentRequestItem } from '@dorkos/shared/connector-schemas';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { TransportProvider } from '@/layers/shared/model';
@@ -53,6 +55,28 @@ describe('ApprovalSubject', () => {
     expect(document.querySelector('[data-slot="approval-subject-id"]')).toHaveTextContent(
       '01WAKEDEMO0000000000000000'
     );
+  });
+
+  it('names a waiting action in full, on as many lines as it needs, with its id beneath', () => {
+    const label = '“Delete message” in Gmail, asked by Scout';
+    renderSubject({ kind: 'held_action', label, id: 'hold-made-up' });
+    expect(screen.getByText('Waiting action')).toBeInTheDocument();
+    expect(screen.getByText(label)).not.toHaveClass('truncate');
+    expect(screen.getByText('hold-made-up')).toBeInTheDocument();
+  });
+
+  it('says on a waiting action’s card, and no other, that Allow alone doesn’t stop it', () => {
+    const note = () => document.querySelector('[data-slot="held-action-note"]');
+    for (const kind of ApprovalSubjectSchema.shape.kind.options) {
+      renderSubject({ kind, label: 'Made up', id: 'made-up' });
+      expect(note() !== null, kind).toBe(kind === 'held_action');
+      if (kind === 'held_action') {
+        expect(note()).toHaveTextContent('It doesn’t stop it by itself.');
+        expect(note()).toHaveTextContent(`It runs ${DESTRUCTIVE_HOLD_MS / 1000} seconds after`);
+        expect(note()).toHaveTextContent('press Cancel next to it in the Inbox');
+      }
+      cleanup();
+    }
   });
 
   // Security S2 on #3575: the face is what tells two same-named agents apart, so it must be the

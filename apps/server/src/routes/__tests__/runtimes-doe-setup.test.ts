@@ -29,32 +29,25 @@ import { configManager } from '../../services/core/config-manager.js';
 import { logConfigWrite } from '../../services/core/operator/config-write.js';
 import { storeDoeCredential } from '../../services/runtimes/connect/doe-credentials.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { createDoeSetupRoutes } from '../runtimes-doe-setup.js';
 import { wireRuntimeSettingsDoors } from '../runtime-settings-reader.js';
 import { runtimeReadsDomain } from '../../services/core/runtime-doors/runtime-read-capabilities.js';
 import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 
-// The setup read and its settings write are capabilities the mount serves (DOR-4978); the key is by hand.
+// The setup read, its settings write and its key are capabilities the mount serves (DOR-4978).
 wireRuntimeSettingsDoors();
 const server = listeningServer(
-  honoGroupListener(
-    [
-      capabilityGroup(runtimeReadsDomain),
-      { path: '/api/runtimes/doe', routes: createDoeSetupRoutes() },
-    ],
-    {
-      before: (c, next) => {
-        const kind = c.req.header('x-fixture-user');
-        if (kind)
-          c.set('user', {
-            userId: kind === 'member-cookie' ? 'member' : 'owner',
-            credential: kind === 'owner-api-key' ? 'api-key' : 'cookie',
-            ...(kind === 'owner-api-key' && { credentialId: 'key-1' }),
-          } satisfies RequestUser);
-        return next();
-      },
-    }
-  )
+  honoGroupListener(capabilityGroup(runtimeReadsDomain), {
+    before: (c, next) => {
+      const kind = c.req.header('x-fixture-user');
+      if (kind)
+        c.set('user', {
+          userId: kind === 'member-cookie' ? 'member' : 'owner',
+          credential: kind === 'owner-api-key' ? 'api-key' : 'cookie',
+          ...(kind === 'owner-api-key' && { credentialId: 'key-1' }),
+        } satisfies RequestUser);
+      return next();
+    },
+  })
 );
 const inference = {
   source: 'api-key' as const,

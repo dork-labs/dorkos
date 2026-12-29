@@ -338,7 +338,7 @@ describe('the cancel window, for an eligible call', () => {
       )
     ).rejects.toMatchObject({ payload: { code: 'HOLD_REQUESTER' } });
     // Nor from its own chat, when it names no identity at all.
-    expect(holds.cancel(heldId(), { kind: 'unidentified', sessionId: SESSION })).toEqual({
+    expect(holds.cancel(heldId(), { kind: 'unidentified', chats: [SESSION] })).toEqual({
       ok: false,
       code: 'HOLD_REQUESTER',
     });

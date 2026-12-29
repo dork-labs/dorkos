@@ -17,7 +17,6 @@ export const CONNECTIONS_REFUSED: RefusedGroup = [
     'ALL /api/connectors/*',
     'ALL /api/connectors/connections/:connectionId/events',
     'ALL /api/connectors/connections/:connectionId/events/*',
-    'ALL /api/connectors/providers/*',
     'DELETE /api/communities/:ref/agents/:localAgentId',
     'DELETE /api/communities/:ref/rooms/:roomId/agents/:localAgentId/membership',
     'DELETE /api/communities/:ref/rooms/:roomId/membership',
