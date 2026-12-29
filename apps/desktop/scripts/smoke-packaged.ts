@@ -59,9 +59,9 @@ import { bootLogChecks } from './smoke-boot-log';
  * pnpm --filter @dorkos/desktop exec tsx scripts/smoke-packaged.ts
  * ```
  *
- * Running it locally leaves the shared native modules built for Electron's ABI
- * — `pnpm rebuild better-sqlite3 node-pty` from the repo root afterwards, or
- * vitest dies monorepo-wide (contributing/desktop-app-development.md §2).
+ * Running it locally leaves the shared node-pty built for Electron. Run
+ * `pnpm rebuild node-pty` from the repo root afterwards
+ * (contributing/desktop-app-development.md §2).
  */
 
 const DESKTOP_PKG = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

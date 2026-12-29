@@ -83,6 +83,8 @@ export const SYSTEM_NAMES_DORKOS_READS: ReadonlySet<string> = new Set([
   'CLAUDE_CODE_TMPDIR',
   'OPENCODE_DB',
   'RIPGREP_CONFIG_PATH',
+  // Set by systemd for the services it starts.
+  'INVOCATION_ID',
 ]);
 
 /**

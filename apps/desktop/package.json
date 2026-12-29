@@ -37,7 +37,7 @@
     "@openai/codex": "0.180.0",
     "@openai/codex-sdk": "~0.180.0",
     "@opencode-ai/sdk": "^1.19.6",
-    "better-sqlite3": "^12.11.1",
+    "better-sqlite3": "^13.2.0",
     "conf": "^15.1.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",

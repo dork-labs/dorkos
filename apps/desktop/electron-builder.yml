@@ -186,6 +186,13 @@ files:
   - 'package.json'
   - 'dist/**'
   - 'core-extensions/**'
+  # better-sqlite3 ships a binary for every platform it supports. We package
+  # for darwin-arm64 and win32-x64 only.
+  - '!**/node_modules/better-sqlite3/prebuilds/linux*'
+  - '!**/node_modules/better-sqlite3/prebuilds/darwin-x64.node'
+  - '!**/node_modules/better-sqlite3/prebuilds/win32-arm64.node'
+  # A binary compiled by hand would load instead of the shipped one.
+  - '!**/node_modules/better-sqlite3/build/**'
 
 # Electron fuses (DOR-3053 PR 1): switches baked into the Electron Framework
 # binary, which the app and every Helper share, flipped right before signing.
@@ -217,12 +224,6 @@ asarUnpack:
   # The pinned browser installer must execute from a real filesystem path.
   - '**/node_modules/playwright-core/**'
   - '**/node_modules/better-sqlite3/**'
-  # better-sqlite3 loads its binary through `bindings` (which needs
-  # file-uri-to-path). The data update's worker runs from
-  # app.asar.unpacked/dist/server/, and a require from there walks
-  # app.asar.unpacked/node_modules only, so both must be real files there too.
-  - '**/node_modules/bindings/**'
-  - '**/node_modules/file-uri-to-path/**'
   # node-pty backs the embedded terminal (services/terminal/); like
   # better-sqlite3 its .node binary must be a real file for dlopen.
   - '**/node_modules/node-pty/**'
@@ -363,7 +364,7 @@ asarUnpack:
 # — don't duplicate it.
 
 # electron-builder's own automated native-module rebuild (the historical
-# default for npmRebuild: true) was observed producing a better-sqlite3
+# default for npmRebuild: true) was observed producing a native
 # binary that reported a plausible size/hash yet still failed to `dlopen` at
 # runtime with a misleading "wrong NODE_MODULE_VERSION" error — even with
 # `buildDependenciesFromSource: true` forcing a from-source compile. A

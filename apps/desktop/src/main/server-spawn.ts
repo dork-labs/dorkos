@@ -466,12 +466,11 @@ function sendLateLoginShellAnswer(server: ServerChild): void {
  * Spawn the server process on `port`.
  *
  * In production (packaged app): uses Electron UtilityProcess (Electron's Node
- * runtime). electron-builder rebuilds native modules for Electron's ABI during
- * packaging.
+ * runtime). `scripts/rebuild-natives.ts` builds node-pty for it at packaging.
  *
- * In development: uses child_process.fork (system Node runtime). This avoids
- * ABI mismatch — the shared better-sqlite3 binary stays compiled for system
- * Node, so both `pnpm dev` (server) and `pnpm dev:desktop` work.
+ * In development: uses child_process.fork (system Node runtime). The
+ * shared node-pty stays built for system Node, so both `pnpm dev` (server) and
+ * `pnpm dev:desktop` work.
  *
  * @param port - The port the server should listen on.
  * @returns The spawned child, normalized to {@link ServerChild}.
