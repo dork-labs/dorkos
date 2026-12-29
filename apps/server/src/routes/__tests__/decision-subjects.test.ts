@@ -96,7 +96,8 @@ const SUBJECTS: Record<DecisionSubject, HandRoute & { agent: string; key: string
     key: 'person_only',
   },
   'which document routes are on': {
-    method: 'PUT',
+    // Turning a route off, which stays a hand route behind the same two bars.
+    method: 'DELETE',
     at: '/api/canvas/docs',
     url: '/made-up/routes/made-up/grant',
     // No document channel, so a person is told it is away, past the bar.
@@ -210,16 +211,11 @@ describe('which document routes are on', () => {
         ports,
       }),
     },
-    {
-      path: '/api/canvas/docs',
-      routes: createCanvasDocRouteControlRoutes(() => undefined),
-    },
   ]);
 
   it('says the hand route’s own words to the network, before it asks who is calling', async () => {
-    const hand = await owner.call('put', '/api/canvas/docs/d/routes/r/grant', 'lan').send({});
     const rest = await owner.call('put', '/api/testdecides.route', 'lan').send({});
-    expect([rest.status, rest.body]).toEqual([hand.status, hand.body]);
+    expect(rest.status).toBe(403);
     expect(rest.body).toMatchObject({
       code: 'not_from_network',
       detail: 'Allow document routes at this computer.',

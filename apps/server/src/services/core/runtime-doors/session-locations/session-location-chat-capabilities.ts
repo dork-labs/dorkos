@@ -1,13 +1,16 @@
 /**
- * Starting a chat in a saved folder or with a registered agent, as capabilities the mount serves
- * on the paths the app always used (DOR-4978, once hand routes):
+ * Reading a saved folder back, and starting a chat in one or with a registered agent, as
+ * capabilities the mount serves on the paths the app always used (DOR-4978, once hand routes):
  *
- * | Capability                      | Path                                    |
- * | ------------------------------- | --------------------------------------- |
+ * | Capability                      | Path                                     |
+ * | ------------------------------- | ---------------------------------------- |
+ * | `sessions.read_location`        | `GET /api/session-locations/{id}`        |
  * | `sessions.create_location_chat` | `POST /api/session-locations/{id}/chats` |
- * | `sessions.create_agent_chat`    | `POST /api/session-locations/chats`     |
+ * | `sessions.create_agent_chat`    | `POST /api/session-locations/chats`      |
  *
  * **Only a person may**, asked before the id or the body is looked at, on the path and by id alike.
+ * The read answers on its path only (`routes/own-path-only.ts`), as the check reads the request's
+ * method and a call by id is always a POST.
  * An id that is no id, a folder nobody saved and somebody else's folder all answer the same `404`.
  *
  * **The folder is checked again on every call**, so a change to the folders DorkOS may use, or a
@@ -125,6 +128,35 @@ async function answered<T>(id: string, work: () => T | Promise<T>): Promise<T> {
 const RequestField = z.unknown().optional();
 const EmptyBodySchema = z.strictObject({});
 
+/** `sessions.read_location`: the folder a saved id stands for. */
+const readLocationCapability = defineCapability({
+  ...OWN,
+  id: 'sessions.read_location',
+  title: 'Read a saved chat folder back',
+  description:
+    'Resolves only the caller’s own reference and revalidates the current filesystem boundary. ' +
+    'Unknown references and references owned by someone else both return 404. Only a person may.',
+  tier: 'observe',
+  input: z.object({ id: FolderIdField }),
+  output: z.object({ cwd: z.string().describe('The folder’s full path.') }),
+  surfaces: {
+    http: {
+      method: 'get',
+      path: '/api/session-locations/{id}',
+      callerFacts: ['personChat'],
+    },
+  },
+  httpErrors: { ...failure.httpErrors, ...folderRefusals.httpErrors, 403: PERSON_AND_FOLDER },
+  invoke: (deps, { id }, context) => {
+    const person = askPerson(context.request?.callerFacts);
+    return answered('sessions.read_location', async () => {
+      const { store } = sessionLocationDepsOf(deps);
+      const location = ownedFolder(store, id, person.ownerKey());
+      return { cwd: await validateBoundaryOrDorkHome(location.cwd) };
+    });
+  },
+});
+
 /** `sessions.create_location_chat`: set a new chat's id aside, in a saved folder. */
 const createLocationChatCapability = defineCapability({
   ...OWN,
@@ -233,8 +265,9 @@ const createAgentChatCapability = defineCapability({
   },
 });
 
-/** Starting a chat in a saved folder or with an agent. */
+/** Reading a saved folder back, and starting a chat in one or with an agent. */
 export const sessionLocationChatCapabilities = [
+  readLocationCapability,
   createLocationChatCapability,
   createAgentChatCapability,
 ];

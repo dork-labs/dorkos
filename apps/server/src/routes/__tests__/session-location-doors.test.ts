@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * Starting a chat in a saved folder or with a registered agent, asked on the routes as they were
+ * Reading a saved folder back, and starting a chat in one or with an agent, asked on the routes as they were
  * (`session-location-hand-routes.ts`), on the paths that replaced them and by id (DOR-4978), for
  * each kind of caller, behind the real `/api` chain on an install with an owner. Each ask gets a
  * fresh database, and the new chat's id is fixed, so whole answers compare.
@@ -100,7 +100,7 @@ function serve(side: 'hand' | 'doors'): void {
         capabilities: sessionLocationDomain.capabilities,
       }),
     },
-    { path: '/api/session-locations', routes: createSessionLocationsRoutes(store) },
+    { path: '/api/session-locations', routes: createSessionLocationsRoutes() },
   ]);
 }
 
@@ -187,6 +187,51 @@ describe.each(ASKS)('$name', (ask) => {
     // By id, success is always 200.
     const status = ask.status < 300 ? 200 : ask.status;
     expect(await byId(ask, send)).toMatchObject({ ...path, status });
+  });
+});
+
+/** The folders a read is asked for, and what the owner is told. */
+const READS: readonly { name: string; folder: string; status: number; opens?: string }[] = [
+  { name: 'a saved folder', folder: FOLDER, status: 200, opens: 'inside/a' },
+  { name: 'a folder that moved', folder: MOVED, status: 200, opens: 'inside/b' },
+  { name: 'an unknown folder', folder: UNKNOWN, status: 404 },
+  { name: 'somebody else’s folder', folder: SOMEBODY_ELSES, status: 404 },
+  { name: 'an id that is no id', folder: 'nope', status: 404 },
+  { name: 'a folder outside', folder: OUTSIDE, status: 403 },
+];
+
+describe.each(READS)('reading $name back', ({ folder, status, opens }) => {
+  /** The folder read by one caller, on the route as it was or the door that replaced it. */
+  const read = (side: 'hand' | 'doors', kind: (typeof CALLER_KINDS)[number], site?: string) => {
+    serve(side);
+    const req = install.as(kind, 'get', `${base}/${folder}`);
+    return answer(site ? req.set('sec-fetch-site', site) : req, undefined);
+  };
+
+  it.each(CALLER_KINDS)('answers %s on its path as the hand route did', async (kind) => {
+    expect(await read('doors', kind)).toEqual(await read('hand', kind));
+    const crossSite = await read('doors', kind, 'cross-site');
+    expect(crossSite).toEqual(await read('hand', kind, 'cross-site'));
+    expect(crossSite.status).not.toBe(200);
+  });
+
+  it('answers the owner, and refuses who is no person', async () => {
+    const told = await read('doors', 'person, login on');
+    expect(told.status).toBe(status);
+    if (opens) expect(told.body).toEqual({ cwd: path.join(root, opens) });
+    for (const kind of ['verified agent', 'unverified token', 'program key'] as const) {
+      expect((await read('doors', kind)).status).toBe(403);
+    }
+  });
+
+  it('has no way in by id', async () => {
+    serve('doors');
+    const byName = install.as(
+      'person, login on',
+      'post',
+      '/api/capabilities/sessions.read_location/invoke'
+    );
+    expect((await byName.send({ id: folder })).status).toBe(404);
   });
 });
 

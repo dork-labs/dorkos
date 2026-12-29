@@ -114,6 +114,14 @@ export function conformanceMountMoveSamples(
     'rooms.post_message': { roomId, text: 'conformance' },
     'rooms.reply_in_thread': { roomId, rootEntryId: 'a-conformance-entry', text: 'conformance' },
     'rooms.toggle_reaction': { roomId, entryId: 'a-conformance-entry', emoji: '👍' },
+    'rooms.follow': { roomId, memberId: 'conformance-person' },
+    'rooms.unfollow': { roomId },
+    'rooms.share_view': { roomId, documentId: 'conformance-document' },
+    'rooms.open_canvas_document': { roomId, content: { type: 'markdown', content: 'conformance' } },
+    'rooms.change_canvas_document': { roomId, documentId: 'conformance-document', pinned: true },
+    'rooms.close_canvas_document': { roomId, documentId: 'conformance-document' },
+    'rooms.mark_canvas_editing': { roomId, documentId: 'conformance-document', editing: true },
+    'rooms.mark_canvas_viewing': { roomId, documentId: null },
     'relay.remove_dead_letters': { source: 'conformance', reason: 'no route' },
     // The room reads: HTTP only too, so below the mount each refuses, structured.
     'rooms.read_room': { roomId },
@@ -273,7 +281,8 @@ export function conformanceMountMoveSamples(
     },
     // Saving a chat folder: HTTP only, so below the mount it refuses, structured.
     'sessions.save_location': { cwd: '/made-up/conformance-project' },
-    // Starting a chat, on the same terms.
+    // Reading it back and starting a chat, on the same terms.
+    'sessions.read_location': { id: '00000000-0000-4000-8000-000000000009' },
     'sessions.create_location_chat': { id: '00000000-0000-4000-8000-000000000009', request: {} },
     'sessions.create_agent_chat': {
       request: { kind: 'registered-agent', agentId: '01JAKNXY392V20MYAZJ6Q5GD6T' },
@@ -366,6 +375,7 @@ export function conformanceMountMoveSamples(
     'relay.get_delivery_status': { messageId: '01J0000000000000000000000A' },
     // A canvas document's writes: only its own path writes, so below the mount each refuses.
     'canvas.send_doc_event': { id: 'conformance-doc' },
+    'canvas.allow_doc_route': { id: 'conformance-doc', routeId: 'conformance-route' },
     'canvas.recover_doc_file_save': { id: 'conformance-doc', eventId: 'conformance-event' },
     // No dev link service here, so the preview answers its own unavailable refusal.
     'marketplace.create_dev_link_preview': { path: '/made-up/conformance-folder', scope: 'global' },
@@ -382,5 +392,6 @@ export function conformanceMountMoveSamples(
     // A canvas document's discussion and merging work: HTTP only, so below the mount each refuses.
     'rooms.discuss_canvas_document': { roomId, documentId: 'a-conformance-document' },
     'rooms.merge_work': { roomId, summary: 'conformance' },
+    'rooms.start_files': { roomId },
   };
 }

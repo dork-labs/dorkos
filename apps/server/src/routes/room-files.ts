@@ -1,8 +1,9 @@
 /**
- * A room's own files (spec `project-rooms`, spec `agent-home-desk` §7.1): giving
- * a room files, reading a picture out of its `main`, and a person uploading into
- * them. Merging an agent's work is `rooms.merge_work` on the capability mount
- * (`services/rooms/doors/room-merge-door.ts`).
+ * A room's own files (spec `project-rooms`, spec `agent-home-desk` §7.1): reading
+ * a picture out of its `main`, and a person uploading into them. Giving a room files
+ * is `rooms.start_files` on the capability mount, and merging an agent's work is
+ * `rooms.merge_work` there (`services/rooms/doors/room-start-files-door.ts`,
+ * `room-merge-door.ts`).
  *
  * Mounted by `routes/rooms.ts`, so every path here starts at the room. Every
  * route asks who is calling first, through {@link roomRoute}. Listing a folder
@@ -27,12 +28,10 @@ import {
 import {
   getRoomFileEditor,
   getRoomFilesService,
-  getRoomRepoService,
   getRoomService,
   RoomError,
 } from '../services/rooms/index.js';
-import { announceFilesSetUp } from '../services/rooms/repo/room-setup-capability.js';
-import { ROOM_REPO_EXISTS_CODE, type RoomFileActor } from '../services/rooms/repo/index.js';
+import type { RoomFileActor } from '../services/rooms/repo/index.js';
 import { describeBytes } from '../services/rooms/repo/room-file-ops.js';
 import type { ApiEnv } from '../http/api-chain.js';
 import type { RoomViewer } from '../services/core/member-checks/member-gate.js';
@@ -43,47 +42,6 @@ import { logger } from '../lib/logger.js';
 import { parseOrRefuse, resolveRoomCaller, roomErrorResponse, roomRoute } from './room-route.js';
 
 const router = new Hono<ApiEnv>();
-
-/**
- * POST /:id/repo — give this room files of its own (spec `project-rooms` §3.2).
- *
- * Creates the room's home directory, an empty git repo whose branch is `main`,
- * and a first `ROOM.md` committed as the person who asked. Takes no body:
- * there is nothing to configure, only a thing to do — and an empty POST reads
- * as no body at all, so asking for one would refuse every honest caller (the
- * same reasoning `POST /:id/halt` writes down).
- *
- * **Any member may ask, an agent included** (DOR-3468). A caller presenting a
- * token this machine cannot verify is refused 401 by `resolveCaller` before this
- * handler runs. The `set_up_room_files` tool does the same thing an agent's way.
- *
- * **A room the caller cannot see answers 404**, so an agent probing room ids
- * cannot tell "exists, not yours" from "no such room" (DOR-1429's order, argued
- * on `PATCH /:id`).
- *
- * **Idempotent.** A room that already has files answers 409
- * `room_repo_exists` carrying the binding it already had, so a client that lost
- * the answer to its first call can carry on with the second. That is the one
- * refusal here with a payload, which is why it is not a `RoomError`.
- *
- * With `config.rooms.repo.enabled` off, 409 `ROOM_REPOS_DISABLED` — the
- * install-level fact, checked before the room is looked up.
- */
-router.post('/:id/repo', (c) =>
-  roomRoute(c, 'POST /:id/repo', async (caller) => {
-    const person = caller();
-    const roomId = c.req.param('id');
-    const result = await getRoomRepoService().enable(roomId, caller.viewer());
-    if (!result.created) {
-      return problem(c, ROOM_REPO_EXISTS_CODE, {
-        detail: 'This room already has files of its own.',
-        extensions: { repo: result.repo },
-      });
-    }
-    announceFilesSetUp(getRoomService(), roomId, person.displayName);
-    return c.json({ repo: result.repo }, 201);
-  })
-);
 
 /**
  * GET /:id/files/raw — one picture out of this room's `main`, as its bytes, for

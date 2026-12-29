@@ -80,7 +80,6 @@ export function decideAsPerson(
  * that bar's own pass: the same two bars, run on the request that runs the call, so a held call's
  * is the confirming person's.
  *
- * @public Staged for the document-route writes on the capability mount (DOR-4978).
  * @param personBar - The handler's `context.personBar`.
  * @returns The decision, or `undefined` for anything but that bar's pass for document routes.
  */

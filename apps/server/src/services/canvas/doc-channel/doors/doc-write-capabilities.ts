@@ -6,14 +6,20 @@
  * | ------------------------------ | -------------------------------------------------------- |
  * | `canvas.send_doc_event`        | `POST /api/canvas/docs/{id}/events`                       |
  * | `canvas.recover_doc_file_save` | `POST /api/canvas/docs/{id}/file-saves/{eventId}/recover` |
+ * | `canvas.allow_doc_route`       | `PUT /api/canvas/docs/{id}/routes/{routeId}/grant`        |
  *
  * ## Who the caller is: the document channel's own answer
  *
- * Both ask the channel's one caller function at write (`http.documentActor`,
+ * Each asks the channel's one caller function at write (`http.documentActor`,
  * `context.documentActor`), made by the server from the real request, so the person, an agent in
  * the document's room and nobody else write as before. It is asked in the handler's turn, after
  * the checks the hand routes ran first. A document grant is tied to the request that carried it,
  * so `/invoke`, `dorkos call` and every tool are refused: only the document's own path writes.
+ *
+ * Allowing a route is a person's alone: the `decision-authority` bar runs on the real request, and
+ * the route controls take only the decision minted from that bar's own pass (`person-decision.ts`).
+ * It then waits for the owner to confirm it's them, and the bar, the document channel's caller and
+ * the decision are all the confirming request's.
  *
  * ## Same answers as the hand routes
  *
@@ -21,7 +27,7 @@
  * is handed over whole (`http.bodyField`) and checked here, after what the hand route checked
  * first. The body's size limit stays the group's own rule (`canvasDocBodyRule`), which answers
  * before any route. A device on your network sends events as it did; the recovery stays refused
- * from the network by the central list (`network-level.ts`).
+ * from the network by the central list (`network-level.ts`), and so does allowing a route.
  *
  * No MCP surface: an agent reaches its documents through its own in-session tools.
  *
@@ -38,7 +44,11 @@ import {
   FileSaveRecoverResultSchema,
   FileSaveRecoveryLookupSchema,
 } from '@dorkos/shared/file-save/recovery';
-
+import {
+  CanvasDocRouteApproveRequestSchema,
+  CanvasDocRouteChangeSchema,
+  type CanvasDocRoute,
+} from '@dorkos/shared/canvas-doc-routes';
 import {
   defineCapability,
   type CapabilityDeps,
@@ -53,20 +63,33 @@ import {
   recoverOriginalDocumentFileSave,
   type InstallationFileWrites,
 } from '../writes/installation-file-writes.js';
+import type { DocRouteControls } from '../route-controls/controls.js';
+import { decisionOfPass, type DocRoutePersonDecision } from '../route-controls/person-decision.js';
 import { answer, count, countRefusal, documentIdOf, refusal } from './doc-door.js';
-import { eventRefusal, fileSaveRefusal } from './doc-refusals.js';
+import { eventRefusal, fileSaveRefusal, routeControlRefusal } from './doc-refusals.js';
 
 /** The document channel as the writes use it, read per call. */
 interface DocWriteChannel {
   readonly service: Pick<DocChannelService, 'ingestEvent'>;
   readonly metrics?: Pick<DocChannelMetrics, 'recordHttpResult'>;
   readonly fileWrites?: InstallationFileWrites;
+  readonly routeControls?: Pick<DocRouteControls, 'approve'>;
 }
+
+/** Writes the Activity line for a route a person allowed (`routes/canvas-doc-route-controls.ts`). */
+export type DocRouteAllowedRecorder = (
+  decision: DocRoutePersonDecision,
+  documentId: string,
+  route: CanvasDocRoute,
+  approvalId: string
+) => void;
 
 /** What the document writes need: the channel, which boot hands over once it is composed. */
 interface CanvasDocWriteDeps {
   /** The document channel, or `undefined` until it is up (the writes answer `503`). */
   readonly channel: () => DocWriteChannel | undefined;
+  /** Records a route a person allowed; absent, nothing is recorded. */
+  readonly recordRouteAllowed?: DocRouteAllowedRecorder;
 }
 
 declare module '../../../core/capabilities/capability-definition.js' {
@@ -260,9 +283,104 @@ function isOperator(context: CapabilityHandlerContext): boolean {
   }
 }
 
+/**
+ * The channel's route controls, or its `503`.
+ *
+ * @param deps - The registry's deps.
+ */
+function routeControlsOf(deps: CapabilityDeps): Pick<DocRouteControls, 'approve'> {
+  const controls = writeDepsOf(deps).channel()?.routeControls;
+  if (!controls) throw refusal('DOC_CHANNEL_UNAVAILABLE', 503);
+  return controls;
+}
+
+/** The ids a route control's path names. */
+const RoutePathId = z.string().min(1).max(200);
+
+/** `canvas.allow_doc_route`: a person allows a route they reviewed. */
+const allowDocRouteCapability = defineCapability({
+  id: 'canvas.allow_doc_route',
+  title: 'Allow one of a document’s routes',
+  description:
+    'Lets a document’s events go where one of its routes says, until `expiresAt`. Takes the ' +
+    '`reviewHash` a review answered, and allows only what that review showed. Waits for the ' +
+    'owner to confirm it’s them. A person’s only, at this computer or over remote access.',
+  tier: 'act',
+  area: null,
+  areaNote: 'a person’s own yes to a document route; agents are refused',
+  input: z.object({
+    id: RoutePathId.describe('The document’s id.'),
+    routeId: RoutePathId.describe('The route’s id, as the document declares it.'),
+    grant: z.unknown().optional().describe('What the person reviewed.'),
+  }),
+  httpBody: CanvasDocRouteApproveRequestSchema,
+  output: CanvasDocRouteChangeSchema,
+  httpErrors: {
+    400: { description: '`invalid_request`: a query was sent, or the request is not valid.' },
+    403: {
+      description:
+        '`person_only`: not a person; `operator_only`: not the owner; `not_from_network`: from ' +
+        'your network; `forbidden`: the route cannot be allowed (`detail` says why).',
+    },
+    404: { description: '`not_found`: no such document or route (`detail` says which).' },
+    409: { description: '`conflict`: the route is already on.' },
+    412: { description: '`precondition_failed`: the route changed since it was reviewed.' },
+    503: { description: '`temporarily_unavailable`: document routes are not up yet.' },
+  },
+  surfaces: {
+    http: {
+      method: 'put',
+      path: '/api/canvas/docs/{id}/routes/{routeId}/grant',
+      noStore: true,
+      bodyField: 'grant',
+      refuseUnknownQuery: true,
+      documentActor: 'write',
+      inputRefusal: { detail: 'The route request is not valid.' },
+      audience: 'person',
+      callerBar: 'decision-authority',
+      decisionSubject: 'which document routes are on',
+      stepUp: { kind: 'setting', subject: 'which document routes are on' },
+    },
+  },
+  // A standing route outlasts its request, so it waits for the owner (DOR-4355).
+  stepUpHold: {
+    action: 'canvas.route-approve',
+    statement: (deps, { id, routeId, grant }) =>
+      answer(routeControlRefusal, async () => {
+        routeControlsOf(deps);
+        return {
+          target: `${id}:${routeId}`,
+          input: { documentId: id, routeId, body: grant },
+          reason: `Allow document events on route ${routeId}.`,
+        };
+      }),
+  },
+  invoke: (deps, { id, routeId, grant }, context) =>
+    answer(
+      routeControlRefusal,
+      async () => {
+        const controls = routeControlsOf(deps);
+        const decision = decisionOfPass(context.personBar);
+        if (!decision) throw refusal('PERSON_REQUIRED', 403);
+        const { route, approvalId } = await controls.approve(
+          id,
+          routeId,
+          grant,
+          writerOf(context),
+          decision
+        );
+        writeDepsOf(deps).recordRouteAllowed?.(decision, id, route, approvalId);
+        return { route };
+      },
+      (words, error) => {
+        if (words.status === 500) logger.error('[canvas-doc-route-controls] request failed', error);
+      }
+    ),
+});
+
 /** A canvas document's writes, served under `/api/canvas/docs/{id}` by the mount. */
 export const canvasDocWriteDomain: CapabilityDomain = {
   name: 'canvas',
   assertDeps: writeDepsOf,
-  capabilities: [sendDocEventCapability, recoverDocFileSaveCapability],
+  capabilities: [sendDocEventCapability, recoverDocFileSaveCapability, allowDocRouteCapability],
 };

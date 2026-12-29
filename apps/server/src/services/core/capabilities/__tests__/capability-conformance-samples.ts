@@ -10,8 +10,8 @@
 import { conformanceStartInputs, shapeListDeps } from './capability-conformance-starts.js';
 import {
   conformanceConnectionSwitches,
-  conformanceRelayBus,
   conformanceMountMoveSamples,
+  conformanceRelayBus,
 } from './capability-conformance-mount-samples.js';
 import type { AgentToolDeps } from '../../agent-tool-kit/agent-tool-kit.js';
 

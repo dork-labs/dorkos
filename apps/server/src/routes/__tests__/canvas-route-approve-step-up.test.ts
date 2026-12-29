@@ -5,7 +5,7 @@
  * canvas-doc-route-controls.test.ts; this pins the hold itself.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createCanvasDocRouteControlRoutes } from '../canvas-doc-route-controls.js';
+import { canvasDocGroups } from '../../services/canvas/doc-channel/__tests__/doc-channel-http.js';
 import type { DocChannelHttp } from '../canvas-doc-events.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
@@ -19,9 +19,7 @@ describe('allowing a document route waits for the owner', () => {
   };
   const actor = vi.fn(() => ({ surface: 'http' }));
   const channel = { routeControls: controls, actor } as unknown as DocChannelHttp;
-  const owner = frontDoorStepUpHarness(() => [
-    { path: '/api/canvas/docs', routes: createCanvasDocRouteControlRoutes(() => channel) },
-  ]);
+  const owner = frontDoorStepUpHarness(() => canvasDocGroups(() => channel));
   const body = { expiresAt: '2026-12-01T00:00:00.000Z', reviewHash: 'sha256:northwind' };
   beforeEach(() => {
     resetHeldStepUpsForTests();

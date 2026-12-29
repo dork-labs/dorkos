@@ -443,7 +443,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // `/api/test/mcp-oauth/*` auth and MCP endpoints.
   if (env.DORKOS_TEST_RUNTIME) app.route('/', createMockMcpOAuthRoutes());
   if (deps.sessionLocations) {
-    app.route('/api/session-locations', createSessionLocationsRoutes(deps.sessionLocations));
+    app.route('/api/session-locations', createSessionLocationsRoutes());
   }
   if (deps.marketplace) {
     app.route('/api/marketplace', createMarketplaceRoutes(deps.marketplace));

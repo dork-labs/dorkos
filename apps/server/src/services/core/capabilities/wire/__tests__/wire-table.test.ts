@@ -72,6 +72,7 @@ describe('the wire table', () => {
     ['rooms.halt_agent', 'act', 'refused', 'refused'],
     ['relay.claim_chat', 'act', 'refused', 'refused'],
     ['rooms.merge_work', 'act', 'refused', 'refused'],
+    ['rooms.start_files', 'act', 'refused', 'refused'],
     ['workspaces.read_ports', 'observe', 'refused', 'refused'],
     ['cloud.usage', 'observe', 'as-local', 'refused'],
     ['cloud.assign_seat', 'act', 'refused', 'refused'],

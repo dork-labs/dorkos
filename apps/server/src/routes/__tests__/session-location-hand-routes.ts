@@ -1,6 +1,6 @@
 /**
- * The routes that started a chat as they were before they became capabilities (DOR-4978), word for
- * word, for `session-location-doors.test.ts` to ask beside the two doors that replaced them.
+ * The routes that read a folder back and started a chat as they were before they became
+ * capabilities (DOR-4978), word for word, for `session-location-doors.test.ts` to ask beside the two doors that replaced them.
  */
 import { randomUUID } from 'node:crypto';
 import { Hono, type Context } from 'hono';
@@ -59,6 +59,20 @@ export function handSessionLocationRoutes(
   });
   // POST / is `sessions.save_location` on the capability mount (DOR-4978), which asks the same
   // bar before anything else.
+  router.get('/:id', async (c) => {
+    const id = c.req.param('id');
+    if (!idSchema.safeParse(id).success) return locationMissing(c);
+    const ownerId = sessionLocationOwnerId(honoRequestFacts(c));
+    const location = store.owned(id, ownerId);
+    if (!location) return locationMissing(c);
+    try {
+      const cwd = await validateBoundaryOrDorkHome(location.cwd);
+      return c.json({ cwd });
+    } catch (error) {
+      if (error instanceof BoundaryError) return boundaryProblem(c, error);
+      throw error;
+    }
+  });
   router.post('/chats', (c) => {
     const parsed = registeredAgentBody.safeParse(readJsonBody(c));
     if (!parsed.success)

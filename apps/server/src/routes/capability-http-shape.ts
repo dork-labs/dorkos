@@ -14,7 +14,9 @@ import {
   type HttpSurface,
 } from '@dorkos/shared/capabilities';
 
+import type { CapabilityDefinition } from '../services/core/capabilities/capability-definition.js';
 import { httpReadsBody } from '../services/core/capabilities/declarations/http-reads-body.js';
+import { answersOnOwnPathOnly } from './own-path-only.js';
 
 /**
  * Check one capability's declared answer and caller fields.
@@ -23,7 +25,7 @@ import { httpReadsBody } from '../services/core/capabilities/declarations/http-r
  * @param http - Its HTTP surface.
  * @throws Naming what the declaration may not have.
  */
-export function assertHttpShape(id: string, http: HttpSurface): void {
+export function assertHttpShape(id: CapabilityDefinition['id'], http: HttpSurface): void {
   const fail = (why: string): never => {
     throw new Error(`Capability "${id}" ${why}.`);
   };
@@ -66,10 +68,12 @@ export function assertHttpShape(id: string, http: HttpSurface): void {
   if (http.callerFacts?.some((name) => !HTTP_CALLER_FACTS.includes(name))) {
     fail('asks for a caller fact off the closed list');
   }
-  // The bar answers by the arriving request's method, and `/invoke` is always a POST.
+  // The bar answers by the arriving request's method, and `/invoke` is always a POST, so a read
+  // may ask it only when it answers on its own path and nowhere else.
   const asksFirstSend = http.callerFacts?.some((n) => n === 'personChat' || n === 'commandScope');
-  if (asksFirstSend && http.method === 'get') {
-    fail('asks the first-Send bar, so it is a write');
+  const ownPathOnly = answersOnOwnPathOnly({ id, surfaces: { http } });
+  if (asksFirstSend && http.method === 'get' && !ownPathOnly) {
+    fail('asks the first-Send bar, so it is a write or answers only on its own path');
   }
   const rate = http.rateLimit;
   if (rate) {

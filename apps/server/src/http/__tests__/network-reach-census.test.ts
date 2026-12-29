@@ -279,8 +279,9 @@ describe('the network reach baseline', () => {
   // `observe` (DOR-4978). The next three are a person's answers to a mini app, and a mini app's two
   // saves and its media link now name the mini-app bar (DOR-4978). The next four are what a mini app
   // sends, marks or starts for the person: a forward, a room reply, a read mark and a new chat
-  // (DOR-4978).
-  it('holds its rows: 176, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // (DOR-4978). The last eight are following somebody's browser in a room and changing its canvas,
+  // and allowing a document's route now names its person bar (DOR-4978).
+  it('holds its rows: 184, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -291,12 +292,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 176,
+      all: 184,
       list: 9,
       refused: 45,
       observe: 20,
-      handlerRules: 102,
-      barred: 52,
+      handlerRules: 110,
+      barred: 61,
       movesWith: 2,
     });
   });
@@ -326,7 +327,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      '1c23306977175013bb5dcfadf5090c5a873870508f5d2a82e858f8677a0bd59c'
+      '87e7dd57cb53b99fa2c18ae39a2eba9f81511d9b0162736d51b41e171324636c'
     );
   });
 

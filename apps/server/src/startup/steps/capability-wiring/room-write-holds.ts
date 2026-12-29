@@ -75,6 +75,12 @@ export function registerRoomWriteHolds(ports: Partial<RoomWriteHoldPorts> = {}):
   // in the body is the caller's claim, never read here.
   registerMarkedHoldByInput('rooms.post_message', AREA, holdNamedRoom);
   registerMarkedHoldByInput('rooms.reply_in_thread', AREA, holdNamedRoom);
+  // A document put on a room's canvas, or new content for one, on the app's own paths, as
+  // `control_ui` does it below. A pin or a place in the order carries no words.
+  registerMarkedHoldByInput('rooms.open_canvas_document', AREA, holdNamedRoom);
+  registerMarkedHoldByInput('rooms.change_canvas_document', AREA, (input) =>
+    field(input, 'content') === undefined ? undefined : holdNamedRoom(input)
+  );
 
   // Someone outside the team brought into a room reads its words from then on, so opening a room
   // with them, or adding them, asks first. A name nobody can resolve holds too.

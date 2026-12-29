@@ -382,7 +382,7 @@ describe('a write asked for from an agent computer', () => {
     };
     registerRoomWriteHolds({ rooms: unread });
     registerNotifyUserHold(unread);
-    const input = { title: 'made up', members: 'made up' };
+    const input = { title: 'made up', members: 'made up', content: 'made up' };
     const held = ALL.map(gateName).filter((id) => markedHoldByInput(id, { input }) !== undefined);
     expect(held.sort()).toEqual([...DECIDED_BY_INPUT].sort());
   });

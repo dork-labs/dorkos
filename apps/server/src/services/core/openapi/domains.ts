@@ -2,7 +2,6 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { registerDocRouteControlsOpenApi } from '../../canvas/doc-channel/route-controls/openapi.js';
 import { registerConnectorEventOpenApi } from '../../connectors/events/openapi.js';
-import { registerSessionLocationsOpenApi } from '../../session/resolution/session-locations-openapi.js';
 import { registerProjectsOpenApi } from '../../projects/projects-openapi.js';
 import { registerOnboardingOpenApi } from '../onboarding/onboarding-openapi.js';
 import { registerBrowserScanOpenApi } from '../../browser/profile-scan-openapi.js';
@@ -47,7 +46,6 @@ export { RoomStreamFrameSchema, SessionStreamFrameSchema } from './stream-frames
 export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerProblemOpenApi(registry);
   registerConnectorEventOpenApi(registry);
-  registerSessionLocationsOpenApi(registry);
   registerProjectsOpenApi(registry);
   // The account-rule routes are capabilities on the mount, which document themselves (DOR-4978).
   registerOnboardingOpenApi(registry);

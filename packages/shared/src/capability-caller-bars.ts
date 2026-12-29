@@ -378,7 +378,7 @@ export interface PersonAtThisComputerCopy {
  * - `the keys DorkOS uses to reach apps`: saving one (`routes/connector-providers.ts`).
  * - `the DorkOS account`: what runs on its credits by default (`PUT /api/cloud/credits/default`).
  * - `which document routes are on`: allowing a document's event route
- *   (`routes/canvas-doc-route-controls.ts`).
+ *   (`canvas.allow_doc_route`, DOR-4978).
  * - `the secrets extensions hold`: a person saving a mini app's secret (`extensions.set_secret`,
  *   DOR-4978), as `PUT /api/extensions/:id/secrets/:key` held it.
  */
@@ -520,6 +520,8 @@ export const INPUT_REFUSAL_SENTENCES = [
   'That isn’t a message id.',
   // Finishing one of a document's file saves (`canvas.recover_doc_file_save`, DOR-4978).
   'That save recovery request isn’t valid.',
+  // Allowing one of a document's routes (`canvas.allow_doc_route`, DOR-4978).
+  'The route request is not valid.',
   // A chat's own canvas, and cancelling a chat's handoff (`sessions.*_canvas*`,
   // `sessions.cancel_continue`, DOR-4978).
   'That chat id isn’t valid.',

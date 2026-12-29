@@ -4,43 +4,11 @@
  *
  * @module routes/__tests__/mounted-team-capability-ids
  */
+import { MOUNTED_ROOM_IDS } from './mounted-ids/rooms.js';
 
 /** The mounted capabilities from rooms to the work graph, in the order the mount serves them. */
 export const MOUNTED_TEAM_CAPABILITY_IDS: readonly string[] = [
-  'rooms.repo_status',
-  'rooms.reseat_options',
-  'rooms.remove_member',
-  'rooms.halt',
-  'rooms.halt_agent',
-  'rooms.promote_hold',
-  // Opening and changing a room, its members and handles, and talking in one (DOR-4978).
-  'rooms.open',
-  'rooms.change_settings',
-  'rooms.seat_member',
-  'rooms.set_member_response',
-  'rooms.move_seat',
-  'rooms.rename_author',
-  'rooms.post_message',
-  'rooms.reply_in_thread',
-  'rooms.toggle_reaction',
-  'rooms.list_rooms',
-  'rooms.list_threads',
-  'rooms.read_room',
-  'rooms.list_agent_chats',
-  'rooms.list_entries',
-  'rooms.list_files',
-  'rooms.read_file',
-  'rooms.save_file',
-  'rooms.update_file',
-  'rooms.delete_file',
-  'rooms.create_file_from_attachment',
-  'rooms.repair_files',
-  'rooms.list_canvas',
-  'rooms.read_canvas_document',
-  'rooms.read_canvas_diff',
-  'rooms.update_canvas_diff',
-  'rooms.discuss_canvas_document',
-  'rooms.merge_work',
+  ...MOUNTED_ROOM_IDS,
   'chat.view_received_message',
   'chat.stop_background_work',
   'todos.view_promises',

@@ -211,6 +211,16 @@ export const NETWORK_MODE_CAPABILITY_IDS: ReadonlyMap<string, CapabilityNetworkM
   ['rooms.post_message', 'handler-rules'],
   ['rooms.reply_in_thread', 'handler-rules'],
   ['rooms.toggle_reaction', 'handler-rules'],
+  // Following somebody's browser in a room (DOR-4978): the same caller, a person only.
+  ['rooms.follow', 'handler-rules'],
+  ['rooms.unfollow', 'handler-rules'],
+  ['rooms.share_view', 'handler-rules'],
+  // Changing a room's canvas (DOR-4978): the same caller, any member; what they look at, a person.
+  ['rooms.open_canvas_document', 'handler-rules'],
+  ['rooms.change_canvas_document', 'handler-rules'],
+  ['rooms.close_canvas_document', 'handler-rules'],
+  ['rooms.mark_canvas_editing', 'handler-rules'],
+  ['rooms.mark_canvas_viewing', 'handler-rules'],
   // Removing a group of Relay's dead letters (DOR-4978): its signed row keeps the account-owner
   // bar, and no rule.
   ['relay.remove_dead_letters', 'handler-rules'],

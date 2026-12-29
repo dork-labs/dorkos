@@ -42,7 +42,7 @@ export type ProbeHandler = (input: unknown, context: CapabilityHandlerContext) =
  * @param input - Its input schema; anything goes by default.
  */
 export function probe(
-  id: `probe.${string}`,
+  id: `${string}.${string}`,
   http: HttpSurface,
   run: ProbeHandler = () => ({ ok: true }),
   input: z.ZodType = z.unknown()

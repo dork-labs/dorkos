@@ -4,7 +4,8 @@ import {
   FileDocumentSaveReceiptSchema,
 } from '@dorkos/shared/schemas';
 import { RoomRepoSidecarSchema } from '@dorkos/shared/room-repo';
-import { generateOpenAPISpec, LocalRoomRepoSchema } from '../openapi-registry.js';
+import { generateOpenAPISpec } from '../openapi-registry.js';
+import { LocalRoomRepoSchema } from '../../rooms/doors/room-start-files-door.js';
 import { composeCapabilityRegistryForDocs } from '../self-description/dorkos-registry.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
 
