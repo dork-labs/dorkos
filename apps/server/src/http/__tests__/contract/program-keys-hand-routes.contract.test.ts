@@ -66,6 +66,10 @@ beforeAll(async () => {
     ['full', PROGRAM_LEVELS['Full autonomy']],
   ] as const) {
     await writeProgramKey(dbPath, `made-up-${name}`, 'all');
+    // With files, so the level is the only thing that can refuse the key.
+    db.$client
+      .prepare('UPDATE program_callers SET files = 1 WHERE key_id = ?')
+      .run(`key-made-up-${name}`);
     if (!level) continue;
     db.$client
       .prepare('UPDATE program_callers SET level_json = ? WHERE key_id = ?')

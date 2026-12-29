@@ -74,9 +74,20 @@ const KEY_REACH_FIRST = new Set([
   'PUT /api/extensions/notes/rooms/r1/threads/e1/read',
   'POST /api/relay/adapters/reload',
   'POST /api/relay/bindings/b1/test',
+]);
+
+// On these, which need files, the files rule answers a key without files first (`file-doors.ts`).
+const KEY_FILES_FIRST = new Set([
   'POST /api/files/copy',
   'GET /api/workspaces/resolve?path=/nowhere',
 ]);
+
+/** What a new key is answered on an old path. */
+function programAnswer(old: string): string {
+  if (KEY_FILES_FIRST.has(old)) return '403 forbidden';
+  if (KEY_REACH_FIRST.has(old)) return '403 person_only';
+  return OLD_ANSWERS[old]!.program;
+}
 
 const OWNER = {
   email: `owner-${randomUUID().slice(0, 8)}@dork.test`,
@@ -138,8 +149,7 @@ describe('the renamed hand routes answer every caller as the old paths did', () 
   it.each(RENAMES)(
     '%s is now %s',
     (old) => {
-      const program = KEY_REACH_FIRST.has(old) ? '403 person_only' : OLD_ANSWERS[old]!.program;
-      expect(now[old]).toEqual({ ...OLD_ANSWERS[old], program });
+      expect(now[old]).toEqual({ ...OLD_ANSWERS[old], program: programAnswer(old) });
     },
     CASE_TIMEOUT_MS
   );
