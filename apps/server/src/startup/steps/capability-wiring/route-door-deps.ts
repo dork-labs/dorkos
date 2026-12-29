@@ -22,6 +22,7 @@ import { mcpConfigReader } from './mcp-config-reader.js';
 import { shapeListDepsFrom } from '../../../services/shapes/shape-list-capability.js';
 import type { HonoApiDeps } from '../../../http/hono-api.js';
 import { profileDoorDeps } from '../../../routes/profile.js';
+import { docRouteAllowedRecorder } from '../../../routes/canvas-doc-route-controls.js';
 import { connectionWritePort } from '../../../routes/relay-adapter-setting-routes.js';
 import type { ConnectionWriteCaller } from '../../../services/relay/bus-doors/relay-connection-writes.js';
 import {
@@ -240,6 +241,7 @@ export function routeDoorDeps(
     | 'profile'
     | 'push'
     | 'docChannel'
+    | 'activity'
     | 'agentInstructions'
     | 'approvals'
     | 'sessionLocations'
@@ -330,7 +332,11 @@ export function routeDoorDeps(
     // A canvas document's reads, on `/api/canvas/docs/{id}` (DOR-5595): the document
     // channel the hand routes read, read at call time.
     canvasDocReadDeps: { channel: () => deps.docChannel },
-    // An event a document's page sends, and finishing one of its file saves (DOR-4978).
-    canvasDocWriteDeps: { channel: () => deps.docChannel },
+    // An event a document's page sends, finishing one of its file saves, and a person allowing one
+    // of its routes, which leaves an Activity line (DOR-4978).
+    canvasDocWriteDeps: {
+      channel: () => deps.docChannel,
+      recordRouteAllowed: docRouteAllowedRecorder(() => deps.activity),
+    },
   };
 }

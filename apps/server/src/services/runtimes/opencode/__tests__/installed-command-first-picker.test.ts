@@ -100,7 +100,7 @@ const harness = frontDoorStepUpHarness(() => {
     }),
     {
       path: '/api/session-locations',
-      routes: createSessionLocationsRoutes(personBirth),
+      routes: createSessionLocationsRoutes(),
     },
     // The commands list on the capability mount, reading a person's chat as boot wires it.
     capabilityGroup(runtimeMenuDomains.find((domain) => domain.name === 'commands')!),

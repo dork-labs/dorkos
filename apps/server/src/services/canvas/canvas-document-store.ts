@@ -29,6 +29,7 @@ import {
   type DbTransaction,
 } from '@dorkos/db';
 import { UiCanvasContentSchema, type UiCanvasContent } from '@dorkos/shared/schemas';
+import { canvasSourceKey } from '@dorkos/shared/canvas-source-key';
 import type { CanvasDocument } from '@dorkos/shared/room-schemas';
 import {
   DocChannelLifecycle,
@@ -480,6 +481,18 @@ export class CanvasDocumentStore {
       .where(and(eq(canvasDocuments.scope, scope), eq(canvasDocuments.sourceKey, sourceKey)))
       .get();
     return row ? project(row) : null;
+  }
+
+  /**
+   * Find a document by its id, or by content: the one that opening that content would refresh.
+   *
+   * @param scope - The table.
+   * @param which - The document's id, or the content.
+   * @returns The row, or `null`.
+   */
+  find(scope: string, which: string | UiCanvasContent): CanvasDocumentRow | null {
+    if (typeof which === 'string') return this.get(scope, which);
+    return this.findBySourceKey(scope, canvasSourceKey(which));
   }
 
   /**

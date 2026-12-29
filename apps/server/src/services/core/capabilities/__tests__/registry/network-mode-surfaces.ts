@@ -252,7 +252,21 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     undefined,
   ],
   ['relay.remove_dead_letters', 'handler-rules', 'delete', '/api/relay/dead-letters', 'person'],
+  [
+    'rooms.change_canvas_document',
+    'handler-rules',
+    'patch',
+    '/api/rooms/{id}/canvas/{documentId}',
+    undefined,
+  ],
   ['rooms.change_settings', 'handler-rules', 'patch', '/api/rooms/{id}', undefined],
+  [
+    'rooms.close_canvas_document',
+    'handler-rules',
+    'delete',
+    '/api/rooms/{id}/canvas/{documentId}',
+    undefined,
+  ],
   [
     'rooms.discuss_canvas_document',
     'handler-rules',
@@ -260,8 +274,23 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/rooms/{id}/canvas/{documentId}/thread',
     undefined,
   ],
+  ['rooms.follow', 'handler-rules', 'put', '/api/rooms/{id}/follow', undefined],
   ['rooms.halt', 'handler-rules', 'post', '/api/rooms/{id}/halt', undefined],
   ['rooms.halt_agent', 'handler-rules', 'post', '/api/rooms/{id}/halt/{authorId}', undefined],
+  [
+    'rooms.mark_canvas_editing',
+    'handler-rules',
+    'post',
+    '/api/rooms/{id}/canvas/{documentId}/editing',
+    undefined,
+  ],
+  [
+    'rooms.mark_canvas_viewing',
+    'handler-rules',
+    'post',
+    '/api/rooms/{id}/canvas/viewing',
+    undefined,
+  ],
   [
     'rooms.move_seat',
     'handler-rules',
@@ -270,6 +299,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     undefined,
   ],
   ['rooms.open', 'handler-rules', 'post', '/api/rooms', undefined],
+  ['rooms.open_canvas_document', 'handler-rules', 'post', '/api/rooms/{id}/canvas', undefined],
   ['rooms.post_message', 'handler-rules', 'post', '/api/rooms/{id}/entries', undefined],
   [
     'rooms.promote_hold',
@@ -301,6 +331,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/rooms/{id}/members/{authorId}',
     undefined,
   ],
+  ['rooms.share_view', 'handler-rules', 'post', '/api/rooms/{id}/follow/view', undefined],
   [
     'rooms.toggle_reaction',
     'handler-rules',
@@ -308,6 +339,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
     '/api/rooms/{id}/entries/{entryId}/reactions',
     undefined,
   ],
+  ['rooms.unfollow', 'handler-rules', 'delete', '/api/rooms/{id}/follow', undefined],
   [
     'sessions.cancel_continue',
     'handler-rules',

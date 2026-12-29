@@ -1,13 +1,13 @@
 /**
  * A person's route controls for one canvas document, under `/api/canvas/docs`.
- * The list of routes (`GET /:id/routes`) is a capability the mount serves
- * (`canvas.list_doc_routes`, `services/canvas/doc-channel/doors/`).
+ * The list of routes (`GET /:id/routes`) and allowing a reviewed one
+ * (`PUT /:id/routes/:routeId/grant`) are capabilities the mount serves
+ * (`canvas.list_doc_routes`, `canvas.allow_doc_route`, `services/canvas/doc-channel/doors/`).
  *
  * - `POST /:id/routes/:routeId/review` — the exact details allowing it would bind
- * - `PUT  /:id/routes/:routeId/grant` — allow a reviewed route
  * - `DELETE /:id/routes/:routeId/grant` — turn a route off, every grant it holds
  *
- * Every one needs the operator principal the document routes already resolve
+ * Both need the operator principal the document routes already resolve
  * (`DocChannelHttp.actor`), so login, the session gate and scope authorization
  * apply exactly as they do to the document's events. The writes also need the
  * person bars an approval decision needs, and the service will not act without
@@ -33,7 +33,7 @@ import {
   type DocRouteTurnedOffMetadata,
 } from '@dorkos/shared/canvas-doc-routes';
 import type { ApiEnv } from '../http/api-chain.js';
-import { problem, readJsonBody } from '@dorkos/http-kit';
+import { readJsonBody } from '@dorkos/http-kit';
 import { readQuery } from '../http/request-query.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import type { ActivityService } from '../services/record/activity/activity-service.js';
@@ -44,9 +44,9 @@ import {
 import { logger } from '../lib/logger.js';
 import { writerForPosture } from './permissions.js';
 import type { DocChannelHttpSource } from './canvas-doc-events.js';
-import { runFrontDoorWrite } from './front-door-step-up.js';
 import { docRefusalProblem } from './canvas-doc-refusal.js';
 import { routeControlRefusal } from '../services/canvas/doc-channel/doors/doc-refusals.js';
+import type { DocRouteAllowedRecorder } from '../services/canvas/doc-channel/doors/doc-write-capabilities.js';
 
 const IdSchema = z.string().min(1).max(200);
 
@@ -75,6 +75,43 @@ function destinationWords(route: CanvasDocRoute): string {
   if (d.kind === 'log') return 'kept on the document';
   if (d.kind === 'room') return d.agentName ? `${d.agentName} in this room` : 'this room';
   return d.agentName ?? (d.kind === 'owner' ? 'the agent that opened it' : 'an agent');
+}
+
+/**
+ * Record a person's allow in the Activity feed: one `permission.answered` line, as
+ * `/api/approvals` writes. `canvas.allow_doc_route` calls it, wired at boot.
+ *
+ * @param activity - The Activity feed, read per allow; absent writes nothing.
+ */
+export function docRouteAllowedRecorder(
+  activity: () => Pick<ActivityService, 'emit'> | undefined
+): DocRouteAllowedRecorder {
+  return (decision, documentId, route, approvalId) => {
+    const feed = activity();
+    if (!feed) return;
+    const { writer, who } = writerFor(decision);
+    const metadata: PermissionAnsweredMetadata = {
+      action: 'ui.approve_doc_route',
+      area: null,
+      answer: 'once',
+      approvalId,
+      blockedRequest: false,
+      posture: decision.posture,
+    };
+    void feed.emit({
+      actorType: writer.actorType,
+      actorLabel: writer.actorLabel,
+      ...(writer.actorId ? { actorId: writer.actorId } : {}),
+      category: 'permissions',
+      eventType: PERMISSION_ANSWERED_EVENT,
+      resourceType: 'canvas_document',
+      resourceId: documentId,
+      resourceLabel: route.id,
+      summary: `${who} allowed document events on route ${route.id}: ${destinationWords(route)}`,
+      linkPath: null,
+      metadata: metadata as unknown as Record<string, unknown>,
+    });
+  };
 }
 
 /**
@@ -111,39 +148,6 @@ export function createCanvasDocRouteControlRoutes(
     if ('decision' in result) return result.decision;
     const { status, error, code } = result.refusal;
     return docRefusalProblem(c, { status, refusal: code, detail: error });
-  }
-
-  /** One `permission.answered` line for a person's allow, as `/api/approvals` writes. */
-  function auditAllow(
-    decision: DocRoutePersonDecision,
-    documentId: string,
-    route: CanvasDocRoute,
-    approvalId: string
-  ): void {
-    const feed = activity();
-    if (!feed) return;
-    const { writer, who } = writerFor(decision);
-    const metadata: PermissionAnsweredMetadata = {
-      action: 'ui.approve_doc_route',
-      area: null,
-      answer: 'once',
-      approvalId,
-      blockedRequest: false,
-      posture: decision.posture,
-    };
-    void feed.emit({
-      actorType: writer.actorType,
-      actorLabel: writer.actorLabel,
-      ...(writer.actorId ? { actorId: writer.actorId } : {}),
-      category: 'permissions',
-      eventType: PERMISSION_ANSWERED_EVENT,
-      resourceType: 'canvas_document',
-      resourceId: documentId,
-      resourceLabel: route.id,
-      summary: `${who} allowed document events on route ${route.id}: ${destinationWords(route)}`,
-      linkPath: null,
-      metadata: metadata as unknown as Record<string, unknown>,
-    });
   }
 
   /** One line per turn off: it answers no request card, so it has its own shape. */
@@ -193,55 +197,6 @@ export function createCanvasDocRouteControlRoutes(
           person
         )
       );
-    } catch (error) {
-      return failure(c, error);
-    }
-  });
-
-  router.put('/:id/routes/:routeId/grant', async (c) => {
-    c.header('Cache-Control', 'no-store');
-    // Allowing a route gives an agent a standing event route, and from the network a
-    // person's yes is never a standing one (DOR-2969). Review and turning off
-    // stay open there: one changes nothing, the other only narrows.
-    if (honoRequestFacts(c).ingress === 'lan') {
-      return problem(c, 'not_from_network', { detail: 'Allow document routes at this computer.' });
-    }
-    const person = personOrRefuse(c);
-    if (person instanceof Response) return person;
-    try {
-      const { id, routeId } = params(c);
-      controls();
-      const body = readJsonBody(c);
-      // A standing route outlasts this request, so it waits for the owner (DOR-4355).
-      return await runFrontDoorWrite(c, {
-        kind: 'canvas.route-approve',
-        target: `${id}:${routeId}`,
-        input: { documentId: id, routeId, body },
-        reason: `Allow document events on route ${routeId}.`,
-        subject: 'which document routes are on',
-        run: async (who) => {
-          try {
-            // The person bars and the actor are read again, from the request that confirmed it.
-            const decided = decideAsPerson(who);
-            if (!('decision' in decided)) {
-              const { status, error, code } = decided.refusal;
-              return docRefusalProblem(c, { status, refusal: code, detail: error });
-            }
-            const { controls: service, actor } = controls();
-            const { route, approvalId } = await service.approve(
-              id,
-              routeId,
-              body,
-              actor(who, 'write'),
-              decided.decision
-            );
-            auditAllow(decided.decision, id, route, approvalId);
-            return c.json({ route });
-          } catch (error) {
-            return failure(c, error);
-          }
-        },
-      });
     } catch (error) {
       return failure(c, error);
     }

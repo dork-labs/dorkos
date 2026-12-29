@@ -38,6 +38,7 @@ import {
   CanvasDocumentStore,
   CanvasService,
   SESSION_AGENT_AUTHOR,
+  canvasTitle,
   parseScope,
   publishSessionCanvas,
   sessionCanvasViewers,
@@ -70,6 +71,9 @@ import { clearStaleReceipts } from './receipts/turn-receipts.js';
 import { lastPersonSignalAt, WelcomeBackGreeter } from './welcome-back/greeter.js';
 import { createSessionWorkSource, type RecentChats } from './welcome-back/work-source.js';
 import { setRoomSeatRoutes } from '../conversations/chat-messages/chat-message-current.js';
+
+/** What the canvas calls a document, for the approval card. */
+export { canvasTitle };
 
 /** The wired rooms subsystem. */
 export interface RoomSubsystem {

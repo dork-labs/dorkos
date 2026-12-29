@@ -1,12 +1,13 @@
 /**
  * What is left of the room HTTP API written by hand (spec `rooms` §4): the
  * history download and the event stream, plus the groups mounted at the bottom,
- * the attachments (`room-attachments.ts`), a room's own files (`room-files.ts`),
- * the canvas (`room-canvas.ts`) and following (`room-follow.ts`).
+ * the attachments (`room-attachments.ts`), a room's own files (`room-files.ts`)
+ * and the canvas (`room-canvas.ts`).
  *
  * Everything else is a capability on the mount (DOR-4978), on the same caller:
  * the JSON reads (`services/rooms/doors/room-read-doors.ts`), and opening,
- * changing, posting and members (`services/rooms/manage/`).
+ * changing, posting and members (`services/rooms/manage/`), and following
+ * (`services/rooms/follow/`).
  *
  * **The caller is resolved to an author, never trusted from the body.** An
  * agent presenting a VALID `X-DorkOS-Agent` acts as itself; a caller
@@ -32,7 +33,6 @@ import { roomEventsHandler } from './room-events-handler.js';
 import roomAttachmentRoutes from './room-attachments.js';
 import roomFileRoutes from './room-files.js';
 import roomCanvasRoutes from './room-canvas.js';
-import roomFollowRoutes from './room-follow.js';
 import { roomRoute } from './room-route.js';
 
 const router = new Hono<ApiEnv>();
@@ -143,16 +143,14 @@ router.get('/:id/events', roomEventsHandler);
 
 /**
  * The room's other surfaces, each its own group: the attachments, the room's
- * own files, the shared canvas and following.
+ * own files and the shared canvas.
  *
- * The canvas and following are mounted under `/:id/...`, so `:id` is the room
- * in every handler there. They are registered LAST, after `/:id/events` and
- * every other `/:id/...` route, so no earlier pattern can swallow one of
- * their paths.
+ * The canvas is mounted under `/:id/...`, so `:id` is the room in every handler
+ * there. It is registered LAST, after `/:id/events` and every other `/:id/...`
+ * route, so no earlier pattern can swallow one of its paths.
  */
 router.route('/', roomAttachmentRoutes);
 router.route('/', roomFileRoutes);
 router.route('/:id/canvas', roomCanvasRoutes);
-router.route('/:id/follow', roomFollowRoutes);
 
 export default router;

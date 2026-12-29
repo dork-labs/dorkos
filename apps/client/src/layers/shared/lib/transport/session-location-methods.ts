@@ -37,8 +37,9 @@ export function createSessionLocationMethods(
       return allocationReceipt.parse(result);
     },
 
-    getSessionLocation(id: string): Promise<{ cwd: string }> {
-      return api.call('sessionLocations.get', { path: { id } });
+    async getSessionLocation(id: string): Promise<{ cwd: string }> {
+      // The cast is for the approval answer, as above.
+      return (await api.call('sessions.read_location', { path: { id } })) as { cwd: string };
     },
   };
 }

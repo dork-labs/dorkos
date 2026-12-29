@@ -32,6 +32,8 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   // An agent's send policy: ids and choices its owner made (DOR-5314).
   'agent.get_send_policy': 'local',
   'agent.set_send_policy': 'local',
+  // A person allowing a document's route: the route's own ids, times and agent name (DOR-4978).
+  'canvas.allow_doc_route': 'local',
   // A person's skip answers with nothing (DOR-3069).
   'marketplace.skip_security_update': 'local',
   // A person's undo answers with the version now installed (DOR-4852); no agent reaches it.
@@ -48,8 +50,10 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.update_canvas_document': 'local',
   'sessions.close_canvas_document': 'local',
   'sessions.set_canvas_editing': 'local',
-  // Saving a chat folder, and starting a chat there or with an agent: ids, and an agent is refused.
+  // Saving a chat folder, reading it back, and starting a chat there or with an agent: ids and the
+  // person's own folder, and an agent is refused.
   'sessions.save_location': 'local',
+  'sessions.read_location': 'local',
   'sessions.create_location_chat': 'local',
   'sessions.create_agent_chat': 'local',
   // A person's views of what agents are told (DOR-4978): DorkOS's own blocks, as `instructions.read`.

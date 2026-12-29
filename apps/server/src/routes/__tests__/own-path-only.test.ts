@@ -38,6 +38,7 @@ const OWN_PATH_ONLY = [
   'extensions.set_secret',
   'extensions.set_setting',
   'extensions.start_work',
+  'sessions.read_location',
 ];
 
 it('covers exactly the pinned ids', () => {

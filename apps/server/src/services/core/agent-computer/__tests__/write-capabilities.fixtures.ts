@@ -43,6 +43,10 @@ export const RUNS_HERE: ReadonlyMap<string, string> = new Map([
   ['rooms.post_message', 'posts in a room, on the path the app uses'],
   ['rooms.reply_in_thread', 'replies in a thread, on the path the app uses'],
   ['rooms.toggle_reaction', 'reacts to a room message, on the path the app uses'],
+  ['rooms.open_canvas_document', 'puts a document on a room canvas, on the path the app uses'],
+  ['rooms.change_canvas_document', 'changes a document on a room canvas, on the path the app uses'],
+  ['rooms.close_canvas_document', 'closes a document on a room canvas, on the path the app uses'],
+  ['rooms.mark_canvas_editing', 'says a room canvas document is being edited'],
   ['rooms.merge', 'merges the agent’s own copy of a room’s files'],
   ['rooms.set_up_files', 'sets up files for a room the agent is in'],
   ['rooms.create', 'opens a room for the agent’s work'],
@@ -218,7 +222,13 @@ export const AS_AT_HOME: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** Writes whose input decides that have no tool, so {@link AS_AT_HOME} has no line for them. */
-const NO_TOOL_DECIDED_BY_INPUT = ['rooms.open', 'rooms.post_message', 'rooms.reply_in_thread'];
+const NO_TOOL_DECIDED_BY_INPUT = [
+  'rooms.open',
+  'rooms.post_message',
+  'rooms.reply_in_thread',
+  'rooms.open_canvas_document',
+  'rooms.change_canvas_document',
+];
 
 /** Every id whose input decides, for the check against the registered holds. */
 export const DECIDED_BY_INPUT: readonly string[] = [

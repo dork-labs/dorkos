@@ -341,6 +341,7 @@ export const CHAT_CAPABILITIES: Readonly<Record<string, ChatCapabilityAnswer>> =
   'extensions.mark_room_read': 'person',
   'extensions.get_room_access': 'person',
   'sessions.save_location': 'person',
+  'sessions.read_location': 'person',
   'sessions.create_location_chat': 'person',
   'sessions.create_agent_chat': 'person',
   // What an agent is told every turn: its files and its persona.
