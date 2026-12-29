@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "date": "2026-12-28",
- "computed_at": "2026-12-29T00:51:43.986Z",
+ "computed_at": "2026-12-29T13:17:55.982Z",
  "constraint": "collector-health",
  "canary_since": "2026-09-21T05:17:15Z",
  "open": [
@@ -4032,28 +4032,5 @@
    "last_fired": "2026-12-28"
   }
  ],
- "cleared": [
-  {
-   "id": "main-red:e6c8ba1e3081",
-   "rule": "main-red",
-   "severity": "amber",
-   "scope": "main-green",
-   "what": "main red 91 min (e6c8ba1).",
-   "action": "Why did the queue miss it? If nothing did, this one is history.",
-   "ledger_entry": "260919-175509",
-   "first_fired": "2026-12-21",
-   "last_fired": "2026-12-27"
-  },
-  {
-   "id": "gate-failure-spike:wf.browser-test.browser-test",
-   "rule": "gate-failure-spike",
-   "severity": "amber",
-   "scope": "wf.browser-test.browser-test",
-   "what": "wf.browser-test.browser-test failed 10.4%, was 16.8% (0.62x). 7d vs 7d, n=1426/697.",
-   "action": "What changed for it in 7 days? Usually one flaky test or one new step.",
-   "ledger_entry": "261107-203000",
-   "first_fired": "2026-12-06",
-   "last_fired": "2026-12-27"
-  }
- ]
+ "cleared": []
 }
