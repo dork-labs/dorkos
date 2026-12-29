@@ -1,7 +1,7 @@
 /**
  * The computer entry's proofs (spec `computer-side-starts-alone` §8, C23a):
  * E1 (it boots alone and runs a turn against the space double), E3b (it
- * composes only the `infra` and `computer` steps), E4 (one data directory, one
+ * composes only the `infra` and `computer` steps, and the wire home of W20), E4 (one data directory, one
  * server) and E6 (loopback only), with Security's conditions C9 and C10.
  *
  * The instance lock is off under `NODE_ENV=test`, so each case that proves it
@@ -99,7 +99,9 @@ describe('E1: the computer entry runs a turn with only the space double behind i
     const runtime = new FakeAgentRuntime('test-mode').withScenarios([said]);
     runtime.getInternalSessionId.mockReturnValue(undefined);
     const before = liveHandles();
-    const entry = await startComputer(double.ports, {
+    const entry = await startComputer({
+      home: 'in-process',
+      ports: double.ports,
       dorkHome,
       port: 0,
       runtimes: [runtime],
@@ -150,10 +152,10 @@ describe('E1: the computer entry runs a turn with only the space double behind i
 });
 
 describe('E3b: the computer entry composes only the infra and computer steps', () => {
-  it('imports no other startup step or compose file', () => {
+  it('imports no other startup step or compose file but the wire home (W20)', () => {
     const source = readFileSync(new URL('../computer-entry.ts', import.meta.url), 'utf8');
     const steps = [...source.matchAll(/from '\.\/startup\/([^']+)'/gu)].map((m) => m[1]).sort();
-    expect(steps).toEqual(['compose/computer.js', 'compose/infra.js']);
+    expect(steps).toEqual(['compose/computer-wire.js', 'compose/computer.js', 'compose/infra.js']);
   });
 });
 
@@ -184,7 +186,14 @@ describe('E4: one data directory, one server', () => {
       expect(JSON.parse(readFileSync(instanceLockPath(dorkHome), 'utf8')).pid).toBe(holder.pid);
       const double = createSpaceDouble({ id: AGENT_ID, name: 'tide-reader', home });
       await expect(
-        startComputer(double.ports, { dorkHome, port: 0, runtimes: [], onRefused: 'throw' })
+        startComputer({
+          home: 'in-process',
+          ports: double.ports,
+          dorkHome,
+          port: 0,
+          runtimes: [],
+          onRefused: 'throw',
+        })
       ).rejects.toThrow(/Another DorkOS instance is already using this data directory/u);
     } finally {
       const exited = new Promise((resolve) => holder.once('exit', resolve));
@@ -201,7 +210,9 @@ describe('E6: the computer entry listens on loopback only', () => {
       mutableEnv.DORKOS_HOST = host;
       const double = createSpaceDouble({ id: AGENT_ID, name: 'tide-reader', home });
       const before = liveHandles().servers;
-      const entry = await startComputer(double.ports, {
+      const entry = await startComputer({
+        home: 'in-process',
+        ports: double.ports,
         dorkHome,
         port: 0,
         runtimes: [],
@@ -223,7 +234,14 @@ describe('E6: the computer entry listens on loopback only', () => {
     mutableEnv.DORKOS_ALLOW_INSECURE_BIND = true;
     const double = createSpaceDouble({ id: AGENT_ID, name: 'tide-reader', home });
     await expect(
-      startComputer(double.ports, { dorkHome, port: 0, runtimes: [], onRefused: 'throw' })
+      startComputer({
+        home: 'in-process',
+        ports: double.ports,
+        dorkHome,
+        port: 0,
+        runtimes: [],
+        onRefused: 'throw',
+      })
     ).rejects.toBeInstanceOf(ComputerStartRefusedError);
     expect(existsSync(instanceLockPath(dorkHome))).toBe(false);
   });

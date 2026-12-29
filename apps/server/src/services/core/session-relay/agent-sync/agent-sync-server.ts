@@ -103,7 +103,7 @@ interface LeaseRelease {
 }
 
 /** This computer's runtimes, read per answer: what its status names. */
-interface ComputerRuntimes {
+export interface ComputerRuntimes {
   /** The types of the runtimes registered here now. */
   registered(): readonly string[];
   /** This computer's default runtime type. */

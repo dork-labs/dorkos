@@ -358,8 +358,11 @@ function refusing(runtime: AgentRuntime): AgentRuntime {
   });
 }
 
-/** Every answer while nothing is filled in. */
-const UNWIRED: SpaceTurns = Object.freeze({
+/**
+ * Every answer while nothing is filled in, and what a home that cannot be asked yet answers: each
+ * refuses, or says no.
+ */
+export const UNWIRED_SPACE_TURNS: SpaceTurns = Object.freeze({
   recordLevels: refusing,
   boundToAgentLevel: refusing,
   meterTeammates: refusing,
@@ -446,7 +449,7 @@ function gapsIn(whole: object, given: unknown, at = ''): string[] {
  * @throws Naming what was not filled in.
  */
 export function requireSpaceTurns(): void {
-  const missing = gapsIn(UNWIRED, filled);
+  const missing = gapsIn(UNWIRED_SPACE_TURNS, filled);
   if (missing.length === 0) return;
   throw new Error(
     `DorkOS cannot start: nothing filled in the space side's half of a turn (${missing.join(', ')}), so it would refuse every turn.`
@@ -455,5 +458,5 @@ export function requireSpaceTurns(): void {
 
 /** The space side's half of a turn now: the closed one until boot fills it. */
 export function spaceTurns(): SpaceTurns {
-  return filled ?? UNWIRED;
+  return filled ?? UNWIRED_SPACE_TURNS;
 }

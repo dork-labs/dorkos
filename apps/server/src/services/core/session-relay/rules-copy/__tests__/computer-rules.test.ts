@@ -26,40 +26,42 @@ import { AGENT, COMPUTER, RUN, copyOf, homeKey, signed } from './rules-fixture.j
 const home = homeKey();
 const OTHER_RUN = '01KJXYKJYW4N8QGQ5W4GB6YR02';
 
-let dorkHome: string;
-let now: number;
-let disk: RulesDisk;
-/** Agents whose runner lease has ended here (W18). */
-let lapsed: Set<string>;
-/** Every write and delete a test asked of the disk. */
-let onDisk: Promise<void>[];
-
-/** The real disk, whose work the cleanup can wait for. */
-class WaitedDisk extends RulesDisk {
+/** The real disk, with a way to wait for everything it was told to do. */
+class WatchedDisk extends RulesDisk {
+  private readonly work: Promise<void>[] = [];
   override write(...args: Parameters<RulesDisk['write']>): Promise<void> {
-    const done = super.write(...args);
-    onDisk.push(done);
-    return done;
+    return this.watch(super.write(...args));
   }
-  override remove(runId: string): Promise<void> {
-    const done = super.remove(runId);
-    onDisk.push(done);
-    return done;
+  override remove(...args: Parameters<RulesDisk['remove']>): Promise<void> {
+    return this.watch(super.remove(...args));
+  }
+  /** Every write and delete so far has finished. */
+  async settled(): Promise<void> {
+    await Promise.all(this.work);
+  }
+  private watch(work: Promise<void>): Promise<void> {
+    this.work.push(work);
+    return work;
   }
 }
 
+let dorkHome: string;
+let now: number;
+let disk: WatchedDisk;
+/** Agents whose runner lease has ended here (W18). */
+let lapsed: Set<string>;
 beforeEach(() => {
-  onDisk = [];
   lapsed = new Set();
   const mine = mkdtempSync(path.join(os.tmpdir(), 'computer-rules-'));
   dorkHome = mine;
   now = 5_000;
   // Its own folder, so an earlier test's late writes never land here.
-  disk = new WaitedDisk(() => mine);
+  disk = new WatchedDisk(() => mine);
 });
 afterEach(async () => {
-  // A copy still on its way to disk would fill the folder again while it is deleted.
-  await Promise.all(onDisk);
+  // The rules never wait for the disk, so the test does: a folder still being
+  // written to cannot be deleted (ENOTEMPTY).
+  await disk.settled();
   rmSync(dorkHome, { recursive: true, force: true });
 });
 
@@ -75,7 +77,6 @@ function rules(): ComputerRules {
 
 /** A run id that is a ULID, numbered. */
 const runN = (n: number) => `01KJXYKJYW4N8QGQ5W4G${String(n).padStart(6, '0')}`;
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 describe('ComputerRules', () => {
   it('ends a copy on its own steady clock, counted from arrival', () => {
@@ -258,13 +259,13 @@ describe('ComputerRules', () => {
     const store = rules();
     store.put(signed(home.privateKey, copyOf()));
     store.put(signed(home.privateKey, copyOf({ runId: OTHER_RUN })));
-    await settle();
+    await disk.settled();
     const folder = disk.folder;
     expect(readdirSync(folder).sort()).toEqual([`${RUN}.json`, `${OTHER_RUN}.json`].sort());
     expect(statSync(path.join(folder, `${RUN}.json`)).mode & 0o777).toBe(0o600);
     store.drop(RUN);
     store.end(OTHER_RUN);
-    await settle();
+    await disk.settled();
     expect(readdirSync(folder)).toEqual([]);
   });
 

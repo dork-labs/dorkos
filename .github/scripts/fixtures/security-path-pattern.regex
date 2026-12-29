@@ -89,7 +89,7 @@
 ^apps/server/src/env\.ts$
 ^apps/server/src/index\.ts$
 ^apps/server/src/computer-entry\.ts$
-^apps/server/src/__tests__/computer-entry(-imports\.test\.ts|-imports-baseline\.json|-graph\.ts|\.test\.ts)$
+^apps/server/src/__tests__/computer-entry(-imports\.test\.ts|-imports-baseline\.json|-graph\.ts|-wire\.test\.ts|\.test\.ts)$
 ^apps/server/src/__tests__/fixtures/computer-entry-graph/
 ^apps/server/eslint-rules/(sides\.json|computer-wall\.js)$
 ^scripts/lib/code-only\.mjs$

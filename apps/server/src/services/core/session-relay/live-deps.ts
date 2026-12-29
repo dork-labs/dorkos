@@ -16,19 +16,15 @@ import type { MeshCore } from '@dorkos/mesh';
 import type { Session } from '@dorkos/shared/types';
 import { xdgConfigHome } from '@dorkos/shared/run-later-places';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
-import { boundaryRefusal } from '../../../lib/route-utils.js';
 import { parseResumeCursor } from '../../../lib/stream-cursor.js';
 import { runtimeRegistry } from '../runtime-registry.js';
 import type { BroadcastAudience } from '../event-fan-out.js';
 import { aggregateSessionList } from '../../session/catalog/aggregate-session-list.js';
-import { sessionExists } from '../../session/launch/session-exists.js';
 import {
   applySessionOriginOverlays,
   type SessionOriginResolvers,
 } from '../../session/origin/session-origin-overlays.js';
 import { clearQueuedMessages } from '../../session/queued-message-edits.js';
-import { resolveSessionCwdOrNull } from '../../session/resolution/resolve-read-cwd.js';
-import { resolveSettingsKey } from '../../session/resolution/session-settings-overlay.js';
 import { peekProjector } from '../../session/session-state-projector.js';
 import type { TurnAnswer } from '@dorkos/shared/turn-answer';
 import type { AnswerRuntime } from '../../../lib/computer/answer-at-runtime.js';
@@ -42,7 +38,12 @@ import type { RelayRequestServerDeps } from './relay-request-server.js';
 import type { RelayAgent, RelaySessionFacts } from './relay-serves.js';
 import type { ComputerReportSource } from './wire-clients/status-reporter.js';
 import type { AgentComputerReadDeps } from './agent-computer-server.js';
-import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
+import {
+  computerReadDeps,
+  inBoundaryOf,
+  placeChat,
+  storedModeOf,
+} from './computer-link/computer-read-deps.js';
 
 /** What the server hands the relay once its startup pieces exist. */
 export interface SessionRelayWiring {
@@ -155,11 +156,9 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
     },
 
     locateSession: async (sessionId) => {
-      if (!(await sessionExists(sessionId))) return null;
-      const runtime = await runtimeRegistry.resolveForSession(sessionId, { allowUnbound: true });
-      const key = resolveSettingsKey(sessionId, runtime);
-      const internalId = runtime.getInternalSessionId(sessionId) ?? sessionId;
-      const cwd = await inBoundaryOf(await resolveSessionCwdOrNull(runtime, sessionId, undefined));
+      const place = await placeChat(runtimeRegistry, sessionId);
+      if (!place) return null;
+      const { runtime, key, internalId, cwd } = place;
       const row = cwd === null ? null : await runtime.getSession(cwd, internalId);
       return {
         sessionId,
@@ -205,14 +204,12 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
       const runtime = await runtimeRegistry.resolveForSession(facts.sessionId, {
         allowUnbound: true,
       });
-      const stored = await runtimeRegistry.getSessionSettings(
-        resolveSettingsKey(facts.sessionId, runtime)
-      );
+      const permissionMode = await storedModeOf(runtimeRegistry, facts.sessionId, runtime);
       if (facts.cwd === null) throw new Error('A relayed stream needs a placed chat');
       return {
         sessionId: facts.sessionId,
         runtime,
-        ctx: { cwd: facts.cwd, permissionMode: stored?.permissionMode ?? 'default' },
+        ctx: { cwd: facts.cwd, permissionMode },
         // The whole frame id, bound to this chat, exactly as `?resume=` is.
         resume: parseResumeCursor(resume, undefined, { resourceId: facts.sessionId }),
       };
@@ -279,37 +276,7 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
   };
 }
 
-/** A folder, or `null` when this computer's boundary refuses it. */
-async function inBoundaryOf(cwd: string | null): Promise<string | null> {
-  return cwd !== null && !(await boundaryRefusal(cwd, { allowDorkHome: true })) ? cwd : null;
-}
-
-/**
- * The read server's readers (step W8), all this computer's own: its runtimes
- * by type (never one that forwards to another computer), a chat's place by its
- * own records, and a folder only inside its boundary.
- */
+/** The read server's readers (step W8), on the live runtime registry (`computer-link/computer-read-deps.ts`). */
 export function liveReadDeps(): AgentComputerReadDeps {
-  return {
-    runtime: (type) =>
-      !type.startsWith(FORWARDING_RUNTIME_PREFIX) && runtimeRegistry.has(type)
-        ? runtimeRegistry.get(type)
-        : null,
-    locate: async (sessionId) => {
-      if (!(await sessionExists(sessionId))) return null;
-      const runtime = await runtimeRegistry.resolveForSession(sessionId, { allowUnbound: true });
-      const cwd = await inBoundaryOf(await resolveSessionCwdOrNull(runtime, sessionId, undefined));
-      if (cwd === null) return null;
-      const stored = await runtimeRegistry.getSessionSettings(
-        resolveSettingsKey(sessionId, runtime)
-      );
-      return {
-        runtime,
-        cwd,
-        internalId: runtime.getInternalSessionId(sessionId) ?? sessionId,
-        ctx: { cwd, permissionMode: stored?.permissionMode ?? 'default' },
-      };
-    },
-    folder: (cwd) => inBoundaryOf(cwd),
-  };
+  return computerReadDeps(runtimeRegistry);
 }

@@ -37,6 +37,8 @@ export interface WireAsksDeps {
   call(ask: AsksRaiseCall): Promise<{ ok: true; body: unknown } | { ok: false; error: RelayError }>;
   /** Whether the home answered this connection's first status and is connected now. */
   connected(): boolean;
+  /** Whether this computer closed the link for good, so no answer can come. */
+  closed?(): boolean;
   /** The clock (ms); the wall clock when not given. */
   now?: () => number;
   /** How long to wait before looking again; injectable for tests. */
@@ -70,6 +72,7 @@ export function wireComputerAsks(deps: WireAsksDeps): ComputerAsks {
         if (deps.connected()) return { outcome: 'unknown' };
         // The connection dropped: the same id joins the card when the home is back.
         do {
+          if (deps.closed?.()) return { outcome: 'unwired' };
           if (now() >= deadline) return { outcome: 'timed_out' };
           await wait(retryMs);
         } while (!deps.connected());

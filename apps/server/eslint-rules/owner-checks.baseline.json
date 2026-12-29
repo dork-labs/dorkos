@@ -779,12 +779,12 @@
         }
       ]
     },
-    "services/core/session-relay/index.ts": {
+    "services/core/session-relay/dialer/relay-dial-gate.ts": {
       "ownerExists": [
         {
           "class": "b",
           "n": 1,
-          "reason": "front door: session relay wiring"
+          "reason": "front door: session relay wiring (the dial gate's owner fact, moved from index.ts so the computer entry's dialer reads the same one)"
         }
       ]
     },

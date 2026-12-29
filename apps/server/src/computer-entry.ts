@@ -4,9 +4,12 @@
  *
  * It composes the `infra` and `computer` startup steps (`startup/compose/`)
  * and nothing else from the full server's boot (E3b). The space side reaches
- * it only as {@link ComputerSpacePorts}: in the proof (E1) a test double, over
- * the wire (roadmap item 8) a client. It serves two loopback listeners and
- * nothing else: health, and the connector listener's `/mcp` and `/agent-mcp`.
+ * it only as {@link ComputerSpacePorts}: in the proof (E1) a test double
+ * (`home: 'in-process'`), over the wire clients of the sealed channel to its
+ * home (`home: 'wire'`, `startup/compose/computer-wire.ts`, W20). It serves two
+ * loopback listeners and nothing else: health, and the connector listener's
+ * `/mcp` and `/agent-mcp`. Over the wire its one outbound socket is the dial
+ * to the pinned home's origin; with no pin it starts and dials nothing.
  * Its import graph holds no `core/auth` and no `routes/` file
  * (`__tests__/computer-entry-imports.test.ts`).
  *
@@ -43,6 +46,9 @@ import { initLogger } from './lib/logger.js';
 import { initBoundary } from './lib/boundary.js';
 import { claimDataHome, openSettings } from './startup/compose/infra.js';
 import * as computer from './startup/compose/computer.js';
+import { composeComputerWire, type ComputerWireOptions } from './startup/compose/computer-wire.js';
+import type { ComputerAsks } from '@dorkos/shared/computer-asks';
+import { setConfigPort, type ConfigPort } from './services/core/config-port.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
 import { requireSpaceTurns, setSpaceTurns } from '@dorkos/shared/space-turn-port';
 import {
@@ -71,7 +77,8 @@ import {
   launchAuditWriterReady,
   launchChangeReporterReady,
 } from './services/session/launch/launch-audit.js';
-import { getSessionEventStore } from './services/session/session-state-projector.js';
+import { SessionEventStore } from './services/session/session-event-store.js';
+import { setSessionEventStore } from './services/session/session-state-projector.js';
 import { turnContextStoreReady } from './services/session/turn-context/record-turn-context.js';
 import { turnHeldSinkReady } from './services/session/turn-port/pause/turn-held.js';
 import { projectConfigActivityReady } from './services/runtimes/codex/app-server/project-config-activity.js';
@@ -115,6 +122,12 @@ export interface ComputerSpacePorts {
   facts: TurnFactsSink;
   /** P6, every pause in force, read once before any runtime starts. */
   pauses(): readonly PauseEntry[];
+  /** P2, the rules object: the space side builds each send's; a throw refuses the turn (C2). */
+  rules: computer.ComputerRulesPort;
+  /** P4, how computer-side code reads settings and writes `runtimes` and `providers`. */
+  config: ConfigPort;
+  /** The asks port: only the space side shows a card (§5.7). */
+  asks: ComputerAsks;
   /**
    * What the home answers about the turns this computer runs. How a send is
    * bounded is not among them: this computer holds each one to its run's rules
@@ -137,8 +150,8 @@ export interface ComputerTurnStartHooks {
   chatBirthSources: ChatBirthSources<Db | DbTransaction>;
 }
 
-/** How a computer entry starts. */
-export interface StartComputerOptions {
+/** How a computer entry starts, wherever its home is. */
+interface StartComputerBase {
   /** The data directory; `DORK_HOME` (through `resolveDorkHome`) when absent. */
   dorkHome?: string;
   /** The health port; `DORKOS_PORT` when absent, 0 for any free port. */
@@ -152,6 +165,20 @@ export interface StartComputerOptions {
   onRefused: 'exit' | 'throw';
 }
 
+/**
+ * How a computer entry starts: with its space side in this process, as ports
+ * (the proof, E1), or over the wire to its pinned home (W20).
+ */
+export type StartComputerOptions = StartComputerBase &
+  (
+    | { home: 'in-process'; ports: ComputerSpacePorts }
+    | {
+        home: 'wire';
+        /** Test seams: the socket to the home, and the steady clock. */
+        wire?: Pick<ComputerWireOptions, 'connect' | 'steady'>;
+      }
+  );
+
 /** A running computer entry. */
 export interface ComputerEntry {
   /** The data directory it holds. */
@@ -164,7 +191,7 @@ export interface ComputerEntry {
   mcpUrl: string;
   /** The connector listener's `/agent-mcp` address, on loopback. */
   agentMcpUrl: string;
-  /** Close both listeners, the database and the lock, in that order. */
+  /** Close the link to the home, both listeners, the database and the lock, in that order. */
   stop(): Promise<void>;
 }
 
@@ -244,6 +271,20 @@ function healthServer(boundPort: () => number | undefined): Server {
   });
 }
 
+/**
+ * Open the entry's database. Its connection writes with `synchronous = FULL`,
+ * set before the first write (the migrations), so a fact in the outbox is on
+ * disk, not only in the write-ahead log, before the turn goes on: it survives
+ * a power cut, not only a crash (D20, the plan's ruling 5).
+ *
+ * @param file - The database file.
+ */
+export function openComputerDb(file: string): Db {
+  const db = createDb(file);
+  db.$client.pragma('synchronous = FULL');
+  return db;
+}
+
 /** Hand every turn-start hook in, before the registry opens the required launches over its database. */
 function fillTurnStartHooks(hooks: ComputerTurnStartHooks): void {
   setSpinOffStartupObserver(() => hooks.spinOffObserver());
@@ -274,7 +315,6 @@ const HOME_WRITERS: readonly (readonly [ready: () => boolean, line: string])[] =
   [pluginRestartActivityReady, 'an OpenCode restart (setPluginRestartActivity)'],
   [turnHeldSinkReady, 'a turn a pause held back (setTurnHeldSink)'],
   [turnContextStoreReady, 'what a turn was sent (setTurnContextStore)'],
-  [() => getSessionEventStore() !== undefined, 'the chat’s own log (setSessionEventStore)'],
 ];
 
 /**
@@ -306,17 +346,14 @@ async function closeServer(server: Server): Promise<void> {
 
 /**
  * Start the computer entry: claim the data directory, open settings and the
- * database, take the space side's ports, and listen on loopback.
+ * database, take the space side's ports, listen on loopback, and over the
+ * wire dial the pinned home.
  *
- * @param ports - The space side, as ports (§7.3).
  * @param options - See {@link StartComputerOptions}.
  * @returns The running entry.
  * @throws ComputerStartRefusedError When `onRefused` is `throw` and the start is refused.
  */
-export async function startComputer(
-  ports: ComputerSpacePorts,
-  options: StartComputerOptions
-): Promise<ComputerEntry> {
+export async function startComputer(options: StartComputerOptions): Promise<ComputerEntry> {
   const refused = bindRefusal();
   if (refused) {
     if (options.onRefused === 'throw') throw new ComputerStartRefusedError(refused);
@@ -335,12 +372,18 @@ export async function startComputer(
   let db: Db | undefined;
   const opened: Server[] = [];
   let listener: ConnectorRuntimeMcpListener | undefined;
+  let wire: ReturnType<typeof composeComputerWire> | undefined;
   const stop = async () => {
+    wire?.link.close();
     await listener?.close();
     for (const server of opened.splice(0)) await closeServer(server);
     setComputerTurnPort(undefined);
     setTurnFactsSink(undefined);
     setMessageQueueStore(undefined);
+    setSessionEventStore(undefined);
+    computer.holdTurnRules(null);
+    computer.fillAsks(undefined);
+    setConfigPort(null);
     setSpaceTurns(null);
     computer.fillAgentFacts(UNWIRED_AGENT_FACTS);
     db?.$client.close();
@@ -348,15 +391,27 @@ export async function startComputer(
   };
   try {
     openSettings(dorkHome, { onBadSettings: options.onRefused === 'throw' ? 'throw' : 'exit' });
-    db = createDb(path.join(dorkHome, 'dork.db'));
+    db = openComputerDb(path.join(dorkHome, 'dork.db'));
     runMigrations(db);
     await initBoundary(env.DORKOS_BOUNDARY);
+    let ports: ComputerSpacePorts;
+    if (options.home === 'wire') {
+      wire = composeComputerWire({ dorkHome, db, registry: runtimeRegistry, ...options.wire });
+      ports = wire.ports;
+    } else {
+      ports = options.ports;
+    }
     // The space side's seams, before any runtime or dispatcher can start (R4, C17).
+    setConfigPort(ports.config);
     setTurnFactsSink(ports.facts);
     requireRecordSink();
     computer.fillAgentFacts(ports.agentFacts);
     computer.holdPausesHere(ports.pauses());
+    computer.holdTurnRules(ports.rules);
+    computer.fillAsks(ports.asks);
     setMessageQueueStore(new MessageQueueStore(db));
+    // Each chat's own log is kept here, over this computer's database, as a full server keeps it.
+    setSessionEventStore(new SessionEventStore(db));
     fillTurnStartHooks(ports.turnStartHooks);
     setSpaceTurns(computerSpaceTurns(ports.spaceTurns, turnRulesOf));
     requireSpaceTurns();
@@ -379,6 +434,8 @@ export async function startComputer(
       ...ports.tools,
       acceptInProcessRuntime: Boolean(env.DORKOS_TEST_RUNTIME),
     });
+    // The one outbound socket: to the pinned home's origin, and only with a pin.
+    wire?.link.keepUp();
     markListening();
     return {
       dorkHome,
