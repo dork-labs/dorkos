@@ -47,7 +47,7 @@ export interface TeamBoardCapacity {
   maxAgentChats: number | null;
   loadAverage: number | null;
   freeDiskBytes: number | null;
-  /** Claude programs running, their ceiling and where it came from. */
+  /** Claude agents running, their ceiling and where it came from. */
   warmProcesses: { used: number; size: number; sizedBy: 'setting' | 'memory' } | null;
 }
 
@@ -132,15 +132,15 @@ export function teamBoardFigures(
   if (warmProcesses !== null) {
     const { used, size, sizedBy } = warmProcesses;
     const over = used >= size;
-    const count = `${used} of ${size} Claude programs`;
+    const count = `${used} of ${size} Claude agents`;
     figures.push({
       key: 'programs',
       text: over ? `${count}, at the limit` : count,
       over,
       hint:
         sizedBy === 'setting'
-          ? 'Set in your config file (maxWarmProcesses)'
-          : "Sized to this computer's memory",
+          ? 'Set under Claude agents at once'
+          : "Sized to this computer's memory. Change it under Claude agents at once",
     });
   }
 
