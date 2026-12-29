@@ -89,7 +89,11 @@ export const PROTECTED_CHAT_MESSAGE =
 export const PROTECTED_DEFAULT_FOLDER_MESSAGE =
   'No folder was named, and the default holds private files. Name a folder with `cwd`.';
 
-/** The refusal for a key below Full autonomy, in a folder whose files run on their own. */
+/**
+ * The refusal for a key below Full autonomy, in a folder whose files run on their own.
+ *
+ * @internal Exported for testing.
+ */
 export const KEY_NEEDS_FULL_FOLDER_MESSAGE =
   'A key needs Full autonomy to use a chat in that folder.';
 
