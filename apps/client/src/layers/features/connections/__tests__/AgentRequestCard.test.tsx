@@ -523,9 +523,10 @@ describe('AgentRequestCard — an account exists', () => {
         screen.queryByText('If that seems wrong, connect Gmail again.')
       ).not.toBeInTheDocument();
       expect(screen.queryByTestId('agent-request-write-note')).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole('button', { name: 'Connect another Gmail account' })
-      ).not.toBeInTheDocument();
+      // The card learns this from the access step, so the button goes one render after the text shows.
+      await waitFor(() =>
+        expect(screen.queryByRole('button', { name: /Connect another/ })).not.toBeInTheDocument()
+      );
     });
   });
 });
