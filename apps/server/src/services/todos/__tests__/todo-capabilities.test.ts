@@ -20,6 +20,7 @@ import {
 import type { CapabilityDeps, CapabilityHandlerContext } from '../../core/capabilities/index.js';
 import type { AgentIdentity } from '../../core/agent-identity/agent-identity-service.js';
 import { recordTurnLevels } from '../../core/turn-power/turn-levels.js';
+import { callIsMarked, runAsMarkedCall } from '../../core/turn-power/running-turn-marks.js';
 import { resetLiveOutsiderTurns } from '../../core/turn-power/live-outsider-turns.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-constants.js';
 import { TodoPromiseService } from '../todo-promise-service.js';
@@ -212,6 +213,29 @@ describe('to-do tools', () => {
       ['moved', null],
       ['dropped', 'Not needed'],
     ]);
+  });
+
+  it('tells it inside the call, so a marked call’s notice is read as marked', async () => {
+    const read: boolean[] = [];
+    Object.assign(deps.todoDeps!, {
+      promiseOf: (id: string) => promises.get(id),
+      // The real one reads the chat's title before its marks.
+      tellRecipient: async ({ sessionId }: { sessionId?: string }) => {
+        await new Promise((resolve) => setImmediate(resolve));
+        read.push(callIsMarked(sessionId));
+      },
+    });
+    const given = todos.create(
+      { kind: 'person', proven: true },
+      { what: 'Send the deck', to: 'owner', assignee: { kind: 'agent', agentId: 'agent-a' } }
+    );
+    await ran('chat-clean', false);
+    const context = { identity: identity('/agents/a'), sessionId: 'chat-clean' };
+    await runAsMarkedCall(
+      { sessionId: 'chat-clean', agentPath: '/agents/a', primaryOf: (id) => id },
+      () => call('todos.update', { id: given.id, state: 'dropped', note: 'Not needed' }, context)
+    );
+    expect(read).toEqual([true]);
   });
 
   it('refuses to make or hand on a to-do from a marked turn, Full or not (Must 7)', async () => {
