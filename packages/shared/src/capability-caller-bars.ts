@@ -391,6 +391,8 @@ export const STEP_UP_SUBJECTS = [
   'which document routes are on',
   'the secrets extensions hold',
   'which spaces this DorkOS is connected to',
+  'who can wake your agents',
+  'what teammates’ turns may cost',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
@@ -544,6 +546,14 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Use letters, numbers and spaces, up to 128.',
   'Pick a reason. Notes are up to 1,000 characters.',
   'Read the rules first.',
+  // What the owner decides about one space (`spaces.set_*`, DOR-4978), with the failure's `issues`.
+  'Choose who can wake your agents: me or members.',
+  'List up to 20 channel names, like help or welcome.',
+  'Enter a monthly limit of at least $0.01, or none.',
+  'Use a history limit from 1 through 100.',
+  'Enter a message with a valid retry key.',
+  'Send the cursor you last read.',
+  'Use valid space, room and delivery identifiers.',
 ] as const;
 
 /** One of {@link INPUT_REFUSAL_SENTENCES}. */

@@ -310,6 +310,17 @@ describe('the same acts asked for by capability id', () => {
     'spaces.accept_rules': { ref, version: 3 },
     'spaces.set_display_name': { ref, displayName: 'Ada L' },
     'spaces.report_message': { ...room, entryId: 'entry-a', reason: 'spam' },
+    'spaces.get_wake_agents_from': { ref },
+    'spaces.get_answer_in': { ref },
+    'spaces.get_teammate_spend': { ref },
+    'spaces.set_wake_agents_from': { ref, wakeAgentsFrom: 'members' },
+    'spaces.set_answer_in': { ref, answerIn: ['help'] },
+    'spaces.set_teammate_spend': { ref, monthlyLimitUsd: null },
+    'spaces.get_administer': { ref },
+    'spaces.get_settings': { ref },
+    'spaces.get_membership': { ref },
+    'spaces.list_members': { ref },
+    'spaces.get_rules': { ref },
   };
   const conduct = [
     'spaces.get_standing',

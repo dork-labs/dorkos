@@ -24,6 +24,7 @@ import {
 } from '@dorkos/shared/capabilities';
 
 import type { CapabilityDefinition, CapabilityDeps } from '../capability-definition.js';
+import { SpaceOwnerPassMarker, spaceOwnerOf } from '../context/passes/space-owner-pass.js';
 import { CapabilityToolError } from '../mcp-envelope.js';
 import type { CapabilityHandlerContext } from '../registry.js';
 
@@ -37,8 +38,8 @@ import type { CapabilityHandlerContext } from '../registry.js';
  * without asking `when`. Never read `request.accountOwner` in a hold: reading it marks a refusal
  * for want of the person's session (`routes/capability-dispatch.ts`). The one exception is a hold
  * with `http.stepUp.recheck: 'account-owner'`: it holds only the owner's own calls, so it asks
- * who is calling on every call, as the hand routes it replaced did. `ownerAuthority` is there only
- * for a hold that declares {@link HoldDecision.readsOwner}.
+ * who is calling on every call, as the hand routes it replaced did. `ownerAuthority` or `spaceOwner`
+ * is there only for a hold that declares {@link HoldDecision.readsOwner}, never both.
  */
 export type HoldCall = Readonly<
   Pick<
@@ -50,8 +51,21 @@ export type HoldCall = Readonly<
     | 'roomCaller'
     | 'callerSplit'
     | 'ownerAuthority'
-  >
+  > & {
+    /** Behind the `space-owner` bar: the owner's author id, from that bar's own pass. */
+    spaceOwner?: string;
+  }
 >;
+
+/** The owner the call's own bar resolved: the `space-owner` bar's, else the account-decision bar's. */
+function ownerSeen(
+  context: CapabilityHandlerContext
+): Pick<HoldCall, 'spaceOwner' | 'ownerAuthority'> {
+  if (context.personBar instanceof SpaceOwnerPassMarker) {
+    return { spaceOwner: spaceOwnerOf(context.personBar) };
+  }
+  return context.ownerAuthority ? { ownerAuthority: context.ownerAuthority } : {};
+}
 
 /**
  * The {@link HoldCall} for one call: only what a hold may see of its context.
@@ -70,9 +84,7 @@ export function holdCallOf(
     ...(context.miniApp ? { miniApp: context.miniApp } : {}),
     ...(context.roomCaller ? { roomCaller: context.roomCaller } : {}),
     ...(context.callerSplit ? { callerSplit: context.callerSplit } : {}),
-    ...(hold.readsOwner && context.ownerAuthority
-      ? { ownerAuthority: context.ownerAuthority }
-      : {}),
+    ...(hold.readsOwner ? ownerSeen(context) : {}),
   });
 }
 
@@ -104,10 +116,11 @@ export interface HoldDecision<Input> {
    */
   readonly readsRequest?: true;
   /**
-   * `when` and the statement (or sheet) read `call.ownerAuthority`: the owner the server resolved
-   * as the account-decision bar passed, never the input's. On a confirm it is the confirming
-   * request's, which that bar already holds to the owner that asked. Compose requires the bar, and
-   * every call without its proof is refused before any hold is asked.
+   * `when` and the statement (or sheet) read the owner the server resolved as the call's bar
+   * passed, never the input's: `call.ownerAuthority` behind the account-decision bar,
+   * `call.spaceOwner` behind the space-owner bar. On a confirm it is the confirming request's,
+   * which that bar already holds to the owner that asked. Compose requires one of the two bars,
+   * and every call without its proof is refused before any hold is asked.
    */
   readonly readsOwner?: true;
 }

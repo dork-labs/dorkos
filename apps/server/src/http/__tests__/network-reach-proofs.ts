@@ -63,6 +63,13 @@ const REWORDED_FROM_THE_NETWORK: NetworkRuleProof = {
   invoke: 'is held once somebody on the network rewords it on /invoke',
 };
 
+/** Letting more people or posts wake the owner's agents is held behind the front door. */
+const MORE_POWER_IN_A_SPACE: NetworkRuleProof = {
+  file: 'routes/__tests__/space-owner-setting-writes.test.ts',
+  rest: 'from another device on the network: more power is refused, nothing held or saved',
+  invoke: 'by id from the network: more power is refused, nothing held or saved',
+};
+
 /** The proofs, by the baseline's route key (`METHOD /path`), then by {@link requiredProofs}. */
 export const NETWORK_REACH_PROOFS: Readonly<
   Record<string, Readonly<Partial<Record<NetworkProofKey, NetworkRuleProof>>>>
@@ -83,6 +90,9 @@ export const NETWORK_REACH_PROOFS: Readonly<
       invoke: 'refuses turning credits on from the network on /invoke',
     },
   },
+  // What wakes the owner's agents in a space (DOR-4978).
+  'PUT /api/community-connections/:ref/wake-agents-from': { 'no-raise': MORE_POWER_IN_A_SPACE },
+  'PUT /api/community-connections/:ref/answer-in': { 'no-raise': MORE_POWER_IN_A_SPACE },
   'PATCH /api/config': {
     'no-raise': {
       file: 'routes/__tests__/config/config.remote-access.test.ts',

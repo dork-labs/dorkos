@@ -29,7 +29,9 @@ vi.mock('../../services/core/auth/index.js', () => ({
 }));
 // The `/api` chain these routes run behind reads login and the host allowlist from config.
 vi.mock('../../services/core/config-manager.js', () => ({
-  configManager: { get: vi.fn(() => undefined) },
+  configManager: {
+    get: vi.fn((key: string) => (key === 'spaces' ? { enabled: true } : undefined)),
+  },
 }));
 vi.mock('../../lib/caller-authority.js', () => ({
   isLocalCaller: () => true,
@@ -43,13 +45,17 @@ const attentionMock = vi.hoisted(() => ({
   adapter: vi.fn(),
 }));
 vi.mock('../../services/communities/remote/state.js', () => ({
+  getOfficialSpace: () => ({ origin: () => null }),
   getRemoteCommunityAdapter: attentionMock.adapter,
   getRemotePairingService: vi.fn(),
   getRemoteWakePolicy: vi.fn(),
 }));
 
 import { createCommunityConnectionsRoutes } from '../community-connections.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
+import { spacesDomain } from '../../services/communities/doors/spaces-domain.js';
+import type { SpaceOwnerSettings } from '../../services/communities/doors/space-owner-settings.js';
 import { RemoteConnectionStore } from '../../services/communities/remote/connection-store.js';
 import {
   RemoteCommunityRateLimitedError,
@@ -152,24 +158,29 @@ interface ServedRoutes {
 
 /**
  * Serve the routes around their own pairing service in a fresh folder. `prepare` stubs the
- * service's answers or seeds its store; `deps` builds the route's other dependencies.
+ * service's answers or seeds its store; `deps` builds the route's other dependencies, and
+ * `settings` what the owner's settings on the capability mount work with.
  */
 async function serveRoutes(
   prepare: (
     service: RemoteCommunityPairingService,
     store: RemoteConnectionStore
   ) => unknown | Promise<unknown>,
-  deps: (store: RemoteConnectionStore, folder: string) => RouteDepsAfterService = () => []
+  deps: (store: RemoteConnectionStore, folder: string) => RouteDepsAfterService = () => [],
+  settings: Partial<SpaceOwnerSettings> = {}
 ): Promise<ServedRoutes> {
   const folder = await mkdtemp(join(tmpdir(), 'community-route-case-'));
   const store = new RemoteConnectionStore(folder);
   const service = new RemoteCommunityPairingService(store);
   await prepare(service, store);
   const caseServer = createServer(
-    honoGroupListener({
-      path: '/api/community-connections',
-      routes: createCommunityConnectionsRoutes(service, ...deps(store, folder)),
-    })
+    honoGroupListener([
+      capabilityGroup(spacesDomain, { spaceOwnerSettings: settings }),
+      {
+        path: '/api/community-connections',
+        routes: createCommunityConnectionsRoutes(service, ...deps(store, folder)),
+      },
+    ])
   ).listen(0, '127.0.0.1');
   await once(caseServer, 'listening');
   return {
@@ -986,8 +997,9 @@ describe('who may wake agents in a space is the owner’s call', () => {
       (_service, store) => seedConnected(store, wakeRef),
       (store) => {
         policy = new RemoteWakePolicy(store);
-        return [navigation as never, undefined, undefined, undefined, policy];
-      }
+        return [];
+      },
+      { wakePolicy: () => policy }
     );
   });
   afterAll(() => wake.close());
@@ -1036,14 +1048,6 @@ describe('who may wake agents in a space is the owner’s call', () => {
     expect(refused.status).toBe(403);
     expect(await policy.get(wakeRef, 'author-a')).toBe('me');
   });
-
-  it('refuses a value that is neither choice', async () => {
-    const refused = await request(wake.server)
-      .put(path)
-      .set('x-test-author', 'author-a')
-      .send({ wakeAgentsFrom: 'everyone' });
-    expect(refused.status).toBe(400);
-  });
 });
 
 // Spec `official-community-space` D11. Purpose: where any person's post wakes an agent without
@@ -1061,8 +1065,9 @@ describe('where agents answer without a mention is the owner’s call', () => {
       (store, folder) => {
         const answerIn = new RemoteAnswerIn(new AnswerInStore(folder, store), store);
         policy = new RemoteWakePolicy(store, [], undefined, answerIn);
-        return [navigation as never, undefined, undefined, undefined, policy];
-      }
+        return [];
+      },
+      { wakePolicy: () => policy }
     );
   });
   afterAll(() => answer.close());
@@ -1150,20 +1155,12 @@ describe('the teammates’ monthly limit is the owner’s call', () => {
 
   beforeAll(async () => {
     served = await serveRoutes(
-      async (_service, store) => {
-        await seedConnected(store, spendRef);
-      },
+      (_service, store) => seedConnected(store, spendRef),
       (store, folder) => {
         spend = new TeammateSpend(folder, store);
-        return [
-          navigation as never,
-          undefined,
-          undefined,
-          undefined,
-          new RemoteWakePolicy(store, []),
-          spend,
-        ];
-      }
+        return [];
+      },
+      { teammateSpend: () => spend, hasAgentsHere: () => false }
     );
     await spend.load();
   });

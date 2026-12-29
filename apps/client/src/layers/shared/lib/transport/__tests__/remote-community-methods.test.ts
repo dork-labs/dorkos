@@ -105,7 +105,7 @@ describe('qualified remote community transport', () => {
       deliveries: [],
     });
     expect(fetch).toHaveBeenCalledWith(
-      '/api/communities/ref-a/rooms/room%2Fb/deliveries/key%2Fc/retry',
+      '/api/communities/ref-a/rooms/room%2Fb/deliveries/key%2Fc/attempts',
       expect.objectContaining({ method: 'POST' })
     );
     answer({ community: 'other', roomId: 'room/b', deliveries: [] });

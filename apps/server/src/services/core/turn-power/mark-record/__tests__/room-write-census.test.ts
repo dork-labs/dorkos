@@ -127,12 +127,25 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.delete_file': { out: 'a person’s route; an agent is refused' },
   'rooms.create_file_from_attachment': { out: 'a person’s route; an agent is refused' },
   'rooms.repair_files': { out: 'the owner’s route; an agent is refused' },
-  // The owner's own acts in a room of a space.
+  // The owner's own doors into a space: an agent is refused each, reads included (DOR-4978).
   'spaces.add_agent_to_room': { out: 'the owner’s route; an agent is refused' },
   'spaces.remove_agent_from_room': { out: 'the owner’s route; an agent is refused' },
   'spaces.read_agent_direct_message': { out: 'the owner’s route; an agent is refused' },
   'spaces.get_standing': { out: 'the owner’s route; an agent is refused' },
   'spaces.report_message': { out: 'the owner’s route; an agent is refused' },
+  'spaces.list_entries': { out: 'the owner’s route; an agent is refused' },
+  'spaces.get_room': { out: 'the owner’s route; an agent is refused' },
+  'spaces.list_room_members': { out: 'the owner’s route; an agent is refused' },
+  'spaces.post_message': { out: 'the owner’s route; an agent is refused' },
+  'spaces.join_room': { out: 'the owner’s route; an agent is refused' },
+  'spaces.leave_room': { out: 'the owner’s route; an agent is refused' },
+  'spaces.get_read_cursor': { out: 'the owner’s route; an agent is refused' },
+  'spaces.set_read_cursor': { out: 'the owner’s route; an agent is refused' },
+  'spaces.retry_delivery': {
+    out: 'the owner’s route; sends again what an agent had already queued, and an agent is refused',
+  },
+  'spaces.halt_room': { out: 'the owner’s route; an agent is refused' },
+  'spaces.halt_agent': { out: 'the owner’s route; an agent is refused' },
   // The person's own room calls through a mini app (DOR-4978): an agent is refused each.
   'extensions.reply_in_room': { out: 'a person’s route; an agent is refused' },
   'extensions.mark_room_read': { out: 'a person’s route; carries no words' },

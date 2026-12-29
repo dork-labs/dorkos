@@ -908,7 +908,7 @@ test.describe('Packaged Community local-agent proof @integration', () => {
           new URL(response.url()).pathname.includes(
             `/api/communities/${refA}/rooms/${roomA!.roomId}/deliveries/`
           ) &&
-          new URL(response.url()).pathname.endsWith('/retry')
+          new URL(response.url()).pathname.endsWith('/attempts')
       );
       await retryNow.click();
       const retryResult = await retryResponse;

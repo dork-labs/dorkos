@@ -11,7 +11,9 @@ import { CommunityOwnerNoticeCache } from '../../services/communities/remote/com
 import type { RemoteCommunityPairingService } from '../../services/communities/remote/pairing-service.js';
 import type { CommunityNavigationPreferenceService } from '../../services/communities/community-navigation-preferences.js';
 import type { CommunityOwnerNoticeAnnouncer } from '../../services/notifications/emitters/community-owner-replacement.js';
-import type { RemoteWakePolicy } from '../../services/communities/remote/wake/wake-policy.js';
+import { spacesDomain } from '../../services/communities/doors/spaces-domain.js';
+import { configManager } from '../../services/core/config-manager.js';
+import { capabilityGroup } from '../../http/__tests__/capability-group.js';
 import { AnswerInChangedError } from '../../services/communities/remote/wake/answer-in-store.js';
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
 import { frontDoorStepUpHarness } from './front-door-step-up-harness.js';
@@ -35,6 +37,7 @@ describe('who can reach and wake your agents in a space waits for the owner', ()
     set: vi.fn(async (_ref: unknown, _owner: unknown, value: 'me' | 'members') => {
       wake.from = value;
     }),
+    setByDorkos: vi.fn(async () => false),
     getAnswerIn: vi.fn(async () => [...wake.answerIn]),
     setAnswerIn: vi.fn(
       async (
@@ -56,8 +59,10 @@ describe('who can reach and wake your agents in a space waits for the owner', ()
     })),
   };
   const owner = frontDoorStepUpHarness(() => {
+    configManager.set('spaces', { enabled: true, official: { url: '' } });
     setRoomService(createRoomSubsystem({ db: owner.db() }).service);
     return [
+      capabilityGroup(spacesDomain, { spaceOwnerSettings: { wakePolicy: () => policy } }),
       {
         path: '/api/community-connections',
         routes: createCommunityConnectionsRoutes(
@@ -65,11 +70,7 @@ describe('who can reach and wake your agents in a space waits for the owner', ()
           {} as unknown as CommunityNavigationPreferenceService,
           new CommunityAttentionCache(),
           new CommunityOwnerNoticeCache(),
-          { announce: vi.fn() } as unknown as CommunityOwnerNoticeAnnouncer,
-          policy as unknown as Pick<
-            RemoteWakePolicy,
-            'get' | 'set' | 'setByDorkos' | 'getAnswerIn' | 'setAnswerIn'
-          >
+          { announce: vi.fn() } as unknown as CommunityOwnerNoticeAnnouncer
         ),
       },
     ];

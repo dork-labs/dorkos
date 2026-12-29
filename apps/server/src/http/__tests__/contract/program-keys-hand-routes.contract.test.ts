@@ -86,7 +86,7 @@ describe('a change on a hand-written route', () => {
     'is refused by the gate for a key at this level: %s',
     async (level) => {
       const writes = handWrites();
-      expect(writes.length).toBeGreaterThan(170);
+      expect(writes.length).toBeGreaterThan(150);
       const passed: string[] = [];
       for (const route of writes) {
         const [method, at] = route.split(' ') as [string, string];

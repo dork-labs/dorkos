@@ -1,5 +1,5 @@
 /**
- * The error answers every `/api/communities` route shares, as the API document declares them.
+ * The error answers every `/api/communities` route still written by hand shares, as the API document declares them.
  *
  * They describe what `routes/community-problems.ts` and `routes/remote-community-http.ts` send
  * today: the owner's bars, the check that the owner's connection is verified and allows the
@@ -13,10 +13,10 @@
 import { problemResponse } from '../problem-openapi.js';
 
 /** Status to what a route means by it, before the descriptions are joined. */
-export type CommunityAnswerParts = Readonly<Record<number, string>>;
+type CommunityAnswerParts = Readonly<Record<number, string>>;
 
 /** The owner's bars, checked before anything else (`resolveCommunityOwner`, `communityTarget`). */
-export const OWNER_BARS: CommunityAnswerParts = {
+const OWNER_BARS: CommunityAnswerParts = {
   403:
     '`person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in ' +
     'or at this computer, may use a space connection; an agent is refused',
@@ -27,7 +27,7 @@ export const OWNER_BARS: CommunityAnswerParts = {
 };
 
 /** The check that the owner's connection is verified and allows the action (`verifiedConnection`). */
-export const CONNECTION_CHECK: CommunityAnswerParts = {
+const CONNECTION_CHECK: CommunityAnswerParts = {
   403: '`forbidden`: your access to this space does not allow that',
   409: '`reconnect_required`: the sign-in at this space ended; reconnect it',
   410: '`space_deleted`: this space was deleted',
@@ -61,7 +61,7 @@ const SPACE_REFUSALS: CommunityAnswerParts = {
  * @param parts - The answer parts, in the order a reader should see them.
  * @returns The `responses` entries for those statuses.
  */
-export function communityAnswers(
+function communityAnswers(
   ...parts: CommunityAnswerParts[]
 ): Record<number, ReturnType<typeof problemResponse>> {
   const joined = new Map<number, string[]>();

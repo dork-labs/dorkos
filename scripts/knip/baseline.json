@@ -996,7 +996,6 @@
     "[\"exports\",\"apps/server/src/middleware/service-worker-guard.ts\",[\"DORKOS_SERVICE_WORKER_PATH\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/middleware/spaces-enabled.ts\",[\"spacesEnabled\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/routes/account-signin.ts\",[\"refuseSigninPolicyChange\",\"\",\"\",\"\"]]": 1,
-    "[\"exports\",\"apps/server/src/routes/community-space-settings.ts\",[\"refuseNonPerson\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/routes/computers.ts\",[\"createComputerRoutes\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/routes/config.ts\",[\"deepMerge\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/server/src/routes/extension-api.ts\",[\"splitExtensionMount\",\"\",\"\",\"\"]]": 1,

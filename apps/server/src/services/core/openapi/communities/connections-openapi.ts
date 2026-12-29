@@ -24,7 +24,6 @@ import {
   CommunityNavigationStateSchema,
 } from '@dorkos/shared/community-navigation';
 import { problemResponse } from '../problem-openapi.js';
-import { registerCommunityConnectionSettingsOpenApi } from './settings-openapi.js';
 import {
   NOT_FOUND,
   OWNER_ONLY,
@@ -254,5 +253,4 @@ function registerNavigationRoutes(registry: OpenAPIRegistry): void {
 export function registerCommunityConnectionsOpenApi(registry: OpenAPIRegistry): void {
   registerConnectionRoutes(registry);
   registerNavigationRoutes(registry);
-  registerCommunityConnectionSettingsOpenApi(registry);
 }

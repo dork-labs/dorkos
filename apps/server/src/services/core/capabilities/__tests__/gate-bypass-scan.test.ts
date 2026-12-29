@@ -812,7 +812,7 @@ const PROTECTED_EFFECTS: ProtectedEffect[] = [
     what: "sets what teammates' turns in a space may cost each month",
     call: '.setLimit(',
     allowed: {
-      'routes/community-teammate-spend.ts':
+      'services/communities/doors/space-owner-setting-writes.ts':
         "`PUT /api/community-connections/:ref/teammate-spend`: raising or removing the limit waits for the owner to confirm it's them (DOR-4355)",
     },
   },

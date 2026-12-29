@@ -863,33 +863,6 @@
           }
         ]
       },
-      "RoomKind": {
-        "type": "string",
-        "enum": [
-          "channel",
-          "dm"
-        ]
-      },
-      "AuthorKind": {
-        "type": "string",
-        "enum": [
-          "human",
-          "agent",
-          "system"
-        ]
-      },
-      "HaltRoomResponse": {
-        "type": "object",
-        "properties": {
-          "stopped": {
-            "type": "integer",
-            "minimum": 0
-          }
-        },
-        "required": [
-          "stopped"
-        ]
-      },
       "CommunityConnection": {
         "type": "object",
         "properties": {
@@ -15125,6 +15098,21 @@
         ],
         "description": "Who asked for it."
       },
+      "AuthorKind": {
+        "type": "string",
+        "enum": [
+          "human",
+          "agent",
+          "system"
+        ]
+      },
+      "RoomKind": {
+        "type": "string",
+        "enum": [
+          "channel",
+          "dm"
+        ]
+      },
       "RoomExportMember": {
         "type": "object",
         "properties": {
@@ -20466,6 +20454,18 @@
         },
         "required": [
           "agentId"
+        ]
+      },
+      "HaltRoomResponse": {
+        "type": "object",
+        "properties": {
+          "stopped": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "stopped"
         ]
       },
       "PromoteHoldResponse": {
@@ -34820,1592 +34820,6 @@
           }
         },
         "operationId": "communityConnections.getNavigationDestination",
-        "x-stability": "preview"
-      }
-    },
-    "/api/community-connections/{ref}/wake-agents-from": {
-      "get": {
-        "tags": [
-          "Space connections"
-        ],
-        "summary": "Read who in a space can wake your agents",
-        "description": "**Preview.** This operation may change in any release.\n\nOnly the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. `members`: anyone in the space who mentions one of your agents wakes it. `me`: only your own account does. `setByDorkos` is there while DorkOS saved the value and you have not picked one since.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9A-Za-z][0-9A-Za-z_-]*$",
-              "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection."
-            },
-            "required": true,
-            "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection.",
-            "name": "ref",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`."
-            },
-            "required": false,
-            "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`.",
-            "name": "x-dorkos-community-owner",
-            "in": "header"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Who can wake your agents there",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "wakeAgentsFrom": {
-                      "type": "string",
-                      "enum": [
-                        "me",
-                        "members"
-                      ]
-                    },
-                    "setByDorkos": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    }
-                  },
-                  "required": [
-                    "wakeAgentsFrom"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no connection of this owner has that ref; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: the space could not be reached, or answered in a way DorkOS could not use",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "communityConnections.getWakeAgentsFrom",
-        "x-stability": "preview"
-      },
-      "put": {
-        "tags": [
-          "Access"
-        ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "ref",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The action completed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "This caller cannot change access here",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "communityConnections.updateWakeAgentsFrom",
-        "x-stability": "preview"
-      }
-    },
-    "/api/community-connections/{ref}/answer-in": {
-      "get": {
-        "tags": [
-          "Space connections"
-        ],
-        "summary": "Read where your agents answer without a mention",
-        "description": "**Preview.** This operation may change in any release.\n\nOnly the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. The channels in the space where any person’s new post wakes your agents there without a mention.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9A-Za-z][0-9A-Za-z_-]*$",
-              "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection."
-            },
-            "required": true,
-            "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection.",
-            "name": "ref",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`."
-            },
-            "required": false,
-            "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`.",
-            "name": "x-dorkos-community-owner",
-            "in": "header"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The channels",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "answerIn": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$"
-                      },
-                      "maxItems": 20,
-                      "description": "Channel names. Empty, the default, means a mention is needed everywhere."
-                    }
-                  },
-                  "required": [
-                    "answerIn"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no connection of this owner has that ref; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the saved setting could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "communityConnections.getAnswerIn",
-        "x-stability": "preview"
-      },
-      "put": {
-        "tags": [
-          "Access"
-        ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "ref",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {}
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The action completed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "This caller cannot change access here",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "communityConnections.updateAnswerIn",
-        "x-stability": "preview"
-      }
-    },
-    "/api/community-connections/{ref}/teammate-spend": {
-      "get": {
-        "tags": [
-          "Space connections"
-        ],
-        "summary": "Read what teammates’ turns may cost you",
-        "description": "**Preview.** This operation may change in any release.\n\nOnly the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. The monthly limit on what turns your teammates start in the space may cost you, and what they cost so far this month (UTC). `approximate` is true when part of it is an estimate.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9A-Za-z][0-9A-Za-z_-]*$",
-              "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection."
-            },
-            "required": true,
-            "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection.",
-            "name": "ref",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`."
-            },
-            "required": false,
-            "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`.",
-            "name": "x-dorkos-community-owner",
-            "in": "header"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The limit and this month’s spending",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "monthlyLimitUsd": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "exclusiveMinimum": 0
-                    },
-                    "spentUsd": {
-                      "type": "number",
-                      "minimum": 0
-                    },
-                    "approximate": {
-                      "type": "boolean"
-                    },
-                    "month": {
-                      "type": "string",
-                      "pattern": "^\\d{4}-\\d{2}$"
-                    },
-                    "hasAgentsHere": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "monthlyLimitUsd",
-                    "spentUsd",
-                    "approximate",
-                    "month",
-                    "hasAgentsHere"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no connection of this owner has that ref; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: the saved setting could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "communityConnections.getTeammateSpend",
-        "x-stability": "preview"
-      },
-      "put": {
-        "tags": [
-          "Access"
-        ],
-        "summary": "Confirm a lasting access or account change",
-        "description": "**Preview.** This operation may change in any release.\n\nThe owner confirms this action in the app before it changes access or account data. Narrowing and signing out your own device stay immediate. Hubs keep their existing owner flow.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "required": true,
-            "name": "ref",
-            "in": "path"
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "monthlyLimitUsd": {
-                    "type": [
-                      "number",
-                      "null"
-                    ],
-                    "exclusiveMinimum": 0
-                  }
-                },
-                "required": [
-                  "monthlyLimitUsd"
-                ]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The action completed",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "403": {
-            "description": "This caller cannot change access here",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "428": {
-            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
-            "headers": {
-              "Cache-Control": {
-                "description": "Always `no-store`: the held action is for this request only.",
-                "schema": {
-                  "type": "string",
-                  "enum": [
-                    "no-store"
-                  ]
-                }
-              }
-            },
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StepUpRequired"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "communityConnections.updateTeammateSpend",
-        "x-stability": "preview"
-      }
-    },
-    "/api/community-connections/{ref}/administer": {
-      "get": {
-        "tags": [
-          "Space connections"
-        ],
-        "summary": "Read whether the app can manage a space",
-        "description": "**Preview.** This operation may change in any release.\n\nOnly the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. `canAdminister`: this connection can manage the space. `administerAvailable`: the space offers that to an owner or admin who connects again. Neither answer carries a credential.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9A-Za-z][0-9A-Za-z_-]*$",
-              "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection."
-            },
-            "required": true,
-            "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection.",
-            "name": "ref",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`."
-            },
-            "required": false,
-            "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`.",
-            "name": "x-dorkos-community-owner",
-            "in": "header"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Whether the app can manage the space",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "canAdminister": {
-                      "type": "boolean"
-                    },
-                    "administerAvailable": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "canAdminister",
-                    "administerAvailable"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: no connection of this owner has that ref; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "`internal_error`: whether the app can manage it could not be read",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "communityConnections.getAdminister",
-        "x-stability": "preview"
-      }
-    },
-    "/api/community-connections/{ref}/space/settings": {
-      "get": {
-        "tags": [
-          "Space connections"
-        ],
-        "summary": "Read a space’s settings",
-        "description": "**Preview.** This operation may change in any release.\n\nOnly the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Only from the app: an API key or any other bearer, an approval token, another site’s page and a mini app’s frame are refused too. Read through this connection, which never sends its grant to the browser. When the space cannot be reached, the last value it sent comes back with `offline: true`. Every answer is `Cache-Control: no-store`. Read-only: changes happen on the space’s own settings page.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9A-Za-z][0-9A-Za-z_-]*$",
-              "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection."
-            },
-            "required": true,
-            "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection.",
-            "name": "ref",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`."
-            },
-            "required": false,
-            "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`.",
-            "name": "x-dorkos-community-owner",
-            "in": "header"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The space’s settings, when the space sent it, and whether it can be reached now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "value": {
-                      "type": "object",
-                      "properties": {
-                        "communityId": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "name": {
-                          "type": "string",
-                          "minLength": 1,
-                          "maxLength": 80
-                        },
-                        "description": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "maxLength": 1000
-                        },
-                        "admissionPolicy": {
-                          "type": "string",
-                          "enum": [
-                            "invite_only",
-                            "closed",
-                            "open"
-                          ]
-                        },
-                        "hasIcon": {
-                          "type": "boolean"
-                        },
-                        "settingsVersion": {
-                          "type": "integer",
-                          "exclusiveMinimum": 0
-                        },
-                        "lifecycle": {
-                          "type": "string",
-                          "enum": [
-                            "pending_owner",
-                            "active",
-                            "archived",
-                            "suspended",
-                            "held",
-                            "deletion_pending"
-                          ]
-                        },
-                        "lifecycleVersion": {
-                          "type": "integer",
-                          "exclusiveMinimum": 0
-                        }
-                      },
-                      "required": [
-                        "communityId",
-                        "name",
-                        "description",
-                        "admissionPolicy",
-                        "hasIcon",
-                        "settingsVersion",
-                        "lifecycle",
-                        "lifecycleVersion"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "fetchedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "offline": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "value",
-                    "fetchedAt",
-                    "offline"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not the person at the app: an agent, an API key or other bearer, an approval token, another site’s page, a mini app’s frame, or no signed-in browser session with login on), `operator_only` (with login off, not at this computer), `owner_only` (not the owner of this DorkOS), or `forbidden` (the space does not show this to your role, or to the app yet)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: that space is not joined here, or the space was not found; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: reconnect this space to continue",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "423": {
-            "description": "`conflict`: the space is archived, on hold, suspended or being deleted",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: the space sent an answer the app can’t read, or could not be reached",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the space cannot be reached and no earlier value is kept",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "communityConnections.getSpaceSettings",
-        "x-stability": "preview"
-      }
-    },
-    "/api/community-connections/{ref}/space/me": {
-      "get": {
-        "tags": [
-          "Space connections"
-        ],
-        "summary": "Read your membership in a space",
-        "description": "**Preview.** This operation may change in any release.\n\nOnly the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Only from the app: an API key or any other bearer, an approval token, another site’s page and a mini app’s frame are refused too. Read through this connection, which never sends its grant to the browser. When the space cannot be reached, the last value it sent comes back with `offline: true`. Every answer is `Cache-Control: no-store`. Read-only: changes happen on the space’s own settings page.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9A-Za-z][0-9A-Za-z_-]*$",
-              "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection."
-            },
-            "required": true,
-            "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection.",
-            "name": "ref",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`."
-            },
-            "required": false,
-            "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`.",
-            "name": "x-dorkos-community-owner",
-            "in": "header"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Your own membership and role there, when the space sent it, and whether it can be reached now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "value": {
-                      "type": "object",
-                      "properties": {
-                        "member": {
-                          "type": "object",
-                          "properties": {
-                            "memberId": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "kind": {
-                              "type": "string",
-                              "enum": [
-                                "human",
-                                "agent"
-                              ]
-                            },
-                            "displayName": {
-                              "type": "string",
-                              "minLength": 1
-                            },
-                            "handle": {
-                              "type": "string",
-                              "pattern": "^[a-z0-9](?!.*\\.\\.)[a-z0-9._-]{0,30}[a-z0-9]$"
-                            },
-                            "role": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "enum": [
-                                "owner",
-                                "admin",
-                                "member",
-                                null
-                              ]
-                            },
-                            "ownerMemberId": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "minLength": 1
-                            },
-                            "ownerDisplayName": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "minLength": 1
-                            },
-                            "joinedAt": {
-                              "type": "string",
-                              "format": "date-time"
-                            },
-                            "runsOn": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "enum": [
-                                "computer",
-                                "agent-computer",
-                                null
-                              ]
-                            },
-                            "lastSeenAt": {
-                              "type": [
-                                "string",
-                                "null"
-                              ],
-                              "format": "date-time"
-                            },
-                            "availability": {
-                              "type": "string",
-                              "enum": [
-                                "available",
-                                "offline",
-                                "unknown"
-                              ]
-                            }
-                          },
-                          "required": [
-                            "memberId",
-                            "kind",
-                            "displayName",
-                            "handle",
-                            "role",
-                            "ownerMemberId",
-                            "joinedAt"
-                          ],
-                          "additionalProperties": false
-                        }
-                      },
-                      "required": [
-                        "member"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "fetchedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "offline": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "value",
-                    "fetchedAt",
-                    "offline"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not the person at the app: an agent, an API key or other bearer, an approval token, another site’s page, a mini app’s frame, or no signed-in browser session with login on), `operator_only` (with login off, not at this computer), `owner_only` (not the owner of this DorkOS), or `forbidden` (the space does not show this to your role, or to the app yet)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: that space is not joined here, or the space was not found; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: reconnect this space to continue",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "423": {
-            "description": "`conflict`: the space is archived, on hold, suspended or being deleted",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: the space sent an answer the app can’t read, or could not be reached",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the space cannot be reached and no earlier value is kept",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "communityConnections.getSpaceMe",
-        "x-stability": "preview"
-      }
-    },
-    "/api/community-connections/{ref}/space/members": {
-      "get": {
-        "tags": [
-          "Space connections"
-        ],
-        "summary": "Read who is in a space",
-        "description": "**Preview.** This operation may change in any release.\n\nOnly the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Only from the app: an API key or any other bearer, an approval token, another site’s page and a mini app’s frame are refused too. Read through this connection, which never sends its grant to the browser. When the space cannot be reached, the last value it sent comes back with `offline: true`. Every answer is `Cache-Control: no-store`. Read-only: changes happen on the space’s own settings page.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9A-Za-z][0-9A-Za-z_-]*$",
-              "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection."
-            },
-            "required": true,
-            "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection.",
-            "name": "ref",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`."
-            },
-            "required": false,
-            "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`.",
-            "name": "x-dorkos-community-owner",
-            "in": "header"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Who is in the space (up to 1,000 people, with their agents when the space sends them; `nextCursor` is set when it has more), when the space sent it, and whether it can be reached now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "value": {
-                      "type": "object",
-                      "properties": {
-                        "members": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "memberId": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "human",
-                                  "agent"
-                                ]
-                              },
-                              "displayName": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "handle": {
-                                "type": "string",
-                                "pattern": "^[a-z0-9](?!.*\\.\\.)[a-z0-9._-]{0,30}[a-z0-9]$"
-                              },
-                              "role": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "enum": [
-                                  "owner",
-                                  "admin",
-                                  "member",
-                                  null
-                                ]
-                              },
-                              "ownerMemberId": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "minLength": 1
-                              },
-                              "joinedAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "mutedUntil": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "format": "date-time"
-                              },
-                              "runsOn": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "enum": [
-                                  "computer",
-                                  "agent-computer",
-                                  null
-                                ]
-                              },
-                              "lastSeenAt": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "format": "date-time"
-                              },
-                              "availability": {
-                                "type": "string",
-                                "enum": [
-                                  "available",
-                                  "offline",
-                                  "unknown"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "memberId",
-                              "kind",
-                              "displayName",
-                              "handle",
-                              "role",
-                              "ownerMemberId"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "maxItems": 1000
-                        },
-                        "agents": {
-                          "type": "array",
-                          "items": {
-                            "type": "object",
-                            "properties": {
-                              "memberId": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "kind": {
-                                "type": "string",
-                                "enum": [
-                                  "human",
-                                  "agent"
-                                ]
-                              },
-                              "displayName": {
-                                "type": "string",
-                                "minLength": 1
-                              },
-                              "handle": {
-                                "type": "string",
-                                "pattern": "^[a-z0-9](?!.*\\.\\.)[a-z0-9._-]{0,30}[a-z0-9]$"
-                              },
-                              "role": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "enum": [
-                                  "owner",
-                                  "admin",
-                                  "member",
-                                  null
-                                ]
-                              },
-                              "ownerMemberId": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "minLength": 1
-                              },
-                              "joinedAt": {
-                                "type": "string",
-                                "format": "date-time"
-                              },
-                              "mutedUntil": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "format": "date-time"
-                              },
-                              "runsOn": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "enum": [
-                                  "computer",
-                                  "agent-computer",
-                                  null
-                                ]
-                              },
-                              "lastSeenAt": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ],
-                                "format": "date-time"
-                              },
-                              "availability": {
-                                "type": "string",
-                                "enum": [
-                                  "available",
-                                  "offline",
-                                  "unknown"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "memberId",
-                              "kind",
-                              "displayName",
-                              "handle",
-                              "role",
-                              "ownerMemberId"
-                            ],
-                            "additionalProperties": false
-                          },
-                          "maxItems": 10000
-                        },
-                        "nextCursor": {
-                          "type": [
-                            "string",
-                            "null"
-                          ]
-                        }
-                      },
-                      "required": [
-                        "members",
-                        "nextCursor"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "fetchedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "offline": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "value",
-                    "fetchedAt",
-                    "offline"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not the person at the app: an agent, an API key or other bearer, an approval token, another site’s page, a mini app’s frame, or no signed-in browser session with login on), `operator_only` (with login off, not at this computer), `owner_only` (not the owner of this DorkOS), or `forbidden` (the space does not show this to your role, or to the app yet)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: that space is not joined here, or the space was not found; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: reconnect this space to continue",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "423": {
-            "description": "`conflict`: the space is archived, on hold, suspended or being deleted",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: the space sent an answer the app can’t read, or could not be reached",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the space cannot be reached and no earlier value is kept",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "communityConnections.getSpaceMembers",
-        "x-stability": "preview"
-      }
-    },
-    "/api/community-connections/{ref}/space/rules": {
-      "get": {
-        "tags": [
-          "Space connections"
-        ],
-        "summary": "Read a space’s rules",
-        "description": "**Preview.** This operation may change in any release.\n\nOnly the owner of this DorkOS can call this route, as a person: with login on, from their signed-in browser session; with login off, at this computer. No agent can. Only from the app: an API key or any other bearer, an approval token, another site’s page and a mini app’s frame are refused too. Read through this connection, which never sends its grant to the browser. When the space cannot be reached, the last value it sent comes back with `offline: true`. Every answer is `Cache-Control: no-store`. Read-only: changes happen on the space’s own settings page.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "pattern": "^[0-9A-Za-z][0-9A-Za-z_-]*$",
-              "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection."
-            },
-            "required": true,
-            "description": "The connection’s local ref, as the connection list gives it. One that is not path-safe answers 404, like one that names no connection.",
-            "name": "ref",
-            "in": "path"
-          },
-          {
-            "schema": {
-              "type": "string",
-              "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`."
-            },
-            "required": false,
-            "description": "The owner id the app last read. When it no longer names the owner, the route answers 412 `owner_changed`.",
-            "name": "x-dorkos-community-owner",
-            "in": "header"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The space’s rules, when the space sent it, and whether it can be reached now",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "value": {
-                      "type": "object",
-                      "properties": {
-                        "text": {
-                          "type": [
-                            "string",
-                            "null"
-                          ],
-                          "maxLength": 20000
-                        },
-                        "version": {
-                          "type": "integer",
-                          "minimum": 0
-                        },
-                        "acceptedVersion": {
-                          "type": "integer",
-                          "minimum": 0
-                        }
-                      },
-                      "required": [
-                        "text",
-                        "version",
-                        "acceptedVersion"
-                      ],
-                      "additionalProperties": false
-                    },
-                    "fetchedAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "offline": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "value",
-                    "fetchedAt",
-                    "offline"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`person_only` (not the person at the app: an agent, an API key or other bearer, an approval token, another site’s page, a mini app’s frame, or no signed-in browser session with login on), `operator_only` (with login off, not at this computer), `owner_only` (not the owner of this DorkOS), or `forbidden` (the space does not show this to your role, or to the app yet)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "`not_found`: that space is not joined here, or the space was not found; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "`conflict`: reconnect this space to continue",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "412": {
-            "description": "`owner_changed`: `X-DorkOS-Community-Owner` names someone who is no longer the owner. Reload",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "423": {
-            "description": "`conflict`: the space is archived, on hold, suspended or being deleted",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "502": {
-            "description": "`upstream_unavailable`: the space sent an answer the app can’t read, or could not be reached",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "`temporarily_unavailable`: the space cannot be reached and no earlier value is kept",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        },
-        "operationId": "communityConnections.getSpaceRules",
         "x-stability": "preview"
       }
     },
@@ -117774,6 +116188,2239 @@
           },
           "503": {
             "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/community-connections/{ref}/wake-agents-from": {
+      "get": {
+        "operationId": "spaces.get_wake_agents_from",
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Read who in a space can wake your agents",
+        "description": "**Preview.** This operation may change in any release.\n\n`members`: anyone in the space who mentions one of your agents wakes it. `me`: only your own account does. `setByDorkos` is there while DorkOS saved the value and you have not picked one since. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The space connection, as `GET /api/community-connections` names it."
+            },
+            "required": true,
+            "description": "The space connection, as `GET /api/community-connections` names it.",
+            "name": "ref",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read who in a space can wake your agents result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "wakeAgentsFrom": {
+                      "type": "string",
+                      "enum": [
+                        "me",
+                        "members"
+                      ]
+                    },
+                    "setByDorkos": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "wakeAgentsFrom"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`reconnect_required`: the connection needs a reconnect",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`owner_changed`: the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner. Reload",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`upstream_unavailable`: the space cannot be reached right now",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "put": {
+        "operationId": "spaces.set_wake_agents_from",
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Choose who in a space can wake your agents",
+        "description": "**Preview.** This operation may change in any release.\n\n`members` lets anyone in the space wake one of your agents by mentioning it, and waits for you to confirm it’s you (`428`). `me` lets only your own account, and saves at once. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The space connection, as `GET /api/community-connections` names it."
+            },
+            "required": true,
+            "description": "The space connection, as `GET /api/community-connections` names it.",
+            "name": "ref",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "wakeAgentsFrom": {
+                    "type": "string",
+                    "enum": [
+                      "me",
+                      "members"
+                    ]
+                  }
+                },
+                "required": [
+                  "wakeAgentsFrom"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Choose who in a space can wake your agents result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "wakeAgentsFrom": {
+                      "type": "string",
+                      "enum": [
+                        "me",
+                        "members"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "wakeAgentsFrom"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`reconnect_required`: the connection needs a reconnect",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`owner_changed`: the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner. Reload",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`upstream_unavailable`: the space cannot be reached right now",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/community-connections/{ref}/answer-in": {
+      "get": {
+        "operationId": "spaces.get_answer_in",
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Read where your agents answer without a mention",
+        "description": "**Preview.** This operation may change in any release.\n\nThe channels in the space where any person’s new post wakes your agents there without a mention. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The space connection, as `GET /api/community-connections` names it."
+            },
+            "required": true,
+            "description": "The space connection, as `GET /api/community-connections` names it.",
+            "name": "ref",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read where your agents answer without a mention result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answerIn": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$"
+                      },
+                      "maxItems": 20,
+                      "description": "Channel names. Empty, the default, means a mention is needed everywhere."
+                    }
+                  },
+                  "required": [
+                    "answerIn"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`owner_changed`: the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner. Reload",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the saved setting could not be read\n\nSays:\n\n- `internal_error` (`ANSWER_IN_FAILED`): “Couldn’t save where your agents answer. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "put": {
+        "operationId": "spaces.set_answer_in",
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Choose where your agents answer without a mention",
+        "description": "**Preview.** This operation may change in any release.\n\nReplaces the channels where any person’s new post wakes your agents without a mention. Adding a channel waits for you to confirm it’s you (`428`); taking channels away saves at once. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The space connection, as `GET /api/community-connections` names it."
+            },
+            "required": true,
+            "description": "The space connection, as `GET /api/community-connections` names it.",
+            "name": "ref",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "answerIn": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "maxItems": 20
+                  }
+                },
+                "required": [
+                  "answerIn"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Choose where your agents answer without a mention result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "answerIn": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9_-]{0,79}$"
+                      },
+                      "maxItems": 20,
+                      "description": "Channel names. Empty, the default, means a mention is needed everywhere."
+                    }
+                  },
+                  "required": [
+                    "answerIn"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`owner_changed`: the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner. Reload. Or `precondition_failed`: the channels changed while this was saving. Try again\n\nSays:\n\n- `precondition_failed` (`ANSWER_IN_CHANGED`): “Where your agents answer changed meanwhile. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the setting could not be saved\n\nSays:\n\n- `internal_error` (`ANSWER_IN_FAILED`): “Couldn’t save where your agents answer. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/community-connections/{ref}/teammate-spend": {
+      "get": {
+        "operationId": "spaces.get_teammate_spend",
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Read what teammates’ turns may cost you",
+        "description": "**Preview.** This operation may change in any release.\n\nThe monthly limit on what turns your teammates start in the space may cost you, and what they cost so far this month (UTC). `approximate` is true when part of it is an estimate. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The space connection, as `GET /api/community-connections` names it."
+            },
+            "required": true,
+            "description": "The space connection, as `GET /api/community-connections` names it.",
+            "name": "ref",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read what teammates’ turns may cost you result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "monthlyLimitUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "spentUsd": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "approximate": {
+                      "type": "boolean"
+                    },
+                    "month": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}$"
+                    },
+                    "hasAgentsHere": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "monthlyLimitUsd",
+                    "spentUsd",
+                    "approximate",
+                    "month",
+                    "hasAgentsHere"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`owner_changed`: the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner. Reload",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the saved setting could not be read\n\nSays:\n\n- `internal_error` (`TEAMMATE_LIMIT_FAILED`): “Couldn’t save the monthly limit. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      },
+      "put": {
+        "operationId": "spaces.set_teammate_spend",
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Limit what teammates’ turns may cost you",
+        "description": "**Preview.** This operation may change in any release.\n\nSets the monthly limit in US dollars on what turns your teammates start in the space may cost you; `null` means no limit. Raising or removing it waits for you to confirm it’s you (`428`); lowering it, or setting a first one, saves at once. Refused from the network. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The space connection, as `GET /api/community-connections` names it."
+            },
+            "required": true,
+            "description": "The space connection, as `GET /api/community-connections` names it.",
+            "name": "ref",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "monthlyLimitUsd": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "monthlyLimitUsd"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Limit what teammates’ turns may cost you result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "monthlyLimitUsd": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "exclusiveMinimum": 0
+                    },
+                    "spentUsd": {
+                      "type": "number",
+                      "minimum": 0
+                    },
+                    "approximate": {
+                      "type": "boolean"
+                    },
+                    "month": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}$"
+                    },
+                    "hasAgentsHere": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "monthlyLimitUsd",
+                    "spentUsd",
+                    "approximate",
+                    "month",
+                    "hasAgentsHere"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`owner_changed`: the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner. Reload",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Confirm this action in the app. Complete /api/step-up/{heldActionId}/password from the same signed-in browser. Nothing has changed yet. Narrowing and signing out your own device stay immediate. This answer is the step-up body below as `application/json`, not an `application/problem+json` document; read `heldActionId` and `requestCode` from it.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Always `no-store`: the held action is for this request only.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "no-store"
+                  ]
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StepUpRequired"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: the limit could not be saved\n\nSays:\n\n- `internal_error` (`TEAMMATE_LIMIT_FAILED`): “Couldn’t save the monthly limit. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/community-connections/{ref}/administer": {
+      "get": {
+        "operationId": "spaces.get_administer",
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Read whether the app can manage a space",
+        "description": "**Preview.** This operation may change in any release.\n\n`canAdminister`: this connection can manage the space. `administerAvailable`: the space offers that to an owner or admin who connects again. Neither answer carries a credential. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The space connection, as `GET /api/community-connections` names it."
+            },
+            "required": true,
+            "description": "The space connection, as `GET /api/community-connections` names it.",
+            "name": "ref",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read whether the app can manage a space result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "canAdminister": {
+                      "type": "boolean"
+                    },
+                    "administerAvailable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "canAdminister",
+                    "administerAvailable"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), or `owner_only` (the caller is not the owner of this DorkOS)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The capability refused because of the state it met, such as `conflict`",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`owner_changed`: the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner. Reload",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: whether the app can manage it could not be read\n\nSays:\n\n- `internal_error` (`ADMINISTER_FAILED`): “Couldn’t check this space. Try again.”",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`signin_unreachable`: the remote server did not answer",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/community-connections/{ref}/space/settings": {
+      "get": {
+        "operationId": "spaces.get_settings",
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Read a space’s settings",
+        "description": "**Preview.** This operation may change in any release.\n\nThe space’s settings, when the space sent them, and whether it can be reached now. Only from the app: an API key or any other bearer, an approval token, another site’s page and a mini app’s frame are refused too. Read through this connection, which never sends its grant to the browser. When the space cannot be reached, the last value it sent comes back with `offline: true`. Every answer is `Cache-Control: no-store`. Read-only: changes happen on the space’s own settings page. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The space connection, as `GET /api/community-connections` names it."
+            },
+            "required": true,
+            "description": "The space connection, as `GET /api/community-connections` names it.",
+            "name": "ref",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a space’s settings result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "object",
+                      "properties": {
+                        "communityId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "description": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 1000
+                        },
+                        "admissionPolicy": {
+                          "type": "string",
+                          "enum": [
+                            "invite_only",
+                            "closed",
+                            "open"
+                          ]
+                        },
+                        "hasIcon": {
+                          "type": "boolean"
+                        },
+                        "settingsVersion": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        },
+                        "lifecycle": {
+                          "type": "string",
+                          "enum": [
+                            "pending_owner",
+                            "active",
+                            "archived",
+                            "suspended",
+                            "held",
+                            "deletion_pending"
+                          ]
+                        },
+                        "lifecycleVersion": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0
+                        }
+                      },
+                      "required": [
+                        "communityId",
+                        "name",
+                        "description",
+                        "admissionPolicy",
+                        "hasIcon",
+                        "settingsVersion",
+                        "lifecycle",
+                        "lifecycleVersion"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fetchedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "offline": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "fetchedAt",
+                    "offline"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (not the person at the app: an agent, an API key or other bearer, an approval token, another site’s page, a mini app’s frame, or no signed-in browser session with login on), `operator_only` (with login off, not at this computer), `owner_only` (not the owner of this DorkOS), or `forbidden` (the space does not show this to your role, or to the app yet)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (that space is not joined here, or the space was not found); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: reconnect this space to continue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`owner_changed`: the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner. Reload",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "`conflict`: the space is archived, on hold, suspended or being deleted",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`upstream_unavailable`: the space sent an answer the app can’t read, or could not be reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the space cannot be reached and no earlier value is kept",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/community-connections/{ref}/space/me": {
+      "get": {
+        "operationId": "spaces.get_membership",
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Read your membership in a space",
+        "description": "**Preview.** This operation may change in any release.\n\nYour own membership and role there. Only from the app: an API key or any other bearer, an approval token, another site’s page and a mini app’s frame are refused too. Read through this connection, which never sends its grant to the browser. When the space cannot be reached, the last value it sent comes back with `offline: true`. Every answer is `Cache-Control: no-store`. Read-only: changes happen on the space’s own settings page. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The space connection, as `GET /api/community-connections` names it."
+            },
+            "required": true,
+            "description": "The space connection, as `GET /api/community-connections` names it.",
+            "name": "ref",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read your membership in a space result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "object",
+                      "properties": {
+                        "member": {
+                          "type": "object",
+                          "properties": {
+                            "memberId": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "human",
+                                "agent"
+                              ]
+                            },
+                            "displayName": {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            "handle": {
+                              "type": "string",
+                              "pattern": "^[a-z0-9](?!.*\\.\\.)[a-z0-9._-]{0,30}[a-z0-9]$"
+                            },
+                            "role": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "owner",
+                                "admin",
+                                "member",
+                                null
+                              ]
+                            },
+                            "ownerMemberId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1
+                            },
+                            "ownerDisplayName": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "minLength": 1
+                            },
+                            "joinedAt": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "runsOn": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "computer",
+                                "agent-computer",
+                                null
+                              ]
+                            },
+                            "lastSeenAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "format": "date-time"
+                            },
+                            "availability": {
+                              "type": "string",
+                              "enum": [
+                                "available",
+                                "offline",
+                                "unknown"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "memberId",
+                            "kind",
+                            "displayName",
+                            "handle",
+                            "role",
+                            "ownerMemberId",
+                            "joinedAt"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "member"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fetchedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "offline": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "fetchedAt",
+                    "offline"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (not the person at the app: an agent, an API key or other bearer, an approval token, another site’s page, a mini app’s frame, or no signed-in browser session with login on), `operator_only` (with login off, not at this computer), `owner_only` (not the owner of this DorkOS), or `forbidden` (the space does not show this to your role, or to the app yet)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (that space is not joined here, or the space was not found); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: reconnect this space to continue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`owner_changed`: the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner. Reload",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "`conflict`: the space is archived, on hold, suspended or being deleted",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`upstream_unavailable`: the space sent an answer the app can’t read, or could not be reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the space cannot be reached and no earlier value is kept",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/community-connections/{ref}/space/members": {
+      "get": {
+        "operationId": "spaces.list_members",
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Read who is in a space",
+        "description": "**Preview.** This operation may change in any release.\n\nUp to 1,000 people, with their agents when the space sends them. `nextCursor` is set when it has more. Only from the app: an API key or any other bearer, an approval token, another site’s page and a mini app’s frame are refused too. Read through this connection, which never sends its grant to the browser. When the space cannot be reached, the last value it sent comes back with `offline: true`. Every answer is `Cache-Control: no-store`. Read-only: changes happen on the space’s own settings page. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The space connection, as `GET /api/community-connections` names it."
+            },
+            "required": true,
+            "description": "The space connection, as `GET /api/community-connections` names it.",
+            "name": "ref",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read who is in a space result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "object",
+                      "properties": {
+                        "members": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "memberId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "human",
+                                  "agent"
+                                ]
+                              },
+                              "displayName": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "handle": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9](?!.*\\.\\.)[a-z0-9._-]{0,30}[a-z0-9]$"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "owner",
+                                  "admin",
+                                  "member",
+                                  null
+                                ]
+                              },
+                              "ownerMemberId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "minLength": 1
+                              },
+                              "joinedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "mutedUntil": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "runsOn": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "computer",
+                                  "agent-computer",
+                                  null
+                                ]
+                              },
+                              "lastSeenAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "availability": {
+                                "type": "string",
+                                "enum": [
+                                  "available",
+                                  "offline",
+                                  "unknown"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "memberId",
+                              "kind",
+                              "displayName",
+                              "handle",
+                              "role",
+                              "ownerMemberId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 1000
+                        },
+                        "agents": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "memberId": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "human",
+                                  "agent"
+                                ]
+                              },
+                              "displayName": {
+                                "type": "string",
+                                "minLength": 1
+                              },
+                              "handle": {
+                                "type": "string",
+                                "pattern": "^[a-z0-9](?!.*\\.\\.)[a-z0-9._-]{0,30}[a-z0-9]$"
+                              },
+                              "role": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "owner",
+                                  "admin",
+                                  "member",
+                                  null
+                                ]
+                              },
+                              "ownerMemberId": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "minLength": 1
+                              },
+                              "joinedAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "mutedUntil": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "runsOn": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "computer",
+                                  "agent-computer",
+                                  null
+                                ]
+                              },
+                              "lastSeenAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "availability": {
+                                "type": "string",
+                                "enum": [
+                                  "available",
+                                  "offline",
+                                  "unknown"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "memberId",
+                              "kind",
+                              "displayName",
+                              "handle",
+                              "role",
+                              "ownerMemberId"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 10000
+                        },
+                        "nextCursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "members",
+                        "nextCursor"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fetchedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "offline": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "fetchedAt",
+                    "offline"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (not the person at the app: an agent, an API key or other bearer, an approval token, another site’s page, a mini app’s frame, or no signed-in browser session with login on), `operator_only` (with login off, not at this computer), `owner_only` (not the owner of this DorkOS), or `forbidden` (the space does not show this to your role, or to the app yet)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (that space is not joined here, or the space was not found); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: reconnect this space to continue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`owner_changed`: the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner. Reload",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "`conflict`: the space is archived, on hold, suspended or being deleted",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`upstream_unavailable`: the space sent an answer the app can’t read, or could not be reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the space cannot be reached and no earlier value is kept",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "x-stability": "preview"
+      }
+    },
+    "/api/community-connections/{ref}/space/rules": {
+      "get": {
+        "operationId": "spaces.get_rules",
+        "tags": [
+          "Spaces"
+        ],
+        "summary": "Read a space’s rules",
+        "description": "**Preview.** This operation may change in any release.\n\nThe space’s rules. Only from the app: an API key or any other bearer, an approval token, another site’s page and a mini app’s frame are refused too. Read through this connection, which never sends its grant to the browser. When the space cannot be reached, the last value it sent comes back with `offline: true`. Every answer is `Cache-Control: no-store`. Read-only: changes happen on the space’s own settings page. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "The space connection, as `GET /api/community-connections` names it."
+            },
+            "required": true,
+            "description": "The space connection, as `GET /api/community-connections` names it.",
+            "name": "ref",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a space’s rules result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "value": {
+                      "type": "object",
+                      "properties": {
+                        "text": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "maxLength": 20000
+                        },
+                        "version": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "acceptedVersion": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "text",
+                        "version",
+                        "acceptedVersion"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fetchedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "offline": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "value",
+                    "fetchedAt",
+                    "offline"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "A person must allow the call first; nothing ran",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CapabilityApprovalRequired"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`invalid_request`: the input failed the capability’s schema (`issues` lists each field), or the capability refused it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`person_only` (not the person at the app: an agent, an API key or other bearer, an approval token, another site’s page, a mini app’s frame, or no signed-in browser session with login on), `operator_only` (with login off, not at this computer), `owner_only` (not the owner of this DorkOS), or `forbidden` (the space does not show this to your role, or to the app yet)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (that space is not joined here, or the space was not found); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`conflict`: reconnect this space to continue",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "`owner_changed`: the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner. Reload",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "`conflict`: the space is archived, on hold, suspended or being deleted",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`internal_error`: something went wrong running it",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "`upstream_unavailable`: the space sent an answer the app can’t read, or could not be reached",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`temporarily_unavailable`: the space cannot be reached and no earlier value is kept",
             "content": {
               "application/problem+json": {
                 "schema": {

@@ -332,12 +332,12 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
   e(
     '/api/communities/{ref}/rooms',
     'waits-later-item',
-    "A remote space's channels, read live from the space; DOR-5518 moves it once it opens."
+    "A space's rooms, read live from the space, which doesn't page them here; paging is later work."
   ),
   e(
     '/api/communities/{ref}/rooms/{roomId}/members',
     'waits-later-item',
-    "One remote channel's roster, read live from the space; DOR-5518 moves it once it opens."
+    "One room's roster in a space, read live from the space; paging it is later work."
   ),
   // B4 (DOR-4978): the owner's space connections, their order, and two per-space reads.
   e(

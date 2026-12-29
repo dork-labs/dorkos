@@ -5,7 +5,7 @@
  * @module routes/__tests__/mounted-ids/spaces
  */
 
-/** The owner's agents, direct messages and conduct in a space (DOR-4978). */
+/** The owner's agents, direct messages, conduct and decisions in a space (DOR-4978). */
 export const SPACE_IDS = [
   'spaces.list_agents',
   'spaces.add_agent',
@@ -20,4 +20,31 @@ export const SPACE_IDS = [
   'spaces.accept_rules',
   'spaces.set_display_name',
   'spaces.report_message',
+  'spaces.get_wake_agents_from',
+  'spaces.get_answer_in',
+  'spaces.get_teammate_spend',
+  'spaces.get_administer',
+  'spaces.set_wake_agents_from',
+  'spaces.set_answer_in',
+  'spaces.set_teammate_spend',
+  'spaces.get_settings',
+  'spaces.get_membership',
+  'spaces.list_members',
+  'spaces.get_rules',
+] as const;
+
+/** The rooms of a space, and the owner's agents at work in them (DOR-4978). */
+export const SPACE_ROOM_IDS = [
+  'spaces.list_rooms',
+  'spaces.get_room',
+  'spaces.list_entries',
+  'spaces.post_message',
+  'spaces.list_room_members',
+  'spaces.join_room',
+  'spaces.leave_room',
+  'spaces.get_read_cursor',
+  'spaces.set_read_cursor',
+  'spaces.retry_delivery',
+  'spaces.halt_room',
+  'spaces.halt_agent',
 ] as const;

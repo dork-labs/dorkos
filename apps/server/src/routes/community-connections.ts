@@ -36,11 +36,7 @@ import {
 import {
   getRemoteCommunityAdapter,
   getRemotePairingService,
-  getRemoteWakePolicy,
-  getTeammateSpend,
-  getRemoteAdministerCredentials,
 } from '../services/communities/remote/state.js';
-import type { RemoteWakePolicy } from '../services/communities/remote/wake/wake-policy.js';
 import { ConnectionDirectory } from '../services/communities/doors/connection-directory.js';
 import { CommunityNavigationPreferenceService } from '../services/communities/community-navigation-preferences.js';
 import { CommunityAttentionCache } from '../services/communities/remote/community-attention-cache.js';
@@ -51,16 +47,8 @@ import {
 } from '../services/notifications/emitters/community-owner-replacement.js';
 import { resolveDorkHome } from '../lib/dork-home.js';
 import { officialOnlyOrigin, spaceReachable } from '../middleware/spaces-enabled.js';
-import { addAnswerInRoutes, addWakeAgentsFromRoutes } from './community-answer-in.js';
 import { runFrontDoorWrite } from './front-door-step-up.js';
-import { addTeammateSpendRoutes, type TeammateSpendPolicy } from './community-teammate-spend.js';
-import { addSpaceSettingsRoutes } from './community-space-settings.js';
-import {
-  getSpaceSettingsCache,
-  getSpaceSettingsReader,
-  type SpaceSettingsReader,
-} from '../services/communities/remote/settings/index.js';
-import { addAdministerRoutes, type AdministerState } from './community-administer.js';
+import { getSpaceSettingsCache } from '../services/communities/remote/settings/index.js';
 
 /** Build the production routes, or inject an isolated service in HTTP tests. */
 export function createCommunityConnectionsRoutes(
@@ -81,15 +69,7 @@ export function createCommunityConnectionsRoutes(
   ),
   attentionCache: CommunityAttentionCache = new CommunityAttentionCache(),
   ownerNoticeCache: CommunityOwnerNoticeCache = new CommunityOwnerNoticeCache(),
-  announcer: CommunityOwnerNoticeAnnouncer = getOwnerNoticeAnnouncer(resolveDorkHome()),
-  // Looked up per request when not injected, so building the routes reads nothing from disk.
-  wakePolicy?: Pick<
-    RemoteWakePolicy,
-    'get' | 'set' | 'setByDorkos' | 'getAnswerIn' | 'setAnswerIn'
-  >,
-  teammateSpend?: TeammateSpendPolicy,
-  spaceSettings?: SpaceSettingsReader,
-  administer?: AdministerState
+  announcer: CommunityOwnerNoticeAnnouncer = getOwnerNoticeAnnouncer(resolveDorkHome())
 ): Hono<ApiEnv> {
   const router = new Hono<ApiEnv>();
   const directory = new ConnectionDirectory({
@@ -299,23 +279,6 @@ export function createCommunityConnectionsRoutes(
       }
     })
   );
-  // Who in this space may wake the owner's agents (spec `official-community-space` D9).
-  // Owner-only, like every route here: `resolveCommunityOwner` refuses an agent's identity, a
-  // remote caller and anyone but this install's owner, and no DorkOS tool or config key
-  // reaches it. (With login off, an agent's own shell on this machine is the local-trust
-  // residual, and a stranger's turn asks before it runs one.)
-  // Widening it to members waits for the owner to confirm it's them (DOR-4355).
-  const wake = () => wakePolicy ?? getRemoteWakePolicy();
-  addWakeAgentsFromRoutes(router, resolveCommunityOwner, wake, failure);
-  // Where any person's post wakes the owner's agents without a mention (D11), owner-only too.
-  addAnswerInRoutes(router, resolveCommunityOwner, wake);
-  // What teammates' turns in the space may cost the owner a month (DOR-2956), owner-only too.
-  addTeammateSpendRoutes(router, resolveCommunityOwner, () => teammateSpend ?? getTeammateSpend());
-  const ownerOf = resolveCommunityOwner;
-  // A space's settings, members and rules for its Settings tab (DOR-3005), person-only too.
-  addSpaceSettingsRoutes(router, ownerOf, () => spaceSettings ?? getSpaceSettingsReader());
-  // Whether the app can manage the space, and whether pairing again would let it (DOR-3005).
-  addAdministerRoutes(router, ownerOf, () => administer ?? getRemoteAdministerCredentials());
   router.delete(
     '/:ref',
     forConnection(async (c, owner, ref) => {

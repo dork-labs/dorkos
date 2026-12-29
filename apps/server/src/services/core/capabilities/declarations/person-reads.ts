@@ -20,12 +20,24 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   'profile.unlink_identity': 'local',
   'read-cursors.get': 'local',
   'read-cursors.advance': 'local',
-  // The owner's writes in a space that answer nothing, or yes and no.
+  // The owner's writes in a space that answer nothing, yes and no, or a count.
   'spaces.remove_agent': 'local',
   'spaces.add_agent_to_room': 'local',
   'spaces.remove_agent_from_room': 'local',
   'spaces.set_agent_direct_messages': 'local',
   'spaces.report_message': 'local',
+  // What the owner decided about a space, kept on this computer, and whether the app manages it.
+  'spaces.get_wake_agents_from': 'local',
+  'spaces.get_answer_in': 'local',
+  'spaces.get_teammate_spend': 'local',
+  'spaces.set_wake_agents_from': 'local',
+  'spaces.set_answer_in': 'local',
+  'spaces.set_teammate_spend': 'local',
+  'spaces.get_administer': 'local',
+  'spaces.leave_room': 'local',
+  'spaces.set_read_cursor': 'local',
+  'spaces.halt_room': 'local',
+  'spaces.halt_agent': 'local',
   // The team roster and the rooms one member is in: names and statuses on this install.
   'team.list': 'local',
   'team.member_rooms': 'local',

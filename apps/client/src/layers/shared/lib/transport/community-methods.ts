@@ -24,16 +24,15 @@ import { fetchJSON } from './http-client';
 
 /** The operation behind each space read, fixed names only. */
 const SPACE_READS = {
-  settings: 'communityConnections.getSpaceSettings',
-  me: 'communityConnections.getSpaceMe',
-  members: 'communityConnections.getSpaceMembers',
-  rules: 'communityConnections.getSpaceRules',
+  settings: 'spaces.get_settings',
+  me: 'spaces.get_membership',
+  members: 'spaces.list_members',
+  rules: 'spaces.get_rules',
 } as const satisfies Record<keyof typeof COMMUNITY_SPACE_READ_SCHEMAS, string>;
 
 /** Create owner-scoped community methods bound to the local API base URL. */
 export function createCommunityMethods(baseUrl: string): CommunityConnectionTransport {
   const api = createTransportApiClient(baseUrl);
-  const path = (ref: string) => `/community-connections/${encodeURIComponent(ref)}`;
   return {
     async listCommunityConnections() {
       return CommunityConnectionListResponseSchema.parse(
@@ -84,26 +83,22 @@ export function createCommunityMethods(baseUrl: string): CommunityConnectionTran
     },
     async getCommunityWakeAgentsFrom(ref) {
       return CommunityWakeAgentsFromStateSchema.parse(
-        await api.call('communityConnections.getWakeAgentsFrom', { path: { ref } })
+        await api.call('spaces.get_wake_agents_from', { path: { ref } })
       );
     },
-    // Stays hand-written: the API document leaves out its body (DOR-5473).
     async setCommunityWakeAgentsFrom(ref, wakeAgentsFrom) {
       return CommunityWakeAgentsFromSchema.parse(
-        await fetchJSON(baseUrl, `${path(ref)}/wake-agents-from`, {
-          method: 'PUT',
-          body: JSON.stringify({ wakeAgentsFrom }),
-        })
+        await api.call('spaces.set_wake_agents_from', { path: { ref }, body: { wakeAgentsFrom } })
       );
     },
     async getCommunityTeammateSpend(ref) {
       return CommunityTeammateSpendSchema.parse(
-        await api.call('communityConnections.getTeammateSpend', { path: { ref } })
+        await api.call('spaces.get_teammate_spend', { path: { ref } })
       );
     },
     async setCommunityTeammateSpendLimit(ref, monthlyLimitUsd) {
       return CommunityTeammateSpendSchema.parse(
-        await api.call('communityConnections.updateTeammateSpend', {
+        await api.call('spaces.set_teammate_spend', {
           path: { ref },
           body: { monthlyLimitUsd },
         })
