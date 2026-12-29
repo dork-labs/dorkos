@@ -14,7 +14,7 @@ import { createRunBackgroundWork } from '../run-background-work.js';
 import { createRemoteFacts, type RemoteFactPorts } from '../remote-runs/remote-facts.js';
 import { createRunFactsSink, type HandedStarts } from '../run-facts-sink.js';
 import type { RunStore } from '../run-store.js';
-import { createWireReceiver, type WireReceiver } from './wire-receiver.js';
+import { createWireReceiver, type WireReceiver, type WireReceiverDeps } from './wire-receiver.js';
 
 export type { WireReceiver } from './wire-receiver.js';
 export { createWireAsks, refuseRemoteAsks } from './wire-asks.js';
@@ -37,13 +37,13 @@ export interface RunRecordParts {
  * @param db - The machine store.
  * @param record - The installed run record's store, notices, hand-overs and usage ledger.
  * @param ports - What the home knows of its computers, for their run facts (W17).
- * @param ahead - Told the first time in a run of them that a computer's report was ahead of the home's clock.
+ * @param tell - Told of a computer's reports that came ahead of the home's clock, or too old to keep.
  */
 export function createRunWireReceiver(
   db: Db,
   record: RunRecordParts,
   ports: RemoteFactPorts,
-  ahead?: (hostId: string) => void
+  tell: Pick<WireReceiverDeps, 'ahead' | 'tooOld'> = {}
 ): WireReceiver {
   const { store } = record;
   const sink = createRunFactsSink(store, record.notices, record.starts);
@@ -54,6 +54,6 @@ export function createRunWireReceiver(
     writers: createRecordWriters({ work, store }),
     facts: createRemoteFacts(store, (fact) => sink.report(fact), ports, work),
     usage: record.usage,
-    ...(ahead ? { ahead } : {}),
+    ...tell,
   });
 }

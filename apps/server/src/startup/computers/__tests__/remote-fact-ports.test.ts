@@ -41,6 +41,7 @@ import {
   recordLateMark,
   recordRemoteRunOpened,
   recordReportsAhead,
+  recordReportsTooOld,
   remoteFactPorts,
 } from '../remote-fact-ports.js';
 
@@ -266,6 +267,18 @@ describe('a computer’s reports ahead of the home’s clock (R8)', () => {
   });
 });
 
+describe('a computer’s reports too old to keep (W20)', () => {
+  it('writes one audit row that names the computer and says how many', () => {
+    recordReportsTooOld(hostId, 3);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toMatchObject({
+      action: 'hub.relay.reports.too_old',
+      outcome: 'refused',
+      reason: '3 reports were not kept',
+    });
+  });
+});
+
 describe('the agent of a run a computer opened by itself', () => {
   const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
   const CHAT = '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a01';
@@ -295,7 +308,7 @@ describe('the agent of a run a computer opened by itself', () => {
   function report(body: object): string | null | undefined {
     const id = ulid();
     const ports = remoteFactPorts(db, () => null);
-    createRunWireReceiver(db, getRunRecord()!, ports, () => {}).receive(
+    createRunWireReceiver(db, getRunRecord()!, ports).receive(
       { id, bootId: BOOT, ...body } as never,
       { hostId }
     );

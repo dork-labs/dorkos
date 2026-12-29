@@ -59,6 +59,7 @@ import { RequiredRoomLaunchStore } from '../services/rooms/reseat/required-launc
 import {
   recordLateMark,
   recordReportsAhead,
+  recordReportsTooOld,
   remoteFactPorts,
 } from './computers/remote-fact-ports.js';
 import { wireComputerReads } from './space-computers.js';
@@ -132,7 +133,10 @@ export function wireSpaceRecords(db: Db): void {
   if (!record) throw new Error('The run record must be wired before another computer’s reports.');
   const ports = remoteFactPorts(db, wireComputerReads(db).channelOf);
   setRecordPorts({ lateMark: recordLateMark });
-  const receiver = createRunWireReceiver(db, record, ports, recordReportsAhead);
+  const receiver = createRunWireReceiver(db, record, ports, {
+    ahead: recordReportsAhead,
+    tooOld: recordReportsTooOld,
+  });
   setWireReportSink(receiver);
   // Another computer's asks are answered unwired until its consent is kept apart (W19),
   // each counted with that computer's dropped reports.
