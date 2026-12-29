@@ -104,6 +104,44 @@ export function conformanceMountMoveSamples(
     'cloud.set_default_credits': { runtime: 'conformance-runtime', useCredits: false },
     'cloud.release_seat': { seatId: 'conformance-seat' },
     'cloud.cancel_move': { moveId: 'conformance-move' },
+    // The owner's side of a space: refused below the mount, with no owner's pass.
+    'spaces.list_agents': { ref: 'conformance-space' },
+    'spaces.add_agent': { ref: 'conformance-space', localAgentId: 'conformance-agent' },
+    'spaces.remove_agent': { ref: 'conformance-space', localAgentId: 'conformance-agent' },
+    'spaces.add_agent_to_room': {
+      ref: 'conformance-space',
+      roomId,
+      localAgentId: 'conformance-agent',
+    },
+    'spaces.remove_agent_from_room': {
+      ref: 'conformance-space',
+      roomId,
+      localAgentId: 'conformance-agent',
+    },
+    'spaces.list_direct_messages': { ref: 'conformance-space' },
+    'spaces.start_direct_message': {
+      ref: 'conformance-space',
+      agentMemberId: 'conformance-member',
+    },
+    'spaces.set_agent_direct_messages': {
+      ref: 'conformance-space',
+      localAgentId: 'conformance-agent',
+      accepts: false,
+    },
+    'spaces.read_agent_direct_message': {
+      ref: 'conformance-space',
+      roomId,
+      agent: 'conformance-agent',
+    },
+    'spaces.get_standing': { ref: 'conformance-space', roomId },
+    'spaces.accept_rules': { ref: 'conformance-space', version: 1 },
+    'spaces.set_display_name': { ref: 'conformance-space', displayName: 'Conformance' },
+    'spaces.report_message': {
+      ref: 'conformance-space',
+      roomId,
+      entryId: 'conformance-entry',
+      reason: 'spam',
+    },
     // A person's room controls: HTTP only, so below the mount each refuses, structured.
     'rooms.remove_member': { roomId, authorId: 'conformance-agent' },
     'rooms.halt': { roomId },

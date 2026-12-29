@@ -66,6 +66,8 @@ export interface RebuiltRefusal {
   readonly code: ProblemCode;
   readonly detail: string;
   readonly extensions?: Readonly<Record<string, unknown>>;
+  /** How long to wait before trying again; sent in the problem and as `Retry-After`. */
+  readonly retryAfterMs?: number;
 }
 
 /**
@@ -118,6 +120,8 @@ export interface DeclaredRefusal {
   readonly detail: string;
   /** A rebuilt refusal's extension members. */
   readonly extensions?: Readonly<Record<string, unknown>>;
+  /** A rebuilt refusal's wait. */
+  readonly retryAfterMs?: number;
 }
 
 /**

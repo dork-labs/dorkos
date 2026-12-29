@@ -302,8 +302,9 @@ describe('the network reach baseline', () => {
   // and allowing a document's route now names its person bar (DOR-4978). The last four change a
   // message that waits on a chat, and send one (DOR-4978), and one more chooses what runs on DorkOS
   // credits by default, which keeps no-raise (DOR-4978). Row 190 asks the owner to review an account
-  // change, behind the connector-requester bar (DOR-4978).
-  it('holds its rows: 190, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  // change, behind the connector-requester bar (DOR-4978). The last nine are the owner's agents,
+  // direct messages and conduct in a space, behind the space-owner bar (DOR-4978).
+  it('holds its rows: 199, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -314,12 +315,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 190,
+      all: 199,
       list: 9,
       refused: 45,
       observe: 20,
-      handlerRules: 116,
-      barred: 64,
+      handlerRules: 125,
+      barred: 73,
       movesWith: 0,
     });
   });
@@ -349,7 +350,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      'd1d1d74ce7f617cbc5301c4cc6eaa9b660c94fb0b4ab33e1f8f0583456d733c9'
+      '5b98b9c31e63013492ea29b1f521c22b559bdc8268d2e21b42b2b774e97cc32c'
     );
   });
 

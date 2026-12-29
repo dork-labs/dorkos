@@ -216,6 +216,8 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // A room shows who wrote each thing, and a key has no name there. The room
   // routes refuse every key's write too (`PERSON_SESSION_REQUIRED`).
   'rooms.*': 'person',
+  // What the owner does in a space is theirs: a key has no place there.
+  'spaces.*': 'person',
   // What waits in a chat runs as that chat's agent: a key sends a message of its own instead.
   'sessions.update_queued_message': 'person',
   'sessions.remove_queued_message': 'person',

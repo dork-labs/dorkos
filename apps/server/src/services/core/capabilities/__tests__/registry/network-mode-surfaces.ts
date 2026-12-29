@@ -7,6 +7,7 @@
  */
 
 import { NETWORK_MODE_ROOM_SURFACES } from './network-mode-room-surfaces.js';
+import { SPACE_NETWORK_MODE_SURFACES } from './network-mode-space-surfaces.js';
 
 /** The pinned surfaces, sorted by capability id. */
 export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[] = [
@@ -426,6 +427,7 @@ export const NETWORK_MODE_SURFACES: readonly (readonly (string | undefined)[])[]
   ],
   ['sessions.wait_for_reset', 'handler-rules', 'post', '/api/sessions/{sessionId}/wait', undefined],
   ['shapes.fork', 'handler-rules', 'post', '/api/shapes/{name}/fork', undefined],
+  ...SPACE_NETWORK_MODE_SURFACES,
   ['todos.add_as_person', 'person-held', 'post', '/api/todos', 'person'],
   ['todos.change_as_person', 'person-held', 'patch', '/api/todos/{id}', 'person'],
   ['todos.change_promise', 'person-held', 'patch', '/api/todo-promises/{id}', 'person'],

@@ -10252,26 +10252,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/communities/{ref}/rooms/{roomId}/entries/{entryId}/reports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Report a message to a space's moderators
-         * @description Only the person can report, never an agent. The note is read only by the space's moderators.
-         */
-        post: operations["communities.createRoomsEntriesReports"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/communities/{ref}/rooms/{roomId}/members": {
         parameters: {
             query?: never;
@@ -10284,26 +10264,6 @@ export interface paths {
          * @description The channel's roster, people and agents, with each agent's owner. Where the space reports it, an agent row also says where it runs and whether it is there. Not paged.
          */
         get: operations["communities.getRoomsMembers"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/communities/{ref}/rooms/{roomId}/standing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Whether you may post in a remote channel now
-         * @description The connected person's own standing in one channel: a mute and when it ends, the channel's slow mode, and the space's rules with whether they were accepted. Only the person can read it, never an agent.
-         */
-        get: operations["communities.getRoomsStanding"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10343,30 +10303,6 @@ export interface paths {
         post: operations["communities.createRoomsMembership"];
         /** Leave a remote channel */
         delete: operations["communities.deleteRoomsMembership"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/communities/{ref}/rooms/{roomId}/agents/{localAgentId}/membership": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Put one of your agents in a remote channel
-         * @description The agent must already be added to the space. Needs a connection that may add agents.
-         */
-        post: operations["communities.createRoomsAgentsMembership"];
-        /**
-         * Take one of your agents out of a remote channel
-         * @description Removes the agent from the channel at the space, then stops its work in that channel on this computer.
-         */
-        delete: operations["communities.deleteRoomsAgentsMembership"];
         options?: never;
         head?: never;
         patch?: never;
@@ -10466,170 +10402,6 @@ export interface paths {
          * @description Ends the wait before the next try of one of the owner's agents' messages that is waiting to send, named by its retry key. Answers with the room's waiting messages: 200 when the wait was ended, 202 when the message is already sending or already queued.
          */
         post: operations["communities.retryRoomsDeliveries"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/communities/{ref}/agents": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the owner’s agents in a space
-         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Lists this computer’s agents enrolled in the space, with the channels each has joined and whether it takes direct messages. Needs a connection that may enroll agents.
-         */
-        get: operations["communities.listAgents"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/communities/{ref}/agents/{localAgentId}/enroll": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Add an agent to a space
-         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Adds one of this computer’s agents to the space, or recovers its enrollment there. Its name comes from the agent itself; `handle` picks its handle when the space’s choice is taken. It starts with direct messages off.
-         */
-        post: operations["communities.createAgentsEnroll"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/communities/{ref}/agents/{localAgentId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Remove an agent from a space
-         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Ends the agent’s enrollment on this computer first, then asks the space to remove it when the connection still may. `remoteRevoked` says whether the space did; this computer’s side is done either way.
-         */
-        delete: operations["communities.deleteAgents"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/communities/{ref}/dms": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List direct messages in a space
-         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Whether the space holds direct messages (`available`), the owner’s own, and the ones others have with the owner’s enrolled agents, which the owner reads through that agent (`readOnly`). When one agent’s can’t be read, the rest are listed and `incomplete` is true.
-         */
-        get: operations["communities.getDms"];
-        put?: never;
-        /**
-         * Start a direct message with an agent
-         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Starts a direct message with an agent in the space, named by its member id there, or finds the one already started. Read and post in it through the room routes, by its `roomId`.
-         */
-        post: operations["communities.createDms"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/communities/{ref}/agents/{localAgentId}/dms": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Turn an agent’s direct messages on or off
-         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Sets whether people may message one of the owner’s enrolled agents directly, and answers the setting as the space now holds it.
-         */
-        put: operations["communities.updateAgentsDms"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/communities/{ref}/dms/{roomId}/entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read a direct message with one of the owner’s agents
-         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. Reads, through the agent, a direct message someone has with one of the owner’s enrolled agents: the newest 100 entries, oldest first, or one page of what came after `after`. Read-only. Only a room that is one of that agent’s direct messages is read.
-         */
-        get: operations["communities.getDmsEntries"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/communities/{ref}/me/display-name": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Change your name in a space
-         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. It is the owner’s own business in the space, so an agent, an API key or an approval token is refused even when it acts for the owner. Sets the name the space shows for the owner.
-         */
-        put: operations["communities.updateMeDisplayName"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/communities/{ref}/rules/accept": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Accept a space’s rules
-         * @description Only the owner of this DorkOS can call this route, signed in to DorkOS (or at this computer with login off), and the call goes through the owner’s own verified connection to the space. No space credential reaches the caller. It is the owner’s own business in the space, so an agent, an API key or an approval token is refused even when it acts for the owner. Accepts the rules in exactly the `version` the owner read. Works in a space its host holds read-only too, since accepting changes nothing anyone sees.
-         */
-        post: operations["communities.acceptRules"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12158,6 +11930,234 @@ export interface paths {
          * @description End all use of this computer from the web now: pause the link and close the live relay, as Pause does. A person’s only.
          */
         post: operations["session-relay.end_presence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List your agents in a space
+         * @description This computer’s agents added to the space, with the rooms each has joined and whether it takes direct messages. Needs a connection that may add agents. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can. The call uses the owner’s own connection to the space, and no space credential is in the answer.
+         */
+        get: operations["spaces.list_agents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/agents/{localAgentId}/enroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an agent to a space
+         * @description Adds one of this computer’s agents to the space, or recovers its place there. Its name comes from the agent itself; `handle` picks its handle when the space’s choice is taken. It starts with direct messages off. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can. The call uses the owner’s own connection to the space, and no space credential is in the answer.
+         */
+        post: operations["spaces.add_agent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/agents/{localAgentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an agent from a space
+         * @description Ends the agent’s place in the space on this computer first, then asks the space to remove it when the connection still may. `remoteRevoked` says whether the space did; this computer’s side is done either way. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can. The call uses the owner’s own connection to the space, and no space credential is in the answer.
+         */
+        delete: operations["spaces.remove_agent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/agents/{localAgentId}/membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put one of your agents in a room of a space
+         * @description The agent must already be added to the space. Needs a connection that may add agents. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can. The call uses the owner’s own connection to the space, and no space credential is in the answer.
+         */
+        post: operations["spaces.add_agent_to_room"];
+        /**
+         * Take one of your agents out of a room of a space
+         * @description Removes the agent from the room at the space, then stops its work in that room on this computer. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can. The call uses the owner’s own connection to the space, and no space credential is in the answer.
+         */
+        delete: operations["spaces.remove_agent_from_room"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/dms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List direct messages in a space
+         * @description Whether the space holds direct messages (`available`), the owner’s own, and the ones others have with the owner’s agents, which the owner reads through that agent (`readOnly`). When one agent’s can’t be read, the rest are listed and `incomplete` is true. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can. The call uses the owner’s own connection to the space, and no space credential is in the answer.
+         */
+        get: operations["spaces.list_direct_messages"];
+        put?: never;
+        /**
+         * Start a direct message with an agent in a space
+         * @description Starts a direct message with an agent in the space, named by its member id there, or finds the one already started. Read and post in it through the room routes, by its `roomId`. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can. The call uses the owner’s own connection to the space, and no space credential is in the answer.
+         */
+        post: operations["spaces.start_direct_message"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/agents/{localAgentId}/dms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn an agent’s direct messages in a space on or off
+         * @description Sets whether people may message one of the owner’s agents directly, and answers the setting as the space now holds it. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can. The call uses the owner’s own connection to the space, and no space credential is in the answer.
+         */
+        put: operations["spaces.set_agent_direct_messages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/dms/{roomId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a direct message with one of your agents in a space
+         * @description Reads, through the agent, a direct message someone has with one of the owner’s agents: the newest 100 entries, oldest first, or one page of what came after `after`. Read-only. Only a room that is one of that agent’s direct messages is read. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can. The call uses the owner’s own connection to the space, and no space credential is in the answer.
+         */
+        get: operations["spaces.read_agent_direct_message"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether you may post in a room of a space now
+         * @description The owner’s own standing in one room: a mute and when it ends, the room’s slow mode, and the space’s rules with whether they were accepted. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can. The call uses the owner’s own connection to the space, and no space credential is in the answer. It is the owner’s own business in the space, so an agent, an API key or an approval token is refused even when it acts for the owner.
+         */
+        get: operations["spaces.get_standing"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rules/acceptance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Accept a space’s rules
+         * @description Accepts the rules in exactly the `version` the owner read. Works in a space its host holds read-only too, since accepting changes nothing anyone sees. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can. The call uses the owner’s own connection to the space, and no space credential is in the answer. It is the owner’s own business in the space, so an agent, an API key or an approval token is refused even when it acts for the owner.
+         */
+        put: operations["spaces.accept_rules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/me/display-name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change your name in a space
+         * @description Sets the name the space shows for the owner. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can. The call uses the owner’s own connection to the space, and no space credential is in the answer. It is the owner’s own business in the space, so an agent, an API key or an approval token is refused even when it acts for the owner.
+         */
+        put: operations["spaces.set_display_name"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/communities/{ref}/rooms/{roomId}/entries/{entryId}/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a message to a space’s moderators
+         * @description The note is read only by the space’s moderators. Only the owner of this DorkOS, as a person: with login on, from their signed-in browser; with login off, at this computer. No agent can. The call uses the owner’s own connection to the space, and no space credential is in the answer. It is the owner’s own business in the space, so an agent, an API key or an approval token is refused even when it acts for the owner.
+         */
+        post: operations["spaces.report_message"];
         delete?: never;
         options?: never;
         head?: never;
@@ -100178,135 +100178,6 @@ export interface operations {
             };
         };
     };
-    "communities.createRoomsEntriesReports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                ref: string;
-                roomId: string;
-                entryId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    reason: "spam" | "harassment" | "off_topic" | "illegal" | "other";
-                    note?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Reported */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code; or `invalid_request`: no reason, or a note over 1,000 characters */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state; or `report_not_allowed`: you cannot report this message */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_deleted`: this space was deleted */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: too large for this space */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unsupported_media_type`: this space does not take that type of file */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "communities.getRoomsMembers": {
         parameters: {
             query?: never;
@@ -100352,139 +100223,6 @@ export interface operations {
                             availability?: "available" | "offline" | "unknown";
                         }[];
                         stale: boolean;
-                    };
-                };
-            };
-            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_deleted`: this space was deleted */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: too large for this space */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unsupported_media_type`: this space does not take that type of file */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "communities.getRoomsStanding": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                ref: string;
-                roomId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Your standing */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        community: string;
-                        roomId: string;
-                        /** Format: date-time */
-                        mutedUntil: string | null;
-                        slowModeSeconds: number;
-                        rules: {
-                            text: string | null;
-                            version: number;
-                            acceptedVersion: number;
-                        };
                     };
                 };
             };
@@ -101132,254 +100870,6 @@ export interface operations {
             };
         };
     };
-    "communities.createRoomsAgentsMembership": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                ref: string;
-                roomId: string;
-                localAgentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The agent is in the channel */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `not_found`: that agent is not in this space; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_deleted`: this space was deleted */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: too large for this space */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unsupported_media_type`: this space does not take that type of file */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "communities.deleteRoomsAgentsMembership": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                ref: string;
-                roomId: string;
-                localAgentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The agent left the channel */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        localRevoked: true;
-                        remoteRevoked: boolean;
-                    };
-                };
-            };
-            /** @description `invalid_request`: the space did not accept the request; a 4xx status not listed here is passed on as the space sent it, with this code */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only`, `operator_only` or `owner_only`: only the owner of this DorkOS, signed in or at this computer, may use a space connection; an agent is refused; or `forbidden`: your access to this space does not allow that; or `forbidden`, `space_muted` or `space_rules_not_accepted`: the space refused it */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no space connection by that reference; or `not_found`: the space has no such room or message, or does not show it to you; or `not_found`: that agent is not in this space; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `reconnect_required`: the sign-in at this space ended; reconnect it; or `space_unsupported`, `space_limit_reached`, `reply_on_top_level_only` or `space_not_open`: the space refused it in its current state */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_deleted`: this space was deleted */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `owner_changed`: the `x-dorkos-community-owner` header names someone other than the current owner; reload to see the owner's spaces; or `precondition_failed`: the space changed since it was read; refresh and try again */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: too large for this space */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unsupported_media_type`: this space does not take that type of file */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_taken_down`: this space was taken down; or `space_suspended`, `space_on_hold` or `space_read_only`: the space is not taking posts */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `rate_limited` or `space_slow_mode`: try again later; slow mode sends how long to wait (`retryAfterMs`) */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
     "communities.haltRooms": {
         parameters: {
             query?: never;
@@ -101940,1231 +101430,6 @@ export interface operations {
                 };
             };
             /** @description `upstream_unavailable`: the space cannot be reached, or the connection is not verified yet */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "communities.listAgents": {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
-                "x-dorkos-community-owner"?: string;
-            };
-            path: {
-                /** @description The space connection, as `GET /api/community-connections` names it. */
-                ref: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The enrolled agents */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        community: string;
-                        agents: {
-                            community: string;
-                            localAgentId: string;
-                            remoteMemberId: string;
-                            displayName: string;
-                            ownerMemberId: string;
-                            ownerDisplayName: string;
-                            roomIds: string[];
-                            active: boolean;
-                            acceptsDms?: boolean;
-                        }[];
-                    };
-                };
-            };
-            /** @description `invalid_request`: the space refused the request with a 4xx status of its own, passed on as it came */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no space connection by that reference, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_deleted`: the space was deleted */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: the space found it too large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unsupported_media_type`: the space does not take that type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the space cannot be reached right now */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "communities.createAgentsEnroll": {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
-                "x-dorkos-community-owner"?: string;
-            };
-            path: {
-                /** @description The space connection, as `GET /api/community-connections` names it. */
-                ref: string;
-                /** @description The agent’s id on this computer. */
-                localAgentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    handle?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The agent is in the space */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        agent: {
-                            community: string;
-                            localAgentId: string;
-                            remoteMemberId: string;
-                            displayName: string;
-                            ownerMemberId: string;
-                            ownerDisplayName: string;
-                            roomIds: string[];
-                            active: boolean;
-                            acceptsDms?: boolean;
-                        };
-                    };
-                };
-            };
-            /** @description `invalid_request`: the `handle` is not a valid handle, or the space refused the request with a 4xx status of its own, passed on as it came */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted`, or `space_wake_choice_required` (an open space asks the owner to pick who can wake their agents before it adds one) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no space connection by that reference, no agent by that id on this computer, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached` (the space’s limit on agents was reached), `space_unsupported` or `space_not_open` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_deleted`: the space was deleted */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: the space found it too large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unsupported_media_type`: the space does not take that type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the space cannot be reached right now */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "communities.deleteAgents": {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
-                "x-dorkos-community-owner"?: string;
-            };
-            path: {
-                /** @description The space connection, as `GET /api/community-connections` names it. */
-                ref: string;
-                /** @description The agent’s id on this computer. */
-                localAgentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Removed here, and maybe at the space */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @enum {boolean} */
-                        localRevoked: true;
-                        remoteRevoked: boolean;
-                    };
-                };
-            };
-            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer) or `owner_only` (not the owner of this DorkOS) */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no space connection by that reference, or that agent is not in the space; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `owner_changed`: the `X-DorkOS-Community-Owner` header names another owner */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the removal could not finish */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "communities.getDms": {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
-                "x-dorkos-community-owner"?: string;
-            };
-            path: {
-                /** @description The space connection, as `GET /api/community-connections` names it. */
-                ref: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The direct messages this DorkOS can open */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        community: string;
-                        available: boolean;
-                        dms: {
-                            community: string;
-                            roomId: string;
-                            member: {
-                                memberId: string;
-                                displayName: string;
-                            };
-                            agent: {
-                                memberId: string;
-                                displayName: string;
-                                ownerMemberId: string;
-                                ownerDisplayName: string;
-                            };
-                            readOnly: boolean;
-                            localAgentId?: string;
-                            unreadCount: number;
-                            createdAt: string;
-                        }[];
-                        /** @enum {boolean} */
-                        incomplete?: true;
-                    };
-                };
-            };
-            /** @description `invalid_request`: the space refused the request with a 4xx status of its own, passed on as it came */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no space connection by that reference, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_deleted`: the space was deleted */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: the space found it too large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unsupported_media_type`: the space does not take that type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the space cannot be reached right now */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "communities.createDms": {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
-                "x-dorkos-community-owner"?: string;
-            };
-            path: {
-                /** @description The space connection, as `GET /api/community-connections` names it. */
-                ref: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    agentMemberId: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The direct message, started or found */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        dm: {
-                            community: string;
-                            roomId: string;
-                            member: {
-                                memberId: string;
-                                displayName: string;
-                            };
-                            agent: {
-                                memberId: string;
-                                displayName: string;
-                                ownerMemberId: string;
-                                ownerDisplayName: string;
-                            };
-                            readOnly: boolean;
-                            localAgentId?: string;
-                            unreadCount: number;
-                            createdAt: string;
-                        };
-                    };
-                };
-            };
-            /** @description `invalid_request`: the body names no agent, or the space refused the request with a 4xx status of its own, passed on as it came */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no space connection by that reference, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `agent_not_taking_dms` (that agent takes no direct messages), `space_unsupported` (the space holds no direct messages), `reconnect_required`, `space_limit_reached`, `space_not_open` or `reply_on_top_level_only` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_deleted`: the space was deleted */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: the space found it too large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unsupported_media_type`: the space does not take that type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the space cannot be reached right now */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "communities.updateAgentsDms": {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
-                "x-dorkos-community-owner"?: string;
-            };
-            path: {
-                /** @description The space connection, as `GET /api/community-connections` names it. */
-                ref: string;
-                /** @description The agent’s id on this computer. */
-                localAgentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    accepts: boolean;
-                };
-            };
-        };
-        responses: {
-            /** @description The setting as it now stands */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        localAgentId: string;
-                        acceptsDms: boolean;
-                    };
-                };
-            };
-            /** @description `invalid_request`: the body failed its checks, or the space refused the request with a 4xx status of its own, passed on as it came */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no space connection by that reference, that agent is not in the space, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_unsupported` (the space holds no direct messages), `reconnect_required`, `space_limit_reached` or `space_not_open` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_deleted`: the space was deleted */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: the space found it too large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unsupported_media_type`: the space does not take that type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the space cannot be reached right now */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "communities.getDmsEntries": {
-        parameters: {
-            query: {
-                /** @description The owner’s enrolled agent whose direct message it is. */
-                agent: string;
-                /** @description A cursor this route answered as `nextCursor`: read only what came after it. */
-                after?: string;
-            };
-            header?: {
-                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
-                "x-dorkos-community-owner"?: string;
-            };
-            path: {
-                /** @description The space connection, as `GET /api/community-connections` names it. */
-                ref: string;
-                /** @description The direct message’s channel id. */
-                roomId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The entries, and the cursor to read on from */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        community: string;
-                        roomId: string;
-                        entries: {
-                            community: string;
-                            roomId: string;
-                            id: string;
-                            authorId: string;
-                            text: string;
-                            mentions: string[];
-                            parentEntryId: string | null;
-                            threadRootEntryId: string | null;
-                            depth: number;
-                            thread?: {
-                                replyCount: number;
-                                lastReplyAt: string;
-                            };
-                            cursor: string;
-                            createdAt: string;
-                            attachments: {
-                                id: string;
-                                name: string;
-                                contentType: string;
-                                byteSize: number;
-                                checksum: string;
-                            }[];
-                            remoteSeq: number;
-                            authorDisplayName: string;
-                            /** @enum {string} */
-                            authorKind: "human" | "agent";
-                            originIdempotencyKey?: string;
-                            threadLastReplySeq?: number;
-                        }[];
-                        nextCursor: string | null;
-                        lastRemoteSeq: number;
-                        stale: boolean;
-                    };
-                };
-            };
-            /** @description `invalid_request`: `after` is not a valid cursor, or the space refused the request with a 4xx status of its own, passed on as it came */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no space connection by that reference, no enrolled agent by the `agent` id, or that room is not one of its direct messages, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_deleted`: the space was deleted */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: the space found it too large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unsupported_media_type`: the space does not take that type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the space cannot be reached right now */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "communities.updateMeDisplayName": {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
-                "x-dorkos-community-owner"?: string;
-            };
-            path: {
-                /** @description The space connection, as `GET /api/community-connections` names it. */
-                ref: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    displayName: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The name the space now shows */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        community: string;
-                        displayName: string;
-                    };
-                };
-            };
-            /** @description `invalid_request`: the name is empty, over 128 characters or holds hidden characters, or the space refused the request with a 4xx status of its own, passed on as it came */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no space connection by that reference, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_name_taken` (another member uses that name), `reconnect_required`, `space_limit_reached`, `space_unsupported` or `space_not_open` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_deleted`: the space was deleted */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner), or `precondition_failed` (the space changed since it was read) */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: the space found it too large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unsupported_media_type`: the space does not take that type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the space cannot be reached right now */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-        };
-    };
-    "communities.acceptRules": {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description The owner the app last loaded. A different owner now answers `412 owner_changed`. */
-                "x-dorkos-community-owner"?: string;
-            };
-            path: {
-                /** @description The space connection, as `GET /api/community-connections` names it. */
-                ref: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    version: number;
-                };
-            };
-        };
-        responses: {
-            /** @description The rules after the acceptance */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        community: string;
-                        rules: {
-                            text: string | null;
-                            version: number;
-                            acceptedVersion: number;
-                        };
-                    };
-                };
-            };
-            /** @description `invalid_request`: the body has no whole positive `version`, or the space refused the request with a 4xx status of its own, passed on as it came */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `person_only` (login is on and no signed-in session came, or the caller is an agent), `operator_only` (not signed in and not at this computer), `owner_only` (not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `not_found`: no space connection by that reference, or the space says it is not available; or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_deleted`: the space was deleted */
-            410: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `precondition_failed` (the rules changed since that version: read them again), or `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner) */
-            412: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `request_too_large`: the space found it too large */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `unsupported_media_type`: the space does not take that type */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
-            423: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
-            429: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["Problem"];
-                };
-            };
-            /** @description `upstream_unavailable`: the space cannot be reached right now */
             502: {
                 headers: {
                     [name: string]: unknown;
@@ -113989,6 +112254,2256 @@ export interface operations {
                 };
             };
             /** @description `signin_unreachable`: the remote server did not answer */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "spaces.list_agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List your agents in a space result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        agents: {
+                            community: string;
+                            localAgentId: string;
+                            remoteMemberId: string;
+                            displayName: string;
+                            ownerMemberId: string;
+                            ownerDisplayName: string;
+                            roomIds: string[];
+                            active: boolean;
+                            acceptsDms?: boolean;
+                        }[];
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed its checks, or the space refused the request in a way not listed here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), `owner_only` (the caller is not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref, or the agent, room or message is not there); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner: reload), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "spaces.add_agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+                /** @description The agent’s id on this computer. */
+                localAgentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    handle?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Add an agent to a space result */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        agent: {
+                            community: string;
+                            localAgentId: string;
+                            remoteMemberId: string;
+                            displayName: string;
+                            ownerMemberId: string;
+                            ownerDisplayName: string;
+                            roomIds: string[];
+                            active: boolean;
+                            acceptsDms?: boolean;
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed its checks, or the space refused the request in a way not listed here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), `owner_only` (the caller is not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted`, or `space_wake_choice_required` (an open space asks the owner to pick who can wake their agents before it adds one) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref, or the agent, room or message is not there); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner: reload), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "spaces.remove_agent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+                /** @description The agent’s id on this computer. */
+                localAgentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Remove an agent from a space result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        localRevoked: true;
+                        remoteRevoked: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed its checks, or the space refused the request in a way not listed here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), `owner_only` (the caller is not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref, or the agent, room or message is not there); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner: reload), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "spaces.add_agent_to_room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+                /** @description The room’s id in the space. */
+                roomId: string;
+                /** @description The agent’s id on this computer. */
+                localAgentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Put one of your agents in a room of a space result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the input failed its checks, or the space refused the request in a way not listed here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), `owner_only` (the caller is not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref, or the agent, room or message is not there); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner: reload), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "spaces.remove_agent_from_room": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+                /** @description The room’s id in the space. */
+                roomId: string;
+                /** @description The agent’s id on this computer. */
+                localAgentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Take one of your agents out of a room of a space result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        localRevoked: true;
+                        remoteRevoked: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed its checks, or the space refused the request in a way not listed here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), `owner_only` (the caller is not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref, or the agent, room or message is not there); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner: reload), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "spaces.list_direct_messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description List direct messages in a space result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        available: boolean;
+                        dms: {
+                            community: string;
+                            roomId: string;
+                            member: {
+                                memberId: string;
+                                displayName: string;
+                            };
+                            agent: {
+                                memberId: string;
+                                displayName: string;
+                                ownerMemberId: string;
+                                ownerDisplayName: string;
+                            };
+                            readOnly: boolean;
+                            localAgentId?: string;
+                            unreadCount: number;
+                            createdAt: string;
+                        }[];
+                        /** @enum {boolean} */
+                        incomplete?: true;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed its checks, or the space refused the request in a way not listed here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), `owner_only` (the caller is not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref, or the agent, room or message is not there); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner: reload), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "spaces.start_direct_message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    agentMemberId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Start a direct message with an agent in a space result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        dm: {
+                            community: string;
+                            roomId: string;
+                            member: {
+                                memberId: string;
+                                displayName: string;
+                            };
+                            agent: {
+                                memberId: string;
+                                displayName: string;
+                                ownerMemberId: string;
+                                ownerDisplayName: string;
+                            };
+                            readOnly: boolean;
+                            localAgentId?: string;
+                            unreadCount: number;
+                            createdAt: string;
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed its checks, or the space refused the request in a way not listed here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), `owner_only` (the caller is not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref, or the agent, room or message is not there); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_not_taking_dms` (that agent takes no direct messages), `space_unsupported` (the space holds no direct messages), `reconnect_required`, `space_limit_reached`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner: reload), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "spaces.set_agent_direct_messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+                /** @description The agent’s id on this computer. */
+                localAgentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    accepts: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Turn an agent’s direct messages in a space on or off result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        localAgentId: string;
+                        acceptsDms: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed its checks, or the space refused the request in a way not listed here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), `owner_only` (the caller is not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref, or the agent, room or message is not there); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner: reload), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "spaces.read_agent_direct_message": {
+        parameters: {
+            query?: {
+                /** @description The owner’s agent whose direct message it is. Without one, the answer is 404. */
+                agent?: string;
+                /** @description A cursor this route answered as `nextCursor`: read only what came after it. */
+                after?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+                /** @description The direct message’s room id. */
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Read a direct message with one of your agents in a space result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        roomId: string;
+                        entries: {
+                            community: string;
+                            roomId: string;
+                            id: string;
+                            authorId: string;
+                            text: string;
+                            mentions: string[];
+                            parentEntryId: string | null;
+                            threadRootEntryId: string | null;
+                            depth: number;
+                            thread?: {
+                                replyCount: number;
+                                lastReplyAt: string;
+                            };
+                            cursor: string;
+                            createdAt: string;
+                            attachments: {
+                                id: string;
+                                name: string;
+                                contentType: string;
+                                byteSize: number;
+                                checksum: string;
+                            }[];
+                            remoteSeq: number;
+                            authorDisplayName: string;
+                            /** @enum {string} */
+                            authorKind: "human" | "agent";
+                            originIdempotencyKey?: string;
+                            threadLastReplySeq?: number;
+                        }[];
+                        nextCursor: string | null;
+                        lastRemoteSeq: number;
+                        stale: boolean;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed its checks, or the space refused the request in a way not listed here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), `owner_only` (the caller is not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref, or the agent, room or message is not there); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner: reload), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "spaces.get_standing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+                /** @description The room’s id in the space. */
+                roomId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether you may post in a room of a space now result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        roomId: string;
+                        /** Format: date-time */
+                        mutedUntil: string | null;
+                        slowModeSeconds: number;
+                        rules: {
+                            text: string | null;
+                            version: number;
+                            acceptedVersion: number;
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed its checks, or the space refused the request in a way not listed here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), `owner_only` (the caller is not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref, or the agent, room or message is not there); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner: reload), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "spaces.accept_rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Accept a space’s rules result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        rules: {
+                            text: string | null;
+                            version: number;
+                            acceptedVersion: number;
+                        };
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed its checks, or the space refused the request in a way not listed here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), `owner_only` (the caller is not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref, or the agent, room or message is not there); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `reconnect_required` (the sign-in at the space ended), `space_limit_reached`, `space_unsupported`, `space_not_open` or `reply_on_top_level_only` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `precondition_failed` (the rules changed since that version: read them again), or `owner_changed` (the `X-DorkOS-Community-Owner` header names another owner) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "spaces.set_display_name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    displayName: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Change your name in a space result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        community: string;
+                        displayName: string;
+                    };
+                };
+            };
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description `invalid_request`: the input failed its checks, or the space refused the request in a way not listed here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), `owner_only` (the caller is not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref, or the agent, room or message is not there); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_name_taken` (another member uses that name), `reconnect_required`, `space_limit_reached`, `space_unsupported` or `space_not_open` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner: reload), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `temporarily_unavailable`: the server is still starting, or the tool’s extension is stopped */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    "spaces.report_message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The space connection, as `GET /api/community-connections` names it. */
+                ref: string;
+                /** @description The room’s id in the space. */
+                roomId: string;
+                /** @description The message’s id in the space. */
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    reason: "spam" | "harassment" | "off_topic" | "illegal" | "other";
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description A person must allow the call first; nothing ran */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CapabilityApprovalRequired"];
+                };
+            };
+            /** @description Report a message to a space’s moderators result */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_request`: the input failed its checks, or the space refused the request in a way not listed here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `agent_identity_unverified`: the agent token could not be confirmed; `person_session_required`: a person must confirm it’s them */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `person_only` (with login on, no signed-in browser session came with the request; or an agent asked), `operator_only` (with login off, the caller is not at this computer), `owner_only` (the caller is not the owner of this DorkOS), `forbidden` (the connection or the space does not allow it), `space_muted` or `space_rules_not_accepted` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `spaces_disabled` (spaces are off, and this is not the official space) or `not_found` (no connection of this owner has that ref, or the agent, room or message is not there); or `spaces_disabled`: the spaces experiment is off on this computer (Settings → Advanced → Experiments). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `report_not_allowed` (you cannot report this message), `reconnect_required`, `space_limit_reached`, `space_unsupported` or `space_not_open` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_deleted`: the space was deleted */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `owner_changed` (the optional `X-DorkOS-Community-Owner` header, the owner id the app last read, names someone who is no longer the owner: reload), or `precondition_failed` (the space changed since it was read) */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `request_too_large`: the space found it too large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `unsupported_media_type`: the space does not take that type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `space_taken_down`, `space_suspended`, `space_on_hold` or `space_read_only` */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `rate_limited` or `space_slow_mode`, with `Retry-After` when the space gave a wait */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `internal_error`: something went wrong running it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description `upstream_unavailable`: the space cannot be reached right now */
             502: {
                 headers: {
                     [name: string]: unknown;

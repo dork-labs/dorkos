@@ -204,7 +204,7 @@ if (!parsed.success) return validationProblem(c, parsed.error); // 400 invalid_r
 - MCP's JSON-RPC errors and the OAuth bodies (`/mcp`, the connector MCP listener, the stand-in OAuth server for tests).
 - Better Auth's own `{ code, message }` on `/api/auth/*`, which DorkOS does not write (DorkOS's own refusals in front of it, such as the sign-in rate limit and the front-door bar, are problems).
 - `200` answers that carry `{ ok: false }` by design: a result, not an error.
-- The space server and everything under `services/spaces`, `apps/space` and `community-wire*` (frozen: ADR `261018-124422`). The app's space pages read that wire in `apps/client/src/space`. The app's own space routes are not part of it: while the spaces experiment is off, the gate in front of them (`middleware/spaces-enabled.ts`) answers `404 spaces_disabled`.
+- The space server and everything under `services/spaces`, `apps/space` and `community-wire*` (frozen: ADR `261018-124422`). The app's space pages read that wire in `apps/client/src/space`. The app's own space routes (`/api/communities`, `/api/community-connections`) are not part of it and are not frozen: while the spaces experiment is off, the gate in front of them (`middleware/spaces-enabled.ts`) answers `404 spaces_disabled`.
 - Refusals written to a raw socket (managed and own-tunnel ingress), the credits relay's model-API error format, and the `linear-issues` core extension's own routes.
 - The video proxy (`/api/extensions/media/{ticket}`) answers `415`, `416` and `502` with no body: a `<video>` element reads nothing from it.
 - An SSE stream's in-band `event: error` (discovery), which is a stream event, not a response.
@@ -339,7 +339,7 @@ The command words the lint refuses are in `COMMAND_WORDS` in `scripts/api-lint/r
 - `POST /api/capabilities/{id}/invoke`: the documented RPC door onto every capability (ADR `261123-170830`).
 - `POST /api/auth/api-key/create` and `POST /api/auth/api-key/update`: Better Auth's own API key plugin paths. The library names them; this API serves them as they are.
 - `POST /api/hub/link`: a cloud-api contract path between a computer and its hub, which can run different versions. Renaming it is a contract change on both sides, not a rename here.
-- Five community routes: `POST /api/communities/{ref}/rules/accept`, `POST /api/communities/{ref}/rooms/{roomId}/deliveries/{idempotencyKey}/retry`, `POST /api/community-connections/{ref}/cancel`, `POST /api/community-connections/navigation/move` and `POST /api/cloud/communities/moves/{moveId}/cancel`. Community code is frozen until the Community Space opens (AGENTS.md architecture rule 4). They keep their names until then, when DOR-5518 moves and renames them. The list is closed: a sixth needs the architect's ruling.
+- Four community routes: `POST /api/communities/{ref}/rooms/{roomId}/deliveries/{idempotencyKey}/retry`, `POST /api/community-connections/{ref}/cancel`, `POST /api/community-connections/navigation/move` and `POST /api/cloud/communities/moves/{moveId}/cancel`. These are the app's own routes, not the frozen space server, so nothing holds them back: each keeps its name only until its route moves onto a capability, and is renamed in that change. The list is closed: a fifth needs the architect's ruling.
 
 **Every list pages by cursor.** `cursor` and `limit` go in, `nextCursor` comes out (`null` on the last page). A cursor the list did not give is a `400`, never read as page one. Paging must not change the order the app shows: write down today's order first and test that all pages read in that order.
 

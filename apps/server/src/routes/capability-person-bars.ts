@@ -46,6 +46,7 @@ import { decisionAuthorityPassed } from '../services/core/capabilities/context/d
 import { placePassed, type PlacePass } from '../services/core/capabilities/context/place-pass.js';
 import type { MiniAppPass } from '../services/core/capabilities/context/mini-app-pass.js';
 import { miniAppCheck } from './mini-app-bar.js';
+import { spaceOwnerCheck } from './space-owner-bar.js';
 import type { FindMiniApp } from './mini-app-caller-doors.js';
 
 /** The passes a caller bar mints, as `registry.invoke` takes them. */
@@ -234,8 +235,8 @@ function placeCheck(http: HttpSurface): CallerBarCheck {
 
 /**
  * The `person`, `this-computer`, `account-owner`, `person-at-this-computer`, `front-door`,
- * `local-browser`, `decision-authority`, `package-source`, `place` or `mini-app` bar for a surface
- * that declares one, or `undefined`.
+ * `local-browser`, `decision-authority`, `package-source`, `place`, `mini-app` or `space-owner` bar
+ * for a surface that declares one, or `undefined`.
  *
  * @param http - The capability's HTTP surface; its copy is the definition's own (compose requires it).
  * @param input - The call's raw input, whose `id` names the mini app a `mini-app` bar is about.
@@ -255,6 +256,7 @@ export function personBarCheck(
   if (bar === 'package-source') return packageSourceCheck(http);
   if (bar === 'place') return placeCheck(http);
   if (bar === 'mini-app') return miniAppCheck(http, input, findMiniApp);
+  if (bar === 'space-owner') return spaceOwnerCheck(http);
   if (bar !== 'person' && bar !== 'this-computer') return undefined;
   const assess = bar === 'person' ? assessPerson : assessThisComputer;
   return (facts) => {

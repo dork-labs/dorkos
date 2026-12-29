@@ -111,7 +111,7 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async getRemoteCommunityStanding(ref, roomId) {
       return qualified(
         RemoteCommunityStandingSchema.parse(
-          await api.call('communities.getRoomsStanding', { path: { ref, roomId } })
+          await api.call('spaces.get_standing', { path: { ref, roomId } })
         ),
         ref,
         roomId
@@ -120,7 +120,7 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async acceptRemoteCommunityRules(ref, version) {
       return qualified(
         RemoteCommunityRulesResponseSchema.parse(
-          await api.call('communities.acceptRules', { path: { ref }, body: { version } })
+          await api.call('spaces.accept_rules', { path: { ref }, body: { version } })
         ),
         ref
       ).rules;
@@ -128,7 +128,7 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async setRemoteCommunityDisplayName(ref, displayName) {
       return qualified(
         RemoteCommunityDisplayNameResponseSchema.parse(
-          await api.call('communities.updateMeDisplayName', {
+          await api.call('spaces.set_display_name', {
             path: { ref },
             body: { displayName },
           })
@@ -137,7 +137,7 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
       ).displayName;
     },
     async reportRemoteCommunityEntry(ref, roomId, entryId, input) {
-      await api.call('communities.createRoomsEntriesReports', {
+      await api.call('spaces.report_message', {
         path: { ref, roomId, entryId },
         body: RemoteCommunityReportRequestSchema.parse(input),
       });
@@ -158,7 +158,7 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async listRemoteCommunityAgents(ref) {
       return qualified(
         RemoteCommunityEnrollmentsResponseSchema.parse(
-          await api.call('communities.listAgents', { path: { ref } })
+          await api.call('spaces.list_agents', { path: { ref } })
         ),
         ref
       ).agents;
@@ -167,7 +167,7 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
       const request = RemoteCommunityEnrollRequestSchema.parse(input);
       const agent = qualified(
         RemoteCommunityEnrollmentResponseSchema.parse(
-          await api.call('communities.createAgentsEnroll', {
+          await api.call('spaces.add_agent', {
             path: { ref, localAgentId },
             body: request,
           })
@@ -180,17 +180,17 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     },
     async ejectRemoteCommunityAgent(ref, localAgentId) {
       return RemoteCommunityEjectionResponseSchema.parse(
-        await api.call('communities.deleteAgents', { path: { ref, localAgentId } })
+        await api.call('spaces.remove_agent', { path: { ref, localAgentId } })
       );
     },
     async joinRemoteCommunityAgentRoom(ref, roomId, localAgentId) {
-      await api.call('communities.createRoomsAgentsMembership', {
+      await api.call('spaces.add_agent_to_room', {
         path: { ref, roomId, localAgentId },
       });
     },
     async leaveRemoteCommunityAgentRoom(ref, roomId, localAgentId) {
       return RemoteCommunityEjectionResponseSchema.parse(
-        await api.call('communities.deleteRoomsAgentsMembership', {
+        await api.call('spaces.remove_agent_from_room', {
           path: { ref, roomId, localAgentId },
         })
       );
@@ -241,7 +241,7 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async listRemoteCommunityDms(ref) {
       return qualified(
         RemoteCommunityDmsResponseSchema.parse(
-          await api.call('communities.getDms', { path: { ref } })
+          await api.call('spaces.list_direct_messages', { path: { ref } })
         ),
         ref
       );
@@ -249,14 +249,14 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async startRemoteCommunityDm(ref, agentMemberId) {
       return qualified(
         RemoteCommunityStartDmResponseSchema.parse(
-          await api.call('communities.createDms', { path: { ref }, body: { agentMemberId } })
+          await api.call('spaces.start_direct_message', { path: { ref }, body: { agentMemberId } })
         ).dm,
         ref
       );
     },
     async setRemoteCommunityAgentDms(ref, localAgentId, accepts) {
       const result = RemoteCommunityAgentDmsResponseSchema.parse(
-        await api.call('communities.updateAgentsDms', {
+        await api.call('spaces.set_agent_direct_messages', {
           path: { ref, localAgentId },
           body: { accepts },
         })
@@ -268,7 +268,7 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
     async listRemoteCommunityAgentDmEntries(ref, roomId, localAgentId, after) {
       return qualified(
         RemoteCommunityHistoryResponseSchema.parse(
-          await api.call('communities.getDmsEntries', {
+          await api.call('spaces.read_agent_direct_message', {
             path: { ref, roomId },
             query: { agent: localAgentId, after },
           })

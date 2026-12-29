@@ -82,7 +82,7 @@ async function mockSpace(page: Page, arranged: Partial<Space> = {}) {
           rules: space.rules,
         },
       });
-    if (path === '/rules/accept' && method === 'POST') {
+    if (path === '/rules/acceptance' && method === 'PUT') {
       const { version } = request.postDataJSON() as { version: number };
       space.accepted.push(version);
       space.rules = { ...space.rules, acceptedVersion: version };

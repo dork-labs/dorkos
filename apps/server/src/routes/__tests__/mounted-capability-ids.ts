@@ -8,6 +8,7 @@
 import { MOUNTED_CHAT_CAPABILITY_IDS } from './mounted-ids/chats.js';
 import { MOUNTED_RELAY_CAPABILITY_IDS } from './mounted-ids/relay.js';
 import { MOUNTED_TEAM_CAPABILITY_IDS } from './mounted-team-capability-ids.js';
+import { SPACE_IDS } from './mounted-ids/spaces.js';
 
 /** Every capability the mount serves, in the order it mounts them. */
 export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
@@ -236,6 +237,7 @@ export const MOUNTED_CAPABILITY_IDS: readonly string[] = [
   'session-relay.end_presence',
   'session-relay.unlink',
   ...MOUNTED_RELAY_CAPABILITY_IDS,
+  ...SPACE_IDS,
   // Rooms, to-dos, the work queue, agents, work claims, audit and the work graph.
   ...MOUNTED_TEAM_CAPABILITY_IDS,
   'agent.pause',

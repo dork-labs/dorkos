@@ -711,6 +711,7 @@ export function isInvalidCursor(error: unknown): boolean {
 /** `HoldForConfirmation` is what a `tryFirst` handler throws to hold its own call (`try-first.ts`). */
 export { HoldForConfirmation, sealHeldState } from './declarations/held-state.js';
 export { decisionAuthorityOf } from './context/decision-authority-pass.js';
+export { spaceOwnerOf } from './context/passes/space-owner-pass.js';
 /** The calling chat, from its verified agent token: the one check `chat-turn` and record-pr run. */
 export { callerChatOf } from './context/caller-chat.js';
 /** Who is calling, from a genuine caller pass: for a hook the gate runs before the handler. */
