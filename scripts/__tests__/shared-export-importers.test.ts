@@ -148,6 +148,8 @@ const SERVER_ONLY_KEYS: Record<string, string> = {
     "The computer face's launch reads between the space side and the computer side (spec turns-survive-restarts §3.4.1, T17c, DOR-5233); both sides live in the server today.",
   'agent-execution-defaults':
     'Space data a computer face reads beside its launch facts (spec turns-survive-restarts §3.4.1, T17c, DOR-5233); both sides live in the server today.',
+  'run-later-places':
+    "One list two server folders share: the web approvals' folders (core/session-relay) and the rule for where a chat may start (session/launch), which may not import each other. Both live in the server today.",
   'verify-chat-agent':
     "A check both the space side and the computer side run on a chat's claimed agent (spec turns-survive-restarts §3.4.1, T17c, DOR-5233); both sides live in the server today.",
 };
