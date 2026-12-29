@@ -860,7 +860,7 @@ describe('contract: the space routes, driven by hand (login off)', () => {
     }
     await check(server, {
       path: `/api/community-connections/${officialRef}/wake-agents-from`,
-      expect: { status: 200, body: { wakeAgentsFrom: 'me' } },
+      expect: { status: 200, body: { wakeAgentsFrom: 'me', setByDorkos: true } },
     });
     await check(server, {
       path: `/api/communities/${officialRef}/rooms/${FAKE_CHANNEL_ID}`,

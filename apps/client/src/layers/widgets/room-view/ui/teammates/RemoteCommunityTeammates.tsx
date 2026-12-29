@@ -17,6 +17,12 @@ function dollars(usd: number): string {
   return `$${usd.toFixed(2)}`;
 }
 
+/** Scrolls a menu just into view, which keeps what is above it on screen too, and focuses it. */
+function leadTo(menu: HTMLButtonElement | null) {
+  menu?.scrollIntoView({ block: 'nearest' });
+  menu?.focus({ preventScroll: true });
+}
+
 /**
  * The owner's say over teammates in a space (DOR-2956): who may wake their agents here, and the
  * monthly limit on what teammates' turns may cost. "No limit" is the default, said plainly.
@@ -28,6 +34,7 @@ export function RemoteCommunityTeammates({
   community,
   online,
   canEnroll,
+  showWake = 0,
   wakeAsks = 0,
   onWakeChosen,
 }: {
@@ -35,6 +42,8 @@ export function RemoteCommunityTeammates({
   online: boolean;
   /** The owner may add an agent here, so the settings show even before one is added. */
   canEnroll: boolean;
+  /** How often the owner has asked to see who can wake their agents; each one leads to the menu. */
+  showWake?: number;
   /**
    * How often the space has asked for a pick since the last one. Above 0, none is shown as picked,
    * so choosing the value already in effect saves it too, and each ask brings the menu into view.
@@ -49,11 +58,11 @@ export function RemoteCommunityTeammates({
   // closing menu must not take it back.
   const answered = useRef(false);
   useEffect(() => {
-    if (wakeAsks === 0) return;
-    // Nearest keeps the message just above the menu on screen with it.
-    wakeRef.current?.scrollIntoView({ block: 'nearest' });
-    wakeRef.current?.focus({ preventScroll: true });
+    if (wakeAsks > 0) leadTo(wakeRef.current);
   }, [wakeAsks]);
+  useEffect(() => {
+    if (showWake > 0) leadTo(wakeRef.current);
+  }, [showWake]);
   const teammates = useCommunityTeammates(community);
   const update = useUpdateCommunityTeammates(community);
   const spend = teammates.data?.spend;

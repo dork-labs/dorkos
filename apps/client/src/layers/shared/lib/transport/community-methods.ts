@@ -10,6 +10,7 @@ import {
   CommunityDisconnectImpactSchema,
   CommunityDisconnectResponseSchema,
   CommunityWakeAgentsFromSchema,
+  CommunityWakeAgentsFromStateSchema,
   type CommunityConnectionTransport,
 } from '@dorkos/shared/community-connections';
 import { CommunityTeammateSpendSchema } from '@dorkos/shared/community-teammates';
@@ -82,7 +83,7 @@ export function createCommunityMethods(baseUrl: string): CommunityConnectionTran
       );
     },
     async getCommunityWakeAgentsFrom(ref) {
-      return CommunityWakeAgentsFromSchema.parse(
+      return CommunityWakeAgentsFromStateSchema.parse(
         await api.call('communityConnections.getWakeAgentsFrom', { path: { ref } })
       );
     },

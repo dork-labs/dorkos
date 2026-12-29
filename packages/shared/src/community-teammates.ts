@@ -7,7 +7,10 @@
  * @module shared/community-teammates
  */
 import { z } from 'zod';
-import type { CommunityWakeAgentsFrom } from './community-connections.js';
+import type {
+  CommunityWakeAgentsFrom,
+  CommunityWakeAgentsFromState,
+} from './community-connections.js';
 
 /** The largest monthly limit a person may set, in US dollars. A sanity bound, not a price. */
 export const TEAMMATE_SPEND_LIMIT_MAX_USD = 100_000;
@@ -66,8 +69,8 @@ export type CommunityTeammateSpend = z.infer<typeof CommunityTeammateSpendSchema
 
 /** Owner-only reads and writes of what teammates may do in one connected space. */
 export interface CommunityTeammatesTransport {
-  /** Who in the space may wake this install's agents there. */
-  getCommunityWakeAgentsFrom(ref: string): Promise<CommunityWakeAgentsFrom>;
+  /** Who in the space may wake this install's agents there, and whether DorkOS saved that. */
+  getCommunityWakeAgentsFrom(ref: string): Promise<CommunityWakeAgentsFromState>;
   /** Set who in the space may wake this install's agents there. */
   setCommunityWakeAgentsFrom(
     ref: string,

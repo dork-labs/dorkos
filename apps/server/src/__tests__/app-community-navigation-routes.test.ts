@@ -120,7 +120,11 @@ vi.mock('../services/communities/remote/state.js', () => ({
     },
   }),
   getRemoteCommunityAdapter: () => ({ getRoom: async () => null }),
-  getRemoteWakePolicy: () => ({ get: async () => 'me', set: async () => undefined }),
+  getRemoteWakePolicy: () => ({
+    get: async () => 'me',
+    set: async () => undefined,
+    setByDorkos: async () => false,
+  }),
   getOfficialSpace: () => ({
     reachable: (ref: string) =>
       (config.values.spaces as { enabled?: boolean } | undefined)?.enabled === true ||

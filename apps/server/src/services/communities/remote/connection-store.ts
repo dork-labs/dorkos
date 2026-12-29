@@ -34,6 +34,11 @@ import {
   type RemoteConnectionChange,
   type RemoteConnectionChangeListener,
 } from './connection-changes.js';
+import {
+  ConnectionSideRecords,
+  type SideEntries,
+  type SideRecordName,
+} from './connection-store/side-records.js';
 
 const RecordSchema = z.strictObject({
   ref: CommunityRefSchema,
@@ -55,26 +60,6 @@ const RecordSchema = z.strictObject({
 });
 type ConnectionRecord = z.infer<typeof RecordSchema>;
 
-/**
- * The small records kept beside connections.json, each keyed by owner and ref:
- * `not-found-since.json` holds the ISO time of the first `404 NOT_FOUND`,
- * `undelivered-when-gone.json` how many agent posts never arrived when the community was found
- * deleted or taken down, and `wake-agents-from.json` who in a space may wake this owner's
- * agents (spec `official-community-space` D9).
- */
-const SIDE_RECORDS = {
-  'not-found': {
-    file: 'not-found-since.json',
-    schema: z.record(z.string(), z.iso.datetime()),
-  },
-  undelivered: {
-    file: 'undelivered-when-gone.json',
-    schema: z.record(z.string(), z.number().int().positive()),
-  },
-  wake: { file: 'wake-agents-from.json', schema: z.record(z.string(), z.enum(['me', 'members'])) },
-} as const;
-type SideRecordName = keyof typeof SIDE_RECORDS;
-type SideEntries<Name extends SideRecordName> = z.infer<(typeof SIDE_RECORDS)[Name]['schema']>;
 /** `wake/wake-setting.ts`'s `WakeAgentsFrom`, as the side record parses it. */
 type WakeAgentsFrom = SideEntries<'wake'>[string];
 
@@ -102,6 +87,7 @@ export class RemoteConnectionStore {
   private readonly file: string;
   private readonly directory: string;
   private readonly credentials: CredentialStore;
+  private readonly side: ConnectionSideRecords;
   private writing: Promise<void> = Promise.resolve();
   private readonly listeners = new Set<RemoteConnectionChangeListener>();
 
@@ -171,6 +157,7 @@ export class RemoteConnectionStore {
     this.directory = path.join(dorkHome, 'communities', 'remote');
     this.file = path.join(this.directory, 'connections.json');
     this.credentials = credentials;
+    this.side = new ConnectionSideRecords(this.directory);
   }
 
   private async read(): Promise<ConnectionRecord[]> {
@@ -249,49 +236,16 @@ export class RemoteConnectionStore {
       .map((record) => ({ communityRef: record.ref, ownerAuthorId: record.ownerKey }));
   }
 
-  // === Side records: "not found" since (DOR-2334), undelivered when gone (DOR-2575) ===
-  //
-  // Each kept in a file of its own beside connections.json, not on the connection record: an
-  // older DorkOS parses connections.json strictly and would fail on a field it does not know.
-  // Both are keyed by owner and ref.
-
-  private sideFile(name: SideRecordName): string {
-    return path.join(this.directory, SIDE_RECORDS[name].file);
-  }
-
-  private async readSide<Name extends SideRecordName>(name: Name): Promise<SideEntries<Name>> {
-    try {
-      return SIDE_RECORDS[name].schema.parse(
-        JSON.parse(await readFile(this.sideFile(name), 'utf8'))
-      ) as SideEntries<Name>;
-    } catch (error) {
-      // Missing or unreadable: nothing recorded, so nothing is shown. Except who may wake
-      // agents, where "nothing recorded" means `members`: only a missing file reads as that,
-      // so a failed read keeps the gate's last answer and a write never lands on a blank.
-      if (name === 'wake' && (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      return {} as SideEntries<Name>;
-    }
-  }
-
-  private async writeSide(name: SideRecordName, entries: Record<string, unknown>): Promise<void> {
-    await mkdir(this.directory, { recursive: true, mode: 0o700 });
-    const temporary = path.join(this.directory, `.${name}-${randomUUID()}.tmp`);
-    try {
-      await writeFile(temporary, JSON.stringify(entries), { mode: 0o600, flag: 'wx' });
-      await rename(temporary, this.sideFile(name));
-    } finally {
-      await rm(temporary, { force: true });
-    }
-  }
+  // === Side records, kept beside connections.json (`connection-store/side-records.ts`) ===
 
   /** Forget one connection's entry in one side record; a missing entry writes nothing. */
   private async clearSide(name: SideRecordName, ref: CommunityRef, ownerKey: string) {
     await this.exclusive(async () => {
-      const entries: Record<string, unknown> = await this.readSide(name);
+      const entries: Record<string, unknown> = await this.side.read(name);
       const key = `${ownerKey}\0${ref}`;
       if (!(key in entries)) return;
       delete entries[key];
-      await this.writeSide(name, entries);
+      await this.side.write(name, entries);
     });
   }
 
@@ -301,11 +255,56 @@ export class RemoteConnectionStore {
    * config key reaches this file.
    */
   async setWakeAgentsFrom(ref: CommunityRef, ownerKey: string, to: WakeAgentsFrom): Promise<void> {
+    const key = `${ownerKey}\0${ref}`;
     await this.exclusive(async () => {
       await this.get(ref, ownerKey);
-      const entries = await this.readSide('wake');
-      await this.writeSide('wake', { ...entries, [`${ownerKey}\0${ref}`]: to });
+      const entries = await this.side.read('wake');
+      // The owner's own pick from here on, in the same turn of the lock as the pick itself.
+      const { [key]: marked, ...byDorkos } = await this.side.read('wake-set-by-dorkos');
+      if (marked) await this.side.write('wake-set-by-dorkos', byDorkos);
+      await this.side.write('wake', { ...entries, [key]: to });
     });
+  }
+
+  /**
+   * Save the official space's setting as the owner's own choice on each of its connections that
+   * has none saved. A saved choice is never touched: the look and the write share one turn of
+   * the lock, so one made at the same moment stands whichever comes first.
+   *
+   * @returns The connections it saved a choice for; none when each already had one.
+   */
+  async saveOfficialWakeChoices(): Promise<{ ref: CommunityRef; ownerKey: string }[]> {
+    return this.exclusive(async () => {
+      const entries = await this.side.read('wake');
+      const unsaved = (await this.read()).filter(
+        (record) =>
+          record.status !== 'pending' &&
+          !entries[`${record.ownerKey}\0${record.ref}`] &&
+          this.isOfficial(record)
+      );
+      if (!unsaved.length) return [];
+      const byDorkos = await this.side.read('wake-set-by-dorkos');
+      for (const { ref, ownerKey } of unsaved) {
+        entries[`${ownerKey}\0${ref}`] = OFFICIAL_WAKE_AGENTS_FROM;
+        byDorkos[`${ownerKey}\0${ref}`] = true;
+      }
+      // First, so a setting saved here is never left without the note that tells the owner.
+      await this.side.write('wake-set-by-dorkos', byDorkos);
+      await this.side.write('wake', entries);
+      return unsaved.map(({ ref, ownerKey }) => ({ ref, ownerKey }));
+    });
+  }
+
+  /**
+   * Whether DorkOS saved who may wake the owner's agents here, and the owner has not picked since.
+   *
+   * @param ref - The local connection ref.
+   * @param ownerKey - The local owner the connection belongs to.
+   */
+  async wakeSetByDorkos(ref: CommunityRef, ownerKey: string): Promise<boolean> {
+    const key = `${ownerKey}\0${ref}`;
+    if (!(key in (await this.side.read('wake-set-by-dorkos')))) return false;
+    return (await this.side.read('wake'))[key] === OFFICIAL_WAKE_AGENTS_FROM;
   }
 
   /**
@@ -313,7 +312,7 @@ export class RemoteConnectionStore {
    * for the in-memory gate a live stream reads.
    */
   async wakeSettings() {
-    const [records, wake] = await Promise.all([this.read(), this.readSide('wake')]);
+    const [records, wake] = await Promise.all([this.read(), this.side.read('wake')]);
     return records.map((record) => {
       const chosen = wake[`${record.ownerKey}\0${record.ref}`] ?? null;
       return {
@@ -333,16 +332,16 @@ export class RemoteConnectionStore {
    * deletion first, or `null`. What decides whether it "seems to be gone".
    */
   async notFoundSince(ref: CommunityRef, ownerKey: string): Promise<string | null> {
-    return (await this.readSide('not-found'))[`${ownerKey}\0${ref}`] ?? null;
+    return (await this.side.read('not-found'))[`${ownerKey}\0${ref}`] ?? null;
   }
 
   /** Remember the first `404 NOT_FOUND`; a later one never moves the date. */
   async markNotFound(ref: CommunityRef, ownerKey: string, at: string): Promise<void> {
     await this.exclusive(async () => {
-      const entries = await this.readSide('not-found');
+      const entries = await this.side.read('not-found');
       const key = `${ownerKey}\0${ref}`;
       if (entries[key]) return;
-      await this.writeSide('not-found', { ...entries, [key]: at });
+      await this.side.write('not-found', { ...entries, [key]: at });
     });
   }
 
@@ -357,7 +356,7 @@ export class RemoteConnectionStore {
    * were or nothing was counted.
    */
   async undeliveredWhenGone(ref: CommunityRef, ownerKey: string): Promise<number> {
-    return (await this.readSide('undelivered'))[`${ownerKey}\0${ref}`] ?? 0;
+    return (await this.side.read('undelivered'))[`${ownerKey}\0${ref}`] ?? 0;
   }
 
   /** Record the count taken before the purge; `0` forgets any earlier one. */
@@ -368,8 +367,8 @@ export class RemoteConnectionStore {
   ): Promise<void> {
     if (count <= 0) return this.clearUndeliveredWhenGone(ref, ownerKey);
     await this.exclusive(async () => {
-      const entries = await this.readSide('undelivered');
-      await this.writeSide('undelivered', { ...entries, [`${ownerKey}\0${ref}`]: count });
+      const entries = await this.side.read('undelivered');
+      await this.side.write('undelivered', { ...entries, [`${ownerKey}\0${ref}`]: count });
     });
   }
 
@@ -677,5 +676,6 @@ export class RemoteConnectionStore {
     });
     // Its own lock, after the record is gone: nothing reads a setting without its connection.
     await this.clearSide('wake', ref, ownerKey);
+    await this.clearSide('wake-set-by-dorkos', ref, ownerKey);
   }
 }

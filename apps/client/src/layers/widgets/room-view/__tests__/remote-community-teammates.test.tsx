@@ -12,6 +12,7 @@ import { TransportProvider } from '@/layers/shared/model';
 import { TooltipProvider } from '@/layers/shared/ui';
 import { RemoteCommunityRoster } from '../ui/RemoteCommunityRoster';
 import { RemoteCommunityTeammates } from '../ui/teammates/RemoteCommunityTeammates';
+import { RemoteCommunityWakeNotice } from '../ui/teammates/RemoteCommunityWakeNotice';
 
 afterEach(cleanup);
 
@@ -192,5 +193,39 @@ describe('a space that asks who can wake the agents first', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add to space' }));
     await waitFor(() => expect(transport.enrollRemoteCommunityAgent).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument());
+  });
+});
+
+describe('the note that DorkOS saved who can wake the agents', () => {
+  const NOTE = 'DorkOS set “Who can wake your agents” to “Only me” in this space.';
+
+  it('shows where to change it, and goes once the owner keeps it', async () => {
+    const transport = withSpacesExperiment(createMockTransport());
+    vi.mocked(transport.getCommunityWakeAgentsFrom).mockResolvedValue({
+      wakeAgentsFrom: 'me',
+      setByDorkos: true,
+    });
+    vi.mocked(transport.setCommunityWakeAgentsFrom).mockImplementation(async (_ref, to) => {
+      vi.mocked(transport.getCommunityWakeAgentsFrom).mockResolvedValue({ wakeAgentsFrom: to });
+      return { wakeAgentsFrom: to };
+    });
+    const openMembers = vi.fn();
+    const kept = vi.fn();
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <TransportProvider transport={transport}>
+          <RemoteCommunityWakeNotice community="a" canEnroll onChange={openMembers} onKept={kept} />
+        </TransportProvider>
+      </QueryClientProvider>
+    );
+    expect(await screen.findByText(NOTE)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Change in Members' }));
+    expect(openMembers).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+    await waitFor(() => expect(screen.queryByText(NOTE)).not.toBeInTheDocument());
+    expect(transport.setCommunityWakeAgentsFrom).toHaveBeenCalledWith('a', 'me');
+    await waitFor(() => expect(kept).toHaveBeenCalledOnce());
   });
 });
