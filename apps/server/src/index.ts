@@ -444,6 +444,8 @@ async function shutdownServices(reason: ShutdownReason = 'shutdown', onOpenCodeS
   closeSessionRelay();
   await refs.preparedStarts?.close();
   refs.preparedStarts = undefined;
+  // Before any turn is stopped, so a beat a shutdown cut is told apart from one that ended.
+  heartbeats.stopBeats();
   // Drain owned turns while their tool, account and room dependencies remain live.
   await refs.doeRuntime?.shutdown();
   refs.doeRuntime = null;

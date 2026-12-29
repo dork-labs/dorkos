@@ -5,11 +5,11 @@
  * `weekly`.
  *
  * - **A missed report is owed, not lost.** When the start after its last
- *   report beat has passed (the server was off, the reader was away, the chat
- *   was busy), it runs a few minutes from now, or when its reader is next
+ *   report beat has passed (the server was off or restarted mid-report, the
+ *   reader was away, the chat was busy), it runs a few minutes from now, or when its reader is next
  *   available if later.
- * - **A new agent waits for the next start.** With no report beat yet there is
- *   nothing owed, so a restart never fires a burst of reports.
+ * - **A new agent waits for the next start.** With no report beat yet, not even
+ *   one that was skipped or cut, there is nothing owed, so a restart never fires a burst of reports.
  * - **No slot is spent on an away reader.** A start that falls while they are
  *   away is passed over for the first one after they are back.
  *
@@ -85,6 +85,8 @@ export interface ReportClockFacts {
   hours: ResolvedWorkingHours;
   /** The start of its last report beat that ran, or null. */
   lastAttemptAt: string | null;
+  /** Whether a report beat came due and was skipped or cut: with no {@link lastAttemptAt}, it is owed. */
+  skippedBefore: boolean;
   /**
    * When its reader can next be reported to (epoch ms): now for an agent, null
    * for a person away with no return date (nothing is owed; the next start is
@@ -121,8 +123,9 @@ export function reportBeatAt(facts: ReportClockFacts): ReportBeatTime | null {
   const firstFrom = (after: number) =>
     nextReportSlot(cadence, hours, Math.max(after, available - 1));
   const last = facts.lastAttemptAt ? Date.parse(facts.lastAttemptAt) : NaN;
-  if (Number.isNaN(last)) return regular(firstFrom(now));
-  const due = nextReportSlot(cadence, hours, last);
+  const never = Number.isNaN(last);
+  if (never && !facts.skippedBefore) return regular(firstFrom(now));
+  const due = never ? now : nextReportSlot(cadence, hours, last);
   if (due === null) return null;
   if (due > now) return regular(due >= available ? due : firstFrom(due));
   const [min, max] = OWED_STAGGER_MS;

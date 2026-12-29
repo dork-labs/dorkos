@@ -73,6 +73,7 @@ import {
 import { runtimeRegistry } from '../../services/core/runtime-registry.js';
 import { scheduleCeilingOfChat } from '../../services/tasks/session/schedule-chat-ceiling.js';
 import { HeartbeatStore } from '../../services/heartbeats/heartbeat-store.js';
+import { isReportBeatRun } from '../../services/heartbeats/raises/cut-beat.js';
 import { chatFolderById } from '../../services/core/agent-identity/session-agent.js';
 import { setChatTurnRecordDb } from '../../services/core/turn-power/chat-row/chat-turn-record.js';
 import { ceilingForCarryOn } from '../../services/core/turn-power/carry-on-ceiling.js';
@@ -267,10 +268,9 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       },
     },
     onResumed: (listener) => agentPause()?.onResumed(listener) ?? (() => {}),
-    // What recovery reads after a restart (spec §7.2, §7.3): each runtime's own
-    // declaration, never an assumption about one, and the bound a turn that
-    // picks a chat up on its own carries: the chat's hold (DOR-3037) and the
-    // limit of a teammate whose room turn started its chain.
+    // What recovery reads after a restart (spec §7.2, §7.3): each runtime's own declaration, and
+    // the bound a turn that picks a chat up on its own carries: the chat's hold (DOR-3037) and
+    // the limit of a teammate whose room turn started its chain.
     recovery: {
       capabilitiesOf: (type) =>
         runtimeRegistry.has(type) ? runtimeRegistry.get(type).getCapabilities() : undefined,
@@ -278,6 +278,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       cwdOf: (sessionId) => knownChatCwd(db, sessionId),
       // A room turn that already answered is history after a restart, never carried on.
       chainAnswered: (chainId) => new RoomTurnAnswers(db).answered(chainId),
+      startsAgain: (run) => isReportBeatRun(db, run),
       reportLost: reportLostChatMessage,
     },
     handlers: {
@@ -286,8 +287,7 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
         const agentId = resolveAgentIdForPath(cwd);
         return { ...(cwd ? { cwd } : {}), ...(agentId ? { agentId } : {}) };
       },
-      // A wake starts its turn only in a chat stored somewhere (T7): live in this
-      // process, or in its runtime's storage, which a cold start resumes from.
+      // A wake starts its turn only in a chat stored somewhere (T7): live here, or in its runtime's.
       chatExists: async (sessionId, cwd) => {
         const runtime = await runtimeRegistry.resolveForSession(sessionId);
         return runtime.hasSession(sessionId) || (await runtime.getSession(cwd, sessionId)) != null;

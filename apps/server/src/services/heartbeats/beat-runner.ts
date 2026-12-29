@@ -481,8 +481,8 @@ export class BeatRunner {
   }
 
   /**
-   * Beats open at startup were interrupted by a restart: record them failed
-   * (§3.2). Once per process, and never one a beat of this process is running.
+   * Beats open at startup were interrupted by a restart: record how each ended
+   * (§3.2, `raises/cut-beat.ts`). Once per process, and never one a beat of this process is running.
    */
   private recoverInterrupted(): void {
     if (this.recovered) return;
@@ -496,12 +496,11 @@ export class BeatRunner {
         runtime: '',
         projectPath: '',
       };
-      const summary = 'Interrupted by a restart; the next beat sees the same changes.';
-      const audit = recordBeat({ agent, outcome: 'failed', summary, reason: 'restart' });
+      const end = this.deps.store.cutBeatEnd(beat);
+      const audit = recordBeat({ agent, ...end, reason: 'restart' });
       this.deps.store.finishBeat(beat.id, {
         endedAt: at,
-        outcome: 'failed',
-        summary,
+        ...end,
         ...(audit ? { auditSeq: audit.seq } : {}),
       });
     }
@@ -644,6 +643,7 @@ export class BeatRunner {
       cadence: settings.report,
       hours: this.deps.hoursFor(agent.id),
       lastAttemptAt: reports.raises.lastReportAttemptAt(agent.id),
+      skippedBefore: reports.raises.skippedReport(agent.id),
       readerAvailableAt: !presence
         ? now
         : presence.away && presence.away.until === null
