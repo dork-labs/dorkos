@@ -169,12 +169,14 @@ export const TOOL_ONLY: ReadonlyMap<string, string> = new Map([
 
 /** Said for a write its own rules decide, wherever the call comes from. */
 const AT_HOME = 'decided as at the home; the audit names the computer';
-/** Said for an action the turn's mark holds only for some inputs. */
-const HELD_BY_INPUT = 'decided as at the home, where its input decides whether a marked turn asks';
+/** Said for an action held only for some inputs: in a marked turn, or from someone else's computer. */
+const HELD_BY_INPUT =
+  'decided as at the home, unless its input rule holds it: in a marked turn, or on a computer someone else linked';
 
 /**
  * The writes an agent on another computer is offered that the wire table decides as at the
- * home, each with why. Every other write is refused or held for a card by the table itself.
+ * home, each with why. Every other write is refused or held for a card by the table itself. One
+ * whose input decides is held for a card too when its rule holds the call.
  */
 export const AS_AT_HOME: ReadonlyMap<string, string> = new Map([
   ['accounts_probe', AT_HOME],

@@ -314,7 +314,8 @@ describe('a chat on another computer, after the home restarts', () => {
     // A free turn here clears the chat's row, so nothing holds it any more.
     await home.ranHere();
     expect(home.carryOn()).toEqual({ continues: true });
-  });
+    // Fills the whole cap, a write per chat: seconds, on a busy machine.
+  }, 30_000);
 
   it('leaves a run out of contact live while its chat cannot keep the mark', async () => {
     const db = createTestDb();

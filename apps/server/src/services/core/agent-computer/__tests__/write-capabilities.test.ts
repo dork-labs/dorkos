@@ -367,21 +367,36 @@ describe('a write asked for from an agent computer', () => {
   /** The writes an agent is offered over the wire: the in-session server's. */
   const offered = WRITES.filter((c) => c.surfaces.mcp?.servers.includes('in-session'));
 
-  it('has a written answer: refused, a card, or as at the home with why', () => {
-    const asAtHome = offered
-      .map((c) => gateViewOf(c))
-      .filter((view) => wireRuleOf(view, { ownerLinked: false }).kind === 'as-local')
-      .map((view) => view.id);
-    expect(asAtHome.sort()).toEqual([...AS_AT_HOME.keys()].sort());
-  });
-
-  it('names every write whose input decides whether a marked turn asks', () => {
-    // Each hold is asked with nothing it can read, so every registered one holds.
-    const unread = (): never => {
-      throw new Error('not wired');
-    };
+  // Each hold is asked with nothing it can read, so every registered one holds.
+  const unread = (): never => {
+    throw new Error('not wired');
+  };
+  beforeAll(() => {
     registerRoomWriteHolds({ rooms: unread });
     registerNotifyUserHold(unread);
+  });
+
+  /** The writes decided as at the home on a computer someone else linked, by what input rules say. */
+  const asAtHome = (held: boolean) =>
+    offered
+      .map((c) => gateViewOf(c))
+      .filter(
+        (view) =>
+          wireRuleOf(view, { ownerLinked: false }, { heldByInput: () => held }).kind === 'as-local'
+      )
+      .map((view) => view.id)
+      .sort();
+
+  it('has a written answer: refused, a card, or as at the home with why', () => {
+    expect(asAtHome(false)).toEqual([...AS_AT_HOME.keys()].sort());
+  });
+
+  it('stands a card on a computer someone else linked when its input rule holds it', () => {
+    const others = [...AS_AT_HOME.keys()].filter((id) => !DECIDED_BY_INPUT.includes(id));
+    expect(asAtHome(true)).toEqual(others.sort());
+  });
+
+  it('names every write whose input decides whether it asks', () => {
     const input = { title: 'made up', members: 'made up', content: 'made up' };
     const held = ALL.map(gateName).filter((id) => markedHoldByInput(id, { input }) !== undefined);
     expect(held.sort()).toEqual([...DECIDED_BY_INPUT].sort());
