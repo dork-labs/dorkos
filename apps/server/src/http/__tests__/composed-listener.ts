@@ -22,6 +22,7 @@ import {
 } from '../../services/telemetry/reporters/client-error-capability.js';
 import { readStateDoorDomain } from '../../services/identity/doors/read-state-capability.js';
 import { repoStatusCapability } from '../../services/rooms/repo/repo-status-capability.js';
+import { roomFollowCapabilities } from '../../services/rooms/follow/room-follow-capabilities.js';
 import { roomControlCapabilities } from '../../services/rooms/manage/room-control-capabilities.js';
 import { roomMembershipCapabilities } from '../../services/rooms/manage/room-membership-capabilities.js';
 import { roomTalkCapabilities } from '../../services/rooms/manage/room-talk-capabilities.js';
@@ -32,6 +33,7 @@ import { roomReadDoorsDomain } from '../../services/rooms/doors/index.js';
 import { roomDomainDeps } from '../../services/communities/index.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { canvasDocReadDomain } from '../../services/canvas/doc-channel/doors/doc-read-capabilities.js';
+import { docRouteAllowedRecorder } from '../../routes/canvas-doc-route-controls.js';
 import { canvasDocWriteDomain } from '../../services/canvas/doc-channel/doors/doc-write-capabilities.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { readOwnerAccount } from '../../services/core/auth/index.js';
@@ -81,6 +83,7 @@ const ROOM_WRITES = [
   ...roomControlCapabilities,
   ...roomMembershipCapabilities,
   ...roomTalkCapabilities,
+  ...roomFollowCapabilities,
 ];
 
 /**
@@ -227,7 +230,10 @@ export function withCanvasDocReads(
     {
       logger: noopLogger,
       canvasDocReadDeps: { channel: () => deps.docChannel },
-      canvasDocWriteDeps: { channel: () => deps.docChannel },
+      canvasDocWriteDeps: {
+        channel: () => deps.docChannel,
+        recordRouteAllowed: docRouteAllowedRecorder(() => deps.activity),
+      },
     }
   );
   return deps;

@@ -82,6 +82,8 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'work-graph.',
       'sessions.',
       'wakes.',
+      // Finding what was said, in the rooms and work chats the caller may read (DOR-4978).
+      'search.',
     ],
     areas: ['agents', 'messages', 'own_chat'],
   },
@@ -266,6 +268,7 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
     // owner's answer to the credits offer (`heartbeat.choose_triage_credits`), person-only, so no
     // agent can call it. And the app's task and run reads (`tasks.view_*`, DOR-4978), and a
     // person's Heartbeat page (`heartbeat.view_page`), person-only: agents use heartbeat_status.
+    // And the owner's clearing of a HEARTBEAT.md's mark (`heartbeat.clear_file_mark`).
     covers: ['tasks_', 'tasks.', 'heartbeat.'],
     areas: ['tasks'],
   },
@@ -297,6 +300,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       // The computers this space's agents run on ride here with no words of their own (W5):
       // agents read them through `dorkos call`; only a person renames one.
       'space-computers.',
+      // Where an agent runs and a person's move of it (W18), a prefix on purpose: it covers
+      // `agents.placement`, which agents read the same way, and `agents.place`, person-only.
+      'agents.place',
     ],
     areas: ['agents', 'safety'],
   },
@@ -404,8 +410,9 @@ export const DORKOS_AREAS: readonly DorkosAreaLine[] = [
       'owner-factors.',
       'capabilities.list',
       'operator.feedback_draft',
-      // This install's own feedback reports (DOR-4978) ride beside the draft with no words of their own.
-      'feedback.list_mine',
+      // This install's own feedback reports (DOR-4978) ride beside the draft with no words of their
+      // own; an agent is refused sending one.
+      'feedback.',
       // The app's crash reports (DOR-4978) ride here with no words of their own.
       'errors.report',
       // Opening and closing a terminal (DOR-4978) ride here with no words of their own: an agent

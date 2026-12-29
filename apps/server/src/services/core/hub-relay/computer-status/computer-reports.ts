@@ -9,7 +9,7 @@
  *
  * @module services/core/hub-relay/computer-status/computer-reports
  */
-import type { ComputerStatusRuns } from '@dorkos/shared/wire/status';
+import type { ComputerStatusLeases, ComputerStatusRuns } from '@dorkos/shared/wire/status';
 
 /** What a report holds: everything the status carried but its boot key, which is never kept. */
 export type ComputerReportRuns = Omit<ComputerStatusRuns, 'bootKey'>;
@@ -22,6 +22,8 @@ export interface ComputerReport {
   readonly statusId: string;
   /** What it reported. */
   readonly runs: ComputerReportRuns;
+  /** The runner leases it says it holds (W18); none when it named none. */
+  readonly leasesHeld: ReadonlySet<string>;
 }
 
 /** Every agent computer's latest report, as this home holds them. */
@@ -34,12 +36,23 @@ export class ComputerReports {
    * @param computerId - The computer.
    * @param statusId - The status call's id.
    * @param runs - What it reported.
+   * @param leases - The runner leases it named, under `runner.lease`.
    * @returns Whether it was applied: `false` for a repeat or an older one.
    */
-  apply(computerId: string, statusId: string, runs: ComputerReportRuns): boolean {
+  apply(
+    computerId: string,
+    statusId: string,
+    runs: ComputerReportRuns,
+    leases?: ComputerStatusLeases
+  ): boolean {
     const last = this.reports.get(computerId);
     if (last && last.bootId === runs.bootId && statusId <= last.statusId) return false;
-    this.reports.set(computerId, { bootId: runs.bootId, statusId, runs });
+    this.reports.set(computerId, {
+      bootId: runs.bootId,
+      statusId,
+      runs,
+      leasesHeld: new Set(leases?.held),
+    });
     return true;
   }
 

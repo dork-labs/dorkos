@@ -72,6 +72,7 @@ const STATUS: HeartbeatStatus = {
   nextBeatAt: null,
   skippedReason: null,
   fileError: null,
+  fileMark: null,
   lastBeats: [],
   held: [],
   report: { cadence: 'daily', to: 'owner', nextReportAt: null, items: 0 },
@@ -186,6 +187,12 @@ describe('the next report', () => {
   });
 });
 
+const MARK = {
+  version: 'v2',
+  since: new Date(Date.now() - 5 * 60_000).toISOString(),
+  sessionId: 'chat-9',
+};
+
 describe('HEARTBEAT.md', () => {
   it('saves the file as heartbeatContent', async () => {
     const transport = renderPage(MANAGED);
@@ -209,6 +216,44 @@ describe('HEARTBEAT.md', () => {
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByText(/These settings don’t read/)).toBeInTheDocument();
     expect(within(alert).getByText('Set wake to timed, events or off.')).toBeInTheDocument();
+  });
+
+  it('clears the mark of the version on screen, and says when it could not', async () => {
+    const transport = renderPage(MANAGED, { fileMark: MARK });
+    const clear = await screen.findByRole('button', { name: 'Clear the mark' });
+    vi.mocked(transport.clearHeartbeatMark).mockRejectedValueOnce(new Error('changed'));
+    await userEvent.click(clear);
+    expect(await screen.findByText(/Couldn’t clear it/)).toBeInTheDocument();
+    await userEvent.click(clear);
+    expect(transport.clearHeartbeatMark).toHaveBeenLastCalledWith('agent-warden', 'v2');
+    await waitFor(() => expect(screen.queryByText(/Couldn’t clear it/)).not.toBeInTheDocument());
+  });
+
+  it('says since when the file is marked, and opens the marked chat', async () => {
+    renderPage(MANAGED, { fileMark: MARK });
+    const open = await screen.findByRole('button', { name: 'Open the marked chat' });
+    expect(screen.getByText('5m ago').closest('p')).toHaveTextContent('Marked 5m ago');
+    await userEvent.click(open);
+    expect(navigate).toHaveBeenCalledWith(
+      expect.objectContaining({ search: expect.objectContaining({ session: 'chat-9' }) })
+    );
+  });
+
+  it('says a saved file is still marked, with the clear button beside it', async () => {
+    renderPage(MANAGED, { fileMark: { ...MARK, since: null, sessionId: null } });
+    const editor = await screen.findByRole('textbox');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    await userEvent.type(editor, ' More.');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Saved. This file is still marked.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear the mark' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: /Open the chat/ })).not.toBeInTheDocument();
+  });
+
+  it('says nothing about a mark when the file carries none', async () => {
+    renderPage(MANAGED);
+    await screen.findByRole('textbox');
+    expect(screen.queryByRole('button', { name: 'Clear the mark' })).not.toBeInTheDocument();
   });
 
   it('offers to write one when there is no file, and to change your mind', async () => {

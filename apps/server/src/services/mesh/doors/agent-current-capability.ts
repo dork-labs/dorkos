@@ -63,6 +63,17 @@ export function withoutPrivateToTheAgent(manifest: object): Record<string, unkno
   return kept;
 }
 
+let heartbeatHandedOver: ((caller: CapabilityHandlerContext, agentId: string) => void) | undefined;
+
+/**
+ * Install (or clear) what marks an agent's turn that is handed a `HEARTBEAT.md` which carries a mark.
+ *
+ * @param next - Told of each such read before it answers; `undefined` clears it.
+ */
+export function setHeartbeatHandedOver(next: typeof heartbeatHandedOver): void {
+  heartbeatHandedOver = next;
+}
+
 /** The deps, or a fault: the composition root always wires them. */
 function depsOf(deps: CapabilityDeps): AgentHomeDeps {
   if (!deps.agentHomeDeps) throw new Error('Agent folders are not wired on this server.');
@@ -143,6 +154,8 @@ export const agentCurrentCapability = defineCapability({
       // Nothing private is read for another agent, so nothing private can leave.
       return withoutPrivateToTheAgent(manifest) as z.infer<typeof AgentAtFolderSchema>;
     }
+    // An agent handed its HEARTBEAT.md takes what the file carries, as reading it would.
+    if (context.identity) heartbeatHandedOver?.(context, String(manifest.id));
     const agent: Record<string, unknown> = {
       ...manifest,
       soulContent: await readConventionFile(home, CONVENTION_FILES.soul),

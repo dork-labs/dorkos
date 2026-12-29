@@ -33,6 +33,10 @@ export const SESSION_RELAY_SAYS = {
   notTheOwner: 'Only you can change this, in the app on this computer.',
   /** A change to a link that is not there. */
   notLinked: 'This computer isn’t linked.',
+  /** Full control before this computer has an owner. */
+  noOwner: 'Create an owner account first.',
+  /** A link replaced since the change was asked for. */
+  linkChanged: 'The link changed. Try again.',
 } as const;
 
 /** Every refusal these doors answer with, by tool code. */
@@ -44,4 +48,6 @@ export const SESSION_RELAY_TOOL_REFUSALS: Readonly<Record<string, SessionRelayTo
     alsoSays: [SESSION_RELAY_SAYS.elsewhere],
   },
   SESSION_RELAY_NOT_LINKED: { code: 'conflict', detail: SESSION_RELAY_SAYS.notLinked },
+  SESSION_RELAY_NO_OWNER: { code: 'conflict', detail: SESSION_RELAY_SAYS.noOwner },
+  SESSION_RELAY_LINK_CHANGED: { code: 'conflict', detail: SESSION_RELAY_SAYS.linkChanged },
 };

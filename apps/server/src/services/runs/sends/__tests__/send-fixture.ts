@@ -14,6 +14,7 @@ import {
   installPrograms,
   type FixtureKey,
 } from '../../../../lib/program-reach/__tests__/program-fixture.js';
+import { touchesRunLaterPlace } from '../../../session/launch/launch-caller.js';
 import { createRunRecord, type RunRecord } from '../../index.js';
 import { SendClaims } from '../send-claims.js';
 import type { DirectSendDeps } from '../send-deps.js';
@@ -72,6 +73,7 @@ export function sendWorld(keys: readonly FixtureKey[] = [], savedKeyId?: string)
     agentExists: (id) => agents.has(id),
     admits: (id, sender) => sendPolicyAdmits(readSendPolicy(db, id).policy, sender),
     pausedAgent: (id) => (id === AGENT && world.paused ? 'Owl' : undefined),
+    runsFilesLater: touchesRunLaterPlace,
     programName: (keyId) => `Bot ${keyId}`,
     agentName: (id) => agents.get(id) ?? 'an agent',
     callingChat: async () => undefined,

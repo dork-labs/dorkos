@@ -198,6 +198,7 @@ describe('the space, account, tunnel, hub and computer codes', () => {
       ['space_muted', 403],
       ['space_slow_mode', 429],
       ['space_rules_not_accepted', 403],
+      ['space_wake_choice_required', 403],
       ['space_limit_reached', 409],
       ['space_unsupported', 409],
       ['spaces_disabled', 404],

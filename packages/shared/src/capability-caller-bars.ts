@@ -8,6 +8,7 @@ export * from './capability-connector-program.js';
 export * from './capability-decision-subjects.js';
 export * from './capability-package-source.js';
 export * from './capability-place-bar.js';
+export * from './capability-mini-app-bar.js';
 
 /**
  * The caller bars a capability may declare on its HTTP surface
@@ -76,6 +77,9 @@ export * from './capability-place-bar.js';
  *   for one (`lib/http/connector-program-bar.ts`): the check their hand routes run, for the declared
  *   door (`HttpSurface.connectorProgramDoor`), in its order and words. Not the `program` bar, which
  *   refuses every other caller with one sentence and never takes an approval token beside a key.
+ * - `mini-app`: one of a mini app's own doors, named by `HttpSurface.miniAppDoor` ({@link MiniAppDoor},
+ *   `routes/mini-app-bar.ts`, DOR-4978), for the mini app the path names. An agent may pass it, so it
+ *   proves nobody's authority: never with an audience or an MCP surface, and on its own path only.
  */
 export type HttpCallerBar =
   | 'account-decision'
@@ -91,7 +95,8 @@ export type HttpCallerBar =
   | 'decision-authority'
   | 'package-source'
   | 'place'
-  | 'connector-program';
+  | 'connector-program'
+  | 'mini-app';
 
 /** The one sentence the `decision-authority` bar refuses with (`person_only`, or `unauthenticated`). */
 export const DECISION_AUTHORITY_REFUSAL =
@@ -154,6 +159,11 @@ export function barStandsInForPerson(bar: HttpCallerBar | undefined): boolean {
  *   the front door.
  * - `model settings`: the DorkOS model setup (`PUT /api/runtimes/doe/inference`): this computer,
  *   the `account-owner` bar, then the front door.
+ * - `chatting from the web`: what the web may do here (`PATCH /api/session-relay/level`): the
+ *   owner in person, `operator_only` in two sentences of its own.
+ * - `network access`: opening DorkOS to the network (`POST /api/lan-access`): the cookie bar, the
+ *   trusted-caller bar, then the front door. Asked per call (the `frontDoorPerCall` request
+ *   fact), since turning it off asks nobody.
  */
 export const FRONT_DOOR_SUBJECTS = [
   'remote access',
@@ -164,6 +174,8 @@ export const FRONT_DOOR_SUBJECTS = [
   'sign-in checks',
   "a runtime's sign-in",
   'model settings',
+  'chatting from the web',
+  'network access',
 ] as const;
 
 /** One of {@link FRONT_DOOR_SUBJECTS}. */
@@ -281,6 +293,9 @@ export const ACCOUNT_OWNER_SENTENCES = [
   // Running a message that waits for a chat's background work now (`POST /api/sessions/:id/process/switch`).
   'Only you can switch now, from the DorkOS app.',
   'Only the owner of this DorkOS can switch a chat now.',
+  // Clearing the mark on an agent's HEARTBEAT.md (`heartbeat.clear_file_mark`).
+  'Only a person can clear a file’s mark, in the DorkOS app.',
+  'Only the owner of this DorkOS can clear a file’s mark.',
 ] as const;
 
 /** One of {@link ACCOUNT_OWNER_SENTENCES}. */
@@ -358,6 +373,7 @@ export interface PersonAtThisComputerCopy {
  *   link and a yes to a held-back package (`routes/marketplace/`).
  * - `where packages come from`: adding a package source (`POST /api/marketplace/sources`).
  * - `chatting from the web`: raising what the web may do here (`PATCH /api/session-relay/level`).
+ * - `Network access`: opening DorkOS to the network (`POST /api/lan-access`).
  * - `which setup commands run here`: a person's yes to a workspace's setup or removal commands
  *   (`workspaces.create_workspace`, `workspaces.delete`, DOR-4978), as their hand routes held it.
  * - `connected apps`: sending an app's updates to an agent or mini app
@@ -365,7 +381,9 @@ export interface PersonAtThisComputerCopy {
  * - `the keys DorkOS uses to reach apps`: saving one (`routes/connector-providers.ts`).
  * - `the DorkOS account`: what runs on its credits by default (`PUT /api/cloud/credits/default`).
  * - `which document routes are on`: allowing a document's event route
- *   (`routes/canvas-doc-route-controls.ts`).
+ *   (`canvas.allow_doc_route`, DOR-4978).
+ * - `the secrets extensions hold`: a person saving a mini app's secret (`extensions.set_secret`,
+ *   DOR-4978), as `PUT /api/extensions/:id/secrets/:key` held it.
  */
 export const STEP_UP_SUBJECTS = [
   "a runtime's sign-in",
@@ -382,12 +400,14 @@ export const STEP_UP_SUBJECTS = [
   'which code runs here',
   'where packages come from',
   'chatting from the web',
+  'Network access',
   'which Shape runs here',
   'which setup commands run here',
   'connected apps',
   'the keys DorkOS uses to reach apps',
   'the DorkOS account',
   'which document routes are on',
+  'the secrets extensions hold',
 ] as const;
 
 /** One of {@link STEP_UP_SUBJECTS}. */
@@ -483,12 +503,28 @@ export const INPUT_REFUSAL_SENTENCES = [
   'Use an extension id in lowercase, like my-extension.',
   'Use a valid extension ID.',
   'Send ?project=<folder>.',
+  // A mini app's video link (`extensions.create_media_ticket`).
+  'Use a path inside this app.',
+  // Answering what a mini app asks (`extensions.answer_decision` and siblings), with `issues`.
+  'Send an action, and keep notes under 2000 characters.',
+  'Send { accept: true | false }.',
+  // The rooms a mini app may use (`extensions.get_room_access`, `extensions.set_room_access`).
+  'Use a valid mini app ID.',
+  'Pick at most 50 rooms.',
+  // Starting work in a new chat for a mini app (`extensions.start_work`).
+  'Keep the prompt, title and reason within their length limits.',
   // Confirming a chat connection's settings (`relay.confirm_connection_settings`).
   'Say which settings you confirmed.',
+  // What the web may do here (`session-relay.set_level`, DOR-4978), with the failure's `issues`.
+  'Choose chat or full.',
+  // The network access switch (`lan-access.set`, DOR-4978), with the failure's `issues`.
+  'Send { "enabled": true } or { "enabled": false }.',
   // Reading a message's delivery status (`relay.get_delivery_status`, DOR-4978).
   'That isn’t a message id.',
   // Finishing one of a document's file saves (`canvas.recover_doc_file_save`, DOR-4978).
   'That save recovery request isn’t valid.',
+  // Allowing one of a document's routes (`canvas.allow_doc_route`, DOR-4978).
+  'The route request is not valid.',
   // A chat's own canvas, and cancelling a chat's handoff (`sessions.*_canvas*`,
   // `sessions.cancel_continue`, DOR-4978).
   'That chat id isn’t valid.',

@@ -29,6 +29,7 @@ import { stopChatTurn } from '../../intents/stop-chat-turn.js';
 import { answerChatTurn } from '../../intents/answer-chat-turn.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import { RemoteChatQueue } from '../remote-chat-queue.js';
+import { clearRemoteRows } from '../remote-row-changes.js';
 import { RemoteLeases } from '../remote-lease.js';
 import {
   installRemoteRunRouting,
@@ -94,7 +95,7 @@ beforeEach(() => {
     list: (sessionId) => queue.list(sessionId),
     edit: (sessionId, id, edit) => queue.edit(sessionId, id, edit),
     remove: (sessionId, id) => queue.remove(sessionId, id),
-    clear: (sessionId) => queue.clear(sessionId),
+    clear: (sessionId) => clearRemoteRows(undefined, queue, sessionId),
   });
 });
 afterEach(() => {

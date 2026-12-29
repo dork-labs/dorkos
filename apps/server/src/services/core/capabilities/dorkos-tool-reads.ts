@@ -368,7 +368,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'errors.report': 'local',
   'workbench.check_port': 'local',
   // This install's own feedback reports (DOR-4978): the person's own words and a status each.
-  // Local only while `POST /api/feedback` refuses agent callers; if it ever takes words from a
+  // Local only while `feedback.create` refuses agent callers; if it ever takes words from a
   // room guest or a bridged sender, this becomes `outside`.
   'feedback.list_mine': 'local',
   // Opening and closing a terminal (DOR-4978): an id DorkOS made, and nothing.
@@ -467,7 +467,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   // A person's move of an old persona into SOUL.md (DOR-4978).
   'agent.migrate_persona': 'local',
   // The agent a folder belongs to: the team's own agent files; another agent gets no instructions.
-  'agent.current': 'local',
+  // Hands an agent its own HEARTBEAT.md, so it marks with what that file carries.
+  'agent.current': 'self',
   // Chat from the web (DOR-4978): a status, browser labels and passkey labels. Only the status
   // reaches an agent, without the hub's address or the linked name.
   'session-relay.status': 'local',
@@ -477,6 +478,7 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'session-relay.pause': 'local',
   'session-relay.end_presence': 'local',
   'session-relay.unlink': 'local',
+  'session-relay.set_level': 'local',
   'approvals.withdraw': 'local',
   'local_browser.state': 'local',
   'local_browser.ask_person': 'local',
@@ -542,6 +544,8 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'heartbeat.status': 'local',
   'heartbeat.wakers_off': 'local',
   'heartbeat.choose_triage_credits': 'local',
+  // A person's: answers whether the mark was cleared.
+  'heartbeat.clear_file_mark': 'local',
   // A chat's run records: statuses, ids, endings and fixed DorkOS lines. A
   // turn's words stay in its queue row and its runtime's transcript (§4.1).
   'runs.chat_runs': 'local',
@@ -562,6 +566,9 @@ export const DORKOS_TOOL_READS: Readonly<Record<string, DorkosToolRead>> = {
   'space-computers.list': 'local',
   'space-computers.get': 'local',
   'space-computers.rename': 'local',
+  // Where an agent runs: ids the home minted, a phase and a time (W18).
+  'agents.placement': 'local',
+  'agents.place': 'local',
   // The work graph's tree and work reads (DOR-4970): ids, states, relations, PR and ticket
   // references and dates, never a title or a chat's words.
   'work-graph.chat_tree': 'local',

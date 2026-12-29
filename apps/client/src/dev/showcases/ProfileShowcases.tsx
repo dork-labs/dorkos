@@ -109,6 +109,7 @@ function fixtureHeartbeat(): HeartbeatStatus {
     nextBeatAt: minutesFromNow(12),
     skippedReason: null,
     fileError: null,
+    fileMark: null,
     lastBeats: [
       {
         id: 'beat-3',

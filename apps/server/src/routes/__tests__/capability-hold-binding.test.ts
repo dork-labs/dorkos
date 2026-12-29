@@ -82,7 +82,7 @@ const capabilities = [
 ];
 const registry = composeRegistry([{ name: 'testbinding', capabilities }], { logger: noopLogger });
 
-/** The hand hold, with the binding `holdExtensionPowerChange` builds. */
+/** The hand hold, with the binding a hand route builds. */
 const hand = new Hono<ApiEnv>();
 hand.post('/grant', (c) =>
   holdForStepUp(c, {

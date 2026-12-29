@@ -573,7 +573,7 @@ describe('a pause between a queued turn’s start and its first model request (D
     releaseLongTurn?.();
     await vi.waitFor(() => expect(atModelRequest).toBeDefined(), { timeout: 2000 });
     // Pinned: its turn_start is out and its row is off the queue.
-    expect(events).toContainEqual({ phase: 'started', messageId: row!.id, sessionId });
+    expect(events.some((e) => e.phase === 'started' && e.messageId === row!.id)).toBe(true);
     expect(listQueuedMessages(sessionId)).toEqual([]);
 
     await pauses.pause(BETA.id, PERSON, 'demo pause');

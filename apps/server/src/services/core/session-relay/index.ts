@@ -40,6 +40,8 @@ import { AgentComputerReadServer } from './agent-computer-server.js';
 import { AgentSyncServer } from './agent-sync/agent-sync-server.js';
 import { ComputerRules } from './rules-copy/computer-rules.js';
 import { RulesDisk } from './rules-copy/rules-disk.js';
+import { composeRunnerLeases, leasesFollowPin } from './runner-lease/compose-leases.js';
+import type { RunnerLeases } from './runner-lease/runner-leases.js';
 import { recordRelayAudit, recordRelayHomeRefusal, relayAuditWriter } from './relay-audit.js';
 import { RelayDeviceStore, announceNewDevice } from './relay-devices.js';
 import { RelayPresence } from './relay-presence.js';
@@ -48,7 +50,12 @@ import { RelayDialer } from './relay-dialer.js';
 import type { RelayDialerDeps } from './dialer/relay-dialer-types.js';
 import { connectRelaySocket } from './dialer/relay-socket.js';
 import { HomeRefusalRun } from './dialer/home-refusals.js';
-import { attachedToHome, relayDialGate, type RelayDialFacts } from './dialer/relay-dial-gate.js';
+import {
+  attachedToHome,
+  gatedDial,
+  relayDialGate,
+  type RelayDialFacts,
+} from './dialer/relay-dial-gate.js';
 import { linkOverPipe, type PipeLinkTicket } from './link/link-over-pipe.js';
 import type { LinkToHubResult } from './relay-link.js';
 import { currentServerRole } from '../../../lib/server-role.js';
@@ -116,14 +123,6 @@ function liveDialFacts(read: () => RelayPin | null = () => readRelayPin()): Rela
  */
 export function dialablePin(read: () => RelayPin | null = () => readRelayPin()): RelayPin | null {
   return relayDialGate(liveDialFacts(read)).pin;
-}
-
-/**
- * Whether the dial may go on past the pin: an owner account exists, or this
- * is an agent computer's own link to its home, which has no owner of its own.
- */
-function dialOwnerFact(): boolean {
-  return relayDialGate(liveDialFacts()).ownerOk;
 }
 
 let devices: RelayDeviceStore | null = null;
@@ -228,10 +227,29 @@ function computerRules(): ComputerRules {
     rulesCopies = new ComputerRules({
       pin: () => readRelayPin(),
       agents: agentSyncServer(),
+      leases: { holds: (agentId) => computerRunnerLeases().holds(agentId) },
       disk,
     });
   }
   return rulesCopies;
+}
+
+let runnerLeases: RunnerLeases | null = null;
+
+/**
+ * This computer's runner leases (W18): which agents it may run now, by its own
+ * clock, and what their end stops (`runner-lease/compose-leases.ts`). Made on
+ * first use.
+ *
+ * @internal Exported for testing.
+ */
+export function computerRunnerLeases(): RunnerLeases {
+  runnerLeases ??= composeRunnerLeases({
+    agents: agentSyncServer,
+    rules: computerRules,
+    endChatsUnder: (folder, stopped) => wiring?.endChatsUnder?.(folder, stopped),
+  });
+  return runnerLeases;
 }
 
 /**
@@ -272,16 +290,19 @@ function recordHomeRefusal(refusal: RelayHomeRefusal): void {
 export function createSessionRelayDialer(
   connect: RelayDialerDeps['connect'] = connectRelaySocket
 ): RelayDialer {
+  const gate = gatedDial(() => liveDialFacts());
   return new RelayDialer({
-    // Every way in reads the one gate (`dialer/relay-dial-gate.ts`).
-    readPin: () => dialablePin(),
-    ownerExists: () => dialOwnerFact(),
+    // Every way in reads the one gate (`dialer/relay-dial-gate.ts`): the pin,
+    // and an owner account or an agent computer's own link to its home.
+    ...gate,
+    readPin: () => leasesFollowPin(computerRunnerLeases(), gate.readPin()),
     computerKey: () => computerSigningKey(),
     appVersion: SERVER_VERSION,
     server: new SessionRelayRequestServer(liveRelayDeps(() => wiring)),
     reads: new AgentComputerReadServer(liveReadDeps()),
     agents: agentSyncServer(),
     rules: computerRules(),
+    leases: computerRunnerLeases(),
     kit: sessionRelayKitServer(),
     onLinkState: (state) => sessionRelayPresence().update(state),
     onDevice: (device) => {

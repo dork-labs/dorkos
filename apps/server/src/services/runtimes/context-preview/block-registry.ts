@@ -318,7 +318,7 @@ const TURN_BLOCK_SPECS = {
     'Queued message note',
     'session/context-assembler.ts',
     'state',
-    'When the message was typed during a reply.'
+    'When the message was typed during a reply, or waited over an hour.'
   ),
   staged_context: turn(
     'Staged context',

@@ -8,6 +8,7 @@
  * @module routes/session-continue
  */
 import type { MeshCore } from '@dorkos/mesh';
+import type { SessionStaysOn } from '@dorkos/shared/schemas';
 import type {
   ChatContinueControl,
   ContinueRefusal,
@@ -36,6 +37,8 @@ export interface SessionContinueDeps {
   roomSessionPlace?: RoomSessionPlacePort;
   /** The turn port a model switch's message and a person's move start through (T6c, T6e). */
   turns?: SessionTurns;
+  /** The computer a chat stays on after its agent moved away (W18). */
+  staysOn?: (sessionId: string) => SessionStaysOn | undefined;
 }
 
 /** The code a service refusal answers with, by the status it names. */
@@ -91,7 +94,7 @@ export function sessionContinueControl(deps: SessionContinueDeps): ChatContinueC
           requestId,
           meshCore: deps.meshCore,
           roomSessionPlace: deps.roomSessionPlace,
-          ...(deps.turns ? { turns: deps.turns } : {}),
+          ...(deps.turns ? { turns: { ...deps.turns, staysOn: deps.staysOn } } : {}),
           clientId: clientId || crypto.randomUUID(),
           checkModel: rejectUnknownModel,
           // From the network, the continuing turn runs at the runtime's default at most (DOR-3037).

@@ -44,7 +44,6 @@ import type { WireSessionServicesResult } from './session-services.js';
 import type { StartTelemetryExtensionsAndRuntimesResult } from './telemetry-extensions-runtimes.js';
 import type { ServerRefs } from '../server-refs.js';
 import { spendTapRefusal } from '../../services/connectors/spending/spend-gate.js';
-import { searchAnswerer } from '../../services/search/index.js';
 import { sessionLocationStore } from '../../services/core/runtime-seam/session-location-store.js';
 import {
   describeApprovalCapability,
@@ -173,13 +172,6 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
     },
   };
 
-  // Message search — "where did we talk about X", over the derived index the
-  // reconciler above keeps caught up (message-search spec §6, §7). Always
-  // mounted and read-only. An install whose index is empty answers `[]`, which is
-  // the honest answer and needs no flag; who may see what is resolved per request
-  // through the rooms domain, never from this line.
-  deps.search = { answer: searchAnswerer(db) };
-
   // Template catalog — always available, merges built-in + user templates.
   // Served from the Hono `/api` app, like the saved chat folders beside it.
   deps.templates = { dorkHome };
@@ -231,12 +223,6 @@ export async function mountLateRoutes(refs: ServerRefs, built: MountLateRoutesIn
   // this install can push at all.
   deps.push = { subscriptions: pushSubscriptions, channel: webPushChannel };
   mountedRouters.push('push');
-
-  // The bell and the Activity inbox answer extension decisions here (spec
-  // `flow-multiproject` §7.3). Always mounted: with no extension system it
-  // simply lists nothing.
-  deps.extensionDecisions = { activity: activityService };
-  mountedRouters.push('extension-decisions');
 
   // Extensions — managing them, and each running extension's own API under
   // `/api/ext/:id/*` — when the extension system initialized successfully.

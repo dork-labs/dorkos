@@ -213,6 +213,36 @@ describe('a turn the computer’s runtime opened by itself', () => {
     );
   });
 
+  it.each<[string, Partial<TurnRun>, number, object]>([
+    ['lost contact a moment ago', { ending: 'lost_contact' }, 2_000, { outsider: true }],
+    [
+      'was ended a moment ago with facts owed',
+      { ending: 'stopped', endingDetail: { factsOwed: true } },
+      2_000,
+      { outsider: true },
+    ],
+    ['lost contact past the deadline', { ending: 'lost_contact' }, 5 * 60 * 60_000, {}],
+  ])(
+    'after a clean turn, weighs an earlier one that %s: its work may still report',
+    (_case, over, ago, marks) => {
+      const chatId = chat();
+      const ended = (run: Partial<TurnRun>, at: number) => {
+        const iso = new Date(at).toISOString();
+        const { id } = runOf(chatId, 'settled');
+        db.update(turnRuns)
+          .set({ frozenMarks: '{}', startedAt: iso, endedAt: iso, ending: run.ending })
+          .where(eq(turnRuns.id, id))
+          .run();
+        if (run.endingDetail) store.annotate(id, { endingDetail: run.endingDetail });
+      };
+      ended(over, NOW - ago);
+      ended({ ending: 'completed' }, NOW - 1_000);
+      const fact = runtimeFact(chatId);
+      expect(apply(fact)).toBe(true);
+      expect(JSON.parse(store.frozen.of(fact.runId)!.startMarks!)).toEqual(marks);
+    }
+  );
+
   /** A run of the chat an earlier boot left `status`, asked to stop. */
   function leftover(chatId: string, status: 'started' | 'running'): string {
     const { id } = runOf(chatId, status);

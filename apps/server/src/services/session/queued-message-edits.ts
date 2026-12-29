@@ -32,6 +32,7 @@ import {
   listQueuedMessages,
 } from './message-dispatcher.js';
 import { stopStartingTurns } from './message-dispatcher/state.js';
+import { stopSlotWaits } from './message-dispatcher/slot-hold.js';
 
 /**
  * Whether `messageId` is waiting on `sessionId` right now.
@@ -72,6 +73,8 @@ export interface QueuedMessageEdit {
  * `undefined` means nothing on this session's queue has that id, or a move named
  * an anchor that is not on it — both are a `404` at the route. `'not-yours'`
  * means the edit tried to reword a message another chat sent — a `409`.
+ * `'launching'` means a message for another computer is being sent, or was: the
+ * old words are what went, and the person is told the edit came too late.
  *
  * @param sessionId - The session whose queue holds the message
  * @param messageId - The server-minted message id
@@ -81,7 +84,7 @@ export function editQueuedMessage(
   sessionId: string,
   messageId: string,
   edit: QueuedMessageEdit
-): QueuedMessage | 'not-yours' | 'package-command' | undefined {
+): QueuedMessage | 'not-yours' | 'package-command' | 'launching' | undefined {
   // A chat bound to another computer keeps its words on the home's remote queue (W15).
   const remote = remoteQueueFor(sessionId);
   if (remote) return announced(sessionId, remote.edit(sessionId, messageId, edit));
@@ -124,6 +127,7 @@ export function editQueuedMessage(
  * message anyway one wait-bound later — the person removed it and it would run
  * regardless, which is the worst possible reading of a Remove — and an adopted
  * row's entry has to go the same way, since it is the same kind of entry.
+ * `'launching'`: a message for another computer already being sent stays.
  *
  * @param sessionId - The session whose queue holds the message
  * @param messageId - The server-minted message id
@@ -131,7 +135,7 @@ export function editQueuedMessage(
 export function cancelQueuedMessage(
   sessionId: string,
   messageId: string
-): QueuedMessage | undefined {
+): QueuedMessage | 'launching' | undefined {
   const remote = remoteQueueFor(sessionId);
   if (remote) return announced(sessionId, remote.remove(sessionId, messageId));
   const store = getMessageQueueStore();
@@ -140,6 +144,15 @@ export function cancelQueuedMessage(
   const removed = store.remove(messageId);
   if (removed) emitQueueUpdate(sessionId);
   return removed ? toQueuedMessage(removed) : undefined;
+}
+
+/**
+ * Whether {@link cancelQueuedMessage} took the message off the queue.
+ *
+ * @param removed - Its answer.
+ */
+export function tookOff(removed: ReturnType<typeof cancelQueuedMessage>): boolean {
+  return typeof removed === 'object';
 }
 
 /**
@@ -177,12 +190,14 @@ export function cancelQueuedMessage(
 export function clearQueuedMessages(sessionId: string): QueuedMessage[] {
   const remote = remoteQueueFor(sessionId);
   if (remote) {
-    const removed = remote.clear(sessionId);
-    if (removed.length > 0) emitQueueUpdate(sessionId);
-    return removed;
+    const { removed, own } = remote.clear(sessionId);
+    if (removed > 0) emitQueueUpdate(sessionId);
+    return own;
   }
   // A turn still starting has nothing in its runtime to interrupt yet.
   stopStartingTurns(sessionId);
+  // Nor has one still waiting for an agent program, whose words have no row here.
+  stopSlotWaits(sessionId);
   const store = getMessageQueueStore();
   if (!store) return [];
   const queueKey = queueKeyOf(sessionId);
@@ -196,10 +211,10 @@ export function clearQueuedMessages(sessionId: string): QueuedMessage[] {
 }
 
 /** A remote queue's change, announced to every window like this Mac's. */
-function announced(
+function announced<T extends string>(
   sessionId: string,
-  message: QueuedMessage | undefined
-): QueuedMessage | undefined {
-  if (message) emitQueueUpdate(sessionId);
+  message: QueuedMessage | T | undefined
+): QueuedMessage | T | undefined {
+  if (typeof message === 'object') emitQueueUpdate(sessionId);
   return message;
 }

@@ -8,8 +8,8 @@
  * nobody who was calling; an agent reads it through `dorkos call` and gets no MCP
  * tool for it. A site that cannot be read answers `502 upstream_unavailable` with
  * the hand route's sentence ({@link FEEDBACK_HISTORY_TOOL_REFUSALS}). Sending a
- * report (`POST /api/feedback`, a 2 MB body limit of its own) and the room preview
- * stay hand routes (`routes/feedback.ts`).
+ * report is `feedback.create` (`feedback-send-capability.ts`), beside it in the domain;
+ * the room preview stays a hand route (`routes/feedback.ts`).
  *
  * The site read is wired in by the composition layer (`feedbackHistoryDeps`).
  *
@@ -31,6 +31,7 @@ import {
 import { logger, logError } from '../../../lib/logger.js';
 import { resolveDorkHome } from '../../../lib/dork-home.js';
 import { listMyFeedback } from './feedback-reporter.js';
+import { feedbackSendDepsOf, sendFeedbackCapability } from './feedback-send-capability.js';
 
 /** What the report list reads. */
 interface FeedbackHistoryDeps {
@@ -104,14 +105,17 @@ const listMyFeedbackCapability = defineCapability({
   },
 });
 
-/** This install's feedback reports, on `/api/feedback/mine` on every server. */
-export const feedbackHistoryDomain: CapabilityDomain = {
+/** This install's feedback reports, sent and read back, on every server. */
+export const feedbackDomain: CapabilityDomain = {
   name: 'feedback',
-  assertDeps: feedbackHistoryDepsOf,
-  capabilities: [listMyFeedbackCapability],
+  assertDeps: (deps) => {
+    feedbackHistoryDepsOf(deps);
+    feedbackSendDepsOf(deps);
+  },
+  capabilities: [listMyFeedbackCapability, sendFeedbackCapability],
 };
 
-/** The real reader for {@link feedbackHistoryDomain}: this install's own reports, from the site. */
+/** The real reader for {@link feedbackDomain}: this install's own reports, from the site. */
 export const feedbackHistoryDeps = {
   list: () => listMyFeedback({ dorkHome: resolveDorkHome() }),
 };

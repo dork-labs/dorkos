@@ -213,6 +213,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'PATCH /api/todo-promises/:id',
       'PUT /api/todo-promises/:id/confirmation',
       'POST /api/agents/:agentId/resume',
+      // Clearing the mark on a HEARTBEAT.md: `act`, no network mode, so the dispatcher refuses the network.
+      'POST /api/agents/:agentId/heartbeat/clear-mark',
       'POST /api/agents/:agentId/mcp-servers',
       'PATCH /api/agents/:agentId/mcp-servers/:name',
       'DELETE /api/agents/:agentId/mcp-servers/:name',
@@ -226,6 +228,8 @@ const ALLOWED_ON_NETWORK: Readonly<Record<string, readonly string[]>> = {
       'DELETE /api/program-claims',
       // Renaming a computer (W5): `act`, no network mode, so the dispatcher refuses the network.
       'PATCH /api/space-computers/:hostId',
+      // Moving an agent to another computer (W18): `act`, no network mode, so refused.
+      'PUT /api/agents/:agentId/placement',
       // Continuing a chat on another runtime (DOR-5552): `act`, no network mode, so refused.
       'POST /api/sessions/:sessionId/continue-on-runtime',
       // Where usage data goes (DOR-5000): `act`, no network mode, so refused, and

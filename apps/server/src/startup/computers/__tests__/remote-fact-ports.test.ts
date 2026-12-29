@@ -3,6 +3,9 @@
  * come ahead of its clock (step W17, C4 and R8): one audit row each, read by
  * whoever linked the computer, and one event on the computer's record.
  */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ulid } from 'ulidx';
 import { eq, turnRuns, wireReceipts, type Db } from '@dorkos/db';
@@ -22,14 +25,18 @@ import {
 } from '../../../services/runs/index.js';
 import { resetRecordPorts, setRecordPorts } from '../../../services/runs/records/index.js';
 import { ChatComputerBindings } from '../../../services/runs/remote-runs/chat-bindings.js';
+import type { RemoteFactPorts } from '../../../services/runs/remote-runs/remote-facts.js';
 import { runCarriesOutsiderMark } from '../../../services/runs/turn-levels/run-marks.js';
 import { createRunWireReceiver } from '../../../services/runs/wire-receipts/index.js';
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
 import {
+  MoveStore,
   PlacementSync,
   installSpaceComputerStore,
+  spaceComputerStore,
 } from '../../../services/space-computers/index.js';
 import type { RemoteRunOpened } from '../../../services/runs/remote-runs/remote-facts.js';
+import { startSpaceComputers } from '../../space-computers.js';
 import {
   recordLateMark,
   recordRemoteRunOpened,
@@ -39,6 +46,7 @@ import {
 
 const LINKER = 'acct_made_up_linker';
 const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
+const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
 const BOOT = '01KJXYKJYW4N8QGQ5W4GB6YB01';
 
 let db: Db;
@@ -80,6 +88,7 @@ describe('a run a computer opened, or tried to (C4)', () => {
       sessionId: 'chat-1',
       runId: RUN,
       agentId: null,
+      namedAgentId: null,
     });
     const [row] = rows();
     expect(row).toMatchObject({
@@ -101,6 +110,7 @@ describe('a run a computer opened, or tried to (C4)', () => {
       sessionId: 'chat-1',
       runId: RUN,
       why: 'a run id already taken',
+      namedAgentId: AGENT,
     });
     expect(rows()[0]).toMatchObject({
       action: 'hub.relay.run.refused',
@@ -124,7 +134,7 @@ describe('many runs a computer was refused, or that wait, in one minute', () => 
     );
     told = (kind, host = hostId) =>
       ports.opened!({
-        ...{ hostId: host, bootId: BOOT, sessionId: 'chat-1', runId: ulid() },
+        ...{ hostId: host, bootId: BOOT, sessionId: 'chat-1', runId: ulid(), namedAgentId: null },
         ...(kind === 'opened'
           ? { kind, agentId: null }
           : kind === 'refused'
@@ -194,6 +204,59 @@ describe('a mark that came after its run was over', () => {
   });
 });
 
+describe('the agent of a run a computer opened', () => {
+  let home: string;
+  let placements: PlacementSync;
+  let ports: RemoteFactPorts;
+  const opened = () => {
+    const { agentId } = ports.keepAgents(hostId, { agentId: AGENT });
+    const event = { hostId, bootId: BOOT, sessionId: 'chat-1', runId: RUN, namedAgentId: AGENT };
+    recordRemoteRunOpened({ kind: 'opened', ...event, agentId });
+    return { agentId, reason: rows().at(-1)!.reason };
+  };
+
+  beforeEach(async () => {
+    home = mkdtempSync(join(tmpdir(), 'dorkos-remote-fact-ports-'));
+    await startSpaceComputers({ db, dorkHome: home, role: 'computer' });
+    placements = new PlacementSync(db);
+    placements.place(AGENT, recordId);
+    placements.beginSync(recordId, AGENT, 1);
+    placements.synced(recordId, AGENT, 1, { homePath: '/c/home', deskPath: '/c/desk' });
+    ports = remoteFactPorts(db, () => 'box-made-up');
+  });
+  afterEach(() => {
+    installAgentSync(null);
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  it('is kept while it is synced to that computer, by the reference the report came under', () => {
+    expect(opened()).toEqual({
+      agentId: AGENT,
+      reason: `boot ${BOOT}; chat chat-1; agent ${AGENT}`,
+    });
+  });
+
+  it('is not kept while it leaves that computer, and the row still names it (W18, C4)', () => {
+    const toHostId = spaceComputerStore()!
+      .all()
+      .find((one) => one.kind === 'own')!.id;
+    new MoveStore(db).begin({ agentId: AGENT, fromHostId: recordId, toHostId, askedBy: LINKER });
+    placements.leaving(recordId, AGENT);
+    expect(opened()).toEqual({
+      agentId: null,
+      reason: `boot ${BOOT}; chat chat-1; agent ${AGENT}, leaving this computer`,
+    });
+  });
+
+  it('is only that computer’s word once it runs elsewhere, and the row says so', () => {
+    placements.unplace(AGENT);
+    expect(opened()).toEqual({
+      agentId: null,
+      reason: `boot ${BOOT}; chat chat-1; agent not synced; the computer named ${AGENT}`,
+    });
+  });
+});
+
 describe('a computer’s reports ahead of the home’s clock (R8)', () => {
   it('writes one audit row and one event on its record', () => {
     recordReportsAhead(hostId);
@@ -223,6 +286,7 @@ describe('the agent of a run a computer opened by itself', () => {
         channel: () => null,
         reported: () => null,
         facts: async () => null,
+        leaving: () => false,
       })
     );
   }

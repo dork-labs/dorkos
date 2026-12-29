@@ -6,6 +6,7 @@
  *
  * @module services/heartbeats/raises/beat-marks
  */
+import type { TurnPermissionBound, TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { inArray, eq } from 'drizzle-orm';
 import { heartbeatBeats, type Db } from '@dorkos/db';
 import type { ReadMarkSource } from '@dorkos/shared/computer-records';
@@ -55,4 +56,24 @@ export function startSourcesFor(mark: BeatsMark): ReadMarkSource[] {
   return mark === 'unknown'
     ? [{ kind: 'unknown', reason: 'pre-upgrade-beat-record' }]
     : [{ kind: 'unknown' }];
+}
+
+/**
+ * Every bound of two ceilings together, so each still holds. Undefined when neither has any.
+ *
+ * @param a - One ceiling.
+ * @param b - The other.
+ */
+export function combineCeilings(
+  a: TurnPermissionCeiling | undefined,
+  b: TurnPermissionCeiling | undefined
+): TurnPermissionCeiling | undefined {
+  const all = [a, b].flatMap((c): TurnPermissionBound[] =>
+    c === undefined
+      ? []
+      : Array.isArray(c)
+        ? [...(c as TurnPermissionBound[])]
+        : [c as TurnPermissionBound]
+  );
+  return all.length === 0 ? undefined : all.length === 1 ? all[0] : all;
 }

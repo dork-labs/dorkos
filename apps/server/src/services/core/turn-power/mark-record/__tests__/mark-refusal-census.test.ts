@@ -139,6 +139,8 @@ const NOT_GATES: Record<string, string> = {
   'startup/agent-tool-reach/background-calls.ts':
     'names the mark on a background call’s audit line',
   'services/session/turn-port/turn-rules/holder.ts': 'keeps the marks and hands them out',
+  'services/runtimes/claude-code/sessions/slot-wait/warm-pool-options.ts':
+    'orders the line for a free program: a marked turn waits its place, and still runs',
   'services/conversations/chat-messages/chat-message-ceiling.ts':
     'a message waits for the turn to end instead of joining it; it is still delivered',
   'services/conversations/chat-messages/report-back/durable-report-back.ts':

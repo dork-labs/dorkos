@@ -22,6 +22,8 @@ import type { ComputerRules } from '../rules-copy/computer-rules.js';
 import type { PauseConfigFrame } from '@dorkos/shared/wire/pause-config';
 import type { TurnRequestFrame } from '@dorkos/shared/wire/turns';
 import type { KitServer } from '../wire-clients/kit-server.js';
+import type { OutboxSender } from '../wire-clients/outbox/outbox-sender.js';
+import type { RunnerLeases } from '../runner-lease/runner-leases.js';
 
 /** The few things the dialer needs from a WebSocket, so tests can stand in for one. */
 export interface RelaySocket {
@@ -103,10 +105,22 @@ export interface RelayDialerDeps {
     ): void;
   };
   /**
+   * This computer's runner leases (step W18): named in `hello` and in each
+   * status, renewed only by a status answer, and the gate every `turn.start`
+   * passes. None, no lease is held and no lease feature is named.
+   */
+  leases?: Pick<RunnerLeases, 'features' | 'apply' | 'now' | 'held' | 'holds' | 'stopped'>;
+  /**
    * Runs the home's kit calls on an agent-computer pin (step W13); named in
    * `hello` only on such a pin. None, no kit.
    */
   kit?: Pick<KitServer, 'features' | 'connect'>;
+  /**
+   * Sends this computer's facts and records (W14) once the home answered a
+   * connection's first status, and names the reports it sends in `hello`.
+   * Composed by the computer entry (W20); none, nothing is named or sent.
+   */
+  outbox?: Pick<OutboxSender, 'attach' | 'detach'> & { features(): readonly string[] };
   /** Open a WebSocket to `url` with these headers. */
   connect: (url: string, headers: Record<string, string>) => RelaySocket;
   /** The clock; injectable for tests. */

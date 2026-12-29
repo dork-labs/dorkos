@@ -954,11 +954,11 @@ export class RoomCanvasService {
    * One document, content included.
    *
    * @param roomId - The room.
-   * @param documentId - The document.
+   * @param which - The document, by its id; or content, for the one opening it would refresh.
    * @returns The document, or `null` when the room does not hold it.
    */
-  get(roomId: string, documentId: string): CanvasDocument | null {
-    return this.canvas.get(roomScope(roomId), documentId);
+  get(roomId: string, which: string | UiCanvasContent): CanvasDocument | null {
+    return this.canvas.get(roomScope(roomId), which);
   }
 
   /**

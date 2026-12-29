@@ -35,8 +35,17 @@ export type HeartbeatFileRead =
       body: string;
       hash: string;
       mtimeMs: number;
+      /** The whole file, for the version it is. */
+      text?: string;
     }
-  | { kind: 'invalid'; error: string; body: string; hash: string; mtimeMs: number };
+  | {
+      kind: 'invalid';
+      error: string;
+      body: string;
+      hash: string;
+      mtimeMs: number;
+      text?: string;
+    };
 
 /**
  * A stable hash of a frontmatter value, so the runner can tell whether the
@@ -101,6 +110,7 @@ export async function readHeartbeatFile(agentPath: string): Promise<HeartbeatFil
       body: parsed.body,
       hash: hashFrontmatter(text),
       mtimeMs,
+      text,
     };
   }
   return {
@@ -109,6 +119,7 @@ export async function readHeartbeatFile(agentPath: string): Promise<HeartbeatFil
     body: parsed.body,
     hash: hashFrontmatter(parsed.frontmatter),
     mtimeMs,
+    text,
   };
 }
 

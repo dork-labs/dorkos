@@ -456,7 +456,7 @@ const CASES: ContractCase[] = [
     name: 'starting work from an extension that is not installed is not_running',
     method: 'POST',
     path: `/api/extensions/${MISSING}/start-work`,
-    body: {},
+    body: { project: '/made-up', prompt: 'Hi', title: 'Hi', reason: 'Hi' },
     expect: {
       status: 409,
       headers: PROBLEM_TYPE_A2,

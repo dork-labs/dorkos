@@ -205,7 +205,7 @@ const KIND: Record<Exclude<Row, 'revoked agent'>, CallerKind> = {
 /** One write: its method, its path under `/api/rooms`, its body, and the ids its path names. */
 export interface Write {
   readonly id: string;
-  readonly method: 'post' | 'patch';
+  readonly method: 'post' | 'put' | 'patch' | 'delete';
   readonly path: string;
   readonly params: object;
   readonly body: object;

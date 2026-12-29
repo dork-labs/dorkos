@@ -31,7 +31,8 @@
 import { isExtensionCapabilityId, type CapabilityTier } from '@dorkos/shared/capabilities';
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { namedInstructionFields } from '../../services/core/operator/agent-file-inputs.js';
-import { LOWEST_LEVEL, isSavedKey, programTurnOf } from './program-reach.js';
+import { NO_KEY_REFUSAL } from './no-key-doors.js';
+import { LOWEST_LEVEL, isFullAutonomy, isSavedKey, programTurnOf } from './program-reach.js';
 
 /**
  * A capability's answer for a program's key.
@@ -180,6 +181,7 @@ const BY_LEVEL = [
 
 /** The capabilities only a key at Full autonomy runs. An id is here or in {@link BY_LEVEL}, never both. */
 const FULL_ONLY = [
+  'lan-access.set',
   'marketplace.apply_updates',
   'marketplace.create_dev_link',
   'marketplace.install_package',
@@ -208,6 +210,8 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   // Syncing a project's agent files and moving a skill are a person's.
   'harness.create_sync': 'person',
   'harness.move_skill': 'person',
+  // A person writes a report and presses Send.
+  'feedback.create': 'person',
   // To-dos and promises are kept by an agent or a person, and a key is neither.
   'todo_promises.add': 'person',
   'todo_promises.update': 'person',
@@ -230,6 +234,21 @@ export const KEY_WRITES: Readonly<Record<string, KeyWriteAnswer>> = {
   'sessions.update_canvas_document': 'person',
   'sessions.close_canvas_document': 'person',
   'sessions.set_canvas_editing': 'person',
+  // One mini app's own data, secrets, settings and video links: its page, its person or an agent.
+  'extensions.save_data': 'person',
+  'extensions.save_prefs': 'person',
+  'extensions.create_media_ticket': 'person',
+  'extensions.set_secret': 'person',
+  'extensions.remove_secret': 'person',
+  'extensions.set_setting': 'person',
+  'extensions.reset_setting': 'person',
+  // What it sends as the person, from their own window: a forward, a reply, a read mark.
+  'extensions.forward': 'person',
+  'extensions.allow_forward': 'person',
+  'extensions.drop_forward': 'person',
+  'extensions.set_forward_agents': 'person',
+  'extensions.reply_in_room': 'person',
+  'extensions.mark_room_read': 'person',
   ...Object.fromEntries(BY_LEVEL.map((id) => [id, 'level' as const])),
   ...Object.fromEntries(FULL_ONLY.map((id) => [id, 'full' as const])),
   // Only a program may call these, and only for its own claims.
@@ -319,7 +338,7 @@ const NEEDS_FULL: KeyRefusal = {
 };
 
 const PERSON_ONLY: KeyRefusal = {
-  error: 'A key can’t do this, whatever its level. Do it in the DorkOS app.',
+  error: NO_KEY_REFUSAL,
   code: 'person_only',
 };
 
@@ -331,9 +350,6 @@ export const KEY_WRITE_TOOL_REFUSALS = {
   KEY_READ_ONLY: { code: 'forbidden', detail: READ_ONLY.error },
   KEY_NEEDS_FULL: { code: 'forbidden', detail: NEEDS_FULL.error },
 } as const;
-
-/** What a key reads for what no key may do: the HTTP doors say it as it is. */
-export const KEY_PERSON_ONLY_SENTENCE = PERSON_ONLY.error;
 
 /**
  * The stated answer for a capability, or `undefined` for one without.
@@ -398,11 +414,6 @@ function byLevel(level: () => TurnPermissionLevel, keyId: string | undefined): K
     mayAsk: asksByLevel,
     runsUnasked: () => isFullAutonomy(level()),
   };
-}
-
-/** Whether a level is Full autonomy: any other, one added later included, is not. */
-function isFullAutonomy({ asks, reach }: TurnPermissionLevel): boolean {
-  return asks === 'never' && reach === 'everything';
 }
 
 /** Whether a call changes the words an agent runs on. */

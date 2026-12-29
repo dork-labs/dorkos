@@ -20,7 +20,7 @@
  *
  * @module services/runs/run-background-work
  */
-import { and, desc, eq, runBackgroundWork, type Db } from '@dorkos/db';
+import { and, desc, eq, isNull, runBackgroundWork, type Db } from '@dorkos/db';
 import {
   ComputerRecordSchema,
   type ComputerRecord,
@@ -56,12 +56,27 @@ export interface RunBackgroundWork {
    */
   runsOf(backgroundWorkId: string): string[];
   /**
-   * The items a run registered, oldest first: what its background copy names
-   * when its turn ends on another computer (W17).
+   * Every item a run registered, oldest first, stopped ones included: what
+   * the cap on items and the marks of a chat's past work count.
    *
    * @param runId - The run.
    */
   itemsOf(runId: string): string[];
+  /**
+   * The items of a run nobody stopped, oldest first: what its background copy
+   * names when its turn ends on another computer (W17).
+   *
+   * @param runId - The run.
+   */
+  unstoppedOf(runId: string): string[];
+  /**
+   * Keep that an item was stopped, so a home that restarts still knows (W18).
+   * The first stop's time stays; an item the run never registered changes nothing.
+   *
+   * @param runId - The run.
+   * @param backgroundWorkId - The runtime's id for the item.
+   */
+  stopped(runId: string, backgroundWorkId: string): void;
 }
 
 /**
@@ -140,6 +155,27 @@ export function createRunBackgroundWork(db: Db, store: RunStore): RunBackgroundW
         .orderBy(runBackgroundWork.registeredAt)
         .all()
         .map((row) => row.id);
+    },
+    unstoppedOf(runId) {
+      return db
+        .select({ id: runBackgroundWork.backgroundWorkId })
+        .from(runBackgroundWork)
+        .where(and(eq(runBackgroundWork.runId, runId), isNull(runBackgroundWork.stoppedAt)))
+        .orderBy(runBackgroundWork.registeredAt)
+        .all()
+        .map((row) => row.id);
+    },
+    stopped(runId, backgroundWorkId) {
+      db.update(runBackgroundWork)
+        .set({ stoppedAt: store.stamp() })
+        .where(
+          and(
+            eq(runBackgroundWork.runId, runId),
+            eq(runBackgroundWork.backgroundWorkId, backgroundWorkId),
+            isNull(runBackgroundWork.stoppedAt)
+          )
+        )
+        .run();
     },
     runsOf(backgroundWorkId) {
       return db

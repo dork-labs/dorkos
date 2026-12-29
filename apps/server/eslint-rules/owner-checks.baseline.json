@@ -175,6 +175,13 @@
           "n": 1,
           "reason": "front door: managed remote access, the front-door caller bar and its hand routes"
         }
+      ],
+      "requirePersonAtThisComputer": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: what the web may do here, the same test its hand route runs (session relay level)"
+        }
       ]
     },
     "lib/http/person-at-this-computer-bar.ts": {
@@ -400,15 +407,6 @@
         }
       ]
     },
-    "routes/extensions-forward.ts": {
-      "isOwnerCaller": [
-        {
-          "class": "e",
-          "n": 1,
-          "reason": "who is calling, or names the owner: a mini app forwards a request as the owner"
-        }
-      ]
-    },
     "routes/front-door-step-up.ts": {
       "readOwnerAccount": [
         {
@@ -425,21 +423,21 @@
         }
       ]
     },
-    "routes/lan-access.ts": {
-      "refuseFrontDoorChange": [
-        {
-          "class": "b",
-          "n": 1,
-          "reason": "front door: network (LAN) access"
-        }
-      ]
-    },
     "routes/mesh-agent-patch-http.ts": {
       "refuseUnlessAccountOwner": [
         {
           "class": "b",
           "n": 2,
           "reason": "front door: patch an agent; which account it spends on"
+        }
+      ]
+    },
+    "routes/mini-app-caller-doors.ts": {
+      "isOwnerCaller": [
+        {
+          "class": "e",
+          "n": 1,
+          "reason": "who is calling, or names the owner: a mini app forwards a request as the owner"
         }
       ]
     },
@@ -599,11 +597,11 @@
       "ownerExists": [
         {
           "class": "b",
-          "n": 5,
+          "n": 4,
           "reason": "front door: session relay on/level/link"
         }
       ],
-      "requirePersonAtThisComputer": [
+      "refuseWebChatCaller": [
         {
           "class": "b",
           "n": 1,
@@ -772,12 +770,21 @@
         }
       ]
     },
-    "services/core/session-relay/index.ts": {
+    "services/core/session-relay-doors/session-relay-capabilities.ts": {
       "ownerExists": [
         {
           "class": "b",
           "n": 1,
-          "reason": "front door: session relay wiring"
+          "reason": "front door: session relay on/level/link"
+        }
+      ]
+    },
+    "services/core/session-relay/dialer/relay-dial-gate.ts": {
+      "ownerExists": [
+        {
+          "class": "b",
+          "n": 1,
+          "reason": "front door: session relay wiring (the dial gate's owner fact, moved from index.ts so the computer entry's dialer reads the same one)"
         }
       ]
     },

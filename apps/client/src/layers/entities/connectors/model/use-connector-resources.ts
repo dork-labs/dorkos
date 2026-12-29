@@ -6,6 +6,7 @@ import type {
   ConnectorLifecycleResult,
 } from '@dorkos/shared/connector-resource-schemas';
 import type { ConnectionId } from '@dorkos/shared/connector-schemas';
+import { CONNECTOR_USAGE_LIMIT_MAX } from '@dorkos/shared/paging';
 import { useTransport } from '@/layers/shared/model';
 import { connectorKeys } from '../api/query-keys';
 import { connectReturnTo } from '../lib/connect-return-to';
@@ -162,7 +163,10 @@ export function useConnectorUsage(connectionId: string | null) {
   return useQuery({
     queryKey: connectorKeys.usage(connectionId ?? ''),
     queryFn: () =>
-      transport.getOperatorConnectorUsage({ connectionId: (connectionId ?? '') as ConnectionId }),
+      transport.getOperatorConnectorUsage({
+        connectionId: (connectionId ?? '') as ConnectionId,
+        limit: CONNECTOR_USAGE_LIMIT_MAX,
+      }),
     enabled: Boolean(connectionId),
   });
 }

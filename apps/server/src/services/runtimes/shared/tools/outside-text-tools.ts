@@ -357,7 +357,7 @@ const LIST_TOOLS: Readonly<Record<string, Readonly<Record<string, { field: strin
  * @param input - The call's input, as an object or its JSON text.
  * @param cwd - The turn's working folder, when known.
  */
-function localReadTargetsOf(
+export function localReadTargetsOf(
   runtime: string,
   toolName: string,
   input: unknown,
@@ -483,6 +483,62 @@ export function clearedInstructionSources(
   } catch {
     return owed.sources;
   }
+}
+
+/** Where a call that may read an agent's marked file runs. */
+export interface MarkedFileReader extends CallPlace {
+  /** False when the turn's home could not be looked up, so no source counts as trusted. */
+  mayTrust?: false;
+}
+
+/** Marks a turn whose call reads an agent's file that carries a mark (`marked-file-reads.ts`). */
+export type MarkedFileReadNote = (
+  runtime: string,
+  sessionId: string,
+  toolName: string,
+  input: unknown,
+  place: MarkedFileReader
+) => void;
+let markedFileRead: MarkedFileReadNote | undefined;
+
+/**
+ * Hand over what marks such a turn (startup), or `undefined` for none.
+ *
+ * @param next - The check, which places the mark itself.
+ */
+export function setMarkedFileReadNote(next: MarkedFileReadNote | undefined): void {
+  markedFileRead = next;
+}
+
+/**
+ * Mark the turn when this call reads an agent's file that carries a mark, as the chat the mark came
+ * from would. Throws when the mark cannot be placed, so the caller can refuse the call.
+ *
+ * @param runtime - The runtime's type.
+ * @param sessionId - The chat making the call, by the id it runs under.
+ * @param toolName - The tool's name as that runtime reported it.
+ * @param input - The call's input, as an object or its JSON text.
+ * @param place - Where the call runs, and the agent it acts as.
+ */
+export function noteMarkedFileRead(
+  runtime: string,
+  sessionId: string,
+  toolName: string,
+  input: unknown,
+  place: MarkedFileReader
+): void {
+  markedFileRead?.(runtime, sessionId, toolName, input, place);
+}
+
+/** The kind of local call a tool makes, by its name; `undefined` for one that reads no files. */
+export function localCallKind(
+  runtime: string,
+  toolName: string
+): 'shell' | 'file' | 'search' | 'list' | undefined {
+  if (SHELL_TOOLS[runtime] === toolName) return 'shell';
+  if (FILE_READ_TOOLS[runtime]?.[toolName] ?? EDIT_TOOLS[runtime]?.[toolName]) return 'file';
+  if (SEARCH_TOOLS[runtime]?.[toolName]) return 'search';
+  return LIST_TOOLS[runtime]?.[toolName] ? 'list' : undefined;
 }
 
 /** Whether an `mcp__server__tool` name is another server's: neither DorkOS's own nor its connected apps'. */

@@ -76,6 +76,8 @@ export type RemoteRunOpened =
       readonly runId: string;
       /** The agent kept, or `null` when the one named is not synced to that computer. */
       readonly agentId: string | null;
+      /** The agent the computer named, kept or not, so the row can always say. */
+      readonly namedAgentId: string | null;
     }
   | {
       readonly kind: 'refused';
@@ -84,6 +86,7 @@ export type RemoteRunOpened =
       readonly sessionId: string;
       readonly runId: string;
       readonly why: string;
+      readonly namedAgentId: string | null;
     }
   | {
       readonly kind: 'waiting';
@@ -309,6 +312,7 @@ export function createRemoteFacts(
       sessionId: fact.sessionId,
       runId: fact.runId,
       agentId: agents.agentId,
+      namedAgentId: fact.agentId ?? null,
     });
     return true;
   }
@@ -346,7 +350,8 @@ export function createRemoteFacts(
     refused(fact, caller, why) {
       if (fact.kind !== 'started' || fact.openedBy !== 'runtime') return;
       const { sessionId, runId } = fact;
-      ports.opened?.({ kind: 'refused', ...caller, sessionId, runId, why });
+      const namedAgentId = fact.agentId ?? null;
+      ports.opened?.({ kind: 'refused', ...caller, sessionId, runId, why, namedAgentId });
     },
 
     waiting(fact, caller, behind) {
@@ -402,7 +407,9 @@ function warningsOf(fact: Extract<RunFact, { kind: 'started' }>): { warningsJson
  * ended for lost contact, or was ended while its computer still owed facts
  * about it, and in a chat with no run the home saw start. An earlier run whose
  * background work may still report into the chat lends its marks too, until
- * that work's deadline.
+ * that work's deadline. Until the same deadline, any run that ended before the
+ * home had heard all of it counts as one the home cannot be sure of, whatever
+ * started since: its work, or what that work read, may never have been told.
  */
 function chatMarks(
   store: RunStore,
@@ -423,16 +430,15 @@ function chatMarks(
       (seen === null || run.endedAt === null || run.endedAt >= seen.startedAt!) &&
       maybeSent(store, run)
   );
-  // After either end a mark may still be on its way, or come from a later boot, which is refused.
-  const unsure = seen === null || endedUnheard(seen) || unseen.length > 0;
-  const base: StoredMarks = unsure ? { outsider: true } : {};
   const now = Date.parse(store.stamp());
-  const working = runs.filter(
-    (run) =>
-      run.endedAt !== null &&
-      !backgroundDeadlinePassed(Date.parse(run.endedAt), now) &&
-      work.itemsOf(run.id).length > 0
+  const recent = runs.filter(
+    (run) => run.endedAt !== null && !backgroundDeadlinePassed(Date.parse(run.endedAt), now)
   );
+  // After either end a mark may still be on its way, or come from a later boot, which is refused.
+  const unsure =
+    seen === null || endedUnheard(seen) || unseen.length > 0 || recent.some(endedUnheard);
+  const base: StoredMarks = unsure ? { outsider: true } : {};
+  const working = recent.filter((run) => work.itemsOf(run.id).length > 0);
   return [...(seen ? [seen] : []), ...unseen, ...working].reduce(
     (marks, run) => unionMarks(marks, marksOfRun(store, run)),
     base

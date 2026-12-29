@@ -133,6 +133,70 @@ export const NETWORK_REACH_PROOFS: Readonly<
       invoke: 'refuses renaming an agent from the network in the clear on /invoke',
     },
   },
+  // A person's answers to a mini app (DOR-4978).
+  'POST /api/extension-decisions/:id/action': {
+    'no-yes': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'refuses a yes to a decision from the network on the REST path',
+      invoke: 'refuses a yes to a decision from the network on /invoke',
+    },
+    'deny-runs': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'takes a no to a decision from the network on the REST path',
+      invoke: 'takes a no to a decision from the network on /invoke',
+    },
+  },
+  'POST /api/extension-decisions/:id/offer': {
+    'no-yes': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'refuses accepting an offer from the network on the REST path',
+      invoke: 'refuses accepting an offer from the network on /invoke',
+    },
+    'no-standing-yes': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'refuses accepting an offer from the network on the REST path',
+      invoke: 'refuses accepting an offer from the network on /invoke',
+    },
+    'deny-runs': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'takes a dismissed offer from the network on the REST path',
+      invoke: 'takes a dismissed offer from the network on /invoke',
+    },
+  },
+  'POST /api/extensions/:id/decisions/:decisionId/action': {
+    'no-yes': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'refuses a yes in the mini app from the network on the REST path',
+      invoke: 'refuses a yes in the mini app from the network on /invoke',
+    },
+    'deny-runs': {
+      file: 'routes/__tests__/extension-decision-network.test.ts',
+      rest: 'takes a no in the mini app from the network on the REST path',
+      invoke: 'takes a no in the mini app from the network on /invoke',
+    },
+  },
+  // What a mini app sends or starts for the person. All three answer on their paths alone.
+  'POST /api/extensions/:id/forward': {
+    'turn-limit': {
+      file: 'routes/__tests__/mini-app-calls-network.test.ts',
+      rest: 'holds a forward on its own path from the network to the runtime default',
+      invoke: 'answers a forward by id from the network as an id nobody has, and sends nothing',
+    },
+  },
+  'POST /api/extensions/:id/rooms/:roomId/threads/:entryId/replies': {
+    'turn-limit': {
+      file: 'routes/__tests__/mini-app-calls-network.test.ts',
+      rest: 'holds a reply on its own path from the network to the runtime default',
+      invoke: 'answers a reply by id from the network as an id nobody has, and posts nothing',
+    },
+  },
+  'POST /api/extensions/:id/start-work': {
+    'turn-limit': {
+      file: 'routes/__tests__/extensions-start-work.test.ts',
+      rest: 'holds a chat an extension starts to the runtime default from the network, and not from here',
+      invoke: 'answers start-work by id from the network as an id nobody has, and starts nothing',
+    },
+  },
 };
 
 /** Any call that would skip, park or narrow the tests in a file. */

@@ -19,16 +19,18 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { MeshCore } from '@dorkos/mesh';
+import { homeRunLaterPlaces, xdgConfigHome } from '@dorkos/shared/run-later-places';
 import { sessionAgentFacts } from '../turn-port/agent-facts.js';
-import { isProtectedPath } from '../../core/protected-paths/protected-path-check.js';
+import { expandTilde } from '../../../lib/boundary.js';
+import { canonical, isProtectedPath } from '../../core/protected-paths/protected-path-check.js';
 import { protectedPathRoots } from '../../core/protected-paths/protected-path-roots.js';
 
 /**
  * Who chose where a chat runs. `person`: the person, at the app. `agent`: an
  * agent DorkOS verified, by its home. `program`: one of the person's API keys,
- * by its record id (spec `send-to-an-agent` §12.1). `unidentified`: anything
- * else that is not the person (a caller with no key once an owner exists, a
- * revoked or expired token).
+ * by its record id (spec `send-to-an-agent` §12.1), whose level is read when a
+ * rule asks, never carried here. `unidentified`: anything else that is not the
+ * person (a caller with no key once an owner exists, a revoked or expired token).
  *
  * Absent on a launch the server places itself (a schedule, a beat, a room
  * turn, a carry-over), where no caller chose the folder.
@@ -87,6 +89,14 @@ export const PROTECTED_CHAT_MESSAGE =
 export const PROTECTED_DEFAULT_FOLDER_MESSAGE =
   'No folder was named, and the default holds private files. Name a folder with `cwd`.';
 
+/**
+ * The refusal for a key below Full autonomy, in a folder whose files run on their own.
+ *
+ * @internal Exported for testing.
+ */
+export const KEY_NEEDS_FULL_FOLDER_MESSAGE =
+  'A key needs Full autonomy to use a chat in that folder.';
+
 /** Where the launch would run, as far as the caller named it. */
 export interface LaunchPlace {
   /** The folder the turn would stand in. */
@@ -102,25 +112,52 @@ export interface LaunchPlace {
 /** Whether `dir` is `root` or inside it. */
 function isWithin(root: string, dir: string): boolean {
   const rel = path.relative(root, dir);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  return rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
 }
 
 /**
- * A folder's real path, or its resolved spelling when it cannot be read (a
- * folder that does not exist yet). Both sides of a containment check go through
- * this, because the boundary check hands back `cwd` real-pathed while Mesh keeps
- * each home as registered: a home under a symlink (macOS's `/tmp`) would
- * otherwise never contain a `cwd` that is inside it.
+ * The folder a chat given `dir` really stands in: each link is followed before
+ * the `..` after it, as the system does when it opens the folder, and a part
+ * that doesn't exist yet is kept as written. Throws when it can't be told.
+ *
+ * @param dir - The folder, as given.
+ */
+function realFolder(dir: string): string {
+  const real = canonical(dir, process.cwd());
+  const missing: string[] = [];
+  // The disk's own spelling (a Mac's disk ignores case) of the part that exists.
+  for (let at = real; ; at = path.dirname(at)) {
+    try {
+      return path.join(fs.realpathSync.native(at), ...missing);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT' || at === path.dirname(at)) {
+        throw error;
+      }
+      missing.unshift(path.basename(at));
+    }
+  }
+}
+
+/**
+ * A folder's real path ({@link realFolder}), or its resolved spelling when it
+ * can't be told. Both sides of a containment check go through this, because the
+ * boundary check hands back `cwd` real-pathed while Mesh keeps each home as
+ * registered: a home under a symlink (macOS's `/tmp`) would otherwise never
+ * contain a `cwd` that is inside it.
  *
  * @param dir - The folder.
  */
 export function realOr(dir: string): string {
-  const resolved = path.resolve(dir);
   try {
-    return fs.realpathSync.native(resolved);
+    return realFolder(dir);
   } catch {
-    return resolved;
+    return path.resolve(dir);
   }
+}
+
+/** The folders `dir` can name: itself, and the one a leading `~` stands for. */
+function namedFolders(dir: string): string[] {
+  return [...new Set([dir, expandTilde(dir)])].map(realFolder);
 }
 
 /** The innermost registered home `cwd` sits in, real-pathed, if any. */
@@ -180,26 +217,51 @@ export function isAnyAgentsFolder(
  * - the home folder, or any folder above it or the data folder, unless it is
  *   the caller's own folder or inside it (a dev data folder sits in its repo).
  *
- * Every spelling is real-pathed, so a symlink to one of them is that folder.
+ * Every spelling is judged by the folder it leads to ({@link realFolder}).
  *
  * @param cwd - The folder the chat stands in, or a new one would.
  * @param ownFolder - The calling agent's own home, when DorkOS knows it.
  */
 export function isProtectedLaunchFolder(cwd: string, ownFolder?: string): boolean {
-  const target = realOr(cwd);
   try {
-    const roots = protectedPathRoots(target);
-    if (isProtectedPath(target, 'read', roots)) return true;
-    const data = realOr(roots.data);
-    if (isWithin(data, target)) {
-      return !['agents', 'workspaces'].some(
-        (place) => isWithin(path.join(data, place), target) && target !== path.join(data, place)
-      );
-    }
-    if (!isWithin(target, data) && !isWithin(target, realOr(roots.home))) return false;
-    return ownFolder === undefined || !isWithin(realOr(ownFolder), target);
+    return namedFolders(cwd).some((target) => isProtectedTarget(target, ownFolder));
   } catch {
     // A folder that cannot be checked is not a folder to start in.
+    return true;
+  }
+}
+
+/** {@link isProtectedLaunchFolder} for one real folder. Throws when it can't be checked. */
+function isProtectedTarget(target: string, ownFolder?: string): boolean {
+  const roots = protectedPathRoots(target);
+  if (isProtectedPath(target, 'read', roots)) return true;
+  const data = realOr(roots.data);
+  if (isWithin(data, target)) {
+    return !['agents', 'workspaces'].some(
+      (place) => isWithin(path.join(data, place), target) && target !== path.join(data, place)
+    );
+  }
+  if (!isWithin(target, data) && !isWithin(target, realOr(roots.home))) return false;
+  return ownFolder === undefined || !isWithin(realOr(ownFolder), target);
+}
+
+/**
+ * Whether `cwd` is, is inside, or holds a place whose files run later on their
+ * own (`homeRunLaterPlaces`): a chat may edit its own folder's files, so
+ * a key below Full autonomy runs none there. True when it can't be checked.
+ *
+ * @param cwd - The folder the chat stands in, or a new one would.
+ */
+export function touchesRunLaterPlace(cwd: string): boolean {
+  try {
+    // Compared without case, so a place that doesn't exist yet matches any spelling.
+    const places = homeRunLaterPlaces(expandTilde('~'), xdgConfigHome()).map((place) =>
+      realOr(place).toLowerCase()
+    );
+    return namedFolders(cwd)
+      .map((folder) => folder.toLowerCase())
+      .some((folder) => places.some((place) => isWithin(place, folder) || isWithin(folder, place)));
+  } catch {
     return true;
   }
 }
@@ -208,7 +270,9 @@ export function isProtectedLaunchFolder(cwd: string, ownFolder?: string): boolea
  * Why this caller may not run a chat at this place, or `null` when it may.
  * A person is never refused here. The protected-folder rule asks of a new chat
  * (no `chatAgent`) and of a chat no agent runs (`chatAgent: null`), so in such a
- * folder only an agent's own chat, like its schedule's, takes its messages.
+ * folder only an agent's own chat, like its schedule's, takes its messages. A key
+ * below Full autonomy is also asked where the turn stands, whoever runs the chat
+ * ({@link touchesRunLaterPlace}).
  *
  * @param meshCore - Mesh, which lists the registered homes.
  * @param launcher - Who chose the place.
@@ -238,7 +302,15 @@ export function launchPlaceRefusal(
   }
   // A program feeds the chats its reach allows (the chain's gate holds it) at
   // its own level, marked unless trusted: no agent's folder is its own to guard.
-  if (launcher.kind === 'program') return null;
+  if (launcher.kind === 'program') {
+    // With no folder known, the turn stands in its agent's home.
+    const folder = place.cwd ?? place.chatAgent ?? place.agentPath;
+    return folder !== undefined &&
+      touchesRunLaterPlace(folder) &&
+      !sessionAgentFacts().keyHasFullAutonomy(launcher.keyId)
+      ? { code: 'PROTECTED_FOLDER', message: KEY_NEEDS_FULL_FOLDER_MESSAGE }
+      : null;
+  }
   if (launcher.kind === 'unidentified') {
     const agents =
       place.agentPath !== undefined ||

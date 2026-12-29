@@ -57,6 +57,18 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
     held: 'by-input',
     sample: { kind: 'channel', title: 'launch', members: ['author-taylor'], agentPaths: [] },
   },
+  'rooms.open_canvas_document': {
+    held: 'by-input',
+    sample: { roomId: ROOM, content: { type: 'markdown', content: 'Notes' } },
+  },
+  'rooms.change_canvas_document': {
+    held: 'by-input',
+    sample: {
+      roomId: ROOM,
+      documentId: 'doc-1',
+      content: { type: 'markdown', content: 'Notes' },
+    },
+  },
   'rooms.add_members': { held: 'by-input', sample: { roomId: ROOM, members: ['@taylor'] } },
   'ui.control': {
     held: 'by-input',
@@ -101,6 +113,13 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.move_seat': { out: 'a person’s route; an agent is refused' },
   'rooms.rename_author': { out: 'a person’s route; an agent is refused' },
   'rooms.toggle_reaction': { out: 'one emoji, no words' },
+  'rooms.follow': { out: 'a person’s route; an agent is refused' },
+  'rooms.unfollow': { out: 'a person’s route; an agent is refused' },
+  'rooms.share_view': { out: 'a person’s route; an agent is refused' },
+  'rooms.close_canvas_document': { out: 'takes a document off; carries no words' },
+  'rooms.mark_canvas_editing': { out: 'says somebody is editing; carries no words' },
+  'rooms.mark_canvas_viewing': { out: 'a person’s route; an agent is refused' },
+  'rooms.start_files': { out: 'writes DorkOS’s own starter files and line, not the agent’s' },
   'rooms.update_canvas_diff': { out: 'a person’s route; writes their reviewed file, no room line' },
   // A person's writes to a room's files: an agent is refused each before anything is written.
   'rooms.save_file': { out: 'a person’s route; an agent is refused' },
@@ -108,6 +127,10 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.delete_file': { out: 'a person’s route; an agent is refused' },
   'rooms.create_file_from_attachment': { out: 'a person’s route; an agent is refused' },
   'rooms.repair_files': { out: 'the owner’s route; an agent is refused' },
+  // The person's own room calls through a mini app (DOR-4978): an agent is refused each.
+  'extensions.reply_in_room': { out: 'a person’s route; an agent is refused' },
+  'extensions.mark_room_read': { out: 'a person’s route; carries no words' },
+  'extensions.set_room_access': { out: 'a person’s route; picks rooms, posts nothing' },
   'relay.create_binding': { out: 'asks in every marked turn already (`binding_create`)' },
   'relay.update_binding': { out: 'may only narrow a chat route; a widening is refused' },
   'relay.widen_binding': { out: 'only the person widens a chat route' },
@@ -120,6 +143,7 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'ui.configure_doc_channel': {
     out: 'says which turn a page’s events start (`room:self` is the agent’s own seat); posts nothing, and a person allows the route',
   },
+  'feedback.create': { out: 'a person’s own report to the DorkOS team; an agent is refused' },
   'link.resolve': { out: 'reads' },
   // Internal, with no surface: only `control_ui` reaches them, as an inner call, and
   // `ui.control` above is held before it makes one.
@@ -151,6 +175,8 @@ const CENSUS: Record<string, HeldByInput | HeldElsewhere | Out> = {
   'rooms.read_canvas_diff': { out: 'reads' },
   'todos.view_list': { out: 'reads' },
   'debug.room_bindings': { out: 'reads' },
+  'extensions.get_room_thread': { out: 'reads' },
+  'extensions.get_room_unread': { out: 'reads' },
   'page.list': { out: 'reads: the room only filters the owner’s pages' },
 };
 

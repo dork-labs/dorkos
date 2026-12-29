@@ -35,7 +35,6 @@ const M3_GROUPS = [
   'relay-adapter-setting-routes',
 ];
 const GROUPS = [
-  'lan-access',
   'cloud',
   'cloud-communities',
   'devices',
@@ -93,11 +92,6 @@ const EXCEPTIONS: Record<string, string> = {
   'canvas-doc-route-controls POST /:id/routes/:routeId/review':
     'Marks a page route reviewed; grants nothing.',
   'canvas-doc-route-controls DELETE /:id/routes/:routeId/grant': 'Stops a page route.',
-  'extensions PUT /:id/data': 'An extension’s own data file; grants nothing.',
-  'extensions DELETE /:id/secrets/:key': 'Removes an extension’s secret.',
-  'extensions PUT /:id/settings/:key':
-    'An extension’s own non-secret settings; its secrets are held separately.',
-  'extensions DELETE /:id/settings/:key': 'Removes an extension’s setting.',
 };
 const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   'admin.ts': 'Reset prepare creates only a one-use reset token; no lasting credential (N).',
@@ -152,6 +146,8 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
     'Holds a confirm-first capability call through its declared bar, runAccountWrite or runFrontDoorWrite; every such capability is checked below.',
   // Shared bars and helpers: their callers are classified here one by one.
   'extension-write-binding.ts': 'Shared extension write bar; its callers are classified here.',
+  'mini-app-bar.ts':
+    'The mount’s mini app bar; no routes. A secret write behind it holds through the mount (`http.stepUp`).',
   'extensions-person-bar.ts': 'Shared extension person bar; its callers are classified here.',
   'remote-community-http.ts': 'Shared space request helper; no write route.',
   'community-space-settings.ts': 'Reads a space’s settings; no write route.',
@@ -164,8 +160,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // Writes that only narrow, answer once, or touch the person's own records (N).
   'canvas-doc-work-review.ts': 'Replays or clears one batch of a page’s events (N).',
   'connector-execution.ts': 'Runs a call under grants already given; grants nothing (N).',
-  'extensions-start-work.ts':
-    'Starts one chat, capped from the network; grants nothing lasting (N).',
   'hook-review-routes.ts': 'Asks about a hook again; grants nothing (N).',
   'read-cursors.ts': 'Moves a read marker (N).',
   'remote-communities.ts':
@@ -175,11 +169,6 @@ const OTHER_FRONT_DOOR_CALLERS: Record<string, string> = {
   // Held in DOR-3648 (remote approval step-up), which merges first or in the same release.
   'approvals.ts': 'Card answers are held in DOR-3648.',
   'session-answers.ts': 'Always allow on a chat’s tool request is held in DOR-3648.',
-  'extension-decisions.ts': 'An extension’s standing offer accept is held in DOR-3648.',
-  'extensions-forward.ts': 'Widening who an extension forwards to is held in DOR-3648.',
-  'extensions-rooms.ts': 'Widening an extension’s rooms is held in DOR-3648.',
-  'extensions-inbox.ts':
-    'Answers a decision from the extension’s page, held in DOR-3648; the project settings write is a capability, held in extension-power-hold.ts.',
   // DOR-4355 M3's route files are in M3_GROUPS, judged per route. These are their helpers.
   'connector-step-up.ts': 'Shared connector hold helpers; their routes are in M3_GROUPS.',
   'task-arm-raise.ts': 'The task raise rules and holds (HOLD_HELPERS); their routes are checked.',
@@ -242,8 +231,6 @@ function callsFrom(
 
 // These conditions are the explicit N branches of mixed P/N routes.
 const NARROWING: Record<string, string[]> = {
-  'lan-access POST /': ['!parsed.data.enabled', '!enabled'],
-  'session-relay PATCH /level': ["level !== 'full' || deps.readPin()?.level === 'full'"],
   'session-relay POST /resume': ['paused'],
   'devices DELETE /sessions/:id': ['own'],
   'cloud PUT /credits/default': ['!useCredits'],
@@ -554,6 +541,7 @@ describe('front-door write census', () => {
     const bars = new Set([
       'refuseFrontDoorChange',
       'requirePersonAtThisComputer',
+      'refuseWebChatCaller',
       'refuseUnlessAccountOwner',
       'errorRefusalUnlessOwner',
       'envelopeRefusalUnlessOwner',

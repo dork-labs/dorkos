@@ -33,11 +33,12 @@ describe('chat from the web confirmation', () => {
   const checkPassword = vi.fn(async () => 'wrong' as const);
   const keepUp = vi.fn();
   let on = true;
+  let hasOwner = true;
   const enrolment = new PasskeyEnrolment();
   const deps: SessionRelayRouteDeps = {
     isHub: () => false,
     enabled: () => on,
-    ownerExists: () => true,
+    ownerExists: () => hasOwner,
     readPin: () => pin,
     updatePin,
     clearPin: () => {
@@ -66,6 +67,7 @@ describe('chat from the web confirmation', () => {
   const owner = frontDoorStepUpHarness(() => [...sessionRelayGroups(deps)]);
   beforeEach(() => {
     on = true;
+    hasOwner = true;
     pin = { ...linked };
     vi.clearAllMocks();
   });
@@ -149,6 +151,24 @@ describe('chat from the web confirmation', () => {
       result: { code: 'conflict', detail: 'The link changed. Try again.' },
     });
     expect(updatePin).not.toHaveBeenCalled();
+  });
+
+  it('refuses Full control while there is no owner account, and holds nothing', async () => {
+    hasOwner = false;
+    const res = await owner.call('patch', '/api/session-relay/level').send({ level: 'full' });
+    expect([res.status, res.body.code]).toEqual([409, 'conflict']);
+    expect(updatePin).not.toHaveBeenCalled();
+  });
+
+  it('answers a confirm of Full control from the network as expired, and keeps it waiting', async () => {
+    const held = await owner.call('patch', '/api/session-relay/level').send({ level: 'full' });
+    const network = await owner.confirm(held.body.heldActionId, 'lan');
+    expect([network.status, network.body.code]).toEqual([404, 'expired']);
+    const tunnel = await owner.confirm(held.body.heldActionId, 'own-tunnel');
+    expect([tunnel.status, tunnel.body.code]).toEqual([403, 'held_by_another_browser']);
+    expect(updatePin).not.toHaveBeenCalled();
+    expect((await owner.confirm(held.body.heldActionId)).body).toMatchObject({ ok: true });
+    expect(updatePin).toHaveBeenCalledOnce();
   });
 
   // The capability mount's doors (DOR-4978), behind the real chain and a real sign-in.

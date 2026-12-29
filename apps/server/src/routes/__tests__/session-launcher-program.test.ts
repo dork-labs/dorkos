@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { RequestFacts } from '../../http/request-facts.js';
 import { installProgramReach, LOWEST_LEVEL } from '../../lib/program-reach/program-reach.js';
 import { installPrograms, keyUser } from '../../lib/program-reach/__tests__/program-fixture.js';
+import { agentFacts } from '../../startup/agent-facts.js';
 import { launcherTurnCeiling, sessionLauncherOf } from '../session-launcher.js';
 
 const ACT = { asks: 'when-risky', reach: 'edit' } as const;
@@ -62,6 +63,24 @@ describe('a program posting to a chat', () => {
       permissionCeiling: bound,
       ...(marked ? { carriedMarks: { outsider: true } } : {}),
     });
+  });
+
+  it('counts as at Full autonomy only while its level is', () => {
+    const FULL = JSON.stringify({ asks: 'never', reach: 'everything' });
+    const row = { reach: 'all', levelJson: FULL } as const;
+    const act = { reach: 'all', levelJson: JSON.stringify(ACT) } as const;
+    const keys = (now: typeof row | typeof act) => [
+      { id: 'key-full', row: now },
+      { id: 'key-saved', row },
+    ];
+    installPrograms(keys(row), [], 'key-saved');
+    expect(agentFacts.keyHasFullAutonomy('key-full')).toBe(true);
+    // The command line's saved key runs at the lowest level, whatever its row says.
+    expect(agentFacts.keyHasFullAutonomy('key-saved')).toBe(false);
+    expect(agentFacts.keyHasFullAutonomy('key-unknown')).toBe(false);
+    // Read when asked, so a level its owner changes counts at once.
+    installPrograms(keys(act), [], 'key-saved');
+    expect(agentFacts.keyHasFullAutonomy('key-full')).toBe(false);
   });
 
   it('is the agent, not the program, when an agent token rides beside the key', () => {

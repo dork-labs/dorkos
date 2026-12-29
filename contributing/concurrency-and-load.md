@@ -112,10 +112,11 @@ How many scheduled runs may be in flight at once. `scheduler.maxConcurrentRuns` 
 
 ### Warm process limit
 
-How many Claude Code processes may stay running between messages. `runtimes.claudeCode.maxWarmProcesses` (ships empty, which sizes it to the computer: one per 2 GB of memory, 12 to 32).
+How many Claude Code processes may stay running between messages. `runtimes.claudeCode.maxWarmProcesses` (ships empty, which sizes it to the computer: one per 2 GB of memory, 12 to 32). The app calls it **Claude agents at once**.
 
-- **What happens past it:** the least recently used idle process is closed. When every one is mid-turn, a new turn waits (up to 45 minutes) for one to finish.
-- **Who changes it:** only a person.
+- **What happens past it:** the least recently used idle process is closed. When every one is mid-turn, a new turn waits for one to finish. A message a person typed, or one chat sent another, waits in its queue for up to a day and keeps its place across a restart. Everything else (a room, a schedule, a heartbeat, an outside sender) waits up to 45 minutes before its turn starts.
+- **Order:** people first, then whoever has waited longest.
+- **Who changes it:** only a person, in the Control Center or Settings → Advanced → Tools. It is read at each use, so no restart.
 - **Not:** a chat limit. A process is closed and reopened without losing the chat. Claude Code only.
 
 ## Work

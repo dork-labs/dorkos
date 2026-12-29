@@ -283,6 +283,8 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'POST /api/connectors/reconciliation/previews',
       'POST /api/connectors/access-changes/:changeId/reversal',
       'GET /api/connectors/apps/:toolkit/actions',
+      // The state word on a pull request list (DOR-5458).
+      'GET /api/connectors/pull-request-states',
       // The app catalog, and a program’s own reads (`program-door-capabilities.ts`).
       'GET /api/connectors/catalog',
       'GET /api/connectors/accessible',
@@ -343,6 +345,11 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       ),
     ])
   ),
+  // The sign-in addresses are read with an official space too, spaces off or not (DOR-4978).
+  'GET /api/cloud/communities/sign-in-hosts skips ALL /api/cloud/communities/*': covers(
+    2,
+    'Its `official-space` precheck answers `spaces_disabled` first, as the gate did, and `noStore`.'
+  ),
   // The group's middleware also checks where a change came from, never a read
   // (`auth/factors/owner-factors-capability.ts`).
   'GET /api/owner-factors skips ALL /api/owner-factors/*': covers(
@@ -374,6 +381,16 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'GET /api/extensions/:id/prefs',
       'PUT /api/extensions/:id/run-approval',
       'PUT /api/extensions/:id/project-settings',
+      'PUT /api/extensions/:id/data',
+      'PUT /api/extensions/:id/prefs',
+      'POST /api/extensions/:id/media-tickets',
+      'POST /api/extensions/:id/forward',
+      'GET /api/extensions/:id/forward-agents',
+      'PUT /api/extensions/:id/forward-agents',
+      'GET /api/extensions/:id/rooms',
+      'GET /api/extensions/:id/room-access',
+      'PUT /api/extensions/:id/room-access',
+      'POST /api/extensions/:id/start-work',
     ].map((door) => [
       `${door} skips ALL /api/extensions/media/:ticket`,
       covers(1, EXTENSION_ID_BEFORE_MEDIA),
@@ -419,10 +436,11 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       ),
     ])
   ),
-  // Saving a chat folder and starting a chat (`runtime-doors/session-locations/`).
+  // Saving a chat folder, reading it back and starting a chat (`runtime-doors/session-locations/`).
   ...Object.fromEntries(
     [
       'POST /api/session-locations',
+      'GET /api/session-locations/:id',
       'POST /api/session-locations/:id/chats',
       'POST /api/session-locations/chats',
     ].map((door) => [
@@ -444,12 +462,18 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'GET /api/canvas/docs/:id/file-saves',
       'POST /api/canvas/docs/:id/events',
       'POST /api/canvas/docs/:id/file-saves/:eventId/recover',
+      'PUT /api/canvas/docs/:id/routes/:routeId/grant',
     ].map((door) => [`${door} skips ALL /api/canvas/docs/*`, covers(1, CANVAS_DOCS_CATCH_ALL)])
   ),
-  // A person's own feedback reports (DOR-4978): the feedback group's catch-all answers only a
+  // Sending a report, and a person's own (DOR-4978): the feedback group's catch-all answers only a
   // path no route serves, and its body rule is the chain's own, which runs before the mount.
-  'GET /api/feedback/mine skips ALL /api/feedback/*': covers(
-    1,
-    'The feedback catch-all answers only a path no route serves; its body rule runs in the chain, before the mount.'
+  ...Object.fromEntries(
+    ['GET /api/feedback/mine', 'POST /api/feedback'].map((door) => [
+      `${door} skips ALL /api/feedback/*`,
+      covers(
+        1,
+        'The feedback catch-all answers only a path no route serves; its body rule runs in the chain, before the mount.'
+      ),
+    ])
   ),
 });

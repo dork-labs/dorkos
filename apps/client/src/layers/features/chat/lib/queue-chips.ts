@@ -51,7 +51,7 @@ export function selectWaitingQueue(
   options: { agentPaused?: boolean } = {}
 ): QueuedMessage[] {
   if (queue.length === 0) return queue;
-  // A head held for the agent's background work is genuinely waiting, turn or
+  // A head held for the agent's background work, or for a free agent, is genuinely waiting, turn or
   // no turn (DOR-2065): it is the one row that says why the line is not moving.
   if (queue[0]!.waitingOn !== undefined) return queue;
   // A paused agent starts nothing, so its head is held, not on its way.
@@ -63,8 +63,8 @@ export function selectWaitingQueue(
 export interface QueueWaiting {
   /** Why the message is waiting, in one line. */
   line: string;
-  /** What Switch now stops, for its tooltip. */
-  switchHint: string;
+  /** What Switch now stops, for its tooltip; absent when nothing can be switched. */
+  switchHint?: string;
 }
 
 /** `2 helpers`, `1 command`: a count with its noun. */
@@ -94,6 +94,10 @@ const SWITCH_STOPS: Record<string, string> = {
  * @param waitingOn - What the server says the message waits on.
  */
 export function describeWaitingOn(waitingOn: QueuedWaitingOn): QueueWaiting {
+  // Its own agent holds nothing here: only Remove or Stop ends this wait.
+  if (waitingOn.reason === 'computer-busy') {
+    return { line: 'Waiting for a free agent. Every agent on this computer is busy.' };
+  }
   const { agents, shells, other } = waitingOn.holding;
   const parts = [
     agents > 0 ? counted(agents, 'helper', 'helpers') : undefined,

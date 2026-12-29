@@ -34,6 +34,7 @@ import { isAgentLaunchCapFull } from '../../session/turn-port/index.js';
 import {
   getRunRecord,
   installRunRecord,
+  markRunsShutdown,
   uninstallRunRecord,
   type RunRecord,
 } from '../../runs/index.js';
@@ -383,6 +384,18 @@ describe('a beat at the launch cap', () => {
     await pass();
     expect(answered).toEqual([]);
   });
+});
+
+it('tells a beat DorkOS shut down under it apart from one that failed', async () => {
+  runtime.withScenarios([longTurn]);
+  const beat = beatLaunch(JUNO, beatChat(JUNO));
+  await pass();
+  expect((await beat.launched).status).toBe('started');
+  markRunsShutdown();
+  await settle();
+  expect(beat.settled).toEqual([['cut', undefined]]);
+  releaseLongTurn?.();
+  await settle();
 });
 
 describe('what a beat asks the port for', () => {

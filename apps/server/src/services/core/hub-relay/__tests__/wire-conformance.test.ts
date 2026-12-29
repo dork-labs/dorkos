@@ -83,6 +83,7 @@ class TestHome implements WireHomeState {
         }),
       duplicate: (computerId) => records.duplicate.push(computerId),
       refused: (computerId, run) => records.refused.push({ computerId, ...run }),
+      leaseEnded: () => undefined,
     });
   }
 

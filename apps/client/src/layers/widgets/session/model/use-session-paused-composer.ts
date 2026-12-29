@@ -3,6 +3,7 @@ import { useSessionQueue, useSessionRestoredDrafts } from '@/layers/entities/ses
 import { useConversation } from '@/layers/features/conversation';
 import { useTransport } from '@/layers/shared/model';
 import { usePausedComposerDraft } from './use-paused-composer-draft';
+import { useStaysOnComposer } from './use-stays-on-composer';
 
 interface SessionPausedComposerOptions {
   sessionId: string;
@@ -44,10 +45,20 @@ export function useSessionPausedComposer({
     },
     remove: (id, messageId) => transport.removeQueuedMessage(id, messageId),
   });
+  const staysOn = useStaysOnComposer(sessionId);
 
   return {
     waiting: waiting.filter((row) => row.id !== draft.restoredMessageId),
-    blocked: draft.pending || (paused && draft.restored),
+    /**
+     * The composer's closed state: while a draft is on its way or held by a pause,
+     * and in a chat whose agent moved to another computer, with its reason.
+     */
+    closed: {
+      ...(draft.pending || (paused && draft.restored) ? { canSubmit: false } : {}),
+      ...staysOn,
+    },
+    /** Whether the chat stays on a computer its agent left: no reset opens its box. */
+    staysOn: staysOn !== null,
     /** Present while the composer shows a restored draft: its line offers Discard. */
     restoredDraft: draft.restoredDraft
       ? { onDiscard: () => void draft.discard(), row: draft.restoredRow }

@@ -57,6 +57,13 @@ export const MOVE_BAR = {
   agent: 'Nothing moved. Only a person moves a mini app, in Settings.',
 } as const satisfies PersonBarCopy;
 
+/** Answering what a mini app asks, in the bell, the inbox or the mini app's own page. */
+export const DECISION_BAR = {
+  code: 'person_only',
+  subject: 'answers to extension decisions',
+  agent: 'DorkOS changed nothing. Only a person can answer this, in DorkOS.',
+} as const satisfies PersonBarCopy;
+
 /** One refusal: its problem code, its sentence, and any other sentence it may say. */
 export interface ExtensionDoorRefusal {
   /** The problem code. */

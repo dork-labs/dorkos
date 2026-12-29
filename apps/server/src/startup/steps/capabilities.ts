@@ -64,7 +64,7 @@ import { getExtensionConnectionServices } from '../../services/connectors/extens
 import { isConnectorRuntimeCapabilityId } from '../../services/connectors/runtime-capability-scope.js';
 import { operationsListNote } from '../../services/connectors/access/level-gap-lines.js';
 import { env } from '../../env.js';
-import { chatTurnCapabilityDeps } from './work-graph.js';
+import { chatTurnCapabilityDeps, pullRequestStatesFor } from './work-graph.js';
 import { configureDocFrameSdkProbe } from '../../services/runtimes/test-mode/doc-frame/doc-frame-sdk-scenario.js';
 import { wireTestRuntimeProbes } from './test-runtime/connector-probes.js';
 import { ConnectorEventAccessQueryService } from '../../services/connectors/events/access-query-service.js';
@@ -91,13 +91,15 @@ import {
 import { enrichTopology } from '../../routes/mesh-topology.js';
 import { sessionRelayDoorDeps } from '../../routes/session-relay.js';
 import { captureClientError } from '../../services/telemetry/reporters/error-reporter.js';
-import { feedbackHistoryDeps } from '../../services/telemetry/reporters/feedback-history-capability.js';
+import { feedbackDoorDeps } from './capability-wiring/doors/feedback-wiring.js';
+import { searchDoorDepsFor } from './capability-wiring/doors/search-wiring.js';
 import { workbenchDoorDeps } from '../../routes/workbench-serve.js';
 import { experimentOn } from '../../services/core/config/describe-experiments.js';
 import { readStateDoorDeps } from '../../routes/read-cursors.js';
 import { configDoorDeps } from '../../routes/config.js';
 import { managedCloudRefusalCode } from '../../routes/managed-cloud-error.js';
 import { extensionPersonDoorDeps } from '../../routes/extensions-approval.js';
+import { extensionCallDoorDeps } from '../../routes/extension-call-doors.js';
 import { relaySetupReadDepsFrom } from '../../services/relay/setup-reads/relay-setup-read-capabilities.js';
 import {
   projectComputerPlacement,
@@ -212,6 +214,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
   // §3.1). Unattributed calls write nothing, so the no-token path is unchanged.
   //
   const mcpDeps = mcpCapabilityDepsOf(refs);
+  const ownerReads = { authorization: connectorAuthorization, broker: connectorBroker, db };
   // Every gate asks an agent's allowance through the tool's own preflight (DOR-5645).
   const allowanceReads = wireAllowanceGate(connectorAuthorization, connectorBroker, db);
   registerNotifyUserHold(() => refs.mcpToolDeps);
@@ -236,8 +239,8 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       // The app's crash reports and the embedded browser's questions, on every server (DOR-4978).
       clientErrorDeps: { capture: captureClientError },
       portCheckDeps: workbenchDoorDeps,
-      // This install's own feedback reports, read from the site, on every server (DOR-4978).
-      feedbackHistoryDeps,
+      // This install's own feedback reports, read and sent, on every server (DOR-4978).
+      ...feedbackDoorDeps,
       // A person's read cursors, on `/api/read-cursors` (DOR-4978): the stores the hand
       // route reached, read at call time.
       readStateDoorDeps,
@@ -294,11 +297,13 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       ...wirePrograms(db, { onRevoked: (keyId) => programClaims.service.endForKey(keyId) }),
       // The owner's doors (DOR-4978) on the hand routes' services; teams read as allowances do.
       connectionOwnerDeps: {
-        ...connectionOwnerDepsFor(built, refs.connectorAgentRequests, managedCloudRefusalCode, {
-          authorization: connectorAuthorization,
-          broker: connectorBroker,
-          db,
-        }),
+        ...connectionOwnerDepsFor(
+          built,
+          refs.connectorAgentRequests,
+          managedCloudRefusalCode,
+          ownerReads
+        ),
+        pullRequestStates: pullRequestStatesFor(ownerReads, () => refs.meshCore), // DOR-5458
         events: connectorRoutes.events, // a connection's notifications (DOR-5520)
         // The notifications an agent may receive, as a program reads them by its API key.
         eventAccess: new ConnectorEventAccessQueryService(
@@ -313,13 +318,14 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       providerKeyDeps: connectorRoutes.providers,
       // DOR-4978: the stores live where the extension routes keep them.
       ...extensionPersonDoorDeps(refs.extensionManager, activityService, deps.extensions),
+      ...extensionCallDoorDeps(() => refs.meshCore), // a mini app's forwards and rooms
       sessionRelayDeps: sessionRelayDoorDeps(), // chat from the web's doors (DOR-4978)
       ...relaySetupReadDepsFrom(deps.relay), // the chat-connection setup reads (DOR-4978)
       // Terminal close, agent-file status, Shapes and the claim feed (DOR-4978).
       ...routeDoorDeps(deps),
-      // The rooms domain, the room list on the mount and a note's room label (one set of
-      // membership rules, one cascade guard, one budget, one merge queue, whichever surface).
+      // The rooms domain, the room list and a note's room label (one set of rules, any surface).
       ...roomDomainDeps(roomService, roomMerges, roomRepos),
+      ...searchDoorDepsFor(db, roomService, auditAccounts), // message search (DOR-4978)
       ...memoryTidyDepsFor(() => refs.meshCore), // the memory tidy and its doors (DOR-4308)
       // `audit.verify`: anyone may check the audit log's chain (spec `audit-trail`).
       auditDeps: {
@@ -351,8 +357,7 @@ export async function composeCapabilities(refs: ServerRefs, built: ComposeCapabi
       },
       // Chats messaging chats (spec `spin-off-chats`).
       chatMessageDeps: chatMessaging,
-      // What agents promised (spec `heartbeats` §12): an agent records its
-      // own, and anyone reads every agent's list.
+      // What agents promised (spec `heartbeats` §12): each records its own; anyone reads all.
       todoPromiseDeps: todoPromises.capabilityDeps,
       // To-dos (DOR-3088): the agents' to-do tools.
       todoDeps: todoPromises.todoCapabilityDeps,

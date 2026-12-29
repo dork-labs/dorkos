@@ -19,7 +19,8 @@
  *   then `person_only` for an API key.
  * - `an account's usage check`, `which account folders are hidden`: a Claude account's
  *   (`routes/runtimes.ts`): the browser session first, then the agent check, both `person_only`.
- * - `which document routes are on`: a document's event routes (`routes/canvas-doc-route-controls.ts`);
+ * - `which document routes are on`: a document's event routes (`canvas.allow_doc_route`, and
+ *   `routes/canvas-doc-route-controls.ts`);
  *   `declined hooks`: the hook requests a person said no to (`GET /api/approvals/declined-hooks`);
  *   `whether a tool runs`: answering what a chat waits on (`POST /api/sessions/:id/answers`). An
  *   approval answer's two bars in their own words, `401` when signed out, and each route's own

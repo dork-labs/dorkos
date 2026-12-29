@@ -10,16 +10,25 @@ import { APPROVAL_DETAIL_STORED_MAX_LENGTH } from '@dorkos/shared/approval-schem
 /** The most of a message a card holds, clear of the store's own cut and its redaction markers. */
 const SHOWN_MAX = APPROVAL_DETAIL_STORED_MAX_LENGTH - 1_000;
 
-/** The message in full. One too long for a card says so first, so nothing is cut unseen. */
-function wholeMessage(input: unknown): string | undefined {
-  const { text } = input as { text?: unknown };
-  if (typeof text !== 'string') return undefined;
+/**
+ * Words in full, for a card. Too long for one, they say so first, so nothing is cut unseen.
+ *
+ * @param text - What the person reads.
+ * @param what - What it is, as the notice calls it.
+ */
+export function shownWhole(text: string, what: string): string {
   if (text.length <= SHOWN_MAX) return text;
   const count = (n: number) => n.toLocaleString('en-US');
   return (
-    `This message is too long to show whole. These are its first ${count(SHOWN_MAX)} of ` +
+    `This ${what} is too long to show whole. These are its first ${count(SHOWN_MAX)} of ` +
     `${count(text.length)} characters.\n\n${text.slice(0, SHOWN_MAX)}`
   );
+}
+
+/** The message in full. */
+function wholeMessage(input: unknown): string | undefined {
+  const { text } = input as { text?: unknown };
+  return typeof text === 'string' ? shownWhole(text, 'message') : undefined;
 }
 
 /**

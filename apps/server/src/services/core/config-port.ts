@@ -12,8 +12,8 @@
  * every test that runs `initConfigManager`) behaves exactly as it did when
  * computer files imported `config-manager` directly: the same object, read at
  * the same moment, `undefined` before `initConfigManager` runs. The computer
- * entry (C23) adds the setter that puts its own reader and writer in; when the
- * space side owns the owner-trusted sections, only the backing changes.
+ * entry (C23, W20) puts its own reader and writer in with {@link setConfigPort};
+ * when the space side owns the owner-trusted sections, only the backing changes.
  *
  * @module services/core/config-port
  */
@@ -63,14 +63,52 @@ const singletonWriter: ConfigSectionWriter = {
   },
 };
 
+/** The config port as one value: how it reads, and how it writes. */
+export interface ConfigPort {
+  /** How computer-side code reads settings. */
+  reader: ConfigReader;
+  /** How computer-side code writes `runtimes` and `providers`. */
+  writer: ConfigSectionWriter;
+}
+
+let wired: ConfigPort | null = null;
+
 /**
- * The settings reader: the `configManager` singleton itself, read at this call
- * (so `undefined` before `initConfigManager`, as a direct import was).
+ * Put a computer entry's own config port in (spec §5.4, §7.3); `null` goes
+ * back to the `configManager` singleton. A writer handed in is still held to
+ * `runtimes` and `providers`.
+ *
+ * @param port - The port, or `null`.
+ */
+export function setConfigPort(port: ConfigPort | null): void {
+  wired = port;
+}
+
+/**
+ * This process's own settings as a port: the `configManager` singleton and the
+ * narrow writer over it, each read at call. What a computer entry hands in
+ * when its settings are its own file.
+ */
+export function ownConfigPort(): ConfigPort {
+  return {
+    reader: {
+      get: (key) => configManager.get(key),
+      getAll: () => configManager.getAll(),
+      onChange: (listener) => configManager.onChange(listener),
+    },
+    writer: singletonWriter,
+  };
+}
+
+/**
+ * The settings reader: the port put in with {@link setConfigPort}, else the
+ * `configManager` singleton itself, read at this call (so `undefined` before
+ * `initConfigManager`, as a direct import was).
  *
  * @returns The reader to read through.
  */
 export function configReader(): ConfigReader {
-  return configManager;
+  return wired?.reader ?? configManager;
 }
 
 /**
@@ -84,6 +122,9 @@ export function configReader(): ConfigReader {
 export function configReadWriter(): ConfigReadWriter {
   return {
     get: (key) => configReader().get(key),
-    set: (key, value) => singletonWriter.set(key, value),
+    set: (key, value) => {
+      assertWritable(key);
+      (wired?.writer ?? singletonWriter).set(key, value);
+    },
   };
 }

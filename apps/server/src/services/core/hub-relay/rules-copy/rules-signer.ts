@@ -3,8 +3,9 @@
  * builds a run's copy, raises the run's version, and signs the copy's
  * canonical bytes with the home's key under the rules label only.
  *
- * Two ports keep it apart from what is not on this branch yet: the rules come
- * from a {@link RulesBuilderPort} (step 6's C16 builder), and the version
+ * Its ports keep it apart from its sources: the rules come from a
+ * {@link RulesBuilderPort} (step 6's C16 builder), the most a copy may live
+ * from a {@link RulesLeasePort} (the agent's runner lease, W18), and the version
  * from a {@link RulesVersionPort} (`turn_runs.rules_version`, through
  * `services/runs/rules-version/`). Every copy, a renewal included, takes a new
  * version, so a computer never sees one twice.
@@ -24,7 +25,7 @@ import {
 /** What a copy is for, beyond its rules, version and life. */
 export type RulesCopyRun = Omit<RulesCopy, 'version' | 'lifeMs' | 'rules'>;
 
-/** Builds the rules a run's copy carries. Step 6's C16 builder, once it lands. */
+/** Builds the rules a run's copy carries: step 6's C16 builder. */
 interface RulesBuilderPort {
   /**
    * The rules for one run now, or `null` when there are none to give.
@@ -45,10 +46,22 @@ interface RulesVersionPort {
   next(runId: string): number | null;
 }
 
+/** How long a copy may live: its agent's runner lease on that computer (W18). */
+interface RulesLeasePort {
+  /**
+   * How long the computer's own lease of the run's agent can still last, in
+   * whole milliseconds; 0 when it holds none.
+   *
+   * @param run - The run the copy is for.
+   */
+  leftMs(run: RulesCopyRun): number;
+}
+
 /** What the signer needs. */
 export interface RulesSignerPorts {
   readonly builder: RulesBuilderPort;
   readonly versions: RulesVersionPort;
+  readonly lease: RulesLeasePort;
   /** Signs a copy's bytes; the signer startup handed in by default. */
   readonly sign?: (data: Uint8Array) => Buffer;
 }
@@ -74,7 +87,7 @@ function wiredSign(data: Uint8Array): Buffer {
 }
 
 /** Why a copy was not signed. Each is refused out loud; nothing is cut short. */
-export type RulesSignRefusal = 'no_run' | 'no_rules' | 'too_large' | 'shape';
+export type RulesSignRefusal = 'no_run' | 'no_rules' | 'no_runner_lease' | 'too_large' | 'shape';
 
 /** A signed copy, and the copy it signs. */
 export interface SignedCopy {
@@ -83,22 +96,25 @@ export interface SignedCopy {
 }
 
 /**
- * Build, version and sign one copy.
+ * Build, version and sign one copy. It never outlives its agent's runner lease
+ * on that computer (W18): with none left, nothing is signed.
  *
  * @param run - The run the copy is for.
  * @param ports - The builder, the version source and the signer.
- * @param lifeMs - The copy's life; 5 minutes by default.
+ * @param lifeMs - The copy's life at most; 5 minutes by default.
  */
 export function signRulesCopy(
   run: RulesCopyRun,
   ports: RulesSignerPorts,
   lifeMs: number = RULES_COPY_MAX_LIFE_MS
 ): { ok: true; value: SignedCopy } | { ok: false; reason: RulesSignRefusal } {
+  const leaseLeftMs = ports.lease.leftMs(run);
+  if (leaseLeftMs < 1) return { ok: false, reason: 'no_runner_lease' };
   const rules = ports.builder.rules(run);
   if (rules === null) return { ok: false, reason: 'no_rules' };
   const version = ports.versions.next(run.runId);
   if (version === null) return { ok: false, reason: 'no_run' };
-  const copy: RulesCopy = { ...run, version, lifeMs, rules };
+  const copy: RulesCopy = { ...run, version, lifeMs: Math.min(lifeMs, leaseLeftMs), rules };
   const encoded = encodeRulesCopyBody(copy);
   if (!encoded.ok) return encoded;
   const signature = (ports.sign ?? wiredSign)(encoded.bytes);

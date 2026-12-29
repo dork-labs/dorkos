@@ -55,7 +55,7 @@ export function createHubMethods(baseUrl: string) {
       return (await api.call('sessionRelay.link_hub', { body })) as SessionRelayStatus;
     },
     async setSessionRelayLevel(level: SessionRelayLevel): Promise<SessionRelayStatus> {
-      return (await api.call('sessionRelay.updateLevel', {
+      return (await api.call('session-relay.set_level', {
         body: { level },
       })) as SessionRelayStatus;
     },

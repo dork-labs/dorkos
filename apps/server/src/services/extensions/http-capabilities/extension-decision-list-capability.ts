@@ -14,7 +14,7 @@
  * **`answerNeedsStepUp` is about this caller.** It is worked out from the request that arrived,
  * on the path and by id alike. A way in that cannot say where the caller is answers `true`.
  *
- * Answering one, and the follow-up offers, stay hand routes (`routes/extension-decisions.ts`).
+ * Its domain also carries a person's answers (`extension-decision-answer-capabilities.ts`).
  *
  * @module services/extensions/http-capabilities/extension-decision-list-capability
  */
@@ -28,30 +28,12 @@ import {
   CapabilityToolError,
   defineCapability,
   ownRefusals,
-  type CapabilityDeps,
   type CapabilityDomain,
 } from '../../core/capabilities/capability-definition.js';
 import { getExtensionInbox } from '../inbox/extension-inbox.js';
+import { extensionDecisionAnswerCapabilities } from './extension-decision-answer-capabilities.js';
+import { decisionListDepsOf } from './extension-decision-deps.js';
 import { extensionsAreReady } from './extension-person-capabilities.js';
-
-/** What the decision list reads. */
-export interface ExtensionDecisionListDeps {
-  /** The extension manager whose first start is waited for; absent when none runs here. */
-  readonly manager?: object;
-}
-
-declare module '../../core/capabilities/capability-definition.js' {
-  interface CapabilityDeps {
-    /** The mini app decisions on `/api/extension-decisions` (DOR-4978). */
-    extensionDecisionListDeps?: ExtensionDecisionListDeps;
-  }
-}
-
-/** The deps, or a fault: the domain is composed only with them. */
-function decisionListDepsOf(deps: CapabilityDeps): ExtensionDecisionListDeps {
-  if (!deps.extensionDecisionListDeps) throw new Error('The decision list is unavailable.');
-  return deps.extensionDecisionListDeps;
-}
 
 const refusals = ownRefusals(UNEXPECTED_FAILURE);
 
@@ -109,9 +91,9 @@ const listInboxDecisionsCapability = defineCapability({
   },
 });
 
-/** The decision list, served on `/api/extension-decisions` by the mount on every server. */
+/** The decision list and a person's answers, served on `/api/extension-decisions` by the mount on every server. */
 export const extensionDecisionListDomain: CapabilityDomain = {
   name: 'extensions',
   assertDeps: decisionListDepsOf,
-  capabilities: [listInboxDecisionsCapability],
+  capabilities: [listInboxDecisionsCapability, ...extensionDecisionAnswerCapabilities],
 };

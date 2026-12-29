@@ -8,6 +8,7 @@ import { createConnectorExecutionRoutes } from '../connector-execution.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { withOwnerDoors } from './connector-owner-doors.js';
 import { useProgramKeys } from '../../http/__tests__/program-keys.js';
+import { CONNECTOR_USAGE_LIMIT_MAX } from '@dorkos/shared/paging';
 import { PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
 import { everyKeyReachesAll } from '../../lib/program-reach/__tests__/program-fixture.js';
 import { installProgramReach } from '../../lib/program-reach/program-reach.js';
@@ -289,6 +290,18 @@ describe('connector execution routes', () => {
     expect(listOperatorUsage).toHaveBeenCalledWith(OWNER, {
       connectionId: 'connection-a',
     });
+    // The app asks for the most the door gives, so the two share one number.
+    for (const [limit, status] of [
+      [CONNECTOR_USAGE_LIMIT_MAX, 200],
+      [CONNECTOR_USAGE_LIMIT_MAX + 1, 400],
+    ]) {
+      await request(
+        fixtureTarget.mount(buildApp({ user: { userId: 'user-a', credential: 'cookie' } }))
+      )
+        .get(`/api/connectors/usage/operator?connectionId=connection-a&limit=${limit}`)
+        .set('Origin', 'http://localhost:4242')
+        .expect(status!);
+    }
 
     await request(fixtureTarget.mount(buildApp({ user: PROGRAM_USER })))
       .get('/api/connectors/usage/operator')

@@ -22,6 +22,12 @@ export function createHeartbeatMethods(baseUrl: string) {
     async getAgentHeartbeat(agentId: string): Promise<HeartbeatStatus> {
       return (await api.call('heartbeat.view_page', { path: { agentId } })) as HeartbeatStatus;
     },
+    async clearHeartbeatMark(agentId: string, version: string): Promise<{ cleared: true }> {
+      return (await api.call('heartbeat.clear_file_mark', {
+        path: { agentId },
+        body: { version },
+      })) as { cleared: true };
+    },
     async chooseTriageCredits(useCredits: boolean): Promise<TriageCreditsChoice> {
       return (await api.call('heartbeat.choose_triage_credits', {
         body: { useCredits },

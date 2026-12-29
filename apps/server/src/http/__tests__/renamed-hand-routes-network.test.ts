@@ -30,11 +30,14 @@ import { getAuth, initAuth } from '../../services/core/auth/index.js';
 import { configManager, initConfigManager } from '../../services/core/config-manager.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
 import { networkSignInCookie } from '../../services/core/auth/__tests__/network-test-sign-in.js';
+import { extensionListDomain } from '../../services/extensions/http-capabilities/extension-list-capabilities.js';
+import { personActivityActor } from '../../services/record/activity/activity-actor.js';
 import type { ExtensionManager } from '../../services/extensions/extension-manager.js';
 import { setWorkspaceManager, type GatedWorkspaceManager } from '../../services/workspace/index.js';
 import { workspacesDomain } from '../../services/core/self-description/dorkos-registry.js';
 import { composeRegistry } from '../../services/core/capabilities/index.js';
 import { createCloudOwnerWriteDomain } from '../../services/core/cloud/doors/cloud-owner-writes.js';
+import { createHostedSpaceReadDomain } from '../../services/core/cloud/doors/hosted-space-reads.js';
 import { createSignInLandingDomain } from '../../services/core/sign-in-landing/sign-in-landing-capabilities.js';
 import { communityMoveUploads } from '../../services/core/cloud/community-move-upload.js';
 import { noopLogger } from '@dorkos/shared/logger';
@@ -101,7 +104,8 @@ beforeAll(async () => {
   // answers a network device on each of their renamed paths before any route.
   // The workspace path lookup is `workspaces.lookup` on the capability mount (DOR-4978), and so
   // is handing a seat back, `cloud.release_seat`; nothing here reaches the link. So is Try again
-  // on the sign-in page, `sign-in-landings.retry`.
+  // on the sign-in page, `sign-in-landings.retry`, and a mini app's read position in a room,
+  // `extensions.mark_room_read`, whose bar finds no mini app installed.
   const unused = async () => ({}) as never;
   const cloudOwnerWrites = createCloudOwnerWriteDomain({
     cancelLink: unused,
@@ -109,16 +113,34 @@ beforeAll(async () => {
     unlink: unused,
     uploads: communityMoveUploads,
   });
+  const noMiniApps = { get: () => undefined } as unknown as ExtensionManager;
+  // Where the account signs in to a space moved there too; no official space is set here.
+  const hostedSpaceReads = createHostedSpaceReadDomain({
+    uploads: communityMoveUploads,
+    officialOnlyOrigin: () => null,
+  });
   const app: RequestListener = frontDoorListener(
     composeFrontDoor(new MainRequestAdmission(), {
       capabilities: composeRegistry(
-        [workspacesDomain, cloudOwnerWrites, createSignInLandingDomain()],
+        [
+          workspacesDomain,
+          cloudOwnerWrites,
+          hostedSpaceReads,
+          createSignInLandingDomain(),
+          extensionListDomain,
+        ],
         {
           logger: noopLogger,
+          extensionPersonDeps: {
+            manager: noMiniApps,
+            broadcastReloaded: () => {},
+            personActor: personActivityActor,
+          },
         }
       ),
+      capabilityPorts: { miniApp: () => undefined },
       extensions: {
-        manager: { get: () => undefined } as unknown as ExtensionManager,
+        manager: noMiniApps,
         dorkHome: home,
         getCwd: () => null,
       },

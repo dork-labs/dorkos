@@ -78,6 +78,9 @@ const COMPUTER_SIDE: Record<string, number> = {
   // The computer's pause hold, behind the computer face since C17: the live turns it
   // tracks, and a turn the agent opened on its own, stopped on this computer.
   'services/session/turn-port/pause/hold-paused-turns.ts': 4,
+  // The decorator outside it, on the same terms: a Stop and a command intent forwarded
+  // once a turn has its agent program, or a Stop answered for one still waiting.
+  'services/session/turn-port/pause/wait-for-turn-slot.ts': 3,
 };
 
 /** Every non-test server file, relative to `src`. */

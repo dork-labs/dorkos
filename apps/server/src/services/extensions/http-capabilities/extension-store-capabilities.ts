@@ -28,9 +28,8 @@
  * refusal is a fixed sentence (`extension-door-words.ts`); a missing extension is
  * "No extension with that id is installed." where the hand routes named the id.
  *
- * The writes beside them stay hand routes (`routes/extensions*.ts`): each is bound
- * to the extension that makes it (`extension-write-binding.ts`), a bar the mount
- * does not have, and saving a secret keeps its value out of the held input.
+ * Saving and removing a secret or a setting is `extension-store-write-capabilities.ts`: each is
+ * bound to the mini app its path names, and saving a secret keeps its value out of the held input.
  *
  * @module services/extensions/http-capabilities/extension-store-capabilities
  */

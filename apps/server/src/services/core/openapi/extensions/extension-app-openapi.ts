@@ -1,9 +1,6 @@
 /**
- * OpenAPI entries for a mini app's own hand routes under `/api/extensions/{id}`:
- * its code (`bundle`), and saving the data its server half and its screens keep (`data`,
- * `prefs`) (`routes/extensions.ts`, `routes/extensions-prefs.ts`).
- *
- * These entries describe what the routes answer today; they validate nothing.
+ * The OpenAPI entry for a mini app's code, `GET /api/extensions/{id}/bundle`
+ * (`routes/extensions.ts`). It describes what the route answers; it validates nothing.
  *
  * @module services/core/openapi/extensions/extension-app-openapi
  */
@@ -17,26 +14,13 @@ const extensionIdParam = z.object({
   id: z.string().describe('The extension id, in lowercase, like `my-extension`.'),
 });
 
-/** Any JSON value: what a mini app saved, read back as it was written. */
-const AnyJson = z.unknown().describe('Any JSON value the mini app saved.');
-
-const OkSchema = z.object({ ok: z.literal(true) });
-
 const BAD_ID = '`invalid_request`: not a valid extension id';
-const NO_SUCH = '`not_found`: no extension by that id is installed';
-
-/** Who may write an extension's data, said once. */
-const WRITE_BINDING =
-  'Bound to the caller: a write stamped `X-DorkOS-Extension` must name this extension, and with ' +
-  'login on it needs the person’s browser session or a verified agent.';
-
-const writeBindingRefusal = error(
-  '`forbidden` (stamped by another extension) or `person_only` (login is on, and the caller is ' +
-    'neither signed in nor a verified agent)'
-);
-
-/** The code, data and screen data of one mini app. */
-function registerAppDataOpenApi(registry: OpenAPIRegistry): void {
+/**
+ * Register a mini app's own hand route: its code.
+ *
+ * @param registry - The server's OpenAPI registry.
+ */
+export function registerExtensionAppOpenApi(registry: OpenAPIRegistry): void {
   registry.registerPath({
     method: 'get',
     path: '/api/extensions/{id}/bundle',
@@ -62,59 +46,5 @@ function registerAppDataOpenApi(registry: OpenAPIRegistry): void {
     },
   });
 
-  // Reading `data` and `prefs` is `extensions.get_data` and `extensions.get_prefs`, described by the
-  // mount (DOR-4978).
-
-  registry.registerPath({
-    method: 'put',
-    path: '/api/extensions/{id}/data',
-    tags: TAGS,
-    summary: 'Save the data a mini app’s server half keeps',
-    description:
-      'Replaces it with the JSON body. Writes no Activity entry: extension code calls it as often ' +
-      `as it likes. ${WRITE_BINDING}`,
-    request: {
-      params: extensionIdParam,
-      body: { content: { 'application/json': { schema: AnyJson } } },
-    },
-    responses: {
-      200: { description: 'Saved', content: { 'application/json': { schema: OkSchema } } },
-      400: error(`${BAD_ID}, or the body is not JSON (\`malformed_request\`)`),
-      403: writeBindingRefusal,
-      404: error(NO_SUCH),
-      413: { $ref: '#/components/responses/RequestTooLargeProblem' },
-      500: INTERNAL_ERROR_RESPONSE,
-    },
-  });
-
-  registry.registerPath({
-    method: 'put',
-    path: '/api/extensions/{id}/prefs',
-    tags: TAGS,
-    summary: 'Save the data a mini app’s screens keep',
-    description:
-      'What `api.saveData()` calls inside the mini app’s frame. Replaces the saved data with the ' +
-      `JSON body, up to 512 KB. ${WRITE_BINDING}`,
-    request: {
-      params: extensionIdParam,
-      body: { content: { 'application/json': { schema: AnyJson } } },
-    },
-    responses: {
-      200: { description: 'Saved', content: { 'application/json': { schema: OkSchema } } },
-      400: error(`${BAD_ID}, or no JSON body was sent`),
-      403: writeBindingRefusal,
-      404: error(NO_SUCH),
-      413: error('`request_too_large`: over 512 KB'),
-      500: error('`internal_error`: the data could not be saved; try again'),
-    },
-  });
-}
-
-/**
- * Register a mini app's own hand routes: its code and its data.
- *
- * @param registry - The server's OpenAPI registry.
- */
-export function registerExtensionAppOpenApi(registry: OpenAPIRegistry): void {
-  registerAppDataOpenApi(registry);
+  // Reading and saving `data` and `prefs` are capabilities, described by the mount (DOR-4978).
 }

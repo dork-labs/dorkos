@@ -26,7 +26,7 @@
 import type { ActivityItem } from '@dorkos/shared/activity-schemas';
 import type { AuditActor, AuditOperation, AuditOutcome } from '@dorkos/shared/audit-schemas';
 import type { ActivityObserver } from '../activity/activity-service.js';
-import { UNIDENTIFIED_ACTOR_LABEL } from '../activity/activity-actor.js';
+import { SOMEONE_HERE_ACTOR_LABEL, UNIDENTIFIED_ACTOR_LABEL } from '../activity/activity-actor.js';
 import type { AuditLog } from './audit-log.js';
 import type { AccountIds } from './account-ids.js';
 
@@ -74,7 +74,8 @@ function actorFor(event: ActivityItem, ids: AccountIds): AuditActor {
         ? ids.agent(event.actorId, event.actorLabel)
         : ids.unidentified(event.actorLabel);
     case 'system':
-      return event.actorLabel === UNIDENTIFIED_ACTOR_LABEL
+      return event.actorLabel === UNIDENTIFIED_ACTOR_LABEL ||
+        event.actorLabel === SOMEONE_HERE_ACTOR_LABEL
         ? ids.unidentified(event.actorLabel)
         : ids.system(event.actorLabel);
     case 'tasks':

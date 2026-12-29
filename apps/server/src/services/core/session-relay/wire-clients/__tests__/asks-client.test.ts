@@ -55,6 +55,20 @@ describe('the asks port over the wire', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('stops waiting once this computer closed the link', async () => {
+    let up = true;
+    const asks = wireComputerAsks({
+      connected: () => up,
+      closed: () => !up,
+      retryMs: 60_000,
+      call: async () => {
+        up = false;
+        return { ok: false, error: OFFLINE };
+      },
+    });
+    expect(await asks.raise(ask)).toEqual({ outcome: 'unwired' });
+  });
+
   it('times out when the home never comes back', async () => {
     let clock = 0;
     let up = true;

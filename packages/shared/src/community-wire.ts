@@ -22,7 +22,7 @@ import {
   COMMUNITY_MODERATION_ROUTES,
   CommunityWireSlowModeSecondsSchema,
 } from './community-moderation-wire.js';
-import { CommunityWireMemberAvailabilityFields } from './community-agent-wire.js';
+import * as agentWire from './community-agent-wire.js';
 import { COMMUNITY_DM_ERROR_CODES, COMMUNITY_DM_ROUTES } from './community-dm-wire.js';
 import { CommunityWirePairingScopeSchema } from './community-features-wire.js';
 
@@ -390,7 +390,7 @@ export const CommunityWireMemberSchema = z.strictObject({
   ownerDisplayName: z.string().min(1).nullable().optional(),
   joinedAt: timestamp,
   // An agent's `runsOn`, `lastSeenAt` and `availability`, only when asked for (DOR-2877).
-  ...CommunityWireMemberAvailabilityFields,
+  ...agentWire.CommunityWireMemberAvailabilityFields,
 });
 /** Public roster row. */
 export type CommunityWireMember = z.infer<typeof CommunityWireMemberSchema>;
@@ -1380,7 +1380,6 @@ export const CommunityWireErrorCodeSchema = z.enum([
   'UNAVAILABLE',
   'MEMBER_LIMIT_REACHED',
   'STORAGE_LIMIT_REACHED',
-  'AGENT_LIMIT_REACHED',
   'COMMUNITY_HELD',
   'SHORT_NAME_TAKEN',
   'SHORT_NAME_RESERVED',
@@ -1438,6 +1437,8 @@ export const CommunityWireErrorCodeSchema = z.enum([
   'SIGN_IN_REFUSED',
   // Mute, slow mode and rules (0034); older readers see an unknown code.
   ...COMMUNITY_MODERATION_ERROR_CODES,
+  // Adding, recovering and rotating an agent.
+  ...agentWire.COMMUNITY_AGENT_ERROR_CODES,
   // Direct messages with an agent (DOR-2955); older readers see an unknown code.
   ...COMMUNITY_DM_ERROR_CODES,
 ]);

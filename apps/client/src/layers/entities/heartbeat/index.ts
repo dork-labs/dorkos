@@ -8,4 +8,5 @@
 export { heartbeatKeys } from './model/heartbeat-keys';
 export { useAgentHeartbeat } from './model/use-agent-heartbeat';
 export { useChooseTriageCredits } from './model/use-choose-triage-credits';
+export { useClearHeartbeatMark } from './model/use-clear-heartbeat-mark';
 export { useWakersOff } from './model/use-wakers-off';

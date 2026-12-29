@@ -27,7 +27,7 @@ import {
   resolveMaxWarmSessions,
   warmCeilingSource,
 } from './sessions/slot-wait/warm-ceiling-size.js';
-import { coldTurnsRunning } from './sessions/slot-wait/cold-turn-slots.js';
+import { coldTurnsRunning } from './sessions/slot-wait/slot-line.js';
 import type { PersistentDispatch } from './sessions/persistent-dispatch.js';
 
 /** What ending a session needs from `ClaudeCodeRuntime`. */
@@ -40,7 +40,7 @@ export interface SessionEndingPort {
   /** The warm processes. */
   readonly pumps: Pick<
     SessionPumpRegistry,
-    'warmth' | 'evict' | 'peek' | 'liveCount' | 'isWaitingForSlot'
+    'warmth' | 'evict' | 'peek' | 'liveCount' | 'isAwaitingTurn'
   >;
   /** The persistent-dispatch wiring, forgotten with the process. */
   readonly persistent: Pick<
@@ -102,7 +102,7 @@ export function sessionCapacityPolicy(readPort: () => SessionEndingPort): Sessio
         projector?.hasPendingInteractions() === true ||
         projector?.hasOpenSigninCards() === true ||
         port.pumps.peek(id)?.isHoldingWork() === true ||
-        port.pumps.isWaitingForSlot(id)
+        port.pumps.isAwaitingTurn(id)
       );
     },
     onEvict: (ids) => {
@@ -231,7 +231,7 @@ export function sweepEvictedSessions(port: SessionEndingPort): void {
   const evictedIds = port.sessionStore.checkSessionHealth(
     port.lockManager,
     (sessionId) =>
-      port.pumps.peek(sessionId)?.isHoldingWork() === true || port.pumps.isWaitingForSlot(sessionId)
+      port.pumps.peek(sessionId)?.isHoldingWork() === true || port.pumps.isAwaitingTurn(sessionId)
   );
   releaseEvictedSessions(port, evictedIds);
 }

@@ -18,10 +18,10 @@
  */
 import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import { ProgramLevelSchema, PROGRAM_LEVELS } from '@dorkos/shared/program-schemas';
-import { KEY_REACH_REFUSAL } from '@dorkos/shared/capabilities';
 import { agentSendSeats, and, eq, inArray, programCallers, type Db } from '@dorkos/db';
 import { readCallerPrincipal } from '../caller-principal.js';
 import { chatCapabilityAnswer, opensNamedChat } from './chat-doors.js';
+import { ownReachRefusal } from './no-key-doors.js';
 import type { RequestFacts } from '../../http/request-facts.js';
 
 /** What a key may read: its own conversations, or all chats. */
@@ -204,6 +204,15 @@ export function programTurnOf(keyId: string): {
 }
 
 /**
+ * Whether a level is Full autonomy: any other, one added later included, is not.
+ *
+ * @param level - The level.
+ */
+export function isFullAutonomy({ asks, reach }: TurnPermissionLevel): boolean {
+  return asks === 'never' && reach === 'everything';
+}
+
+/**
  * Whether a key is the command line's saved one (§7.4), so a key saved a moment
  * ago counts at once. A store that fails, or none, says no.
  *
@@ -238,10 +247,7 @@ export interface SeatScope {
  */
 const NO_SUCH_CHAT = { error: 'No chat with that id.', code: 'SESSION_NOT_FOUND' };
 
-/** What a person-only chat capability tells a seat-bound caller: where its owner widens it. */
-const PERSON_ONLY = { error: KEY_REACH_REFUSAL, code: 'person_only' };
-
-/** The same for a peer, whose reach nobody can widen (§8.7). */
+/** What a person-only chat capability tells a peer, whose reach nobody can widen (§8.7). */
 const PEER_PERSON_ONLY = { error: 'Only the person can open this.', code: 'person_only' };
 
 /** A capability call a seat-bound caller may not make, as the tool error it answers. */
@@ -265,7 +271,9 @@ function scopeFor(callerKey: string): SeatScope {
       const answer = chatCapabilityAnswer(capabilityId);
       if (answer === undefined) return undefined;
       if (answer === 'person')
-        return callerKey.startsWith('peer:') ? PEER_PERSON_ONLY : PERSON_ONLY;
+        return callerKey.startsWith('peer:')
+          ? PEER_PERSON_ONLY
+          : { error: ownReachRefusal(capabilityId), code: 'person_only' };
       if (answer.mayOpenChat && opensNamedChat(input)) return answer.missing ?? NO_SUCH_CHAT;
       const chatId = (input as Record<string, unknown> | null | undefined)?.[answer.seat];
       if (answer.ifNamed && chatId === undefined) return undefined;

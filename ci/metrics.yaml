@@ -119,7 +119,8 @@ tracked:
       cancelled and open or refresh their group pull request. Read by hand from
       the dependabot-updates runs (`gh run list -w "Dependabot Updates"`) and
       the open Dependabot PRs (ledger 261207-170538); not computed by the daily
-      collector.
+      collector. Retired: npm version updates are off, so there is no weekly
+      round to count.
   - id: tracked.escaped
     unit: count
     definition: Fix PRs citing a regression from a PR merged at most 7 days earlier (a prose match, too gameable to score).

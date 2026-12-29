@@ -206,7 +206,10 @@ export function kill(): void {
  */
 export function boot(
   facts: BootFacts = {},
-  opts: { recover?: boolean; recovery?: Pick<RunRecoveryDeps, 'settledElsewhere'> } = {}
+  opts: {
+    recover?: boolean;
+    recovery?: Pick<RunRecoveryDeps, 'settledElsewhere' | 'startsAgain'>;
+  } = {}
 ): RunRecord {
   h.boots += 1;
   installRunRecord(h.db, {

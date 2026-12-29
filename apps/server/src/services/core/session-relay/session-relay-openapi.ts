@@ -1,7 +1,7 @@
 /**
  * OpenAPI entries for a computer's own switch for chatting from the web
  * (step B3, DOR-2946, `routes/session-relay.ts`): the hand routes. The reads,
- * Pause, ending use from the web and Unlink are capabilities, whose entries
+ * Pause, ending use from the web, Unlink and what the web may do here are capabilities, whose entries
  * the registry projects (`session-relay-doors/session-relay-capabilities.ts`,
  * DOR-4978). Bodies are the protocol's own (`@dorkos/shared/session-relay-link`).
  *
@@ -11,7 +11,6 @@ import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import { links } from '@dorkos/shared/links';
 import {
-  SessionRelayLevelBodySchema,
   SessionRelayLinkBodySchema,
   SessionRelayPasskeyFinishBodySchema,
   SessionRelayPasskeyListSchema,
@@ -48,7 +47,7 @@ const THROTTLED = problemResponse('`rate_limited`: too many wrong passwords late
 /** One write behind the person-at-this-computer bar. */
 function registerWrite(
   registry: OpenAPIRegistry,
-  method: 'post' | 'patch' | 'delete',
+  method: 'post' | 'delete',
   path: string,
   summary: string,
   description: string,
@@ -96,17 +95,6 @@ export function registerSessionRelayOpenApi(registry: OpenAPIRegistry): void {
     SessionRelayLinkBodySchema,
     STATUS,
     'sessionRelay.link_hub'
-  );
-
-  registerWrite(
-    registry,
-    'patch',
-    '/level',
-    'Choose what the web may do here',
-    'Chat or Full control. Raising to Full control asks for confirmation; lowering does ' +
-      'not. Stored in the relay pin; every relayed turn is held to Chat today.',
-    { 400: problemResponse('Not a level'), 403: PASSWORD, 409: NOT_LINKED, 429: THROTTLED },
-    SessionRelayLevelBodySchema
   );
 
   registerWrite(

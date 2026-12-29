@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type {
   RemoteCommunityEnrollment,
@@ -41,12 +41,21 @@ export function RemoteCommunityAgents({
   online,
   canEnroll,
   accessFingerprint,
+  onWakeChoiceRequired,
+  wakeStep,
+  onAskOver,
 }: {
   community: string;
   roomId: string;
   online: boolean;
   canEnroll: boolean;
   accessFingerprint: string;
+  /** The space asks who can wake the owner's agents before it adds one. */
+  onWakeChoiceRequired: () => void;
+  /** Where the person is after that ask: still to pick, or picked and ready to add the agent. */
+  wakeStep: 'pick' | 'saved' | null;
+  /** The ask is over: the person picked and is adding again, or the space added the agent. */
+  onAskOver: () => void;
 }) {
   const transport = useTransport();
   const queries = useQueryClient();
@@ -60,6 +69,12 @@ export function RemoteCommunityAgents({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const id = useId();
+  const addRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (wakeStep !== 'saved') return;
+    addRef.current?.scrollIntoView({ block: 'nearest' });
+    addRef.current?.focus({ preventScroll: true });
+  }, [wakeStep]);
   const active = agents.data?.filter((agent) => agent.active) ?? [];
   const available =
     local.data?.agents.filter(
@@ -76,6 +91,7 @@ export function RemoteCommunityAgents({
     const captured = authority;
     setPending(true);
     setError(null);
+    if (wakeStep === 'saved') onAskOver();
     try {
       await transport.enrollRemoteCommunityAgent(
         community,
@@ -85,10 +101,15 @@ export function RemoteCommunityAgents({
       if (!isCommunityContentAuthorityCurrent(captured)) return;
       setSelected('');
       setHandle('');
+      onAskOver();
       await refresh();
     } catch (cause) {
-      if (isCommunityContentAuthorityCurrent(captured))
-        setError(cause instanceof Error ? cause.message : 'Couldn’t add the agent. Try again.');
+      if (isCommunityContentAuthorityCurrent(captured)) {
+        if ((cause as { code?: string } | null)?.code === 'space_wake_choice_required')
+          onWakeChoiceRequired();
+        else
+          setError(cause instanceof Error ? cause.message : 'Couldn’t add the agent. Try again.');
+      }
     } finally {
       if (isCommunityContentAuthorityCurrent(captured)) setPending(false);
     }
@@ -147,7 +168,12 @@ export function RemoteCommunityAgents({
               placeholder="Use the agent’s handle"
             />
           </div>
-          <Button type="submit" disabled={!selected || !online || pending}>
+          <Button
+            ref={addRef}
+            type="submit"
+            className="scroll-mt-4"
+            disabled={!selected || !online || pending}
+          >
             {pending ? 'Adding…' : 'Add to space'}
           </Button>
         </form>
@@ -155,6 +181,16 @@ export function RemoteCommunityAgents({
       {notice && (
         <p role="status" className="text-muted-foreground text-sm">
           {notice}
+        </p>
+      )}
+      {wakeStep === 'pick' && (
+        <p role="alert" className="text-destructive text-sm">
+          First, pick who can wake your agents, below.
+        </p>
+      )}
+      {wakeStep === 'saved' && (
+        <p role="status" className="text-muted-foreground text-sm">
+          Saved. Now press Add to space.
         </p>
       )}
       {error && (

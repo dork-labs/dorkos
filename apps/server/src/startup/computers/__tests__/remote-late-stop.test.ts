@@ -34,7 +34,7 @@ import {
 import { ChatComputerBindings } from '../../../services/runs/remote-runs/chat-bindings.js';
 import { sendLateStop } from '../../../services/runs/remote-runs/late-stops.js';
 import { remoteRunLeases } from '../../../services/runs/remote-runs/remote-lease.js';
-import { writeStopRequest } from '../../../services/runs/run-stops.js';
+import { writeStopReceipt, writeStopRequest } from '../../../services/runs/run-stops.js';
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
 import { reconcileRemoteRuns } from '../remote-reconcile.js';
 
@@ -82,6 +82,7 @@ beforeEach(() => {
   onStop = async () => ({ outcome: 'closed', runtime: 'claude-code' });
   const rules = new HomeRules({
     builder: { rules: () => RULES },
+    lease: { leftMs: () => 300_000 },
     versions: { next: () => 1 },
     sign: (data) => sign(null, data, privateKey),
   });
@@ -154,6 +155,7 @@ async function startUnanswered(): Promise<string> {
       }),
       leases: remoteRunLeases,
       sendLateStop,
+      leaseNamed: () => true,
     },
   } as unknown as StartTurnDeps;
   const answer = await remoteHandTo(
@@ -253,20 +255,26 @@ describe('a stop recorded while the start got no answer', () => {
   });
 });
 
-describe('a stop of a turn the computer opened by itself, which the home restarted before sending', () => {
-  /** A turn that boot opened by itself, running, with a stop written down and no face that knows it. */
-  function stoppedThere(boot: string): string {
+describe('a stop the home restarted before its computer had it', () => {
+  /** A turn of that boot, running, with a stop written down and no face that knows it. */
+  function stoppedThere(
+    boot: string,
+    openedBy: 'runtime' | 'caller' = 'runtime',
+    outcome?: InterruptReceipt['outcome'],
+    via: 'stop' | 'pause' = 'stop'
+  ): string {
     const { store } = getRunRecord()!;
     const run = store.create({
       chatKey: CHAT,
       status: 'queued',
-      openedBy: 'runtime',
+      openedBy,
       origin: null,
     });
     const ownerEpoch = remoteRunOwner(HOST, boot);
     const starting = store.move(run, 'starting', { ownerEpoch, leaseUntil: null });
     store.move(starting, 'started', { startedAt: store.stamp() });
-    writeStopRequest(store, { runId: run.id }, { via: 'stop' });
+    const ask = writeStopRequest(store, { runId: run.id }, { via })!;
+    if (outcome) writeStopReceipt(store, ask, { outcome });
     return run.id;
   }
 
@@ -284,6 +292,54 @@ describe('a stop of a turn the computer opened by itself, which the home restart
       await settled();
       expect(stops()).toBe(2);
     }
+  });
+
+  it.each([
+    ['stop', 'runtime'],
+    ['stop', 'caller'],
+    ['pause', 'runtime'],
+    ['pause', 'caller'],
+  ] as const)(
+    'a %s answered unconfirmed before the restart is sent once more for a turn the %s opened',
+    async (via, openedBy) => {
+      const runId = stoppedThere(BOOT, openedBy, 'unconfirmed', via);
+      for (let again = 0; again < 2; again += 1) {
+        status([runId]);
+        await settled();
+        expect(stops()).toBe(1);
+      }
+      expect(asked(runId)).toHaveLength(1);
+      expect(asked(runId)?.[0]?.outcome).toBe('unconfirmed');
+    }
+  );
+
+  it('answered unconfirmed, then lost again after the restart, goes with the next status', async () => {
+    const runId = stoppedThere(BOOT, 'caller', 'unconfirmed');
+    onStop = async () => null;
+    status([runId]);
+    await settled();
+    onStop = async () => ({ outcome: 'closed', runtime: 'claude-code' });
+    const before = stops();
+    for (let again = 0; again < 2; again += 1) {
+      status([runId]);
+      await settled();
+    }
+    expect(stops()).toBe(before + 1);
+  });
+
+  it('a pause with no receipt goes at the next status that holds the turn, and gets one', async () => {
+    const runId = stoppedThere(BOOT, 'caller', undefined, 'pause');
+    status([runId]);
+    await vi.waitFor(() => expect(asked(runId)?.[0]?.outcome).toBe('closed'));
+    status([runId]);
+    await settled();
+    expect(stops()).toBe(1);
+  });
+
+  it('is never sent again once its computer confirmed it', async () => {
+    status([stoppedThere(BOOT, 'caller', 'closed')]);
+    await settled();
+    expect(stops()).toBe(0);
   });
 
   it('is never sent for a turn another boot opened', async () => {

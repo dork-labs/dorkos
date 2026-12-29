@@ -37,20 +37,40 @@ function json(route: Route, body: unknown) {
  * dot) never ends, so it is not waited for.
  */
 async function shoot(page: Page, testInfo: TestInfo, name: string) {
-  await page.evaluate(() =>
-    Promise.all(
+  await page.evaluate(async () => {
+    const moving = () =>
       document
         .getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
-        .map((animation) => animation.finished)
-    )
-  );
+        .filter(
+          (animation) =>
+            animation.playState === 'running' &&
+            animation.effect?.getComputedTiming().iterations !== Infinity
+        );
+    // Switching the theme cancels some and starts others, so look again until none is left.
+    for (let left = moving(); left.length > 0; left = moving()) {
+      await Promise.allSettled(left.map((animation) => animation.finished));
+    }
+  });
   const path = testInfo.outputPath(`${name}.png`);
   await page.screenshot({ path, fullPage: false });
   await testInfo.attach(name, { path, contentType: 'image/png' });
 }
 
-/** Two pull requests, one opened by the chat and one by a chat below it. */
+/** The same view in light and in dark: the app follows the computer's theme. */
+async function shootBothThemes(page: Page, testInfo: TestInfo, name: string) {
+  for (const colorScheme of ['dark', 'light'] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect(page.locator('html')).toHaveClass(
+      colorScheme === 'dark' ? /dark/ : /^(?!.*\bdark\b)/
+    );
+    await shoot(page, testInfo, `${name}-${colorScheme}`);
+  }
+}
+
+/**
+ * Four pull requests: one of each state, one of them from a chat below, and one GitHub says
+ * nothing of. The second name fits a phone's row only until its state's word is beside it.
+ */
 const PULL_REQUESTS = {
   items: [
     {
@@ -60,16 +80,37 @@ const PULL_REQUESTS = {
       links: [{ relation: 'opened', chatId: 'CHAT', recordedAt: '2026-11-25T10:00:00.000Z' }],
     },
     {
-      ref: { kind: 'pr', id: 'dork-labs/marketplace#88' },
-      text: 'dork-labs/marketplace#88',
+      ref: { kind: 'pr', id: 'dork-labs/marketplace#1234' },
+      text: 'dork-labs/marketplace#1234',
       firstRecordedOn: '2026-11-24',
       links: [
         { relation: 'works_on', chatId: 'CHILD', recordedAt: '2026-11-24T09:00:00.000Z' },
         { relation: 'opened', chatId: null, recordedOn: '2026-11-24' },
       ],
     },
+    {
+      ref: { kind: 'pr', id: 'dork-labs/loop#17' },
+      text: 'dork-labs/loop#17',
+      firstRecordedOn: '2026-11-23',
+      links: [{ relation: 'opened', chatId: 'CHAT', recordedAt: '2026-11-23T10:00:00.000Z' }],
+    },
+    {
+      ref: { kind: 'pr', id: 'dork-labs/loop#9' },
+      text: 'dork-labs/loop#9',
+      firstRecordedOn: '2026-11-22',
+      links: [{ relation: 'opened', chatId: 'CHAT', recordedAt: '2026-11-22T10:00:00.000Z' }],
+    },
   ],
   nextCursor: null,
+};
+
+/** What GitHub says of them, as the states read answers. */
+const PULL_REQUEST_STATES = {
+  states: [
+    { ref: 'dork-labs/dorkos#4412', state: 'open' },
+    { ref: 'dork-labs/marketplace#1234', state: 'merged' },
+    { ref: 'dork-labs/loop#17', state: 'closed' },
+  ],
 };
 
 test.describe('the chat tree in the chat list @smoke', () => {
@@ -153,6 +194,14 @@ test.describe('pull requests by chat and by agent', () => {
       });
       await page.route(`**/api/agents/${agent.id}/work**`, (route) => json(route, pullRequests));
 
+      // The states come after the list, held back until the rows are measured.
+      let sendStates = () => {};
+      const statesSent = new Promise<void>((resolve) => (sendStates = resolve));
+      await page.route('**/api/connectors/pull-request-states**', async (route) => {
+        await statesSent;
+        await json(route, PULL_REQUEST_STATES);
+      });
+
       const dir = encodeURIComponent(agent.projectPath);
       await page.goto(`/session?session=${chatId}&dir=${dir}`, { waitUntil: 'domcontentloaded' });
       await basePage.waitForAppReady();
@@ -160,7 +209,7 @@ test.describe('pull requests by chat and by agent', () => {
       // The chip says how many, as icon and count on a phone, in words on a desktop.
       const chip = page.getByTestId('chat-work-chip');
       await expect(chip).toBeVisible();
-      await expect(chip).toHaveAccessibleName('2 PRs from this chat. Show them');
+      await expect(chip).toHaveAccessibleName('4 PRs from this chat. Show them');
       if (size.name === 'phone') {
         // The shared chip's phone size: 40px drawn, with a hit area out to 44.
         expect((await chip.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(40);
@@ -169,12 +218,28 @@ test.describe('pull requests by chat and by agent', () => {
       const panel = page.getByRole('dialog', { name: 'Pull requests' });
       await expect(panel.getByText('dork-labs/dorkos#4412')).toBeVisible();
       await expect(panel.getByText(/Works on · Opened · Nov 24 · In a spin-off/)).toBeVisible();
-      await expect(panel.getByText('dork-labs/marketplace#88')).toBeInViewport();
-      await expect(panel.getByRole('link', { name: /dork-labs\/marketplace#88/ })).toHaveAttribute(
-        'href',
-        'https://github.com/dork-labs/marketplace/pull/88'
-      );
-      await shoot(page, testInfo, `chat-header-prs-${size.width}`);
+      await expect(panel.getByText('dork-labs/marketplace#1234')).toBeInViewport();
+      await expect(
+        panel.getByRole('link', { name: /dork-labs\/marketplace#1234/ })
+      ).toHaveAttribute('href', 'https://github.com/dork-labs/marketplace/pull/1234');
+      // Each row keeps its height when its state arrives, so none moves under a finger.
+      // `offsetHeight`, because the desktop popup is still scaling up as it opens.
+      const heights = () =>
+        panel
+          .locator('[data-slot="work-item-row"]')
+          .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).offsetHeight));
+      const states = panel.locator('[data-slot="work-item-state"]');
+      await expect(states).toHaveCount(0);
+      const before = await heights();
+      sendStates();
+      await expect(states).toHaveText(['Open', 'Merged', 'Closed']);
+      expect(await heights()).toEqual(before);
+      // The words beside a state wrap before it and never run under it.
+      const spinOff = await panel.getByText('In a spin-off').last().boundingBox();
+      const merged = await states.nth(1).boundingBox();
+      expect(spinOff!.x + spinOff!.width).toBeLessThanOrEqual(merged!.x);
+      for (const state of await states.all()) await expect(state).toBeInViewport();
+      await shootBothThemes(page, testInfo, `chat-header-prs-${size.width}`);
       await page.keyboard.press('Escape');
 
       // The agent's profile: Work, then Pull requests.
@@ -183,7 +248,12 @@ test.describe('pull requests by chat and by agent', () => {
       const list = page.locator('[data-slot="profile-pull-requests"]');
       await expect(list.getByText('dork-labs/dorkos#4412')).toBeVisible();
       await expect(list.getByText('Opened · Nov 25')).toBeVisible();
-      await shoot(page, testInfo, `profile-prs-${size.width}`);
+      await expect(list.locator('[data-slot="work-item-state"]')).toHaveText([
+        'Open',
+        'Merged',
+        'Closed',
+      ]);
+      await shootBothThemes(page, testInfo, `profile-prs-${size.width}`);
     });
   }
 });

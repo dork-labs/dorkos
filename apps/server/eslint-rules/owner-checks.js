@@ -66,6 +66,7 @@ export const FUNCTIONS = [
   'isOwnerCaller',
   'callerIsOwner',
   'problemRefusalUnlessOwner',
+  'refuseWebChatCaller',
 ];
 
 /**
@@ -88,6 +89,7 @@ export const FUNCTION_HOMES = {
   isOwnerCaller: ['routes/room-error-response.ts'],
   callerIsOwner: ['services/todos/todo-http-capabilities.ts'],
   problemRefusalUnlessOwner: ['routes/cloud-owner-bar.ts'],
+  refuseWebChatCaller: ['lib/http/front-door-bar.ts'],
 };
 
 /** Injected owner tests: a function handed in under one of these names. */

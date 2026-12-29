@@ -370,6 +370,16 @@ export const SESSIONS = {
    */
   WARM_SLOT_WAIT_MS: 45 * 60 * 1000,
   /**
+   * How long a message somebody wrote to an agent waits in its queue for a free
+   * program, from when it was sent (`message-dispatcher/slot-hold.ts`). Giving up
+   * after {@link WARM_SLOT_WAIT_MS} lost messages on any day every program was
+   * busy; past a day, an answer nobody waits for any more helps less than telling
+   * the sender. Rooms, schedules and outside senders keep the shorter wait.
+   */
+  MESSAGE_SLOT_WAIT_MS: 24 * 60 * 60 * 1000,
+  /** How long a message waits for a free program before its sender is told it still does. */
+  STILL_WAITING_MS: 60_000,
+  /**
    * How long after a turn ends a warm process is off limits to a reclaim
    * (DOR-4498). A launch that finds only such processes waits for a slot.
    *

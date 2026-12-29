@@ -132,6 +132,8 @@ export function holdTrigger(
       : collectDueAt(room, window, { first: arrivedAt, newest: arrivedAt }, 1);
   const run = line.save({
     sessionId,
+    // A new chat's agent is known nowhere else yet, and its computer is chosen by it (W18).
+    agentId: self.deps.agents.byPath(candidate.agentPath)?.id,
     hold: {
       roomId: room.id,
       authorId: candidate.authorId,
@@ -142,9 +144,8 @@ export function holdTrigger(
       triggers: [trigger],
       parked: busy !== null,
     },
-    // Bounded only while it waits on another room's turn or another holder, as
-    // the in-memory hold was: behind the member's own turn here it waits as long
-    // as that turn runs (`waitedOn`).
+    // Bounded only while it waits on another room's turn or another holder: behind
+    // the member's own turn here it waits as long as that turn runs (`waitedOn`).
     ...(busy?.where === 'elsewhere' ? { notAfter: arrivedAt + self.deps.holdCeilingMs() } : {}),
     availableAt,
   });
@@ -382,8 +383,7 @@ export function noteHeard(self: RoomTriggerDispatcher, runId: string): void {
  * A room trigger's run moved. One that ended while it waited, with no frame
  * here, writes today's line for how it ended (its wait ran out: `busy`; the
  * agent was paused: `agent_paused`; its start failed for good: `turn_failed`)
- * and is settled; a halt or a leave wrote its
- * own line when it took the run back.
+ * and is settled; a halt or a leave wrote its own line when it took the run back.
  *
  * @param self - The dispatcher.
  * @param run - The run, as moved.

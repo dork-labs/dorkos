@@ -182,7 +182,6 @@ const READ_BODIES: Readonly<Record<string, z.ZodType>> = {
 function nativeBody(path: string): z.ZodType {
   const read = READ_BODIES[path];
   if (read) return read;
-  if (path === '/api/lan-access') return z.object({ enabled: z.boolean() });
   if (path === '/api/cloud/credits/default')
     return z.object({ runtime: z.string().min(1), useCredits: z.boolean() });
   if (path === '/api/auth/revoke-session') return z.object({ token: z.string() });

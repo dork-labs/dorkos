@@ -61,6 +61,7 @@ function faceOver(channel: RulesChannel | null, latest: ComputerReportRuns | nul
   const rules = new HomeRules({
     builder: { rules: () => RULES },
     versions: { next: () => 1 },
+    lease: { leftMs: () => 300_000 },
     sign: (data) => sign(null, data, privateKey),
   });
   return new RemoteComputerFace({

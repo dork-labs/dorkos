@@ -37,7 +37,11 @@ import {
   type CarryOnBound,
 } from '@dorkos/shared/merged-holds';
 import { latestTurnLevelAmong } from './turn-levels.js';
-import { storedTeammatesOf, TEAMMATES_UNREADABLE } from './chat-row/chat-turn-record.js';
+import {
+  storedTeammatesOf,
+  TEAMMATES_UNREADABLE,
+  teammatesRaisedElsewhere,
+} from './chat-row/chat-turn-record.js';
 import { ceilingCarrying } from './turn-marks.js';
 
 /**
@@ -110,8 +114,11 @@ export function ceilingForAutomaticMove(
 function teammateLimitOf(sessionId: string): TurnPermissionCeiling | undefined {
   // The latest turn under any id the chat answers to, by when it was sent: a rename leaves an
   // older record under the first id, and only the turn that ran last says whose chain it is.
-  // With none in this process (a restart), the chat's row says what that turn carried (DOR-5752).
-  const latest = latestTurnLevelAmong(chatKeys(sessionId));
+  // With none in this process (a restart), or a turn on another computer since, the chat's row
+  // says what that turn carried (DOR-5752).
+  const latest = teammatesRaisedElsewhere(sessionId)
+    ? undefined
+    : latestTurnLevelAmong(chatKeys(sessionId));
   // A row that cannot be read holds the turn to the runtime's default, which marks it too.
   const teammate = latest !== undefined ? latest.teammate : storedTeammatesOf(sessionId);
   if (teammate === TEAMMATES_UNREADABLE) return 'runtime-default';

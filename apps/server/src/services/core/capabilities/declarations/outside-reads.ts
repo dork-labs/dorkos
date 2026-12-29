@@ -38,6 +38,8 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'rooms.read_file': 'outside',
   'rooms.list_canvas': 'outside',
   'rooms.read_canvas_document': 'outside',
+  // A change answers the document as the room now has it.
+  'rooms.change_canvas_document': 'outside',
   // A person's alone (an agent gets 403): the file changes an agent made, for a person's review.
   'rooms.read_canvas_diff': 'outside',
   // A person's too: on a conflict it answers the file as an agent left it.
@@ -120,6 +122,8 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'sessions.fork': 'outside',
   // An app a tool server wrote: that server's own page.
   'sessions.read_app_resource': 'outside',
+  // Excerpts of what was said in rooms and chats, by anyone in them (DOR-4978).
+  'search.list': 'outside',
   // ── Files in a folder the caller names ─────────────────────────────────────
   // Any file's text inside it, a cloned repo's included; a doc's title too.
   'diff.baseline': 'outside',

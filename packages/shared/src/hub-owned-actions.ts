@@ -46,6 +46,26 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['extensions.rescan', 'extensions'],
   ['extensions.follow_folder', 'extensions'],
   ['extensions.init_server', 'extensions'],
+  // One mini app's own writes and a person's answers (DOR-4978): their REST paths are refused to
+  // agents on an agent computer, and these keep `/invoke` the same.
+  ['extensions.save_data', 'extensions'],
+  ['extensions.save_prefs', 'extensions'],
+  ['extensions.create_media_ticket', 'extensions'],
+  ['extensions.set_secret', 'extensions'],
+  ['extensions.remove_secret', 'extensions'],
+  ['extensions.set_setting', 'extensions'],
+  ['extensions.reset_setting', 'extensions'],
+  ['extensions.answer_decision', 'extensions'],
+  ['extensions.answer_offer', 'extensions'],
+  ['extensions.answer_own_decision', 'extensions'],
+  ['extensions.forward', 'extensions'],
+  ['extensions.allow_forward', 'extensions'],
+  ['extensions.drop_forward', 'extensions'],
+  ['extensions.set_forward_agents', 'extensions'],
+  ['extensions.reply_in_room', 'extensions'],
+  ['extensions.mark_room_read', 'extensions'],
+  ['extensions.set_room_access', 'extensions'],
+  ['extensions.start_work', 'extensions'],
   ['test_extension', 'extensions'],
   ['marketplace.install', 'packages'],
   ['marketplace.update', 'packages'],
@@ -190,6 +210,11 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['rooms.set_member_response', 'rooms'],
   ['rooms.move_seat', 'rooms'],
   ['rooms.rename_author', 'rooms'],
+  ['rooms.follow', 'rooms'],
+  ['rooms.unfollow', 'rooms'],
+  ['rooms.share_view', 'rooms'],
+  ['rooms.mark_canvas_viewing', 'rooms'],
+  ['rooms.start_files', 'rooms'],
   ['notifications.mark_read', 'notifications'],
   ['notifications.mark_all_read', 'notifications'],
   ['push.save_subscription', 'notifications'],
@@ -237,6 +262,9 @@ export const HUB_OWNED_ACTIONS: ReadonlyMap<string, string> = new Map([
   ['tunnel.open_tunnel', 'remote access'],
   ['harness.create_sync', 'agent files'],
   ['harness.move_skill', 'agent files'],
+  ['lan-access.set', 'network access'],
+  ['session-relay.set_level', 'chat from the web'],
+  ['feedback.create', 'reports to the DorkOS team'],
 ]);
 
 /**
@@ -260,6 +288,7 @@ export const HUB_ACCOUNT_READS: ReadonlySet<string> = new Set([
   'cloud.check_move_room',
   'cloud.get_move',
   'cloud.get_account_link',
+  'cloud.get_community_sign_in_hosts',
 ]);
 
 /** The facts about an action both lists are read against. */

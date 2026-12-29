@@ -40,6 +40,8 @@ export const runBackgroundWork = sqliteTable(
     toolUseId: text('tool_use_id'),
     /** When the space side registered it, ISO 8601. */
     registeredAt: text('registered_at').notNull(),
+    /** When a person first stopped it on another computer, ISO 8601; null while nobody has (W18). */
+    stoppedAt: text('stopped_at'),
   },
   (t) => [primaryKey({ columns: [t.runId, t.backgroundWorkId] })]
 );

@@ -146,8 +146,6 @@ afterAll(() => {
   vi.unstubAllEnvs();
 });
 
-const DORK_HOME = '/tmp/dork-test';
-
 function stubRecord(overrides: Partial<ExtensionRecord> = {}): ExtensionRecord {
   return {
     id: 'my-ext',
@@ -235,8 +233,6 @@ describe('PUT /api/extensions/:id/run-approval', () => {
               manager: manager as unknown as Parameters<
                 typeof createExtensionsRoutes
               >[0]['manager'],
-              dorkHome: DORK_HOME,
-              getCwd: () => null,
             }),
           },
           { path: '/api/step-up', routes: approvalConfirmationRoutes('http://localhost:7777') },
@@ -980,8 +976,6 @@ describe('GET /api/extensions/:id/bundle', () => {
         path: '/api/extensions',
         routes: createExtensionsRoutes({
           manager: manager as unknown as Parameters<typeof createExtensionsRoutes>[0]['manager'],
-          dorkHome: DORK_HOME,
-          getCwd: () => null,
         }),
       })
     );

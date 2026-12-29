@@ -31,6 +31,8 @@ import { remoteAnswerDevice } from '../services/core/auth/sessions/remote-answer
 import type { HttpCallerFacts } from '../services/core/capabilities/context/caller-facts.js';
 import { commandScopeCallerOf } from '../startup/steps/capability-wiring/command-chat-scope.js';
 import { accountOwnerRefusalCode } from './cloud-owner-bar.js';
+import { feedbackReaderOf } from './feedback-reader.js';
+import { agentSecretWriteOf } from './extension-secret-agent-gate.js';
 import { deskGoesOnWithoutSheet } from './step-up-guard.js';
 import { personTurnBound, roomPostBound } from './room-post-bound.js';
 import {
@@ -77,6 +79,7 @@ const FACTS: {
   goesOnWithoutSheet: (facts) => deskGoesOnWithoutSheet(facts),
   answeringFrom: (facts) => async () => (await remoteAnswerDevice(facts))?.label,
   signInAsked: (facts) => credentialGated(facts),
+  agentSecretWrite: (facts) => agentSecretWriteOf(facts),
   signInLifetime: (facts) =>
     Object.freeze({
       closeWith: (close: () => void, kind: LiveConnectionKind) => {
@@ -85,6 +88,7 @@ const FACTS: {
         return registerLiveConnection(user.sessionId, user.userId, close, kind);
       },
     }),
+  feedbackReader: (facts) => () => feedbackReaderOf(facts),
   credentialLifetime: (facts) =>
     Object.freeze({
       closeWith: (close: () => void, kind: LiveConnectionKind) =>

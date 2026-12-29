@@ -8,8 +8,8 @@
  * (in-process, an agent computer) is refused. Two refusals come from the mount before it: a body
  * that is no object, and a revoked agent. No MCP tool.
  *
- * Starting a chat is beside it (`session-location-chat-capabilities.ts`); reading a folder back
- * is a hand route (`routes/session-locations.ts`).
+ * Reading a folder back and starting a chat are beside it
+ * (`session-location-chat-capabilities.ts`).
  *
  * @module services/core/runtime-doors/session-locations/session-location-capability
  */

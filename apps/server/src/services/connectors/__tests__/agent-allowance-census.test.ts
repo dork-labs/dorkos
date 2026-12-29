@@ -19,6 +19,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { OWNER_READS } from '../principal/owner-read-principals.js';
 import { composeCapabilityRegistryForDocs } from '../../core/self-description/dorkos-registry.js';
 import { serializeCapability } from '../../core/capabilities/registry.js';
 
@@ -116,12 +117,24 @@ describe('an allowance is a person’s alone (DOR-5645)', () => {
     );
   });
 
-  // The broker runs an owner principal only if this was minted for it, so only the team
-  // picker's read may mint one (DOR-5645, B1).
-  it('mints an owner read principal only in the team picker’s read', () => {
+  // The broker runs an owner principal only if this was minted for it, and only for the
+  // operations its entry names. So only the team picker's read (DOR-5645, B1) and the pull
+  // request lists' (DOR-5458) may mint one, each for exactly these.
+  it('mints an owner read principal only in the two owner reads, each for its own operations', () => {
+    expect(OWNER_READS).toEqual({
+      'linear-teams': {
+        toolkit: 'linear',
+        operations: ['LINEAR_LIST_LINEAR_TEAMS', 'LINEAR_GET_ALL_LINEAR_TEAMS'],
+      },
+      'pull-request-states': {
+        toolkit: 'github',
+        operations: ['GITHUB_LIST_PULL_REQUESTS', 'GITHUB_GET_A_PULL_REQUEST'],
+      },
+    });
     expect(filesMatching(/\bmintOwnerReadPrincipal\s*\(/)).toEqual([
       'services/connectors/access/allowance-teams.ts',
       'services/connectors/principal/owner-read-principals.ts',
+      'services/connectors/pull-request-states/owner-github-reads.ts',
     ]);
   });
 

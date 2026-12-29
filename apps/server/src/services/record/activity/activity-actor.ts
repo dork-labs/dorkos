@@ -47,9 +47,18 @@ import type { ActorType } from '@dorkos/shared/activity-schemas';
 import type { AgentIdentity } from '../../core/agent-identity/agent-identity-service.js';
 import { presentsAgentIdentity } from '../../../lib/http/agent-identity-header.js';
 import type { RequestFacts } from '../../../http/request-facts.js';
+import { personWhoDecided } from '../audit/audit-trail.js';
 
 /** What the feed says about a caller DorkOS cannot name. */
 export const UNIDENTIFIED_ACTOR_LABEL = 'Unidentified caller';
+
+/**
+ * What the feed says about a call from this computer with no agent on it, while
+ * no login is set up. Usually the person's click, but nothing proves it: an agent
+ * that sends no token looks the same. So it is a `system` actor, and the audit
+ * log files it as unidentified, never as the owner.
+ */
+export const SOMEONE_HERE_ACTOR_LABEL = 'Someone on this computer';
 
 /** What the feed calls the person whose machine this is. */
 const OPERATOR_ACTOR_LABEL = 'You';
@@ -81,6 +90,18 @@ export function activityActorForIdentity(identity: AgentIdentity | undefined): A
     actorId: identity.agentPath,
     actorLabel: identity.displayName || path.basename(identity.agentPath),
   };
+}
+
+/**
+ * Name the person the door says is calling.
+ *
+ * @param userId - Their signed-in account, or none when no login is set up.
+ * @returns The actor fields to record.
+ */
+export function activityActorForPerson(userId: string | undefined): ActivityActor {
+  return userId === undefined
+    ? { actorType: 'system', actorLabel: SOMEONE_HERE_ACTOR_LABEL }
+    : { actorType: 'user', actorId: userId, actorLabel: personWhoDecided(userId).name };
 }
 
 /**

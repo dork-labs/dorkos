@@ -30,6 +30,17 @@ export interface AgentIdentityChange {
   name?: string;
   /** The agent's display name, when it has one. */
   displayName?: string;
+  /**
+   * Set when a folder scan came across the agent. Whoever started the scan named the folder to
+   * look in, not this agent.
+   */
+  foundByScan?: true;
+}
+
+/** How a registry write came about. */
+export interface RegistryWriteCause {
+  /** A folder scan came across the agent. See {@link AgentIdentityChange.foundByScan}. */
+  foundByScan?: boolean;
 }
 
 /** Called once per committed identity write. See {@link AgentRegistryOptions.onIdentityChange}. */

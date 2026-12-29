@@ -42,6 +42,12 @@ export const CloudMembersSchema = z.union([
   z.object({ available: z.literal(true), members: z.array(MemberSchema) }),
 ]);
 
+/** `GET /api/cloud/communities/sign-in-hosts`: bare origins, or nothing to show. */
+export const CloudSignInHostsSchema = z.union([
+  Unavailable,
+  z.object({ available: z.literal(true), origins: z.array(z.string()) }),
+]);
+
 /** Whether credits reach one runtime yet. */
 const RuntimeState = z.enum(['wired', 'follow-up']);
 

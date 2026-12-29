@@ -12,10 +12,15 @@ import type { ProfilePageContentProps } from './types';
  * known.
  */
 export function PullRequestsPage({ member }: ProfilePageContentProps) {
-  const query = useAgentPullRequests(member.agent?.manifestId ?? null);
+  const agentId = member.agent?.manifestId;
+  const query = useAgentPullRequests(agentId ?? null);
   return (
     <div data-slot="profile-pull-requests">
-      <WorkItemList query={query} emptyText={`${member.displayName} has no pull requests yet.`} />
+      <WorkItemList
+        query={query}
+        agentId={agentId}
+        emptyText={`${member.displayName} has no pull requests yet.`}
+      />
     </div>
   );
 }

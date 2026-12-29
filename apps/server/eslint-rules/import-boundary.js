@@ -141,7 +141,7 @@ export const PORTS = [
   {
     path: 'session/turn-port/pause/hold-paused-turns',
     reason:
-      "The computer's pause hold (holdPausedAgents, isSessionPaused): the runtime seam wraps every runtime in it, Doe's Beat checks it and the space's pause service tells it of a pause, and it imports no domain, only its own folder, lib/logger and types from packages/shared.",
+      "The computer's pause hold (holdPausedAgents, isSessionPaused), and the wait for an agent program beside it (waitForTurnSlot): the runtime seam wraps every runtime in it, Doe's Beat checks it and the space's pause service tells it of a pause, and it imports no domain, only its own folder, config/constants, lib/logger and packages/shared.",
     record:
       'spec computer-side-starts-alone §5.6 (C17: pause and holds behind the computer face); ledger 261224-042721, for the architect to read',
   },

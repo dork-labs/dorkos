@@ -142,6 +142,12 @@ const ALLOWED = new Map<string, string>([
       'that pass through it, and starts nothing of its own.',
   ],
   [
+    'apps/server/src/services/session/turn-port/pause/wait-for-turn-slot.ts',
+    'The wait for an agent program, a decorator at the same seam on the same terms: ' +
+      'it forwards a turn a caller already asked for once a program is free, and ' +
+      'starts nothing of its own.',
+  ],
+  [
     'apps/server/src/services/session/turn-port/pause/hold-paused-turns.ts',
     'The pause hold (spec `audit-trail` PR5), a decorator on the same terms as the ' +
       'keep-awake one: registered at the same seam (`RuntimeRegistry.register`), it ' +

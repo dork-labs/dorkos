@@ -4,13 +4,16 @@ import type { MessageOpts } from '@dorkos/shared/agent-runtime';
 import { waitsBehindReclaimGrace, warmPoolOptions } from '../warm-pool-options.js';
 
 describe('waitsBehindReclaimGrace (DOR-4498)', () => {
-  // Purpose: only work KNOWN to be an agent's waits behind a busy lane's grace.
+  // Purpose: work known to be an agent's, or somebody DorkOS can't place, waits
+  // behind a busy lane's grace.
   it.each([
     ['another agent', { turnStarter: 'agent' }],
     ['a chat_send from an agent', { turnStarter: 'agent-message' }],
     ['a burst of room posts', { turnStarter: 'room-messages' }],
     ['a stranger', { turnStarter: 'outside-message' }],
     ['a webhook', { turnStarter: 'webhook' }],
+    ['a starter DorkOS could not place', { turnStarter: 'unknown' }],
+    ['a stranger on Telegram', { turnStarter: 'telegram', carriedMarks: { outsider: true } }],
     ['an agent post in a room', { roomTurn: { turnStarter: 'agent' } }],
     ['a scheduled task', { contextPlace: 'task' }],
     ['a heartbeat', { contextPlace: 'heartbeat' }],
@@ -26,7 +29,6 @@ describe('waitsBehindReclaimGrace (DOR-4498)', () => {
     ['a person on Telegram', { turnStarter: 'telegram' }],
     ['a person on Slack', { turnStarter: 'slack' }],
     ['the owner in a room', { roomTurn: { turnStarter: 'person' } }],
-    ['a starter DorkOS could not place', { turnStarter: 'unknown' }],
     ['the app message route (no starter)', {}],
     ['a chat binding turn', { unattendedApprovals: true }],
     ['no options at all', undefined],

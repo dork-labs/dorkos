@@ -5,7 +5,6 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { z } from 'zod';
 import {
-  CanvasDocRouteApproveRequestSchema,
   CanvasDocRouteChangeSchema,
   CanvasDocRouteReviewRequestSchema,
   CanvasDocRouteReviewSchema,
@@ -27,15 +26,15 @@ const PERSON =
   'and with login on accept only a signed-in session cookie, as approval decisions do.';
 
 /**
- * Register the three route-control writes and the two work review writes. Their
- * lists are capabilities the mount documents (`doors/doc-read-capabilities.ts`).
+ * Register the two route-control writes and the two work review writes. Their lists, and
+ * allowing a route, are capabilities the mount documents (`doors/`).
  */
 export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void {
   const failures = {
     400: refusal('`invalid_request`: invalid path, query or body'),
     401: refusal('`unauthenticated` or `agent_identity_unverified`: sign-in required'),
     403: refusal(
-      '`person_only` (not a person), `not_from_network` (allowing a route from your network), or `forbidden` (the document is out of reach; `detail` says why)'
+      '`person_only` (not a person) or `forbidden` (the document is out of reach; `detail` says why)'
     ),
     404: refusal('`not_found`: document, route or grant unavailable (`detail` says which)'),
     503: refusal('`temporarily_unavailable`: document routes are not composed on this server'),
@@ -59,30 +58,6 @@ export function registerDocRouteControlsOpenApi(registry: OpenAPIRegistry): void
         content: { 'application/json': { schema: CanvasDocRouteReviewSchema } },
       },
       ...failures,
-    },
-  });
-  registry.registerPath({
-    method: 'put',
-    path: '/api/canvas/docs/{id}/routes/{routeId}/grant',
-    operationId: 'canvas.grant_doc_route',
-    tags: ['Canvas'],
-    summary: 'Allow a reviewed route',
-    description: `${PERSON} Records a person's approval through the approval service and grants it only while the current binding still matches reviewHash; otherwise 412 precondition_failed.`,
-    request: {
-      params: z.object({ id, routeId: id }),
-      body: {
-        required: true,
-        content: { 'application/json': { schema: CanvasDocRouteApproveRequestSchema } },
-      },
-    },
-    responses: {
-      200: {
-        description: 'The route as it now stands',
-        content: { 'application/json': { schema: CanvasDocRouteChangeSchema } },
-      },
-      ...failures,
-      409: refusal('`conflict`: the route is already on'),
-      412: refusal('`precondition_failed`: the route changed since it was reviewed'),
     },
   });
   registry.registerPath({

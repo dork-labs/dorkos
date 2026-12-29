@@ -86,7 +86,7 @@ const harness = frontDoorStepUpHarness(() => {
     }),
     {
       path: '/api/session-locations',
-      routes: createSessionLocationsRoutes(sessionLocationStore(db)),
+      routes: createSessionLocationsRoutes(),
     },
     {
       path: '/api/sessions',

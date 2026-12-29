@@ -42,7 +42,6 @@ import {
   registerSecuritySchemes,
 } from './openapi/security-schemes.js';
 import { SERVER_VERSION } from '../../lib/version.js';
-import { registerExtensionDecisionsOpenApi } from '../extensions/inbox/extension-decisions-openapi.js';
 import { registerExtensionMediaOpenApi } from '../extensions/http/media-openapi.js';
 import { registerConfigBackupsOpenApi } from './config/backups/backups-openapi.js';
 import {
@@ -76,18 +75,7 @@ import {
   RelayFlowDirectionSchema,
 } from '@dorkos/shared/relay-schemas';
 import { AgentManifestSchema, UpdateAgentRequestSchema } from '@dorkos/shared/mesh-schemas';
-import {
-  RoomAttachmentUploadResponseSchema,
-  CanvasDocumentSchema,
-  CanvasEditingRequestSchema,
-  CanvasViewingRequestSchema,
-  CanvasEditingResponseSchema,
-  FollowRoomMemberRequestSchema,
-  PublishRoomViewRequestSchema,
-  PublishRoomViewResponseSchema,
-  OpenCanvasDocumentRequestSchema,
-  UpdateCanvasDocumentRequestSchema,
-} from '@dorkos/shared/room-schemas';
+import { RoomAttachmentUploadResponseSchema } from '@dorkos/shared/room-schemas';
 import { ROOM_EXPORT_CONTENT_TYPE, RoomExportLineSchema } from '@dorkos/shared/room-export-schemas';
 import {
   RoomFileChangeResponseSchema,
@@ -95,13 +83,6 @@ import {
   RoomFileContentQuerySchema,
 } from '@dorkos/shared/room-files';
 import { ProfileAvatarResponseSchema } from '@dorkos/shared/team-schemas';
-import {
-  SearchQuerySchema,
-  SearchResponseSchema,
-  SEARCH_DEBOUNCE_MS,
-  SEARCH_MAX_LIMIT,
-  SEARCH_MIN_QUERY_LENGTH,
-} from '@dorkos/shared/search-schemas';
 import { DeepHealthResponseSchema } from '@dorkos/shared/health-schemas';
 import { registerApprovalsOpenApi } from './approvals/approval-openapi.js';
 import { registerCapabilitiesInOpenApi } from './capabilities/index.js';
@@ -535,7 +516,7 @@ registry.registerPath({
     400: problemResponse('Invalid ids, or a body that asks for no change'),
     403: problemResponse('Not the person or the chat’s own agent, or under limits'),
     404: problemResponse('No such message on this queue (dispatched, removed, or never here)'),
-    409: problemResponse('The edit tried to reword a message another chat sent'),
+    409: problemResponse('Another chat sent the message, or it is already being sent'),
   },
 });
 
@@ -556,7 +537,7 @@ registry.registerPath({
     400: problemResponse('Invalid ids'),
     403: problemResponse('Not the person or the chat’s own agent, or under limits'),
     404: problemResponse('No such message on this queue'),
-    409: problemResponse('The message is being sent into the running turn right now'),
+    409: problemResponse('The message is already being sent'),
   },
 });
 
@@ -1561,41 +1542,6 @@ const roomAgentUnverified = problemResponse(
 );
 const roomValidationError = problemResponse('Validation error');
 
-/**
- * The documentation shape of a room's repo binding — one of the `Local*Schema`
- * simplifications this module's header describes.
- *
- * The authority is `RoomRepoSidecarSchema` in `@dorkos/shared/room-repo`; this
- * restates it because that schema narrows `mode` through a `refine`, which
- * zod-to-openapi renders as an unhelpful union rather than as the single value
- * this build ever writes.
- *
- * **Exported so the drift can be tested rather than promised.** A hand-kept
- * copy is a copy that goes stale the day a field is added, and the symptom
- * would be an API reference quietly describing a shape the server no longer
- * sends. `export-openapi.test.ts` asserts this key set equals the real
- * schema's, so adding a field to the sidecar and not to this reddens.
- */
-export const LocalRoomRepoSchema = z
-  .object({
-    roomId: z.string(),
-    mode: z.literal('owned').describe("Always 'owned'; linked repos are reserved and refused."),
-    createdAt: z.string(),
-    createdBy: z.string().describe('The author id of the operator who enabled it.'),
-    defaultBranch: z.literal('main'),
-    caps: z.object({
-      maxFileBytes: z.number().int(),
-      maxRepoBytes: z.number().int(),
-      maxRoomMdBytes: z.number().int(),
-    }),
-    lastMergeSeq: z
-      .number()
-      .int()
-      .nullable()
-      .describe('The room entry seq of the last merge, or null when nothing has merged yet.'),
-  })
-  .openapi('RoomRepo');
-
 registry.registerPath({
   method: 'get',
   path: '/api/rooms/{id}/history',
@@ -1680,30 +1626,6 @@ registry.registerPath({
 });
 
 registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/repo',
-  tags: ['Rooms'],
-  summary: 'Give a room files of its own',
-  description:
-    'Creates the room’s own git repo — a home directory under the DorkOS data directory, an empty checkout whose branch is `main`, and a first `ROOM.md` committed as whoever asked. Takes no body: there is nothing to configure. **Any member of the room may call it, an agent included.** A caller presenting a token this machine cannot verify is refused 401. A room the caller cannot see answers 404, the same way reading it does. An archived room answers 409 `room_archived`; bring it back before giving it files. Calling it twice is safe: the second call answers 409 `room_repo_exists` carrying the binding that is already there, and makes no second commit. With room files switched off in settings, 409 `room_repos_disabled` — and nothing on disk is touched, so switching them back on returns everything.',
-  request: { params: RoomIdParams },
-  responses: {
-    201: {
-      description: 'The room now has files of its own',
-      content: {
-        'application/json': { schema: z.object({ repo: LocalRoomRepoSchema }) },
-      },
-    },
-    401: roomAgentUnverified,
-    403: problemResponse('The caller is not the person who owns this install (`operator_only`)'),
-    404: roomNotFound,
-    409: problemResponse(
-      'The room already has files (`room_repo_exists`, with the existing binding as `repo`), is archived (`room_archived`), or room files are switched off on this install (`room_repos_disabled`)'
-    ),
-  },
-});
-
-registry.registerPath({
   method: 'get',
   path: '/api/rooms/{id}/files/raw',
   tags: ['Rooms'],
@@ -1784,14 +1706,6 @@ registry.registerPath({
   responses: roomFileChangeResponses,
 });
 
-/** `:id` plus the `:documentId` a canvas route addresses. */
-const RoomCanvasParams = RoomIdParams.extend({ documentId: z.string().min(1) });
-
-/** 404 shared by the canvas routes that name a document. */
-const canvasDocumentNotFound = problemResponse(
-  'No such room, the caller may not see it, or no such document on its canvas'
-);
-
 registry.registerPath({
   method: 'get',
   path: '/api/rooms/{id}/canvas/media/{file}',
@@ -1819,188 +1733,8 @@ registry.registerPath({
   },
 });
 
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/canvas',
-  tags: ['Rooms'],
-  summary: "Put something on a room's canvas",
-  description:
-    'Opens a document as YOU — the author is resolved from the request and never sent. Content with a natural identity (a file path, a URL) DEDUPES: opening something that is already on the table refreshes that document rather than adding a second tab beside it, which is what makes the canvas a table rather than a pile. `json` and `widget` have no such identity, so every open of one is a fresh document. Past twelve unpinned documents the least recently active is dropped to make room, and every viewer is told. Refused on an archived room.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: OpenCanvasDocumentRequestSchema } } },
-  },
-  responses: {
-    201: {
-      description: 'The document, as every viewer now has it',
-      content: { 'application/json': { schema: CanvasDocumentSchema } },
-    },
-    400: roomValidationError,
-    401: roomAgentUnverified,
-    404: roomNotFound,
-    409: problemResponse(
-      'The room is archived, or somebody else is editing the document this would have refreshed'
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'patch',
-  path: '/api/rooms/{id}/canvas/{documentId}',
-  tags: ['Rooms'],
-  summary: 'Change one document on a room’s canvas',
-  description:
-    "Three independent changes, any of which may be omitted: replace what the document shows, pin or unpin it, and move it to the front of the list. **`activate` changes the ORDER and nobody's open tab.** A shared canvas that yanked everyone's view when somebody clicked would be the pixel version of interrupting, so ordering on the server is not a remote-control verb. Refused on an archived room, and refused while another member is editing the document.",
-  request: {
-    params: RoomCanvasParams,
-    body: { content: { 'application/json': { schema: UpdateCanvasDocumentRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'The document, as every viewer now has it',
-      content: { 'application/json': { schema: CanvasDocumentSchema } },
-    },
-    400: roomValidationError,
-    401: roomAgentUnverified,
-    404: canvasDocumentNotFound,
-    409: problemResponse('The room is archived, or somebody else is editing this document'),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/rooms/{id}/canvas/{documentId}',
-  tags: ['Rooms'],
-  summary: 'Take a document off a room’s canvas',
-  description:
-    'The row is deleted rather than marked closed, and every viewer is told to drop it. Nothing needs a tombstone: a viewer that reconnects hydrates the whole table from the room snapshot, so a close it missed corrects itself. Refused on an archived room.',
-  request: { params: RoomCanvasParams },
-  responses: {
-    204: { description: 'Closed' },
-    401: roomAgentUnverified,
-    404: canvasDocumentNotFound,
-    409: problemResponse('The room is archived'),
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/canvas/{documentId}/editing',
-  tags: ['Rooms'],
-  summary: 'Say you are editing a canvas document, or that you have stopped',
-  description:
-    'While you hold this, an agent\'s change to the same document is HELD rather than applied, and the agent is told it was held instead of being told it succeeded. Refresh it about every fifteen seconds while an editor is focused; it lapses on its own about forty-five seconds after the last refresh, so a browser that crashed mid-edit cannot leave a document nobody can touch. Send `{"editing": false}` on save, on close, and when you look away without changing anything.',
-  request: {
-    params: RoomCanvasParams,
-    body: { content: { 'application/json': { schema: CanvasEditingRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'Who holds the lock now, and when it lapses',
-      content: { 'application/json': { schema: CanvasEditingResponseSchema } },
-    },
-    400: roomValidationError,
-    401: roomAgentUnverified,
-    404: canvasDocumentNotFound,
-    409: problemResponse('The room is archived, or somebody else already holds this lock'),
-  },
-});
-
-// === Following somebody's browser (spec `canvas-agent-seat` §6) ===
-//
-// People only, both ends: an agent has no view to share and nothing to follow
-// with, and it reads a room's table with `read_canvas` instead. Nothing here is
-// written down — a claim lives in this process, lapses thirty seconds after the
-// last refresh, and is gone when the server restarts.
-
-/** 403 shared by the follow routes, which no agent may call. */
-const followPeopleOnly = problemResponse(
-  'The caller is an agent, which cannot follow or be followed (`person_only`)'
-);
-
-registry.registerPath({
-  method: 'put',
-  path: '/api/rooms/{id}/follow',
-  tags: ['Rooms'],
-  summary: 'Follow somebody’s browser in this room, or say you still are',
-  description:
-    'While you follow somebody, your Browser tab goes where theirs goes. Call this again about every ten seconds to say you are still there: a claim nobody restates lapses after thirty, which is what makes a closed tab, a crashed browser and a lost connection the same event. Following somebody new replaces whoever you were following — a panel can only be in one place. The person you follow is told, and starts sharing their position only then, so a room where nobody follows anybody carries nothing extra at all.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: FollowRoomMemberRequestSchema } } },
-  },
-  responses: {
-    204: { description: 'Following' },
-    400: problemResponse('The request named you (`invalid_request`), or was malformed'),
-    401: roomAgentUnverified,
-    403: followPeopleOnly,
-    404: roomNotFound,
-    429: problemResponse(
-      'This machine is already holding as many claims as it will (`rate_limited`)'
-    ),
-  },
-});
-
-registry.registerPath({
-  method: 'delete',
-  path: '/api/rooms/{id}/follow',
-  tags: ['Rooms'],
-  summary: 'Stop following whoever you were following here',
-  description:
-    'Answers the same way whether or not there was anything to stop, so pressing the toggle off twice — or a page closing after its claim already lapsed — is not an error. The person you were following is told, and goes quiet unless somebody else is still following them.',
-  request: { params: RoomIdParams },
-  responses: {
-    204: { description: 'Stopped' },
-    401: roomAgentUnverified,
-    403: followPeopleOnly,
-    404: roomNotFound,
-  },
-});
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/follow/view',
-  tags: ['Rooms'],
-  summary: 'Say where you are looking, for whoever is following you',
-  description:
-    'Send at most once every 250 ms, and only while somebody is following you. It carries which document you are on, the page your browser is showing and how far down you have scrolled — never anything that is IN the page. The answer says whether anybody was following: `false` means stop sending, which is how a tab that missed the "nobody is following you any more" message goes quiet on its own.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: PublishRoomViewRequestSchema } } },
-  },
-  responses: {
-    200: {
-      description: 'Whether anybody was following, and the position therefore passed on',
-      content: { 'application/json': { schema: PublishRoomViewResponseSchema } },
-    },
-    400: roomValidationError,
-    401: roomAgentUnverified,
-    403: followPeopleOnly,
-    404: roomNotFound,
-  },
-});
-
 // A chat's own canvas (`/api/sessions/{sessionId}/canvas`) is the mount's (DOR-4978):
 // `runtime-doors/chat-canvas/chat-canvas-capabilities.ts`.
-
-registry.registerPath({
-  method: 'post',
-  path: '/api/rooms/{id}/canvas/viewing',
-  tags: ['Rooms'],
-  summary: 'Say which canvas document you are looking at',
-  description:
-    'Puts a small face on that document’s tab for everybody else looking at this room, and takes it off again when you send `{"documentId": null}`. **Nothing is written down.** The whole effect is one live-only frame on the room’s stream, so a reader who connects afterwards never learns it and a reconnect forgets it — a face left on a document somebody walked away from ten minutes ago would be worse than no face. Send it when the document you are looking at changes, and once with `null` on the way out. It answers for an archived room, because looking at one is allowed.',
-  request: {
-    params: RoomIdParams,
-    body: { content: { 'application/json': { schema: CanvasViewingRequestSchema } } },
-  },
-  responses: {
-    204: { description: 'Told the room' },
-    400: roomValidationError,
-    401: roomAgentUnverified,
-    404: canvasDocumentNotFound,
-  },
-});
 
 registry.registerPath({
   method: 'get',
@@ -2049,50 +1783,7 @@ registry.registerPath({
 
 // --- Message search (spec `message-search` §6.1, §7, ADR 260728-214214) ---
 
-registry.registerPath({
-  method: 'get',
-  path: '/api/search',
-  tags: ['Search'],
-  summary: 'Find messages by what was said in them',
-  description:
-    'One ranked read over the derived message index — rooms, Claude Code transcripts, Codex ' +
-    'rollouts and OpenCode conversations alike, in a single relevance order, because "where ' +
-    'did we talk about X" does not know which one X ' +
-    'was said in. A hit is a COORDINATE plus a marked excerpt (source, container, ordinal, role, ' +
-    'timestamp), never the message itself: the index holds a copy of the text and none of the ' +
-    "access rules, so resolving a hit back to a message stays the owning store's job. " +
-    'Matching is by word STEM, not substring: `dogs` finds "dog", "dogs" and "DOGGED", and `ogs` ' +
-    'finds nothing. The index is as fresh as the last five-minute sweep. ' +
-    '**Who sees what**: the operator gets every room and every session; anybody else gets only ' +
-    'the rooms they are on the roster of, each above the point they joined it, and NO sessions at ' +
-    'all — a caller presenting an agent identity, resolved or not, never reaches a transcript. ' +
-    'A search scoped to something the caller may not see returns exactly what a search for words ' +
-    'nobody ever said returns, so neither a room id nor a query string is a capability. ' +
-    `**The calling contract**: at least one WORD of ${SEARCH_MIN_QUERY_LENGTH} characters, and wait ` +
-    `${SEARCH_DEBOUNCE_MS} ms after the last keystroke. Ranking cost grows with how many rows ` +
-    'MATCH rather than with `limit`, so a one-letter search is the most expensive one there is ' +
-    `and the least useful. \`limit\` is clamped to ${SEARCH_MAX_LIMIT} rather than refused. ` +
-    'Degradation follows ADR-0310: a source that could not be fully indexed contributes zero hits ' +
-    'and one `warnings[]` entry naming it — never a failed request. `warnings` is always present, ' +
-    '`[]` included, and names no container, since a container id is a room or a session id.',
-  request: { query: SearchQuerySchema },
-  responses: {
-    200: {
-      description: 'Hits, best first, across every source this caller may read',
-      content: { 'application/json': { schema: SearchResponseSchema } },
-    },
-    400: problemResponse(
-      'The request could not be read (`invalid_request`), or it named a source that does ' +
-        'not exist (`invalid_request`). The `error` sentence says which field was wrong: `q` ' +
-        'holds no WORD of at least the minimum length — counted over the words a search is split ' +
-        'into, so `a,` and a string of spaces are refused exactly as `a` is — or `limit` was not a ' +
-        'whole number above zero.'
-    ),
-    401: problemResponse(
-      'The caller presented an agent token this machine could not verify (`agent_identity_unverified`)'
-    ),
-  },
-});
+// `GET /api/search` is `search.list`, a capability the mount serves (DOR-4978).
 
 // --- Profile (spec `identity-consistency` §W3.3, §W3.5, ADR 260806-222546) ---
 // The name, removing the photo and the claimed identities are `profile.*` on the capability
@@ -2182,8 +1873,6 @@ const capabilityRoutes = registerCapabilitiesInOpenApi(
   registry
 );
 
-// Extension decisions and per-project settings (spec `flow-multiproject` §7).
-registerExtensionDecisionsOpenApi(registry);
 registerExtensionMediaOpenApi(registry);
 registerConfigBackupsOpenApi(registry);
 registerLateDomainOpenApi(registry);

@@ -6,6 +6,8 @@
  * (its identity steps stood in for, its session gate left out, so a cell the gate answers
  * first shows what the route answers if reached, as the literal records), and each answer is
  * held to `g7-answers.ts`: a refusal's problem code and words, or what the route let through.
+ * The message search is the exception: a cell the session gate stops is held to the gate's own
+ * refusal, which is its real answer.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
@@ -22,7 +24,7 @@ import { honoRequestFacts } from '../../../../../http/request-facts.js';
 import { installProgramReach } from '../../../../../lib/program-reach/program-reach.js';
 import { createDirectChatRoutes } from '../../../../../routes/direct-chats.js';
 import { PROBLEM_BY_CODE } from '../../../../../routes/room-error-response.js';
-import { createSearchRoutes } from '../../../../../routes/search.js';
+import { searchGroup } from '../../../../../routes/__tests__/search-group.js';
 import { RELAY_BUS_DOMAINS } from '../../../../relay/bus-doors/relay-bus-capabilities.js';
 import { relayBusDepsFrom } from '../../../../relay/bus-doors/relay-bus-deps.js';
 import { RoomRepoConfigUnsafeError, type RoomErrorCode } from '../../../../rooms/index.js';
@@ -31,6 +33,7 @@ import { markIngress } from '../../../remote/ingress-mark.js';
 import { OTHER_ACCOUNT, OWNER_ACCOUNT, PARITY_CELLS, requestFactsOf } from './caller-matrix.js';
 import type { ParityCell } from './caller-matrix.js';
 import { answerOf, type ReceiptKind, type Refusal } from './g7-answers.js';
+import { decideSessionGate } from '../../../auth/session-gate.js';
 import { closeParityWorld, enterPosture, openParityWorld, type ParityWorld } from './posture.js';
 
 const RECEIPTS: Readonly<Record<ReceiptKind, readonly [string, string | null]>> = {
@@ -95,7 +98,7 @@ function doors(cell: ParityCell, method: string) {
     scope = asked.sessions;
     throw UNSAFE;
   };
-  app.route('/api/search', createSearchRoutes({ answer }));
+  app.route('/', searchGroup(answer).routes); // on the mount (DOR-4978)
   // The receipt status is `relay.get_delivery_status` on the mount (DOR-4978).
   app.route(
     '/',
@@ -145,6 +148,11 @@ describe.each(PARITY_CELLS)('the doors: $id', (cell) => {
     // Purpose: fails if the real search covers other sessions than the literal says, refuses
     // other than it, or gives a refusal the owner's fuller wording for anyone else.
     enterPosture(world, cell);
+    if (!cell.reachesApi) {
+      // On the mount a caller the session gate stops has no "if reached": it is stopped.
+      const gate = await decideSessionGate('GET', '/api/search', requestFactsOf(cell, 'GET'));
+      return expect(gate.allowed).toBe(false);
+    }
     scope = undefined;
     const { body } = await call(cell, 'GET', '/api/search?q=made-up');
     const want = answerOf('search.all_sessions', cell.id);

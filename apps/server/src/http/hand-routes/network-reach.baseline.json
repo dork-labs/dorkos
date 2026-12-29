@@ -66,6 +66,7 @@
     },
     "PUT /api/canvas/docs/:id/routes/:routeId/grant": {
       "reach": "refused",
+      "bar": "decision-authority",
       "reason": "Allowing a document route is a standing grant: refused from the network."
     },
     "POST /api/cloud/account-link/checks": {
@@ -269,6 +270,18 @@
       "rules": ["none"],
       "reason": "A read-ish mark, preview or report that changes no power."
     },
+    "POST /api/extension-decisions/:id/action": {
+      "reach": "handler-rules",
+      "rules": ["no-yes"],
+      "bar": "person",
+      "reason": "An answer to what a mini app asks: from the network only a no."
+    },
+    "POST /api/extension-decisions/:id/offer": {
+      "reach": "handler-rules",
+      "rules": ["no-yes", "no-standing-yes"],
+      "bar": "person",
+      "reason": "An answer to a mini app's lasting offer: from the network only a dismiss."
+    },
     "GET /api/extensions/:id/data": {
       "reach": "observe",
       "reason": "A read: allowed from the network."
@@ -276,11 +289,19 @@
     "PUT /api/extensions/:id/data": {
       "reach": "handler-rules",
       "rules": ["none"],
+      "bar": "mini-app",
       "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/extensions/:id/decisions/:decisionId/action": {
+      "reach": "handler-rules",
+      "rules": ["no-yes"],
+      "bar": "person",
+      "reason": "An answer to what a mini app asks: from the network only a no."
     },
     "POST /api/extensions/:id/media-tickets": {
       "reach": "handler-rules",
       "rules": ["none"],
+      "bar": "mini-app",
       "reason": "A read-ish mark, preview or report that changes no power."
     },
     "GET /api/extensions/:id/prefs": {
@@ -290,7 +311,32 @@
     "PUT /api/extensions/:id/prefs": {
       "reach": "handler-rules",
       "rules": ["none"],
+      "bar": "mini-app",
       "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/extensions/:id/forward": {
+      "reach": "handler-rules",
+      "rules": ["turn-limit"],
+      "bar": "mini-app",
+      "reason": "The person's words to an agent they allowed: the turn is held from the network."
+    },
+    "POST /api/extensions/:id/rooms/:roomId/threads/:entryId/replies": {
+      "reach": "handler-rules",
+      "rules": ["turn-limit"],
+      "bar": "mini-app",
+      "reason": "The person's reply through a mini app: any turn it starts is held from the network."
+    },
+    "PUT /api/extensions/:id/rooms/:roomId/threads/:entryId/read-cursor": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "mini-app",
+      "reason": "A read-ish mark, preview or report that changes no power."
+    },
+    "POST /api/extensions/:id/start-work": {
+      "reach": "handler-rules",
+      "rules": ["turn-limit"],
+      "bar": "person",
+      "reason": "Starts one chat for the person: its turn is held from the network."
     },
     "GET /api/extensions/:id/project-settings": {
       "reach": "observe",
@@ -781,6 +827,54 @@
       "rules": ["none"],
       "bar": "room-caller",
       "reason": "The room routes' own caller (http.roomCaller, after the input) decides, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it. A reaction starts no turn."
+    },
+    "POST /api/rooms/:id/canvas": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it. Any member puts a document on the room's own canvas; it starts no turn."
+    },
+    "PATCH /api/rooms/:id/canvas/:documentId": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, so a non-member gets the hand route's 404 before anything is read, even for a change that asks for nothing; the network passes at the chat level, as the hand route let it. It starts no turn."
+    },
+    "DELETE /api/rooms/:id/canvas/:documentId": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller) decides, room first, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it. It starts no turn."
+    },
+    "POST /api/rooms/:id/canvas/:documentId/editing": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, so a non-member gets the hand route's 404 before anything else; the network passes at the chat level, as the hand route let it. It holds a document for a moment while somebody edits it."
+    },
+    "POST /api/rooms/:id/canvas/viewing": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, room first and then a person only; the network passes at the chat level, as the hand route let it. It shows a face on a tab and writes nothing down."
+    },
+    "PUT /api/rooms/:id/follow": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, and only a person may; the network passes at the chat level, as the hand route let it. A person's own claim to follow another member's view: a room the caller is not in answers 404. It starts no turn and writes nothing down."
+    },
+    "DELETE /api/rooms/:id/follow": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller) decides, and only a person may; the network passes at the chat level, as the hand route let it. Drops the caller's own claim, whether or not there was one. It starts no turn and writes nothing down."
+    },
+    "POST /api/rooms/:id/follow/view": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "room-caller",
+      "reason": "The room routes' own caller (http.roomCaller, after the input) decides, and only a person may; the network passes at the chat level, as the hand route let it. Passes on where the caller is looking, to whoever follows them in that room: a room the caller is not in answers 404. It starts no turn and writes nothing down."
     },
     "POST /api/rooms/:id/halt": {
       "reach": "handler-rules",

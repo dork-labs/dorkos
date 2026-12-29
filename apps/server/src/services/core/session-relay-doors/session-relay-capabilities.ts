@@ -19,16 +19,20 @@
  *   owner at this computer or on their own encrypted connection, never the network
  *   or the relay.
  *
- * Every change that opens access wider (linking, Full control, resuming,
- * adding or removing a passkey) stays a hand route in `routes/session-relay.ts`,
- * because it asks "Confirm it's you" with the owner's password.
+ * - `session-relay.set_level`: `PATCH /level`, what the web may do here. The owner's
+ *   only (the `front-door` bar, "chatting from the web"). Raising it to Full control
+ *   waits for "Confirm it's you", and applies only to the link it was asked about;
+ *   lowering it runs at once.
+ *
+ * The other changes that open access wider (linking, resuming, adding or removing
+ * a passkey) stay hand routes in `routes/session-relay.ts`.
  *
  * The whole group is the `/api` 404 on a hub and while the `sessionRelay`
- * experiment is off, and every answer carries `Cache-Control: no-store`. The
- * mount's own refusals come before that 404, since the registry has no check a
- * door runs ahead of them: an agent or an API key on a person's door gets
- * `person_only`, and a network sign-in's Pause, End or Unlink `not_from_network`,
- * whether the group is on or not. Neither tells the caller anything the 404
+ * experiment is off, and every answer carries `Cache-Control: no-store`. The level
+ * answers it before anything else (the `session-relay` precheck). For the rest the
+ * mount's own refusals come before that 404, since their handlers answer it: an agent or an API
+ * key on a person's door gets `person_only`, and a network sign-in's Pause, End or Unlink
+ * `not_from_network`, whether the group is on or not. Neither tells the caller anything the 404
  * would hide (`routes/__tests__/session-relay-doors.test.ts` pins it). Never
  * the relay secret, a passkey's key or a link code in an answer, an error or
  * the audit log. Every change is audited, as the caller who asked, on the
@@ -36,9 +40,11 @@
  *
  * @module services/core/session-relay-doors/session-relay-capabilities
  */
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import {
   SessionRelayDeviceListSchema,
+  SessionRelayLevelBodySchema,
   SessionRelayPasskeyListSchema,
   SessionRelayPresenceSchema,
   SessionRelayStatusSchema,
@@ -54,6 +60,7 @@ import {
   defineCapability,
   type CapabilityDeps,
   type CapabilityDomain,
+  sealHeldState,
 } from '../capabilities/capability-definition.js';
 import type { RecordAuditInput } from '../../record/audit/audit-trail.js';
 import type { RelayPin } from '../session-relay/pin-store.js';
@@ -66,6 +73,8 @@ export interface SessionRelayDoorDeps {
   isHub: () => boolean;
   /** Whether the experiment is on. */
   enabled: () => boolean;
+  /** Whether an owner account exists. */
+  ownerExists: () => boolean;
   /** The stored pin, paused or not. */
   readPin: () => RelayPin | null;
   /** Change the level or the pause. */
@@ -177,6 +186,25 @@ export function statusOf(
     pinnedAt: pin?.pinnedAt ?? null,
     suggestedName: relay.suggestedName(),
   };
+}
+
+/**
+ * Names the exact link pinned now, without its secret, so a held change applies to no other.
+ * The hand routes hold with it too (`routes/session-relay.ts`).
+ *
+ * @param pin - The stored pin, or `null` when this computer isn't linked.
+ */
+export function relayLinkHash(pin: RelayPin | null): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify(pin ? [pin.computerId, pin.hubOrigin, pin.pinnedAt, pin.relaySecret] : null)
+    )
+    .digest('hex');
+}
+
+/** Refuse with one of this group's fixed sentences. */
+function refuse(code: string, error: string): never {
+  throw new CapabilityToolError({ code, error });
 }
 
 /** The passkeys as Settings lists them: never key material. */
@@ -310,6 +338,70 @@ export const sessionRelayDomain: CapabilityDomain = {
         const relay = liveDepsOf(deps);
         assertOwnerAtThisComputer(context);
         return passkeyListOf(relay.passkeys.readKeys(), relay.passkeys.keysUnreadable());
+      },
+    }),
+    defineCapability({
+      id: 'session-relay.set_level',
+      title: 'Choose what the web may do here',
+      description:
+        'What someone chatting from the web may do on this computer: `chat`, or `full` control. ' +
+        'Full control needs an owner account and waits for the owner to confirm it’s them ' +
+        '(`428`); it applies only to the link it was asked about. The owner’s only.',
+      tier: 'act',
+      area: null,
+      areaNote: PERSON_NOTE,
+      input: SessionRelayLevelBodySchema,
+      output: SessionRelayStatusSchema,
+      surfaces: {
+        http: {
+          ...door('patch', '/level'),
+          precheck: 'session-relay',
+          callerBar: 'front-door',
+          frontDoorSubject: 'chatting from the web',
+          inputRefusal: { detail: 'Choose chat or full.', issues: true },
+          stepUp: { kind: 'setting', subject: 'chatting from the web' },
+        },
+      },
+      httpErrors: {
+        409: {
+          description:
+            '`conflict`: no owner account yet, this computer isn’t linked, or the link changed ' +
+            'since Full control was asked for.',
+        },
+      },
+      stepUpHold: {
+        action: 'session-relay.level',
+        when: ({ level }, deps) => {
+          const relay = depsOf(deps);
+          if (level !== 'full') return false;
+          if (!relay.ownerExists()) refuse('SESSION_RELAY_NO_OWNER', SESSION_RELAY_SAYS.noOwner);
+          return relay.readPin()?.level !== 'full';
+        },
+        statement: (deps, { level }) => {
+          const linkHash = relayLinkHash(depsOf(deps).readPin());
+          return {
+            target: 'web-access',
+            input: { level, linkHash },
+            reason: 'Allow Full control from the web.',
+            heldState: linkHash,
+          };
+        },
+      },
+      invoke: async (deps, { level }, context) => {
+        // Not `liveDepsOf`: the precheck answered for the asking request, and a confirm runs what
+        // was held, as the hand route did.
+        const relay = depsOf(deps);
+        const linkNow = () => sealHeldState(relayLinkHash(relay.readPin()));
+        const askedAbout = context.heldState ?? linkNow();
+        const pin = await relay.withPinLock(() => {
+          if (level === 'full' && linkNow() !== askedAbout) {
+            refuse('SESSION_RELAY_LINK_CHANGED', SESSION_RELAY_SAYS.linkChanged);
+          }
+          return relay.updatePin({ level });
+        });
+        if (!pin) refuse('SESSION_RELAY_NOT_LINKED', SESSION_RELAY_SAYS.notLinked);
+        audit(relay, 'level', 'modify', `Set what the web may do here to ${pin.level}`);
+        return statusOf(relay);
       },
     }),
     defineCapability({

@@ -80,10 +80,6 @@ import { createExtensionsRoutes, type ExtensionsRouterDeps } from '../routes/ext
 import { createExtensionFrameRoutes } from '../routes/extension-frame.js';
 import { createExtensionMediaRoutes } from '../routes/extension-media.js';
 import { appScreenRunsIn } from '../routes/app-screen-runs.js';
-import {
-  createExtensionDecisionsRoutes,
-  type ExtensionDecisionsRouterDeps,
-} from '../routes/extension-decisions.js';
 import feedbackRoutes, { feedbackBodyRule } from '../routes/feedback.js';
 import { createTelemetryCardRoutes } from '../routes/telemetry-card.js';
 import { createFileRoutes } from '../routes/files.js';
@@ -124,7 +120,6 @@ import { MAC_HOME_PATHS, createMacHomePathsRoutes } from '../routes/mac-home-pat
 import { createDevicesRoutes } from '../routes/devices.js';
 import { createOwnerFactorRoutes } from '../routes/owner-factors.js';
 import { createRemoteCommunitiesRoutes } from '../routes/remote-communities.js';
-import { createSearchRoutes, type SearchRouterDeps } from '../routes/search.js';
 import { createSessionLocationsRoutes } from '../routes/session-locations.js';
 import { createSessionRoutes, type SessionRouteDeps } from '../routes/sessions.js';
 import type { ShapeDoorDeps } from '../services/shapes/shape-list-capability.js';
@@ -136,7 +131,6 @@ import { createTestControlRoutes, type TestControlDeps } from '../routes/test-co
 import { createTestAccountWorldRoutes } from '../routes/test-account-world.js';
 // Serves no route: it hands the capability mount the person's own tunnel when it loads.
 import '../routes/tunnel.js';
-import { createLanAccessRoutes } from '../routes/lan-access.js';
 import type { GlobalMcpStore } from '../services/mesh/global-mcp/global-mcp-store.js';
 import type { GlobalMcpToolLedger } from '../services/mesh/global-mcp/global-mcp-tools.js';
 import eventsRoutes from '../routes/events.js';
@@ -152,8 +146,6 @@ import { serverRolePolicy } from '../startup/compose/role-policy.js';
  * answer the `/api` 404.
  */
 export interface ComposedGroupDeps {
-  /** The message index (`/api/search`). */
-  search?: SearchRouterDeps;
   /** The activity feed, for the routes that record to it; the capability mount serves `/api/activity`. */
   activity?: ActivityService;
   /**
@@ -197,14 +189,16 @@ export interface ComposedGroupDeps {
   push?: PushDoorDeps;
   /** Request cards and their answers (`/api/approvals`). */
   approvals?: { service: ApprovalService; options: ApprovalsRouterOptions };
-  /** Answers to extension decisions (`/api/extension-decisions`). */
-  extensionDecisions?: ExtensionDecisionsRouterDeps;
   /**
    * Managing extensions (`/api/extensions`) and each running extension's own
    * API (`/api/ext/:id/*`). Only handed over when the extension system
-   * started. The Activity feed is {@link ComposedGroupDeps.activity}.
+   * started. The data directory and the folder are for the doors on the mount
+   * (`extensionPersonDoorDeps`).
    */
-  extensions?: Omit<ExtensionsRouterDeps, 'activity'>;
+  extensions?: Omit<ExtensionsRouterDeps, 'mesh'> & {
+    dorkHome: string;
+    getCwd: () => string | null;
+  };
   /** What agents may do (`/api/permissions*`, `PATCH /api/agents/:agentId/permissions`). */
   permissions?: PermissionsRouterDeps;
   /** What the agent instructions views read (spec `context-viewer`); no hand route takes it. */
@@ -415,7 +409,6 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // Always mounted; its account rules record changes in the activity feed when handed one.
   app.route('/api/runtimes', createRuntimesRoutes({ activity: deps.activity }));
   // Owner-only front doors (network access, DorkOS account), behind the same chain.
-  app.route('/api/lan-access', createLanAccessRoutes());
   app.route('/api/cloud', cloudRoutes);
   // Settings → Backups: its own group, beside config (DOR-4253).
   app.route('/api/config/backups', createConfigBackupsRoutes());
@@ -450,13 +443,12 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
   // `/api/test/mcp-oauth/*` auth and MCP endpoints.
   if (env.DORKOS_TEST_RUNTIME) app.route('/', createMockMcpOAuthRoutes());
   if (deps.sessionLocations) {
-    app.route('/api/session-locations', createSessionLocationsRoutes(deps.sessionLocations));
+    app.route('/api/session-locations', createSessionLocationsRoutes());
   }
   if (deps.marketplace) {
     app.route('/api/marketplace', createMarketplaceRoutes(deps.marketplace));
   }
   if (deps.profile) app.route('/api/profile', createProfileRouter(deps.profile));
-  if (deps.search) app.route('/api/search', createSearchRoutes(deps.search));
   if (deps.tasks) {
     // The person at this computer is asked to step up before a task change (DOR-3330).
     app.use('/api/tasks', askForPersonBeforeTaskWrite());
@@ -468,18 +460,8 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     const { service, options } = deps.approvals;
     app.route('/api/approvals', createApprovalsRoutes(service, options));
   }
-  if (deps.extensionDecisions) {
-    app.route('/api/extension-decisions', createExtensionDecisionsRoutes(deps.extensionDecisions));
-  }
   if (deps.extensions) {
-    app.route(
-      '/api/extensions',
-      createExtensionsRoutes({
-        ...deps.extensions,
-        activity: deps.activity,
-        mesh: () => deps.mesh?.meshCore,
-      })
-    );
+    app.route('/api/extensions', createExtensionsRoutes({ manager: deps.extensions.manager }));
     const { manager } = deps.extensions;
     const records = {
       manifest: (id: string) => manager.get(id)?.manifest,
@@ -496,10 +478,7 @@ export function createHonoApi(options: HonoApiOptions): Hono<ApiEnv> {
     // `/media/:ticket` never shadows an app called `media`.
     app.route(
       '/api/extensions',
-      createExtensionMediaRoutes({
-        manifest: records.manifest,
-        mediaFetch: (id) => manager.getMediaFetch(id),
-      })
+      createExtensionMediaRoutes({ mediaFetch: (id) => manager.getMediaFetch(id) })
     );
   }
   // These are mounted on all of `/api` (or `/`), because their paths span

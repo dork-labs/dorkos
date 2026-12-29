@@ -44,6 +44,9 @@ let db: Db | undefined;
 /** What this process last wrote per chat, so an unchanged answer writes nothing. */
 const written = new Map<string, string | null>();
 
+/** Chats whose row a turn on another computer gave teammates since the last turn here. */
+const raisedElsewhere = new Set<string>();
+
 /**
  * Hand over (or clear) the database a chat's turn record is kept in: the hold's too.
  *
@@ -53,6 +56,7 @@ export function setChatTurnRecordDb(handle: Db | undefined): void {
   setContinuationHoldDb(handle);
   db = handle;
   written.clear();
+  raisedElsewhere.clear();
 }
 
 /**
@@ -131,7 +135,10 @@ export function noteChatTeammates(
   if (written.has(sessionId) && written.get(sessionId) === value) return;
   if (!writeChatRow(sessionId, { lastTurnTeammates: value }, 'the turn’s teammates')) return;
   // Every id the row was written under now holds it, so a turn under another id is not skipped.
-  for (const id of chatKeys(sessionId)) remember(written, id, value);
+  for (const id of chatKeys(sessionId)) {
+    remember(written, id, value);
+    raisedElsewhere.delete(id);
+  }
 }
 
 /**
@@ -155,7 +162,10 @@ export function raiseChatRow(sessionId: string, marks: TurnMarks): boolean {
   const kept = marks.teammate === undefined ? undefined : storedTeammatesOf(sessionId);
   // A record that cannot be read stays as it is: it already holds every later start.
   if (marks.teammate !== undefined && kept !== TEAMMATES_UNREADABLE) {
-    for (const id of chatKeys(sessionId)) written.delete(id);
+    for (const id of chatKeys(sessionId)) {
+      written.delete(id);
+      raisedElsewhere.add(id);
+    }
     set.lastTurnTeammates = JSON.stringify(mergeTeammateOrigins(kept, marks.teammate));
   }
   if (Object.keys(set).length === 0) return true;
@@ -175,6 +185,16 @@ export function raiseChatRow(sessionId: string, marks: TurnMarks): boolean {
     });
     return false;
   }
+}
+
+/**
+ * Whether a chat's row holds teammates a turn on another computer brought since the last turn
+ * here, which this process's own record of the chat's turns does not know of (W18).
+ *
+ * @param sessionId - The chat, by any id it answers to.
+ */
+export function teammatesRaisedElsewhere(sessionId: string): boolean {
+  return chatKeys(sessionId).some((id) => raisedElsewhere.has(id));
 }
 
 /**

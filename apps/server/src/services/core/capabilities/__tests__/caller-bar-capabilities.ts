@@ -40,6 +40,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // Which agents change an app without asking (DOR-5645): the person's yes, never an agent's.
   'connectors.list_agent_allowances': 'account-decision',
   'connectors.list_allowance_teams': 'account-decision',
+  // Whether the app's pull requests are open, merged or closed (DOR-5458).
+  'connectors.pull_request_states': 'account-decision',
   'connectors.allow_agent_writes': 'account-decision',
   'connectors.stop_agent_allowance': 'account-decision',
   // Agents' requests, the preview, Undo of an access change and an app's actions (DOR-4978).
@@ -76,6 +78,33 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'extensions.disable_extension': 'person',
   'extensions.revoke_run_approval': 'person',
   'extensions.move_out': 'person',
+  // One mini app's own writes, bound to the mini app the path names (DOR-4978).
+  'extensions.save_data': 'mini-app',
+  'extensions.save_prefs': 'mini-app',
+  'extensions.create_media_ticket': 'mini-app',
+  'extensions.set_secret': 'mini-app',
+  'extensions.remove_secret': 'mini-app',
+  'extensions.set_setting': 'mini-app',
+  'extensions.reset_setting': 'mini-app',
+  // A person's answers to what a mini app asked (DOR-4978).
+  'extensions.answer_decision': 'person',
+  'extensions.answer_offer': 'person',
+  'extensions.answer_own_decision': 'person',
+  // A mini app's calls for the person in their own window (DOR-4978).
+  'extensions.forward': 'mini-app',
+  'extensions.allow_forward': 'mini-app',
+  'extensions.drop_forward': 'mini-app',
+  'extensions.list_forward_stamps': 'mini-app',
+  'extensions.list_forward_replies': 'mini-app',
+  'extensions.get_forward_agents': 'mini-app',
+  'extensions.set_forward_agents': 'mini-app',
+  'extensions.list_rooms': 'mini-app',
+  'extensions.get_room_thread': 'mini-app',
+  'extensions.get_room_unread': 'mini-app',
+  'extensions.reply_in_room': 'mini-app',
+  'extensions.mark_room_read': 'mini-app',
+  'extensions.set_room_access': 'person',
+  'extensions.start_work': 'person',
   'extensions.trust_source': 'front-door',
   'extensions.stop_trusting_source': 'front-door',
   'program.create': 'person',
@@ -101,6 +130,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'publishing.set_key': 'person',
   'publishing.clear_key': 'person',
   'space-computers.rename': 'person',
+  'agents.place': 'person',
   'chat.view_received_message': 'chat-turn',
   'directory.create': 'person',
   'work-claims.create_program_claim': 'program',
@@ -120,6 +150,8 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'onboarding.post_welcome': 'account-owner',
   // Running a held message now, which ends the agent's background work (DOR-4978).
   'sessions.switch_now': 'account-owner',
+  // The install's owner, clearing the mark on an agent's HEARTBEAT.md after reading it.
+  'heartbeat.clear_file_mark': 'account-owner',
   // The install's owner, in the hand guard's words: the agent computer's reads (DOR-4978).
   'computers.get_status': 'account-owner',
   'computers.get_frame': 'account-owner',
@@ -152,6 +184,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   // in its hand route's own words (DOR-4978).
   'cloud.unlink_account': 'front-door',
   'tunnel.open_tunnel': 'front-door',
+  'session-relay.set_level': 'front-door',
   'owner-factors.list': 'front-door',
   // Removing a group of Relay's dead letters, behind the owner bar (DOR-4978).
   'relay.remove_dead_letters': 'account-owner',
@@ -163,6 +196,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'permissions.set_preset': 'decision-authority',
   'permissions.set_defaults': 'decision-authority',
   'permissions.undo_change': 'decision-authority',
+  'canvas.allow_doc_route': 'decision-authority',
   // What agents are told, and a project's two agent-file writes, by their subjects (DOR-4978).
   'instructions.view_template': 'decision-authority',
   'instructions.view_agent': 'decision-authority',

@@ -213,7 +213,12 @@ export function sentSummary(summary: string | undefined, text: string | undefine
 
 /** The words a Sent card says about where a message is. */
 export function deliveryLabel(
-  record: Pick<SentChatMessage, 'status' | 'delivery' | 'position' | 'failureReason'> | undefined,
+  record:
+    | Pick<
+        SentChatMessage,
+        'status' | 'delivery' | 'position' | 'failureReason' | 'waitingForAgentSince'
+      >
+    | undefined,
   call: Pick<MessagingCall, 'error' | 'waiting'> & { pending?: boolean }
 ): { label: string; tone: 'muted' | 'active' | 'done' | 'error' } {
   if (call.error) return { label: 'Failed', tone: 'error' };
@@ -221,6 +226,7 @@ export function deliveryLabel(
   if (!record) return { label: call.pending ? 'Sending' : 'Sent', tone: 'muted' };
   switch (record.status) {
     case 'queued':
+      if (record.waitingForAgentSince) return { label: 'Still waiting', tone: 'muted' };
       return {
         label: record.position ? `Queued · #${record.position}` : 'Queued',
         tone: 'muted',

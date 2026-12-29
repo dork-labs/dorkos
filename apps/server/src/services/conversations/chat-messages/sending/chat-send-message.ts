@@ -96,6 +96,7 @@ export async function sendChatMessage(options: SendOptions): Promise<ChatSendRec
       agentId: sender.agentId,
       chatId: caller.sessionId,
       chatTitle: fromChatTitle,
+      sentAt: new Date(deps.now?.() ?? Date.now()).toISOString(),
     },
     kind,
     words,

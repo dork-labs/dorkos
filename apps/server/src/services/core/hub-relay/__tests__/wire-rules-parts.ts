@@ -79,6 +79,7 @@ export function rulesParts(keys: WireRulesKeys, homeOf: (state: WireHomeState) =
             return version;
           },
         },
+        lease: { leftMs: () => 300_000 },
         sign: (data) => sign(null, data, keys.home),
       },
       () => home.clock.steady()
@@ -105,6 +106,7 @@ export function rulesParts(keys: WireRulesKeys, homeOf: (state: WireHomeState) =
       new ComputerRules({
         pin: () => ({ hubKey: keys.pinned, computerId: keys.computerId }),
         agents: { holds: (agentId) => agentId === AGENT },
+        leases: { holds: (agentId) => agentId === AGENT },
         // Edge: the disk is never read, so the suite keeps nothing there.
         disk: { write: async () => undefined, remove: async () => undefined },
         ...(now ? { steady: now } : {}),

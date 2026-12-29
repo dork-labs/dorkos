@@ -588,11 +588,11 @@ export class CanvasService {
    * One document, content included.
    *
    * @param scope - Whose canvas.
-   * @param documentId - The document.
+   * @param which - The document, by its id; or content, for the one opening it would refresh.
    * @returns The document, or `null` when this scope does not hold it.
    */
-  get(scope: string, documentId: string): CanvasDocument | null {
-    const row = this.documents.get(scope, documentId);
+  get(scope: string, which: string | UiCanvasContent): CanvasDocument | null {
+    const row = this.documents.find(scope, which);
     return row ? toCanvasDocument(row, this.now(), CANVAS_EDIT_TTL_MS) : null;
   }
 

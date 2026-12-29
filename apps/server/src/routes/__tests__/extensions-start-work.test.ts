@@ -49,7 +49,7 @@ import { RunAnnouncer } from '../../services/runs/run-view.js';
 import type { ProjectInfo } from '@dorkos/extension-api/server';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { markIngress } from '../../services/core/remote/ingress-mark.js';
-import { createExtensionsRoutes } from '../extensions.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import {
   onSessionStartRecorded,
   SessionStartedByStore,
@@ -142,12 +142,8 @@ beforeEach(() => {
   target.mount(
     honoGroupListener(
       {
-        path: '/api/extensions',
-        routes: createExtensionsRoutes({
-          manager: manager as never,
-          dorkHome: '/tmp/unused',
-          getCwd: () => null,
-        }),
+        path: '/',
+        routes: extensionDoorRoutes(manager as never),
       },
       {
         before: async (c, next) => {
@@ -350,6 +346,25 @@ describe('POST /api/extensions/:id/start-work', () => {
     expect(here.status).toBe(200);
     expect(launches[1]!.permissionCeiling).toBeUndefined();
   });
+
+  /** Expect the owner's start by id, from here or the network, to find nothing and start nothing. */
+  async function expectNothingById(via: 'local' | 'lan') {
+    signedInUser = { userId: 'owner', credential: 'cookie' };
+    const res = await request(server)
+      .post('/api/capabilities/extensions.start_work/invoke')
+      .set('Origin', TRUSTED_ORIGIN)
+      .set('x-test-via', via)
+      .send({ id: 'hello', ...BODY });
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe('unknown_capability');
+    expect(launches).toHaveLength(0);
+  }
+
+  it('starts nothing by id for the owner at this computer', () => expectNothingById('local'));
+
+  // Named in `network-reach-proofs.ts`, which counts only a plain `it`.
+  it('answers start-work by id from the network as an id nobody has, and starts nothing', () =>
+    expectNothingById('lan'));
 
   it('refuses an agent-headed request and starts nothing', async () => {
     const res = await request(server)

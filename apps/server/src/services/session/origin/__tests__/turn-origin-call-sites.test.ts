@@ -51,6 +51,8 @@ const EXPECTED: Readonly<Record<string, readonly string[]>> = {
   'services/connectors/events/session-target.ts': ['connector-event'],
   // An agent started a session through the `session_start` tool.
   'services/conversations/chat-messages/spin-off/session-tools.ts': ['agent-launch'],
+  // DorkOS tells a sending chat, once, that its message was given up (a wake).
+  'services/conversations/chat-messages/sending/undelivered-message.ts': ['resume'],
   // An extension started work in a new chat (`api.startWork`, `ctx.sessions.start`).
   'services/extensions/start-work.ts': ['extension-start'],
   // An extension sent one of the person's agents a message (`ctx.agent.send`).

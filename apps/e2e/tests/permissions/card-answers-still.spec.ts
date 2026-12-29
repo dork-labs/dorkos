@@ -95,7 +95,7 @@ function answerPlaces(card: Locator): Promise<number[]> {
   });
 }
 
-test.describe('The answers hold still on a phone @permissions', () => {
+test.describe('Card answers hold still on a phone @permissions', () => {
   for (const { name, approval, fullLine } of CARDS) {
     test(`${name}: "1 hr left" becoming "59 min left"`, async ({ basePage }) => {
       const { page } = basePage;

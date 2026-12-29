@@ -42,14 +42,14 @@ const HANDED_A_LAUNCH: Record<string, string> = {
 
 /** Handlers that reach the port without starting a turn on a caller's trust, each with why. */
 const EXCEPTIONS: Record<string, string> = {
-  'extensions-start-work.ts#POST /:id/start-work':
-    'person-only bar (`refusedNotAPerson`), and the network ceiling (`networkTurnCeiling`)',
   'session-chat-box.ts#assertChatBoxTurns': 'checks the port is wired at mount; starts nothing',
   'session-command-intent-handler.ts#sessionCommandIntentHandler':
     'hands the port to `commandIntent`, which reads the launch',
   'session-command-intent-handover.ts#beganWithin': 'watches a run already started; starts nothing',
   'session-interrupt.ts#interruptSessionChat': 'a stop; starts nothing',
   'session-read-control.ts#openingOrMissing': 'reads a run; starts nothing',
+  'services/extensions/http-capabilities/extension-start-work-capability.ts#startWorkCapability.invoke':
+    'the person bar, and the network ceiling (`networkTurnHeld`)',
   'services/runs/run-capabilities.ts#accountWaits': 'reads which runs wait on an account',
   'services/runs/run-capabilities.ts#chatRunsPage': 'reads a chat’s runs; starts nothing',
   'services/runs/run-capabilities.ts#clearTurnUsage': 'clears the usage history; starts nothing',

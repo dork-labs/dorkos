@@ -6,12 +6,21 @@
  * @module shared/lib/transport/work-graph-methods
  */
 import {
+  PullRequestStatesSchema,
+  type PullRequestStates,
+} from '@dorkos/shared/pull-request-states';
+import {
   ChatTreeSchema,
   WorkPageSchema,
   type ChatTree,
   type WorkPage,
 } from '@dorkos/shared/work-graph-reads';
-import type { ChatTreeQuery, ChatWorkQuery, WorkQuery } from '@dorkos/shared/transport-work-graph';
+import type {
+  ChatTreeQuery,
+  ChatWorkQuery,
+  PullRequestListSubject,
+  WorkQuery,
+} from '@dorkos/shared/transport-work-graph';
 import { createTransportApiClient } from './api-client';
 
 /** Create the work graph methods bound to a base URL. */
@@ -40,6 +49,16 @@ export function createWorkGraphMethods(baseUrl: string) {
         query: { kind: query.kind, children: query.children, cursor: query.cursor },
       });
       return WorkPageSchema.parse(answer);
+    },
+
+    async getPullRequestStates(
+      refs: readonly string[],
+      about: PullRequestListSubject = {}
+    ): Promise<PullRequestStates> {
+      const answer = await api.call('connectors.pull_request_states', {
+        query: { refs: refs.join(','), agentId: about.agentId, chatId: about.chatId },
+      });
+      return PullRequestStatesSchema.parse(answer);
     },
   };
 }

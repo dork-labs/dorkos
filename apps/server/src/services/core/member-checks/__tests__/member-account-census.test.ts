@@ -32,6 +32,8 @@ function filesMatching(pattern: RegExp): string[] {
  */
 const NOT_A_CALLER: Readonly<Record<string, string>> = {
   'http/member-gate.ts': '`memberMayAtRoute` hands `memberMay` the member the gate already made',
+  'services/core/capabilities/declarations/escalation.ts':
+    'the person an Activity row names; the gate records it and decides nothing by it',
   'services/mesh/agent-tools/mesh-agent-capabilities.ts': 'a paging reader key',
   'services/relay/agent-tools/binding-tools.ts': "a chat binding's own user, as data",
 };
@@ -39,15 +41,13 @@ const NOT_A_CALLER: Readonly<Record<string, string>> = {
 /** Which door each route that asks the room ladder names (`routes/room-caller.ts`). */
 const LADDER_DOORS: Readonly<Record<string, readonly string[]>> = {
   'routes/community-problems.ts': ['space-connections'],
-  'routes/extensions-forward.ts': ['extension-forward'],
-  'routes/extensions-rooms.ts': ['extension-rooms'],
-  'routes/feedback.ts': ['feedback'],
+  'routes/feedback-reader.ts': ['feedback'],
+  'routes/mini-app-caller-doors.ts': ['extension-forward', 'extension-rooms'],
   'routes/room-author-pass.ts': ['room-author'],
   'routes/room-caller-pass.ts': ['room-route'],
   'routes/room-events-handler.ts': ['room-route'],
   'routes/room-events-socket.ts': ['room-route'],
   'routes/room-route.ts': ['room-route'],
-  'routes/search.ts': ['search'],
   'startup/steps/connector-events-approvals.ts': ['doc-channel'],
   'startup/steps/late-routes.ts': ['profile'],
 };

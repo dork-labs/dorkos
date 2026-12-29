@@ -51,6 +51,11 @@ export interface RemoteRunInputs {
   /** The start's own bound, after marks; absent when it named none. */
   readonly permissionCeiling?: TurnPermissionCeiling;
   /**
+   * The level the start itself named (a schedule's, or a chat connection's);
+   * absent when it named none. Read with the run's level, never signed as is.
+   */
+  readonly sendMode?: string;
+  /**
    * The marks the run carries beside its bound, merged as a Mac's turn merges
    * them (its carried marks and its origin's); absent when it carries none.
    */
@@ -60,7 +65,7 @@ export interface RemoteRunInputs {
 }
 
 /** The fields step 6's builder takes for one run: its bound is every bound that holds it. */
-interface RemoteRulesBuild extends RemoteRunInputs {
+interface RemoteRulesBuild extends Omit<RemoteRunInputs, 'sendMode'> {
   readonly runId: string;
   /** Which DorkOS tools the run is shown; absent hides every gated tool. */
   readonly tools?: ToolList;
@@ -83,7 +88,7 @@ export interface RemoteRunRulesDeps {
   /** Step 6's builder: the turn's rules object, as a Mac's turn gets it. */
   build(input: RemoteRulesBuild): TurnRules;
   /** The home's rules copies; read at call time, since they are built over these rules. */
-  rules(): Pick<HomeRules, 'putRules' | 'dropRules' | 'views'>;
+  rules(): Pick<HomeRules, 'putRules' | 'dropRules' | 'dropAgent' | 'views'>;
   /** The computer's live connection, or `null` while it is away. */
   channel(computerId: string): RulesChannel | null;
   /** The agent's level for a run, as the home reads it now. A throw counts as the strictest level. */
@@ -202,7 +207,7 @@ export class RemoteRunRules {
     const kept = this.kept.get(run.runId);
     if (!kept) return null;
     const ceiling = ceilingOf(kept);
-    const { permissionCeiling: _own, ...inputs } = kept.inputs;
+    const { permissionCeiling: _own, sendMode: _send, ...inputs } = kept.inputs;
     try {
       const rules = toCopyRules(
         this.deps.build({
@@ -274,6 +279,17 @@ export class RemoteRunRules {
       if (put.ok) pushed.push(runId);
     }
     return pushed;
+  }
+
+  /**
+   * An agent is leaving a computer (W18): drop every copy of its runs there,
+   * its background work's included (`HomeRules.dropAgent`).
+   *
+   * @param computerId - The computer's channel id.
+   * @param agentId - The agent.
+   */
+  async agentLeaves(computerId: string, agentId: string): Promise<void> {
+    await this.deps.rules().dropAgent(computerId, agentId, this.deps.channel(computerId));
   }
 
   /**

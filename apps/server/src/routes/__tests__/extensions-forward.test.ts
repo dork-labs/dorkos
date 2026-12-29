@@ -59,7 +59,7 @@ import { agents, auditEvents, type Db } from '@dorkos/db';
 import { eq } from 'drizzle-orm';
 import type { RoomEntry } from '@dorkos/shared/room-schemas';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
-import { createExtensionsRoutes } from '../extensions.js';
+import { extensionDoorRoutes } from '../../services/extensions/http-capabilities/__tests__/extension-doors-fixture.js';
 import { recordingRunner } from '../../services/rooms/__tests__/room-test-harness.js';
 import {
   createRoomSubsystem,
@@ -76,7 +76,7 @@ import type { RoomTurnRequest } from '../../services/rooms/room-turn-port.js';
 import { setEntryMarksStore } from '../../services/core/turn-power/turn-levels.js';
 import { createEntryMarksStore } from '../../services/rooms/limits/entry-marks-store.js';
 import { createRoomMessageLookup } from '../../services/rooms/session-bindings/room-message-lookup.js';
-import { refuseForward } from '../extensions-forward.js';
+import { refuseForward } from '../extensions-forward-bar.js';
 import { postAs, viewerOf } from '../../services/rooms/__tests__/room-viewers.js';
 
 const target = swappableServer();
@@ -194,13 +194,8 @@ beforeEach(async () => {
     honoGroupListener(
       [
         {
-          path: '/api/extensions',
-          routes: createExtensionsRoutes({
-            manager: manager as never,
-            dorkHome: '/tmp/unused',
-            getCwd: () => null,
-            mesh: () => mesh,
-          }),
+          path: '/',
+          routes: extensionDoorRoutes(manager as never, { mesh: () => mesh }),
         },
         { path: '/api/step-up', routes: approvalConfirmationRoutes(TRUSTED_ORIGIN) },
       ],

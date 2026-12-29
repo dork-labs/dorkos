@@ -73,7 +73,7 @@ const harness = frontDoorStepUpHarness(() => {
   return [
     // Saving a folder and starting a chat are capabilities on the mount (DOR-4978).
     capabilityGroup(sessionLocationDomain, { sessionLocationDeps: { store: people } }),
-    { path: '/api/session-locations', routes: createSessionLocationsRoutes(people) },
+    { path: '/api/session-locations', routes: createSessionLocationsRoutes() },
     { path: '/api/sessions', routes: createSessionRoutes({ personBirth: people }) },
     { path: '/api/capabilities', routes: createCapabilitiesInvokeRoutes(registry) },
     capabilityGroup(commands),

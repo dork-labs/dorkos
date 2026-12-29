@@ -16,7 +16,6 @@
  */
 import type { MiddlewareHandler } from 'hono';
 import { problem, readJsonBody } from '@dorkos/http-kit';
-import { KEY_REACH_REFUSAL } from '@dorkos/shared/capabilities';
 import type { ApiEnv } from '../http/api-chain.js';
 import { honoRequestFacts } from '../http/request-facts.js';
 import {
@@ -27,13 +26,14 @@ import {
   opensNamedChat,
   type ChatDoor,
 } from '../lib/program-reach/chat-doors.js';
+import { ownReachRefusal } from '../lib/program-reach/no-key-doors.js';
 import { holdsSeat, seatScopeOf } from '../lib/program-reach/program-reach.js';
 
 /** The refusal a person-only door gives a seat-bound caller. */
 function personOnly(c: Parameters<MiddlewareHandler<ApiEnv>>[0], door: ChatDoor): Response {
   return door.asMissingChat
     ? problem(c, 'session_not_found', { detail: 'No chat with that id.' })
-    : problem(c, 'person_only', { detail: KEY_REACH_REFUSAL });
+    : problem(c, 'person_only', { detail: ownReachRefusal(door.door) });
 }
 
 /** The gate, as chain middleware. */

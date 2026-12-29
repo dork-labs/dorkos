@@ -331,6 +331,10 @@ const pairs = [
     'apps/server/src/__tests__/computer-entryx.test.ts',
   ],
   [
+    'apps/server/src/__tests__/computer-entry-wire.test.ts',
+    'apps/server/src/__tests__/computer-entry-wirex.test.ts',
+  ],
+  [
     'apps/server/src/__tests__/computer-entry-graph.ts',
     'apps/server/src/__tests__/computer-entry-graphx.ts',
   ],

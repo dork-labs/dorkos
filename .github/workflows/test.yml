@@ -1738,6 +1738,15 @@ jobs:
           fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 
+      # MEMORY WATCH. Two pull request shards froze here on Dec 28 and 29, 2026
+      # until the job's limit, and their runners were gone, log and all. This samples memory
+      # every 5s until the job ends, and the report step below prints the peak
+      # on every run, so a green shard shows how much room it had. A runner
+      # that dies outright still reports nothing. scripts/ci-memory-watch.sh
+      # says what it records and why it never prints a command line.
+      - name: Start watching the runner's memory
+        run: bash scripts/ci-memory-watch.sh start
+
       # The PR leg's quarter. Same split, same `--concurrency=1`, narrower
       # scope — and deliberately NOT the queue leg's line with one flag
       # changed, because three of its flags must not ride here:
@@ -1773,6 +1782,10 @@ jobs:
       # same reason.
       - name: Run the affected packages' test suites (shard ${{ matrix.shard }}/${{ strategy.job-total }})
         if: ${{ github.event_name == 'pull_request' && !startsWith(github.base_ref, 'release/') && steps.noscope.outputs.run == 'true' }}
+        # Under the job's 45, so a frozen suite is stopped while there is still
+        # time to print its log and the memory report. No finished shard in the
+        # 60 pull request runs before this took over 32 minutes.
+        timeout-minutes: 38
         env:
           SCOPE: ${{ needs.test-shard-count.outputs.scope }}
           PACKAGES: ${{ needs.test-shard-count.outputs.packages }}
@@ -1994,6 +2007,13 @@ jobs:
           if-no-files-found: warn
           overwrite: true
           retention-days: 7
+
+      # The memory watch's report: the peak, the kernel's out-of-memory lines and
+      # the biggest processes. `always()` so a stopped shard still prints it; the
+      # script always exits 0, so it never turns a green run red.
+      - name: Report the runner's memory
+        if: always()
+        run: bash scripts/ci-memory-watch.sh report
 
       # The other half of "Restore the builds the last main canary made": the
       # main canary saves this run's builds for the queue and pull requests to

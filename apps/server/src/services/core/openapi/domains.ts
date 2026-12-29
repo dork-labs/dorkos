@@ -2,7 +2,6 @@
 import type { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi';
 import { registerDocRouteControlsOpenApi } from '../../canvas/doc-channel/route-controls/openapi.js';
 import { registerConnectorEventOpenApi } from '../../connectors/events/openapi.js';
-import { registerSessionLocationsOpenApi } from '../../session/resolution/session-locations-openapi.js';
 import { registerProjectsOpenApi } from '../../projects/projects-openapi.js';
 import { registerOnboardingOpenApi } from '../onboarding/onboarding-openapi.js';
 import { registerBrowserScanOpenApi } from '../../browser/profile-scan-openapi.js';
@@ -27,11 +26,7 @@ import { registerOwnerFactorsOpenApi } from '../auth/factors/owner-factors-opena
 import { registerCommunityRoomsOpenApi } from './communities/rooms-openapi.js';
 import { registerCommunityAgentsOpenApi } from './communities/agents-openapi.js';
 import { registerCommunityConnectionsOpenApi } from './communities/connections-openapi.js';
-import { registerExtensionForwardOpenApi } from './extensions/forward-openapi.js';
-import { registerExtensionSettingsOpenApi } from './extensions/extension-settings-openapi.js';
 import { registerExtensionAppOpenApi } from './extensions/extension-app-openapi.js';
-import { registerExtensionRoomsOpenApi } from './extensions/extension-rooms-openapi.js';
-import { registerCloudOpenApi } from './host/cloud-openapi.js';
 import { registerAdminSystemOpenApi } from './host/admin-system-openapi.js';
 import { registerProblemOpenApi } from './problem-openapi.js';
 import { registerEventsOpenApi, registerRunStreamOpenApi } from './events-openapi.js';
@@ -51,7 +46,6 @@ export { RoomStreamFrameSchema, SessionStreamFrameSchema } from './stream-frames
 export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerProblemOpenApi(registry);
   registerConnectorEventOpenApi(registry);
-  registerSessionLocationsOpenApi(registry);
   registerProjectsOpenApi(registry);
   // The account-rule routes are capabilities on the mount, which document themselves (DOR-4978).
   registerOnboardingOpenApi(registry);
@@ -74,11 +68,7 @@ export function registerDomainOpenApi(registry: OpenAPIRegistry): void {
   registerCommunityRoomsOpenApi(registry);
   registerCommunityAgentsOpenApi(registry);
   registerCommunityConnectionsOpenApi(registry);
-  registerExtensionForwardOpenApi(registry);
-  registerExtensionSettingsOpenApi(registry);
   registerExtensionAppOpenApi(registry);
-  registerExtensionRoomsOpenApi(registry);
-  registerCloudOpenApi(registry);
   registerAdminSystemOpenApi(registry);
   registerEventsOpenApi(registry);
   registerRunStreamOpenApi(registry);

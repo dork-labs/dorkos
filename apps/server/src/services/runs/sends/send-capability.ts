@@ -6,7 +6,7 @@
  * through the space face and nowhere else (A4). It answers `202` at
  * acceptance, never at turn start, with `Location: /api/runs/{runId}`.
  *
- * What happens on a send, in order (§4.5), and nothing is saved before step 6
+ * What happens on a send, in order (§4.5), and nothing is saved before step 7
  * commits:
  *
  * 1. The caller: `context.caller`, set by the server; none is
@@ -19,7 +19,9 @@
  *    caller's run is saved and waits `paused`.
  * 5. An idempotency key: a repeat of the same request answers the first run;
  *    another request with the same key is `idempotency_key_reused` (§4.6).
- * 6. One transaction: the seat, the run (origin `direct-send`), the words.
+ * 6. Where the turn would stand: a key below Full autonomy is refused in a
+ *    folder whose files run on their own.
+ * 7. One transaction: the seat, the run (origin `direct-send`), the words.
  *
  * @module services/runs/sends/send-capability
  */
@@ -31,6 +33,7 @@ import {
   type AgentSendInput,
 } from '@dorkos/shared/agent-send-schemas';
 import { runReference, type StartTurnResult } from '@dorkos/shared/turn-port';
+import { isFullAutonomy, programTurnOf } from '../../../lib/program-reach/program-reach.js';
 import { resolveSendTarget } from '../../../lib/sends/send-target.js';
 import {
   defineCapability,
@@ -235,6 +238,20 @@ function startRefusalOf(err: TurnStartRefusedError): Error {
   }
 }
 
+/**
+ * Whether the turn would stand where only a key at Full autonomy may start one:
+ * the rule a key's chats meet (`launchPlaceRefusal`), asked of the agent's home.
+ */
+function keyNeedsFullIn(
+  deps: Pick<DirectSendDeps, 'runsFilesLater'>,
+  caller: SendCallerFacts,
+  home: string
+): boolean {
+  if (caller.identity.kind !== 'program') return false;
+  const { bound } = programTurnOf(caller.identity.keyId);
+  return !isFullAutonomy(bound) && deps.runsFilesLater(home);
+}
+
 /** Save the seat, the run and the words in one transaction (§4.5 step 9). */
 async function accept(
   deps: DirectSendDeps,
@@ -259,6 +276,11 @@ async function accept(
   }
   const usable = await keptChatUsable(deps, store, target.agentId, caller, target.conversationKey);
   const content = renderDirectSend(wordsSenderOf(caller), input.words);
+  // A kept chat is bound to this home too (`keptChatUsable`), so every send names it.
+  const home = port.agentHomeOf(target.agentId);
+  if (home !== undefined && keyNeedsFullIn(deps, caller, home)) {
+    throw sendRefusal('SEND_FOLDER_NEEDS_FULL');
+  }
   try {
     return store.transaction(() => {
       const { seat } = store.claimSeat({
@@ -269,8 +291,6 @@ async function accept(
         usable,
       });
       const id = store.newId();
-      // A kept chat is bound to this home too (`keptChatUsable`), so every send names it.
-      const home = port.agentHomeOf(target.agentId);
       const result = port.start({
         origin: {
           kind: 'direct-send',

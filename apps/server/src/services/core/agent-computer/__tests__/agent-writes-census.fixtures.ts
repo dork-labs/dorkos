@@ -137,7 +137,8 @@ export const PROGRAM_CLAIMS_REFUSED: RefusedGroup = [
  */
 export const SPACE_COMPUTERS_REFUSED: RefusedGroup = [
   'the computer record is the home’s, and a person’s to change; an agent computer is no home',
-  ['PATCH /api/space-computers/:hostId'],
+  // The second says where an agent runs (W18).
+  ['PATCH /api/space-computers/:hostId', 'PUT /api/agents/:agentId/placement'],
 ];
 
 /** A Mac home's two paths: 404 on every listener here, served only on its pipes' own (W6). */
@@ -267,6 +268,10 @@ const ROOM_HALTS_REFUSED: RefusedGroup = [
 
 /** The groups above, in the census's refused list. */
 export const MOVED_REFUSED: readonly RefusedGroup[] = [
+  [
+    'clearing the mark on an agent’s HEARTBEAT.md is the owner’s',
+    ['POST /api/agents/:agentId/heartbeat/clear-mark'],
+  ],
   CONNECTIONS_REFUSED,
   AGENT_SHELL_REFUSED,
   // The mini apps' ready gate (`routes/extensions-ready-gate.ts`) and the

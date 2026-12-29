@@ -118,6 +118,8 @@ export interface RunRecoveryDeps {
    * such a cut run is never carried on. Absent, nothing has.
    */
   chainAnswered?: (chainId: string) => boolean;
+  /** Whether a run's work is started again by whoever started it (a report heartbeat). */
+  startsAgain?: (run: TurnRun) => boolean;
   /** The bound a continuation carries, as `continue-after-restart.ts` reads it. */
   ceilingOf?: (sessionId: string) => ContinuationBound;
   /** The folder a chat runs in, where its continuation runs. */
@@ -147,6 +149,7 @@ export type RecoveryReads = Pick<
   | 'runtimeOf'
   | 'settledElsewhere'
   | 'chainAnswered'
+  | 'startsAgain'
   | 'ceilingOf'
   | 'cwdOf'
   | 'reportLost'
@@ -190,6 +193,8 @@ export class RunRecovery {
   private readonly releases = new Map<string, () => void>();
   /** Chats a room or a task drives, among the records' chats. */
   private elsewhere: ReadonlySet<string> = new Set();
+  /** Chats whose cut work is started again: no lost-work wake beside it. */
+  private readonly startedAgain = new Set<string>();
 
   /**
    * Bind recovery to the record.
@@ -362,6 +367,9 @@ export class RunRecovery {
     if (!isUndecided(run)) return;
     const now = this.deps.now();
     const stale = pastAgeBound(run, now);
+    // Asked of the chain's first run: a run carried on is still its starter's work.
+    const startsAgain = this.deps.startsAgain?.(store.get(run.chainId) ?? run) === true;
+    if (startsAgain) this.startedAgain.add(run.sessionId);
     const decision = decideRestart(run, {
       now,
       epoch: store.epoch,
@@ -369,6 +377,7 @@ export class RunRecovery {
       continuationsInChain: (chainId) => store.continuationsInChain(chainId),
       settledElsewhere: this.deps.settledElsewhere ?? settledElsewhereByDefault,
       chainAnswered: this.deps.chainAnswered ?? (() => false),
+      startsAgain: () => startsAgain,
     });
     const fromStarted = run.endingDetail.delivery === 'unknown';
     const lost = fromStarted ? [] : this.lostWith(run);
@@ -478,6 +487,7 @@ export class RunRecovery {
         now - record.since > RUNS.RESTART_AGE_BOUND_MS ||
         this.elsewhere.has(record.sessionId) ||
         this.elsewhere.has(record.key) ||
+        this.startedAgain.has(chatKey) ||
         this.capabilities(runtime)?.wakesForLostBackgroundWork !== true;
       if (letGo) {
         this.releaseLostWork(key);

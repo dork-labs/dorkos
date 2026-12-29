@@ -100,13 +100,16 @@ export interface ApprovalCardLookups {
 type MarkReader = boolean | 'live-event';
 
 /**
- * The actions whose card detail is a message's own words (`services/rooms/service/message-card.ts`).
+ * The actions whose card detail is a message's own words (`services/rooms/service/message-card.ts`)
+ * or what a room's canvas would show (`services/rooms/canvas/canvas-document-card.ts`).
  * Only the person reads them: an agent need not be in the room, and a chat's stream has other readers.
  */
 const PEOPLE_ONLY_DETAIL: ReadonlySet<string> = new Set([
   'rooms.post',
   'rooms.post_message',
   'rooms.reply_in_thread',
+  'rooms.open_canvas_document',
+  'rooms.change_canvas_document',
 ]);
 
 /** A row's detail as this reader may have it: a message's words for the person, else a flag. */

@@ -384,6 +384,41 @@ function lineReadsOutsideText(
   });
 }
 
+/**
+ * Whether a shell command hands the turn what `tests` hold, by a path it names, a call to a function
+ * it defines or a search it runs: the reading {@link commandReadsOutsideText} gives a folder of
+ * outside files, for any other place.
+ *
+ * @param command - The command line, as the runtime will run it.
+ * @param cwd - The folder it starts in.
+ * @param tests - The tests its paths are put to.
+ * @param reads - Whether a command of the line hands over what it names; one that only lists or
+ *   removes names does not. Also given every path a word of it could name (`null` when unknown).
+ */
+export function commandReachesPlace(
+  command: string,
+  cwd: string,
+  tests: OutsideFileTests,
+  reads: (segment: ShellSegment, pathsOf: (word: string) => string[] | null) => boolean
+): boolean {
+  if (command.length > MAX_COMMAND) return true;
+  const read = readCommand(command, { cwd, home: expandTilde('~'), env: shellVariables() });
+  const line: LineReading = {
+    read,
+    cwds: [...new Set([cwd, ...read.segments.map((entry) => entry.cwd)])],
+    tests,
+  };
+  const functions = new Set([...command.matchAll(DEFINES)].map((found) => found[1] ?? found[2]!));
+  const pathsOf = (word: string) => piecePaths(line, word);
+  return read.segments.some(
+    ({ segment }) =>
+      reads(segment, pathsOf) &&
+      (namesOutsideFile(segment, line) ||
+        passesOutside(segment, line, functions) ||
+        searchesOutsideFiles(segment, { pathsOf, tests, ripgrepConfig: true }))
+  );
+}
+
 /** One argument, quoted for a shell so a list joins back into the command it was. */
 function shellQuoted(arg: string): string {
   return `'${arg.replace(/'/g, `'\\''`)}'`;

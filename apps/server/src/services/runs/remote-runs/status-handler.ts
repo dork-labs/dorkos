@@ -6,10 +6,11 @@
  *
  * - **held, owed or unknown:** the run's lease on the home is renewed from
  *   the status's arrival (§6.5): its computer is in contact about it. Not
- *   once a person's stop of it has a receipt, `unconfirmed` too: its chat is
+ *   once a stop or a pause of it has a receipt, `unconfirmed` too: its chat is
  *   free one lease later at most, whatever its computer goes on saying;
  * - **held, with a stop no door has sent:** the stop goes now, once
- *   (`late-stops.ts`): its start got no answer, so nothing else sends it;
+ *   (`late-stops.ts`): its start got no answer, so nothing else sends it.
+ *   So does an `unconfirmed` one after a restart of the home, which forgot it;
  * - **resend:** a `starting` run neither held nor owed never reached the
  *   computer, so it goes back in line (transition 8) with no wait, which
  *   reopens its `start_turn`; that sends `rules.put` and `turn.start` again,
@@ -62,6 +63,8 @@ export interface RemoteStatusDeps {
   release(runId: string): void;
   /** Stop a run through its computer's face, for a stop no door has sent. */
   stop?(runId: string): Promise<InterruptReceipt>;
+  /** Whether its computer's face was already asked for that stop, by this process (W18). */
+  stopTried?(runId: string): boolean;
   /** The runs written down as awaiting their computer, so each is told once (W17). */
   readonly awaiting?: Set<string>;
   /** Told when a run starts awaiting its computer, once per run. */
@@ -93,9 +96,7 @@ export function applyRemoteStatus(
       status: run.status,
       ownerEpoch: run.ownerEpoch,
       openedBy: run.openedBy,
-      stopAnswered: (run.endingDetail.stopRequests ?? []).some(
-        (ask) => ask.via === 'stop' && ask.outcome !== undefined
-      ),
+      stopAnswered: (run.endingDetail.stopRequests ?? []).some((ask) => ask.outcome !== undefined),
     }));
   const result = reconcileSameBoot(hostId, status, rows);
   const inContact = new Set(['held', 'owed', 'unknown']);
@@ -118,7 +119,7 @@ export function applyRemoteStatus(
     ...opened.filter((runId) => heldNow.has(runId)),
   ];
   for (const runId of deps.stop ? stoppable : []) {
-    void sendLateStop(deps, runId, deps.stop!).catch((error: unknown) => {
+    void sendLateStop(deps, runId, deps.stop!, deps.stopTried).catch((error: unknown) => {
       // No receipt was written, so the next status that holds the run sends it again.
       logger.warn('[Runs] a stop could not be sent to the computer that holds its run', {
         error: (error as Error).name,

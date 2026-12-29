@@ -21,23 +21,47 @@ import path from 'node:path';
 import type { RelayComputerFrame } from '@dorkos/shared/session-relay';
 import { ComputerRules } from '../computer-rules.js';
 import { RulesDisk } from '../rules-disk.js';
-import { COMPUTER, RUN, copyOf, homeKey, signed } from './rules-fixture.js';
+import { AGENT, COMPUTER, RUN, copyOf, homeKey, signed } from './rules-fixture.js';
 
 const home = homeKey();
 const OTHER_RUN = '01KJXYKJYW4N8QGQ5W4GB6YR02';
 
+/** The real disk, with a way to wait for everything it was told to do. */
+class WatchedDisk extends RulesDisk {
+  private readonly work: Promise<void>[] = [];
+  override write(...args: Parameters<RulesDisk['write']>): Promise<void> {
+    return this.watch(super.write(...args));
+  }
+  override remove(...args: Parameters<RulesDisk['remove']>): Promise<void> {
+    return this.watch(super.remove(...args));
+  }
+  /** Every write and delete so far has finished. */
+  async settled(): Promise<void> {
+    await Promise.all(this.work);
+  }
+  private watch(work: Promise<void>): Promise<void> {
+    this.work.push(work);
+    return work;
+  }
+}
+
 let dorkHome: string;
 let now: number;
-let disk: RulesDisk;
+let disk: WatchedDisk;
+/** Agents whose runner lease has ended here (W18). */
+let lapsed: Set<string>;
 beforeEach(() => {
+  lapsed = new Set();
   const mine = mkdtempSync(path.join(os.tmpdir(), 'computer-rules-'));
   dorkHome = mine;
   now = 5_000;
   // Its own folder, so an earlier test's late writes never land here.
-  disk = new RulesDisk(() => mine);
+  disk = new WatchedDisk(() => mine);
 });
 afterEach(async () => {
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  // The rules never wait for the disk, so the test does: a folder still being
+  // written to cannot be deleted (ENOTEMPTY).
+  await disk.settled();
   rmSync(dorkHome, { recursive: true, force: true });
 });
 
@@ -45,6 +69,7 @@ function rules(): ComputerRules {
   return new ComputerRules({
     pin: () => ({ hubKey: home.raw, computerId: COMPUTER }),
     agents: { holds: () => true },
+    leases: { holds: (agentId) => !lapsed.has(agentId) },
     disk,
     steady: () => now,
   });
@@ -52,7 +77,6 @@ function rules(): ComputerRules {
 
 /** A run id that is a ULID, numbered. */
 const runN = (n: number) => `01KJXYKJYW4N8QGQ5W4G${String(n).padStart(6, '0')}`;
-const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
 describe('ComputerRules', () => {
   it('ends a copy on its own steady clock, counted from arrival', () => {
@@ -159,10 +183,34 @@ describe('ComputerRules', () => {
     expect(store.decides(RUN, 'task-1')).toBe(false);
   });
 
+  it('decides nothing once the agent’s runner lease has ended here (W18)', () => {
+    const store = rules();
+    store.bind(RUN);
+    store.put(signed(home.privateKey, copyOf()));
+    expect(store.decides(RUN)).toBe(true);
+    lapsed.add(AGENT);
+    expect(store.decides(RUN)).toBe(false);
+  });
+
+  it('drops every copy of an agent at once, keeping each version as a floor (W18)', () => {
+    const store = rules();
+    store.bind(RUN);
+    store.put(signed(home.privateKey, copyOf({ version: 2 })));
+    store.put(signed(home.privateKey, copyOf({ runId: OTHER_RUN })));
+    expect(store.holdsCopyOf(AGENT)).toBe(true);
+    store.dropAgent(AGENT);
+    expect(store.holdsCopyOf(AGENT)).toBe(false);
+    expect(store.hasValidCopy(RUN)).toBe(false);
+    expect(store.hasValidCopy(OTHER_RUN)).toBe(false);
+    // The dropped copy's own bytes never bring it back.
+    expect(store.put(signed(home.privateKey, copyOf({ version: 2 }))).ok).toBe(false);
+  });
+
   it('answers not_linked before it has a pin, and keeps nothing', () => {
     const store = new ComputerRules({
       pin: () => null,
       agents: { holds: () => true },
+      leases: { holds: () => true },
       disk,
       steady: () => now,
     });
@@ -211,13 +259,13 @@ describe('ComputerRules', () => {
     const store = rules();
     store.put(signed(home.privateKey, copyOf()));
     store.put(signed(home.privateKey, copyOf({ runId: OTHER_RUN })));
-    await settle();
+    await disk.settled();
     const folder = disk.folder;
     expect(readdirSync(folder).sort()).toEqual([`${RUN}.json`, `${OTHER_RUN}.json`].sort());
     expect(statSync(path.join(folder, `${RUN}.json`)).mode & 0o777).toBe(0o600);
     store.drop(RUN);
     store.end(OTHER_RUN);
-    await settle();
+    await disk.settled();
     expect(readdirSync(folder)).toEqual([]);
   });
 
