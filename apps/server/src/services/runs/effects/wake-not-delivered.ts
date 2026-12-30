@@ -28,7 +28,7 @@ import { z } from 'zod';
 import type { SessionStaysOn } from '@dorkos/shared/schemas';
 import type { NotificationRegistryEntry } from '../../notifications/notification-registry.js';
 import type { NewEffect } from './effect-store.js';
-import { NOTIFY_PERSON_NOT_AFTER_MS } from './handlers/notify-person.js';
+import { NOTIFY_PERSON_NOT_AFTER_MS } from './effect-types.js';
 
 /** The notice kind's payload. */
 export interface WakeNotDeliveredPayloads {

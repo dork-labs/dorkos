@@ -18,7 +18,7 @@ import type { NotificationRegistryEntry } from '../../notifications/notification
 import type { TurnRun } from '../run-store.js';
 import { LEFT_BEHIND } from '../run-types.js';
 import type { NewEffect } from './effect-store.js';
-import { NOTIFY_PERSON_NOT_AFTER_MS } from './handlers/notify-person.js';
+import { NOTIFY_PERSON_NOT_AFTER_MS } from './effect-types.js';
 
 /** The notice kind's payload. */
 export interface WorkNotStartedPayloads {

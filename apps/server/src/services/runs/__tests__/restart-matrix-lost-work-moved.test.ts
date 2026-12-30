@@ -6,7 +6,7 @@
  * a wake whose tries ran out: one card, and nothing starts after it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { eq, turnEffects } from '@dorkos/db';
+import { eq, notifications, turnEffects } from '@dorkos/db';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { dispatchMessage } from '../../session/message-dispatcher.js';
 import { getMessageQueueStore } from '../../session/message-queue-store.js';
@@ -78,7 +78,11 @@ const told = () =>
     .from(turnEffects)
     .where(eq(turnEffects.kind, 'notify_person'))
     .all()
-    .map((row) => JSON.parse(row.payloadJson) as Record<string, unknown>);
+    .map((row) => JSON.parse(row.payloadJson) as Record<string, unknown>)
+    .filter((card) => card.notice !== 'turn_finished');
+/** The cards that reached the person's inbox. */
+const inbox = () =>
+  h.db.select().from(notifications).where(eq(notifications.kind, 'wake.expired')).all();
 const cards = () => told().filter((card) => card.notice === 'chat_left_behind');
 const GIVEN_UP = expect.objectContaining({ notice: 'lost_work_given_up' });
 const wakeEffect = () =>
@@ -118,6 +122,7 @@ describe('a chat whose agent moved away', () => {
       expect(ledger).toEqual([]);
     }
     expect(cards()).toHaveLength(1);
+    expect(inbox()).toHaveLength(1);
     expect(wakes()).toEqual([]);
   });
 
@@ -162,7 +167,7 @@ describe('a chat whose agent is being moved', () => {
     bootAgain([found]);
     await pass();
     await after(RUNS.RESTART_FOLLOW_UP_MS + 1);
-    expect([told(), ledger]).toEqual([[GIVEN_UP], []]);
+    expect([told(), inbox().length, ledger]).toEqual([[GIVEN_UP], 1, []]);
 
     // A boot that died before it let the record go: the card was the last word.
     kill();
@@ -342,7 +347,7 @@ describe('a turn with a key whose run can’t be saved', () => {
   });
 
   it('leaves no row in line, tells its sender, and lets the next message run', async () => {
-    bootAgain([]);
+    boot();
     const mend = diskFull();
     const send = (content: string, startKey?: string) =>
       dispatchMessage({

@@ -32,16 +32,17 @@ const TODO: TurnStartRequest = {
 };
 
 /** Another chat's message as the home sends it. */
-const message = (fromSessionId: string): TurnStartRequest => ({
-  ...named,
-  ...chatTurnInput({
+function message(fromSessionId: string): TurnStartRequest {
+  // Where its words wait is the home's own, and never sent.
+  const { sourceRef: _sourceRef, ...start } = chatTurnInput({
     fromSessionId,
     row: { id: 'receipt-1', queueMessageId: RUN },
     sessionId: CHAT,
     agent: { id: AGENT, path: '/agents/juno' },
     content: 'How are the ferns?',
-  }),
-});
+  });
+  return { ...named, ...start };
+}
 
 /** A computer, and what it launched. */
 function computer(homeSavesTodos?: boolean) {

@@ -35,6 +35,7 @@ import type { NotificationStoredWitness } from '../../../notifications/notificat
 import { sessionLabelFor } from '../../../notifications/notification-copy.js';
 import type { TurnRun } from '../../run-store.js';
 import type { NewEffect } from '../effect-store.js';
+import { NOTIFY_PERSON_NOT_AFTER_MS } from '../effect-types.js';
 import type { EffectAnswer, EffectContext, EffectHandler } from '../worker.js';
 import { WorkNotStartedPayloadSchema } from '../work-not-started.js';
 import { RestartNoticePayloadSchema } from '../restart-notices.js';
@@ -46,9 +47,6 @@ import {
   WatchLeftBehindPayloadSchema,
 } from '../wake-not-delivered.js';
 import { RefusedScheduleNoticeSchema, type RefusedSchedules } from '../refused-schedule.js';
-
-/** How long a "finished" notice may still be told (§6.2). */
-export const NOTIFY_PERSON_NOT_AFTER_MS = 24 * 60 * 60 * 1000;
 
 /** The notice's payload: references and times only (§6.1). */
 const TurnFinishedPayloadSchema = z.strictObject({
