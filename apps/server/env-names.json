@@ -1077,12 +1077,6 @@
       "description": "Set by the system. Passed on to the agent runtimes DorkOS starts."
     },
     {
-      "name": "INVOCATION_ID",
-      "secret": false,
-      "required": false,
-      "description": "Set by systemd for each service it starts. On a computer too old for DorkOS, the service then stops once instead of restarting forever."
-    },
-    {
       "name": "LANG",
       "secret": false,
       "required": false,

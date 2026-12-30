@@ -1,11 +1,9 @@
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import {
-  checkGlibcVersion,
   checkNodeVersion,
   diagnoseStartupError,
   formatDiagnostic,
   MIN_NODE_VERSION,
-  unsupportedComputerExitCode,
 } from '../startup-diagnostics.js';
 
 describe('startup-diagnostics', () => {
@@ -28,50 +26,6 @@ describe('startup-diagnostics', () => {
       expect(checkNodeVersion('22.22.3')).toBeNull();
       expect(checkNodeVersion('24.14.1')).toBeNull();
     });
-  });
-
-  describe('checkGlibcVersion', () => {
-    it.each(['2.29', '2.31', '2.33'])('stops on glibc %s and says how to go back', (version) => {
-      const issue = checkGlibcVersion(version);
-      expect(issue).toMatchObject({ category: 'glibc-version' });
-      expect(issue?.detail).toContain(`You have ${version}.`);
-      expect(issue?.fix).toMatch(/npm install -g dorkos@\d+\.\d+\.\d+/);
-    });
-
-    // Red Hat 8 has 2.28, which the older release's SQLite can't load on either.
-    it.each(['2.28', '2.4'])(
-      'stops on glibc %s without a way back that would not work',
-      (version) => {
-        const issue = checkGlibcVersion(version);
-        expect(issue).toMatchObject({ category: 'glibc-version' });
-        expect(issue?.fix).not.toContain('npm install');
-      }
-    );
-
-    it.each(['2.34', '2.39', '3.0', 'unknown', '', null])('lets glibc %s start', (version) => {
-      expect(checkGlibcVersion(version)).toBeNull();
-    });
-  });
-
-  describe('unsupportedComputerExitCode', () => {
-    afterEach(() => vi.unstubAllEnvs());
-
-    it('fails in a terminal, and ends quietly as a service so systemd does not loop', () => {
-      vi.stubEnv('INVOCATION_ID', '');
-      expect(unsupportedComputerExitCode([], false)).toBe(1);
-      vi.stubEnv('INVOCATION_ID', '0123456789abcdef');
-      expect(unsupportedComputerExitCode([], false)).toBe(0);
-      expect(unsupportedComputerExitCode(['--port', '4242'], false)).toBe(0);
-      expect(unsupportedComputerExitCode([], true)).toBe(1);
-    });
-
-    it.each(['call', 'doctor', '--post-install-check', '--version'])(
-      'still fails for `dorkos %s` run from a service',
-      (argument) => {
-        vi.stubEnv('INVOCATION_ID', '0123456789abcdef');
-        expect(unsupportedComputerExitCode([argument], false)).toBe(1);
-      }
-    );
   });
 
   // ---------------------------------------------------------------------------
