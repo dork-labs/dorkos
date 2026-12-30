@@ -148,7 +148,7 @@ export async function holdConfirmFirst(
   const action = {
     kind: hold.kind,
     run: (confirming: RequestFacts) =>
-      commit(confirming, personConfirmed(capabilityId, input, sheet?.heldState)),
+      commit(confirming, personConfirmed(capabilityId, input, sheet?.heldState, sheet?.bound)),
     onConfirmed: (status: number) => {
       if (asked) auditConfirmFirst(capabilityId, hold.bar, 'confirmed', status);
     },
