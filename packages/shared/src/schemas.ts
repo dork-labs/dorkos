@@ -6677,8 +6677,7 @@ export const TaskRunSchema = z
     /**
      * On a capped run, the SKILL file that capped it: its path, the attested
      * hash (`none` when nothing was attested yet) and the hash the file read
-     * as (`null` when unreadable) (DOR-5060). Absent on an uncapped run and on
-     * one recorded before this field.
+     * as (`null` when unreadable) (DOR-5060). Absent on an uncapped run.
      */
     cappedFile: z
       .object({ path: z.string(), from: z.string(), to: z.string().nullable() })
@@ -6712,10 +6711,11 @@ export const TaskRunSchema = z
     missedTicks: z.number().int().nullable().default(null),
     /**
      * The account this run moved to because its own was out of usage or signed
-     * out (DOR-5097), and why. Absent when it started on its own account, and on
-     * every run recorded before this field existed.
+     * out (DOR-5097), and why. Absent when it started on its own account.
      */
     accountMove: TaskRunAccountMoveSchema.optional(),
+    /** Set when a schedule that remembers started over, as its agent moved computers. */
+    startedOver: z.literal(true).optional(),
     createdAt: z.string(),
   })
   .openapi('TaskRun');

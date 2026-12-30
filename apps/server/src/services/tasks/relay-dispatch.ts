@@ -20,7 +20,7 @@ import { TASK_SCHEDULER_PRINCIPAL, taskDispatchSubject } from '@dorkos/shared/re
 import { RUN_LINE, sleptDuringRunError } from '@dorkos/shared/schedule-notice-copy';
 import { getAwakeClock, justWokeFromSleep, type AwakeClock } from '@dorkos/shared/awake-clock';
 import { buildTaskAppend, taskTurnOpts } from './task-append.js';
-import { resolveRunSession, type RunSession } from './session/sticky-session.js';
+import type { RunSession } from './session/sticky-session.js';
 import { bindRunSession } from './session/record-run-session.js';
 import type { RunExecution } from './execution/resolve-run-execution.js';
 import type { TaskStore } from './task-store.js';
@@ -173,12 +173,15 @@ function noReceiverError(trigger: TaskRun['trigger']): string {
  *   the relay holds, not just claude-code (DOR-1614): the scheduler asks the
  *   relay per run and hands over only what the far side can drive, so its
  *   `runtimeType` is written onto the envelope below rather than assumed.
+ * @param session - The chat the scheduler resolved for the run, so both paths
+ *   take the one answer. Never one on another computer, which starts in process.
  */
 export async function dispatchRunViaRelay(
   deps: RelayDispatchDeps,
   task: Task,
   run: TaskRun,
-  execution: RunExecution
+  execution: RunExecution,
+  session: RunSession
 ): Promise<void> {
   // Counted from here, not after a successful publish: a run handed to the bus
   // is in flight from the moment it is handed over, and the cap has to mean the
@@ -190,15 +193,10 @@ export async function dispatchRunViaRelay(
   const sleptAtStart = clock.sleptMs();
 
   let effectiveCwd: string;
-  let session: RunSession;
   try {
     effectiveCwd = await deps.resolveCwd(task);
     // The scheduler owns the UUID or sticky history. Bind here before the
     // receiver can observe the chat, including on synchronous delivery.
-    session = resolveRunSession(deps.store, task, {
-      runtimeType: execution.runtimeType,
-      agentPath: deps.forAgent,
-    });
     await bindRunSession(deps.store, run, execution, session, deps.forAgent, deps.onSession);
   } catch (err) {
     deps.runs.release(run.id);

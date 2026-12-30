@@ -41,6 +41,8 @@ export interface RunUpdate {
   cappedAt?: RunCap;
   /** The file that capped it and its two hashes (DOR-5060). Never unset. */
   cappedFile?: RunCapFile;
+  /** The run's sticky task started over, as its agent moved to another computer. Never unset. */
+  startedOver?: true;
   /** How much a `needs_attention` run got done (DOR-3123). */
   outcome?: TaskRunOutcome;
 }
@@ -97,7 +99,8 @@ function writeRow(db: Db, id: string, existing: TaskRun, update: RunUpdate): voi
       refusedTools: refusedToolsColumnOf(
         update.refusedTools ?? existing.refusedTools,
         update.cappedAt ?? existing.cappedAt,
-        update.cappedFile ?? existing.cappedFile
+        update.cappedFile ?? existing.cappedFile,
+        update.startedOver ?? existing.startedOver
       ),
       outcome: update.outcome ?? existing.outcome,
     })

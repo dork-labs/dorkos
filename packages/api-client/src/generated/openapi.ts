@@ -20946,6 +20946,8 @@ export interface components {
             /** @default null */
             missedTicks: number | null;
             accountMove?: components["schemas"]["TaskRunAccountMove"];
+            /** @enum {boolean} */
+            startedOver?: true;
             createdAt: string;
         };
         /** @enum {string} */

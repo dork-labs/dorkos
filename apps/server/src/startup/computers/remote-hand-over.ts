@@ -15,7 +15,7 @@
  */
 import type { Db } from '@dorkos/db';
 import { parseDorkReference } from '@dorkos/shared/dork-ref';
-import { hostRefOf } from '@dorkos/shared/space-computers';
+import { hostIdOfRef, hostRefOf } from '@dorkos/shared/space-computers';
 import type { AgentFactsPort } from '@dorkos/shared/agent-facts';
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 import type { SessionStaysOn } from '@dorkos/shared/schemas';
@@ -536,5 +536,15 @@ export function chatStaysOnNow(sessionId: string): SessionStaysOn | undefined {
  * @param agentId - The agent.
  */
 export function agentRunsElsewhereNow(agentId: string): boolean {
-  return (targets?.placementOf(agentId) ?? null) !== null;
+  return agentComputerNow(agentId) !== null;
+}
+
+/**
+ * The id of the other computer an agent is placed on now, or `null` for this one.
+ *
+ * @param agentId - The agent.
+ */
+export function agentComputerNow(agentId: string): string | null {
+  const hostRef = targets?.placementOf(agentId)?.hostId;
+  return hostRef === undefined ? null : (hostIdOfRef(hostRef) ?? hostRef);
 }

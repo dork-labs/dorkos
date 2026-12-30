@@ -24017,6 +24017,12 @@
           "accountMove": {
             "$ref": "#/components/schemas/TaskRunAccountMove"
           },
+          "startedOver": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
           "createdAt": {
             "type": "string"
           }

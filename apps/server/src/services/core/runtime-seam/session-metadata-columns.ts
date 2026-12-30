@@ -101,12 +101,17 @@ export function launchColumns(
  * into an empty column. A recorded agent never changes once recorded, not even
  * by the claim (DOR-3706, R3 in Security's DOR-3640 write-up).
  *
+ * A chat a schedule already started is left as it is: its row names the agent
+ * its runs may use, and names none for a run its changed file capped.
+ *
  * @param agentPath - The agent the binding write names, if any.
  */
 export function keepRecordedAgent(agentPath: string | undefined): { agentPath?: SQL } {
   return agentPath === undefined
     ? {}
-    : { agentPath: sql`coalesce(${sessionMetadata.agentPath}, ${agentPath})` };
+    : {
+        agentPath: sql`case when ${sessionMetadata.launchOrigin} = 'schedule' then ${sessionMetadata.agentPath} else coalesce(${sessionMetadata.agentPath}, ${agentPath}) end`,
+      };
 }
 
 /**

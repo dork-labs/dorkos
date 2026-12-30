@@ -24,7 +24,7 @@ export async function bindRunSession(
   forAgent: string | undefined,
   onSession?: (sessionId: string, persist?: boolean) => void
 ): Promise<void> {
-  const { sessionId, hasStarted } = session;
+  const { sessionId, hasStarted, leftChat } = session;
   const runtime = execution.runtimeType;
   let birth: TaskRunBirthWriteContext | undefined;
   if (!hasStarted && (run.trigger === 'scheduled' || run.trigger === 'manual')) {
@@ -36,6 +36,7 @@ export async function bindRunSession(
         sessionId,
         run.trigger
       );
+      if (leftChat !== undefined) birth = store.runSessions.startingAs(birth, leftChat);
     } catch (cause) {
       throw new TaskRunSessionReservationError(cause);
     }
@@ -45,7 +46,14 @@ export async function bindRunSession(
   onSession?.(sessionId, birth === undefined);
   // File-capped content retains its turn identity without connected-app authority.
   const connectedAgent = store.getRun(run.id)?.cappedAt ? undefined : forAgent;
-  await recordRunSession(sessionId, runtime, connectedAgent, birth);
+  // Its first turn elsewhere binds the runtime there; this computer's would keep the chat here.
+  if (!session.elsewhere) await recordRunSession(sessionId, runtime, connectedAgent, birth);
+  else if (!hasStarted) store.runSessions.recordElsewhere(sessionId, connectedAgent, birth);
+  if (leftChat !== undefined) {
+    // Before the run names the chat, so no later run goes on in it without its mode.
+    if (!birth) store.runSessions.keepMode(sessionId, leftChat, runtime);
+    store.updateRun(run.id, { startedOver: true });
+  }
   // An attended run's chat must remain reachable while it waits for an answer.
   if (!birth && run.trigger !== 'scheduled') store.updateRun(run.id, { sessionId });
 }

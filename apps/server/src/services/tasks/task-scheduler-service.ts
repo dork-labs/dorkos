@@ -47,7 +47,7 @@ import { previewNextRuns } from './cron-preview.js';
 import { resolveOccurrence, STALE_SKIP_REASON } from './timing/occurrence.js';
 import { runDeadline, WakeSettle } from './timing/wake-settle.js';
 import { resolveScheduledRunPermissionMode } from './scheduled-run-power.js';
-import { resolveRunSession, STICKY_BUSY_SKIP_REASON } from './session/sticky-session.js';
+import { STICKY_BUSY_SKIP_REASON, type RunSession } from './session/sticky-session.js';
 import { parkIfAgentApprovalStale } from './agent-mode/agent-mode-record.js';
 import { V1_RELAY_RUNTIME } from './execution/relay-runtime.js';
 import { checkMisplacedMode } from './execution/misplaced-mode.js';
@@ -1124,16 +1124,10 @@ export class TaskSchedulerService {
                 },
                 task,
                 run,
-                execution
-              )
-            : this.executeRunDirect(
-                task,
-                run,
                 execution,
-                placement.cwd,
-                placement.agentPath,
-                onSession
-              ));
+                account.session
+              )
+            : this.executeRunDirect(task, run, execution, placement, onSession, account.session));
           recordDispatchEnd(dispatchId, 'answered');
         } catch (err) {
           recordDispatchEnd(dispatchId, 'failed');
@@ -1223,23 +1217,24 @@ export class TaskSchedulerService {
    * @param task - The task being run.
    * @param run - Its run row, already opened.
    * @param execution - What this run resolved to run on (DOR-1615).
-   * @param effectiveCwd - Where it runs, resolved once by
+   * @param placement - Where it runs, resolved once by
    *   {@link TaskSchedulerService.resolveRunPlacement}. A broken agent link has
    *   already failed the run there, with the same message it used to raise here.
-   * @param forAgent - The home of the task's agent, when it has one. Sent with
-   *   the turn so the runtime reads identity from that home and refuses a
+   *   Its `agentPath`, the home of the task's agent when it has one, is sent
+   *   with the turn so the runtime reads identity from that home and refuses a
    *   folder that resolves to another agent's (spec `agent-home-desk` §3.2
    *   row 12).
    * @param onSession - Told which session the run's turn runs under, so
    *   keep-awake counts that turn as this run.
+   * @param session - The chat it runs in, fresh or a sticky task's own (`sticky-session.ts`).
    */
   private async executeRunDirect(
     task: Task,
     run: TaskRun,
     execution: RunExecution,
-    effectiveCwd: string,
-    forAgent: string | undefined,
-    onSession: (sessionId: string, persist?: boolean) => void
+    placement: RunPlacement,
+    onSession: (sessionId: string, persist?: boolean) => void,
+    session: RunSession
   ): Promise<void> {
     // The runtime this run RESOLVED to, read here only for the id it ran the
     // chat under. Safe to `get` unconditionally: `resolveRunExecution` has
@@ -1274,15 +1269,6 @@ export class TaskSchedulerService {
     // that makes that better than the ten-minute wait it replaced is that the
     // result says which tools the agent never got to use.
     const refusals = createRefusedAskLog();
-    // A non-sticky run gets a fresh chat. A sticky run may resume the previous
-    // run's real SDK session, so context carries across runs (DOR-1571).
-    // A sticky task whose resolved runtime differs from the one its previous RUN
-    // used starts FRESH — sessions are runtime-bound and never revised
-    // (ADR-0255), so there is nothing there to resume (DOR-1615).
-    const session = resolveRunSession(this.store, task, {
-      runtimeType: execution.runtimeType,
-      agentPath: forAgent,
-    });
     const { sessionId, hasStarted } = session;
 
     // Is somebody waiting in front of the app for this? A scheduled fire is the
@@ -1296,7 +1282,7 @@ export class TaskSchedulerService {
     let emitCancellation = false;
 
     try {
-      await bindRunSession(this.store, run, execution, session, forAgent, onSession);
+      await bindRunSession(this.store, run, execution, session, placement.agentPath, onSession);
 
       // DEFENCE IN DEPTH: `pulse_schedules.permission_mode` is `NOT NULL DEFAULT
       // 'acceptEdits'`, so the `??` branch covers only a row that reached memory
@@ -1316,8 +1302,8 @@ export class TaskSchedulerService {
         runId: run.id,
         sessionId,
         ...(task.agentId ? { agentId: task.agentId } : {}),
-        ...(forAgent !== undefined ? { forAgent } : {}),
-        cwd: effectiveCwd,
+        ...(placement.agentPath !== undefined ? { forAgent: placement.agentPath } : {}),
+        cwd: placement.cwd,
         prompt: task.prompt,
         runtime: execution.runtimeType,
         permissionMode,

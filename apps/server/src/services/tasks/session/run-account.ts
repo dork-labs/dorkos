@@ -7,7 +7,10 @@ import type { TaskTurns } from '../execution/task-turns.js';
 import { scheduleAccountRefusal } from '../lifecycle/schedule-account-eligibility.js';
 import { emitUnregisteredAccountActivity } from '../run-activity.js';
 import type { TaskStore } from '../task-store.js';
-import { resolveRunSession } from './sticky-session.js';
+import { resolveRunSession, type RunSession } from './sticky-session.js';
+
+/** What a run says when where its agent runs, or its last chat, can't be read. */
+const CHAT_NOT_READ = 'This run didn’t start: DorkOS couldn’t read where its agent runs.';
 
 /** What the scheduler has resolved before checking the account's project rules. */
 interface RunAccountContext {
@@ -21,14 +24,18 @@ interface RunAccountContext {
   turns?: TaskTurns;
 }
 
-/** What the check found. */
-export interface RunAccountCheck {
-  /** Why the run may not start, or `null`. */
-  refusal: Error | null;
+/** What the check found: why the run may not start, or the chat it runs in. */
+export type RunAccountCheck = { refusal: Error } | (RunStart & { refusal: null });
+
+/** Where a run that may start does. */
+interface RunStart {
+  /** The chat the run takes. */
+  session: RunSession;
   /**
    * The run must start in this process: its account is out or signed out, so
    * admission moves it to another account or holds it until one has room
-   * (DOR-5190), and the relay can do neither.
+   * (DOR-5190), and the relay can do neither. So must one whose agent runs on
+   * another computer: only the turn port hands a turn over.
    */
   inProcess: boolean;
 }
@@ -50,12 +57,18 @@ export async function checkRunAccount({
   activityService,
   turns,
 }: RunAccountContext): Promise<RunAccountCheck> {
-  if (execution.runtimeType !== 'claude-code') return { refusal: null, inProcess: false };
-  const { sessionId, hasStarted } = resolveRunSession(store, task, {
-    runtimeType: execution.runtimeType,
-    agentPath: placement.agentPath,
-  });
-  if (hasStarted) return { refusal: null, inProcess: false };
+  let session: RunSession;
+  try {
+    session = resolveRunSession(store, task, {
+      runtimeType: execution.runtimeType,
+      agentPath: placement.agentPath,
+    });
+  } catch (cause) {
+    return { refusal: new Error(CHAT_NOT_READ, { cause }) };
+  }
+  const { sessionId, hasStarted, elsewhere = false } = session;
+  if (execution.runtimeType !== 'claude-code' || hasStarted)
+    return { refusal: null, inProcess: elsewhere, session };
   const account = execution.settings.accountHint;
   if (account && isRegisteredClaudeAccount(account) === false) {
     emitUnregisteredAccountActivity(activityService, task, run, account);
@@ -71,5 +84,5 @@ export async function checkRunAccount({
     ...(task.agentId ? { agentId: task.agentId } : {}),
     pinned: task.accountPinned === true,
   });
-  return { refusal, inProcess: keeps === false };
+  return refusal ? { refusal } : { refusal, inProcess: elsewhere || keeps === false, session };
 }
