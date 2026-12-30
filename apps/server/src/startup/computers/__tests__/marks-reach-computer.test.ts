@@ -285,6 +285,25 @@ describe('an outside mark the home cannot read', () => {
     expect(chatMarksKept(said.chat).outsider).toBe(true);
   });
 
+  it('is taken though one chat’s row can never be saved: the others are marked, and its last run', async () => {
+    const { a, agentId } = await home.twoComputers();
+    const [stuck, other] = [home.say(agentId, 'Sweep.'), home.say(agentId, 'Mop.')];
+    await home.begin(a, stuck);
+    await home.begin(a, other);
+    await ends(a, stuck.runId);
+    home.db.$client.exec(`CREATE TRIGGER stuck_row BEFORE UPDATE ON session_metadata
+      WHEN OLD.session_id = '${stuck.chat}' BEGIN SELECT RAISE(ABORT, 'made up'); END`);
+    try {
+      expect(await reports(a, {})).toMatchObject({ ok: true });
+    } finally {
+      home.db.$client.exec('DROP TRIGGER stuck_row');
+    }
+    const { store } = getRunRecord()!;
+    expect(chatMarksKept(other.chat).outsider).toBe(true);
+    expect(runCarriesOutsiderMark(store, other.runId)).toBe(true);
+    expect(runCarriesOutsiderMark(store, stuck.runId)).toBe(true);
+  });
+
   it('marks every chat on that computer once, and no other’s, when it names none of its runs', async () => {
     const { a, agentId } = await home.twoComputers();
     const elsewhere = await home.twoComputers();

@@ -17,9 +17,13 @@ import { runtimeRegistry } from '../../../services/core/runtime-registry.js';
 import { resetLiveOutsiderTurns } from '../../../services/core/turn-power/live-outsider-turns.js';
 import { getRunRecord } from '../../../services/runs/index.js';
 import { stopRemoteRun } from '../../../services/runs/remote-runs/remote-run-face.js';
-import { addOutsiderMark } from '../../../services/runs/turn-levels/run-marks.js';
+import {
+  addOutsiderMark,
+  runCarriesOutsiderMark,
+} from '../../../services/runs/turn-levels/run-marks.js';
 import { createRunTurnLevels } from '../../../services/runs/turn-levels/run-turn-levels.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
+import { ulid } from 'ulidx';
 import { TestHome, type LinkedBox } from './two-computers-rig.js';
 
 const MODES = CLAUDE_CODE_CAPABILITIES.permissionModes;
@@ -163,6 +167,52 @@ describe('a helper’s call after its remote turn ended', () => {
     const said = await home.turn(a, agentId, { background: ITEM });
     expect(await calls(a, said, 'agent-helper-made-up-2')).toContain('not_your_run');
     expect(home.toolsRun).toEqual([]);
+  });
+});
+
+describe('a helper that reads outside words once its turn is over', () => {
+  /** Its computer reports the read, on the turn that left it running. */
+  const reads = (box: LinkedBox, { runId, agentId }: Said) =>
+    home.answer(
+      box.call({
+        op: 'records.put',
+        id: ulid(),
+        bootId: box.bootId,
+        record: {
+          kind: 'mark_raised',
+          actor: { kind: 'agent', agentId },
+          at: Date.now(),
+          runId,
+          raised: { mark: 'outsider' },
+        },
+      } as unknown as RelayCall)
+    );
+  const typed = {
+    launcher: { kind: 'person' },
+    chatBox: { window: 'window-made-up' },
+  } as never;
+
+  it.each([
+    { when: 'before a person’s message, marks itself and not their turn', during: false },
+    { when: 'while a person’s turn runs, marks both', during: true },
+  ])('$when', async ({ during }) => {
+    everyAgentAt('autonomy');
+    const { a, agentId } = await home.twoComputers();
+    const said = await home.turn(a, agentId, { background: ITEM });
+    if (!during) await reads(a, said);
+    const next = home.say(agentId, 'Now sweep.', said.chat, typed);
+    await home.begin(a, next);
+    if (during) await reads(a, said);
+    await home.pass(1_000);
+    const { store } = getRunRecord()!;
+    expect(runCarriesOutsiderMark(store, next.runId)).toBe(during);
+    expect(a.rules.validCopy(next.runId)?.copy.rules.marks.outsider).toBe(during);
+    // Beside a newer turn its own calls are refused, marked or not; once that is over they are a
+    // marked turn's.
+    expect(await calls(a, said, ITEM)).toContain('not_your_run');
+    await home.answer(a.fact({ kind: 'ended', runId: next.runId, ending: 'completed' } as never));
+    expect(await calls(a, said, ITEM)).toContain('ledger');
+    expect(home.decidedAt).toMatchObject([{ marked: true }]);
   });
 });
 

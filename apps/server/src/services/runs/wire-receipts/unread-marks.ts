@@ -9,6 +9,10 @@
  *   its run.
  * - **It names neither:** every chat bound to that computer is marked.
  *
+ * Each chat is marked on its own. One whose row cannot keep the mark keeps it on
+ * its last run instead, so it holds back neither the others nor what the computer
+ * sends next.
+ *
  * It only ever adds, and only to that computer's own chats.
  *
  * @module services/runs/wire-receipts/unread-marks
@@ -16,7 +20,7 @@
 import { mayRaiseOutsideMark } from '@dorkos/shared/computer-records';
 import { logger } from '../../../lib/logger.js';
 import type { RunStore } from '../run-store.js';
-import { addOutsiderMark } from '../turn-levels/run-marks.js';
+import { addOutsiderMark, markLastRun, MarkNotKeptError } from '../turn-levels/run-marks.js';
 import { isOwnedByHost } from './remote-owner.js';
 
 /** The home's chats, for a mark whose record it did not write. */
@@ -42,7 +46,7 @@ function textOf(body: unknown, field: 'runId' | 'chatId'): string | undefined {
  * @param record - The record, as it came.
  * @param hostId - The computer it came on.
  * @returns Whether it was one, now settled.
- * @throws When a chat could not keep the mark: the computer sends it again.
+ * @throws When a chat could keep the mark nowhere: the computer sends it again.
  */
 export function settleUnreadMark(
   store: RunStore,
@@ -62,14 +66,19 @@ export function settleUnreadMark(
     : chatId !== undefined && all.includes(chatId)
       ? [chatId]
       : all;
-  store.transaction(() => {
-    if (run) addOutsiderMark(store, run.id);
-    for (const chat of chats) {
-      const live = store.liveRunOf(chat);
-      if (live && isOwnedByHost(live.ownerEpoch, hostId)) addOutsiderMark(store, live.id);
-      ports.keep(chat);
+  for (const chat of chats) {
+    try {
+      store.transaction(() => {
+        const live = store.liveRunOf(chat);
+        for (const one of [run, live]) {
+          if (one && isOwnedByHost(one.ownerEpoch, hostId)) addOutsiderMark(store, one.id);
+        }
+        ports.keep(chat);
+      });
+    } catch (error) {
+      if (!(error instanceof MarkNotKeptError) || !markLastRun(store, chat)) throw error;
     }
-  });
+  }
   logger.warn('[runs] an outside mark was not written, so what it may be about is marked', {
     hostId,
     chats: chats.length,

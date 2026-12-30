@@ -32,7 +32,7 @@ import {
   unionMarks,
   type StoredMarks,
 } from '../../services/runs/remote-runs/run-bounds.js';
-import { MarkNotKeptError } from '../../services/runs/turn-levels/run-marks.js';
+import { lastRunMarked, MarkNotKeptError } from '../../services/runs/turn-levels/run-marks.js';
 import { isRemoteRunOwner } from '../../services/runs/wire-receipts/remote-owner.js';
 import { primaryOf } from '../../services/session/resolution/session-key-registry.js';
 import { isCleanStart } from './remote-clean-start.js';
@@ -41,15 +41,18 @@ import { joinCeilings, keyLimitOf, storedLimitOf } from '@dorkos/shared/merged-h
 import type { TurnStartRequest } from '@dorkos/shared/turn-port';
 
 /**
- * The marks a chat's row keeps now.
+ * The marks a chat's row keeps now, and the outside mark of its last run: that is where one the
+ * row could not keep is (`markLastRun`), and any other is on both.
  *
  * @param sessionId - The chat, by any id it answers to.
  */
 export function chatMarksKept(sessionId: string): StoredMarks {
   const teammate = storedTeammatesOf(sessionId);
   if (teammate === TEAMMATES_UNREADABLE) return { outsider: true };
+  const store = getRunRecord()?.store;
+  const outside = lastTurnHeld(sessionId) || (store && lastRunMarked(store, sessionId));
   return {
-    ...(lastTurnHeld(sessionId) ? { outsider: true as const } : {}),
+    ...(outside ? { outsider: true as const } : {}),
     ...(teammate !== undefined ? { teammate } : {}),
   };
 }

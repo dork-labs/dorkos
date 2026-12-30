@@ -8,6 +8,7 @@ import type { RelayComputerFrame } from '@dorkos/shared/session-relay';
 import { turnStartOf } from '../../../hub-relay/__tests__/wire-turns-parts.js';
 import { RULES, RUN, copyOf, signed } from '../../rules-copy/__tests__/rules-fixture.js';
 import { onlyRaisesMarks } from '../live-rules.js';
+import { LocalMarks } from '../local-marks.js';
 import { CHAT, RUNTIME, SEND, takerParts } from './taker-parts.js';
 
 const OWN_TURN = '01KJXYKJYW4N8QGQ5W4GB6YR02';
@@ -191,6 +192,29 @@ it('refuses a turn its runtime opened under a copy its process was not started w
   parts.put({ runId: OWN_TURN, rules: TIGHTER });
   expect(parts.rules.decides(OWN_TURN)).toBe(true);
   expect(parts.holder.current(parts.object)).toBeUndefined();
+});
+
+it.each([
+  { when: 'before the next turn started', during: false, raised: [RUN] },
+  { when: 'while the next turn runs', during: true, raised: [RUN, OWN_TURN] },
+])('raises what an ended turn left running, and a turn beside it, by a read $when', async (at) => {
+  const parts = await running();
+  parts.turns.report({ kind: 'ended', runId: RUN, ending: 'completed' });
+  const marks = new LocalMarks({
+    outbox: { marksOwed: () => [] },
+    turns: parts.turns,
+    live: parts.liveRules,
+    chatMarked: () => undefined,
+  });
+  const read = () =>
+    marks.saved({ kind: 'mark_raised', runId: RUN, raised: { mark: 'outsider' } } as never);
+  if (!at.during) read();
+  parts.put({ runId: OWN_TURN });
+  await parts.serve(turnStartOf(OWN_TURN));
+  parts.started(OWN_TURN);
+  parts.holder.build({ ...SEND, runId: OWN_TURN });
+  if (at.during) read();
+  expect(parts.raise.mock.calls.map(([, runId]) => runId)).toEqual(at.raised);
 });
 
 it('tells a raised mark from any other change', () => {

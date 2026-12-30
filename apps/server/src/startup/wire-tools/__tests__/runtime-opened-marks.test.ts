@@ -166,6 +166,7 @@ function report(body: Record<string, unknown>, from = hostId, bootId = BOOT): vo
       turnStarted: remoteTurnStarted,
     }),
     usage: createTurnUsageStore(db, store),
+    marks: { chatsOn: () => [], keep: () => {} },
   }).receive({ id: ulid(), bootId, ...body } as never, { hostId: from });
 }
 
@@ -385,13 +386,15 @@ describe('a mark the computer reports as a record (C1)', () => {
     expect(runCarriesOutsiderMark(store, before)).toBe(false);
   });
 
-  it.each<[string, () => [string, string]]>([
-    ['another boot', () => [hostId, '01HZY8X3K7Q4M2N6P9R5T1V0WM']],
-    ['another computer', () => ['dork:host:01HZY8X3K7Q4M2N6P9R5T1V0WJ', BOOT]],
-  ])('is refused from %s', async (_case, from) => {
+  // Not written, it still marks the run it names, but only on that computer's own word (W20).
+  it.each<[string, () => [string, string], boolean]>([
+    ['another boot', () => [hostId, '01HZY8X3K7Q4M2N6P9R5T1V0WM'], true],
+    ['another computer', () => ['dork:host:01HZY8X3K7Q4M2N6P9R5T1V0WJ', BOOT], false],
+  ])('is refused from %s, and still marks only that computer’s run', async (_case, from, held) => {
     const lost = cleanRun('ended');
     report(markRaised(lost), ...from());
-    expect(await heldForACard(runtimeOpens())).toBe(false);
+    expect(late).not.toHaveBeenCalled();
+    expect(await heldForACard(runtimeOpens())).toBe(held);
   });
 
   it.each([
@@ -405,12 +408,13 @@ describe('a mark the computer reports as a record (C1)', () => {
     expect(await heldForACard(runtimeOpens())).toBe(false);
   });
 
-  it('is refused for an ended run when its actor is not the run’s', async () => {
+  it('is refused for an ended run when its actor is not the run’s, and still marks it', async () => {
     const lost = cleanRun('ended');
     const raised = markRaised(lost);
     raised.record.actor.agentId = '01HZY8X3K7Q4M2N6P9R5T1V0WC';
     report(raised);
-    expect(await heldForACard(runtimeOpens())).toBe(false);
+    expect(late).not.toHaveBeenCalled();
+    expect(await heldForACard(runtimeOpens())).toBe(true);
   });
 
   it('raised by a runtime’s own web read, holds the turn that follows', async () => {

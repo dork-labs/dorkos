@@ -87,6 +87,18 @@ describe('a chat on another computer, after the home restarts', () => {
     expect(after.wakes()).toEqual({ outsider: true });
   });
 
+  it('reads a mark its row could not keep on the last run, until a clean turn', async () => {
+    const db = createTestDb();
+    const first = await boot(db);
+    first.runs(CLEAN);
+    expect(first.keepsOnRun()).toBe(true);
+    const after = await boot(db);
+    expect(after.marksOf(after.runs(MESSAGE))).toEqual({ outsider: true });
+    expect(after.marksOf(after.runs(CLEAN))).toEqual({});
+    await Promise.resolve();
+    expect(after.wakes()).toEqual({});
+  });
+
   it('never lends a limit the chat’s earlier turn on this computer had', async () => {
     const db = createTestDb();
     const first = await boot(db);
