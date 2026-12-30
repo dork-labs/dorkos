@@ -18,7 +18,7 @@ import { CLAUDE_CODE_CAPABILITIES } from '../../runtimes/claude-code/runtime-con
 import { markRunningTurnOutsider, recordTurnLevels } from '../../core/turn-power/turn-levels.js';
 import { resetLiveOutsiderTurns } from '../../core/turn-power/live-outsider-turns.js';
 import {
-  chainOriginOf,
+  liveChainOriginOf,
   noteRoomChainOrigin,
   noteSeatBornHere,
   resetChainOrigins,
@@ -141,7 +141,7 @@ describe('a chain the owner started', () => {
   it('stays team one hop on, across rooms, after Xan read our own Linear', async () => {
     let xanOrigin: string | undefined;
     const w = world((chat) => {
-      xanOrigin = chainOriginOf(chat);
+      xanOrigin = liveChainOriginOf(chat);
       // The read marks Xan's turn as it always has.
       markRunningTurnOutsider(chat, undefined, LINEAR_READ);
       w.xanPosts(w.billing.id, chat, '@yu please file the follow-up from the board');
@@ -155,7 +155,7 @@ describe('a chain the owner started', () => {
     expect(xanOrigin).toBe('team');
     const y = await w.turnOf('/agents/yu', 1);
     expect(y.request.chainOrigin).toBe('team');
-    expect(chainOriginOf(y.sessionId)).toBe('team');
+    expect(liveChainOriginOf(y.sessionId)).toBe('team');
     // Unchanged: the post Xan wrote after the read still carries the outsider mark to Yu.
     expect(y.request.carriedOutsider).toBe(true);
   });
@@ -257,7 +257,7 @@ describe("a seat's own chat remembers a stranger (Security's Must on #5197)", ()
     expect(JSON.stringify(second.request.roomContext?.pending)).not.toContain('customer list');
     expect(second.request.chainOrigin).toBe('team');
     // ... but the chat's own history still holds the stranger's words.
-    expect(chainOriginOf(second.sessionId)).toBe('stranger');
+    expect(liveChainOriginOf(second.sessionId)).toBe('stranger');
   });
 
   it('keeps an unknown seat chat unproven, not tainted: it can be team again', async () => {
@@ -279,7 +279,7 @@ describe("a seat's own chat remembers a stranger (Security's Must on #5197)", ()
       text: '@yu file the invoice bug',
     });
     const unproven = await w.turnOf('/agents/yu', 2);
-    expect(chainOriginOf(unproven.sessionId)).toBe('unknown');
+    expect(liveChainOriginOf(unproven.sessionId)).toBe('unknown');
     // ... and once they leave, having said nothing, the owner's next ask is team on the same chat.
     w.harness.service.removeMember(w.billing.id, w.harness.viewer, taylor.id);
     w.harness.service.post(w.billing.id, w.harness.viewer, {
@@ -288,7 +288,7 @@ describe("a seat's own chat remembers a stranger (Security's Must on #5197)", ()
     });
     const again = await w.turnOf('/agents/yu', 3);
     expect(again.sessionId).toBe(first.sessionId);
-    expect(chainOriginOf(again.sessionId)).toBe('team');
+    expect(liveChainOriginOf(again.sessionId)).toBe('team');
   });
 });
 
@@ -310,7 +310,7 @@ describe('a chain a stranger started', () => {
     expect(x.request.chainOrigin).toBe('stranger');
     const y = await w.turnOf('/agents/yu', 1);
     expect(y.request.chainOrigin).toBe('stranger');
-    expect(chainOriginOf(y.sessionId)).toBe('stranger');
+    expect(liveChainOriginOf(y.sessionId)).toBe('stranger');
   });
 
   it("keeps Xan's next turn from being team while its own stranger-chain post is in view", async () => {
@@ -446,7 +446,7 @@ describe('what nobody can place reads as unknown, and so asks', () => {
     });
     const y = await w.turnOf('/agents/yu', 1);
     expect(y.request.chainOrigin).toBe('unknown');
-    expect(chainOriginOf(y.sessionId)).toBe('unknown');
+    expect(liveChainOriginOf(y.sessionId)).toBe('unknown');
   });
 
   it("an agent's post no verified chat wrote is unknown, even beside its own team turn", async () => {
@@ -465,9 +465,9 @@ describe('what nobody can place reads as unknown, and so asks', () => {
     noteRoomChainOrigin(drafter, 'team');
     const roomTurn = { roomId: 'room', authorId: 'xan', turnId: drafter };
     await drain(seam.sendMessage(drafter, 'draft it', { roomTurn }));
-    expect(chainOriginOf(drafter)).toBe('team');
-    carryWriterChats('stand-in-post', [drafter, undefined], true, chainOriginOf);
-    carryWriterChats('own-post', [drafter, undefined], false, chainOriginOf);
+    expect(liveChainOriginOf(drafter)).toBe('team');
+    carryWriterChats('stand-in-post', [drafter, undefined], true, liveChainOriginOf);
+    carryWriterChats('own-post', [drafter, undefined], false, liveChainOriginOf);
     expect(entryChainOriginOf('stand-in-post')).toBe('unknown');
     expect(entryChainOriginOf('own-post')).toBe('team');
   });

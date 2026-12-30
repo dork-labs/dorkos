@@ -5669,7 +5669,7 @@
           "Permissions"
         ],
         "summary": "Read the trusted sources",
-        "description": "Every place the owner trusts, oldest added first: a connected account, a host (optionally one owner or repo on it), a folder on this computer, or an MCP server bound to the endpoint it was added with (a fingerprint only). A read from one does not mark the turn of an agent the owner made. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.",
+        "description": "Every place the owner trusts, oldest added first: a connected account, a host (optionally one owner or repo on it), a folder on this computer, or an MCP server bound to the endpoint it was added with (a fingerprint only). A read from one does not mark the turn of an agent the owner made, except the entries named in trustEnded: agents changed that app without asking. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.",
         "parameters": [
           {
             "schema": {
@@ -58788,6 +58788,12 @@
               ]
             }
           },
+          "trustEnded": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "nextCursor": {
             "type": [
               "string",
@@ -58798,6 +58804,7 @@
         },
         "required": [
           "trustedSources",
+          "trustEnded",
           "nextCursor"
         ]
       },

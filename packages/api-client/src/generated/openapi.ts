@@ -878,7 +878,7 @@ export interface paths {
          * See your connected accounts
          * @description **Preview.** This operation may change in any release.
          *
-         *     The owner’s connected accounts, newest connected first, a page at a time: pass `nextCursor` back as `cursor` for the next. An account connected or removed while paging can repeat or be missed. Only the owner of this DorkOS.
+         *     The owner’s connected accounts, newest connected first, a page at a time: pass `nextCursor` back as `cursor` for the next. An account connected or removed while paging can repeat or be missed. `teamWritesOffer` marks an account whose team writes the owner may now turn on and has not answered about. Only the owner of this DorkOS.
          */
         get: operations["connectors.list_connections"];
         put?: never;
@@ -8626,12 +8626,12 @@ export interface paths {
         };
         /**
          * See whether agents write back to an app without asking
-         * @description Whether an agent whose turn read only this connected app may write back to it without asking, and whether the app is offered the choice at all. Only the owner of this DorkOS.
+         * @description Whether an agent whose turn read only this connected app may write back to it without asking, and whether the app is offered the choice at all. `teamWrites` says the same of issue and comment changes by agents the owner made, with how far DorkOS has got checking the account while that can’t be turned on. Only the owner of this DorkOS.
          */
         get: operations["connectors.get_writes_back"];
         /**
-         * Let agents write back to an app they only read, or stop it
-         * @description Turning it on needs `confirmsNoOutsideSync`: DorkOS cannot see whether the app copies what it holds to another place on its own, so the person confirms it does not, and the time is kept. It then waits for the owner to confirm it’s them (`428`). Turning it off answers at once. Only the owner of this DorkOS; no agent or program can set it.
+         * Let agents write to an app without asking, or stop it
+         * @description Changes one of two switches: the one the body names. Writes back covers an agent that only read this app, and turning it on needs `confirmsNoOutsideSync`. Team writes covers issue and comment changes by agents the owner made, whatever they read; turning it on needs `confirmsStaysInTeam` and an account DorkOS can check. DorkOS cannot see whether the app copies what it holds to another place on its own, so the person confirms it does not, and the time is kept. Turning either on then waits for the owner to confirm it’s them (`428`); turning either off answers at once. A body with `dismissesTeamWritesOffer` turns nothing on or off: it remembers that the owner does not want to be asked about team writes for this account again. Only the owner of this DorkOS; no agent or program can set it.
          */
         put: operations["connectors.set_writes_back"];
         post?: never;
@@ -10444,7 +10444,7 @@ export interface paths {
         };
         /**
          * Read the trusted sources
-         * @description Every place the owner trusts, oldest added first: a connected account, a host (optionally one owner or repo on it), a folder on this computer, or an MCP server bound to the endpoint it was added with (a fingerprint only). A read from one does not mark the turn of an agent the owner made. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.
+         * @description Every place the owner trusts, oldest added first: a connected account, a host (optionally one owner or repo on it), a folder on this computer, or an MCP server bound to the endpoint it was added with (a fingerprint only). A read from one does not mark the turn of an agent the owner made, except the entries named in trustEnded: agents changed that app without asking. It comes a page at a time (limit, at most 200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, at this computer: an agent or a program holding a key is refused.
          */
         get: operations["permissions.view_trusted_sources"];
         put?: never;
@@ -16704,6 +16704,8 @@ export interface components {
                 /** @enum {string} */
                 kind: "unknown";
             };
+            /** @enum {boolean} */
+            coversTurn?: true;
             askLess?: {
                 offers: ({
                     /** @enum {string} */
@@ -21342,13 +21344,34 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
-        ConnectorWritesBack: {
+        ConnectorWritesBackRead: {
             connectionId: string;
             writesBackUnasked: boolean;
             /** Format: date-time */
             writesBackAttestedAt: string | null;
             supported: boolean;
+            teamWrites?: components["schemas"]["ConnectorTeamWritesState"];
         };
+        ConnectorTeamWritesState: {
+            connectionId: string;
+            teamWritesUnasked: boolean;
+            /** Format: date-time */
+            teamWritesConfirmedAt: string | null;
+            supported: boolean;
+            ready: boolean;
+            severalAccounts: boolean;
+            check: components["schemas"]["ConnectorTeamWritesCheck"];
+            checkUnreadable: boolean;
+        };
+        ConnectorTeamWritesCheck: {
+            linkedIssues: number;
+            linkedIssuesNeeded: number;
+            cleanTeams: number;
+            teams: number;
+            unanswered: number;
+            synced: number;
+            syncedWith: string[];
+        } | null;
         ConnectorWritesBackChange: {
             connectionId: string;
             writesBackUnasked: boolean;
@@ -21357,11 +21380,34 @@ export interface components {
             supported: boolean;
             changed: boolean;
         };
-        /** @description On or off. */
+        ConnectorTeamWritesChange: {
+            connectionId: string;
+            teamWritesUnasked: boolean;
+            /** Format: date-time */
+            teamWritesConfirmedAt: string | null;
+            supported: boolean;
+            ready: boolean;
+            changed: boolean;
+        };
+        ConnectorTeamWritesDismiss: {
+            connectionId: string;
+            /** Format: date-time */
+            teamWritesDismissedAt: string;
+            changed: boolean;
+        };
         ConnectorWritesBackChangeRequest: {
             writesBackUnasked: boolean;
             /** @enum {boolean} */
             confirmsNoOutsideSync?: true;
+        };
+        ConnectorTeamWritesChangeRequest: {
+            teamWritesUnasked: boolean;
+            /** @enum {boolean} */
+            confirmsStaysInTeam?: true;
+        };
+        ConnectorTeamWritesDismissRequest: {
+            /** @enum {boolean} */
+            dismissesTeamWritesOffer: true;
         };
         MiniAppAccessList: {
             waiting: components["schemas"]["MiniAppAccessWaiting"][];
@@ -23419,6 +23465,7 @@ export interface components {
                 /** Format: date-time */
                 addedAt: string;
             })[];
+            trustEnded: string[];
             /** @description Pass as `cursor` for the next page; null on the last one. */
             nextCursor: string | null;
         };
@@ -28655,6 +28702,10 @@ export interface operations {
                                     owner: string;
                                     agent: string;
                                 };
+                            };
+                            teamWritesOffer?: {
+                                linkedIssues: number;
+                                teams: number;
                             };
                         }[];
                         /** @description Pass as `cursor` for the next page; null on the last one. */
@@ -45284,6 +45335,10 @@ export interface operations {
                                     owner: string;
                                     agent: string;
                                 };
+                            };
+                            teamWritesOffer?: {
+                                linkedIssues: number;
+                                teams: number;
                             };
                         };
                         provider: {
@@ -91838,7 +91893,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConnectorWritesBack"];
+                    "application/json": components["schemas"]["ConnectorWritesBackRead"];
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -91945,17 +92000,17 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ConnectorWritesBackChangeRequest"];
+                "application/json": components["schemas"]["ConnectorWritesBackChangeRequest"] | components["schemas"]["ConnectorTeamWritesChangeRequest"] | components["schemas"]["ConnectorTeamWritesDismissRequest"];
             };
         };
         responses: {
-            /** @description Let agents write back to an app they only read, or stop it result */
+            /** @description Let agents write to an app without asking, or stop it result */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConnectorWritesBackChange"];
+                    "application/json": components["schemas"]["ConnectorWritesBackChange"] | components["schemas"]["ConnectorTeamWritesChange"] | components["schemas"]["ConnectorTeamWritesDismiss"];
                 };
             };
             /** @description A person must allow the call first; nothing ran */
@@ -92003,7 +92058,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The capability refused because of the state it met, such as `conflict` */
+            /** @description `connection_not_ready`: DorkOS can’t check this account yet. */
             409: {
                 headers: {
                     [name: string]: unknown;

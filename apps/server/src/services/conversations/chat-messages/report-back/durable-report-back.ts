@@ -3,6 +3,7 @@ import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { joinCeilings } from '@dorkos/shared/merged-holds';
 import { logger, logError } from '../../../../lib/logger.js';
 import { chatCarriesOutsideWords } from '../../../core/turn-power/chat-outside-words.js';
+import { chainOriginOf } from '../sending/turn-origins.js';
 import type { TurnMarks } from '../../../core/turn-power/turn-marks.js';
 import type {
   SavedReport,
@@ -104,6 +105,7 @@ export class DurableReportBack {
           // Saved already cut: a runtime's error can be any length (DOR-3535).
           detail: detail === undefined ? undefined : cutReportDetail(detail),
           outsideWords: chatCarriesOutsideWords(sessionId) || this.unsavedSources.has(sessionId),
+          chainOrigin: chainOriginOf(sessionId),
           keyLimit,
           since: this.now(),
           wait,
@@ -163,6 +165,7 @@ export class DurableReportBack {
     journal.carryMore(jobId, {
       marks,
       outsideWords: chatCarriesOutsideWords(source),
+      chainOrigin: chainOriginOf(source),
       keyLimit: this.deps.keyLimitOfTurn?.(source),
     });
   }
@@ -190,6 +193,7 @@ export class DurableReportBack {
           text: saved.message!,
           marks: saved.marks,
           outsideWords: saved.outsideWords,
+          chainOrigin: saved.chainOrigin,
           ...(saved.keyLimit ? { keyLimit: saved.keyLimit } : {}),
           waitDeadlineAt: row.waitDeadlineAt ?? undefined,
           ...(saved.seat && saved.seat !== 'unavailable'
@@ -220,6 +224,7 @@ export class DurableReportBack {
             agentPath,
             marksAtTurnEnd: saved.marks,
             outsideWordsAtTurnEnd: saved.outsideWords,
+            chainOriginAtTurnEnd: saved.chainOrigin,
             ...(saved.keyLimit ? { keyLimitAtTurnEnd: saved.keyLimit } : {}),
           },
           { to: parent, message: saved.message!, summary: this.summary[saved.reason] },

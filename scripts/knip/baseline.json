@@ -301,7 +301,6 @@
     "[\"exports\",\"apps/client/src/layers/features/approvals/index.ts\",[\"APPROVAL_RECEIPT_SETTLE_MS\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/client/src/layers/features/approvals/index.ts\",[\"discardSettlingApprovals\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/client/src/layers/features/approvals/model/settling-approvals.ts\",[\"APPROVAL_RECEIPT_SETTLE_MS\",\"\",\"\",\"\"]]": 1,
-    "[\"exports\",\"apps/client/src/layers/features/approvals/ui/ApprovalCard.tsx\",[\"FLOOR_AREA_LINE\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/client/src/layers/features/approvals/ui/ApprovalServiceAction.tsx\",[\"NETWORK_KEPT_CARD_LINE\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/client/src/layers/features/approvals/ui/HookDisclosure.tsx\",[\"HookText\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"apps/client/src/layers/features/ask/index.ts\",[\"alwaysAllowScopeLabel\",\"\",\"\",\"\"]]": 1,

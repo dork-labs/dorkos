@@ -49,6 +49,7 @@ import type { LiveAgentAllowance } from './agent-allowances.js';
 import { spendPreflightFor } from '../spending/spend-gate.js';
 import type { AuthorizedConnectorExecution } from '../execution/authorization-service.js';
 import { preflightResultOf } from '../execution/reaches-outside.js';
+import { teamWriteFactOf } from './team-write-preflight.js';
 
 /** The two reads the team check makes, by exact name. */
 const READ_ISSUE = 'LINEAR_GET_LINEAR_ISSUE';
@@ -117,8 +118,8 @@ export interface AllowancePreflightDeps {
 }
 
 /**
- * A write or destructive tool's preflight with what an allowance is decided on: the ordinary
- * preflight result, plus the `allowance` fact. The one function both the DorkOS gate and a
+ * A write or destructive tool's preflight with what an allowance and the owner's team-writes rule
+ * are decided on: the ordinary preflight result, plus the `allowance` and `teamWrite` facts. The one function both the DorkOS gate and a
  * runtime's own gate run, so they decide on the same facts.
  *
  * @param deps - The services it reads through.
@@ -141,7 +142,8 @@ export async function preflightWithAllowance(
     ...(requestedAgentId ? { requestedAgentId } : {}),
   });
   const allowance = await allowanceFactOf(deps, authorized, principal, requestedAgentId);
-  return { ...preflightResultOf(authorized, deps.db), allowance };
+  const teamWrite = await teamWriteFactOf(deps.db, tool, authorized, principal);
+  return { ...preflightResultOf(authorized, deps.db), allowance, teamWrite };
 }
 
 async function allowanceFactOf(

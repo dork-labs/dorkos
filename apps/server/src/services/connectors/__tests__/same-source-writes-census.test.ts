@@ -33,11 +33,21 @@ import { OPERATOR_ONLY_CONFIG_PATHS } from '../../core/operator/config-write-pol
 
 const SERVER_SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
-/** The one capability file, and the one store, that may call the writer. */
+const SWITCH_FILE = {
+  'services/connectors/owner-access/write-switches.ts':
+    'what the person-only capability runs: the account-decision bar, then a step-up to turn it on',
+};
+
+/** The capability's one file, and the one store, that may call the writes-back writer. */
 const WRITER_FILES: Record<string, string> = {
   'services/connectors/access/writes-back-store.ts': 'defines setWritesBack',
-  'services/connectors/owner-access/owner-access-capabilities.ts':
-    'the person-only capability: the account-decision bar, then a step-up to turn it on',
+  ...SWITCH_FILE,
+};
+
+/** The capability's one file, and the one store, that may call the team-writes writer. */
+const TEAM_WRITER_FILES: Record<string, string> = {
+  'services/connectors/access/team-writes-store.ts': 'defines setTeamWritesConfirmed',
+  ...SWITCH_FILE,
 };
 
 /** Files allowed to name the switch, each with why an agent can't set it through them. */
@@ -58,10 +68,18 @@ const NAMING_FILES: Record<string, string> = {
  */
 const OPERATOR_ONLY_CONNECTION_SWITCHES: Record<string, { writer: string; files: string[] }> = {
   writes_back_unasked: { writer: 'setWritesBack', files: Object.keys(WRITER_FILES) },
+  team_writes_confirmed_at: {
+    writer: 'setTeamWritesConfirmed',
+    files: Object.keys(TEAM_WRITER_FILES),
+  },
 };
 
 /** The kinds this census was last checked against; a new kind must be judged here first. */
-const JUDGED_KINDS = ['connector.write.marked-same-source', 'connector.write.agent-allowance'];
+const JUDGED_KINDS = [
+  'connector.write.marked-same-source',
+  'connector.write.agent-allowance',
+  'connector.write.team-issue',
+];
 
 /** The writer, called. */
 const WRITER_CALL = /\bsetWritesBack\s*\(/;
@@ -69,8 +87,17 @@ const WRITER_CALL = /\bsetWritesBack\s*\(/;
 /** The switch, by any name it goes by in code or SQL. */
 const NAMES_THE_SWITCH = /\bwritesBackUnasked\b|\bwrites_back_unasked\b|\bwritesBackAttestedAt\b/;
 
-/** An input key that would let a call carry the switch. */
-const SWITCH_INPUT_KEY = /"(writes_?back\w*|writesBack\w*|confirmsNoOutsideSync)"\s*:/i;
+/** The team-writes switch's column, by either name, and the files that may name it. */
+const NAMES_TEAM_WRITES = /\bteamWritesConfirmedAt\b|\bteam_writes_confirmed_at\b/;
+const TEAM_NAMING_FILES: Record<string, string> = {
+  'services/connectors/access/team-writes-store.ts': 'reads it, and defines its one writer',
+  'services/connectors/access/writes-back-store.ts': 'reads the owner’s row for both switches',
+  'services/core/prompts/prompt-kinds.ts': 'names the switch the kind reads; it writes nothing',
+};
+
+/** An input key that would let a call carry the switch, or answer the owner's offer of it. */
+const SWITCH_INPUT_KEY =
+  /"(writes_?back\w*|\w*team_?writes\w*|confirmsNoOutsideSync|confirmsStaysInTeam)"\s*:/i;
 
 function sourceFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -111,6 +138,17 @@ describe('the writes-back switch is a person’s alone (DOR-4794)', () => {
     expect(filesMatching(WRITER_CALL)).toEqual(Object.keys(WRITER_FILES).sort());
   });
 
+  it('calls the team-writes writer only from the same capability', () => {
+    expect(filesMatching(/\bsetTeamWritesConfirmed\s*\(/)).toEqual(
+      Object.keys(TEAM_WRITER_FILES).sort()
+    );
+    // Answering the owner's offer "Not now" is theirs alone too.
+    expect(filesMatching(/\bdismissTeamWritesOffer\s*\(/)).toEqual(
+      Object.keys(TEAM_WRITER_FILES).sort()
+    );
+    expect(filesMatching(NAMES_TEAM_WRITES)).toEqual(Object.keys(TEAM_NAMING_FILES).sort());
+  });
+
   it('is named only in files that read it or hold the person-only capability', () => {
     expect(filesMatching(NAMES_THE_SWITCH)).toEqual(Object.keys(NAMING_FILES).sort());
   });
@@ -136,13 +174,24 @@ describe('the writes-back switch is a person’s alone (DOR-4794)', () => {
       callerBar: 'account-decision',
       stepUp: { kind: 'setting' },
     });
-    const waits = (writesBackUnasked: boolean) =>
+    const waits = (change: object, request?: object) =>
       (stepUpHold!.when as (input: unknown, deps: unknown, call: object) => boolean)(
-        { change: { writesBackUnasked } },
+        { change },
         {},
-        {}
+        { request }
       );
-    expect([waits(true), waits(false)]).toEqual([true, false]);
+    const network = { fromNetwork: true, ownerProven: true };
+    for (const field of ['writesBackUnasked', 'teamWritesUnasked']) {
+      expect([waits({ [field]: true }), waits({ [field]: false })]).toEqual([true, false]);
+      // From the network the owner's own sign-in may turn a switch off, and nothing else.
+      expect(() => waits({ [field]: true }, network)).toThrow();
+      expect(waits({ [field]: false }, network)).toBe(false);
+      expect(() => waits({ [field]: false }, { fromNetwork: true })).toThrow();
+    }
+    // "Not now" changes no switch, so nothing waits, but it never answers the network.
+    const notNow = { dismissesTeamWritesOffer: true };
+    expect(waits(notNow)).toBe(false);
+    expect(() => waits(notNow, network)).toThrow();
   });
 });
 
@@ -186,7 +235,8 @@ describe('the prompt-kind registry (DOR-4794)', () => {
       expect(calls).toEqual([...guard!.files].sort());
       const property = column![0];
       const naming = filesMatching(new RegExp(`\\b${property}\\b|\\b${sw.field}\\b`));
-      expect(naming.filter((file) => !(file in NAMING_FILES))).toEqual([]);
+      const judged = { ...NAMING_FILES, ...TEAM_NAMING_FILES };
+      expect(naming.filter((file) => !(file in judged))).toEqual([]);
     }
   });
 

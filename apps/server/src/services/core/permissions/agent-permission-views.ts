@@ -53,7 +53,7 @@ import { listPermissionHistory } from './permission-history.js';
 import { listOwnerMade } from './owner-made-writes.js';
 import { PermissionError, type PermissionService } from './permission-service.js';
 import { readAgentOutsideText, readOutsideTextOverview } from './outside-text-writes.js';
-import { listTrustedSources } from './trusted-source-writes.js';
+import { listTrustedSources, trustEndedAmong } from './trusted-source-writes.js';
 import { viewMcpTrustCandidatesCapability } from './mcp-trust/trusted-mcp-candidates.js';
 import { permissionWriteCapabilities } from './doors/permission-write-capabilities.js';
 
@@ -305,7 +305,8 @@ const viewTrustedSourcesCapability = defineCapability({
     'Every place the owner trusts, oldest added first: a connected account, a host ' +
     '(optionally one owner or repo on it), a folder on this computer, or an MCP server bound to ' +
     'the endpoint it was added with (a fingerprint only). A read from one does ' +
-    'not mark the turn of an agent the owner made. It comes a page at a time (limit, at most ' +
+    'not mark the turn of an agent the owner made, except the entries named in trustEnded: ' +
+    'agents changed that app without asking. It comes a page at a time (limit, at most ' +
     '200): pass nextCursor back as cursor; nextCursor is null on the last one. Only a person, ' +
     'at this computer: an agent or a program holding a key is refused.',
   tier: 'observe',
@@ -354,6 +355,7 @@ const viewTrustedSourcesCapability = defineCapability({
     const last = page.at(-1);
     return {
       trustedSources: page,
+      trustEnded: trustEndedAmong(page),
       nextCursor:
         rest.length > limit && last
           ? encodePageCursor(TRUSTED_SOURCE_LIST, [last.addedAt, last.id])

@@ -16,6 +16,17 @@ export interface AgentShellHarness {
     input: Record<string, unknown>,
     opts?: { door?: boolean; approvalToken?: string; noHold?: boolean }
   ): Promise<{ outcome: string; cards: number; approvalId?: string; approvalToken?: string }>;
+  /** One write from the chat through its MCP tool, with the card it raised or a yes it retries on. */
+  writeWith(
+    chat: string,
+    operationRevisionId: string,
+    args: Record<string, unknown>,
+    approvalToken?: string
+  ): Promise<{ outcome: string; approvalId?: string; approvalToken?: string }>;
+  /** What the newest waiting card says. */
+  cardSummary(): string | undefined;
+  /** Whether the newest waiting card says a yes covers the rest of its turn, if it says at all. */
+  cardCoversTurn(): boolean | undefined;
   /** A person says yes to one card. */
   grantCard(approvalId: string): void;
   /** One read from the chat through its MCP tool. */
@@ -81,6 +92,37 @@ export function agentShellPart(
           }
         );
       return { outcome, cards: approvals.listPending().length, ...card };
+    },
+    writeWith(chat, operationRevisionId, args, approvalToken) {
+      return current()
+        .registry.invoke(
+          'connectors.execute_write',
+          { connectionId: tracker, operationRevisionId, arguments: args },
+          {
+            serverPrincipal: principalFor(chat),
+            identity: agent,
+            ...(approvalToken ? { approvalToken } : {}),
+          }
+        )
+        .then(
+          () => ({ outcome: 'ran' }),
+          (error: {
+            decision?: {
+              outcome?: string;
+              payload?: { approvalId?: string; approvalToken?: string };
+            };
+          }) => ({
+            outcome: error.decision?.outcome ?? String(error),
+            approvalId: error.decision?.payload?.approvalId,
+            approvalToken: error.decision?.payload?.approvalToken,
+          })
+        );
+    },
+    cardSummary() {
+      return current().approvals.listPending().at(-1)?.summary;
+    },
+    cardCoversTurn() {
+      return current().approvals.listPending().at(-1)?.coversTurn;
     },
     grantCard(approvalId) {
       current().approvals.grant(approvalId);

@@ -20,7 +20,7 @@ import {
   isEntryAuthorExternal,
 } from '../limits/turn-ceiling.js';
 import {
-  chainOriginForShown,
+  chainOriginsForShown,
   marksForShown,
   shownWordsAllFromRoom,
 } from '../limits/context-entries.js';
@@ -162,14 +162,8 @@ export async function runOneInDispatch(
         turnContext.context,
         target.authorId
       ),
-      // Who started its chain, over the same messages; only the Linear allowance reads it.
-      chainOrigin: chainOriginForShown(
-        self.deps,
-        room.id,
-        answered,
-        turnContext.context,
-        target.authorId
-      ),
+      // Who started its chain, over the same messages: as this process kept it, and as saved.
+      ...chainOriginsForShown(self.deps, room.id, answered, turnContext.context, target.authorId),
       // Whether those outside words were all this room's own, on a seat that did not move: what a
       // reply into this room alone may post on without a card (spec `fewer-asks` §8.2.1).
       ...(Object.keys(launch).length === 0 &&

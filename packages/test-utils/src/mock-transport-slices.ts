@@ -296,7 +296,9 @@ export function transportSliceMocks(): Pick<Transport, SliceMethods> &
       },
     }),
     // Nothing trusted, as a fresh install starts; every add and remove changes nothing.
-    listTrustedSources: vi.fn().mockResolvedValue({ trustedSources: [], nextCursor: null }),
+    listTrustedSources: vi
+      .fn()
+      .mockResolvedValue({ trustedSources: [], trustEnded: [], nextCursor: null }),
     listMcpTrustCandidates: vi.fn().mockResolvedValue({ candidates: [], nextCursor: null }),
     addTrustedSource: vi.fn().mockResolvedValue({ changes: [], trustedSources: [], eventId: null }),
     removeTrustedSource: vi

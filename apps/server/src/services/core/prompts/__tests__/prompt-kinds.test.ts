@@ -1,5 +1,5 @@
 /**
- * The prompt-kind registry (DOR-4794, DOR-5645): two kinds today, every kind asks by default, and a floor
+ * The prompt-kind registry (DOR-4794, DOR-5645): three kinds today, every kind asks by default, and a floor
  * kind (one that always asks) carries no switch a setting could lower.
  */
 import { describe, expect, it } from 'vitest';
@@ -8,10 +8,11 @@ import { PROMPT_KINDS, PROMPT_KIND_KEYS, promptKind, type PromptKind } from '../
 const kinds: PromptKind[] = PROMPT_KIND_KEYS.map((key) => PROMPT_KINDS[key]);
 
 describe('the prompt-kind registry', () => {
-  it('holds the two kinds, each under its own key', () => {
+  it('holds the three kinds, each under its own key', () => {
     expect(PROMPT_KIND_KEYS).toEqual([
       'connector.write.marked-same-source',
       'connector.write.agent-allowance',
+      'connector.write.team-issue',
     ]);
     for (const key of PROMPT_KIND_KEYS) expect(promptKind(key).key).toBe(key);
   });

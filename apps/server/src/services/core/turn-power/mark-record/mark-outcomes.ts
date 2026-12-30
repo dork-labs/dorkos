@@ -1,7 +1,8 @@
 /**
  * What a mark cost, on the record (spec `fewer-asks` §5.2–§5.5): one `turn.mark_refused` row each
  * time a gate refuses, reroutes or declines because a turn is marked, and `turn.mark_card` rows for
- * each card a mark raised, when it is asked and again when it is answered, and
+ * each card a mark raised (and each connected-app write's, marked or not), when it is asked and
+ * again when it is answered, and
  * `turn.mark_pending_edit` rows for a memory edit that waits for a clean turn (§8.3). Every row
  * names the turn, the action and its outcome, and links the turn's `turn.marked` rows
  * (`links.markEvents`, {@link markEventsOf}), so the audit log alone says which read cost what.
@@ -15,6 +16,8 @@
  *
  * @module services/core/turn-power/mark-record/mark-outcomes
  */
+import type { TeamWriteWhy } from '@dorkos/shared/approval-schemas';
+import type { ChainOrigin } from '@dorkos/shared/turn-start-carries';
 import { logger } from '../../../../lib/logger.js';
 import { markEventsOf, rowSessionOf, turnIdOf } from './mark-record.js';
 
@@ -72,8 +75,26 @@ export type SameSourceDecline =
   | 'sources-unrecorded'
   | `other-source:${string}`;
 
+/** What the gate knows of a card beyond its turn, kept on both of its rows. */
+export interface MarkCardFacts {
+  /** Why a team issue or comment write asked, as its card says it. */
+  readonly teamWriteWhy?: TeamWriteWhy;
+  /** Who started the chain the turn belongs to. On the rows only: a card never says it. */
+  readonly startedBy?: ChainOrigin;
+  /** Set when that is `unknown` only because nothing recorded what the chat ran before. */
+  readonly unknownForHistory?: true;
+  /** What started the turn when no message did. */
+  readonly startedAs?: 'schedule' | 'heartbeat';
+  /** The app a connected-app write goes to, and its operation's name, as DorkOS stored them. */
+  readonly app?: string;
+  readonly operation?: string;
+}
+
 /** An action id or tool name: a name, never an argument. */
 const ACTION_PATTERN = /^[\w.:/-]{1,160}$/;
+
+/** An app's or operation's name, as a row may hold it. */
+const APP_NAME_PATTERN = /^[\w-]{1,160}$/;
 
 /** A same-source check, as a row may hold it. */
 const DECLINE_PATTERN =
@@ -101,12 +122,14 @@ export type MarkOutcomeRow = {
   action: string;
 } & (
   | { kind: 'refusal'; gate: MarkGate; outcome: MarkRefusalOutcome }
-  | {
+  | ({
       kind: 'card';
       approvalId: string;
       outcome: MarkCardOutcome;
+      /** Set on a connected-app write's card that no mark raised. */
+      unmarked?: true;
       sameSourceDecline?: SameSourceDecline;
-    }
+    } & MarkCardFacts)
   | {
       kind: 'pending-edit';
       pendingEdit: string;
@@ -268,15 +291,38 @@ export function noteSameSourceDecline(
   }
 }
 
+/** The facts a row holds, each checked, with nothing for one that is missing or does not fit. */
+function cardFacts(facts: MarkCardFacts | null | undefined): MarkCardFacts {
+  const named = (name: string | undefined) => name !== undefined && APP_NAME_PATTERN.test(name);
+  return {
+    ...(facts?.teamWriteWhy ? { teamWriteWhy: facts.teamWriteWhy } : {}),
+    ...(facts?.startedBy ? { startedBy: facts.startedBy } : {}),
+    ...(facts?.unknownForHistory ? { unknownForHistory: true } : {}),
+    ...(facts?.startedAs ? { startedAs: facts.startedAs } : {}),
+    ...(named(facts?.app) ? { app: facts!.app } : {}),
+    ...(named(facts?.operation) ? { operation: facts!.operation } : {}),
+  };
+}
+
 /**
- * Write the `asked` `turn.mark_card` row for a card a mark raised, and keep it so its answer is
- * written later ({@link settleMarkCard}). Never throws.
+ * Write the `asked` `turn.mark_card` row for a card a mark raised, or for any connected-app write's
+ * card, and keep it so its answer is written later ({@link settleMarkCard}). Never throws.
  *
  * @param turn - The calling session and agent, as the gate knows them.
  * @param action - The action the card asks about, by id.
  * @param approvalId - The card's approval id.
+ * @param facts - What else the gate knows of the card.
+ * @param marked - Whether a mark raised it. One it did not is written only for a connected-app
+ *   write, which is one whose facts say who started its chain.
  */
-export function recordMarkCard(turn: MarkTurn, action: string, approvalId: string): void {
+export function recordMarkCard(
+  turn: MarkTurn,
+  action: string,
+  approvalId: string,
+  facts?: MarkCardFacts | null,
+  marked = true
+): void {
+  if (!marked && !facts?.startedBy) return;
   try {
     const fields = turnFields(turn);
     const key = fields.sessionId ? declineKey(fields.sessionId, action) : undefined;
@@ -287,7 +333,9 @@ export function recordMarkCard(turn: MarkTurn, action: string, approvalId: strin
       ...fields,
       action: actionName(action),
       approvalId,
+      ...(marked ? {} : { unmarked: true as const }),
       ...(decline ? { sameSourceDecline: decline } : {}),
+      ...cardFacts(facts),
     };
     remember(askedCards, approvalId, card);
     sink?.({ ...card, outcome: 'asked' });
@@ -304,8 +352,8 @@ const ANSWERS = {
 } as const satisfies Record<string, MarkCardOutcome>;
 
 /**
- * Write the answer to a card a mark raised: granted, denied or expired. A card no mark raised,
- * or one asked before a restart, writes nothing. Called once per answer, from where every card's
+ * Write the answer to a recorded card: granted, denied or expired. A card never recorded, or one
+ * asked before a restart, writes nothing. Called once per answer, from where every card's
  * ending passes (`core/approvals/approval-settle.ts`, wired at startup). Never throws.
  *
  * @param approvalId - The card's approval id.

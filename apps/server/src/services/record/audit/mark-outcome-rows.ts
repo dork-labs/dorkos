@@ -1,7 +1,7 @@
 /**
  * Writes what a mark cost to the audit log (spec `fewer-asks` §5.2–§5.5, §8.3): a
  * `turn.mark_refused` row for each refusal, reroute or decline a mark caused, `turn.mark_card` rows
- * for each card a mark raised, asked and answered, and `turn.mark_pending_edit` rows for a memory
+ * for each card a mark raised or a connected-app write needed, asked and answered, and `turn.mark_pending_edit` rows for a memory
  * edit that waits for a clean turn, queued and then applied or dropped.
  * `core/turn-power/mark-record/mark-outcomes.ts` decides them and hands them here through its
  * sink, set at startup (`startup/records/record-ports.ts`).
@@ -63,10 +63,17 @@ function rowShape(row: MarkOutcomeRow): {
             ...turn,
             outcome: row.outcome,
             ...(row.sameSourceDecline ? { sameSourceDecline: row.sameSourceDecline } : {}),
+            ...(row.teamWriteWhy ? { teamWriteWhy: row.teamWriteWhy } : {}),
+            ...(row.startedBy ? { startedBy: row.startedBy } : {}),
+            ...(row.unknownForHistory ? { unknownForHistory: true } : {}),
+            ...(row.startedAs ? { startedAs: row.startedAs } : {}),
+            ...(row.app ? { app: row.app } : {}),
+            ...(row.operation ? { operation: row.operation } : {}),
+            ...(row.unmarked ? { marked: false } : {}),
           },
         },
         links: { markEvents: row.markEvents, approvalId: row.approvalId },
-        summary: `A marked turn ${CARD_WORDS[row.outcome]} ${row.action}.`,
+        summary: `A ${row.unmarked ? '' : 'marked '}turn ${CARD_WORDS[row.outcome]} ${row.action}.`,
       };
     case 'pending-edit':
       return {

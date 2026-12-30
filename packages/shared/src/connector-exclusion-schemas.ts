@@ -219,3 +219,133 @@ export const ConnectorWritesBackChangeSchema = ConnectorWritesBackSchema.extend(
   .openapi('ConnectorWritesBackChange');
 /** What turning writes back on or off did. */
 export type ConnectorWritesBackChange = z.infer<typeof ConnectorWritesBackChangeSchema>;
+
+/**
+ * Whether agents the owner made may create and edit issues and comments in this connected app
+ * without asking, whatever they read. Off until a person turns it on, and never turned on by
+ * {@link ConnectorWritesBackSchema}'s switch.
+ */
+export const ConnectorTeamWritesSchema = z
+  .object({
+    connectionId: z.string().min(1),
+    /** On: those writes run without a card, and each one is recorded. */
+    teamWritesUnasked: z.boolean(),
+    /** When the person confirmed that nothing posted there leaves the team. Null while off. */
+    teamWritesConfirmedAt: z.string().datetime().nullable(),
+    /** Whether DorkOS offers the switch for this app (Linear today). */
+    supported: z.boolean(),
+    /** Whether DorkOS can check this account well enough to turn it on. False keeps it off. */
+    ready: z.boolean(),
+  })
+  .strict()
+  .openapi('ConnectorTeamWrites');
+/** Whether agents the owner made may change issues in this connected app without asking. */
+export type ConnectorTeamWrites = z.infer<typeof ConnectorTeamWritesSchema>;
+
+/** How far DorkOS has got checking whether one account's issues are synced elsewhere. */
+export const ConnectorTeamWritesCheckSchema = z
+  .object({
+    /** Different issues with a linked pull request found clean so far. */
+    linkedIssues: z.number().int().nonnegative(),
+    /** How many of those it takes. */
+    linkedIssuesNeeded: z.number().int().positive(),
+    /** Teams whose newest issues were found clean. */
+    cleanTeams: z.number().int().nonnegative(),
+    /** Every team asked about, or waiting to be. */
+    teams: z.number().int().nonnegative(),
+    /** Issues and teams with no usable answer yet. */
+    unanswered: z.number().int().nonnegative(),
+    /** Issues and teams that are synced elsewhere. Any one keeps the switch off. */
+    synced: z.number().int().nonnegative(),
+    /** The services those are synced with, each once, such as `jira`. */
+    syncedWith: z.array(z.string()),
+  })
+  .strict()
+  .openapi('ConnectorTeamWritesCheck');
+/** How far DorkOS has got checking whether one account's issues are synced elsewhere. */
+export type ConnectorTeamWritesCheck = z.infer<typeof ConnectorTeamWritesCheckSchema>;
+
+/** The team-writes switch as the owner's settings show it. */
+export const ConnectorTeamWritesStateSchema = ConnectorTeamWritesSchema.extend({
+  /** Whether the owner has another account of this app connected, so the words name this one. */
+  severalAccounts: z.boolean(),
+  /**
+   * How far the check has got while the switch is held. Null once ready, for an app the switch
+   * isn't offered for, and when it couldn't be read ({@link checkUnreadable}).
+   */
+  check: ConnectorTeamWritesCheckSchema.nullable(),
+  /** True when DorkOS couldn't read how far the check has got. It is held. */
+  checkUnreadable: z.boolean(),
+})
+  .strict()
+  .openapi('ConnectorTeamWritesState');
+/** The team-writes switch as the owner's settings show it. */
+export type ConnectorTeamWritesState = z.infer<typeof ConnectorTeamWritesStateSchema>;
+
+/** Both per-app switches of one connected app, as `GET …/writes-back` answers. */
+export const ConnectorWritesBackReadSchema = ConnectorWritesBackSchema.extend({
+  /** The second switch. Absent from an older server. */
+  teamWrites: ConnectorTeamWritesStateSchema.optional(),
+})
+  .strict()
+  .openapi('ConnectorWritesBackRead');
+/** Both per-app switches of one connected app. */
+export type ConnectorWritesBackRead = z.infer<typeof ConnectorWritesBackReadSchema>;
+
+/**
+ * Answering the owner's team-writes offer with "Not now". It turns nothing on or off, and is
+ * remembered: that offer doesn't come back. The switch itself still works.
+ */
+export const ConnectorTeamWritesDismissRequestSchema = z
+  .object({ dismissesTeamWritesOffer: z.literal(true) })
+  .strict()
+  .openapi('ConnectorTeamWritesDismissRequest');
+/** Answering the owner's team-writes offer with "Not now". */
+export type ConnectorTeamWritesDismissRequest = z.infer<
+  typeof ConnectorTeamWritesDismissRequestSchema
+>;
+
+/** What dismissing the offer did. */
+export const ConnectorTeamWritesDismissSchema = z
+  .object({
+    connectionId: z.string().min(1),
+    /** When the offer was first answered. */
+    teamWritesDismissedAt: z.string().datetime(),
+    /** False when it was already answered. */
+    changed: z.boolean(),
+  })
+  .strict()
+  .openapi('ConnectorTeamWritesDismiss');
+/** What dismissing the offer did. */
+export type ConnectorTeamWritesDismiss = z.infer<typeof ConnectorTeamWritesDismissSchema>;
+
+/**
+ * Turning that on or off for one connected app. Turning it on needs the person's confirmation
+ * that nothing posted there leaves the team.
+ */
+export const ConnectorTeamWritesChangeRequestSchema = z
+  .object({
+    teamWritesUnasked: z.boolean(),
+    /** Required, and `true`, to turn it on. Ignored when turning it off. */
+    confirmsStaysInTeam: z.literal(true).optional(),
+  })
+  .strict()
+  .refine((body) => !body.teamWritesUnasked || body.confirmsStaysInTeam === true, {
+    message: 'Confirm that nothing posted in the app leaves the team before turning this on.',
+    path: ['confirmsStaysInTeam'],
+  })
+  .openapi('ConnectorTeamWritesChangeRequest');
+/** Turning team writes on or off for one connected app. */
+export type ConnectorTeamWritesChangeRequest = z.infer<
+  typeof ConnectorTeamWritesChangeRequestSchema
+>;
+
+/** What turning it on or off did. */
+export const ConnectorTeamWritesChangeSchema = ConnectorTeamWritesSchema.extend({
+  /** False when it already was in that state. */
+  changed: z.boolean(),
+})
+  .strict()
+  .openapi('ConnectorTeamWritesChange');
+/** What turning it on or off did. */
+export type ConnectorTeamWritesChange = z.infer<typeof ConnectorTeamWritesChangeSchema>;

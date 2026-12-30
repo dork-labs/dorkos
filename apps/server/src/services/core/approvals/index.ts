@@ -39,6 +39,7 @@ export {
   type ApprovalExpiryTickResult,
 } from './approval-expiry-sweep.js';
 export { approvalStillOpen } from './retirement/verdict.js';
+export { noteConfigPatchCard } from './model/front-door-cards.js';
 export { withOutsideWordsNote } from './notes/outside-words.js';
 export { hashApprovalInput, ApprovalInputNotBindableError } from './approval-input-hash.js';
 export {

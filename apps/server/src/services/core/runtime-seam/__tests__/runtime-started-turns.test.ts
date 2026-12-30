@@ -291,6 +291,8 @@ describe('a turn a runtime starts on its own', () => {
     /** Trust `example.com` for the owner's own agent, Scout, for this test. */
     function trustExampleCom(): void {
       setTrustedSourcesPort({
+        appOf: () => undefined,
+        unaskedWritesIn: () => false,
         list: () => [{ kind: 'host', host: 'example.com', id: 'ts_aaaaaaaa01', addedAt: AT }],
         ownerMadeAt: (agentPath) => agentPath === SCOUT.home,
       });

@@ -30,7 +30,7 @@ import {
   Skeleton,
 } from '@/layers/shared/ui';
 import { accountChangeError } from '../../lib/account-change-error';
-import { accountAppName } from '../../lib/app-list';
+import { accountAppName, accountOnOneLine } from '../../lib/app-list';
 import { recentUsage, retryLine, tryItPrompts, usageLine } from '../../lib/app-panel-copy';
 import { ConnectionAccessCard } from '../access/ConnectionAccessCard';
 import { LoadFailedState } from '../LoadFailedState';
@@ -164,7 +164,14 @@ function AccountPanelBody({
 
       {!gone && <PricePerRun toolkit={connection.toolkit} appName={appName} />}
 
-      {!gone && <WritesBackBlock connectionId={connectionId} appName={appName} />}
+      {!gone && (
+        <WritesBackBlock
+          connectionId={connectionId}
+          appName={appName}
+          accountLabel={connection.label}
+          accountName={accountOnOneLine(connection)}
+        />
+      )}
 
       {!gone && <AgentAllowanceBlock detail={detail} appName={appName} />}
 

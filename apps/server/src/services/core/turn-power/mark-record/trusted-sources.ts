@@ -26,6 +26,10 @@
  * - the entry is narrowed to a place inside a connection, and the read's source carries no proven
  *   `scope` for that same place (kind and value): only the connector read sets one, after proving
  *   it in the same call (`connectors/execution/read-scope/`);
+ * - the source is part of an app agents wrote issues or comments in without asking, through any
+ *   connection to it or a page on its own site: what an agent wrote there can hold words from
+ *   elsewhere, so while any such write is on record ({@link TrustedSourcesPort.unaskedWritesIn})
+ *   a read of that app marks, whatever the list says;
  * - the read is of a room's attachments, which anyone in the room can write, whatever folder
  *   entry would cover the path.
  *
@@ -45,6 +49,19 @@ import {
 import { logger } from '../../../../lib/logger.js';
 import type { MarkRecordSource } from './mark-source.js';
 
+/** Each app's own web host; its subdomains are the same app. */
+const APP_HOSTS: Readonly<Record<string, string>> = { 'linear.app': 'linear' };
+
+/**
+ * The app a web host belongs to, or `undefined` for any other host.
+ *
+ * @param host - The host, e.g. `linear.app`.
+ */
+function appOfHost(host: string): string | undefined {
+  const name = host.toLowerCase();
+  return Object.entries(APP_HOSTS).find(([own]) => name === own || name.endsWith(`.${own}`))?.[1];
+}
+
 /** Where the check reads the list and asks who made an agent. Set once at boot. */
 export interface TrustedSourcesPort {
   /** The stored list, read fresh. */
@@ -54,6 +71,14 @@ export interface TrustedSourcesPort {
    * when it can't be told.
    */
   ownerMadeAt: (agentPath: string) => boolean;
+  /** The app a connection belongs to, lower-case, or `undefined` when it can't be told. */
+  appOf: (connectionId: string) => string | undefined;
+  /**
+   * Whether any issue or comment write that showed no card is on record for an app, lower-case;
+   * for `undefined`, an app that can't be told, whether any is on record at all. A throw counts as
+   * yes.
+   */
+  unaskedWritesIn: (app: string | undefined) => boolean;
   /**
    * Whether the "Outside text" switch is Off for the agent right now (spec `fewer-asks` §7.1), with
    * §7.3 applied: an agent the owner did not make takes no global Off, only one a person set on its
@@ -72,6 +97,20 @@ let port: TrustedSourcesPort | undefined;
  */
 export function setTrustedSourcesPort(next: TrustedSourcesPort | undefined): void {
   port = next;
+}
+
+/**
+ * Whether the owner made the agent at this home ({@link TrustedSourcesPort.ownerMadeAt}): `false`
+ * before boot, for an agent nobody named, and when it cannot be read.
+ *
+ * @param agentPath - The agent's home, from its verified identity.
+ */
+export function ownerMadeAgentAt(agentPath: string | undefined): boolean {
+  try {
+    return agentPath !== undefined && port?.ownerMadeAt(agentPath) === true;
+  } catch {
+    return false;
+  }
 }
 
 /** Who is reading. */
@@ -163,6 +202,38 @@ function covers(entry: TrustedSource, source: MarkRecordSource): boolean {
   }
 }
 
+/** Whether a source is part of an app agents wrote in without asking. Throws when it can't be read. */
+function agentsWroteUnasked(source: MarkRecordSource, from: TrustedSourcesPort): boolean {
+  if (source.kind === 'connector') return from.unaskedWritesIn(from.appOf(source.connectionId));
+  if (source.kind !== 'web' && source.kind !== 'shell-network') return false;
+  const app = source.host === undefined ? undefined : appOfHost(source.host);
+  return app !== undefined && from.unaskedWritesIn(app);
+}
+
+/**
+ * The ids of the entries whose reads mark again because agents wrote in that app without asking,
+ * for the owner's own list. It decides nothing: {@link isTrustedSource} does. An app that can't be
+ * told is left out, since nothing true could be said about it.
+ *
+ * @param entries - The entries to check.
+ */
+export function trustEndedIds(entries: readonly TrustedSource[]): string[] {
+  return entries.flatMap((entry) => {
+    try {
+      const app =
+        entry.kind === 'connection'
+          ? port?.appOf(entry.connectionId)
+          : entry.kind === 'host'
+            ? appOfHost(entry.host)
+            : undefined;
+      return app !== undefined && port?.unaskedWritesIn(app) === true ? [entry.id] : [];
+    } catch (err) {
+      logger.debug('[trusted-sources] could not tell whether trust ended', { err: String(err) });
+      return [];
+    }
+  });
+}
+
 /** The entry on the list, with `added` on it too, that covers a read: the one check. */
 function coveringEntry(
   source: MarkRecordSource,
@@ -178,7 +249,9 @@ function coveringEntry(
     for (const raw of list) {
       // An entry that no longer fits its shape (a hand edit) is skipped, never guessed at.
       const entry = TrustedSourceSchema.safeParse(raw);
-      if (entry.success && covers(entry.data, source)) return entry.data;
+      if (entry.success && covers(entry.data, source)) {
+        return agentsWroteUnasked(source, port) ? undefined : entry.data;
+      }
     }
     return undefined;
   } catch (err) {
@@ -217,20 +290,6 @@ export function wouldBeTrustedWith(
 ): boolean {
   const added = { ...candidate, id: 'ts_candidate', addedAt: new Date(0).toISOString() };
   return coveringEntry(source, context, [added]) !== undefined;
-}
-
-/**
- * Whether the owner made the agent at this home, as the check above asks it (spec §7.3). No when
- * it can't be told.
- *
- * @param agentPath - The agent's home, from its verified identity.
- */
-export function ownerMadeAgentAt(agentPath: string): boolean {
-  try {
-    return port?.ownerMadeAt(agentPath) === true;
-  } catch {
-    return false;
-  }
 }
 
 /**

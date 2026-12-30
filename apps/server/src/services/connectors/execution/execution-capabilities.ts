@@ -40,6 +40,7 @@ import {
   preflightWithAllowance,
   type AllowancePreflightDeps,
 } from '../access/allowance-preflight.js';
+import { runTeamWrite } from '../access/team-writes/team-write-run.js';
 import { outsideWordsNote } from '../../core/untrusted-text/marked-turn-copy.js';
 import { markCallerTurnOutsider } from '../../core/capabilities/mark-caller-turn.js';
 import type { HeldActionOutcome } from '../../notifications/connector-hold-notifications.js';
@@ -302,7 +303,7 @@ function executionCapability(
       const held = context.approval?.via === 'hold' ? context.approval.holdId : undefined;
       let outcome: HeldActionOutcome = 'not_sent';
       try {
-        const response = await executionDeps.broker.execute({
+        const request = {
           capabilityId: id,
           target: input,
           principal: requirePrincipal(context),
@@ -311,19 +312,18 @@ function executionCapability(
           ...(context.connectorAgentId ? { requestedAgentId: context.connectorAgentId } : {}),
           surface: context.connectorSurface ?? 'mcp',
           signal: context.signal ?? new AbortController().signal,
-        });
+        };
+        const response = await runTeamWrite(context, request, executionDeps.broker);
         outcome = response.result.status;
         return response;
       } finally {
         // A held action's waiting row is replaced by how it came out.
         if (held) executionDeps.holds?.recordOutcome(held, outcome);
-        // A read hands the turn someone else's text, whatever came back (DOR-3969). Every read,
-        // not a list of apps: nearly every read carries text someone else wrote. The mark names
-        // the account, so a write back to that same account alone can skip the ask (DOR-4794).
+        // Every read hands the turn someone else's text, whatever came back (DOR-3969). The mark
+        // names the account, so a write back to it alone can skip the ask (DOR-4794).
         // A write's answer is that app's text too (DOR-5646): the connection the preflight
         // verified, never the one the arguments name. A destructive call keeps its generic mark.
-        // A read that succeeded names the place inside the account it was proven to come from,
-        // proven now, in this call, before the agent sees the answer (`read-scope/`).
+        // A read that succeeded names the place it was proven to come from (`read-scope/`).
         if (classification !== 'destructive') {
           const scope =
             classification === 'read' && outcome === 'success'

@@ -3,7 +3,8 @@
  * the insert's own transaction, from its own record of the chats that wrote the post, and the
  * Community mirror, which stores its stranger source on import and widens the set on an edit.
  * Every other writer of `room_entries` leaves the column alone, so no route, tool, mini app or
- * room-files sync can set it. A new writer of the table fails here until it is placed.
+ * room-files sync can set it. A new writer of the table fails here until it is placed. The post's
+ * `chain_origin` is the room writer's alone: a row any other writer adds has none.
  *
  * @vitest-environment node
  */
@@ -54,6 +55,7 @@ describe('who writes room_entries.writer_sources', () => {
     expect(writers.sort()).toEqual(Object.keys(WRITERS).sort());
     for (const { file, text } of files.filter(({ file }) => file in WRITERS)) {
       expect(/\bwriterSources\b/.test(text), file).toBe(WRITERS[file] === 'sets-from-server-state');
+      expect(/\bchainOrigin\b/.test(text), file).toBe(file.endsWith('/room-entry-writer.ts'));
     }
   });
 
@@ -74,5 +76,7 @@ describe('who writes room_entries.writer_sources', () => {
     const writer = files.find(({ file }) => file.endsWith('room-entry-writer.ts'))!.text;
     expect(writer).toMatch(/const writerSources = writerSourcesOf\(/);
     expect(writer).not.toMatch(/input\.writerSources|opts\??\.writerSources/);
+    expect(writer).toMatch(/const chainOrigin = postOriginOf\(/);
+    expect(writer).not.toMatch(/input\.chainOrigin|opts\??\.chainOrigin/);
   });
 });

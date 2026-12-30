@@ -4,8 +4,14 @@
  * before it shows (`runtimes/allowance-card.ts`). Every gate decides on the same preflight and rule.
  *
  * It also switches the allowance on: who started a turn's chain is read from the chats' own record
- * (`core/turn-power/turn-start-marks.ts` `chainOriginOf`). Without it every turn reads `unknown`,
- * and every write asks.
+ * this process alone keeps (`core/turn-power/chain-origin/live-origins.ts`). Without it every turn
+ * reads `unknown`, and every write asks. The saved record (`chainOriginOf`) answers `team` in more
+ * cases, so it is not read here until the allowance is ruled on again with it.
+ *
+ * And it gives the owner's team-writes rule the store its records are saved in, and the check that
+ * asks Linear where an issue or comment, or a team's newest issues, are synced. While that rule is
+ * held for a connection, the quiet checks ask the same after an agent's own calls and save it. The
+ * saved answers alone say whether it is held.
  *
  * @module startup/steps/capability-wiring/allowance-gate
  */
@@ -18,7 +24,26 @@ import {
   allowanceChainOriginOf,
   setAllowanceChainOrigin,
 } from '../../../services/core/prompts/agent-allowance.js';
-import { chainOriginOf } from '../../../services/core/turn-power/turn-levels.js';
+import { setUnaskedWriteStore } from '../../../services/core/prompts/team-write-records.js';
+import { setTeamWriteSyncCheck } from '../../../services/connectors/access/team-write-preflight.js';
+import {
+  linearSyncCheck,
+  type SyncCheckDeps,
+} from '../../../services/connectors/access/team-writes/sync-check.js';
+import {
+  quietSyncChecks,
+  type QuietCheckDeps,
+} from '../../../services/connectors/access/team-writes/quiet-checks.js';
+import { readSyncBar } from '../../../services/connectors/access/team-writes/sync-bar.js';
+import {
+  setTeamWritesActivity,
+  setTeamWritesReady,
+} from '../../../services/connectors/access/team-writes-store.js';
+import { setQuietSyncChecks } from '../../../services/connectors/access/team-writes/team-write-run.js';
+import { unaskedWriteStore } from '../../../services/connectors/access/team-writes/unasked-writes-store.js';
+import type { EveryAgentActivitySink } from '../../../services/connectors/every-agent-activity.js';
+import { principalTurnOf } from '../../../services/connectors/principal/server-principal.js';
+import { liveChainOriginOf } from '../../../services/core/turn-power/turn-start-marks.js';
 import { allowanceAllows, allowanceCardCheck } from '../../../services/core/prompts/should-ask.js';
 import { setAllowanceCardCheck } from '../../../services/runtimes/allowance-card.js';
 import type { ConnectorExecutionCapabilityDeps } from '../../../services/connectors/execution/execution-capabilities.js';
@@ -32,17 +57,28 @@ export type AllowanceGateDeps = AllowancePreflightDeps &
  * it through.
  *
  * @param authorization - The connector authorization service.
- * @param broker - The connector execution broker, for the team pre-read.
+ * @param broker - The connector execution broker, for the team pre-read and the sync checks.
  * @param db - The connector database.
+ * @param linearQuery - The checked Linear query's authorization, for the sync checks.
+ * @param activity - The Activity trail, for the lines that say a connection's switch can be turned
+ *   on, or that a new sign-in turned it off.
  */
 export function wireAllowanceGate(
   authorization: AllowancePreflightDeps['authorization'],
-  broker: AllowancePreflightDeps['broker'],
-  db: Db
+  broker: AllowancePreflightDeps['broker'] & SyncCheckDeps['broker'],
+  db: Db,
+  linearQuery: SyncCheckDeps['authorization'],
+  activity: QuietCheckDeps['activity'] & EveryAgentActivitySink
 ): AllowanceGateDeps {
-  setAllowanceChainOrigin(chainOriginOf);
+  setAllowanceChainOrigin(liveChainOriginOf);
+  setUnaskedWriteStore(unaskedWriteStore(db));
+  const syncReads = { authorization: linearQuery, broker };
+  setTeamWriteSyncCheck(linearSyncCheck(syncReads));
+  setTeamWritesActivity(activity);
+  setTeamWritesReady((connectionId) => readSyncBar(db, connectionId).met);
+  setQuietSyncChecks(quietSyncChecks({ ...syncReads, db, activity }));
   const reads = { authorization, broker, db, origin: allowanceChainOriginOf };
-  setAllowanceCardCheck(allowanceCardCheck(allowancePreflightFor(reads)));
+  setAllowanceCardCheck(allowanceCardCheck(allowancePreflightFor(reads), principalTurnOf));
   return {
     ...reads,
     archiveAllowed: (preflight, identity) =>

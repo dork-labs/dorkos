@@ -23,11 +23,12 @@
  */
 import type { ApprovalServiceAction } from '@dorkos/shared/approval-schemas';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
-import { isServerPrincipal } from '../../connectors/principal/server-principal.js';
-import type { ServerPrincipalProof } from '../connections-lease/index.js';
 import type { MarkGate } from '../turn-power/mark-record/card-reason.js';
 import type { CallPermission } from './permission-enforcement.js';
 import { actionsHeldByInput, markedHoldByInput } from './pre-gate-refusals.js';
+
+// Kept beside the proof it reads; the gate's readers take it from here.
+export { principalTurnOf } from '../../connectors/principal/server-principal.js';
 
 /** Actions that ask in a marked turn, by capability id or hand-registered tool name. */
 export const HELD_IN_A_MARKED_TURN: ReadonlySet<string> = new Set([
@@ -151,23 +152,6 @@ export function markedTurnAsksInArea(
   if (turn.strangerTurn && HELD_IN_A_MARKED_TURN.has(actionId)) return true;
   if (!turn.strangerTurn && !turn.outwardAtFull) return false;
   return markedHoldByInput(actionId, call) !== undefined;
-}
-
-/**
- * The chat and agent a turn-bound runtime principal names, as the spread the permission resolver
- * takes, so a call that arrives with the principal alone (the connector loopback) is read as the
- * turn it belongs to. Empty for any other caller.
- *
- * @param principal - The server principal the surface verified, if any.
- */
-export function principalTurnOf(principal: ServerPrincipalProof | undefined): {
-  principalTurn?: { sessionId: string; agentPath: string };
-} {
-  if (!principal || !isServerPrincipal(principal) || principal.claims.kind !== 'runtime') {
-    return {};
-  }
-  const { canonicalSessionId, agentPath } = principal.claims;
-  return { principalTurn: { sessionId: canonicalSessionId, agentPath } };
 }
 
 /**

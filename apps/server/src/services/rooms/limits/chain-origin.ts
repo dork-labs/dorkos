@@ -1,8 +1,9 @@
 /**
  * Who started the chain a room turn belongs to (DOR-5645, Security's ruling B2), worked out from
  * every message the turn answers or was shown, and the record a room post keeps of the chats that
- * wrote it. Only the Linear allowance reads the result (`chainOriginOf` in
- * `core/turn-power/turn-start-marks.ts`); no hold, ceiling or mark reads it.
+ * wrote it. Only the Linear allowance reads the result (`liveChainOriginOf` in
+ * `core/turn-power/turn-start-marks.ts`); no hold, ceiling or mark reads it. What a restart keeps
+ * is worked out beside it, in `post-origins.ts`.
  *
  * A room turn is `team` only when every message it was shown came from the owner or from our own
  * agents on a `team` chain. One message from anybody else makes it `stranger`; one nobody can place
@@ -65,7 +66,7 @@ export function setPostSourcesStore(next: PostSourcesStore | null): void {
  * @param entryId - The post's id.
  * @param writers - The verified chats that wrote it, the calling chat first.
  * @param standIn - Whether DorkOS posted it as a hand-off's stand-in.
- * @param originOf - The chats' own record (`chainOriginOf`).
+ * @param originOf - The chats' own record (`liveChainOriginOf`).
  * @param sources - Where the writer chats' words came from, or `undefined` when nobody knows.
  */
 export function carryWriterChats(
