@@ -68,6 +68,8 @@ export type SameSourceDecline =
   | 'start-not-clean'
   | 'room-note'
   | 'marked-by-another-chat'
+  | 'let-through-elsewhere'
+  | 'sources-unrecorded'
   | `other-source:${string}`;
 
 /** An action id or tool name: a name, never an argument. */
@@ -75,7 +77,7 @@ const ACTION_PATTERN = /^[\w.:/-]{1,160}$/;
 
 /** A same-source check, as a row may hold it. */
 const DECLINE_PATTERN =
-  /^(?:no-level|start-not-clean|room-note|marked-by-another-chat|other-source:[a-z-]{1,40})$/;
+  /^(?:no-level|start-not-clean|room-note|marked-by-another-chat|let-through-elsewhere|sources-unrecorded|other-source:[a-z-]{1,40})$/;
 
 /** The turn a refusal or card happened in, as the gate knows it. */
 interface MarkTurn {

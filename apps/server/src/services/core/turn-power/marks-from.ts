@@ -14,7 +14,10 @@
  */
 import { sourceKey } from './live-outsider-turns.js';
 import { recordTurnMarked, rowSessionOf } from './mark-record/mark-record.js';
-import { sourceBlocksWriteTo } from './mark-record/source-blocks.js';
+import { carriedSourceKey } from './mark-record/mark-source.js';
+import { sourceBlocksWriteTo, trustedEntryNow } from './mark-record/source-blocks.js';
+import { postsSwitchReadDraft, switchReadPlaces } from './mark-record/switch-reads.js';
+import { firstIdOf } from './chat-outside-words.js';
 import { roomTurnReadOutsideWords } from './outside-words.js';
 import { callIsMarked } from './running-turn-marks.js';
 import { isOwnRoomSource } from './mark-record/own-room-words.js';
@@ -54,7 +57,7 @@ export { noteSameSourceDecline } from './mark-record/mark-outcomes.js';
  * @param trustFor - The writing agent's home, from its verified identity, to judge trust for (the
  *   same-source write back only); absent, only C passes.
  */
-export function markNotFrom(
+function markNotFrom(
   sessionId: string,
   connectionId: string,
   acceptCarried = false,
@@ -78,6 +81,63 @@ export function markNotFrom(
       : sourceBlocksWriteTo(source, connectionId, trustFor)
   );
   return other ? `other-source:${other.kind}` : undefined;
+}
+
+/** What a write back to connection C finds in one turn the call names. */
+export type WriteBackHold = 'none' | 'passes' | SameSourceDecline;
+
+/**
+ * Whether one turn's outside text all came from connection C, for the same-source write back: its
+ * marks ({@link markNotFrom}), and any read the "Outside text" switch let through, which made no
+ * mark but still holds a connected-app write. `none` when nothing in the turn holds the write.
+ *
+ * A let-through read is judged on the chat's whole ever-read set, since this turn's own set never
+ * names it: every source must be C, or one the owner trusts for this agent now, whatever the
+ * switch says. A mark alone is judged as {@link markNotFrom} judges it, where Off passes a read
+ * DorkOS can name. With no mark, the turn must also
+ * have started clean in this process at its own level, with no outside-words note, and no read may
+ * be held where this chat's sources can't speak for it (`switchReadPlaces`, a handed-off draft).
+ *
+ * @param sessionId - The turn's chat.
+ * @param connectionId - The connection C the call writes to.
+ * @param agentPath - The writing agent's home, from its verified identity.
+ */
+export function writeBackHold(
+  sessionId: string,
+  connectionId: string,
+  agentPath: string | undefined
+): WriteBackHold {
+  const chat = firstIdOf(sessionId);
+  const { own, elsewhere } = switchReadPlaces(chat, agentPath);
+  const draft = [sessionId, chat].some((id) => postsSwitchReadDraft(id) !== false);
+  if (turnReadOutsideWords(sessionId, agentPath)) {
+    const decline = markNotFrom(sessionId, connectionId, true, agentPath);
+    if (decline !== undefined) return decline;
+    if (draft) return 'let-through-elsewhere';
+    return own ? everSourcesHold(sessionId, connectionId, agentPath) : 'passes';
+  }
+  if (!own && !elsewhere && !draft) return 'none';
+  if (elsewhere || draft) return 'let-through-elsewhere';
+  if (lastTurnLevelOf(sessionId) === undefined) return 'no-level';
+  if (turnStart(sessionId) !== 'clean') return 'start-not-clean';
+  if (roomTurnReadOutsideWords(sessionId)) return 'room-note';
+  return everSourcesHold(sessionId, connectionId, agentPath);
+}
+
+/** Whether every source the chat ever read is C, or one the owner trusts for the agent now. */
+function everSourcesHold(
+  sessionId: string,
+  connectionId: string,
+  agentPath: string | undefined
+): WriteBackHold {
+  const sources = chatEverSources(sessionId);
+  if (sources === undefined || sources.length === 0) return 'sources-unrecorded';
+  const other = sources.find(
+    (source) =>
+      !(source.kind === 'connector' && source.connectionId === connectionId) &&
+      trustedEntryNow(source, agentPath) === undefined
+  );
+  return other ? `other-source:${other.kind}` : 'passes';
 }
 
 /** Whether the "Outside text" switch let a read through in a chat or its agent's chats. */
@@ -216,4 +276,16 @@ export function unmarkedOrMarkedOnlyFrom(
  */
 export function markSourceKeysOf(sessionId: string): string[] {
   return chatReadSources(sessionId).map(sourceKey);
+}
+
+/**
+ * Every source a chat ever took outside words from, as names for an Activity line's details: a
+ * connection's id, a web host, or the kind. Never a path or what was read. `unknown` when nothing
+ * was recorded.
+ *
+ * @param sessionId - The chat, by any id it answers to here.
+ */
+export function everSourceKeysOf(sessionId: string): string[] {
+  const sources = chatEverSources(sessionId) ?? [{ kind: 'unknown' as const }];
+  return [...new Set(sources.map(carriedSourceKey))];
 }
