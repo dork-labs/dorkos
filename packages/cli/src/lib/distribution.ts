@@ -14,6 +14,11 @@
  * @module lib/distribution
  */
 
+import {
+  resolveChannelDefault,
+  type ChannelDefault,
+  type ChannelDefaultFacts,
+} from '@dorkos/shared/telemetry-consent';
 import type { TelemetryInstallChannel } from '@dorkos/shared/telemetry-envelope';
 
 /** What the CLI tells the server it is. */
@@ -33,6 +38,22 @@ export function cliDistribution(entryPath: string, inherited: string | undefined
   if (normalized.includes('/node_modules/')) return 'npm';
   if (normalized.includes('/packages/cli/dist/')) return 'dev';
   return 'unknown';
+}
+
+/**
+ * The per-build telemetry default of the CLI that is running, from the server's
+ * facts and the CLI's own install kind. In the published bundle the server
+ * reads its env before a command can set `DORKOS_DISTRIBUTION`, so its own
+ * `installKind` is `unknown` there and an npm build would read as `off`.
+ *
+ * @param facts - The server's `channelDefaultFacts()`.
+ * @param kind - From {@link cliDistribution}.
+ */
+export function channelDefaultOfKind(
+  facts: ChannelDefaultFacts,
+  kind: CliDistribution
+): ChannelDefault {
+  return resolveChannelDefault({ ...facts, installKind: kind });
 }
 
 /**
