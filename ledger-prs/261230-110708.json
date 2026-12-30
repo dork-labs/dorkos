@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261230-110708",
+ "file": "ci/ledger/261230-110708-queue-reentry-waits-for-ejection.md",
+ "pr": 6558,
+ "merged_at": "2026-12-30T11:59:12Z",
+ "sha": "63ca9817f5a4e78ff2de639f64b603718403d1f5",
+ "resolved_at": "2026-12-30T12:32:12.251Z"
+}
