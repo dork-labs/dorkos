@@ -267,7 +267,7 @@ function signer(levels: HomeLevelSources) {
   });
   home = new HomeRules(
     {
-      builder: { rules: (copy) => kept.rulesOf(copy) },
+      builder: { rules: (copy) => kept.signRules(copy) },
       versions: { next: () => ++version },
       lease: { leftMs: () => 300_000 },
       sign: (data) => sign(null, data, key.privateKey),

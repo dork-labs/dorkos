@@ -88,7 +88,7 @@ beforeEach(() => {
   });
   home = new HomeRules(
     {
-      builder: { rules: (run) => kept.rulesOf(run) },
+      builder: { rules: (run) => kept.signRules(run) },
       versions: {
         next: (id) => {
           const version = (versions.get(id) ?? 0) + 1;

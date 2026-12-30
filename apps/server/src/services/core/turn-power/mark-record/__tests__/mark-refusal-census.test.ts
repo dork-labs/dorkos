@@ -153,6 +153,10 @@ const NOT_GATES: Record<string, string> = {
   'services/rooms/messages/room-entry-writer.ts': 'carries the mark onto the room row',
   'services/todos/todo-turn-power.ts': 'carries a to-do turn’s marks',
   'startup/wire-tools/wire-tools-server.ts': 'keeps the caller’s marks on the call',
+  'startup/wire-tools/marks-first.ts':
+    'has an answer wait for the marks its words brought; the call already ran',
+  'startup/agent-tool-reach/wire-tool-call.ts':
+    'carries an ended remote turn’s marks onto its helper’s call',
   'startup/agent-tool-reach/in-session-call.ts': 'computes per-call facts from the marks',
   'services/publishing/page-share-capabilities.ts': 'stamps the mark on the share row',
   'services/publishing/page-view.ts': 'computes whether a page marks its readers',
@@ -173,6 +177,8 @@ const NOT_GATES: Record<string, string> = {
   'startup/computers/remote-rules-restore.ts':
     'puts a remote run’s stored marks back in its rules copy after a restart',
   'startup/computers/remote-turn-end.ts': 'carries a remote run’s marks into its background copy',
+  'startup/computers/remote-mark-feed.ts':
+    'puts a mark the home’s stores take on a remote run and in its rules copy',
   'startup/computers/remote-chat-marks.ts':
     'keeps a remote turn’s marks on its chat’s row, and the key limit beside them',
   'startup/computers/remote-clean-turn.ts':

@@ -11,11 +11,22 @@
  * @module services/core/turn-power/turn-rules/held-marks
  */
 import type { TurnRulesRaise } from '@dorkos/shared/turn-rules';
-import { readChatOutsideWords, readTurnLetThrough } from '../chat-outside-words.js';
+import {
+  chatLaunchedByStranger,
+  postsLetThroughDraft,
+  readChatOutsideWords,
+  readTurnLetThrough,
+} from '../chat-outside-words.js';
 import { readRoomTurnWords } from '../outside-words.js';
-import { marksOf } from '../turn-levels.js';
-import type { LateMarks } from '../running-turn-marks.js';
-import { mergeMarks, NO_MARKS, teammateOrigins, type TurnMarks } from '../turn-marks.js';
+import { lastTurnLevelOf, marksOf } from '../turn-levels.js';
+import { lateMarksOf, type LateMarks } from '../running-turn-marks.js';
+import {
+  marksOfLevel,
+  mergeMarks,
+  NO_MARKS,
+  teammateOrigins,
+  type TurnMarks,
+} from '../turn-marks.js';
 
 /** Any id's answer, the strictest of them. */
 function anyOf(answers: readonly (boolean | 'unreadable')[]): boolean | 'unreadable' {
@@ -42,17 +53,43 @@ function readMarks(ids: readonly string[], home: string | undefined) {
 }
 
 /**
+ * {@link readMarks} as a clean turn will leave the stores once it starts: without what the chat's
+ * earlier turns read, which that start ends, but with a mark that landed after the last one let go.
+ */
+function readCleanMarks(ids: readonly string[]) {
+  const late = ids.map(lateMarksOf);
+  const levels = ids.map(lastTurnLevelOf);
+  const marks = [
+    ...levels.map((level) => (level ? marksOfLevel(level) : NO_MARKS)),
+    ...late.map((one) => one?.marks ?? NO_MARKS),
+  ].reduce(mergeMarks, NO_MARKS);
+  const note = anyOf(ids.map(readRoomTurnWords));
+  return {
+    marks,
+    note,
+    letThrough: anyOf([
+      late.some((one) => one?.letThrough === true),
+      ...ids.map(postsLetThroughDraft),
+    ]),
+    chatRead: anyOf([marks.outsider === true, note, ...ids.map(chatLaunchedByStranger)]),
+  };
+}
+
+/**
  * A turn's marks as its rules object is built.
  *
  * @param ids - Every id the turn's chat goes by.
  * @param home - The turn's agent's home, when it runs as one.
+ * @param cleanStart - Whether it is a clean turn elsewhere that has not started: what its chat
+ *   read before still stands in the stores, and ends as it starts.
  * @throws When a store that holds one of them cannot be read: the send is refused.
  */
 export function marksAtBuild(
   ids: readonly string[],
-  home: string | undefined
+  home: string | undefined,
+  cleanStart = false
 ): Pick<TurnRulesRaise, 'outsideText'> & { marks: TurnMarks } {
-  const { marks, ...read } = readMarks(ids, home);
+  const { marks, ...read } = cleanStart ? readCleanMarks(ids) : readMarks(ids, home);
   const { note, letThrough, chatRead } = read;
   if (note === 'unreadable' || letThrough === 'unreadable' || chatRead === 'unreadable') {
     throw new Error('What outside words this chat holds could not be read.');

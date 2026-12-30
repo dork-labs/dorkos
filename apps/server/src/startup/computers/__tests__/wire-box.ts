@@ -70,6 +70,8 @@ export class Box {
   readonly lapses: Lapse[] = [];
   /** When each start was taken here, on the home's steady clock. */
   readonly startedAt = new Map<string, number>();
+  /** While true, it takes no rules copy the home sends. */
+  refusesRules = false;
   /** Its data folder, gone once it closes. */
   private readonly folder = mkdtempSync(path.join(tmpdir(), 'dorkos-w18-box-'));
   readonly leases: RunnerLeases;
@@ -106,6 +108,7 @@ export class Box {
       agents,
       leases,
       disk: { write: async () => {}, remove: async () => {} },
+      landed: () => !this.refusesRules,
       steady,
     });
     agents.useRuntimes({

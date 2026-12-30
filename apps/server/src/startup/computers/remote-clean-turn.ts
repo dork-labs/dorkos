@@ -40,6 +40,16 @@ export function noteRemoteStart(request: TurnStartRequest): void {
 }
 
 /**
+ * Whether a run is a clean start, as last sent, that its computer has not said started: its chat's
+ * earlier marks still stand, and end when it does.
+ *
+ * @param runId - The run.
+ */
+export function awaitsCleanStart(runId: string): boolean {
+  return cleanStarts.has(runId);
+}
+
+/**
  * A turn the home sent started on its computer: a clean one, whose row carries
  * no mark, ends what its chat's earlier read marked. Any turn brings its own key limit.
  *

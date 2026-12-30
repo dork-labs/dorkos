@@ -120,6 +120,8 @@ export class TestHome {
   /** What each of those calls was decided at: its turn facts, and whether its turn read as marked. */
   readonly decidedAt: { facts?: CapabilityHandlerContext['sessionTurnFacts']; marked: boolean }[] =
     [];
+  /** What the home's one tool does besides, for the chat and agent that called it. */
+  onTool: ((chat: string, agentPath: string | undefined) => void) | undefined;
   private readonly boxes: LinkedBox[] = [];
   private readonly agents = new Map<string, string>();
 
@@ -211,6 +213,7 @@ export class TestHome {
         this.toolsRun.push(name);
         const marks = marksOf(context?.sessionId, context?.identity?.agentPath);
         this.decidedAt.push({ facts: context?.sessionTurnFacts, marked: marks.outsider === true });
+        this.onTool?.(context!.sessionId!, context?.identity?.agentPath);
         return { done: name };
       },
     });

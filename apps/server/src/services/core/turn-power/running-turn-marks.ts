@@ -108,8 +108,15 @@ export function marksRose(): void {
   raiseFollowed();
 }
 
-/** Raise every followed turn, with what landed on one chat handed to that chat's own turns. */
+/**
+ * Raise every followed turn, with what landed on one chat handed to that chat's own turns. Outside
+ * any {@link runAsMarkedCall}: a mark that is one call's alone never reaches a turn.
+ */
 function raiseFollowed(chatId?: string, landed?: LateMarks): void {
+  scope.exit(() => raiseEach(chatId, landed));
+}
+
+function raiseEach(chatId: string | undefined, landed: LateMarks | undefined): void {
   for (const turn of [...followed]) {
     try {
       const own = chatId !== undefined && turn.ids.has(chatId) ? landed : undefined;

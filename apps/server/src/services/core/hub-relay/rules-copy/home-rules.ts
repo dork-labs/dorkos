@@ -96,6 +96,8 @@ interface SentPut {
   readonly request: RulesPut;
   readonly copy: RulesCopy;
   readonly stricter: boolean;
+  /** The computer's answer to the last time it was sent. */
+  answer?: Promise<RulesSendResult>;
 }
 
 /** A stricter change with no acknowledgement in time. */
@@ -228,9 +230,29 @@ export class HomeRules {
   }
 
   /** Send one put and wait for its acknowledgement, keeping it until then. */
-  private async send(channel: RulesChannel, put: SentPut): Promise<RulesSendResult> {
-    const { request, copy } = put;
+  private send(channel: RulesChannel, put: SentPut): Promise<RulesSendResult> {
+    const { copy } = put;
     this.unacked.set(copy.runId, put);
+    put.answer = this.sendNow(channel, put);
+    return put.answer;
+  }
+
+  /**
+   * Wait until the computer took the last copy sent for a run.
+   *
+   * @param runId - The run.
+   * @returns Whether it did; `false` when it said no, or could not be asked.
+   */
+  async acknowledged(runId: string): Promise<boolean> {
+    for (let put = this.unacked.get(runId); put; put = this.unacked.get(runId)) {
+      const answer = await put.answer;
+      if (!answer?.ok && this.unacked.get(runId) === put) return false;
+    }
+    return true;
+  }
+
+  private async sendNow(channel: RulesChannel, put: SentPut): Promise<RulesSendResult> {
+    const { request, copy } = put;
     const tell = (error: RelayError) =>
       this.unacknowledged({
         computerId: put.computerId,

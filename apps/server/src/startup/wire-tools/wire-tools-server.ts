@@ -25,6 +25,8 @@
  * 5. Lists, or calls through the port, which runs the call as that run's agent
  *    in the registry's one gate with the proof in its context, and answers only
  *    with the fields the connection agreed.
+ * 6. Hands the answer over once the computer holds every mark the run carries
+ *    (`marks-first.ts`).
  *
  * A call is taken once (W12's stored answers): before its tool runs, its row
  * goes in the once-only ledger (`runs/wire-receipts/tool-call-receipts.ts`),
@@ -111,6 +113,7 @@ import { agentPausedOnSpace, backgroundCalls } from '../agent-tool-reach/backgro
 import { registryToolSource } from '../agent-tool-reach/registry-tool-source.js';
 import { relayOwnerActor } from '../../services/core/session-relay/live-deps.js';
 import { saysItsMarks } from './call-marks.js';
+import { afterItsMarks } from './marks-first.js';
 import { endHeldCall } from './held-call-ending.js';
 import { runInToolCallScope } from '../../services/record/audit/index.js';
 import { KIT_CALL_NEEDS_UPDATE, withoutKitTools, type IsKitTool } from './kit-tools.js';
@@ -455,22 +458,22 @@ export function createWireToolsServer(wiring: WireToolsWiring): WireToolsServer 
     const { hostId, bootId, callId } = computer;
     const key: ToolCallKey = { hostId, bootId, callId };
     const start = receipts.begin(key, run.id);
-    if (start.kind === 'answered') return start.answer;
+    const { agentPath } = caller.identity;
+    if (start.kind === 'answered') return afterItsMarks(run, agentPath, start.answer);
     let outcome = toolsPortRefusal('tools_unavailable');
     try {
-      keepMarks(run.id, run.sessionId, call.marks?.outsider === true, caller.identity.agentPath);
-      const { agentPath } = caller.identity;
+      keepMarks(run.id, run.sessionId, call.marks?.outsider === true, agentPath);
       const invoke = () => callTool(port, call, caller, signal, computer.agreed);
       const says = saysItsMarks(call, computer.agreed, proof, run.id);
       outcome =
         says && proof.ownerLinked
           ? await invoke()
           : await runAsMarkedCall({ sessionId: run.sessionId, agentPath, primaryOf }, invoke);
-      outcome = endHeldCall(wiring.db, outcome, signal, caller.identity.agentPath);
-      return outcome;
+      outcome = endHeldCall(wiring.db, outcome, signal, agentPath);
     } finally {
       receipts.finish(key, outcome);
     }
+    return afterItsMarks(run, agentPath, outcome);
   }
 
   return {

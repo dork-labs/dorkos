@@ -96,9 +96,10 @@ import {
 import { turnToolList } from '../runtimes/turn-tool-list.js';
 import { localExtensionSource } from './extension-starts.js';
 import { keepChatMarks, keepRunMarksOnChat, withChatMark } from './remote-chat-marks.js';
-import { noteRemoteStart } from './remote-clean-turn.js';
+import { awaitsCleanStart, noteRemoteStart } from './remote-clean-turn.js';
 import { agentRuntimeOf, homeLevelOf, type HomeLevelSources } from './remote-level.js';
 import { boundAtHome, remoteRefusalOf, remoteRunInputsOf } from './remote-run-inputs.js';
+import { RemoteMarkFeed } from './remote-mark-feed.js';
 import { RemoteRulesRestore } from './remote-rules-restore.js';
 import { remoteRenewals, stopBackground } from './remote-renewals.js';
 import { RemoteLivenessLines } from './remote-liveness.js';
@@ -213,6 +214,7 @@ function composeRules(
         ...input,
         chatIds: everyIdOf(input.sessionId),
         heldTools: toolsHeldInAMarkedTurn(),
+        cleanStart: awaitsCleanStart(input.runId),
       }),
     rules: () => home!,
     channel: liveChannel,
@@ -223,9 +225,11 @@ function composeRules(
     },
     // A pause rides each live run's copy as `paused: true` (W19).
     paused: (agentId) => agentPause()?.isPaused(agentId) !== undefined,
+    signing: (run) => marks.signed(run),
   });
+  const marks = new RemoteMarkFeed(kept, (runId) => home?.views.live(runId) != null);
   home = new HomeRules({
-    builder: { rules: (run) => kept.rulesOf(run) },
+    builder: { rules: (run) => kept.signRules(run) },
     versions: createRunRulesVersion(db),
     lease: {
       leftMs: ({ computerId, agentId }) => {

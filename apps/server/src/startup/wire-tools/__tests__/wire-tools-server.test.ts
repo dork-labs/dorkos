@@ -43,6 +43,10 @@ import {
   createBackgroundCalls,
   setBackgroundCalls,
 } from '../../agent-tool-reach/background-call-reads.js';
+import {
+  installRemoteRunRules,
+  type RemoteRunRules,
+} from '../../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import { createWireToolsServer } from '../wire-tools-server.js';
 import { kitDomain } from '../../../services/core/capabilities/kit/kit-capabilities.js';
 import {
@@ -242,6 +246,28 @@ describe('a tools call from an agent computer', () => {
     );
     expect(first).toMatchObject({ ok: true });
     expect(again).toEqual(first);
+    expect(ran).toEqual(['read:ledger']);
+  });
+
+  it.each([
+    { what: 'its marks have not arrived', keeps: true },
+    { what: 'the home restarted and has signed the run no rules yet', keeps: false },
+  ])('keeps an answer back while $what, and gives it to a repeat once they have', async (at) => {
+    let there = false;
+    installRemoteRunRules({
+      keeps: () => at.keeps || there,
+      marksArrived: async () => there,
+    } as unknown as RemoteRunRules);
+    const same = computer();
+    const ask = () =>
+      server().serve(toolCall('probe_read', 'ledger'), new AbortController().signal, same);
+    const first = await ask();
+    there = true;
+    const again = await ask();
+    installRemoteRunRules(null);
+    expect(first).toMatchObject({ ok: false, code: 'call_answer_withheld' });
+    expect(JSON.stringify(first)).not.toContain('ledger');
+    expect(again).toMatchObject({ ok: true, output: expect.stringContaining('ledger') });
     expect(ran).toEqual(['read:ledger']);
   });
 
