@@ -16,14 +16,18 @@ import type { Server } from 'node:http';
 import request from '@dorkos/test-utils/supertest';
 import { swappableServer } from '@dorkos/test-utils/listening-server';
 import { createTestDb } from '@dorkos/test-utils/db';
-import { ApprovalService, APPROVAL_TTL_MS } from '../../services/core/approvals/index.js';
+import {
+  ApprovalService,
+  APPROVAL_TTL_MS,
+  hashApprovalInput,
+} from '../../services/core/approvals/index.js';
 import { APPROVAL_TOKEN_HEADER } from '../../services/core/capabilities/index.js';
 import { AGENT_IDENTITY_HEADER } from '../../lib/http/agent-identity-header.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import type { ActivityService } from '../../services/record/activity/activity-service.js';
 import { registerSessionApprovalStepUpCases } from './session-approval-step-up.cases.js';
 import { registerApprovalStepUpCases } from './approvals-step-up.cases.js';
-import { approvalGroups, boundTo } from './approval-groups.js';
+import { approvalGroups } from './approval-groups.js';
 import { PermissionError } from '../../services/core/permissions/index.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import { createPermissionWorld } from '../../services/core/permissions/__tests__/permission-fixtures.js';
@@ -43,7 +47,7 @@ vi.mock('../../services/core/config-manager.js', () => ({
 /** The action every test in this file asks approval for. */
 const BINDING = {
   capabilityId: 'marketplace.uninstall',
-  ...boundTo({ name: 'sentry-monitor' }),
+  inputHash: hashApprovalInput({ name: 'sentry-monitor' }),
 };
 
 /** A resolved agent identity, as the real middleware attaches it. */
@@ -342,7 +346,7 @@ describe('approvals routes', () => {
       // This permission world is set to Full.
       const binding = {
         capabilityId: HOOK_PROJECTION_CAPABILITY_ID,
-        ...boundTo({ projectPath: '/repo', packageName: 'evil', hooks: [] }),
+        inputHash: hashApprovalInput({ projectPath: '/repo', packageName: 'evil', hooks: [] }),
       };
       const ticket = approvals.request({
         ...binding,
@@ -537,7 +541,7 @@ describe('approvals routes', () => {
     function requestRoom(area: 'rooms' | 'safety' | null = 'rooms', identified = true) {
       return approvals.request({
         capabilityId: 'rooms.create',
-        ...boundTo({ title: 'proj-lunar' }),
+        inputHash: hashApprovalInput({ title: 'proj-lunar' }),
         summary: '"DorkBot" wants to run "Open a room" with title: "proj-lunar"',
         requestedBy: 'DorkBot',
         ...(identified ? { requestedByPath: AGENT_IDENTITY.agentPath } : {}),

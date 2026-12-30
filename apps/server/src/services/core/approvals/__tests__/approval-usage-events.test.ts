@@ -38,11 +38,7 @@ describe('approval usage events', () => {
 
   /** Ask once, and backdate the ask so the wait lands in a known bucket. */
   function ask(askedMsAgo: number) {
-    const ticket = service.request({
-      wholeRequest: { arguments: {} },
-      ...BINDING,
-      summary: 'Uninstall "sentry-monitor"',
-    });
+    const ticket = service.request({ ...BINDING, summary: 'Uninstall "sentry-monitor"' });
     db.update(approvals)
       .set({ createdAt: new Date(Date.now() - askedMsAgo).toISOString() })
       .where(eq(approvals.id, ticket.approvalId))

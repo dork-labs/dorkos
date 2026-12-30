@@ -8484,18 +8484,6 @@
         "apps/client/src/layers/shared/ui/avatar-view.tsx",
         "packages/mesh/src/agent-nicknames.ts"
       ]
-    },
-    {
-      "id": "261230-021508",
-      "slug": "mac-notifications-open-the-chat-to-allow-a-request",
-      "title": "Mac notifications open the chat to allow a request",
-      "status": "accepted",
-      "created": "2026-12-29",
-      "extractedFrom": null,
-      "specSlug": null,
-      "supersedes": null,
-      "amends": ["260819-234830"],
-      "affects": ["apps/desktop/src/main/notifications/*.ts"]
     }
   ]
 }

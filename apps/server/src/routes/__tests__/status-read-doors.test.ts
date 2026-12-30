@@ -128,7 +128,6 @@ describe('the full list behind a waiting Marketplace card', () => {
   };
   const ask = (marketplace?: { summary: typeof summary; fullDetail: string }) =>
     approvals.request({
-      wholeRequest: { arguments: {} },
       capabilityId: 'marketplace.update',
       inputHash: 'made-up-hash',
       requestedBy: 'scout',
@@ -142,7 +141,7 @@ describe('the full list behind a waiting Marketplace card', () => {
   ])('answers %s, without the token', async (_who, headers) => {
     const ticket = ask({ summary, fullDetail: 'all of it, whole' });
     const res = await fullDetail(ticket.approvalId, headers);
-    expect([res.status, res.body]).toEqual([200, { kind: 'text', text: 'all of it, whole' }]);
+    expect([res.status, res.body]).toEqual([200, { text: 'all of it, whole' }]);
     expect(res.text).not.toContain(ticket.token);
   });
 

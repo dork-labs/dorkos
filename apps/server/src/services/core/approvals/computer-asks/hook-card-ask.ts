@@ -74,7 +74,6 @@ import type {
 } from '../approval-service.js';
 import { PASSIVE_APPROVAL_EXPIRES_AT } from '../passive-approval.js';
 import { familyInputHash } from '../approval-retirement.js';
-import { argumentsOf } from '../request-text/whole-request.js';
 import {
   HOOK_CARD_PRESENTATION,
   describeHookProjection,
@@ -253,7 +252,6 @@ export async function raiseHookCard(
         ...binding,
         summary: summariseHookProjection(request, options),
         detail: describeHookProjection(request),
-        wholeRequest: { arguments: argumentsOf(request) },
         packageRequest: {
           kind: 'hooks',
           presentation: HOOK_CARD_PRESENTATION,

@@ -45,7 +45,6 @@ describe('package approvals require a whole card', () => {
     const binding = hookProjectionBinding(full);
     return {
       ...service.request({
-        wholeRequest: { arguments: {} },
         ...binding,
         summary: summariseHookProjection(full),
         detail: describeHookProjection(full),
@@ -194,12 +193,7 @@ describe('package approvals require a whole card', () => {
   });
 
   it('refuses legacy passive rows across restart without guessing from ellipses', () => {
-    const ticket = service.request({
-      wholeRequest: { arguments: {} },
-      ...binding,
-      summary: 'echo …',
-      passive: true,
-    });
+    const ticket = service.request({ ...binding, summary: 'echo …', passive: true });
     const restarted = new ApprovalService(db);
     expect(restarted.getPending(ticket.approvalId)?.cannotAllow).toBe(true);
     expect(restarted.grant(ticket.approvalId)).toBe('incomplete');
@@ -209,11 +203,7 @@ describe('package approvals require a whole card', () => {
   });
 
   it('does not spend a legacy already-granted token after restart or reissue', () => {
-    const ticket = service.request({
-      wholeRequest: { arguments: {} },
-      ...binding,
-      summary: 'old cut card',
-    });
+    const ticket = service.request({ ...binding, summary: 'old cut card' });
     db.update(approvals).set({ state: 'granted' }).where(eq(approvals.id, ticket.approvalId)).run();
     const restarted = new ApprovalService(db);
     expect(restarted.consume(ticket.token, binding).outcome).toBe('mismatched');
@@ -247,7 +237,6 @@ describe('package approvals require a whole card', () => {
   it.each([4000, 4001])('checks the global full disclosure boundary at %i', (length) => {
     const detail = 'x'.repeat(length);
     const ticket = service.request({
-      wholeRequest: { arguments: {} },
       capabilityId: 'marketplace.activate_global_plugin',
       inputHash: 'global',
       summary: 'Allow package',
@@ -260,7 +249,6 @@ describe('package approvals require a whole card', () => {
   it('allows a whole multiline global disclosure', () => {
     const detail = 'Command: echo safe\nEvent: Stop\nWorking directory: /workspaces/cedar';
     const ticket = service.request({
-      wholeRequest: { arguments: {} },
       capabilityId: 'marketplace.activate_global_plugin',
       inputHash: 'global-multiline',
       summary: 'Allow package',
@@ -284,7 +272,6 @@ describe('package approvals require a whole card', () => {
       [field]: 'first\nsecond',
     };
     const ticket = service.request({
-      wholeRequest: { arguments: {} },
       capabilityId: 'marketplace.activate_global_plugin',
       inputHash: 'global-strict',
       summary: full.summary,
@@ -299,7 +286,6 @@ describe('package approvals require a whole card', () => {
     (character) => {
       const detail = `echo safe\n${character}hidden`;
       const ticket = service.request({
-        wholeRequest: { arguments: {} },
         capabilityId: 'marketplace.activate_global_plugin',
         inputHash: 'global-hidden',
         summary: 'Allow package',
@@ -313,7 +299,6 @@ describe('package approvals require a whole card', () => {
   it('refuses global activation when full detail contains a bidi override', () => {
     const detail = 'echo safe\n\u202Ehidden';
     const ticket = service.request({
-      wholeRequest: { arguments: {} },
       capabilityId: 'marketplace.activate_global_plugin',
       inputHash: 'global-bidi',
       summary: 'Allow package',
@@ -327,7 +312,6 @@ describe('package approvals require a whole card', () => {
   it('global activation refuses redaction and a detail one over its cap', () => {
     for (const detail of ['ghp_' + 'a'.repeat(36), 'x'.repeat(4001)]) {
       const ticket = service.request({
-        wholeRequest: { arguments: {} },
         capabilityId: 'marketplace.activate_global_plugin',
         inputHash: 'global',
         summary: 'Allow package',

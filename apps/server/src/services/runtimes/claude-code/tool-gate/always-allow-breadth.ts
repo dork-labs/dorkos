@@ -58,9 +58,9 @@ export function alwaysAllowBreadthOf(
 }
 
 /**
- * The one tool's rule in place of a whole server's, so "Just {tool}" writes
- * `mcp__{server}__{tool}` and nothing else. Suggestions with no wider rule are
- * passed on as they were: the card listed each one.
+ * The same suggestions with every allow rule wider than the tool swapped for
+ * the one tool's rule, so "Just {tool}" writes `mcp__{server}__{tool}`. A
+ * suggestion with no wider rule is passed on as it was.
  *
  * @param toolName - The tool the card is for.
  * @param suggestions - The SDK permission updates the card would forward.
@@ -69,10 +69,18 @@ export function narrowToTool(
   toolName: string,
   suggestions: readonly PermissionUpdate[]
 ): PermissionUpdate[] {
-  if (alwaysAllowBreadthOf(toolName, suggestions) !== 'server') return [...suggestions];
-  return suggestions.flatMap((update): PermissionUpdate[] => {
-    if (update.type !== 'addRules' || update.behavior !== 'allow') return [];
-    if (!update.rules.some((rule) => isWiderRule(rule, toolName))) return [];
-    return [{ ...update, rules: [{ toolName }] }];
+  if (!isMcpTool(toolName)) return [...suggestions];
+  return suggestions.map((update) => {
+    if (update.type !== 'addRules' || update.behavior !== 'allow') return update;
+    if (!update.rules.some((rule) => isWiderRule(rule, toolName))) return update;
+    const rules = update.rules.map((rule) => (isWiderRule(rule, toolName) ? { toolName } : rule));
+    // One rule per tool: the wide rule and the tool's own may both have been offered.
+    const unique = rules.filter(
+      (rule, index) =>
+        rules.findIndex(
+          (r) => r.toolName === rule.toolName && r.ruleContent === rule.ruleContent
+        ) === index
+    );
+    return { ...update, rules: unique };
   });
 }

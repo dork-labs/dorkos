@@ -22,12 +22,10 @@ import { SessionAsks } from '../ui/SessionAsks';
 const approval = (toolCallId: string, toolName = 'Write'): ToolCallState => ({
   toolCallId,
   toolName,
-  input: JSON.stringify({ file_path: '/demo/notes.md', content: 'hello' }),
-  approvalInputComplete: true,
+  input: '{}',
   status: 'pending',
   interactiveType: 'approval',
   approvalHasSuggestions: true,
-  approvalAlwaysAllowAdds: [toolName],
   ...(toolName.startsWith('mcp__') ? { approvalAlwaysAllowBreadth: 'server' as const } : {}),
 });
 
@@ -102,8 +100,9 @@ describe('keys on the card', () => {
     [/^Stop$/, {}],
     [/^Allow(Enter)?$/, { approveTool: 1 }],
     // The mock app is on a remote address, where a burst is allowed one request at a time.
-    [/^Allow all 2$/, { approveTool: 2 }],
+    [/^Allow all$/, { approveTool: 2 }],
     [/^Don’t allow any$/, { batchDeny: 1 }],
+    [/tools are waiting/, {}],
   ])('Enter on %s does only what that button does', async (name, sent) => {
     const user = await draw(approval('tc-1'), approval('tc-2'));
     focus(name);

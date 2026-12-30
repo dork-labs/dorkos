@@ -89,7 +89,6 @@ function liveTurn(runtime: 'codex' | 'opencode' | 'doe') {
 /** A fresh ask on a real approval service, as the gate mints it. */
 function freshAsk(approvals: ApprovalService) {
   const ticket = approvals.request({
-    wholeRequest: { arguments: {} },
     capabilityId: 'test.update',
     inputHash: hashApprovalInput({ subject: 'a' }),
     summary: 'Change the thing',

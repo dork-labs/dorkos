@@ -60,8 +60,7 @@ import {
 } from '@dorkos/shared/approval-schemas';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import { broadcastApprovalPending } from './approval-events.js';
-import { cannotAllowCard, declineKindOf } from './approval-completeness.js';
-import { CLEARED_REQUEST_TEXT } from '../../../lib/approvals/cleared-request-text.js';
+import { cannotAllowCard } from './approval-completeness.js';
 import {
   declinedHookPage,
   declinedHookRequest,
@@ -384,9 +383,7 @@ export class ApprovalService {
   ): ApprovalTicket {
     const { row, token } = this.newRow(ownAnswerInput(input));
     const decidedAt = new Date().toISOString();
-    // Nobody reads a card that was never up, so its request text is not kept.
-    const answered = { state: 'granted' as const, decidedAt, decidedByUserId, fullDetail: null };
-    const decided = { ...row, ...answered };
+    const decided = { ...row, state: 'granted' as const, decidedAt, decidedByUserId };
     this.db.insert(approvals).values(decided).run();
     return { approvalId: decided.id, token, expiresAt: decided.expiresAt };
   }
@@ -885,10 +882,14 @@ export class ApprovalService {
     return row ? this.toCard(row) : undefined;
   }
 
-  /** The open list behind a pending Marketplace card's link; nothing for any other card. */
+  /**
+   * The full list behind a pending Marketplace card's link (DOR-3070), or
+   * nothing when the card has none or can no longer be answered.
+   *
+   * @param approvalId - ULID of the approval.
+   */
   fullDetail(approvalId: string): string | undefined {
-    const read = readFullDetail(this.db, approvalId, false);
-    return read?.kind === 'text' ? read.text : undefined;
+    return readFullDetail(this.db, approvalId);
   }
 
   /** One stored row as the card a surface draws, without the names in its reason unless asked. */
@@ -1183,7 +1184,7 @@ export class ApprovalService {
   private markConsumed(approvalId: string): boolean {
     const result = this.db
       .update(approvals)
-      .set({ consumedAt: new Date().toISOString(), ...CLEARED_REQUEST_TEXT })
+      .set({ consumedAt: new Date().toISOString() })
       .where(and(eq(approvals.id, approvalId), isNull(approvals.consumedAt)))
       .run();
     return result.changes === 1;
@@ -1216,9 +1217,15 @@ export class ApprovalService {
     const result = this.db
       .update(approvals)
       .set({
-        ...CLEARED_REQUEST_TEXT,
         state: decision,
-        declineKind: decision === 'denied' ? declineKindOf(row) : null,
+        declineKind:
+          decision === 'denied' &&
+          (row.capabilityId === 'harness.project_hooks' ||
+            row.capabilityId === 'marketplace.activate_global_plugin')
+            ? cannotAllowCard(row)
+              ? 'incomplete'
+              : 'refused'
+            : null,
         decidedAt: new Date().toISOString(),
         denyReason: decision === 'denied' ? (reason ?? null) : null,
         decidedByUserId: decision === 'granted' ? (decidedByUserId ?? null) : null,
@@ -1246,6 +1253,6 @@ export class ApprovalService {
  * - `unknown` — no such approval.
  * - `not_pending` — already decided or already spent.
  * - `expired` — the decision window closed; the approval is written off.
- * - `incomplete` — the whole request cannot be shown.
+ * - `incomplete` — the full package request cannot be reconstructed and shown.
  */
 export type ApprovalDecisionFailure = 'unknown' | 'not_pending' | 'expired' | 'incomplete';

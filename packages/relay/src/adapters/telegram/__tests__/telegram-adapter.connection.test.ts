@@ -307,50 +307,6 @@ describe('TelegramAdapter', () => {
       );
     });
 
-    it('takes only a deny for a card that offered only Deny', async () => {
-      await adapter.start(mockRelay);
-      const envelope = createEnvelope('relay.human.telegram.tg1.12345', {
-        type: 'approval_required',
-        data: {
-          toolCallId: 'toolu_deny_only',
-          toolName: 'Bash',
-          input: '{}',
-          timeoutMs: 0,
-          agentId: 'agent-1',
-          ccaSessionKey: 'sess-abc',
-        },
-      });
-      await adapter.deliver('relay.human.telegram.tg1.12345', envelope);
-      const buttons = (
-        mockSendMessage.mock.calls.at(-1)![2] as {
-          reply_markup: { inline_keyboard: { text: string; callback_data: string }[][] };
-        }
-      ).reply_markup.inline_keyboard[0];
-      expect(buttons.map((button) => button.text)).toEqual(['Deny']);
-
-      const { k } = JSON.parse(buttons[0].callback_data) as { k: string };
-      const press = async (a: number) => {
-        const ctx = {
-          callbackQuery: { data: JSON.stringify({ k, a }) },
-          from: { id: 42 },
-          answerCallbackQuery: vi.fn().mockResolvedValue(true),
-          editMessageText: vi.fn().mockResolvedValue(true),
-        };
-        await captured.callbackQuery!(ctx);
-      };
-      vi.mocked(mockRelay.publish).mockClear();
-
-      await press(1);
-      expect(mockRelay.publish).not.toHaveBeenCalled();
-
-      await press(0);
-      expect(mockRelay.publish).toHaveBeenCalledWith(
-        'relay.system.approval.agent-1',
-        expect.objectContaining({ toolCallId: 'toolu_deny_only', approved: false }),
-        expect.anything()
-      );
-    });
-
     it('refuses everyone when no approver list is configured', async () => {
       adapter = new TelegramAdapter('tg1', tgConfig({ token: 'test-token', mode: 'polling' }));
       const ctx = await pressApproveAs(42);

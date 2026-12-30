@@ -82,12 +82,9 @@ export function fileChangeApproval(
       data: {
         toolName: PATCH_TOOL_NAME,
         input,
-        inputComplete: true,
         ...(typeof reason === 'string' && reason ? { decisionReason: reason } : {}),
         hasSuggestions: offerSession,
-        ...(offerSession
-          ? { alwaysAllowScope: 'session', alwaysAllowAdds: ['more edits to these files'] }
-          : {}),
+        ...(offerSession ? { alwaysAllowScope: 'session' } : {}),
       },
     },
     replies: {

@@ -49,7 +49,6 @@ async function flush(): Promise<void> {
 /** Record a request the way the tier gate does, and hand back its ticket. */
 function ask(overrides: { capabilityId?: string; inputHash?: string; path?: string | null } = {}) {
   return approvals.request({
-    wholeRequest: { arguments: {} },
     capabilityId: overrides.capabilityId ?? 'tasks_delete',
     inputHash: overrides.inputHash ?? 'hash-1',
     summary: '"Ana" wants to run "Delete a scheduled task" with id: "nightly"',

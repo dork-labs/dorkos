@@ -3,7 +3,6 @@ vi.mock('../private-notification.js', () => ({ sendPrivateSlackNotification: vi.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SlackAdapter } from '../index.js';
 import { createMockRelay } from '../../../__tests__/fixtures.js';
-import { createMockRelayEnvelope } from '../../../testing/mock-relay-envelope.js';
 import type { RelayPublisher } from '../../../types.js';
 import type { z } from 'zod';
 import { SlackAdapterConfigSchema } from '@dorkos/shared/relay-schemas';
@@ -417,50 +416,6 @@ describe('SlackAdapter', () => {
           platform: 'slack',
         }),
         { from: 'relay.system.approval-bridge.slack.slack-1' }
-      );
-    });
-
-    it('takes only a deny for a card that offered only Deny', async () => {
-      await adapter.stop().catch(() => {});
-      adapter = new SlackAdapter('slack-1', withApprovers(['U_OPERATOR']));
-      await adapter.start(mockRelay);
-      const subject = 'relay.human.slack.slack-1.D123';
-      await adapter.deliver(
-        subject,
-        createMockRelayEnvelope({
-          subject,
-          from: 'agent:sess-1',
-          payload: {
-            type: 'approval_required',
-            data: {
-              toolCallId: 'toolu_1',
-              toolName: 'Bash',
-              input: '{}',
-              timeoutMs: 0,
-              agentId: 'agent-1',
-              ccaSessionKey: 'sess-1',
-            },
-          },
-        })
-      );
-      vi.mocked(mockRelay.publish).mockClear();
-
-      const press = (actionId: string) =>
-        capturedActionHandlers.get(actionId)!({
-          ack: vi.fn().mockResolvedValue(undefined),
-          action: { value: BUTTON_VALUE },
-          body: { user: { id: 'U_OPERATOR' }, channel: { id: 'D123' }, message: { ts: 't1' } },
-          client: { chat: { update: mockChatUpdate, postEphemeral: mockPostEphemeral } },
-        });
-
-      await press('tool_approve');
-      expect(mockRelay.publish).not.toHaveBeenCalled();
-
-      await press('tool_deny');
-      expect(mockRelay.publish).toHaveBeenCalledWith(
-        'relay.system.approval.agent-1',
-        expect.objectContaining({ toolCallId: 'toolu_1', approved: false }),
-        expect.anything()
       );
     });
 

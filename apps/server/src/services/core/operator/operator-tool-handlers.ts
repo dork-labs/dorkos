@@ -33,7 +33,6 @@ import {
   requestNamesExecutionField,
 } from './agent-execution.js';
 import { sanitizedConfigSnapshot } from './config-patch.js';
-import { boundariesContentProblem } from './agent-files/hidden-content.js';
 import { configGetSnapshot } from './config-get/config-get-snapshot.js';
 import { configPatchAuthority } from './operator-only-tightening.js';
 import type { MaxAgentChatsTurn } from './agent-chats/max-agent-chats.js';
@@ -325,7 +324,9 @@ export function createUpdateAgentBoundariesHandler(deps: AgentToolDeps) {
       // `{ error, code }` envelope every other refusal on this surface returns —
       // `mcp-projection` re-wraps `CapabilityToolError` and nothing else.
       //
-      // So: a typed sentence a model can act on, at the cost of one avoidable card.
+      // So: a typed sentence a model can act on, at the cost of one avoidable
+      // card for a caller that sent an empty patch. Flip it the other way only
+      // with a plan for the error shape.
       if (nopeContent === undefined && enabled === undefined) {
         return jsonResult(
           {
@@ -337,9 +338,8 @@ export function createUpdateAgentBoundariesHandler(deps: AgentToolDeps) {
           true
         );
       }
-      const hidden = boundariesContentProblem(nopeContent);
-      if (hidden) return jsonResult({ error: hidden, code: 'VALIDATION' }, true);
-      const agentPath = await validateBoundaryOrDorkHome(resolveAgentPath(deps, { agent_id, cwd }));
+      const resolved = resolveAgentPath(deps, { agent_id, cwd });
+      const agentPath = await validateBoundaryOrDorkHome(resolved);
 
       // The mute rides `conventions.nope` and names nothing else.
       // `updateAgentManifest` merges a nested field into the object already on

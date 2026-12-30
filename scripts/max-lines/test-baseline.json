@@ -5,7 +5,7 @@
     "apps/client/src/layers/features/agent-creation/__tests__/CreateAgentDialog.test.tsx": 912,
     "apps/client/src/layers/features/agent-settings/__tests__/AgentMcpServers.test.tsx": 712,
     "apps/client/src/layers/features/agent-settings/ui/__tests__/IntegrationsTab.test.tsx": 659,
-    "apps/client/src/layers/features/ask/__tests__/ApprovalPrompt.test.tsx": 550,
+    "apps/client/src/layers/features/ask/__tests__/ApprovalPrompt.test.tsx": 573,
     "apps/client/src/layers/features/auth/__tests__/ActionStepUpHost.test.tsx": 593,
     "apps/client/src/layers/features/browser-handoff/__tests__/BrowserHandoffCard.test.tsx": 616,
     "apps/client/src/layers/features/canvas/__tests__/CanvasBrowserContent.test.tsx": 630,

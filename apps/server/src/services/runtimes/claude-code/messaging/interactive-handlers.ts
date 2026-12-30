@@ -12,11 +12,7 @@ import { PENDING_APPROVAL_TIMING } from '../../shared/timing/pending-approval-ti
 import { logger } from '../../../../lib/logger.js';
 import { logRefusal } from '../../../telemetry/refusals.js';
 import { NEVER_ASK_REASON_TYPE, NO_APPROVAL_SURFACE } from '@dorkos/shared/run-refusals';
-import {
-  alwaysAllowAddsOf,
-  alwaysAllowScopeOf,
-  suggestionDestinations,
-} from './always-allow-scope.js';
+import { alwaysAllowScopeOf, suggestionDestinations } from './always-allow-scope.js';
 import { alwaysAllowBreadthOf } from '../tool-gate/always-allow-breadth.js';
 import { keepAlwaysAllowToAgent } from '../tool-gate/global-server-always-allow.js';
 import {
@@ -673,23 +669,8 @@ export function handleToolApproval(
   // can answer whether wide destinations turn up often enough to be worth
   // stripping — the follow-up question DOR-1462 deliberately left open.
   const alwaysAllowScope = alwaysAllowScopeOf(context.suggestions);
-  const alwaysAllowAdds = alwaysAllowAddsOf(context.suggestions);
   // Whether that Always Allow could cover a whole MCP server, so the card asks which (DOR-4101).
   const alwaysAllowBreadth = alwaysAllowBreadthOf(toolName, context.suggestions);
-  // What the card shows, the same live and when a chat is opened again.
-  const card = {
-    toolName,
-    input: JSON.stringify(shown),
-    inputComplete: true,
-    title: context.title,
-    displayName: context.displayName,
-    description: context.description,
-    decisionReason: context.decisionReason,
-    hasSuggestions: (context.suggestions?.length ?? 0) > 0,
-    ...(alwaysAllowScope !== undefined ? { alwaysAllowScope } : {}),
-    ...(alwaysAllowBreadth !== undefined ? { alwaysAllowBreadth } : {}),
-    ...(alwaysAllowAdds !== undefined ? { alwaysAllowAdds } : {}),
-  };
   if (alwaysAllowScope !== undefined) {
     logger.info('[handleToolApproval] always-allow suggestions offered', {
       toolName,
@@ -702,11 +683,20 @@ export function handleToolApproval(
   session.eventQueue.push({
     type: 'approval_required',
     data: {
-      ...card,
       toolCallId: toolUseId,
+      toolName,
+      input: JSON.stringify(shown),
       timeoutMs: PENDING_APPROVAL_TIMING.attended.countdownMs,
       startedAt,
+      // SDK-provided rich context for the approval UI
+      title: context.title,
+      displayName: context.displayName,
+      description: context.description,
       blockedPath: context.blockedPath ?? canvasReadTarget(toolName, input, session.sdkSessionId),
+      decisionReason: context.decisionReason,
+      hasSuggestions: (context.suggestions?.length ?? 0) > 0,
+      ...(alwaysAllowScope !== undefined ? { alwaysAllowScope } : {}),
+      ...(alwaysAllowBreadth !== undefined ? { alwaysAllowBreadth } : {}),
     },
   });
   session.eventQueueNotify?.();
@@ -745,7 +735,18 @@ export function handleToolApproval(
       suggestions: context.suggestions,
       startedAt,
       startedAwake: performance.now(),
-      snapshot: { ...card, blockedPath: context.blockedPath },
+      snapshot: {
+        toolName,
+        input: JSON.stringify(shown),
+        title: context.title,
+        displayName: context.displayName,
+        description: context.description,
+        blockedPath: context.blockedPath,
+        decisionReason: context.decisionReason,
+        hasSuggestions: (context.suggestions?.length ?? 0) > 0,
+        ...(alwaysAllowScope !== undefined ? { alwaysAllowScope } : {}),
+        ...(alwaysAllowBreadth !== undefined ? { alwaysAllowBreadth } : {}),
+      },
       resolve: (result, denyReason) => {
         clearInteractionTimer(session, toolUseId);
         context.signal.removeEventListener('abort', onAbort);

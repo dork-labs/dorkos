@@ -1294,14 +1294,16 @@ The returned callback objects contain only the methods that each direction needs
 
 Common envelope-parsing logic lives in `packages/relay/src/lib/payload-utils.ts` and is exported from the `@dorkos/relay` barrel. Adapters should import these shared helpers rather than duplicating the logic:
 
-| Utility                                  | Purpose                                                                                                                                                                                                                     |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `extractAgentIdFromEnvelope(envelope)`   | Extracts the agent ID from `envelope.metadata.agentId`. Returns `undefined` if absent.                                                                                                                                      |
-| `extractSessionIdFromEnvelope(envelope)` | Extracts the session ID from `envelope.metadata.sessionId`. Returns `undefined` if absent.                                                                                                                                  |
-| `extractApprovalData(payload)`           | Parses an `approval_required` StreamEvent payload. Returns `ApprovalData` or `null`.                                                                                                                                        |
-| `escapeHtml(text)`                       | Escapes `&`, `<`, `>` for safe interpolation into Telegram HTML parse mode.                                                                                                                                                 |
-| `splitMessage(text, maxLength)`          | Splits text at paragraph/sentence boundaries, keeping code fences balanced. Platform constants: `TELEGRAM_MAX_LENGTH` (4000), `SLACK_MAX_LENGTH` (3500).                                                                    |
-| `splitTelegramHtml(markdown)`            | Splits raw Markdown first, then converts each chunk to Telegram HTML — every chunk stays within `TELEGRAM_HARD_LIMIT` (4096) with balanced tags. Use instead of `formatForPlatform` + `splitMessage` for Telegram delivery. |
+| Utility                                      | Purpose                                                                                                                                                                                                                     |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extractAgentIdFromEnvelope(envelope)`       | Extracts the agent ID from `envelope.metadata.agentId`. Returns `undefined` if absent.                                                                                                                                      |
+| `extractSessionIdFromEnvelope(envelope)`     | Extracts the session ID from `envelope.metadata.sessionId`. Returns `undefined` if absent.                                                                                                                                  |
+| `extractApprovalData(payload)`               | Parses an `approval_required` StreamEvent payload. Returns `ApprovalData` or `null`.                                                                                                                                        |
+| `formatToolDescription(toolName, input)`     | Returns a human-readable Markdown summary of a tool action for approval prompts.                                                                                                                                            |
+| `formatToolDescriptionHtml(toolName, input)` | HTML variant with the detail escaped — use for Telegram `parse_mode: 'HTML'` messages so adversarial tool input cannot break the parser.                                                                                    |
+| `escapeHtml(text)`                           | Escapes `&`, `<`, `>` for safe interpolation into Telegram HTML parse mode.                                                                                                                                                 |
+| `splitMessage(text, maxLength)`              | Splits text at paragraph/sentence boundaries, keeping code fences balanced. Platform constants: `TELEGRAM_MAX_LENGTH` (4000), `SLACK_MAX_LENGTH` (3500).                                                                    |
+| `splitTelegramHtml(markdown)`                | Splits raw Markdown first, then converts each chunk to Telegram HTML — every chunk stays within `TELEGRAM_HARD_LIMIT` (4096) with balanced tags. Use instead of `formatForPlatform` + `splitMessage` for Telegram delivery. |
 
 ```typescript
 import {
@@ -1379,7 +1381,7 @@ headlessly, it omits the capability; the suite never asserts a hollow pass.**
 | `rendersStreamEvents` | `boolean` (default `true`) — `deliver()` renders relay StreamEvents to a channel            | the StreamEvent-rendering checks (runtime fixtures set `false`)           |
 | `echoPrevention`      | `{ selfFrom, externalFrom }` — a self-identity `from` and an external `from`                | `deliver()` drops self-originated messages, selectively (no loop)         |
 | `messageSplitting`    | `{ limit, split, isValidChunk, toPlainText?, sampleMarkup? }` — the adapter's real splitter | over-limit content splits into within-limit, well-formed, lossless chunks |
-| `approvalInputSafety` | `{ render, isValid, toPlainText? }` — the adapter's real card assembly                      | adversarial tool input renders valid platform markup and shows as typed   |
+| `approvalInputSafety` | `{ render, isValid }` — the adapter's real card escaping                                    | adversarial tool input still renders valid platform markup                |
 | `duplicateInbound`    | `{ deliverTwice(relay) }` — drives one event twice, returns the publish count               | a duplicated inbound event publishes exactly once                         |
 
 ```typescript
@@ -1833,19 +1835,22 @@ When an agent encounters a tool call requiring human approval (e.g., writing a f
 
 ### Key Utilities
 
-Shared helpers in `packages/relay/src/lib/` handle the parsing and the words of the card:
+Three shared helpers in `packages/relay/src/lib/payload-utils.ts` handle the common parsing and formatting:
 
 ```typescript
-import { extractApprovalData, escapeHtml, type ApprovalData } from '../../lib/payload-utils.js';
-import { buildApprovalCard } from '../../lib/approval-card.js';
+import {
+  extractApprovalData,
+  formatToolDescription,
+  type ApprovalData,
+} from '../../lib/payload-utils.js';
 ```
 
-| Utility                         | Purpose                                                                                                                                                                                                                                                 |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `extractApprovalData(payload)`  | Parses an `approval_required` StreamEvent payload and returns `ApprovalData` (with `toolCallId`, `toolName`, `input`, `timeoutMs`, and optional `inputComplete`, `description` and `decisionReason`) or `null` if the payload is not an approval event. |
-| `buildApprovalCard(data, fits)` | Returns the words of the card: the whole request and its labelled notes, or one line and no Approve when the request is missing or `fits` says it is too long. Unescaped: the adapter escapes.                                                          |
-| `escapeHtml(text)`              | Escapes text for Telegram's HTML parse mode. Unescaped tool input makes Telegram reject the card with a 400, and the tool call hangs until timeout.                                                                                                     |
-| `clearApprovalTimeout(id)`      | Cancels a pending auto-deny timeout when the user responds before it fires. Each adapter's outbound module exports this.                                                                                                                                |
+| Utility                                      | Purpose                                                                                                                                                                                                               |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `extractApprovalData(payload)`               | Parses an `approval_required` StreamEvent payload and returns `ApprovalData` (with `toolCallId`, `toolName`, `input`, `timeoutMs`) or `null` if the payload is not an approval event.                                 |
+| `formatToolDescription(toolName, input)`     | Returns a human-readable Markdown summary of the tool action (e.g., ``wants to write to `src/index.ts` ``). Extracts context from common tool input patterns.                                                         |
+| `formatToolDescriptionHtml(toolName, input)` | Same summary as HTML with the detail escaped. Required for Telegram approval cards — unescaped tool input in a `parse_mode` message makes Telegram reject the card with a 400, and the tool call hangs until timeout. |
+| `clearApprovalTimeout(id)`                   | Cancels a pending auto-deny timeout when the user responds before it fires. Each adapter's outbound module exports this.                                                                                              |
 
 ### Approval Response Payload
 
@@ -1866,15 +1871,6 @@ Publish it as the adapter's own approval principal, `approvalBridgePrincipal(pla
 
 ### Platform Implementations
 
-**What a card shows.** The whole request, one argument to a line, from `@dorkos/shared/approval-request`. Line breaks inside a value are written `\n`, and hidden characters and long blank runs are written in words. Notes go below the request, each with a label. A card offers Approve only when all of that fits, measured on the final escaped text:
-
-| Platform | Block                                                         | Limit                                                                     |
-| -------- | ------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Slack    | `plain_text` sections, `emoji: false`, `expand: true`         | 3,000 characters in each section, 4,000 on the card, after `&<>` escaping |
-| Telegram | `<pre>` for the request, `<code>` for the tool name and notes | 4,096 characters of finished HTML, tags and entities included             |
-
-Otherwise the card has only Deny. The adapter remembers which cards those are, and ignores an approve press for one.
-
 **Slack** registers Bolt action handlers for `tool_approve` and `tool_deny` action IDs. Button clicks are acknowledged via `ack()`, the approval response is published, and the original message is updated to show the decision result with `chat.update`.
 
 **Telegram** registers a `callback_query:data` handler on the grammy bot. Inline keyboard button presses carry a compact JSON payload with a callback key that maps to the stored approval metadata via `callbackIdMap`. After publishing the response, the message is edited to show the result.
@@ -1889,7 +1885,7 @@ To support tool approvals in a custom adapter:
 
 1. **Detect the event**: In your outbound delivery logic, use `extractApprovalData(envelope.payload)` to check if a message is an approval request. If it returns non-null, render approval UI instead of a plain text message.
 
-2. **Render approval controls**: Get the words from `buildApprovalCard`, escape them, and add platform-native controls: Approve and Deny when `canApprove` is true, only Deny otherwise. Check an approve press against the card you sent, not against what the press carries. Store the `toolCallId`, `sessionId`, and `agentId` so you can reference them when the user responds.
+2. **Render approval controls**: Display the tool description (via `formatToolDescription`) and platform-native Approve/Deny buttons or controls. Store the `toolCallId`, `sessionId`, and `agentId` so you can reference them when the user responds.
 
 3. **Set a timeout**: Start a timer using `timeoutMs` from the `ApprovalData`. If the user does not respond before the timeout, the agent runtime auto-denies. You may want to update the UI to reflect expiry.
 

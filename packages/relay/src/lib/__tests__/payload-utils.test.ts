@@ -6,6 +6,8 @@ import {
   extractErrorMessage,
   formatForPlatform,
   extractApprovalData,
+  formatToolDescription,
+  formatToolDescriptionHtml,
   escapeHtml,
   splitMessage,
   splitTelegramHtml,
@@ -66,19 +68,20 @@ describe('extractApprovalData', () => {
       timeoutMs: 600000,
     });
   });
+});
 
-  it.each([
-    [true, true],
-    ['true', undefined],
-    [1, undefined],
-    [false, undefined],
-    [undefined, undefined],
-  ])('reads inputComplete %j as %j', (sent, read) => {
-    const result = extractApprovalData({
-      type: 'approval_required',
-      data: { toolCallId: 'toolu_123', toolName: 'list_notes', input: '{}', inputComplete: sent },
-    });
-    expect(result?.inputComplete).toBe(read);
+describe('formatToolDescription', () => {
+  it('describes Write tool with file path', () => {
+    expect(formatToolDescription('Write', '{"path":"src/index.ts","content":"x"}')).toBe(
+      'wants to write to `src/index.ts`'
+    );
+  });
+
+  it('truncates long Bash commands', () => {
+    const longCmd = 'a'.repeat(100);
+    const result = formatToolDescription('Bash', JSON.stringify({ command: longCmd }));
+    expect(result.length).toBeLessThan(80);
+    expect(result).toContain('...');
   });
 });
 
@@ -228,6 +231,13 @@ describe('splitTelegramHtml', () => {
 describe('escapeHtml', () => {
   it('escapes &, <, and >', () => {
     expect(escapeHtml('a < b & c > d')).toBe('a &lt; b &amp; c &gt; d');
+  });
+});
+
+describe('formatToolDescriptionHtml', () => {
+  it('escapes HTML characters in the detail', () => {
+    const result = formatToolDescriptionHtml('Write', '{"path":"src/<evil>&.ts"}');
+    expect(result).toBe('wants to write to <code>src/&lt;evil&gt;&amp;.ts</code>');
   });
 });
 

@@ -105,7 +105,6 @@ it('preserves consumed approval evidence through a same-path canonical move and 
     const prepared = grants.grant(request, actor);
     expect(prepared.kind).toBe('approval_required');
     if (prepared.kind !== 'approval_required') throw new Error('Expected actual approval');
-    expect(approvals.getPending(prepared.ticket.approvalId)?.requestText).toBe('stored');
     approvals.grant(prepared.ticket.approvalId);
     const granted = grants.grant(request, actor, prepared.ticket.token);
     if (granted.kind !== 'granted') throw new Error('Expected consumed approval');

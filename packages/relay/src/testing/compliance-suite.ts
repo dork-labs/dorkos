@@ -28,7 +28,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import type { RelayAdapter, RelayPublisher } from '../types.js';
 import type { ThreadIdCodec } from '../lib/thread-id.js';
-import type { ApprovalData } from '../lib/payload-utils.js';
 import { createMockRelayPublisher } from './mock-relay-publisher.js';
 import { createMockRelayEnvelope } from './mock-relay-envelope.js';
 
@@ -105,12 +104,10 @@ export interface AdapterCapabilities {
    * and the tool call never hangs waiting for a decision.
    */
   approvalInputSafety?: {
-    /** Render a card through the adapter's real assembly and escaping. */
-    render: (data: ApprovalData) => string;
+    /** Render tool-controlled input through the adapter's real escaping/formatting. */
+    render: (toolName: string, input: string) => string;
     /** Predicate: the rendered markup is well-formed for the platform. */
     isValid: (rendered: string) => boolean;
-    /** The text a person sees. When given, the suite checks the input shows as typed. */
-    toPlainText?: (rendered: string) => string;
   };
 
   /**
@@ -447,32 +444,19 @@ export function runAdapterComplianceSuite(options: ComplianceSuiteOptions): void
 
     if (capabilities?.approvalInputSafety) {
       const approval = capabilities.approvalInputSafety;
-      const adversarialInputs: Array<{ label: string; toolName: string; command: string }> = [
-        { label: 'backticks', toolName: 'Bash', command: 'echo `whoami`/*' },
-        { label: 'code fence', toolName: 'Bash', command: 'echo ``` *bold*' },
-        { label: 'angle brackets', toolName: 'Edit', command: '<script>alert(1)</script>' },
-        { label: 'link syntax', toolName: 'Bash', command: 'echo <https://example.com|label>' },
-        { label: 'unbalanced markdown', toolName: 'Write', command: '**bold _italic `code' },
-        { label: 'ampersands + entities', toolName: 'Bash', command: 'echo "a & b < c > d &amp;"' },
-        { label: 'markup-lookalike tags', toolName: 'Edit', command: '</pre><b>added</b><pre>' },
-        { label: 'markup in the tool name', toolName: '</code><b>x</b>`*', command: 'echo hi' },
+      const adversarialInputs: Array<{ label: string; toolName: string; input: string }> = [
+        { label: 'backticks', toolName: 'Bash', input: 'rm -rf `whoami`/*' },
+        { label: 'angle brackets', toolName: 'Edit', input: '<script>alert(1)</script>' },
+        { label: 'unbalanced markdown', toolName: 'Write', input: '**bold _italic `code' },
+        { label: 'ampersands + entities', toolName: 'Bash', input: 'echo "a & b < c > d &amp;"' },
+        { label: 'markup-lookalike tags', toolName: 'Edit', input: '</pre><b>injected</b><pre>' },
       ];
-      const { toPlainText } = approval;
       describe('approval-input safety', () => {
-        for (const { label, toolName, command } of adversarialInputs) {
+        for (const { label, toolName, input } of adversarialInputs) {
           it(`renders valid markup for adversarial input (${label})`, () => {
-            const rendered = approval.render({
-              toolCallId: 'compliance',
-              toolName,
-              input: JSON.stringify({ command }),
-              inputComplete: true,
-              timeoutMs: 0,
-            });
+            const rendered = approval.render(toolName, input);
             expect(typeof rendered).toBe('string');
             expect(approval.isValid(rendered)).toBe(true);
-            if (!toPlainText) return;
-            expect(toPlainText(rendered)).toContain(command);
-            expect(toPlainText(rendered)).toContain(toolName);
           });
         }
       });

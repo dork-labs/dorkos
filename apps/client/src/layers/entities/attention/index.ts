@@ -66,7 +66,6 @@ export {
   recordAskReceipt,
   forgetAskReceipt,
   useAskReceipt,
-  useAskReceipts,
   settleAsk,
   useSettlingAsks,
   clearAskReceipts,

@@ -20,7 +20,6 @@ import type { ApprovalBinding, ApprovalTicket } from './approval-service.js';
 import type { ApprovalRequestInput } from './approval-request-input.js';
 import type { ApprovalRow } from './approval-card.js';
 import { storedHookRequest } from './approval-completeness.js';
-import { CLEARED_REQUEST_TEXT } from '../../../lib/approvals/cleared-request-text.js';
 import { recordHookRefusal } from './computer-asks/hook-decisions.js';
 
 /** Why a declined row cannot start another review. */
@@ -253,7 +252,7 @@ export function reaskHook(
     // End any old follower before it can turn its delayed receipt into a new refusal.
     if (source.consumedAt === null)
       db.update(approvals)
-        .set({ consumedAt: new Date().toISOString(), ...CLEARED_REQUEST_TEXT })
+        .set({ consumedAt: new Date().toISOString() })
         .where(eq(approvals.id, id))
         .run();
     return undefined;

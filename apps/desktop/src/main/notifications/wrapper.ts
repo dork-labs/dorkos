@@ -2,7 +2,7 @@ import { Notification } from 'electron';
 
 /**
  * The thin seam between the notification pipeline (`notifications/index.ts`)
- * and the OS's own native notification, so a test can drive Deny/Reply
+ * and the OS's own native notification, so a test can drive Allow/Deny/Reply
  * and click behaviour without a real Electron runtime (spec
  * `notification-system`, Desktop section).
  *
@@ -15,7 +15,7 @@ import { Notification } from 'electron';
 
 /** One macOS action button on a notification banner. Ignored on platforms that don't support `actions`. */
 export interface NativeNotificationAction {
-  /** Button label, already written for a person, e.g. `Deny`. */
+  /** Button label, already written for a person, e.g. `Allow`. */
   label: string;
 }
 

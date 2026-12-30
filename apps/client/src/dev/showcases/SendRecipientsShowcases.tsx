@@ -79,6 +79,10 @@ export function SendRecipientsShowcases() {
                 label: i === 0 ? 'Recipient email' : 'BCC',
                 address: `member${i + 1}@garden-club.example`,
               })),
+              everything: [
+                { label: 'Subject', value: 'Spring planting day', depth: 0 },
+                { label: 'Body', value: 'See you all at the garden on Saturday.', depth: 0 },
+              ],
             }),
           ]}
         />
@@ -97,7 +101,7 @@ export function SendRecipientsShowcases() {
                 })),
                 recipientsCut: 3,
               },
-              { cannotAllow: true, requestText: 'on-card' }
+              { cannotAllow: true }
             ),
           ]}
         />
@@ -116,7 +120,7 @@ export function SendRecipientsShowcases() {
                 ],
                 recipientsShortened: 1,
               },
-              { cannotAllow: true, requestText: 'on-card' }
+              { cannotAllow: true }
             ),
           ]}
         />

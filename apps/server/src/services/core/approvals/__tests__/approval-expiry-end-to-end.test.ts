@@ -96,7 +96,6 @@ describe('nobody answers, and the agent is told', () => {
 
   it('carries the expiry all the way into the prompt, on every runtime', async () => {
     const { approvalId } = approvals.request({
-      wholeRequest: { arguments: {} },
       ...BINDING,
       summary: 'Unregister "scout"',
       requestingSession: { sessionId, cwd: h.home },
@@ -136,7 +135,6 @@ describe('nobody answers, and the agent is told', () => {
   it('delivers a retired grant once without erasing the original decision', async () => {
     stop();
     const ticket = approvals.request({
-      wholeRequest: { arguments: {} },
       capabilityId: 'fixture.old.archive',
       inputHash: BINDING.inputHash,
       summary: 'Retire a test action',
@@ -163,7 +161,6 @@ describe('nobody answers, and the agent is told', () => {
   it('preserves the original verdict when an ordinary granted token expires before use', async () => {
     stop();
     const ticket = approvals.request({
-      wholeRequest: { arguments: {} },
       ...BINDING,
       summary: 'An ordinary approved action',
       requestingSession: { sessionId, cwd: h.home },
@@ -180,7 +177,6 @@ describe('nobody answers, and the agent is told', () => {
 
   it('opens exactly one turn, and no second one on a later consume', async () => {
     const ticket = approvals.request({
-      wholeRequest: { arguments: {} },
       ...BINDING,
       summary: 'Unregister "scout"',
       requestingSession: { sessionId, cwd: h.home },
@@ -199,7 +195,6 @@ describe('nobody answers, and the agent is told', () => {
 
   it('tells a waiting hold once, and never also out of band', async () => {
     const { approvalId } = approvals.request({
-      wholeRequest: { arguments: {} },
       ...BINDING,
       summary: 'Unregister "scout"',
       requestingSession: { sessionId, cwd: h.home },

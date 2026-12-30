@@ -265,13 +265,7 @@ describe('a reason never costs the card', () => {
   });
 
   it('still raises it when the reason can’t be saved as it is', () => {
-    const wholeRequest = { arguments: {} };
-    const base = {
-      capabilityId: 'tasks.delete',
-      inputHash: 'h',
-      summary: 'Delete a task',
-      wholeRequest,
-    };
+    const base = { capabilityId: 'tasks.delete', inputHash: 'h', summary: 'Delete a task' };
     const reads = [{ kind: 'website', host: 'not a host' }];
     approvals.request({ ...base, markReason: { kind: 'reads', reads, more: 0 } as never });
     approvals.request({
@@ -286,12 +280,7 @@ describe('a reason never costs the card', () => {
   });
 
   it('reads a card from before the column as can’t tell, and an unmarked card as nothing', () => {
-    const base = {
-      capabilityId: 'connectors.execute_write',
-      inputHash: 'h',
-      summary: 'Send',
-      wholeRequest: { arguments: {} },
-    };
+    const base = { capabilityId: 'connectors.execute_write', inputHash: 'h', summary: 'Send' };
     const serviceAction = {
       serviceId: 'gmail',
       serviceName: 'Gmail',

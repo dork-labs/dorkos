@@ -237,23 +237,3 @@ describe('toRawSessionEvent — tools, prompts, status and background work', () 
     });
   }
 });
-
-describe('toRawSessionEvent — what an approval carries', () => {
-  const approval = (data: Record<string, unknown>) =>
-    toRawSessionEvent({
-      type: 'approval_required',
-      data: { toolCallId: 'a1', toolName: 'Bash', input: '{}', ...data },
-    } as unknown as StreamEvent);
-
-  it('reads inputComplete only from a plain true', () => {
-    expect(approval({ inputComplete: true })).toMatchObject({ inputComplete: true });
-    for (const value of [undefined, false, 'true', 1, null]) {
-      expect(approval({ inputComplete: value })).not.toHaveProperty('inputComplete');
-    }
-  });
-
-  it('carries what Always allow adds, and only as a list of lines', () => {
-    expect(approval({ alwaysAllowAdds: ['Read'] })).toMatchObject({ alwaysAllowAdds: ['Read'] });
-    expect(approval({ alwaysAllowAdds: ['Read', 1] })).not.toHaveProperty('alwaysAllowAdds');
-  });
-});

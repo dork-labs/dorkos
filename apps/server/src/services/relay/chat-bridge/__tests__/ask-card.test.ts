@@ -176,35 +176,6 @@ describe('BridgedAskDelivery', () => {
     expect(options.serverBridgePrincipal).toBe(true);
   });
 
-  it('carries what the card needs to show the request and its notes', async () => {
-    startDelivery();
-
-    park(ROOM_SESSION, {
-      ...approvalEvent(),
-      inputComplete: true,
-      description: 'Clear the build folder',
-      decisionReason: 'Needs a yes',
-    });
-    await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(1));
-
-    const [, payload] = publish.mock.calls[0] as [string, { data: Record<string, unknown> }];
-    expect(payload.data).toMatchObject({
-      inputComplete: true,
-      description: 'Clear the build folder',
-      decisionReason: 'Needs a yes',
-    });
-  });
-
-  it('leaves inputComplete off when the runtime did not set it', async () => {
-    startDelivery();
-
-    park(ROOM_SESSION, approvalEvent());
-    await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(1));
-
-    const [, payload] = publish.mock.calls[0] as [string, { data: Record<string, unknown> }];
-    expect(payload.data).not.toHaveProperty('inputComplete');
-  });
-
   const questionEvent = {
     type: 'question_prompt',
     id: 'q-1',

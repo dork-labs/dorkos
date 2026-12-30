@@ -164,7 +164,6 @@ describe('a stored subject folder', () => {
         capabilityId: 'demo.move',
         inputHash: 'hash',
         summary: 'Move Deputy',
-        wholeRequest: { arguments: {} },
         subject: { kind: 'agent', label: 'Deputy', id: '01KX', place: '/srv/dep‮uty' },
       },
       60_000

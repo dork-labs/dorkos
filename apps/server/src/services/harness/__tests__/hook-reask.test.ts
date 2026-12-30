@@ -52,7 +52,6 @@ const input = (request = full) => ({
   ...hookProjectionBinding(request, true),
   summary: summariseHookProjection(request),
   detail: describeHookProjection(request),
-  wholeRequest: { arguments: {} },
   passive: true,
   packageRequest: {
     kind: 'hooks' as const,
@@ -97,7 +96,6 @@ describe('individual hook re-asks', () => {
     const source = declined();
     const next = service.reaskHook(source.approvalId, input());
     expect(typeof next).toBe('object');
-    expect(service.listPending()[0]).toMatchObject({ requestText: 'on-card' });
     expect(service.reaskHook(source.approvalId, input())).toBe('already_reasked');
     expect(isHookProjectionRefused(full)).toBe(true);
     expect(config.harness.approvedHooks).toEqual([]);
@@ -134,7 +132,6 @@ describe('individual hook re-asks', () => {
       service.reaskHook(pending.approvalId, input({ ...full, projectPath: '/workspaces/other' }))
     ).toBe('unavailable');
     const other = service.request({
-      wholeRequest: { arguments: {} },
       capabilityId: 'marketplace.uninstall',
       inputHash: 'other',
       summary: 'Remove package',

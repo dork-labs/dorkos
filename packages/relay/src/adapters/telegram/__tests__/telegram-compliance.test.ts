@@ -11,7 +11,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { TelegramAdapter } from '../index.js';
-import { buildTelegramApprovalCard } from '../approval-card.js';
+import { buildApprovalCardHtml } from '../outbound.js';
 import { TelegramThreadIdCodec } from '../../../lib/thread-id.js';
 import { splitTelegramHtml, TELEGRAM_HARD_LIMIT } from '../../../lib/payload-utils.js';
 import { runAdapterComplianceSuite } from '../../../testing/index.js';
@@ -107,11 +107,10 @@ describe('Telegram — capability compliance', () => {
         sampleMarkup: buildRichSample(),
       },
       approvalInputSafety: {
-        // The REAL card assembly from approval-card.ts — not a test-local mirror, so
+        // The REAL card assembly from outbound.ts — not a test-local mirror, so
         // a regression dropping escapeHtml from the shipped card fails here.
-        render: (data) => buildTelegramApprovalCard(data).html,
+        render: buildApprovalCardHtml,
         isValid: isBalancedTelegramHtml,
-        toPlainText: telegramToPlainText,
       },
     },
   });

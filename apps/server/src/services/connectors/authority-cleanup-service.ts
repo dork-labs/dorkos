@@ -12,7 +12,6 @@ import {
   type Db,
 } from '@dorkos/db';
 import { ACCESS_ENDED_COPY } from '@dorkos/shared/connector-schemas';
-import { CLEARED_REQUEST_TEXT } from '../../lib/approvals/cleared-request-text.js';
 import type { ConnectorAuthorityCleanupPort } from './authority-cleanup-port.js';
 
 /** Construction options for exact connector authority cleanup. */
@@ -69,14 +68,10 @@ export class ConnectorAuthorityCleanupService implements ConnectorAuthorityClean
           denyReason: ACCESS_ENDED_COPY.connection_removed,
           decidedAt: now,
           consumedAt: now,
-          ...CLEARED_REQUEST_TEXT,
         })
         .where(and(approvalScope, eq(approvals.state, 'pending')))
         .run();
-      tx.update(approvals)
-        .set({ consumedAt: now, ...CLEARED_REQUEST_TEXT })
-        .where(approvalScope)
-        .run();
+      tx.update(approvals).set({ consumedAt: now }).where(approvalScope).run();
 
       const reviewScope = eq(connectorReviewRequests.connectionId, input.connectionId);
       tx.update(connectorReviewRequests)
@@ -128,14 +123,10 @@ export class ConnectorAuthorityCleanupService implements ConnectorAuthorityClean
           denyReason: ACCESS_ENDED_COPY[input.reason],
           decidedAt: now,
           consumedAt: now,
-          ...CLEARED_REQUEST_TEXT,
         })
         .where(and(approvalScope, eq(approvals.state, 'pending')))
         .run();
-      tx.update(approvals)
-        .set({ consumedAt: now, ...CLEARED_REQUEST_TEXT })
-        .where(approvalScope)
-        .run();
+      tx.update(approvals).set({ consumedAt: now }).where(approvalScope).run();
 
       const reviewIdentityScope = input.connectionId
         ? and(

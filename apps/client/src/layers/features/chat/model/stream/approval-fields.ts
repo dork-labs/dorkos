@@ -15,7 +15,6 @@ export function approvalFieldsOf(event: Extract<SessionEvent, { type: 'approval_
   return {
     interactiveType: 'approval' as const,
     input: event.input,
-    approvalInputComplete: event.inputComplete,
     status: 'pending' as const,
     // The countdown and its draining bar are both gated on `timeoutMs`: the
     // card renders without a deadline anywhere on it when the emission omits
@@ -32,6 +31,5 @@ export function approvalFieldsOf(event: Extract<SessionEvent, { type: 'approval_
     approvalHasSuggestions: event.hasSuggestions,
     approvalAlwaysAllowScope: event.alwaysAllowScope,
     approvalAlwaysAllowBreadth: event.alwaysAllowBreadth,
-    approvalAlwaysAllowAdds: event.alwaysAllowAdds,
   };
 }

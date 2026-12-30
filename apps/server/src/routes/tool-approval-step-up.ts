@@ -1,6 +1,5 @@
 /** An "Always allow" for a runtime's tool, bound to the full pending request. */
 import type { SessionAnswerRequest } from '@dorkos/shared/schemas';
-import { requestNoteLabel, requestNotes } from '@dorkos/shared/approval-request';
 import { toolApprovalHash } from '@dorkos/shared/approval-text';
 import type { StepUpStatement } from '../services/core/capabilities/declarations/step-up-hold.js';
 import { peekProjector } from '../services/session/session-state-projector.js';
@@ -53,11 +52,7 @@ export function toolApprovalStatement(
     },
     reason: [
       request.title ?? request.displayName ?? request.toolName,
-      ...requestNotes({
-        toolName: request.toolName,
-        input: request.input,
-        description: request.description,
-      }).map((note) => `${requestNoteLabel(note)} ${note.text}`),
+      request.description,
       request.input,
     ]
       .filter(Boolean)

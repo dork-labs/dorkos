@@ -262,7 +262,6 @@ export class DocChannelGrants extends DocChannelGrantRevalidation {
             inputHash: prepared.inputHash,
             summary: `Allow document events on route ${prepared.route.id}.`,
             detail,
-            wholeRequest: { arguments: prepared.bindingInput },
             area: null,
           });
           return { kind: 'approval_required', ticket };

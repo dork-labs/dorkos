@@ -313,7 +313,6 @@ describe('a paid run at the permission gate', () => {
 
   it('never reads a yes on an ordinary card as a yes to spend (Security Must 2)', () => {
     const ordinary = approvals.request({
-      wholeRequest: { arguments: {} },
       capabilityId: 'connectors.execute_write',
       inputHash: 'input-hash',
       summary: 'Send a message.',

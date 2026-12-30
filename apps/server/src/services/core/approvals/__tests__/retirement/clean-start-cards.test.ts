@@ -22,7 +22,6 @@ afterEach(async () => {
 
 it('takes the open card away, takes no yes for it, and tells the chat it can ask again', () => {
   const card = f.service.request({
-    wholeRequest: { arguments: {} },
     capabilityId: CARD,
     inputHash: 'spin-off-clear:made-up.hash',
     summary: 'Allow, and it starts without the limits.',

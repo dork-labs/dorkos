@@ -36,20 +36,11 @@ describe('ApprovalService', () => {
 
   it('records a person’s own yes only for a document route, with no broadcast', () => {
     expect(() =>
-      service.recordOwnAnswer({
-        wholeRequest: { arguments: {} },
-        ...BINDING,
-        summary: 'Uninstall "sentry-monitor"',
-      })
+      service.recordOwnAnswer({ ...BINDING, summary: 'Uninstall "sentry-monitor"' })
     ).toThrow(/Only ui.approve_doc_route/);
     expect(db.select().from(approvals).all()).toHaveLength(0);
     const ticket = service.recordOwnAnswer(
-      {
-        wholeRequest: { arguments: {} },
-        ...BINDING,
-        capabilityId: 'ui.approve_doc_route',
-        summary: 'Allow document events.',
-      },
+      { ...BINDING, capabilityId: 'ui.approve_doc_route', summary: 'Allow document events.' },
       'user-1'
     );
     const row = db.select().from(approvals).where(eq(approvals.id, ticket.approvalId)).get();
@@ -61,7 +52,6 @@ describe('ApprovalService', () => {
   /** Ask for approval of the standard action. */
   function requestOne(requestedBy = 'dorkbot') {
     return service.request({
-      wholeRequest: { arguments: {} },
       ...BINDING,
       summary: 'Uninstall "sentry-monitor"',
       requestedBy,
@@ -114,8 +104,6 @@ describe('ApprovalService', () => {
           alwaysOffered: false,
           summary: 'Uninstall "sentry-monitor"',
           requestedBy: 'ops-agent',
-          // Where the request text is; never the text itself.
-          requestText: 'on-card',
           requestedAt: expect.any(String),
           expiresAt: ticket.expiresAt,
           // The display code a remote confirmation matches (DOR-3648).
@@ -135,7 +123,6 @@ describe('ApprovalService', () => {
       // the single choke point that has to hold.
       const live = 'f3a9c1d47b8e5026aa11bb22cc33dd44';
       service.request({
-        wholeRequest: { arguments: {} },
         ...BINDING,
         summary: `Uninstall "sentry-monitor" using ${live}`,
         requestedBy: `agent ${live}`,
@@ -149,12 +136,7 @@ describe('ApprovalService', () => {
     });
 
     it('caps a requester label so a self-chosen name cannot flood the card', () => {
-      service.request({
-        wholeRequest: { arguments: {} },
-        ...BINDING,
-        summary: 'Uninstall',
-        requestedBy: 'A'.repeat(500),
-      });
+      service.request({ ...BINDING, summary: 'Uninstall', requestedBy: 'A'.repeat(500) });
 
       const [pending] = service.listPending();
       expect(pending.requestedBy!.length).toBeLessThanOrEqual(60);
@@ -173,7 +155,6 @@ describe('ApprovalService', () => {
         operationRevisionId: 'revision-a',
       } as const;
       const ticket = service.request({
-        wholeRequest: { arguments: {} },
         ...BINDING,
         summary: 'Delete a remote record',
         connectorAuthority,
@@ -291,7 +272,6 @@ describe('ApprovalService', () => {
 
     it('treats a hash of the same input written in another key order as a match', () => {
       const ticket = service.request({
-        wholeRequest: { arguments: {} },
         capabilityId: 'workspace.delete',
         inputHash: hashApprovalInput({ name: 'scratch', purge: true }),
         summary: 'Delete the scratch workspace',
@@ -425,11 +405,7 @@ describe('ApprovalService', () => {
 
   it('reports expired, not mismatched, for a stale token with the wrong binding', () => {
     vi.useFakeTimers();
-    const ticket = service.request({
-      wholeRequest: { arguments: {} },
-      ...BINDING,
-      summary: 'Uninstall "sentry-monitor"',
-    });
+    const ticket = service.request({ ...BINDING, summary: 'Uninstall "sentry-monitor"' });
     service.grant(ticket.approvalId);
 
     vi.advanceTimersByTime(APPROVAL_TTL_MS + 1000);
@@ -444,7 +420,6 @@ describe('ApprovalService', () => {
 
   it('shortens a summary too long for a card instead of storing an unrenderable row', () => {
     const ticket = service.request({
-      wholeRequest: { arguments: {} },
       ...BINDING,
       summary: 'x'.repeat(APPROVAL_SUMMARY_MAX_LENGTH + 200),
     });

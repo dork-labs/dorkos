@@ -25,11 +25,7 @@ afterEach(() => {
 
 describe('who said yes', () => {
   it('hands back the signed-in account that granted it', () => {
-    const ticket = service.request({
-      wholeRequest: { arguments: {} },
-      ...binding,
-      summary: 'Change a setting.',
-    });
+    const ticket = service.request({ ...binding, summary: 'Change a setting.' });
     service.grant(ticket.approvalId, 'user_owner');
     expect(service.consume(ticket.token, binding)).toMatchObject({
       outcome: 'granted',
@@ -38,11 +34,7 @@ describe('who said yes', () => {
   });
 
   it('says nothing about who when nobody was signed in', () => {
-    const ticket = service.request({
-      wholeRequest: { arguments: {} },
-      ...binding,
-      summary: 'Change a setting.',
-    });
+    const ticket = service.request({ ...binding, summary: 'Change a setting.' });
     service.grant(ticket.approvalId);
     const result = service.consume(ticket.token, binding);
     expect(result.outcome).toBe('granted');

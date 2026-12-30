@@ -1,1 +1,0 @@
-ALTER TABLE `approvals` ADD `request_text` text;

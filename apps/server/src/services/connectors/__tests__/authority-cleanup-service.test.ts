@@ -71,8 +71,6 @@ describe('ConnectorAuthorityCleanupService', () => {
           connectorConnectionId: scope.connectionId,
           connectorOperationRevisionId: 'revision-a',
           summary: 'Run one connector operation.',
-          requestText: 'stored',
-          fullDetail: '[{"name":"body","value":"made-up"}]',
           state: 'pending',
           createdAt: NOW,
           expiresAt: '2026-09-06T14:00:00.000Z',
@@ -173,16 +171,10 @@ describe('ConnectorAuthorityCleanupService', () => {
 
     expect(
       db.select().from(approvals).where(eq(approvals.id, 'approval-target')).get()
-    ).toMatchObject({
-      state: 'denied',
-      decidedAt: CLEANED,
-      consumedAt: CLEANED,
-      requestText: 'stored',
-      fullDetail: null,
-    });
+    ).toMatchObject({ state: 'denied', decidedAt: CLEANED, consumedAt: CLEANED });
     expect(
       db.select().from(approvals).where(eq(approvals.id, 'approval-other-connection')).get()
-    ).toMatchObject({ state: 'pending', consumedAt: null, fullDetail: expect.any(String) });
+    ).toMatchObject({ state: 'pending', consumedAt: null });
     expect(
       db.select().from(approvals).where(eq(approvals.id, 'approval-other-agent')).get()
     ).toMatchObject({ state: 'pending', consumedAt: null });

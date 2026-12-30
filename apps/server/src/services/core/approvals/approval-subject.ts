@@ -60,13 +60,11 @@ import {
   type ApprovalSubject,
   type ApprovalSubjectKind,
 } from '@dorkos/shared/approval-schemas';
-import type { RequestField } from '@dorkos/shared/approval-request';
 import { homeForShortFolders } from '../../../lib/boundary.js';
 
 import {
   joinSummaryFields,
   readApprovalInputPath,
-  redactSecretsInText,
   renderRequesterLabel,
   summaryFields,
 } from './approval-summary.js';
@@ -134,29 +132,6 @@ export function resetApprovalSubjectResolvers(): void {
 }
 
 /**
- * A subject as its card names it, with the whole of any name the card
- * shortens. `wholeNames` never leaves the server and is not a stored column: it
- * goes with the request text the person can read behind the card.
- */
-export interface SubjectOnCard extends ApprovalSubject {
-  wholeNames?: readonly RequestField[];
-}
-
-/** Add what the card shortened of a subject's name, id and folder. */
-function withWholeNames(subject: ApprovalSubject, named: NamedSubject): SubjectOnCard {
-  const wholeNames: RequestField[] = [];
-  if (subject.label !== redactSecretsInText(named.label)) {
-    wholeNames.push({ name: `Full ${subject.kind} name`, value: named.label });
-  }
-  if (subject.id !== redactSecretsInText(named.id)) {
-    wholeNames.push({ name: `Full ${subject.kind} id`, value: named.id });
-  }
-  // The card writes a folder in short form, so any folder is kept whole.
-  if (named.place) wholeNames.push({ name: 'Full folder', value: named.place });
-  return wholeNames.length > 0 ? { ...subject, wholeNames } : subject;
-}
-
-/**
  * Name the thing an action would act on, or answer that it cannot.
  *
  * @param declaration - The action's subject declaration, when it has one.
@@ -167,7 +142,7 @@ function withWholeNames(subject: ApprovalSubject, named: NamedSubject): SubjectO
 export async function resolveApprovalSubject(
   declaration: ApprovalSubjectDeclaration | undefined,
   input: unknown
-): Promise<SubjectOnCard | undefined> {
+): Promise<ApprovalSubject | undefined> {
   if (!declaration) return undefined;
 
   const raw = readApprovalInputPath(input, declaration.field);
@@ -189,16 +164,13 @@ export async function resolveApprovalSubject(
   }
   if (!label) return undefined;
 
-  return withWholeNames(
-    {
-      kind: declaration.kind,
-      // Capped and swept exactly as a requester's own display name is, and for the
-      // identical reason: both are names an agent can choose for itself.
-      label: renderRequesterLabel(label),
-      id: renderRequesterLabel(raw),
-    },
-    { label, id: raw }
-  );
+  return {
+    kind: declaration.kind,
+    // Capped and swept exactly as a requester's own display name is, and for the
+    // identical reason: both are names an agent can choose for itself.
+    label: renderRequesterLabel(label),
+    id: renderRequesterLabel(raw),
+  };
 }
 
 /**
@@ -217,20 +189,17 @@ export async function resolveApprovalSubject(
 export function namedSubject(
   kind: ApprovalSubjectKind,
   named: { label: string; id: string; place?: string }
-): SubjectOnCard | undefined {
+): ApprovalSubject | undefined {
   if (!named.label || !named.id) return undefined;
   const place = named.place
     ? approvalSubjectPlace(revealHiddenApprovalText(named.place), homeForShortFolders())
     : undefined;
-  return withWholeNames(
-    {
-      kind,
-      label: renderRequesterLabel(named.label),
-      id: renderRequesterLabel(named.id),
-      ...(place ? { place } : {}),
-    },
-    named
-  );
+  return {
+    kind,
+    label: renderRequesterLabel(named.label),
+    id: renderRequesterLabel(named.id),
+    ...(place ? { place } : {}),
+  };
 }
 
 /** A subject an action names itself: its name, id and, for a folder, where it lives. */
@@ -256,7 +225,7 @@ export type SubjectBinding = { id: string; place: string | null } | null;
 async function describedSubject(
   kind: ApprovalSubjectKind,
   describe: () => Promise<NamedSubject | undefined>
-): Promise<{ subject: SubjectOnCard | undefined; binding: SubjectBinding }> {
+): Promise<{ subject: ApprovalSubject | undefined; binding: SubjectBinding }> {
   let named: NamedSubject | undefined;
   try {
     named = await describe();
@@ -306,7 +275,7 @@ export async function subjectOfCall<D, I, C>(
   deps: D,
   input: I,
   context: C
-): Promise<{ subject: SubjectOnCard | undefined; binding?: SubjectBinding }> {
+): Promise<{ subject: ApprovalSubject | undefined; binding?: SubjectBinding }> {
   const { describeApprovalSubject: describe, approvalSubject } = action;
   if (!describe || !approvalSubject) {
     return { subject: await resolveApprovalSubject(approvalSubject, input) };

@@ -38,10 +38,11 @@ import {
 } from '../capabilities/capability-definition.js';
 import { registerPreGateRefusal } from '../capabilities/pre-gate-refusals.js';
 import { recordMarkRefused, turnIsClean } from './outside-words/outside-words-turn.js';
+import { redactSecretsInText } from '../approvals/approval-summary.js';
+import { hasHiddenCardCharacters } from '../../harness/hook-card.js';
 import { validateBoundaryOrDorkHome } from '../../../lib/boundary.js';
 import type { AgentToolDeps } from '../agent-tool-kit/agent-tool-kit.js';
 import { agentSelectorSchema } from './agent-file-inputs.js';
-import { boundariesContentProblem, cardWouldHide } from './agent-files/hidden-content.js';
 import {
   agentUpdateFailure,
   jsonResult,
@@ -121,11 +122,18 @@ const SELF_TARGET_REFUSAL =
 
 /**
  * Why the card would not show `content` exactly as it is written, or `null`.
+ * The card's detail is swept for token-shaped runs (`redactSecretsInText`), so a
+ * hex-encoded payload would read as "(hidden)" while the raw bytes land on disk;
+ * invisible and direction-changing characters reach the card unseen. Package
+ * cards refuse both the same way (`cannotAllowCard`).
  *
  * @param content - The file content.
  */
 function agentConfigContentProblem(content: unknown): string | null {
-  return typeof content === 'string' && cardWouldHide(content) ? HIDDEN_CONTENT_REFUSAL : null;
+  if (typeof content !== 'string') return null;
+  if (redactSecretsInText(content) !== content) return HIDDEN_CONTENT_REFUSAL;
+  if (hasHiddenCardCharacters(content.replace(/[\n\t]/g, ''))) return HIDDEN_CONTENT_REFUSAL;
+  return null;
 }
 
 /** Whether a folder the caller named by path is its own agent folder. */
@@ -142,11 +150,6 @@ async function realOrResolved(p: string): Promise<string> {
     return path.resolve(p);
   }
 }
-
-// Before the gate, so nobody is asked to allow a text the card can't show whole.
-registerPreGateRefusal('operator.update_agent_boundaries', (input) =>
-  boundariesContentProblem((input as { nopeContent?: unknown } | undefined)?.nopeContent)
-);
 
 // Before the gate, so no level, card or saved Allowed reaches a write that
 // could leave the folder, that outside words asked for, that the card would

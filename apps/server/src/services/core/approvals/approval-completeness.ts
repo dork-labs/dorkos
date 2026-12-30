@@ -55,11 +55,8 @@ const packageRequest = z.discriminatedUnion('kind', [hookRequest, globalRequest]
 /** Full decision-bearing input for the two package execution cards. */
 export type PackageApprovalRequest = z.infer<typeof packageRequest>;
 
-/** The parts of a request a package card's stored columns are made from. */
-type PackageCardInput = Pick<ApprovalRequestInput, 'capabilityId' | 'detail' | 'packageRequest'>;
-
 /** Only the two package execution cards require a full stored request. */
-export function requiresCompleteCard(capabilityId: string): boolean {
+function requiresCompleteCard(capabilityId: string): boolean {
   return (
     capabilityId === 'harness.project_hooks' ||
     capabilityId === 'marketplace.activate_global_plugin'
@@ -67,7 +64,7 @@ export function requiresCompleteCard(capabilityId: string): boolean {
 }
 
 /** Store the full request only when it fits and contains no secret-shaped text. */
-export function storablePackageRequest(input: PackageCardInput): string | null {
+export function storablePackageRequest(input: ApprovalRequestInput): string | null {
   if (!requiresCompleteCard(input.capabilityId) || !input.packageRequest) return null;
   const parsed = packageRequest.safeParse(input.packageRequest);
   if (!parsed.success) return null;
@@ -104,58 +101,19 @@ function hidesARecipient(serviceAction: string | null | undefined): boolean {
   return parsed.recipientsCut !== undefined || parsed.recipientsShortened !== undefined;
 }
 
-/** What a package card is rebuilt and checked from. */
-type PackageCardRow = Pick<
-  ApprovalRow,
-  'capabilityId' | 'inputHash' | 'packageRequest' | 'summary' | 'detail'
->;
-
-/**
- * Whether a card can only be declined: a send hides a recipient, the request
- * text is not on the card or stored behind it, or a package card can't be
- * rebuilt whole. Read at every card, grant and token retry.
- *
- * @param row - The stored row.
- */
+/** Rebuild from full input at every read, grant and token retry; never infer from ellipses. */
 export function cannotAllowCard(
-  row: PackageCardRow & Pick<ApprovalRow, 'serviceAction' | 'requestText'>
+  row: Pick<
+    ApprovalRow,
+    'capabilityId' | 'inputHash' | 'packageRequest' | 'summary' | 'detail' | 'serviceAction'
+  >
 ): boolean {
   try {
     if (hidesARecipient(row.serviceAction)) return true;
   } catch {
     return true;
   }
-  // Too long, missing, never recorded, or a word this build doesn't know.
-  if (row.requestText !== 'on-card' && row.requestText !== 'stored') return true;
-  return requiresCompleteCard(row.capabilityId) && !isWholePackageCard(row);
-}
-
-/**
- * What a no on a card says: `refused` when the person could have allowed it,
- * `incomplete` when they could only decline. Kept for package execution cards
- * alone, whose no is a lasting answer.
- *
- * @param row - The stored row being declined.
- */
-export function declineKindOf(
-  row: Parameters<typeof cannotAllowCard>[0]
-): 'incomplete' | 'refused' | null {
-  if (!requiresCompleteCard(row.capabilityId)) return null;
-  return cannotAllowCard(row) ? 'incomplete' : 'refused';
-}
-
-/**
- * Whether a package execution card shows its whole request, rebuilt from the
- * full input; never inferred from ellipses. False for any other card.
- *
- * @param row - The row, stored or about to be.
- */
-export function isWholePackageCard(row: PackageCardRow): boolean {
-  return requiresCompleteCard(row.capabilityId) && !packageCardHidesSomething(row);
-}
-
-/** Whether a package card can't be rebuilt exactly from its full request. */
-function packageCardHidesSomething(row: PackageCardRow): boolean {
+  if (!requiresCompleteCard(row.capabilityId)) return false;
   try {
     const full = packageRequest.parse(JSON.parse(row.packageRequest ?? 'null'));
     if (full.kind === 'hooks') {
@@ -173,6 +131,8 @@ function packageCardHidesSomething(row: PackageCardRow): boolean {
         row.detail !== describeHookProjection(full.request) ||
         storablePackageDetail({
           capabilityId: row.capabilityId,
+          inputHash: row.inputHash,
+          summary,
           detail: row.detail ?? undefined,
           packageRequest: full,
         }) !== row.detail
@@ -209,7 +169,7 @@ export function incompletePackageLabel(stored: string | null): string {
 }
 
 /** Preserve server file fingerprints only in an exact, safely rebuilt hook disclosure. */
-export function storablePackageDetail(input: PackageCardInput): string | null {
+export function storablePackageDetail(input: ApprovalRequestInput): string | null {
   if (input.detail === undefined) return null;
   const full = input.packageRequest;
   if (

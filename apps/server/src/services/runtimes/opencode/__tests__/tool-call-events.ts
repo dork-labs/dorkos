@@ -1,6 +1,6 @@
 /**
- * The events OpenCode sends before a tool call's ask: the assistant message, then the call itself,
- * pending with no input and then running with all of it. The shell guard reads a `bash` call's folder from that input, so a harness that
+ * The events OpenCode sends before a tool call's ask: the assistant message, then the call itself
+ * with its input. The shell guard reads a `bash` call's folder from that input, so a harness that
  * raises an ask should send these first, as the live wire does (`live-capture-replay.test.ts`).
  */
 import {
@@ -10,7 +10,6 @@ import {
   partUpdated,
   toolPart,
   toolStatePending,
-  toolStateRunning,
 } from './opencode-sse-fixtures.js';
 
 /**
@@ -34,9 +33,14 @@ export function pushToolCall(
   connection.push(
     globalEvent(directory, messageUpdated(assistantMessage(sessionID, { id: messageID })))
   );
-  for (const state of [toolStatePending({}), toolStateRunning({ command: 'rm -rf dist' })]) {
-    connection.push(
-      globalEvent(directory, partUpdated(toolPart(sessionID, callID, tool, state, { messageID })))
-    );
-  }
+  connection.push(
+    globalEvent(
+      directory,
+      partUpdated(
+        toolPart(sessionID, callID, tool, toolStatePending({ command: 'rm -rf dist' }), {
+          messageID,
+        })
+      )
+    )
+  );
 }

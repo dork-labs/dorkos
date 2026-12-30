@@ -26,9 +26,9 @@ DorkOS gives you control over what Claude does during a session. When tool appro
 
 When Claude wants to use a tool (writing a file, running a command, editing code), a tool approval card appears in the chat. The card shows:
 
-- **Tool name**: in the title, with the server's name when the tool comes from one
-- **The request**: the command, or every parameter by name. A long one scrolls inside the card
-- **Notes**: what the agent says about it, with a label, and the blocked file path (when applicable)
+- **Tool name**: a display name for the operation Claude wants to perform
+- **Context details**: SDK-provided description, the decision reason, and the blocked file path (when applicable)
+- **Tool input**: parameters for the tool (file paths, command arguments, search terms)
 - **Action buttons**: Approve, Always Allow (when available), and Deny
 
 <Steps>
@@ -89,16 +89,16 @@ This is different from **Always allow** on a DorkOS request card, which remember
 
 ## Batch Approvals
 
-When Claude fires multiple tool calls concurrently, a **group card** appears above the active approval card. It lists each request, numbered, and provides:
+When Claude fires multiple tool calls concurrently, a **batch approval bar** appears above the active approval card. It shows the count of pending approvals and provides:
 
-- **Allow all**: approve every request on the card at once
-- **Don't allow any**: deny every request on the card at once
+- **Approve All**: approve every queued tool call at once
+- **Deny All**: deny every queued tool call at once
 
 This is useful during parallel operations (e.g., Claude editing several files at the same time).
 
 ## Approvals in Chat (Telegram and Slack)
 
-When an agent is connected to a Telegram chat or Slack channel through Relay, approval prompts appear there too, as Approve/Deny buttons under the message. Tapping a button resolves the tool call the same way clicking in DorkOS does. Long requests are answered in DorkOS.
+When an agent is connected to a Telegram chat or Slack channel through Relay, approval prompts appear there too, as Approve/Deny buttons under the message. Tapping a button resolves the tool call the same way clicking in DorkOS does.
 
 <Callout type="warn">
   **In group chats, anyone can respond.** Approval buttons are not restricted to the person who
@@ -226,7 +226,7 @@ The `Bash` tool runs terminal commands. Always review the command before approvi
 
 ### MCP Tool Calls
 
-Tools from MCP servers (prefixed with `mcp__`) come from other programs, so read what they ask to do. The approval card names the server in its title.
+Tools from MCP servers (prefixed with `mcp__`) come from other programs, so read what they ask to do. The approval card shows the server name as a badge for identification.
 
 ### Web Access
 
@@ -236,7 +236,7 @@ Tools from MCP servers (prefixed with `mcp__`) come from other programs, so read
 
 - **Read the full input.** Tool inputs can be long. Understanding the parameters before approving is worth the extra few seconds.
 - **Use Always Allow for repetitive approvals.** If Claude is performing many similar operations (e.g., editing multiple files), use Always Allow so similar calls stop asking. Check how far it reaches, named on the button, before you press it.
-- **Use batch actions for parallel operations.** When the group card appears, you can approve or deny all pending tools at once instead of handling them one by one.
+- **Use batch actions for parallel operations.** When the batch bar appears, you can approve or deny all pending tools at once instead of handling them one by one.
 - **Deny when uncertain.** If you're not sure why Claude wants a tool, deny it and ask. Claude will explain.
 - **Check context first.** Claude often explains what it's about to do before requesting a tool. Read the assistant message before reviewing the approval card.
 - **"Other" is always available.** In question prompts, you can always provide a free-text answer if the pre-defined options don't fit.

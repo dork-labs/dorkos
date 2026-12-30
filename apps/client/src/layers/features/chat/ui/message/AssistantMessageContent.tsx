@@ -384,15 +384,14 @@ export function AssistantMessageContent({
           approvalStartedAt={toolPart.approvalStartedAt}
           approvalRemainingMs={toolPart.approvalRemainingMs}
           approvalParked={toolPart.approvalParked}
+          approvalTitle={toolPart.approvalTitle}
           approvalDisplayName={toolPart.approvalDisplayName}
           approvalDescription={toolPart.approvalDescription}
           approvalBlockedPath={toolPart.approvalBlockedPath}
-          approvalInputComplete={toolPart.approvalInputComplete}
           approvalDecisionReason={toolPart.approvalDecisionReason}
           approvalHasSuggestions={toolPart.approvalHasSuggestions}
           approvalAlwaysAllowScope={toolPart.approvalAlwaysAllowScope}
           approvalAlwaysAllowBreadth={toolPart.approvalAlwaysAllowBreadth}
-          approvalAlwaysAllowAdds={toolPart.approvalAlwaysAllowAdds}
           approvalRequestCode={toolPart.approvalRequestCode}
           isActive={isActive}
           onDecided={onToolDecided ? () => onToolDecided(toolPart.toolCallId) : undefined}

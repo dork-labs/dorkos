@@ -9,7 +9,6 @@
 import { revealHiddenApprovalText } from '@dorkos/shared/approval-schemas';
 import type { CanvasDocument, UpdateCanvasDocumentRequest } from '@dorkos/shared/room-schemas';
 import type { UiCanvasContent } from '@dorkos/shared/schemas';
-import type { CardDetail } from '../../core/capabilities/approval-card/tier-decision.js';
 import { canvasTitle, getRoomService } from '../index.js';
 import { shownWhole } from '../service/message-card.js';
 
@@ -108,7 +107,7 @@ function replacedByOpen(
 }
 
 /** What DorkOS knows first, then the title, then everything the document would show. */
-function wholeDocument(input: unknown): CardDetail {
+function wholeDocument(input: unknown): string {
   const { roomId, documentId, content, pinned, activate, channel } = input as CanvasWrite;
   const lines: string[] = [];
   const replaced = documentId === undefined && content ? replacedByOpen(roomId, content) : null;
@@ -129,9 +128,7 @@ function wholeDocument(input: unknown): CardDetail {
     lines.push(`Title: ${quoted(canvasTitle(content))}`);
     lines.push(shownBy(content));
   }
-  const whole = lines.join('\n');
-  const text = shownWhole(whole, 'document');
-  return text === whole ? text : { text, whole };
+  return shownWhole(lines.join('\n'), 'document');
 }
 
 /**

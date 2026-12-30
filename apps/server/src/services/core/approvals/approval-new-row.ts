@@ -4,12 +4,7 @@ import { monotonicFactory } from 'ulidx';
 import { approvalSubjectPlace, revealHiddenApprovalText } from '@dorkos/shared/approval-schemas';
 import type { ApprovalRequestInput } from './approval-request-input.js';
 import type { CapabilityDescriptorLookup } from './approval-card.js';
-import {
-  isWholePackageCard,
-  storablePackageRequest,
-  storablePackageDetail,
-} from './approval-completeness.js';
-import { requestTextOf } from './request-text/whole-request.js';
+import { storablePackageRequest, storablePackageDetail } from './approval-completeness.js';
 import {
   storableSummary,
   storableReason,
@@ -90,6 +85,7 @@ export function newApprovalRow(
     otherArguments: input.otherArguments ? storableSummary(input.otherArguments) : null,
     serviceAction: input.serviceAction ? storableServiceAction(input.serviceAction) : null,
     markReason: storableMarkReason(input.markReason),
+    ...storableMarketplaceCard(input.marketplace),
     // Withheld the moment a caller IS named, so the two can never contradict
     // each other on a card.
     origin: input.requestedBy ? null : (input.origin ?? null),
@@ -108,13 +104,5 @@ export function newApprovalRow(
     requestingCwd: input.requestingSession?.cwd ?? null,
     notifiedAt: null,
   };
-  // A Marketplace card's list is open plain text (or the call throws); every other card's text is
-  // decided in one place, from the row as it will be stored.
-  const text = input.marketplace
-    ? { ...storableMarketplaceCard(input.marketplace), requestText: 'stored' as const }
-    : {
-        marketplaceSummary: null,
-        ...requestTextOf(input.wholeRequest, input, row, isWholePackageCard(row)),
-      };
-  return { row: { ...row, ...text }, token };
+  return { row, token };
 }

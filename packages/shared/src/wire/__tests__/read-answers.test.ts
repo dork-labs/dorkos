@@ -250,8 +250,6 @@ describe('a runtime’s own ask is read on its own, for the home’s card (W14)'
 
   it('refuses another event type, an id that is not plain, and an input past its bound', () => {
     const ask = { type: 'approval_required', id: 'ask-1', toolName: 'Bash', input: '{}' };
-    expect(remoteNativeAsk({ ...ask, inputComplete: true })).toMatchObject({ inputComplete: true });
-    expect(remoteNativeAsk({ ...ask, inputComplete: false })).not.toHaveProperty('inputComplete');
     expect(remoteNativeAsk({ ...ask, type: 'question_prompt' })).toBeNull();
     expect(remoteNativeAsk({ ...ask, id: 'ask 1' })).toBeNull();
     expect(remoteNativeAsk({ ...ask, input: 'x'.repeat(256 * 1024 + 1) })).toBeNull();

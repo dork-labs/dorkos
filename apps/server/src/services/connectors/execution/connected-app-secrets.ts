@@ -16,10 +16,10 @@
  * credential-shaped value after, and the long-run rule leaves out `_` and `-`
  * so ids and slugs written with them stay readable.
  *
- * @module lib/approvals/connected-app-secrets
+ * @module services/connectors/execution/connected-app-secrets
  */
-import { REDACTED_SUMMARY_VALUE, redactSecretsInText } from '@dorkos/shared/approval-text';
 import { isSecretInputKey } from '@dorkos/shared/capabilities';
+import { REDACTED_SUMMARY_VALUE, redactSecretsInText } from '../../core/approvals/index.js';
 
 /** A header written out: `Authorization: Bearer …`. The value goes whatever it looks like. */
 const AUTHORIZATION_HEADER = /(Authorization:\s*)(Bearer|Basic)\s+\S+/gu;

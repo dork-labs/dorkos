@@ -38,7 +38,6 @@ import { logRefusal } from '../../../telemetry/refusals.js';
 import { PENDING_APPROVAL_TIMING } from '../../shared/timing/pending-approval-timing.js';
 import type { CodexFilePolicy } from '../policy/protected-profile.js';
 import { SHELL_TOOL_NAME } from '../event-mapper.js';
-import { withApprovalScope, withSite } from './approvals/card-input.js';
 import { fileChangeApproval } from './approvals/file-change.js';
 import { heldEscalation } from './approvals/held-escalation.js';
 import { refusalFor, type ServerRequest } from './protocol/methods.js';
@@ -164,6 +163,37 @@ function interactionIdOf(request: ServerRequest, params: Params): string {
   return str(params.approvalId) ?? str(params.itemId) ?? `codex-request-${String(request.id)}`;
 }
 
+/**
+ * The card input, with what widens the approval beyond one plain command
+ * spelled out: a `kind` other than `command` (`writeStdin` types into a
+ * terminal already running) and any `additionalPermissions`. The owner sees
+ * them, and approvals from the web refuse them (`relay-approvable.ts`).
+ * Left unchanged when neither is present.
+ */
+function withApprovalScope(input: string, params: Params): string {
+  const kind = params.kind;
+  const extra = params.additionalPermissions;
+  const widened =
+    (kind !== undefined && kind !== null && kind !== 'command') ||
+    (extra !== undefined && extra !== null);
+  if (!widened) return input;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(input);
+  } catch {
+    parsed = null;
+  }
+  const object =
+    parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? (parsed as Params)
+      : {};
+  return JSON.stringify({
+    ...object,
+    ...(kind !== undefined && kind !== null ? { kind } : {}),
+    ...(extra !== undefined && extra !== null ? { additionalPermissions: extra } : {}),
+  });
+}
+
 function commandApproval(
   request: ServerRequest,
   params: Params,
@@ -177,11 +207,11 @@ function commandApproval(
   const sessionScoped = decisions === undefined || decisions.includes('acceptForSession');
   const network = params.networkApprovalContext as { host?: unknown } | null | undefined;
   const host = str(network?.host);
-  const known =
+  const base =
     params.command !== undefined && params.command !== null
       ? JSON.stringify({ command: params.command, cwd: params.cwd })
-      : itemId && turn.inputOf(itemId);
-  const input = withApprovalScope(withSite(known || '{}', host), params);
+      : ((itemId && turn.inputOf(itemId)) ?? '{}');
+  const input = withApprovalScope(base, params);
   return {
     kind: 'approval',
     interactionId: interactionIdOf(request, params),
@@ -191,15 +221,10 @@ function commandApproval(
       data: {
         toolName: SHELL_TOOL_NAME,
         input,
-        ...(known ? { inputComplete: true } : {}),
         ...(str(params.reason) ? { decisionReason: str(params.reason) } : {}),
+        ...(host ? { description: `Codex wants to reach ${host}.` } : {}),
         hasSuggestions: sessionScoped,
-        ...(sessionScoped
-          ? {
-              alwaysAllowScope: 'session',
-              alwaysAllowAdds: [host ? `this site: ${host}` : 'this command'],
-            }
-          : {}),
+        ...(sessionScoped ? { alwaysAllowScope: 'session' } : {}),
       },
     },
     replies: decisionReplies(sessionScoped),
@@ -218,11 +243,9 @@ function permissionsApproval(request: ServerRequest, params: Params): MappedServ
       data: {
         toolName: PERMISSIONS_TOOL_NAME,
         input: JSON.stringify(requested),
-        inputComplete: true,
         ...(str(params.reason) ? { decisionReason: str(params.reason) } : {}),
         hasSuggestions: true,
         alwaysAllowScope: 'session',
-        alwaysAllowAdds: ['these permissions'],
       },
     },
     replies: {
@@ -325,7 +348,6 @@ function mcpToolApproval(
   const matches = turn.runningMcpCalls(server).filter((call) => call.tool === tool);
   if (matches.length === 0) return undefined;
   const only = matches.length === 1 ? matches[0]! : undefined;
-  const args = only ? only.arguments : meta.tool_params;
   const toolName = `mcp__${server}__${tool}`;
   const decline = { action: 'decline', content: null, _meta: null };
   return {
@@ -336,9 +358,7 @@ function mcpToolApproval(
       type: 'approval_required',
       data: {
         toolName,
-        input: JSON.stringify(args ?? {}),
-        // `null` is a call with no arguments; absent is one Codex did not describe.
-        ...(args !== undefined ? { inputComplete: true } : {}),
+        input: JSON.stringify(only ? (only.arguments ?? {}) : (meta.tool_params ?? {})),
         ...(str(params.message) ? { description: str(params.message) } : {}),
         hasSuggestions: false,
       },

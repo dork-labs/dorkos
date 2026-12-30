@@ -1,23 +1,15 @@
 /**
- * The request text behind a waiting card, as the capability the mount serves on
- * `GET /api/approvals/{id}/full-detail` (DOR-4978).
+ * The full list behind a waiting Marketplace summary card (DOR-3070), as the capability the mount
+ * serves on `GET /api/approvals/{id}/full-detail` (DOR-4978): the same answer and refusal the hand
+ * route had.
  *
- * A Marketplace card's text (DOR-3070) is open like the list of waiting cards:
- * it is the package's own text, kept as written. Every other
- * card's text holds all of the call's arguments, so it is the person's: it
- * answers only a request no agent makes (`context.request.notAnAgentCaller`),
- * the rule a card's people-only detail follows (`approval-pending-capability.ts`).
- * Any other caller gets the 404 an unknown id gets, so the read never says a
- * text exists. The answer names its kind, and never carries a token. There is
- * no MCP tool.
+ * Open like the list of waiting cards: it is the same card's text, swept for secrets the same way,
+ * and it never carries a token. There is no MCP tool.
  *
  * @module services/core/approvals/doors/approval-full-detail-capability
  */
 import { z } from 'zod';
-import {
-  ApprovalFullDetailResponseSchema,
-  type ApprovalFullDetailResponse,
-} from '@dorkos/shared/approval-schemas';
+import { ApprovalFullDetailResponseSchema } from '@dorkos/shared/approval-schemas';
 
 import {
   logUnexpectedFailure,
@@ -31,37 +23,38 @@ const refusals = ownRefusals({
     status: 404,
     code: 'not_found',
     detail: 'No waiting card has a full list.',
-    when: 'no pending card with a request text this caller may read has that id',
+    when: 'no pending card with a full list has that id',
   },
   ...UNEXPECTED_FAILURE,
 });
 
-/** `approvals.get_full_detail`: the whole request a waiting card is about. */
+/** `approvals.get_full_detail`: everything a waiting Marketplace card is about. */
 export const approvalFullDetailCapability = defineCapability({
   id: 'approvals.get_full_detail',
-  title: 'Read the request text behind a pending card',
+  title: 'Read everything a pending Marketplace card is about',
   description:
-    'The request text behind a pending card. ' +
-    'Marketplace cards answer any caller. Other cards answer the person.',
+    'The full list behind a Marketplace summary card: every reinstall or install and ' +
+    'everything it would run, written out whole and swept for secrets, as the approval is bound ' +
+    'to it. Only while the card is pending; 404 for any other approval.',
   tier: 'observe',
   area: null,
-  areaNote: "Marketplace card text is open like the card; other cards' text is for the person.",
+  areaNote: 'the text of a card any caller may already read',
   input: z.object({ id: z.string().describe('The approval’s id.') }),
   output: ApprovalFullDetailResponseSchema,
   surfaces: { http: { method: 'get', path: '/api/approvals/{id}/full-detail' } },
   httpErrors: refusals.httpErrors,
-  invoke: async (deps, { id }, context) => {
-    let answer: ApprovalFullDetailResponse | undefined;
+  invoke: async (deps, { id }) => {
+    let text: string | undefined;
     try {
       const db = deps.approvalWithdrawDeps?.db;
       // Unreachable once composed: `assertDeps` refuses a registry without it.
       if (!db) throw new Error('The approvals capability requires approvalWithdrawDeps.');
-      answer = readFullDetail(db, id, context.request?.notAnAgentCaller === true);
+      text = readFullDetail(db, id);
     } catch (err) {
       logUnexpectedFailure('approvals.get_full_detail', err);
       throw refusals.refuse('UNEXPECTED_FAILURE');
     }
-    if (answer === undefined) throw refusals.refuse('APPROVAL_FULL_LIST_NOT_FOUND');
-    return answer;
+    if (text === undefined) throw refusals.refuse('APPROVAL_FULL_LIST_NOT_FOUND');
+    return { text };
   },
 });

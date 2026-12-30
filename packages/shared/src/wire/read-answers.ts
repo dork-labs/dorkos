@@ -266,25 +266,22 @@ const RemoteNativeAskSchema = z.object({
   id: RelayRequestIdSchema,
   toolName: z.string().max(256),
   input: z.string().max(NATIVE_ASK_INPUT_MAX),
-  inputComplete: z.boolean().optional(),
 });
 
 /**
  * A runtime's own approval ask on a computer, or `null`: only its id, tool
- * name and input, and whether the runtime received the call's arguments. The event
- * itself is never forwarded (it is not on
- * {@link EVENT_FIELDS}); the home builds its own card from these, keyed
+ * name and input. The event itself is never forwarded (it is not on
+ * {@link EVENT_FIELDS}); the home builds its own card from these three, keyed
  * by the run its computer's status lists the ask under (step W14).
  *
  * @param raw - The event as the computer sent it.
  */
 export function remoteNativeAsk(
   raw: unknown
-): { askId: string; toolName: string; input: string; inputComplete?: true } | null {
+): { askId: string; toolName: string; input: string } | null {
   const parsed = RemoteNativeAskSchema.safeParse(raw);
   if (!parsed.success) return null;
-  const { id, toolName, input, inputComplete } = parsed.data;
-  return { askId: id, toolName, input, ...(inputComplete === true ? { inputComplete } : {}) };
+  return { askId: parsed.data.id, toolName: parsed.data.toolName, input: parsed.data.input };
 }
 
 /** A snapshot as the home takes it: the transcript and the turn in progress. */

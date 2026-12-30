@@ -37,11 +37,7 @@ describe('ApprovalService.awaitDecision — never rejects, never leaks its liste
   });
 
   it('degrades to timeout when the approval store throws, and releases the listener', async () => {
-    const ticket = service.request({
-      wholeRequest: { arguments: {} },
-      ...BINDING,
-      summary: 'Uninstall "sentry-monitor"',
-    });
+    const ticket = service.request({ ...BINDING, summary: 'Uninstall "sentry-monitor"' });
     const baseline = eventFanOut.listenerCount;
     // The settle-race probe reads the row from SQLite; a store that is down (or a
     // corrupt db file) throws right there, inside the promise executor.
@@ -59,11 +55,7 @@ describe('ApprovalService.awaitDecision — never rejects, never leaks its liste
   });
 
   it('ends promptly on an abort, and releases the listener', async () => {
-    const ticket = service.request({
-      wholeRequest: { arguments: {} },
-      ...BINDING,
-      summary: 'Uninstall "sentry-monitor"',
-    });
+    const ticket = service.request({ ...BINDING, summary: 'Uninstall "sentry-monitor"' });
     const baseline = eventFanOut.listenerCount;
     const controller = new AbortController();
 
@@ -80,11 +72,7 @@ describe('ApprovalService.awaitDecision — never rejects, never leaks its liste
   });
 
   it('ends on an ALREADY-aborted signal without attaching anything', async () => {
-    const ticket = service.request({
-      wholeRequest: { arguments: {} },
-      ...BINDING,
-      summary: 'Uninstall "sentry-monitor"',
-    });
+    const ticket = service.request({ ...BINDING, summary: 'Uninstall "sentry-monitor"' });
     const baseline = eventFanOut.listenerCount;
 
     await expect(
@@ -125,11 +113,7 @@ describe('resolveApprovalTtlMs — the window can be shortened, never lengthened
       const service = new ApprovalService(createTestDb(), {
         ttlMs: resolveApprovalTtlMs(Number.NaN) ?? APPROVAL_TTL_MS,
       });
-      const ticket = service.request({
-        wholeRequest: { arguments: {} },
-        ...BINDING,
-        summary: 'Uninstall it',
-      });
+      const ticket = service.request({ ...BINDING, summary: 'Uninstall it' });
       expect(Number.isNaN(new Date(ticket.expiresAt).getTime())).toBe(false);
     } finally {
       vi.restoreAllMocks();
@@ -143,11 +127,7 @@ describe('resolveApprovalTtlMs — the window can be shortened, never lengthened
       const service = new ApprovalService(createTestDb(), {
         ttlMs: resolveApprovalTtlMs(1_000),
       });
-      const ticket = service.request({
-        wholeRequest: { arguments: {} },
-        ...BINDING,
-        summary: 'Uninstall it',
-      });
+      const ticket = service.request({ ...BINDING, summary: 'Uninstall it' });
       service.grant(ticket.approvalId);
       vi.advanceTimersByTime(1_001);
       expect(service.consume(ticket.token, BINDING).outcome).toBe('expired');

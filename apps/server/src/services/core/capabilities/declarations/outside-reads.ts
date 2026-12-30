@@ -95,7 +95,7 @@ export const OUTSIDE_READS: Readonly<Record<string, DorkosToolRead>> = {
   'marketplace.list_held_back': 'outside',
   // What applying a Shape did, in its manifest's own names: its agents, schedules and warnings.
   'shapes.apply': 'outside',
-  // The text behind a waiting card quotes a package's own text, or a call's arguments (DOR-4978).
+  // The full list behind a waiting package card quotes the package's own text (DOR-4978).
   'approvals.get_full_detail': 'outside',
   // A declined hook request quotes the package's own command.
   'approvals.list_declined_hooks': 'outside',

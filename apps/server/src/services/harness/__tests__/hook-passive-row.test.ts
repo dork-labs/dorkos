@@ -221,7 +221,6 @@ describe('on Full, a held-back package’s Needs-you row is quiet (DOR-3427)', (
 describe('below Full, an ordinary approval still escalates', () => {
   it('arms the clock, expires, and says it cannot be undone', () => {
     const ticket = approvals.request({
-      wholeRequest: { arguments: {} },
       capabilityId: HOOK_PROJECTION_CAPABILITY_ID,
       inputHash: hashApprovalInput({ packageName: 'acme' }),
       summary: 'Let the installed package "acme" run 1 command automatically',

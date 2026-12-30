@@ -2855,6 +2855,7 @@
     "[\"exports\",\"packages/relay/src/adapters/telegram/inbound.ts\",[\"MAX_CONTENT_LENGTH\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"packages/relay/src/adapters/telegram/inbound.ts\",[\"SUBJECT_PREFIX\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"packages/relay/src/adapters/telegram/outbound.ts\",[\"BUFFER_TTL_MS\",\"\",\"\",\"\"]]": 1,
+    "[\"exports\",\"packages/relay/src/adapters/telegram/outbound.ts\",[\"buildApprovalCardHtml\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"packages/relay/src/adapters/telegram/outbound.ts\",[\"TYPING_INACTIVITY_MS\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"packages/relay/src/adapters/telegram/outbound.ts\",[\"TYPING_REFRESH_MS\",\"\",\"\",\"\"]]": 1,
     "[\"exports\",\"packages/relay/src/delivery-receipt-store.ts\",[\"RECEIPT_RETENTION_MS\",\"\",\"\",\"\"]]": 1,

@@ -11,7 +11,7 @@ import { resetRemotePasswordFailuresForTests } from '../../services/core/auth/st
 import { resetHeldStepUpsForTests } from '../../services/core/auth/step-up/step-up-holds.js';
 import { honoGroupListener } from '../../http/__tests__/hono-group-listener.js';
 import type { ApprovalsRouterOptions } from '../approvals.js';
-import { approvalGroups, boundTo } from './approval-groups.js';
+import { approvalGroups } from './approval-groups.js';
 import { createStepUpRoutes } from '../step-up.js';
 import { setTestOwner } from './test-owner.js';
 import { composeCapabilityRegistryForDocs } from '../../services/core/self-description/dorkos-registry.js';
@@ -108,7 +108,7 @@ export function registerApprovalStepUpCases(): void {
     function ask(name = 'notes') {
       return approvals.request({
         capabilityId: 'files.read',
-        ...boundTo({ name }),
+        inputHash: hashApprovalInput({ name }),
         summary: `Read ${name}.`,
         requestedBy: 'Kestrel',
       });
@@ -169,7 +169,7 @@ export function registerApprovalStepUpCases(): void {
       const alwaysCard = () =>
         approvals.request({
           capabilityId: 'rooms.create',
-          ...boundTo({ title: 'notes' }),
+          inputHash: hashApprovalInput({ title: 'notes' }),
           summary: 'Open a room.',
           requestedBy: 'Kestrel',
           requestedByPath: '/made-up/kestrel',
@@ -208,7 +208,7 @@ export function registerApprovalStepUpCases(): void {
       const permissionCard = () =>
         approvals.request({
           capabilityId: 'permissions.change',
-          ...boundTo({ area: 'reach', state: 'allowed' }),
+          inputHash: hashApprovalInput({ area: 'reach', state: 'allowed' }),
           summary: 'Allow Kestrel to reach outside services.',
           requestedBy: 'Kestrel',
         });
@@ -232,7 +232,7 @@ export function registerApprovalStepUpCases(): void {
       const settingsCard = (patch?: unknown) => {
         const ticket = approvals.request({
           capabilityId: 'operator.config_patch',
-          ...boundTo({ patch }),
+          inputHash: hashApprovalInput({ patch }),
           summary: 'Update configuration.',
           requestedBy: 'Kestrel',
         });
@@ -377,7 +377,7 @@ export function registerApprovalStepUpCases(): void {
       async (via) => {
         const ticket = approvals.request({
           capabilityId: 'rooms.create',
-          ...boundTo({ title: 'notes' }),
+          inputHash: hashApprovalInput({ title: 'notes' }),
           summary: 'Open a room.',
           requestedBy: 'Kestrel',
           requestedByPath: '/made-up/kestrel',
@@ -495,7 +495,7 @@ export function registerApprovalStepUpCases(): void {
     it('keeps the code stable when the waiting chat claims its verdict', async () => {
       const ticket = approvals.request({
         capabilityId: 'files.read',
-        ...boundTo({ name: 'notes' }),
+        inputHash: hashApprovalInput({ name: 'notes' }),
         summary: 'Read notes.',
         requestedBy: 'Kestrel',
         requestingSession: { sessionId: 'made-up-waiting-chat', cwd: '/made-up/kestrel' },

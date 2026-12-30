@@ -182,13 +182,6 @@ describe('complete hook review', () => {
     await pressAnswer(screen.getByRole('button', { name: 'Decline' }));
     expect(transport.denyApproval).toHaveBeenCalled();
   });
-  it.each([
-    [undefined, 'This request can’t be shown in full. Decline it, then ask again in the Inbox.'],
-    ['on-card', "This request can't be shown in full, so it can't be allowed yet."],
-  ] as const)('says what to do with a card whose request text is %s', (requestText, line) => {
-    mount({ ...approval, requestText, cannotAllow: true });
-    expect(screen.getByText(line)).toBeVisible();
-  });
   it('never offers a yes when a detail cannot be read as the whole server format', () => {
     mount({ ...approval, detail: `${detail}\nunexpected line` });
     expect(screen.getAllByRole('button')).toHaveLength(1);

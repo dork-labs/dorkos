@@ -3,69 +3,41 @@
  *
  * Five files to read is one decision, not five, and answering it five times is
  * the failure the shipped batch bar existed to prevent. This is that behaviour
- * with the card's own chrome: one headline, every request in full and numbered,
- * and one **Allow all** below them.
+ * with the card's own chrome: one headline, one **Allow all**, and the list
+ * itself a disclosure for whoever wants to check before saying yes.
  *
- * Presentational on purpose — it takes the requests and the two handlers rather
+ * Presentational on purpose — it takes the lines and the two handlers rather
  * than reaching for a store. Two surfaces draw it from two different shapes
  * (the tray from the fleet-wide list, the session's input zone from the tool
  * calls it already holds), and neither should have to convert into the other's.
  *
  * @module features/ask/ui/AskStack
  */
-import { useCallback, useLayoutEffect, useMemo, useRef } from 'react';
-import { approvalRequestParts, canAllowRequest } from '@dorkos/shared/approval-request';
-import { useConfig } from '@/layers/entities/config';
-import type { AskReceipt } from '@/layers/entities/attention';
-import { STILL_FOR_MS, useStillAnswers } from '@/layers/shared/model';
-import {
-  ApprovalAnswerNote,
-  ApprovalRequest,
-  ApprovalRequestBox,
-  ApprovalRequestNotes,
-  ApprovalRequestPath,
-  ApprovalRequestText,
-  Button,
-  RequestCode,
-} from '@/layers/shared/ui';
-import { approvalToolName } from '../lib/ask-headline';
+import { useState } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { Button } from '@/layers/shared/ui';
 import { AskCard, type AskerRef } from './AskCard';
-import { AskReceiptLine } from './AskReceiptLine';
 
-/** One request inside a burst. */
-export interface AskStackItem {
-  /** The interaction id — the stable key, and what an answer names. */
+/** One prompt inside a burst. */
+interface AskStackItem {
+  /** The interaction id — the stable key. */
   id: string;
-  /** The tool the agent asked to run. */
-  toolName: string;
-  /** The call's input, as the card holds it. */
-  input: string;
-  /** True when the runtime received the call's arguments. */
-  inputComplete?: boolean;
-  /** A note that came with the request. */
-  description?: string;
-  /** Why it was asked. */
-  decisionReason?: string;
-  /** The path that made it ask. */
-  blockedPath?: string;
-  /** Display-only code from the server, matching the confirmation sheet. */
-  requestCode?: string;
+  /** What it is asking for, in one line. */
+  line: string;
 }
 
 /** What {@link AskStack} takes. */
 export interface AskStackProps {
-  /** The prompts in this burst. Same session, all approvals, all still waiting. */
+  /** The prompts in this burst. Same session, same tool, all approvals. */
   items: readonly AskStackItem[];
   /** The one sentence at the top. */
   headline: string;
   /** The prompt whose asker's face this wears. Omitted draws no face. */
   asker?: AskerRef;
-  /** Allow the prompts on this card, by the ids it drew. */
-  onAllowAll: (ids: readonly string[]) => void;
-  /** Refuse the prompts on this card, by the ids it drew. */
-  onDenyAll: (ids: readonly string[]) => void;
-  /** Where "Open chat" goes, for a burst that has to be answered one by one. */
-  onOpenChat?: () => void;
+  /** Allow every prompt in the burst. */
+  onAllowAll: () => void;
+  /** Refuse every prompt in the burst. */
+  onDenyAll: () => void;
   /** True while an answer is in flight. */
   isAnswering?: boolean;
   /** Whatever went wrong with the last answer. */
@@ -74,34 +46,11 @@ export interface AskStackProps {
 }
 
 /**
- * Hold a yes until the list of requests has been the same for a moment. A press
- * already on its way when the list changed was meant for the list before it, so
- * it does nothing, by pointer or by key.
+ * One agent's burst of same-tool approvals.
  *
- * @param ids - The ids on the card.
- * @param allow - The yes.
- */
-function useSettledYes(
-  ids: readonly string[],
-  allow: (ids: readonly string[]) => void
-): () => void {
-  const drawn = ids.join('\n');
-  const changedAt = useRef(0);
-  useLayoutEffect(() => {
-    changedAt.current = performance.now();
-  }, [drawn]);
-  return useCallback(() => {
-    if (performance.now() - changedAt.current < STILL_FOR_MS) return;
-    allow(drawn.split('\n'));
-  }, [allow, drawn]);
-}
-
-/**
- * One agent's burst of approvals, every one of them drawn whole.
- *
- * **Allow all** is offered only when every request on the card can be read, and
- * it answers exactly the ones drawn. A burst with a request the card can't show
- * is answered one by one.
+ * Never mixes agents and never mixes tools: those are different decisions, and
+ * a single Allow over the lot of them would be a person answering something
+ * they were not shown. `groupAsks` is what decides membership.
  */
 export function AskStack({
   items,
@@ -109,104 +58,59 @@ export function AskStack({
   asker,
   onAllowAll,
   onDenyAll,
-  onOpenChat,
   isAnswering = false,
   error,
   className,
 }: AskStackProps) {
-  const answerContext = useConfig().data?.approvalAnswerContext;
-  const remotely = answerContext?.answerNeedsStepUp === true;
-  const requests = useMemo(
-    () => items.map((item) => ({ item, ...approvalRequestParts(item) })),
-    [items]
-  );
-  const allShown = requests.every(({ request }) => canAllowRequest(request));
-  const allowable = allShown && answerContext?.onNetwork !== true;
-  const ids = items.map((item) => item.id);
-  const allowAll = useSettledYes(ids, onAllowAll);
-  const answersRef = useStillAnswers(true);
+  const [open, setOpen] = useState(false);
   if (items.length === 0) return null;
-  const denyAll = () => onDenyAll(ids);
+  const Chevron = open ? ChevronDown : ChevronRight;
 
   return (
     <AskCard.Root
-      {...(isAnswering ? {} : { ...(allowable ? { onAllow: allowAll } : {}), onDeny: denyAll })}
+      onAllow={onAllowAll}
+      onDeny={onDenyAll}
       className={className}
       data-testid="ask-stack"
       data-ask-count={String(items.length)}
     >
       <div className="flex min-w-0 items-center gap-2">
         {asker !== undefined && <AskCard.Face asker={asker} />}
-        <AskCard.Headline className="min-w-0 flex-1 break-words">{headline}</AskCard.Headline>
+        <button
+          type="button"
+          onClick={() => setOpen((wasOpen) => !wasOpen)}
+          aria-expanded={open}
+          className="flex min-w-0 flex-1 items-center gap-1 text-left"
+        >
+          <AskCard.Headline className="min-w-0 flex-1 truncate">{headline}</AskCard.Headline>
+          <Chevron className="text-muted-foreground size-4 shrink-0" aria-hidden />
+        </button>
       </div>
 
-      <div className="mt-2">
-        <ApprovalRequestBox label={`${items.length} requests`} className="max-h-80">
-          <ol className="space-y-4">
-            {requests.map(({ item, request, notes }, index) => (
-              <li key={item.id} data-slot="ask-stack-request" className="min-w-0 space-y-1">
-                <p className="font-medium [overflow-wrap:anywhere]">
-                  {index + 1}. <ApprovalRequestText text={approvalToolName(item.toolName)} />
-                </p>
-                <ApprovalRequest request={request} />
-                <ApprovalRequestPath request={request} path={item.blockedPath} />
-                <ApprovalRequestNotes notes={notes} />
-                {remotely && item.requestCode && <RequestCode code={item.requestCode} />}
-              </li>
-            ))}
-          </ol>
-        </ApprovalRequestBox>
-      </div>
-
-      {!allShown && (
-        <p className="mt-2">Some requests can’t be shown here. Answer them one by one.</p>
+      {open && (
+        <AskCard.Detail className="mt-2">
+          {items.map((item) => (
+            <p key={item.id}>{item.line}</p>
+          ))}
+        </AskCard.Detail>
       )}
-      <ApprovalAnswerNote context={answerContext} {...(allowable ? {} : { confirms: null })} />
+
       {error && <p className="text-status-error text-2xs mt-2">{error}</p>}
 
-      {/* Positioned, so the answers' own offsets are read from here. */}
-      <div ref={answersRef} className="relative mt-2">
-        <AskCard.Actions>
-          {!allShown && onOpenChat && (
-            <Button size="sm" data-slot="ask-open-session" onClick={onOpenChat}>
-              Open chat
-            </Button>
-          )}
-          {allowable && (
-            <Button size="sm" data-slot="ask-allow-all" disabled={isAnswering} onClick={allowAll}>
-              Allow all {items.length}
-            </Button>
-          )}
-          <Button
-            size="sm"
-            variant="secondary"
-            data-slot="ask-deny-all"
-            disabled={isAnswering}
-            onClick={denyAll}
-          >
-            Don’t allow any
-          </Button>
-        </AskCard.Actions>
-      </div>
-    </AskCard.Root>
-  );
-}
-
-/** A burst just answered, saying how it ended while it leaves. */
-export function SettledAskStack({
-  headline,
-  asker,
-  receipt,
-}: Pick<AskStackProps, 'headline' | 'asker'> & { receipt: AskReceipt }) {
-  return (
-    <AskCard.Root isResolved data-testid="ask-stack-settled">
-      <div className="flex min-w-0 items-center gap-2">
-        {asker !== undefined && <AskCard.Face asker={asker} />}
-        <AskCard.Headline className="min-w-0 flex-1 break-words">{headline}</AskCard.Headline>
-      </div>
-      <div className="mt-2">
-        <AskReceiptLine receipt={receipt} />
-      </div>
+      <AskCard.Actions className="mt-2">
+        <Button size="sm" data-slot="ask-allow-all" disabled={isAnswering} onClick={onAllowAll}>
+          Allow all
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          data-slot="ask-deny-all"
+          disabled={isAnswering}
+          onClick={onDenyAll}
+        >
+          Don’t allow any
+        </Button>
+      </AskCard.Actions>
     </AskCard.Root>
   );
 }

@@ -7,6 +7,7 @@
  *
  * @module relay/adapters/telegram-outbound
  */
+import { randomBytes } from 'node:crypto';
 import type { Bot } from 'grammy';
 import type { RelayEnvelope } from '@dorkos/shared/relay-schemas';
 import type { AdapterOutboundCallbacks, DeliveryResult, RelayLogger } from '../../types.js';
@@ -16,11 +17,16 @@ import {
   detectStreamEventType,
   extractTextDelta,
   extractErrorMessage,
+  truncateText,
   extractApprovalData,
+  formatToolDescriptionHtml,
+  escapeHtml,
+  extractAgentIdFromEnvelope,
+  extractSessionIdFromEnvelope,
   splitTelegramHtml,
 } from '../../lib/payload-utils.js';
+import type { ApprovalData } from '../../lib/payload-utils.js';
 import { isBlockingInteractionEventType } from '@dorkos/shared/session-stream';
-import { handleApprovalRequired } from './approval.js';
 import { extractChatId } from './inbound.js';
 import type { TelegramThreadIdCodec } from '../../lib/thread-id.js';
 import { sendMessageDraft } from './stream-api.js';
@@ -69,6 +75,9 @@ const DRAFT_UPDATE_INTERVAL_MS = 200;
  */
 export const BUFFER_TTL_MS = 5 * 60 * 1_000;
 
+/** Maximum age (ms) for callbackIdMap entries before auto-eviction. */
+const CALLBACK_ID_TTL_MS = 15 * 60 * 1_000;
+
 /**
  * Mutable state for Telegram outbound delivery, scoped to a single adapter instance.
  *
@@ -93,13 +102,8 @@ export interface TelegramOutboundState {
    *
    * Telegram's callback_data field is limited to 64 bytes. We store the full
    * IDs here and encode only a 12-character short key in the button payload.
-   * `canApprove` says whether the card offered Approve, so a press is checked
-   * against the card that was sent rather than against its own payload.
    */
-  callbackIdMap: Map<
-    string,
-    { toolCallId: string; sessionId: string; agentId: string; canApprove: boolean }
-  >;
+  callbackIdMap: Map<string, { toolCallId: string; sessionId: string; agentId: string }>;
   /** Pending approval timeouts keyed by callback short key. */
   pendingApprovalTimeouts: Map<string, ReturnType<typeof setTimeout>>;
   /**
@@ -692,4 +696,135 @@ export function clearAllTypingIntervals(state: TelegramOutboundState): void {
   state.lastEventAt.clear();
   state.lastDraftUpdate.clear();
   state.spokenTurns.clear();
+}
+
+// === Approval handling ===
+
+/** Maximum characters of raw tool input shown in the approval card. */
+const APPROVAL_INPUT_PREVIEW_LENGTH = 400;
+
+/**
+ * Build the HTML body of a Telegram tool-approval card.
+ *
+ * All tool-controlled text (tool name, input preview) is HTML-escaped — the
+ * card is sent with `parse_mode: 'HTML'`, and a single unescaped `<`/`>`/`&`
+ * makes Telegram reject the whole message with a 400, swallowing the approval
+ * card and leaving the tool call hanging until timeout.
+ *
+ * Exported as a pure function so the adapter compliance suite's
+ * `approvalInputSafety` check exercises this REAL assembly — a mirror copy in
+ * the test would stay green if escaping regressed here.
+ *
+ * @param toolName - The tool requesting approval (tool-controlled text)
+ * @param input - The raw tool input (tool-controlled text)
+ */
+export function buildApprovalCardHtml(toolName: string, input: string): string {
+  const toolDescription = formatToolDescriptionHtml(toolName, input);
+  const inputPreview = truncateText(input, APPROVAL_INPUT_PREVIEW_LENGTH);
+  return (
+    `<b>Tool Approval Required</b>\n` +
+    `<code>${escapeHtml(toolName)}</code> ${toolDescription}\n\n` +
+    `<pre>${escapeHtml(inputPreview)}</pre>`
+  );
+}
+
+/** Options for rendering a Telegram approval card. */
+interface ApprovalCardOptions {
+  /** Grammy Bot instance. */
+  bot: Bot;
+  /** Telegram chat ID. */
+  chatId: number;
+  /** Parsed approval data from the approval_required event. */
+  data: ApprovalData;
+  /** The relay envelope (used to extract agentId/sessionId). */
+  envelope: RelayEnvelope;
+  /** The adapter's instance-scoped outbound state. */
+  state: TelegramOutboundState;
+  /** Outbound tracking callbacks. */
+  callbacks: AdapterOutboundCallbacks;
+  /** Delivery start timestamp for duration tracking. */
+  startTime: number;
+  /** Logger for surfacing delivery failures. */
+  logger: RelayLogger;
+}
+
+/**
+ * Render a Telegram inline keyboard with Approve/Deny buttons.
+ *
+ * The card is sent in HTML parse mode with all tool-controlled text escaped —
+ * legacy Markdown mode hard-fails on unbalanced entities (backticks or
+ * underscores inside tool input), which would swallow the approval card and
+ * leave the tool call hanging until timeout.
+ *
+ * Uses a 12-character random short key stored in {@link TelegramOutboundState.callbackIdMap}
+ * to work around Telegram's 64-byte `callback_data` limit. The short key is
+ * evicted from the map after {@link CALLBACK_ID_TTL_MS} to prevent unbounded growth.
+ *
+ * @param opts - Approval card options
+ */
+async function handleApprovalRequired(opts: ApprovalCardOptions): Promise<DeliveryResult> {
+  const { bot, chatId, data, envelope, state, callbacks, startTime, logger } = opts;
+  const agentId = extractAgentIdFromEnvelope(envelope) ?? 'unknown';
+  const sessionId = extractSessionIdFromEnvelope(envelope) ?? 'unknown';
+
+  // Generate a short lookup key (12 hex chars = 6 bytes) for the 64-byte callback_data limit.
+  // The full IDs are stored in state.callbackIdMap and evicted after CALLBACK_ID_TTL_MS.
+  const shortKey = randomBytes(6).toString('hex');
+  state.callbackIdMap.set(shortKey, { toolCallId: data.toolCallId, sessionId, agentId });
+  setTimeout(() => state.callbackIdMap.delete(shortKey), CALLBACK_ID_TTL_MS);
+
+  // toolDescription is reused by the timeout edit below.
+  const toolDescription = formatToolDescriptionHtml(data.toolName, data.input);
+  const messageText = buildApprovalCardHtml(data.toolName, data.input);
+
+  try {
+    const sent = await bot.api.sendMessage(chatId, messageText, {
+      parse_mode: 'HTML',
+      reply_markup: {
+        inline_keyboard: [
+          [
+            { text: 'Approve', callback_data: JSON.stringify({ k: shortKey, a: 1 }) },
+            { text: 'Deny', callback_data: JSON.stringify({ k: shortKey, a: 0 }) },
+          ],
+        ],
+      },
+    } as Parameters<typeof bot.api.sendMessage>[2]);
+
+    // Register timeout to auto-expire the approval card
+    if (data.timeoutMs && data.timeoutMs > 0) {
+      const timer = setTimeout(async () => {
+        state.pendingApprovalTimeouts.delete(shortKey);
+        state.callbackIdMap.delete(shortKey);
+        try {
+          await bot.api.editMessageText(
+            chatId,
+            sent.message_id,
+            `\u23F0 <b>Tool Approval Timed Out</b>\n` +
+              `<s><code>${escapeHtml(data.toolName)}</code></s> ${toolDescription}`,
+            { parse_mode: 'HTML' }
+          );
+        } catch {
+          // best-effort — message may have been deleted
+        }
+      }, data.timeoutMs);
+      state.pendingApprovalTimeouts.set(shortKey, timer);
+    }
+
+    callbacks.trackOutbound();
+    return { success: true, durationMs: Date.now() - startTime };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    // Loud by design: a swallowed approval card means the tool call hangs
+    // until timeout with no user-visible signal anywhere.
+    logger.error(
+      `approval: failed to deliver approval card for tool '${data.toolName}' to chat ${chatId} — ` +
+        `the tool call will hang until it times out: ${message}`
+    );
+    callbacks.recordError(err);
+    return {
+      success: false,
+      error: message,
+      durationMs: Date.now() - startTime,
+    };
+  }
 }

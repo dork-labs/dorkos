@@ -270,7 +270,7 @@ export class BridgedAskDelivery {
       subject,
       {
         // The shipped card payload, verbatim: the adapters read
-        // `payload.data` with `extractApprovalData` and take the
+        // `payload.data.{toolCallId,toolName,input,timeoutMs}` and take the
         // session and agent off `data` too, so the click round-trips to the
         // same `approveTool` a cockpit press would reach.
         type: 'approval_required',
@@ -278,13 +278,6 @@ export class BridgedAskDelivery {
           toolCallId: interaction.id,
           toolName: interaction.toolName,
           input: interaction.input,
-          ...(interaction.inputComplete === true ? { inputComplete: true } : {}),
-          ...(interaction.description === undefined
-            ? {}
-            : { description: interaction.description }),
-          ...(interaction.decisionReason === undefined
-            ? {}
-            : { decisionReason: interaction.decisionReason }),
           ...(interaction.timeoutMs === undefined ? {} : { timeoutMs: interaction.timeoutMs }),
           agentId: binding.authorId,
           ccaSessionKey: change.sessionId,

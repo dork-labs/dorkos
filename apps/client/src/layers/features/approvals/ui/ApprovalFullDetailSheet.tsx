@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTransport } from '@/layers/shared/model';
-import { approvalFullDetailKey } from '../model/use-request-text';
 import {
   Button,
   ResponsiveSheet,
@@ -36,7 +35,7 @@ export function ApprovalFullDetailSheet({
 }: ApprovalFullDetailSheetProps) {
   const transport = useTransport();
   const query = useQuery({
-    queryKey: approvalFullDetailKey(approvalId),
+    queryKey: ['approvals', 'full-detail', approvalId],
     queryFn: () => transport.getApprovalFullDetail(approvalId),
     enabled: open,
     staleTime: Infinity,
@@ -77,7 +76,7 @@ export function ApprovalFullDetailSheet({
               data-slot="approval-full-detail-text"
               className="text-foreground font-mono text-xs break-words whitespace-pre-wrap"
             >
-              {query.data.kind === 'text' ? query.data.text : null}
+              {query.data.text}
             </pre>
           )}
         </div>

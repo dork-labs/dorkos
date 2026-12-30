@@ -86,11 +86,17 @@ export function ApprovalSubject({ subject, className }: ApprovalSubjectProps) {
             <RequesterAvatar requestId={subject.id} />
           </span>
         )}
-        {/* A name wraps, and is never cut short: it is what a yes acts on. */}
+        {/* A request's label is who asked and the app, so on a phone it wraps
+            rather than cutting off the app, and so does a waiting action's, which
+            ends in who asked for it; other names keep one line. */}
         <span
           className={cn(
-            'text-foreground min-w-0 text-sm font-medium break-words',
-            isRequest && 'max-sm:flex-1 max-sm:basis-0'
+            'text-foreground min-w-0 text-sm font-medium',
+            isRequest
+              ? 'break-words max-sm:flex-1 max-sm:basis-0'
+              : isHeld
+                ? 'break-words'
+                : 'truncate'
           )}
         >
           {subject.label}

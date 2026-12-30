@@ -1,5 +1,5 @@
 import { STEP_UP_REQUIRED_CODE } from '@dorkos/shared/step-up';
-import { approvalRequestParts, canAllowRequest } from '@dorkos/shared/approval-request';
+import { RequestCode, ApprovalAnswerNote } from '@/layers/shared/ui';
 import {
   useState,
   useEffect,
@@ -17,27 +17,16 @@ import { useSessionRunsElsewhere } from '@/layers/entities/session';
 import type { AlwaysAllowBreadth, AlwaysAllowScope } from '@dorkos/shared/types';
 import {
   STEP_UP_NOT_ALLOWED_MESSAGE,
+  ToolArgumentsDisplay,
   awayFromTheComputerSentence,
   cn,
   getToolLabel,
   getMcpServerBadge,
   parseMcpToolName,
 } from '@/layers/shared/lib';
-import {
-  ApprovalAnswerNote,
-  ApprovalRequest,
-  ApprovalRequestBox,
-  ApprovalRequestNotes,
-  ApprovalRequestPath,
-  ApprovalRequestText,
-  Button,
-  CompactResultRow,
-  Kbd,
-  RequestCode,
-  TOUCH_TARGET_MIN_H,
-} from '@/layers/shared/ui';
+import { Kbd, Button, CompactResultRow, TOUCH_TARGET_MIN_H } from '@/layers/shared/ui';
 import { AskCard, WARN_AT_S, URGENT_AT_S } from './AskCard';
-import { AlwaysAllowAdds, AlwaysAllowChoice } from './AlwaysAllowChoice';
+import { AlwaysAllowChoice } from './AlwaysAllowChoice';
 import { DenyReasonField } from './DenyReasonField';
 import { ASK_PARKED_LABEL, formatCountdown } from '../lib/format-time-left';
 import { alwaysAllowScopeLabel } from '../lib/always-allow-scope-label';
@@ -89,8 +78,8 @@ interface ApprovalPromptProps {
    * on a card recovered mid-park.
    */
   approvalParked?: boolean;
-  /** True when the runtime received the call's arguments. */
-  approvalInputComplete?: boolean;
+  /** SDK-provided full permission prompt sentence */
+  approvalTitle?: string;
   /** SDK-provided short noun phrase for the tool action */
   approvalDisplayName?: string;
   /** SDK-provided human-readable subtitle */
@@ -117,8 +106,6 @@ interface ApprovalPromptProps {
    * including ones it adds later: the card then asks which (DOR-4101).
    */
   approvalAlwaysAllowBreadth?: AlwaysAllowBreadth;
-  /** What Always allow adds, one entry per change. */
-  approvalAlwaysAllowAdds?: string[];
   /** Display-only code from the server, matching the confirmation sheet. */
   approvalRequestCode?: string;
   /**
@@ -165,7 +152,7 @@ export function ApprovalPrompt({
   approvalStartedAt,
   approvalRemainingMs,
   approvalParked,
-  approvalInputComplete,
+  approvalTitle,
   approvalDisplayName,
   approvalDescription,
   approvalBlockedPath,
@@ -173,7 +160,6 @@ export function ApprovalPrompt({
   approvalHasSuggestions,
   approvalAlwaysAllowScope,
   approvalAlwaysAllowBreadth,
-  approvalAlwaysAllowAdds,
   approvalRequestCode,
   allowsDenyReason = true,
   agentName,
@@ -193,29 +179,13 @@ export function ApprovalPrompt({
   // A run on another computer takes a one-time answer: nothing lasting crosses
   // to it, so the card offers no Always allow, by button or by shortcut.
   const elsewhere = useSessionRunsElsewhere(sessionId);
-  // Offered only with the list of what it adds.
-  const offersAlways =
-    approvalHasSuggestions === true && !elsewhere && (approvalAlwaysAllowAdds?.length ?? 0) > 0;
+  const offersAlways = approvalHasSuggestions && !elsewhere;
   const answerContext = useConfig().data?.approvalAnswerContext;
   // A whole-server rule on offer: "Always allow…" asks which first (DOR-4101).
   const mcp = parseMcpToolName(toolName);
   const asksBreadth = approvalAlwaysAllowBreadth === 'server' && mcp !== null && !onNetwork;
-  // The request as it will run, and the notes that came with it.
-  const { request, notes } = useMemo(
-    () =>
-      approvalRequestParts({
-        toolName,
-        input,
-        inputComplete: approvalInputComplete,
-        description: approvalDescription,
-        decisionReason: approvalDecisionReason,
-      }),
-    [toolName, input, approvalInputComplete, approvalDescription, approvalDecisionReason]
-  );
-  // Checked inside both yes handlers, so every button, key and handle is held to it.
-  const allowable = canAllowRequest(request);
   // Who and what (DOR-4117): the agent and the tool when the name is known, else
-  // the tool alone.
+  // the runtime's own sentence, else the tool alone.
   // An MCP tool reads by the friendly names the badge and the choice use, both
   // parsed from its `mcp__<server>__<tool>` key, never from the tool's own text
   // (DOR-4247). Raw snake_case in a sentence read like a bug.
@@ -226,7 +196,9 @@ export function ApprovalPrompt({
   const fromServer = badge !== null && mcp ? ` from ${badge}` : '';
   const headline = agentName
     ? `${agentName} wants to use ${toolWord}${fromServer}`
-    : `Allow ${toolWord}${fromServer}?`;
+    : fromServer
+      ? `Allow ${toolWord}${fromServer}?`
+      : approvalTitle || `Allow ${toolWord}?`;
   const [choosing, setChoosing] = useState(false);
   const [responding, setResponding] = useState(false);
   const [decided, setDecided] = useState<'approved' | 'denied' | null>(null);
@@ -356,19 +328,49 @@ export function ApprovalPrompt({
   // commit and never read. That announcement lives with the transcript, which
   // outlives the card — `model/stream/use-approval-announcer`.
 
-  const sendYes = useCallback(
-    async (...always: [] | [AlwaysAllowBreadth | true]) => {
-      if (!allowable || responding || decided) return;
+  const handleApprove = useCallback(async () => {
+    if (responding || decided) return;
+    setResponding(true);
+    setError(null);
+    try {
+      await transport.approveTool(sessionId, toolCallId);
+      setDecided('approved');
+      onDecided?.();
+    } catch (err) {
+      const code = (err as { code?: string }).code;
+      // "Confirm it's you" closed unconfirmed: say so, or the card reads as if
+      // the yes is still on its way (DOR-4909).
+      if (code === STEP_UP_REQUIRED_CODE) {
+        setError(STEP_UP_NOT_ALLOWED_MESSAGE);
+        return;
+      }
+      if (code === 'already_resolved') {
+        setDecided('approved');
+        onDecided?.();
+      } else {
+        console.error('Approval failed:', err);
+        setError(awayFromTheComputerSentence(err) ?? 'Couldn’t send your answer. Try again.');
+      }
+    } finally {
+      setResponding(false);
+    }
+  }, [responding, decided, transport, sessionId, toolCallId, onDecided]);
+
+  const handleAlwaysAllow = useCallback(
+    async (breadth?: AlwaysAllowBreadth) => {
+      if (responding || decided) return;
+      if (asksBreadth && breadth === undefined) {
+        setChoosing(true);
+        return;
+      }
       setResponding(true);
       setError(null);
       try {
-        await transport.approveTool(sessionId, toolCallId, ...always);
+        await transport.approveTool(sessionId, toolCallId, breadth ?? true);
         setDecided('approved');
         onDecided?.();
       } catch (err) {
         const code = (err as { code?: string }).code;
-        // "Confirm it's you" closed unconfirmed: say so, or the card reads as if
-        // the yes is still on its way (DOR-4909).
         if (code === STEP_UP_REQUIRED_CODE) {
           setError(STEP_UP_NOT_ALLOWED_MESSAGE);
           return;
@@ -377,24 +379,14 @@ export function ApprovalPrompt({
           setDecided('approved');
           onDecided?.();
         } else {
-          console.error('Approval failed:', err);
+          console.error('Always Allow failed:', err);
           setError(awayFromTheComputerSentence(err) ?? 'Couldn’t send your answer. Try again.');
         }
       } finally {
         setResponding(false);
       }
     },
-    [allowable, responding, decided, transport, sessionId, toolCallId, onDecided]
-  );
-  const handleApprove = useCallback(() => sendYes(), [sendYes]);
-
-  const handleAlwaysAllow = useCallback(
-    async (breadth?: AlwaysAllowBreadth) => {
-      if (!allowable || !offersAlways || responding || decided) return;
-      if (asksBreadth && breadth === undefined) setChoosing(true);
-      else await sendYes(breadth ?? true);
-    },
-    [allowable, offersAlways, responding, decided, asksBreadth, sendYes]
+    [responding, decided, asksBreadth, transport, sessionId, toolCallId, onDecided]
   );
 
   // Sending switches the card's controls off, so they lose focus. A refusal that didn't go through
@@ -440,7 +432,7 @@ export function ApprovalPrompt({
         if (!onNetwork && !choosing) handleApprove();
       },
       alwaysAllow() {
-        if (!onNetwork && !choosing) handleAlwaysAllow();
+        if (!onNetwork && !elsewhere && !choosing) handleAlwaysAllow();
       },
       deny() {
         // The open "Always allow" step hides these buttons, so Escape only closes it.
@@ -448,7 +440,7 @@ export function ApprovalPrompt({
         else handleDeny();
       },
     }),
-    [handleApprove, handleAlwaysAllow, handleDeny, onNetwork, choosing]
+    [handleApprove, handleAlwaysAllow, handleDeny, onNetwork, elsewhere, choosing]
   );
 
   /**
@@ -516,34 +508,30 @@ export function ApprovalPrompt({
         // `useInteractiveShortcuts`, and those are the keys the hints below
         // advertise because those are the ones that work without focusing the
         // card first. See {@link AskCardRoot} for why the letters are card-local.
-        onAllow={!allowable || onNetwork || choosing ? undefined : handleApprove}
+        onAllow={onNetwork || choosing ? undefined : handleApprove}
         onDeny={handleDeny}
         className="group/ask my-1"
         data-testid="tool-approval"
       >
-        <div className="mb-2 flex items-center gap-2">
+        <div className="mb-1 flex items-center gap-2">
           {/* Neutral on every routine ask: red on each card teaches people to
               ignore red (DOR-4117). The countdown keeps red for its last seconds. */}
           {/* shrink-0: a title that wraps on a phone squeezed the shield to a dot (DOR-4247). */}
           <Shield className="text-muted-foreground size-(--size-icon-md) shrink-0" />
           {/* Wraps rather than truncates: a long server name is the part that matters. */}
           <AskCard.Headline className="min-w-0 font-semibold break-words">
-            <ApprovalRequestText text={headline} />
+            {headline}
           </AskCard.Headline>
         </div>
 
-        {/* The request leads; the notes that came with it sit below, with a label. */}
-        <div className="mb-2 space-y-1.5">
-          {allowable ? (
-            <ApprovalRequestBox label="Request">
-              <ApprovalRequest request={request} />
-            </ApprovalRequestBox>
-          ) : (
-            <ApprovalRequest request={request} refuse={onNetwork ? 'Deny' : "Don't allow"} />
-          )}
-          <ApprovalRequestPath request={request} path={approvalBlockedPath} />
-          <ApprovalRequestNotes notes={notes} />
-        </div>
+        {/* SDK-provided context: description, decision reason, blocked path */}
+        {(approvalDescription || approvalDecisionReason || approvalBlockedPath) && (
+          <AskCard.Detail className="mb-2">
+            {approvalDescription && <p>{approvalDescription}</p>}
+            {approvalDecisionReason && !approvalDescription && <p>{approvalDecisionReason}</p>}
+            {approvalBlockedPath && <p className="font-mono">Path: {approvalBlockedPath}</p>}
+          </AskCard.Detail>
+        )}
 
         {/* The draining bar and the words beside it. The bar is decoration and
             says so; the accessible countdown is the text, which is why the text
@@ -570,13 +558,26 @@ export function ApprovalPrompt({
           </div>
         )}
 
+        <div className="mb-2 flex items-center gap-1.5">
+          {badge && (
+            <span className="bg-muted text-muted-foreground text-3xs rounded px-1 py-0.5 font-medium">
+              {badge}
+            </span>
+          )}
+          <span className="font-mono text-xs">{label}</span>
+        </div>
+        {input && (
+          <div className="bg-muted mb-3 rounded p-2">
+            <ToolArgumentsDisplay toolName={toolName} input={input} />
+          </div>
+        )}
         {answerContext?.answerNeedsStepUp && approvalRequestCode && (
           <RequestCode code={approvalRequestCode} />
         )}
         {/* A one-time Allow goes straight through; only the standing rule asks. */}
         <ApprovalAnswerNote
           context={answerContext}
-          confirms={offersAlways && allowable ? 'Always allow asks you to confirm it’s you.' : null}
+          confirms={offersAlways ? 'Always allow asks you to confirm it’s you.' : null}
         />
         {/* A cancelled "Confirm it's you" is a choice, said calmly (DOR-4909). */}
         {error &&
@@ -587,17 +588,12 @@ export function ApprovalPrompt({
           ) : (
             <p className="text-status-error text-2xs mb-2">{error}</p>
           ))}
-        {/* What the standing yes adds, in full. With a choice to make, the choice lists it. */}
-        {offersAlways && allowable && !onNetwork && !asksBreadth && approvalAlwaysAllowAdds && (
-          <AlwaysAllowAdds adds={approvalAlwaysAllowAdds} className="mb-2" />
-        )}
         {choosing && mcp && (
           <AlwaysAllowChoice
             toolLabel={mcp.toolLabel}
             serverLabel={mcp.serverLabel}
             scopeLabel={scopeLabel}
             agentLabel={agentName}
-            adds={approvalAlwaysAllowAdds}
             disabled={responding}
             onConfirm={(breadth) => void handleAlwaysAllow(breadth)}
             onBack={() => setChoosing(false)}
@@ -620,7 +616,7 @@ export function ApprovalPrompt({
           />
         )}
         <AskCard.Actions className={cn(choosing && 'hidden')}>
-          {allowable && !onNetwork && (
+          {!onNetwork && (
             <Button
               size="sm"
               variant="primary"
@@ -632,7 +628,7 @@ export function ApprovalPrompt({
               {isActive && <Kbd className={ENTER_HINT_CLASS}>Enter</Kbd>}
             </Button>
           )}
-          {offersAlways && allowable && !onNetwork && (
+          {offersAlways && !onNetwork && (
             <Button
               size="sm"
               variant="secondary"

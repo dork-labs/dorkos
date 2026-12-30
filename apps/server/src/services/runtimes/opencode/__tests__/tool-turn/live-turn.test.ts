@@ -41,7 +41,9 @@ afterEach(async () => {
 });
 function deferred() {
   let release!: () => void;
-  const promise = new Promise<void>((r) => (release = r));
+  const promise = new Promise<void>((r) => {
+    release = r;
+  });
   return { promise, release };
 }
 async function ask(f: Awaited<ReturnType<typeof fixture>>, id: string) {
@@ -62,7 +64,6 @@ function hold(
 ) {
   const approvals = new ApprovalService(f.db);
   const ticket = approvals.request({
-    wholeRequest: { arguments: {} },
     capabilityId: 'test.destroy',
     inputHash: hashApprovalInput({ owned: true, ...(subject ? { subject } : {}) }),
     summary: 'Owned approval',

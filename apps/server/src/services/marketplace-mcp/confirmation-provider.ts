@@ -317,8 +317,6 @@ const CAPABILITY_IDS: Record<ConfirmationOperation, string> = {
 interface MarketplaceBinding {
   /** Capability the approval is scoped to. */
   capabilityId: string;
-  /** What {@link inputHash} covers, for the request text behind the card. */
-  bound: Readonly<Record<string, unknown>>;
   /** Canonical hash of the action AND its disclosed executable content. */
   inputHash: string;
   /** What the preview disclosed, or `null` when the operation previews nothing. */
@@ -350,45 +348,43 @@ function bindingOf(req: ConfirmationRequest): MarketplaceBinding {
   const disclosed =
     req.templateDisclosure?.disclosed ??
     (req.workspaceDisclosure ? req.workspaceDisclosure.disclosed : disclosedEffectsOf(req.preview));
-  const bound = {
-    // An update's name is only a label over `updates`, which is bound below as
-    // a set; binding the label too would re-ask whenever a scan listed the same
-    // packages in another order.
-    packageName: req.updates ? null : req.packageName,
-    ...(req.resolvedPackageName !== undefined && {
-      resolvedPackageName: req.resolvedPackageName,
-    }),
-    ...(req.origin?.version !== undefined && { version: req.origin.version }),
-    // Absence is bound as absence: an unnamed marketplace searches every
-    // enabled source, which is not the same effect as a pinned one.
-    marketplace: req.marketplace ?? null,
-    operation: req.operation,
-    purge: req.purge ?? false,
-    projectPath: req.projectPath ?? null,
-    packageType: req.packageType ?? null,
-    updates: req.updates ? canonicalUpdates(req.updates) : null,
-    // Absence is bound as absence here too: an operation that previews nothing
-    // must not hash the same as one whose package declares nothing.
-    disclosed,
-    // The staged files the card describes (DOR-2306): a source that moves
-    // after the card is a different install.
-    contentHash: req.contentHash ?? null,
-    // Only when there is one, so every other operation hashes as before: a
-    // workspace's source, how it is made, its links and the commands its
-    // hooks run (DOR-2335).
-    ...(req.workspaceDisclosure && {
-      workspace: {
-        source: req.workspaceDisclosure.source,
-        provider: req.workspaceDisclosure.provider,
-        links: req.workspaceDisclosure.links,
-        hooks: req.workspaceDisclosure.hooks,
-      },
-    }),
-  };
   return {
     capabilityId: capabilityIdOf(req),
-    bound,
-    inputHash: hashApprovalInput(bound),
+    inputHash: hashApprovalInput({
+      // An update's name is only a label over `updates`, which is bound below as
+      // a set; binding the label too would re-ask whenever a scan listed the same
+      // packages in another order.
+      packageName: req.updates ? null : req.packageName,
+      ...(req.resolvedPackageName !== undefined && {
+        resolvedPackageName: req.resolvedPackageName,
+      }),
+      ...(req.origin?.version !== undefined && { version: req.origin.version }),
+      // Absence is bound as absence: an unnamed marketplace searches every
+      // enabled source, which is not the same effect as a pinned one.
+      marketplace: req.marketplace ?? null,
+      operation: req.operation,
+      purge: req.purge ?? false,
+      projectPath: req.projectPath ?? null,
+      packageType: req.packageType ?? null,
+      updates: req.updates ? canonicalUpdates(req.updates) : null,
+      // Absence is bound as absence here too: an operation that previews nothing
+      // must not hash the same as one whose package declares nothing.
+      disclosed,
+      // The staged files the card describes (DOR-2306): a source that moves
+      // after the card is a different install.
+      contentHash: req.contentHash ?? null,
+      // Only when there is one, so every other operation hashes as before: a
+      // workspace's source, how it is made, its links and the commands its
+      // hooks run (DOR-2335).
+      ...(req.workspaceDisclosure && {
+        workspace: {
+          source: req.workspaceDisclosure.source,
+          provider: req.workspaceDisclosure.provider,
+          links: req.workspaceDisclosure.links,
+          hooks: req.workspaceDisclosure.hooks,
+        },
+      }),
+    }),
     disclosed,
   };
 }
@@ -792,7 +788,6 @@ export class TokenConfirmationProvider implements ConfirmationProvider {
       summary: withOutsideWordsNote(summaryOf(req), req.outsideWords),
       ...(card.detail !== undefined && { detail: card.detail }),
       ...(card.marketplace && { marketplace: card.marketplace }),
-      wholeRequest: { arguments: binding.bound },
       ...(req.requestedBy ? { requestedBy: req.requestedBy } : {}),
       ...(req.requestedByPath ? { requestedByPath: req.requestedByPath } : {}),
       ...(req.markReason ? { markReason: req.markReason } : {}),

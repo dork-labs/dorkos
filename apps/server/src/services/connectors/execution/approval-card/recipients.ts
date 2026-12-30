@@ -28,7 +28,7 @@ import {
   argumentNameWords,
   isSecretArgumentName,
   redactConnectedAppArgument,
-} from '../../../../lib/approvals/connected-app-secrets.js';
+} from '../connected-app-secrets.js';
 
 /**
  * The argument names that hold who a send goes to: the one list every card

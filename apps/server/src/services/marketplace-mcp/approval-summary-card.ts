@@ -30,7 +30,7 @@ import {
 } from '@dorkos/shared/approval-schemas';
 import { NPM_RESOLUTION_CHANGED_LINE } from '@dorkos/shared/marketplace-schemas';
 import {
-  wholeMarketplaceCard,
+  sweptMarketplaceCard,
   type MarketplaceCardInput,
 } from '../core/approvals/approval-storable.js';
 import { disclosedEffectsOf } from '../marketplace/preview/disclosed-effects.js';
@@ -329,7 +329,7 @@ export function planMarketplaceCard(req: SummarySource, fullText: string): Marke
   // Checked exactly as storage checks it: a summary that cannot be stored
   // whole would leave a card with a cut detail and nothing behind its link.
   const marketplace = { summary, fullDetail: fullText };
-  if (!wholeMarketplaceCard(marketplace)) {
+  if (!sweptMarketplaceCard(marketplace)) {
     return {
       kind: 'refuse',
       reason:

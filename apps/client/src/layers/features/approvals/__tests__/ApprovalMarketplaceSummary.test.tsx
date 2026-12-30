@@ -186,9 +186,7 @@ describe('ApprovalCard with a Marketplace summary', () => {
   });
 
   it('opens the whole list from the link, fetched only then', async () => {
-    const getApprovalFullDetail = vi
-      .fn()
-      .mockResolvedValue({ kind: 'text', text: 'every line, whole' });
+    const getApprovalFullDetail = vi.fn().mockResolvedValue({ text: 'every line, whole' });
     renderCard(buildApproval(UPDATE), { getApprovalFullDetail });
     expect(getApprovalFullDetail).not.toHaveBeenCalled();
 

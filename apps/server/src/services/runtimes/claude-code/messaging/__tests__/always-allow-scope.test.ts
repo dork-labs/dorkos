@@ -1,10 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { PermissionUpdate } from '@anthropic-ai/claude-agent-sdk';
-import {
-  alwaysAllowAddsOf,
-  alwaysAllowScopeOf,
-  suggestionDestinations,
-} from '../always-allow-scope.js';
+import { alwaysAllowScopeOf, suggestionDestinations } from '../always-allow-scope.js';
 import { logger } from '../../../../../lib/logger.js';
 
 /** A tool rule bound for one settings destination — the shape a real card carries. */
@@ -74,48 +70,6 @@ describe('alwaysAllowScopeOf', () => {
       destination: 'policySettings',
       type: 'addRules',
     });
-  });
-});
-
-describe('alwaysAllowAddsOf', () => {
-  it('lists nothing when there is no "Always Allow"', () => {
-    expect(alwaysAllowAddsOf(undefined)).toBeUndefined();
-    expect(alwaysAllowAddsOf([])).toBeUndefined();
-  });
-
-  it('lists every change, one line each', () => {
-    const destination = 'session' as const;
-    const rules = [{ toolName: 'Bash', ruleContent: 'ls:*' }, { toolName: 'Read' }];
-    expect(
-      alwaysAllowAddsOf([
-        { type: 'addRules', rules, behavior: 'allow', destination },
-        { type: 'addRules', rules, behavior: 'deny', destination },
-        { type: 'replaceRules', rules, behavior: 'allow', destination },
-        { type: 'removeRules', rules, behavior: 'ask', destination },
-        { type: 'setMode', mode: 'acceptEdits', destination },
-        { type: 'addDirectories', directories: ['/projects/one', '/projects/two'], destination },
-        { type: 'removeDirectories', directories: ['/projects/old'], destination },
-      ])
-    ).toEqual([
-      'Bash(ls:*)',
-      'Read',
-      'deny: Bash(ls:*)',
-      'deny: Read',
-      'replaces every allow rule with: Bash(ls:*), Read',
-      'removes ask: Bash(ls:*)',
-      'removes ask: Read',
-      'mode: acceptEdits',
-      'folder: /projects/one',
-      'folder: /projects/two',
-      'removes folder: /projects/old',
-    ]);
-  });
-
-  it('lists a change of a kind it does not know as it came', () => {
-    const unknown = { type: 'addHosts', hosts: ['example.com'] };
-    expect(alwaysAllowAddsOf([unknown as unknown as PermissionUpdate])).toEqual([
-      JSON.stringify(unknown),
-    ]);
   });
 });
 

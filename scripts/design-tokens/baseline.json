@@ -529,6 +529,7 @@
       "apps/client/src/layers/features/agent-settings/ui/McpServerCard.tsx": 2,
       "apps/client/src/layers/features/agent-settings/ui/McpServerCardDetails.tsx": 1,
       "apps/client/src/layers/features/agent-settings/ui/McpSigninPanel.tsx": 4,
+      "apps/client/src/layers/features/approvals/ui/ApprovalServiceAction.tsx": 2,
       "apps/client/src/layers/features/ask/ui/ApprovalPrompt.tsx": 2,
       "apps/client/src/layers/features/ask/ui/AskCard.tsx": 2,
       "apps/client/src/layers/features/ask/ui/AskReceipt.tsx": 2,

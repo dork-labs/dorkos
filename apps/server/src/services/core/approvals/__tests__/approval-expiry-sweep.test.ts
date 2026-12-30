@@ -57,7 +57,6 @@ describe('an approval nobody answers stops being invisible', () => {
   /** Ask for something, from a session that could be told the answer. */
   function ask(sessionId: string | null = 'session-1') {
     return service.request({
-      wholeRequest: { arguments: {} },
       ...BINDING,
       summary: 'Unregister "scout"',
       ...(sessionId === null ? {} : { requestingSession: { sessionId, cwd: '/work/repo' } }),

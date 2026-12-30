@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import type { AlwaysAllowBreadth } from '@dorkos/shared/types';
 import { cn } from '@/layers/shared/lib';
-import { ApprovalRequestText, Button } from '@/layers/shared/ui';
+import { Button } from '@/layers/shared/ui';
 import { WRAPPING_ACTION_CLASS } from '../lib/wrapping-action';
 
 /** The words a whole-server pick carries, so a test can pin them. */
@@ -11,33 +11,6 @@ const EVERY_TOOL_LINE = (server: string) =>
 
 /** The confirm button once the whole server is picked; the radio names the server. */
 const EVERY_TOOL_BUTTON = 'Always allow every tool';
-
-/** What Always allow adds, each change whole and on its own line. */
-export function AlwaysAllowAdds({
-  adds,
-  className,
-}: {
-  adds: readonly string[];
-  className?: string;
-}) {
-  if (adds.length === 0) return null;
-  return (
-    <div data-slot="always-allow-adds" className={cn('text-muted-foreground text-xs', className)}>
-      <p>Always allow adds:</p>
-      <ul className="max-h-32 overflow-y-auto">
-        {adds.map((line, i) => (
-          <li
-            key={i}
-            dir="ltr"
-            className="text-foreground font-mono [overflow-wrap:anywhere] whitespace-pre-wrap [unicode-bidi:isolate]"
-          >
-            <ApprovalRequestText text={line} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 interface AlwaysAllowChoiceProps {
   /** The tool on the card, as a person reads it. */
@@ -48,8 +21,6 @@ interface AlwaysAllowChoiceProps {
   scopeLabel?: string;
   /** Who is asking, when the card knows; never a placeholder (DOR-4117). */
   agentLabel?: string;
-  /** What the whole-server pick adds, listed while it is picked. */
-  adds?: readonly string[];
   disabled?: boolean;
   /** Send the pick. */
   onConfirm: (breadth: AlwaysAllowBreadth) => void;
@@ -70,7 +41,6 @@ export function AlwaysAllowChoice({
   serverLabel,
   scopeLabel,
   agentLabel,
-  adds,
   disabled,
   onConfirm,
   onBack,
@@ -154,7 +124,6 @@ export function AlwaysAllowChoice({
           </span>
         </div>
       ))}
-      {breadth === 'server' && adds && <AlwaysAllowAdds adds={adds} />}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <Button
           size="sm"

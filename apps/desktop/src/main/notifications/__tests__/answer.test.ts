@@ -5,7 +5,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 vi.mock('electron-log', () => import('../../__tests__/electron-log-mock'));
 
 import log from 'electron-log';
-import { denyTool, submitReplyAnswer, resetAnswerLogGuard, type AnswerOutcome } from '../answer';
+import {
+  approveTool,
+  denyTool,
+  submitReplyAnswer,
+  resetAnswerLogGuard,
+  type AnswerOutcome,
+} from '../answer';
 import { resetLogMock } from '../../__tests__/electron-log-mock';
 import { canStageIpv6OnlyLocalhost } from '../../__tests__/ipv6-loopback';
 
@@ -26,6 +32,26 @@ function jsonResponse(status: number): Response {
   return new Response(null, { status });
 }
 
+describe('approveTool', () => {
+  it('POSTs the exact approve answer the app sends', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200));
+    await approveTool(() => 4242, 'session-1', 'tool-1');
+
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:4242/api/sessions/session-1/answers', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: 'approve', toolCallId: 'tool-1' }),
+    });
+  });
+
+  it('URL-encodes the session id', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200));
+    await approveTool(() => 4242, 'a session/1', 'tool-1');
+    const [url] = fetchMock.mock.calls[0] as [string];
+    expect(url).toBe('http://localhost:4242/api/sessions/a%20session%2F1/answers');
+  });
+});
+
 describe('denyTool', () => {
   it('POSTs the exact deny payload, with no reason', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200));
@@ -36,13 +62,6 @@ describe('denyTool', () => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ kind: 'deny', toolCallId: 'tool-1' }),
     });
-  });
-
-  it('URL-encodes the session id', async () => {
-    fetchMock.mockResolvedValue(jsonResponse(200));
-    await denyTool(() => 4242, 'a session/1', 'tool-1');
-    const [url] = fetchMock.mock.calls[0] as [string];
-    expect(url).toBe('http://localhost:4242/api/sessions/a%20session%2F1/answers');
   });
 });
 
@@ -65,14 +84,14 @@ describe('submitReplyAnswer', () => {
 
 describe('outcomes', () => {
   it('reports no-server without touching the network when no port is up yet', async () => {
-    const outcome = await denyTool(() => null, 'session-1', 'tool-1');
+    const outcome = await approveTool(() => null, 'session-1', 'tool-1');
     expect(outcome).toEqual<AnswerOutcome>({ ok: false, reason: 'no-server' });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('reports unauthorized on 401', async () => {
     fetchMock.mockResolvedValue(jsonResponse(401));
-    const outcome = await denyTool(() => 4242, 'session-1', 'tool-1');
+    const outcome = await approveTool(() => 4242, 'session-1', 'tool-1');
     expect(outcome).toEqual<AnswerOutcome>({ ok: false, reason: 'unauthorized' });
   });
 
@@ -84,43 +103,43 @@ describe('outcomes', () => {
 
   it('reports refused on any other non-OK status', async () => {
     fetchMock.mockResolvedValue(jsonResponse(409));
-    const outcome = await denyTool(() => 4242, 'session-1', 'tool-1');
+    const outcome = await approveTool(() => 4242, 'session-1', 'tool-1');
     expect(outcome).toEqual<AnswerOutcome>({ ok: false, reason: 'refused' });
   });
 
   it('reports network when the request throws', async () => {
     fetchMock.mockRejectedValue(new Error('ECONNREFUSED'));
-    const outcome = await denyTool(() => 4242, 'session-1', 'tool-1');
+    const outcome = await approveTool(() => 4242, 'session-1', 'tool-1');
     expect(outcome).toEqual<AnswerOutcome>({ ok: false, reason: 'network' });
   });
 
   it('reports ok on 200', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200));
-    const outcome = await denyTool(() => 4242, 'session-1', 'tool-1');
+    const outcome = await approveTool(() => 4242, 'session-1', 'tool-1');
     expect(outcome).toEqual<AnswerOutcome>({ ok: true });
   });
 
   it('logs an unauthorized outage once, not once per click', async () => {
     fetchMock.mockResolvedValue(jsonResponse(401));
-    await denyTool(() => 4242, 'session-1', 'tool-1');
+    await approveTool(() => 4242, 'session-1', 'tool-1');
     await denyTool(() => 4242, 'session-2', 'tool-2');
     expect(log.warn).toHaveBeenCalledTimes(1);
   });
 
   it('logs again after a later success clears the outage', async () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(401));
-    await denyTool(() => 4242, 'session-1', 'tool-1');
+    await approveTool(() => 4242, 'session-1', 'tool-1');
     fetchMock.mockResolvedValueOnce(jsonResponse(200));
-    await denyTool(() => 4242, 'session-1', 'tool-1');
+    await approveTool(() => 4242, 'session-1', 'tool-1');
     fetchMock.mockResolvedValueOnce(jsonResponse(401));
-    await denyTool(() => 4242, 'session-1', 'tool-1');
+    await approveTool(() => 4242, 'session-1', 'tool-1');
     expect(log.warn).toHaveBeenCalledTimes(2);
   });
 });
 
 describe.skipIf(!(await canStageIpv6OnlyLocalhost()))('the host it dials (DOR-4294)', () => {
   // The server binds `localhost`, which on macOS is routinely `::1` alone. The
-  // shell used to post to `127.0.0.1` and was refused, so a button on a desktop
+  // shell used to post to `127.0.0.1` and was refused, so Allow on a desktop
   // notification quietly did nothing. This stages that server on a real socket,
   // with the real `fetch`.
   let server: http.Server;
@@ -148,14 +167,14 @@ describe.skipIf(!(await canStageIpv6OnlyLocalhost()))('the host it dials (DOR-42
   });
 
   it('answers through a server that listens only on IPv6 loopback', async () => {
-    const outcome = await denyTool(() => port, 'session-1', 'tool-1');
+    const outcome = await approveTool(() => port, 'session-1', 'tool-1');
 
     expect(outcome).toEqual({ ok: true });
     expect(received).toEqual([
       {
         method: 'POST',
         url: '/api/sessions/session-1/answers',
-        body: JSON.stringify({ kind: 'deny', toolCallId: 'tool-1' }),
+        body: JSON.stringify({ kind: 'approve', toolCallId: 'tool-1' }),
       },
     ]);
   });

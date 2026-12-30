@@ -1,7 +1,7 @@
 /**
  * The approvals slice of the {@link Transport} port (spec `agent-trust` §3.3):
- * read what is waiting on a person, read the request text behind a card
- * (DOR-3070), and record their decision. Kept in its own module
+ * read what is waiting on a person, read the full list behind a Marketplace
+ * summary card (DOR-3070), and record their decision. Kept in its own module
  * like the other slices, so `transport.ts` does not grow.
  *
  * @module shared/transport-approvals
@@ -28,10 +28,9 @@ export interface ApprovalTransport {
   listPendingApprovals(): Promise<PendingApprovalsResponse>;
 
   /**
-   * Read the request text behind a pending card (DOR-3070): a Marketplace
-   * card's plain text, or any other card's request in parts, as its `kind`
-   * says. Rejects with a 404 once the card can no longer be answered, and for
-   * a card whose text this caller may not read.
+   * Read the full list behind a pending Marketplace summary card (DOR-3070):
+   * everything the approval is about, written out whole. Rejects with a 404
+   * once the card can no longer be answered.
    *
    * @param approvalId - The approval's id, from {@link listPendingApprovals}.
    */

@@ -15,7 +15,6 @@
  */
 import path from 'node:path';
 import type { MeshCore } from '@dorkos/mesh';
-import type { RequestField } from '@dorkos/shared/approval-request';
 import type { Task } from '@dorkos/shared/types';
 import { agentApprovalBindingOf } from './agent-mode-binding.js';
 import { askedForLines, modeLabel } from './agent-mode-asked-for.js';
@@ -84,18 +83,6 @@ export function agentModeChangeOf(
   ];
   if (call.task) lines.push(`Version: ${bindingOf(call.task, meshCore)}`);
   return lines.join('\n');
-}
-
-/**
- * The prompt of the task a card is about, whole, when the card shows only the
- * start of it. A create's prompt is one of its arguments, so it needs none.
- *
- * @param task - The task an update would change.
- */
-export function wholeTaskPrompt(task: Pick<Task, 'prompt'>): RequestField[] {
-  return promptHead(task.prompt) === task.prompt
-    ? []
-    : [{ name: 'Full task prompt', value: task.prompt }];
 }
 
 /** The runtime a call's task runs on: the one it names, else the task's own, as the decision reads it. */

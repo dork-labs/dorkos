@@ -582,8 +582,7 @@ export class TelegramAdapter extends BaseRelayAdapter {
       const data = JSON.parse(ctx.callbackQuery.data) as { k: string; a: number };
       const entry = this.outboundState.callbackIdMap.get(data.k);
 
-      // An approve press counts only for a card that offered Approve.
-      if (!entry || (data.a === 1 && !entry.canApprove)) {
+      if (!entry) {
         await ctx.answerCallbackQuery({ text: 'This approval has expired.' });
         return;
       }

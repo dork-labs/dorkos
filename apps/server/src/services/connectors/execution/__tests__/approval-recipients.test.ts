@@ -228,7 +228,6 @@ describe('a send that hides a recipient can only be declined', () => {
     summary: 's',
     detail: null,
     serviceAction: storableServiceAction(action),
-    requestText: 'stored' as const,
   });
 
   it('refuses a yes when an address is too long to show whole', () => {

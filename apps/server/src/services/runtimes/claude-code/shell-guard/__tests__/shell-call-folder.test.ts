@@ -211,7 +211,7 @@ describe('where an OpenCode `bash` call starts', () => {
   });
 
   it('carries the call’s workdir on its ask, and says nothing when the call wasn’t seen', () => {
-    const ask = (input?: Record<string, unknown>, started = input !== undefined) => {
+    const ask = (inputs: Map<string, Record<string, unknown>>) => {
       const mapped = mapPermissionAsked(
         {
           id: 'ask',
@@ -221,21 +221,17 @@ describe('where an OpenCode `bash` call starts', () => {
           metadata: {},
           tool: { messageID: 'message', callID: 'call' },
         },
-        {
-          pendingPermissionSessions: new Map(),
-          nativeToolInputs: new Map(input ? [['oc:call', input]] : []),
-          startedToolCalls: new Set(started ? ['oc:call'] : []),
-        }
+        { pendingPermissionSessions: new Map(), nativeToolInputs: inputs }
       );
       return JSON.parse((mapped[0]!.data as { input: string }).input) as Record<string, unknown>;
     };
-    expect(ask({ command: 'ls', workdir: 'sub' })).toMatchObject({ dorkosWorkdir: 'sub' });
-    expect(ask({ command: 'ls' })).toMatchObject({ dorkosWorkdir: null });
-    expect(ask()).not.toHaveProperty('dorkosWorkdir');
+    expect(ask(new Map([['oc:call', { command: 'ls', workdir: 'sub' }]]))).toMatchObject({
+      dorkosWorkdir: 'sub',
+    });
+    expect(ask(new Map([['oc:call', { command: 'ls' }]]))).toMatchObject({ dorkosWorkdir: null });
+    expect(ask(new Map())).not.toHaveProperty('dorkosWorkdir');
     // Only the call's empty pending input seen: the ask came before the rest (Security F1).
-    expect(ask({}, false)).not.toHaveProperty('dorkosWorkdir');
-    // A command seen while the call's input is still being written.
-    expect(ask({ command: 'ls' }, false)).not.toHaveProperty('dorkosWorkdir');
+    expect(ask(new Map([['oc:call', {}]]))).not.toHaveProperty('dorkosWorkdir');
   });
 });
 

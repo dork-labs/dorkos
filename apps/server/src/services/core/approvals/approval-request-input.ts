@@ -15,7 +15,6 @@ import type {
 } from '@dorkos/shared/approval-schemas';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
 import type { MarketplaceCardInput } from './approval-storable.js';
-import type { WholeRequest } from './request-text/whole-request.js';
 
 /** What {@link ApprovalService.request} needs to describe a pending action. */
 export interface ApprovalRequestInput {
@@ -25,12 +24,6 @@ export interface ApprovalRequestInput {
   inputHash: string;
   /** One plain sentence describing what the operator is about to allow. */
   summary: string;
-  /**
-   * The whole request the yes is about, which decides where the card's request
-   * text is (`request-text/whole-request.ts`). Required: a card that can't be
-   * shown to carry its request whole can only be declined.
-   */
-  wholeRequest: WholeRequest;
   /** Full package disclosure, rebuilt and checked again before a yes. */
   packageRequest?: import('./approval-completeness.js').PackageApprovalRequest;
   /**

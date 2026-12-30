@@ -38,7 +38,7 @@ import {
 } from './agent-mode-decision.js';
 import { liveAgentModeSources } from './agent-mode-sources.js';
 import { identityResolutionOf } from './agent-mode-identity.js';
-import { agentModeChangeOf, wholeTaskPrompt } from './agent-mode-change.js';
+import { agentModeChangeOf } from './agent-mode-change.js';
 import { readOutside, type CreditsEdit } from '../credits/credits-work.js';
 import { creditsEditEscalation } from '../credits/credits-edit-escalation.js';
 
@@ -211,16 +211,7 @@ export function agentModeEscalators(
               caller.agentPath
             )
           : undefined;
-      const escalation = escalationFor(decision, action, permission, change);
-      // The card shows the start of the task's prompt; the request text behind it holds the rest.
-      if (escalation && change !== undefined) {
-        const besides = wholeTaskPrompt(task);
-        escalation.action = {
-          ...escalation.action,
-          ...(besides.length > 0 ? { approvalBesides: besides } : {}),
-        };
-      }
-      return credits(escalation);
+      return credits(escalationFor(decision, action, permission, change));
     },
     async create({ action, input, permission, context }) {
       const body = bodyOf(input);

@@ -167,6 +167,27 @@ describe('deliverMessage', () => {
       expect(JSON.stringify(value)).not.toContain('top secret');
     });
 
+    it('truncates tool input preview to 500 chars in section block', async () => {
+      const longInput = 'a'.repeat(1000);
+      const envelope = env({
+        type: 'approval_required',
+        data: {
+          toolCallId: 'toolu_123',
+          toolName: 'Write',
+          input: longInput,
+          timeoutMs: 600000,
+          agentId: 'agent-1',
+          ccaSessionKey: 'sess-abc',
+        },
+      });
+      await deliver(envelope);
+      const call = mockPostMessage.mock.calls[0][0];
+      // Second block contains the input preview
+      const previewBlock = call.blocks[1] as { text: { text: string } };
+      // 500 chars + ``` fences — should be well within 600 chars
+      expect(previewBlock.text.text.length).toBeLessThanOrEqual(510);
+    });
+
     it('falls through to whitelist drop when approval data is invalid (missing toolCallId)', async () => {
       const envelope = env({
         type: 'approval_required',

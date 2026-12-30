@@ -75,7 +75,6 @@ export async function retirementFixture(): Promise<RetirementFixture> {
       },
       ask(capabilityId, inputHash) {
         return service.request({
-          wholeRequest: { arguments: {} },
           capabilityId,
           inputHash,
           summary: 'Owned approval retirement test',

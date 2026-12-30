@@ -15,7 +15,7 @@ import {
 import type { Hono } from 'hono';
 import { z } from 'zod';
 import { PERMISSION_AREA_IDS } from '@dorkos/shared/permissions';
-import { argumentsOf, hashApprovalInput } from '../services/core/approvals/index.js';
+import { hashApprovalInput } from '../services/core/approvals/index.js';
 import {
   hookProjectionBinding,
   isRepoPinCapabilityId,
@@ -86,8 +86,6 @@ export function registerSeedApprovalRoute(
       capabilityId,
       inputHash: hashApprovalInput({ seeded: summary }),
       summary,
-      // The sentence is the whole request: there is no call behind a seeded card.
-      wholeRequest: { arguments: {} },
       requestedBy: agent.displayName ?? agent.name,
       requestedByPath: agentPath,
       area,
@@ -96,7 +94,6 @@ export function registerSeedApprovalRoute(
             ...hookProjectionBinding(hook, true),
             summary: summariseHookProjection(hook),
             detail: describeHookProjection(hook),
-            wholeRequest: { arguments: argumentsOf(hook) },
             packageRequest: {
               kind: 'hooks' as const,
               presentation: HOOK_CARD_PRESENTATION,

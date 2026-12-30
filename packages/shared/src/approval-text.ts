@@ -54,7 +54,6 @@
  * @module shared/approval-text
  */
 import { createHash } from 'node:crypto';
-import { REDACTED_SUMMARY_VALUE, redactSecretsInText } from './approval-request.js';
 import { APPROVAL_DETAIL_MAX_LENGTH, APPROVAL_SUMMARY_MAX_LENGTH } from './approval-schemas.js';
 import { stableStringify } from './capabilities.js';
 import type { PendingInteractionDTO } from './schemas.js';
@@ -248,7 +247,45 @@ export function withToolApprovalCode(
  */
 const SUMMARY_VALUE_MAX_LENGTH = 80;
 
-export { REDACTED_SUMMARY_VALUE, redactSecretsInText };
+/** What replaces a value that is, or looks like, a secret. */
+export const REDACTED_SUMMARY_VALUE = '(hidden)';
+
+/**
+ * A run of 32 or more hex characters: the shape of every token DorkOS mints
+ * (approval tokens and agent identity tokens are both `randomBytes(16).toString('hex')`)
+ * and of any SHA-256 digest.
+ *
+ * ULIDs (26 chars, Crockford base32) are too short to match, so an approval id
+ * still reads plainly on the card.
+ *
+ * **Deliberately NOT `\b`-anchored.** Word boundaries look like the careful choice
+ * and are the opposite: `\b` requires a non-word character before the run, so a
+ * token glued to any other word character — `sentry-monitorf3a9…`, or a caller
+ * simply padding with letters — never matched the pattern at all. That is a
+ * one-character evasion of the whole sweep. Matching anywhere costs only that a
+ * 32-character hex substring inside a longer word is also hidden, which is the
+ * right trade for something broadcast to every cockpit.
+ */
+const SECRET_VALUE_PATTERN = /[0-9a-f]{32,}/gi;
+
+/**
+ * Replace anything token-shaped in a string.
+ *
+ * Runs at two points, and both are load-bearing for different reasons:
+ *
+ * 1. On each caller-supplied value BEFORE it is shortened ({@link quoteSummaryValue},
+ *    the approvals' `renderRequesterLabel`). This is the one that matters for a value a
+ *    caller controls, because a shortened token no longer matches the pattern.
+ * 2. Where a summary is STORED (`approval-service.ts`), which catches sentences a
+ *    producer composed itself — the marketplace confirmation provider writes its
+ *    own, so no producer can skip the sweep entirely.
+ *
+ * @param text - The raw value or composed summary.
+ * @returns The same string with token-shaped runs replaced.
+ */
+export function redactSecretsInText(text: string): string {
+  return text.replace(SECRET_VALUE_PATTERN, REDACTED_SUMMARY_VALUE);
+}
 
 /**
  * Render a caller-supplied string as a quoted, escaped, length-capped value.
@@ -261,7 +298,7 @@ export { REDACTED_SUMMARY_VALUE, redactSecretsInText };
  * ## Redact BEFORE clamping, never after
  *
  * Review reproduced the inverted order: clamping first slices a 32-hex run below
- * 32 characters, so the pattern in {@link redactSecretsInText} stops matching and a padded token
+ * 32 characters, so {@link SECRET_VALUE_PATTERN} stops matching and a padded token
  * publishes its surviving prefix. The storage sweep cannot recover it either,
  * because by then the run is already short. Redaction can only ever SHORTEN a
  * string, so running it first is free — the cap still holds.

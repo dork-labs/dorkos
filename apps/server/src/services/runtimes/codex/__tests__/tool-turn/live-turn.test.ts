@@ -163,7 +163,6 @@ describe('Codex current tool turn', () => {
     const facts = caller.read();
     const approvals = new ApprovalService(f.db);
     const ticket = approvals.request({
-      wholeRequest: { arguments: {} },
       capabilityId: 'test.destroy',
       inputHash: hashApprovalInput({ owned: true }),
       summary: 'Owned terminal hold',
@@ -241,7 +240,6 @@ describe('Codex current tool turn', () => {
       const facts = (await f.caller()).read();
       const approvals = new ApprovalService(f.db);
       const ticket = approvals.request({
-        wholeRequest: { arguments: {} },
         capabilityId: 'test.destroy',
         inputHash: hashApprovalInput({ subject: 'owned' }),
         summary: 'Delete owned fixture',

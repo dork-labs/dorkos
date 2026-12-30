@@ -36,34 +36,6 @@ describe('pending interaction snapshots', () => {
     });
   });
 
-  it('shows a request with no input', () => {
-    const session = makeBareSession();
-    const suggestions: ToolApprovalContext['suggestions'] = [
-      { type: 'addDirectories', directories: ['/projects/one'], destination: 'session' },
-    ];
-    void handleToolApproval(
-      session,
-      'tool-approval-2',
-      'mcp__notes__list',
-      {},
-      {
-        signal: new AbortController().signal,
-        toolUseID: 'tool-approval-2',
-        suggestions,
-      }
-    );
-
-    const facts = {
-      input: '{}',
-      inputComplete: true,
-      alwaysAllowAdds: ['folder: /projects/one'],
-    };
-    const pushed = session.eventQueue.find((event) => event.type === 'approval_required');
-    expect(pushed?.data).toMatchObject(facts);
-    expect(toRawSessionEvent(pushed as StreamEvent)).toMatchObject(facts);
-    expect(session.pendingInteractions.get('tool-approval-2')?.snapshot).toMatchObject(facts);
-  });
-
   it('pushes a LIVE question_prompt event carrying a real deadline, not remainingMs: 0 (DOR-1323)', () => {
     // Flag-on finding: a live question_prompt reached the client with
     // remainingMs: 0 while the recovery snapshot for the SAME interaction

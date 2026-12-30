@@ -19,11 +19,7 @@ afterEach(() => {
   db.$client.close();
 });
 function approved() {
-  const ticket = service.request({
-    wholeRequest: { arguments: {} },
-    ...binding,
-    summary: 'Allow this exact document route.',
-  });
+  const ticket = service.request({ ...binding, summary: 'Allow this exact document route.' });
   service.grant(ticket.approvalId);
   broadcast.mockClear();
   return ticket;

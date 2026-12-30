@@ -43,7 +43,6 @@ afterEach(() => {
 /** A request Ana raised, waiting for a person. */
 function anaAsks(): string {
   return service.request({
-    wholeRequest: { arguments: {} },
     capabilityId: 'tasks.set_mode',
     inputHash: hashApprovalInput({ id: 'nightly-sweep', mode: 'acceptEdits' }),
     summary: 'Set how a scheduled task runs',
@@ -121,7 +120,6 @@ describe('withdrawing a request', () => {
 
   it('refuses a card that records no agent, without claiming another agent asked', () => {
     const id = service.request({
-      wholeRequest: { arguments: {} },
       capabilityId: 'marketplace.install',
       inputHash: hashApprovalInput({ name: 'made-up-pack' }),
       summary: 'Install a package',

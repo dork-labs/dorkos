@@ -3833,10 +3833,6 @@
               "input": {
                 "type": "string"
               },
-              "inputComplete": {
-                "type": "boolean",
-                "description": "True when the runtime received the call's arguments."
-              },
               "requestCode": {
                 "type": "string",
                 "description": "Server-derived display code for the exact request"
@@ -3864,13 +3860,6 @@
               },
               "alwaysAllowBreadth": {
                 "$ref": "#/components/schemas/AlwaysAllowBreadth"
-              },
-              "alwaysAllowAdds": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                },
-                "description": "What Always allow adds, one entry per change."
               }
             },
             "required": [
@@ -6233,17 +6222,6 @@
               }
             ]
           },
-          "approvalAlwaysAllowAdds": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "description": "What Always allow adds, one entry per change."
-          },
-          "approvalInputComplete": {
-            "type": "boolean",
-            "description": "True when the runtime received the call's arguments."
-          },
           "approvalOutcome": {
             "type": "string",
             "enum": [
@@ -7116,16 +7094,6 @@
           "detailNote": {
             "type": "string",
             "maxLength": 200
-          },
-          "requestText": {
-            "type": "string",
-            "enum": [
-              "on-card",
-              "stored",
-              "too-long",
-              "missing"
-            ],
-            "description": "Where the card's request text is."
           },
           "marketplaceSummary": {
             "$ref": "#/components/schemas/MarketplaceApprovalSummary"
@@ -8498,9 +8466,6 @@
               "input": {
                 "type": "string"
               },
-              "inputComplete": {
-                "type": "boolean"
-              },
               "requestCode": {
                 "type": "string"
               },
@@ -8527,12 +8492,6 @@
               },
               "alwaysAllowBreadth": {
                 "$ref": "#/components/schemas/AlwaysAllowBreadth"
-              },
-              "alwaysAllowAdds": {
-                "type": "array",
-                "items": {
-                  "type": "string"
-                }
               }
             },
             "required": [
@@ -34640,9 +34599,6 @@
                         "input": {
                           "type": "string"
                         },
-                        "inputComplete": {
-                          "type": "boolean"
-                        },
                         "requestCode": {
                           "type": "string"
                         },
@@ -34669,12 +34625,6 @@
                         },
                         "alwaysAllowBreadth": {
                           "$ref": "#/components/schemas/AlwaysAllowBreadth"
-                        },
-                        "alwaysAllowAdds": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
                         }
                       },
                       "required": [
@@ -167368,9 +167318,6 @@
                         "input": {
                           "type": "string"
                         },
-                        "inputComplete": {
-                          "type": "boolean"
-                        },
                         "requestCode": {
                           "type": "string"
                         },
@@ -167397,12 +167344,6 @@
                         },
                         "alwaysAllowBreadth": {
                           "$ref": "#/components/schemas/AlwaysAllowBreadth"
-                        },
-                        "alwaysAllowAdds": {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
                         }
                       },
                       "required": [

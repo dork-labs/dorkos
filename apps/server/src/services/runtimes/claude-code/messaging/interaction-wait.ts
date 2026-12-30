@@ -60,8 +60,6 @@ export interface ApprovalSnapshot {
   toolName: string;
   /** JSON-stringified tool input, matching the in-band `approval_required` payload. */
   input: string;
-  /** True when the runtime received the call's arguments. */
-  inputComplete?: boolean;
   title?: string;
   displayName?: string;
   description?: string;
@@ -76,8 +74,6 @@ export interface ApprovalSnapshot {
   alwaysAllowScope?: AlwaysAllowScope;
   /** Whether that Always Allow could cover a whole MCP server (DOR-4101). */
   alwaysAllowBreadth?: AlwaysAllowBreadth;
-  /** What Always allow adds, one entry per change. */
-  alwaysAllowAdds?: string[];
 }
 
 /**

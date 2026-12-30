@@ -4,7 +4,7 @@ import { serverOrigin } from '../../shared/server-address';
 
 /**
  * Act on an Ask from the Electron shell — the same door the app's own
- * Deny/Reply buttons call (`POST /api/sessions/:id/answers`, by `kind`),
+ * Allow/Deny/Reply buttons call (`POST /api/sessions/:id/answers`, by `kind`),
  * reached over localhost from the main process rather than
  * through a renderer (spec `notification-system`, Desktop section).
  *
@@ -41,7 +41,7 @@ async function postAnswer(
   getPort: GetServerPort,
   sessionId: string,
   body: {
-    kind: 'deny' | 'answer';
+    kind: 'approve' | 'deny' | 'answer';
     toolCallId: string;
     answers?: Record<string, string>;
   }
@@ -75,6 +75,21 @@ async function postAnswer(
   unauthorizedLogged = false;
   if (!response.ok) return { ok: false, reason: 'refused' };
   return { ok: true };
+}
+
+/**
+ * Allow: an `approve` answer.
+ *
+ * @param getPort - Point-in-time accessor for the server's port.
+ * @param sessionId - The session the tool call is parked on.
+ * @param toolCallId - The interaction id (`PendingInteractionDTO.id` for the `approval` member).
+ */
+export function approveTool(
+  getPort: GetServerPort,
+  sessionId: string,
+  toolCallId: string
+): Promise<AnswerOutcome> {
+  return postAnswer(getPort, sessionId, { kind: 'approve', toolCallId });
 }
 
 /**

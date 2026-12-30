@@ -39,7 +39,6 @@ export {
   type ApprovalExpiryTickResult,
 } from './approval-expiry-sweep.js';
 export { approvalStillOpen } from './retirement/verdict.js';
-export { withOutsideWordsNote } from './notes/outside-words.js';
 export { hashApprovalInput, ApprovalInputNotBindableError } from './approval-input-hash.js';
 export {
   quoteSummaryValue,
@@ -69,4 +68,3 @@ export {
   type ApprovalSubjectResolver,
   type ApprovalSubjectResolvers,
 } from './approval-subject.js';
-export { argumentsOf, writtenWhole, type WholeRequest } from './request-text/whole-request.js';

@@ -10,21 +10,12 @@
  * @module features/ask/ui/InteractionAsk
  */
 import { useEffect, useRef, useState } from 'react';
-import { approvalRequestParts, canAllowRequest } from '@dorkos/shared/approval-request';
 import type { InteractionPendingEvent } from '@dorkos/shared/interaction-events';
 import { useConfig } from '@/layers/entities/config';
+import { cn } from '@/layers/shared/lib';
 import { useAskReceipt } from '@/layers/entities/attention';
 import { useNow } from '@/layers/shared/model';
-import {
-  ApprovalAnswerNote,
-  ApprovalRequest,
-  ApprovalRequestBox,
-  ApprovalRequestNotes,
-  ApprovalRequestPath,
-  ApprovalRequestText,
-  Button,
-  RequestCode,
-} from '@/layers/shared/ui';
+import { RequestCode, ApprovalAnswerNote, Button } from '@/layers/shared/ui';
 import { askHeadline } from '../lib/ask-headline';
 import { formatAskTimeLeft } from '../lib/format-time-left';
 import { useAnswerAsk } from '../model/use-answer-ask';
@@ -44,20 +35,6 @@ export interface InteractionAskProps {
   /** Where "Open session" should go; absent hides the action. */
   onOpenSession?: (sessionId: string) => void;
   className?: string;
-}
-
-/** Whether an MCP server's prompt has fields or a link, which only its chat draws. */
-function needsForm(
-  interaction: Extract<InteractionPendingEvent['interaction'], { type: 'elicitation' }>
-): boolean {
-  if (interaction.url !== undefined || interaction.mode === 'url') return true;
-  const properties = interaction.requestedSchema?.properties;
-  // Only a form known to ask for nothing is answered here.
-  return !(
-    typeof properties === 'object' &&
-    properties !== null &&
-    Object.keys(properties).length === 0
-  );
 }
 
 /** How often the countdown re-reads the clock. */
@@ -128,28 +105,16 @@ export function InteractionAsk({
   const secondsLeft = parked ? null : secondsRun;
   const budgetMs = parked ? undefined : declaredMs;
 
-  // A tool request leads with what will run. A form is read and answered in its chat.
-  const approval = interaction.type === 'approval' ? interaction : undefined;
-  const parts = approval && approvalRequestParts(approval);
-  const allowable =
-    parts !== undefined
-      ? canAllowRequest(parts.request) && !networkApproval
-      : interaction.type === 'elicitation' && !needsForm(interaction);
-  // What can't be answered yes here leads to the chat instead.
-  const chatFirst =
-    receipt === undefined &&
-    ((parts !== undefined && !canAllowRequest(parts.request)) ||
-      (interaction.type === 'elicitation' && !allowable));
-  const openChat = onOpenSession && (
-    <Button
-      size="sm"
-      variant={chatFirst ? 'primary' : 'ghost'}
-      data-slot="ask-open-session"
-      onClick={() => onOpenSession(ask.sessionId)}
-    >
-      Open chat
-    </Button>
-  );
+  // What the prompt itself said, when it said anything. The inline card in the
+  // transcript has always shown this; a fleet-wide card that showed only the
+  // headline asked a person to approve a file it would not name.
+  const detail =
+    interaction.type === 'approval'
+      ? (interaction.description ?? interaction.blockedPath)
+      : interaction.type === 'elicitation'
+        ? interaction.message
+        : undefined;
+  const reason = interaction.type === 'approval' ? interaction.decisionReason : undefined;
 
   return (
     <AskCard.Root
@@ -158,7 +123,7 @@ export function InteractionAsk({
       isResolved={receipt !== undefined}
       {...(receipt === undefined
         ? {
-            ...(allowable ? { onAllow: () => void answer(ask, 'allow') } : {}),
+            ...(!networkApproval ? { onAllow: () => void answer(ask, 'allow') } : {}),
             onDeny: () => void answer(ask, 'deny'),
           }
         : {})}
@@ -169,33 +134,29 @@ export function InteractionAsk({
     >
       <div className="flex min-w-0 items-center gap-2">
         <AskCard.Face asker={ask} />
-        <AskCard.Headline className="min-w-0 flex-1 break-words">
-          <ApprovalRequestText text={askHeadline(ask, agentName)} />
+        <AskCard.Headline className={cn('min-w-0 flex-1', remotely ? 'break-words' : 'truncate')}>
+          {askHeadline(ask, agentName)}
         </AskCard.Headline>
       </div>
 
-      {approval && parts && (
-        <div className="mt-2 space-y-1.5">
-          {canAllowRequest(parts.request) ? (
-            <ApprovalRequestBox label="Request">
-              <ApprovalRequest request={parts.request} />
-            </ApprovalRequestBox>
-          ) : (
-            <ApprovalRequest request={parts.request} />
+      {(detail !== undefined ||
+        reason !== undefined ||
+        (remotely && interaction.type === 'approval')) && (
+        <AskCard.Detail className="mt-1 pl-8">
+          {detail !== undefined && (
+            <p
+              className={cn('font-mono', remotely ? 'break-words whitespace-pre-wrap' : 'truncate')}
+            >
+              {detail}
+            </p>
           )}
-          <ApprovalRequestPath request={parts.request} path={approval.blockedPath} />
-          <ApprovalRequestNotes notes={parts.notes} />
-        </div>
-      )}
-      {interaction.type === 'elicitation' && (
-        <div className="mt-2 space-y-1.5">
-          <ApprovalRequestNotes
-            notes={[
-              { from: 'server', serverName: interaction.serverName, text: interaction.message },
-            ]}
-          />
-          {chatFirst && <p>Open the chat to read and answer this request.</p>}
-        </div>
+          {reason !== undefined && <p>{reason}</p>}
+          {remotely && interaction.type === 'approval' && (
+            <pre className="max-h-40 overflow-auto break-words whitespace-pre-wrap">
+              {interaction.input}
+            </pre>
+          )}
+        </AskCard.Detail>
       )}
 
       {receipt === undefined && (
@@ -222,8 +183,7 @@ export function InteractionAsk({
           <AskReceiptLine receipt={receipt} />
         ) : (
           <AskCard.Actions>
-            {chatFirst && openChat}
-            {allowable && (
+            {interaction.type !== 'question' && !networkApproval && (
               <Button
                 size="sm"
                 data-slot="ask-allow"
@@ -244,7 +204,16 @@ export function InteractionAsk({
             >
               {interaction.type === 'question' ? 'Skip' : 'Don’t allow'}
             </Button>
-            {!chatFirst && openChat}
+            {onOpenSession && (
+              <Button
+                size="sm"
+                variant="ghost"
+                data-slot="ask-open-session"
+                onClick={() => onOpenSession(ask.sessionId)}
+              >
+                Open chat
+              </Button>
+            )}
           </AskCard.Actions>
         )}
       </div>

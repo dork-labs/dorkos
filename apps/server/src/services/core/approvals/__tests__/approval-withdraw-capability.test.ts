@@ -66,7 +66,6 @@ afterEach(() => {
 /** A request Ana raised, waiting for a person. */
 function anaAsks(): string {
   return approvals.request({
-    wholeRequest: { arguments: {} },
     capabilityId: 'tasks.set_mode',
     inputHash: hashApprovalInput({ id: 'nightly-sweep' }),
     summary: 'Set how a scheduled task runs',

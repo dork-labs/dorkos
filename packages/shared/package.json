@@ -13,10 +13,6 @@
       "types": "./src/secret-text.ts",
       "default": "./dist/secret-text.js"
     },
-    "./approval-request": {
-      "types": "./src/approval-request.ts",
-      "default": "./dist/approval-request.js"
-    },
     "./setup-card-text": {
       "types": "./src/setup-card-text.ts",
       "default": "./dist/setup-card-text.js"

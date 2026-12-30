@@ -43,7 +43,6 @@ describe('the approvals waiting on a person, asked for with an API key', () => {
       markOffersNow: () => [{ kind: 'outside-text-off', agentId: 'agent-wren', agentName: 'Wren' }],
     });
     approvals.request({
-      wholeRequest: { arguments: {} },
       capabilityId: 'marketplace.uninstall',
       inputHash: hashApprovalInput({ name: 'sentry-monitor' }),
       summary: 'Uninstall "sentry-monitor"',

@@ -13,7 +13,6 @@ export function hold(
 ) {
   const approvals = new ApprovalService(f.db);
   const ticket = approvals.request({
-    wholeRequest: { arguments: {} },
     capabilityId: 'test.update',
     inputHash: hashApprovalInput({ subject }),
     summary: 'Owned approval',

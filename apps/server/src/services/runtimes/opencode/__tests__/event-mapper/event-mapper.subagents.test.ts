@@ -193,7 +193,6 @@ describe('mapOpenCodeEvent', () => {
             toolCallId: 'per_child01',
             toolName: 'bash',
             title: 'The explore subagent needs permission',
-            decisionReason: 'The explore subagent needs permission',
             input: '{"patterns":["ls -F"],"command":"ls -F"}',
             timeoutMs: SESSIONS.INTERACTION_TIMEOUT_MS,
             startedAt: expect.any(Number),
