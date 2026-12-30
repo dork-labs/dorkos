@@ -101,21 +101,24 @@ function project(row: ReportRow, checks: CommunityWireReport['checks'] = []): Co
 }
 
 /**
- * How many open reports about the owner nobody can resolve, because the space has no admin. They
- * are told the number and nothing else. With an admin the reports are theirs, and this stays 0.
+ * How many open reports about the owner, of their messages and of them as a person, nobody can
+ * resolve, because the space has no admin. They are told the number and nothing else. With an
+ * admin the reports are theirs, and this stays 0.
  */
 async function waitingAboutOwner(client: PoolClient, owner: Member): Promise<number> {
   const result = await client.query<{ count: number }>(
     // member-kind: named-member
-    `SELECT count(*)::int AS count FROM reports r
-     JOIN entries e ON e.id=r.entry_id AND e.community_id=r.community_id
-     LEFT JOIN agents subject_agent ON subject_agent.id=e.author_agent_id
-     WHERE r.community_id=$1 AND r.status='open' AND ${REPORT_SUBJECT}=$2
-       AND NOT EXISTS(SELECT 1 FROM members m WHERE m.community_id=$1 AND m.kind='person'
-         AND m.role='admin' AND m.active)`,
+    `SELECT ((SELECT count(*) FROM reports r
+         JOIN entries e ON e.id=r.entry_id AND e.community_id=r.community_id
+         LEFT JOIN agents subject_agent ON subject_agent.id=e.author_agent_id
+         WHERE r.community_id=$1 AND r.status='open' AND ${REPORT_SUBJECT}=$2)
+       + (SELECT count(*) FROM member_reports mr
+         WHERE mr.community_id=$1 AND mr.status='open' AND mr.subject_member_id=$2))::int AS count
+     WHERE NOT EXISTS(SELECT 1 FROM members m WHERE m.community_id=$1 AND m.kind='person'
+       AND m.role='admin' AND m.active)`,
     [owner.community_id, owner.id]
   );
-  return result.rows[0].count;
+  return result.rows[0]?.count ?? 0;
 }
 
 /** The reported message's author, as the human its moderation acts on. */

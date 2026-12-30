@@ -626,22 +626,23 @@ export class FakeCommunityAdapter implements CommunityAdapter {
   }
 
   setDisplayName(displayName: string): Promise<CommunityMember> {
-    return this._conducting('conduct', 'setDisplayName', () => {
-      const record = this._directory.get(this._identityMemberId);
-      if (!record?.displayName || !displayName.trim()) throw new Error('Enter a name.');
-      record.displayName = displayName.trim();
-      return { ...record, role: null };
-    });
+    return this._conducting('conduct', 'setDisplayName', () =>
+      this.conduct.rename(this._directory.get(this._identityMemberId), displayName)
+    );
   }
 
   reportEntry(roomId: string, entryId: string, input: ReportCommunityEntryInput): Promise<void> {
     return this._conducting('reports', 'reportEntry', () => {
-      const entry = this._rooms.get(roomId)?.entries.find((held) => held.entry.id === entryId);
-      if (!entry) throw new CommunityRoomNotFoundError(this.community, roomId);
-      if (entry.entry.authorId === this._identityMemberId)
-        throw new Error('You can’t report your own message.');
-      this.conduct.report({ roomId, entryId, input });
+      const held = this._rooms.get(roomId)?.entries.find(({ entry }) => entry.id === entryId);
+      if (!held) throw new CommunityRoomNotFoundError(this.community, roomId);
+      this.conduct.report({ roomId, entryId, input }, held.entry.authorId, this._identityMemberId);
     });
+  }
+
+  reportMember(memberId: string, input: ReportCommunityEntryInput): Promise<void> {
+    return this._conducting('reports', 'reportMember', () =>
+      this.conduct.reportMember(this._directory.get(memberId), this._identityMemberId, input)
+    );
   }
 
   // --- Ephemeral -----------------------------------------------------------

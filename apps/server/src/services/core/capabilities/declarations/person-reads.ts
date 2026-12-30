@@ -36,6 +36,7 @@ export const PERSON_READS: Readonly<Record<string, DorkosToolRead>> = {
   'spaces.remove_agent_from_room': 'local',
   'spaces.set_agent_direct_messages': 'local',
   'spaces.report_message': 'local',
+  'spaces.report_member': 'local',
   // What the owner decided about a space, kept on this computer, and whether the app manages it.
   'spaces.get_wake_agents_from': 'local',
   'spaces.get_answer_in': 'local',

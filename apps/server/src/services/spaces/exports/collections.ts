@@ -16,7 +16,8 @@ export type CollectionKey =
   | 'agentChannelMembers'
   | 'auditEvents'
   | 'bans'
-  | 'reports';
+  | 'reports'
+  | 'memberReports';
 
 /** Files and rows written for one collection. */
 export interface CollectionTally {
@@ -38,6 +39,7 @@ export function emptyTallies(): CollectionTallies {
     auditEvents: { files: [], count: 0 },
     bans: { files: [], count: 0 },
     reports: { files: [], count: 0 },
+    memberReports: { files: [], count: 0 },
   };
 }
 
@@ -251,14 +253,17 @@ function specs(scope: ExportJobScope, format: ExportFormat): CollectionSpec[] {
   // Reports are the moderators' record too: owner and evidence exports carry every one. A
   // personal export carries the reports the person filed, which are theirs, without who
   // resolved them. Nobody learns who reported them this way: a report about the person exporting
-  // (their message, or their agent's) goes without its reporter. Evidence has no such person.
+  // (their message, or their agent's) goes without its reporter, and without the note, whose words
+  // can say who wrote it. Evidence has no such person.
   list.push({
     key: 'reports',
     prefix: 'reports',
     select: `SELECT r.id,r.entry_id,r.source,
         CASE WHEN COALESCE(a.owner_member_id,e.author_member_id)=$2::uuid THEN NULL
           ELSE r.reporter_member_id END AS reporter_member_id,
-        r.check_name,r.reason,r.note,
+        r.check_name,r.reason,
+        CASE WHEN COALESCE(a.owner_member_id,e.author_member_id)=$2::uuid THEN NULL
+          ELSE r.note END AS note,
         r.status,r.action,${owner ? 'r.resolver_member_id' : 'NULL::uuid AS resolver_member_id'},
         r.created_at,r.resolved_at
       FROM reports r
@@ -273,6 +278,36 @@ function specs(scope: ExportJobScope, format: ExportFormat): CollectionSpec[] {
         source: row.source,
         reporter_member_id: row.reporter_member_id,
         check_name: row.check_name,
+        reason: row.reason,
+        note: row.note,
+        status: row.status,
+        action: row.action,
+        resolver_member_id: row.resolver_member_id,
+        created_at: iso(row.created_at),
+        resolved_at: iso(row.resolved_at),
+      }),
+  });
+  // Reports of a person follow the same rules: every one for an owner or evidence, the
+  // requester's own for a personal export, and no reporter or note on one about the exporter.
+  list.push({
+    key: 'memberReports',
+    prefix: 'member-reports',
+    select: `SELECT mr.id,mr.subject_member_id,
+        CASE WHEN mr.subject_member_id=$2::uuid THEN NULL
+          ELSE mr.reporter_member_id END AS reporter_member_id,
+        mr.reason,
+        CASE WHEN mr.subject_member_id=$2::uuid THEN NULL ELSE mr.note END AS note,
+        mr.status,mr.action,
+        ${owner ? 'mr.resolver_member_id' : 'NULL::uuid AS resolver_member_id'},
+        mr.created_at,mr.resolved_at
+      FROM member_reports mr
+      WHERE mr.community_id=$1 ${owner ? '' : 'AND mr.reporter_member_id=$2'}`,
+    keys: [uuidKey('mr.id', 'id')],
+    line: (row) =>
+      JSON.stringify({
+        id: row.id,
+        subject_member_id: row.subject_member_id,
+        reporter_member_id: row.reporter_member_id,
         reason: row.reason,
         note: row.note,
         status: row.status,

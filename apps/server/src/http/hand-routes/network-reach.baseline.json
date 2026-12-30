@@ -1029,6 +1029,12 @@
       "bar": "space-owner",
       "reason": "The space-owner bar decides, as the hand route's owner check did: the owner of this DorkOS, signed in, may change their name in a space from another device; no agent may, even with the owner's key."
     },
+    "POST /api/communities/:ref/members/:memberId/reports": {
+      "reach": "handler-rules",
+      "rules": ["none"],
+      "bar": "space-owner",
+      "reason": "The space-owner bar decides, as for reporting a message: the owner of this DorkOS, signed in, may report a person in a space from another device; no agent may, even with the owner's key."
+    },
     "POST /api/communities/:ref/rooms/:roomId/entries/:entryId/reports": {
       "reach": "handler-rules",
       "rules": ["none"],

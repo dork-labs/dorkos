@@ -122,6 +122,13 @@ export const SPACE_NETWORK_MODE_SURFACES: readonly (readonly (string | undefined
     'person',
   ],
   [
+    'spaces.report_member',
+    'handler-rules',
+    'post',
+    '/api/communities/{ref}/members/{memberId}/reports',
+    'person',
+  ],
+  [
     'spaces.report_message',
     'handler-rules',
     'post',

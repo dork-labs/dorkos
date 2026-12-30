@@ -291,6 +291,9 @@ describe('communityConformance discriminates', () => {
     ]);
     const own = (await on.listEntries(roomId)).entries[0]!;
     await expect(on.reportEntry(roomId, own.id, { reason: 'spam' })).rejects.toThrow();
+    // Nobody reports themselves.
+    await expect(on.reportMember(own.authorId, { reason: 'spam' })).rejects.toThrow('yourself');
+    expect(on.conduct.memberReports).toEqual([]);
   });
 
   it('a community-scoped invite refuses a room, rather than widening it', async () => {

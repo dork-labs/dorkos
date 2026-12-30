@@ -15,7 +15,7 @@ import {
   type BatchWriter,
   type RestoreScope,
 } from './v2-write-helpers.js';
-import { writeBans, writeReports } from './v2-writers-moderation.js';
+import { writeBans, writeMemberReports, writeReports } from './v2-writers-moderation.js';
 import { onlyItsOwnMembers } from './v2-direct-messages.js';
 
 export type { BatchWriter, RestoreScope };
@@ -496,6 +496,7 @@ export const STEPS: { key: V2Collection; write: BatchWriter<never> }[] = [
   // Last, so a restore that was already under way when bans arrived keeps its step numbers.
   { key: 'bans', write: writeBans as BatchWriter<never> },
   { key: 'reports', write: writeReports as BatchWriter<never> },
+  { key: 'memberReports', write: writeMemberReports as BatchWriter<never> },
 ];
 
 /** A row's weight in a batch: a message counts its mentions too. */

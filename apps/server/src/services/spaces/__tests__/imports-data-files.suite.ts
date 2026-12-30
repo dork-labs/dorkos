@@ -41,6 +41,11 @@ import {
 } from './import-fixture.js';
 import { drainCleanup } from './member-erasure-fixture.js';
 import {
+  expectImportedReports,
+  seedReports,
+  type SeededReports,
+} from './reports-import-fixture.js';
+import {
   TENANCY_PASSWORD,
   bootstrapHost,
   expectStatus,
@@ -97,8 +102,8 @@ export function importSuite(format: 2 | 3): void {
   };
   /** A member banned from the source, with the address the ban keys, and a lifted ban. */
   const banned = { memberId: '', email: '', ban: '', lifted: '' };
-  /** An open report of the root and a resolved one of the reply, for the round trip (0034). */
-  const reported = { open: '', resolved: '' };
+  /** Reports of messages (0034) and of people (0050), for the round trip. */
+  let reported: SeededReports;
   const marked = {
     root: '',
     reply: '',
@@ -328,6 +333,7 @@ export function importSuite(format: 2 | 3): void {
       'audit_events',
       'bans',
       'reports',
+      'member_reports',
     ])
       expect(await count(`SELECT 1 FROM ${table} WHERE community_id=$1`, [communityId])).toBe(0);
   }
@@ -522,21 +528,7 @@ export function importSuite(format: 2 | 3): void {
      VALUES($1,$2,$3,now())`,
       [source.communityId, channels.general, pat.memberId]
     );
-    reported.open = (
-      await h.pool.query<{ id: string }>(
-        `INSERT INTO reports(community_id,entry_id,reporter_member_id,reason,note)
-       VALUES($1,$2,$3,'spam','Loud') RETURNING id`,
-        [source.communityId, marked.root, pat.memberId]
-      )
-    ).rows[0].id;
-    reported.resolved = (
-      await h.pool.query<{ id: string }>(
-        `INSERT INTO reports(community_id,entry_id,reporter_member_id,reason,status,action,
-         resolver_member_id,resolved_at)
-       VALUES($1,$2,$3,'harassment','actioned','mute',$4,now()) RETURNING id`,
-        [source.communityId, marked.reply, source.owner.memberId, source.owner.memberId]
-      )
-    ).rows[0].id;
+    reported = await seedReports(h.pool, source, pat.memberId, marked);
     // A watch-only check's record on one message (0036): it travels, keyed to the derived message.
     await h.pool.query(
       `INSERT INTO audit_events(community_id,actor_kind,action,subject_id,next_state,decision)
@@ -636,6 +628,7 @@ export function importSuite(format: 2 | 3): void {
     // The owner export carries both bans and the auto-join mark.
     expect(opened.manifest.counts.bans).toBe(2);
     expect(opened.manifest.counts.reports).toBe(2);
+    expect(opened.manifest.counts.memberReports).toBe(2);
     expect(opened.manifest.community.rules).toEqual({ text: 'Be kind.', version: 3 });
     expect(
       opened
@@ -949,36 +942,7 @@ export function importSuite(format: 2 | 3): void {
     expect(
       await count('SELECT 1 FROM channel_post_clocks WHERE community_id=$1', [communityId])
     ).toBe(0);
-    const reports = await h.pool.query(
-      `SELECT id,entry_id,reporter_member_id,reason,note,status,action,resolver_member_id,origin
-     FROM reports WHERE community_id=$1 ORDER BY status DESC`,
-      [communityId]
-    );
-    expect(reports.rows).toEqual([
-      {
-        id: derive(reported.open),
-        entry_id: derive(marked.root),
-        // The owner wrote this message and made the export, which leaves out who reported them.
-        reporter_member_id: null,
-        reason: 'spam',
-        note: 'Loud',
-        status: 'open',
-        action: null,
-        resolver_member_id: null,
-        origin: 'imported',
-      },
-      {
-        id: derive(reported.resolved),
-        entry_id: derive(marked.reply),
-        reporter_member_id: derive(source.owner.memberId),
-        reason: 'harassment',
-        note: null,
-        status: 'actioned',
-        action: 'mute',
-        resolver_member_id: derive(source.owner.memberId),
-        origin: 'imported',
-      },
-    ]);
+    await expectImportedReports(h.pool, communityId, derive, reported);
 
     const decisions = await h.pool.query(
       `SELECT subject_id,origin,decision FROM audit_events

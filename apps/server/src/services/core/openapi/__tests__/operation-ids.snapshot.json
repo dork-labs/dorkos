@@ -504,6 +504,7 @@
   "POST /api/cloud/seats/{seatId}/assign": "cloud.assign_seat",
   "POST /api/communities/{ref}/agents/{localAgentId}/enroll": "spaces.add_agent",
   "POST /api/communities/{ref}/dms": "spaces.start_direct_message",
+  "POST /api/communities/{ref}/members/{memberId}/reports": "spaces.report_member",
   "POST /api/communities/{ref}/rooms/{roomId}/agents/{localAgentId}/halt": "spaces.halt_agent",
   "POST /api/communities/{ref}/rooms/{roomId}/agents/{localAgentId}/membership": "spaces.add_agent_to_room",
   "POST /api/communities/{ref}/rooms/{roomId}/attachments": "communities.createRoomsAttachments",

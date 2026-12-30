@@ -313,7 +313,7 @@ describe('the network reach baseline', () => {
   // direct messages and conduct in a space, and the last ten its rooms and what its owner decides
   // about it, all behind the space-owner bar but the spend limit, which the network never reaches
   // (DOR-4978). The last seven are the owner's space connections (DOR-4978).
-  it('holds its rows: 216, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
+  it('holds its rows: 217, by reach (Security signed the first 122, and the DOR-4977 three)', () => {
     const count = (reach: Reach) => rows.filter(([, row]) => row.reach === reach).length;
     expect({
       all: rows.length,
@@ -324,12 +324,12 @@ describe('the network reach baseline', () => {
       barred: rows.filter(([, row]) => row.bar).length,
       movesWith: rows.filter(([, row]) => row.movesWith).length,
     }).toEqual({
-      all: 216,
+      all: 217,
       list: 10,
       refused: 46,
       observe: 20,
-      handlerRules: 140,
-      barred: 88,
+      handlerRules: 141,
+      barred: 89,
       movesWith: 0,
     });
   });
@@ -342,6 +342,7 @@ describe('the network reach baseline', () => {
     // owner-lowers, and new rows for removing an event subscription and for writes back.
     // Then the mini app doors (DOR-4978): three answers, three writes behind the mini-app
     // bar, and a mini app's forward, thread reply, read cursor and start-work.
+    // Then reporting a person in a space (DOR-3636), with the values of reporting a message.
     const signedPath: Readonly<Record<string, string>> = {
       'DELETE /api/cloud/seats/:seatId/assignment': 'POST /api/cloud/seats/:seatId/release',
       'POST /api/sign-in-landings/:id/retries': 'POST /api/sign-in-landings/:id/retry',
@@ -359,7 +360,7 @@ describe('the network reach baseline', () => {
         },
       ]);
     expect(createHash('sha256').update(JSON.stringify(signed)).digest('hex')).toBe(
-      'cb23a9586ea93f059f60b574543139e375ddb8f6b2699f84c89b96caefa6bff2'
+      '0466091a4a7cf1fe24a310d697d065386d55064be17333cb79755a00a16054c2'
     );
   });
 

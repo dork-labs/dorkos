@@ -9,6 +9,7 @@
  * @module test-utils/fake-community-conduct
  */
 import type {
+  CommunityMember,
   CommunityRules,
   CommunityStanding,
   ReportCommunityEntryInput,
@@ -24,6 +25,14 @@ export interface FakeCommunityReport {
   input: ReportCommunityEntryInput;
 }
 
+/** One report of a person the fake received. */
+export interface FakeCommunityMemberReport {
+  /** The reported person. */
+  memberId: string;
+  /** Why, and the note. */
+  input: ReportCommunityEntryInput;
+}
+
 /** A member's standing, rules and reports, held in memory. */
 export class FakeCommunityConduct {
   /** The rules as they stand and what the connected person accepted. Assign to arrange. */
@@ -34,6 +43,8 @@ export class FakeCommunityConduct {
   readonly slowMode = new Map<string, number>();
   /** Every report received, in order. One per message, as a repeat is a quiet success. */
   readonly reports: FakeCommunityReport[] = [];
+  /** Every report of a person received, in order. One per person, for the same reason. */
+  readonly memberReports: FakeCommunityMemberReport[] = [];
 
   /**
    * Publish new rules: a new version, which nobody has accepted yet.
@@ -71,12 +82,49 @@ export class FakeCommunityConduct {
   }
 
   /**
-   * Record a report, once per message.
+   * Rename the connected person.
+   *
+   * @param record - Their directory record, changed in place.
+   * @param displayName - The new name.
+   */
+  rename(
+    record: Omit<CommunityMember, 'responseMode' | 'role'> | undefined,
+    displayName: string
+  ): CommunityMember {
+    if (!record?.displayName || !displayName.trim()) throw new Error('Enter a name.');
+    record.displayName = displayName.trim();
+    return { ...record, role: null };
+  }
+
+  /**
+   * Record a report, once per message. Your own message is refused.
    *
    * @param report - The report.
+   * @param authorId - Who wrote the message.
+   * @param selfId - The connected person.
    */
-  report(report: FakeCommunityReport): void {
+  report(report: FakeCommunityReport, authorId: string, selfId: string): void {
+    if (authorId === selfId) throw new Error('You can’t report your own message.');
     if (this.reports.some((held) => held.entryId === report.entryId)) return;
     this.reports.push(structuredClone(report));
+  }
+
+  /**
+   * Record a report of a person, once each. An agent, or yourself, is refused.
+   *
+   * @param subject - The directory record of who is reported, when there is one.
+   * @param selfId - The connected person.
+   * @param input - Why, and the note.
+   */
+  reportMember(
+    subject: Pick<CommunityMember, 'memberId' | 'kind'> | undefined,
+    selfId: string,
+    input: ReportCommunityEntryInput
+  ): void {
+    if (subject?.kind !== 'human') throw new Error('No such person.');
+    const { memberId } = subject;
+    if (memberId === selfId) throw new Error('You can’t report yourself.');
+    if (this.memberReports.some((held) => held.memberId === memberId)) return;
+    this.memberReports.push(structuredClone({ memberId, input }));
   }
 }

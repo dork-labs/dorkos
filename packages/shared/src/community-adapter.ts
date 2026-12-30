@@ -1507,6 +1507,17 @@ export interface CommunityAdapter {
    */
   reportEntry(roomId: string, entryId: string, input: ReportCommunityEntryInput): Promise<void>;
 
+  /**
+   * Report another person to the community's moderators, for what has no one
+   * message to point at: a name, or how they act. Gated on `reports`. Only a
+   * person can be reported: an agent, or the connected person, is refused.
+   * Reporting the same person twice is a quiet success.
+   *
+   * @param memberId - The person.
+   * @param input - Why, and an optional note only moderators read.
+   */
+  reportMember(memberId: string, input: ReportCommunityEntryInput): Promise<void>;
+
   // --- Ephemeral -----------------------------------------------------------
 
   /**

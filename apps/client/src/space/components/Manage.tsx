@@ -13,11 +13,12 @@ import { EraseMembershipPanel } from './Erasure.js';
 import { ExportPanel } from './ExportPanel.js';
 import { SpaceMembers } from './members/SpaceMembers.js';
 import { OpenReportCount, ReportQueue } from '../moderation/ReportQueue.js';
+import { FlaggedPeople } from '../moderation/FlaggedPeople.js';
 import { ConductSettings } from '../moderation/ConductSettings.js';
 import { ChannelPanel } from '../moderation/ChannelPanel.js';
 import { DisplayNamePanel } from '../moderation/DisplayNamePanel.js';
 import type { Agent, Channel, Member } from '../types.js';
-import { RosterDetail } from './members/RosterDetail.js';
+import { ChannelRoster } from './members/ChannelRoster.js';
 import type { CommunitySettingsSection } from '@dorkos/shared/community-wire';
 
 type Invite = {
@@ -111,7 +112,6 @@ export function Manage({
   const [directory, setDirectory] = useState<Member[]>([]);
   const [directoryCursor, setDirectoryCursor] = useState<string | null>(null);
   const [roster, setRoster] = useState<Member[]>([]);
-  const [selectedMember, setSelectedMember] = useState('');
   const [agents, setAgents] = useState<Agent[]>([]);
   const [selectedAgent, setSelectedAgent] = useState('');
   const [grants, setGrants] = useState<Grant[]>([]);
@@ -325,7 +325,8 @@ export function Manage({
                 void refresh();
               }}
             >
-              {SECTION_LABELS[item]} {item === 'members' && moderator && <OpenReportCount />}
+              {SECTION_LABELS[item]}{' '}
+              {item === 'members' && moderator && <OpenReportCount selected={tab === item} />}
             </Button>
           ))}
         </nav>
@@ -489,88 +490,14 @@ export function Manage({
         )}
         {!readOnly && tab === 'members' && (
           <div className="settings-grid">
-            <section className="panel">
-              <h3>Channel roster {selectedChannel ? `· #${selectedChannel.name}` : ''}</h3>
-              {!selectedChannel ? (
-                <p className="muted">Choose a channel first.</p>
-              ) : roster.length === 0 ? (
-                <p className="muted">No members in this channel yet.</p>
-              ) : (
-                roster.map((member) => (
-                  <div
-                    className="row justify-between border-b border-[var(--line)] py-2"
-                    key={member.memberId}
-                  >
-                    <div>
-                      <strong>{member.displayName}</strong> <RosterDetail member={member} />
-                    </div>
-                    {moderator && member.memberId !== me.memberId && (
-                      <Button
-                        variant="ghost"
-                        disabled={busy}
-                        onClick={() =>
-                          void perform(
-                            () =>
-                              member.kind === 'agent'
-                                ? request(
-                                    `/api/v1/channels/${selectedChannel!.id}/agents/${member.memberId}`,
-                                    'DELETE'
-                                  )
-                                : request(
-                                    `/api/v1/channels/${selectedChannel!.id}/members/${member.memberId}`,
-                                    'DELETE'
-                                  ),
-                            member.kind === 'agent'
-                              ? 'Agent removed from channel.'
-                              : 'Member removed from channel.'
-                          )
-                        }
-                      >
-                        Remove
-                      </Button>
-                    )}
-                  </div>
-                ))
-              )}
-              {moderator && (
-                <div className="mt-4">
-                  <div className="field">
-                    <Label htmlFor="add-member">Add member</Label>
-                    <select
-                      id="add-member"
-                      value={selectedMember}
-                      onChange={(event) => setSelectedMember(event.target.value)}
-                    >
-                      <option value="">Choose a member</option>
-                      {directory
-                        .filter(
-                          (member) => !roster.some((joined) => joined.memberId === member.memberId)
-                        )
-                        .map((member) => (
-                          <option key={member.memberId} value={member.memberId}>
-                            {member.displayName} (@{member.handle})
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    disabled={!selectedMember || busy}
-                    onClick={() =>
-                      void perform(
-                        () =>
-                          request(`/api/v1/channels/${selectedChannel!.id}/members`, 'POST', {
-                            memberId: selectedMember,
-                          }),
-                        'Member added to channel.'
-                      )
-                    }
-                  >
-                    Add to channel
-                  </Button>
-                </div>
-              )}
-            </section>
+            <ChannelRoster
+              me={me}
+              channel={selectedChannel}
+              roster={roster}
+              directory={directory}
+              busy={busy}
+              perform={perform}
+            />
             {moderator && (
               <SpaceMembers
                 me={me}
@@ -581,6 +508,7 @@ export function Manage({
                 onMore={() => void moreMembers()}
               />
             )}
+            {moderator && <FlaggedPeople me={me} busy={busy} perform={perform} />}
             {moderator && <ReportQueue busy={busy} perform={perform} />}
           </div>
         )}

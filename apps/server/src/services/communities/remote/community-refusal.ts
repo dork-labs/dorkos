@@ -37,7 +37,8 @@ export interface CommunityRefusal {
 }
 
 /** The action being attempted, when it changes what a refusal means. */
-export type CommunityRefusalAction = 'enroll-agent' | 'rename' | 'accept-rules' | 'report';
+export type CommunityRefusalAction =
+  'enroll-agent' | 'rename' | 'accept-rules' | 'report' | 'report-member';
 
 /** What a Community's `409 STATE_CONFLICT` means for a person's own conduct (DOR-2770). */
 const CONDUCT_CONFLICTS: Partial<Record<CommunityRefusalAction, CommunityRefusal>> = {
@@ -52,6 +53,11 @@ const CONDUCT_CONFLICTS: Partial<Record<CommunityRefusalAction, CommunityRefusal
     detail: 'The rules changed. Read them again first.',
   },
   report: { status: 409, code: 'report_not_allowed', detail: 'You can’t report this message.' },
+  'report-member': {
+    status: 409,
+    code: 'report_not_allowed',
+    detail: 'You can’t report this person.',
+  },
 };
 
 const NOT_FOUND: CommunityRefusal = {

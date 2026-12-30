@@ -24,6 +24,7 @@ export const SPACE_NETWORK_MODES: readonly (readonly [string, CapabilityNetworkM
   ['spaces.accept_rules', 'handler-rules'],
   ['spaces.set_display_name', 'handler-rules'],
   ['spaces.report_message', 'handler-rules'],
+  ['spaces.report_member', 'handler-rules'],
   ['spaces.set_wake_agents_from', 'handler-rules'],
   ['spaces.set_answer_in', 'handler-rules'],
   ['spaces.post_message', 'handler-rules'],

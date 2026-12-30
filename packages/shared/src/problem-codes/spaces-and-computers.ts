@@ -55,7 +55,7 @@ export const SPACE_AND_COMPUTER_PROBLEM_CODES = [
   /** The spaces experiment is off on this computer, so no space route answers. */
   { code: 'spaces_disabled', status: 404, title: 'Spaces are switched off.' },
   { code: 'space_name_taken', status: 409, title: 'That name is taken in this space.' },
-  { code: 'report_not_allowed', status: 409, title: 'You can’t report this message.' },
+  { code: 'report_not_allowed', status: 409, title: 'You can’t report this.' },
   {
     code: 'reply_on_top_level_only',
     status: 409,

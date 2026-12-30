@@ -30,6 +30,7 @@ const fixture = vi.hoisted(() => {
       joinedAt: '2026-10-01T00:00:00.000Z',
     })),
     reportEntry: vi.fn(async () => undefined),
+    reportMember: vi.fn(async () => undefined),
     postEntry: vi.fn(),
   };
   return {
@@ -155,6 +156,16 @@ describe('a person’s own conduct in a space, through this computer', () => {
       reason: 'harassment',
       note: 'Third time today',
     });
+
+    const person = await request(server)
+      .post(`${base}/members/member-b/reports`)
+      .send({ reason: 'other', note: 'Rude name' });
+    expect(person.status).toBe(204);
+    expect(person.text).toBe('');
+    expect(fixture.adapter.reportMember).toHaveBeenCalledWith('member-b', {
+      reason: 'other',
+      note: 'Rude name',
+    });
   });
 
   it('refuses an agent on this computer every one of a person’s own acts', async () => {
@@ -169,6 +180,10 @@ describe('a person’s own conduct in a space, through this computer', () => {
         .send({ displayName: 'Agent' }),
       await request(server)
         .post(`${base}/rooms/room-a/entries/entry-a/reports`)
+        .set('x-dorkos-agent', 'agent-token')
+        .send({ reason: 'spam' }),
+      await request(server)
+        .post(`${base}/members/member-b/reports`)
         .set('x-dorkos-agent', 'agent-token')
         .send({ reason: 'spam' }),
       await request(server)
@@ -187,6 +202,7 @@ describe('a person’s own conduct in a space, through this computer', () => {
     expect(fixture.adapter.acceptRules).not.toHaveBeenCalled();
     expect(fixture.adapter.setDisplayName).not.toHaveBeenCalled();
     expect(fixture.adapter.reportEntry).not.toHaveBeenCalled();
+    expect(fixture.adapter.reportMember).not.toHaveBeenCalled();
   });
 
   it('refuses a malformed request before it reaches the space', async () => {
@@ -211,7 +227,12 @@ describe('a person’s own conduct in a space, through this computer', () => {
           .send({ reason: 'spam', note: 'x'.repeat(1_001) })
       ).status
     ).toBe(400);
+    expect(
+      (await request(server).post(`${base}/members/member-b/reports`).send({ reason: 'rude' }))
+        .status
+    ).toBe(400);
     expect(fixture.adapter.reportEntry).not.toHaveBeenCalled();
+    expect(fixture.adapter.reportMember).not.toHaveBeenCalled();
   });
 
   it('needs a connection that may post for every change, and only reading for standing', async () => {
@@ -261,6 +282,13 @@ describe('a person’s own conduct in a space, through this computer', () => {
       .send({ reason: 'spam' });
     expect(own.body.detail).toBe('You can’t report this message.');
     expect(own.body.code).toBe('report_not_allowed');
+
+    fixture.adapter.reportMember.mockRejectedValueOnce(new PinnedHttpError(409, 'STATE_CONFLICT'));
+    const self = await request(server)
+      .post(`${base}/members/human-a/reports`)
+      .send({ reason: 'spam' });
+    expect(self.body.detail).toBe('You can’t report this person.');
+    expect(self.body.code).toBe('report_not_allowed');
   });
 
   it('names each hold on a refused post, with slow mode’s wait as Retry-After', async () => {
@@ -310,6 +338,7 @@ describe('the same acts asked for by capability id', () => {
     'spaces.accept_rules': { ref, version: 3 },
     'spaces.set_display_name': { ref, displayName: 'Ada L' },
     'spaces.report_message': { ...room, entryId: 'entry-a', reason: 'spam' },
+    'spaces.report_member': { ref, memberId: 'member-b', reason: 'spam' },
     'spaces.get_wake_agents_from': { ref },
     'spaces.get_answer_in': { ref },
     'spaces.get_teammate_spend': { ref },
@@ -327,6 +356,7 @@ describe('the same acts asked for by capability id', () => {
     'spaces.accept_rules',
     'spaces.set_display_name',
     'spaces.report_message',
+    'spaces.report_member',
   ] as const;
   const ask = (id: (typeof SPACE_IDS)[number], headers: Record<string, string> = {}) =>
     request(server).post(`/api/capabilities/${id}/invoke`).set(headers).send(inputs[id]);

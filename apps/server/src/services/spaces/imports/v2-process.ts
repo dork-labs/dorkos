@@ -137,6 +137,7 @@ export async function checkExportV2(
     'bans',
     'entries',
     'reports',
+    'memberReports',
   ];
   for (const key of rowCollections) {
     for await (const line of collectionLines(opened, key, reading.maxLine)) {

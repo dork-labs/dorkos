@@ -429,5 +429,10 @@ describe('a person’s own conduct in a space (DOR-2770)', () => {
       '/api/communities/community-a/rooms/same-id/entries/entry%2Fid/reports'
     );
     expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual({ reason: 'spam', note: 'ads' });
+
+    fetch = answer(null, 204);
+    await methods().reportRemoteCommunityMember('community-a', 'member/b', { reason: 'other' });
+    expect(fetch.mock.calls[0]![0]).toBe('/api/communities/community-a/members/member%2Fb/reports');
+    expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual({ reason: 'other' });
   });
 });

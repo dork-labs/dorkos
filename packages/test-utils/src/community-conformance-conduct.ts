@@ -57,11 +57,16 @@ export function registerConductAssertions(ctx: CommunityConformanceContext): voi
     }
 
     if (declared.reports) {
-      it('C22 refuses a report of a message that is not there, without claiming reports are off', async () => {
+      it('C22 refuses a report of a message or person that is not there, without claiming reports are off', async () => {
         const { adapter, roomId } = await arrange();
-        const refused = adapter.reportEntry(roomId, 'absent-entry', { reason: 'spam' });
-        await expect(refused).rejects.toBeDefined();
-        await expect(refused).rejects.not.toBeInstanceOf(CommunityUnsupportedError);
+        for (const report of [
+          () => adapter.reportEntry(roomId, 'absent-entry', { reason: 'spam' }),
+          () => adapter.reportMember('absent-member', { reason: 'spam' }),
+        ]) {
+          const refused = report();
+          await expect(refused).rejects.toBeDefined();
+          await expect(refused).rejects.not.toBeInstanceOf(CommunityUnsupportedError);
+        }
       });
     } else {
       it.skip('C22 reports (this backend declares no reports)', () => {});

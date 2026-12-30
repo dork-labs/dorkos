@@ -41,6 +41,7 @@ export const CONNECTIONS_REFUSED: RefusedGroup = [
     'POST /api/communities/:ref/rooms/:roomId/deliveries/:idempotencyKey/attempts',
     'POST /api/communities/:ref/rooms/:roomId/entries',
     'POST /api/communities/:ref/rooms/:roomId/entries/:entryId/reports',
+    'POST /api/communities/:ref/members/:memberId/reports',
     'POST /api/communities/:ref/rooms/:roomId/halt',
     'POST /api/communities/:ref/rooms/:roomId/membership',
     'POST /api/community-connections',

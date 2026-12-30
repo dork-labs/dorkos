@@ -24,6 +24,7 @@ export const COMMUNITY_MODERATION_ROUTES = {
   rulesAccept: '/api/v1/rules/accept',
   reservedNames: '/api/v1/reserved-names',
   entryReports: '/api/v1/entries/:id/reports',
+  memberReports: '/api/v1/members/:id/reports',
   reports: '/api/v1/reports',
   reportResolve: '/api/v1/reports/:id/resolve',
 } as const;
@@ -294,7 +295,15 @@ export const CommunityWireReportResolveResponseSchema = z.strictObject({
  */
 export const CommunityWireMemberReportSchema = z.strictObject({
   id,
-  subject: z.strictObject({ memberId: id, displayName: z.string(), handle: z.string().nullable() }),
+  subject: z.strictObject({
+    memberId: id,
+    displayName: z.string(),
+    handle: z.string().nullable(),
+    /** Their role now, so a moderator is offered only what they may do to them. */
+    role: z.enum(['owner', 'admin', 'member']),
+    /** False once they left or were removed: they can still be banned, but not muted. */
+    active: z.boolean(),
+  }),
   reason: CommunityWireReportReasonSchema,
   note: z.string().nullable(),
   status: z.enum(['open', 'actioned', 'dismissed']),

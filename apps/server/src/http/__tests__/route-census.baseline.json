@@ -570,6 +570,7 @@
     "POST /api/cloud/seats/:seatId/assign",
     "POST /api/communities/:ref/agents/:localAgentId/enroll",
     "POST /api/communities/:ref/dms",
+    "POST /api/communities/:ref/members/:memberId/reports",
     "POST /api/communities/:ref/rooms/:roomId/agents/:localAgentId/halt",
     "POST /api/communities/:ref/rooms/:roomId/agents/:localAgentId/membership",
     "POST /api/communities/:ref/rooms/:roomId/attachments",

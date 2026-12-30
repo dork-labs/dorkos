@@ -28,6 +28,7 @@ export const V2_COLLECTIONS = {
   attachments: 'attachments',
   bans: 'bans',
   reports: 'reports',
+  memberReports: 'member-reports',
 } as const;
 /** One collection of a version 2 export. */
 export type V2Collection = keyof typeof V2_COLLECTIONS;

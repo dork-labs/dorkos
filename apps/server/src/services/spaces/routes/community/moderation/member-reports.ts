@@ -28,6 +28,8 @@ interface MemberReportRow {
   subject_id: string;
   subject_name: string;
   subject_handle: string | null;
+  subject_role: CommunityWireMemberReport['subject']['role'];
+  subject_active: boolean;
   reason: CommunityWireMemberReport['reason'];
   note: string | null;
   status: CommunityWireMemberReport['status'];
@@ -45,6 +47,8 @@ function project(row: MemberReportRow): CommunityWireMemberReport {
       memberId: row.subject_id,
       displayName: row.subject_name,
       handle: row.subject_handle,
+      role: row.subject_role,
+      active: row.subject_active,
     },
     reason: row.reason,
     note: row.note,
@@ -143,7 +147,8 @@ export function registerMemberReportRoutes(
       const rows = await client.query<MemberReportRow>(
         // member-kind: named-member
         `SELECT r.id,r.subject_member_id AS subject_id,subject.display_name AS subject_name,
-           subject.handle AS subject_handle,r.reason,r.note,r.status,r.action,
+           subject.handle AS subject_handle,subject.role AS subject_role,
+           subject.active AS subject_active,r.reason,r.note,r.status,r.action,
            r.reporter_member_id AS reporter_id,reporter.display_name AS reporter_name,
            r.created_at,r.resolved_at
          FROM member_reports r

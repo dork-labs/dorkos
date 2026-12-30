@@ -366,8 +366,8 @@ export const reports = pgTable(
 
 /**
  * Reports of a member rather than of one message (0050): one open report per reporter and person.
- * A moderator resolves one by muting or banning the person, or by dismissing it. If this table
- * ever enters an export, the person a report is about never learns who filed it.
+ * A moderator resolves one by muting or banning the person, or by dismissing it. An export leaves
+ * out who filed a report about the person exporting, so they never learn it.
  */
 export const memberReports = pgTable(
   'member_reports',
