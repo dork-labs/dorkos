@@ -117,27 +117,32 @@ describe.each(ENTRIES)('%s on a computer apart from its home', (entry) => {
   it('never starts at a mode the sender named', async () => {
     homeSends(EDIT);
     await send(entry, { runId: 'run-1', levelPermissionMode: 'bypassPermissions' });
-    homeSends(undefined);
+    homeSends(READ);
     await send(entry, { runId: 'run-2', levelPermissionMode: 'bypassPermissions' });
     expect(started).toHaveLength(2);
     for (const opts of started) expect(opts).not.toHaveProperty('levelPermissionMode');
   });
 
-  it('takes "no bound" only from a good object for this chat and run', async () => {
+  it('refuses a send whose object names no level, so its own stored mode never decides', async () => {
     homeSends(undefined);
-    await send(entry, { runId: 'run-1' });
-    expect(started).toEqual([{ runId: 'run-1' }]);
+    await expect(send(entry, { runId: 'run-1' })).rejects.toMatchObject({ why: 'no level' });
+    await expect(send(entry, { runId: 'run-1', permissionCeiling: READ })).rejects.toMatchObject({
+      why: 'no level',
+    });
+    expect(started).toEqual([]);
+  });
 
+  it('takes a level only from a good object for this chat and run', async () => {
     const refused = { code: 'turn_rules_refused', why: 'no rules object' };
-    homeSends(undefined, { sessionId: 'chat-b' });
+    homeSends(EDIT, { sessionId: 'chat-b' });
     await expect(send(entry, { runId: 'run-2' })).rejects.toMatchObject(refused);
-    homeSends(undefined, { runId: 'run-other' });
+    homeSends(EDIT, { runId: 'run-other' });
     await expect(send(entry, { runId: 'run-3' })).rejects.toMatchObject(refused);
-    homeSends(undefined, { now: Date.now() - TURN_RULES_LEASE_MS - 1 });
+    homeSends(EDIT, { now: Date.now() - TURN_RULES_LEASE_MS - 1 });
     await expect(send(entry, { runId: 'run-4' })).rejects.toMatchObject(refused);
     setTurnRulesAttach(() => ({ observe: () => undefined, ended: () => undefined }));
     await expect(send(entry, { runId: 'run-5' })).rejects.toMatchObject(refused);
-    expect(started).toHaveLength(1);
+    expect(started).toEqual([]);
   });
 });
 

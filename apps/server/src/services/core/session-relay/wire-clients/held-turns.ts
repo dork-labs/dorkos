@@ -12,11 +12,14 @@
  *   no view of this computer's `turn_end`, so the run's one `ended` fact says
  *   how the turn really ended (stopped, limited, failed), and nothing but its
  *   usage follows it.
- * - **How it ended is never lost while this computer is up.** A `delivered` or
- *   an `ended` the outbox could not take, and the `started` of a turn its
- *   runtime opened, are kept and written, in order, as each status is built
+ * - **How it ended is never lost while this computer is up.** A `delivered`, an
+ *   `ended` or a `usage` the outbox could not take, and the `started` of a turn
+ *   its runtime opened, are kept and written, in order, as each status is built
  *   ({@link HeldTurns.saveOwed}): until the home hears the
  *   `ended`, the run counts as held and its chat takes no other turn.
+ * - **What can never be sent is not kept.** A run whose `started` or `ended` its
+ *   home could never read is let go when it ends, so its chat is free, and is
+ *   counted in what this computer lost, so its home has a line about it.
  * - **A turn the runtime opened by itself** is held from its `started` fact.
  *   It gets no rules from the run that launched the process: only a copy the
  *   home signs for its own id decides anything in it.
@@ -28,6 +31,7 @@ import type { RunFact } from '@dorkos/shared/turn-port';
 import { AGENT_COMPUTER_MAX_TURNS } from '@dorkos/shared/wire/limits';
 import type { ObservedTurnEnd } from '../../../session/turn-port/facts.js';
 import type { ComputerRules } from '../rules-copy/computer-rules.js';
+import { UnsendableError } from './outbox/outbox-sink.js';
 import type { HeldRuns } from './wire-dispatcher-feed.js';
 
 type EndedFact = Extract<RunFact, { kind: 'ended' }>;
@@ -53,6 +57,8 @@ export interface HeldTurn {
   observed?: ObservedTurnEnd;
   /** The `started` of a turn its runtime opened, kept until the home answers it. */
   openedAs?: RunFact;
+  /** Why the home can never hear that `started`, once the outbox said so. */
+  unsendable?: UnsendableError;
   /** Its `delivered` fact, while the outbox could not take it. */
   undelivered?: RunFact;
   /** Its `ended` fact, kept until the home answers it: the outbox may not have it yet. */
@@ -71,6 +77,8 @@ export interface HeldTurnsDeps {
   saved(runId: string, kind: 'started' | 'ended'): boolean;
   /** The id a chat is kept under here. */
   chatKeyOf(sessionId: string): string;
+  /** A run ended whose start or end can never be sent: its home is told something was lost. */
+  lost(): void;
 }
 
 /** Facts that say a turn still goes on: none may follow its `ended`. */
@@ -101,6 +109,8 @@ export class HeldTurns implements HeldRuns {
   private readonly ran = new Map<string, RanHere>();
   /** Runs let go because their start was not saved: the `ended` that follows is not sent. */
   private readonly neverStarted = new Set<string>();
+  /** Each run's `usage`, while the outbox could not take it: its run may be let go by then. */
+  private readonly unsavedUsage = new Map<string, RunFact>();
   private readonly listeners = new Set<() => void>();
 
   /**
@@ -206,15 +216,16 @@ export class HeldTurns implements HeldRuns {
       if (run) this.saveOpened(run);
       this.deps.report(fact);
     } catch (error) {
-      if (run && fact.kind === 'delivered') run.undelivered = fact;
+      if (!(error instanceof UnsendableError)) this.keep(fact, run);
       throw error;
     }
   }
 
   /**
    * Write what the outbox could not take before: each held run's `started`
-   * when its runtime opened it, its `delivered`, then its `ended`. One whose write was undone by a commit that
-   * failed is found missing here too. What still cannot be saved waits on.
+   * when its runtime opened it, its `delivered`, then its `ended`, and last
+   * each `usage`. One whose write was undone by a commit that failed is found
+   * missing here too, a `usage` apart. What still cannot be saved waits on.
    */
   saveOwed(): void {
     for (const run of this.runs.values()) {
@@ -222,8 +233,18 @@ export class HeldTurns implements HeldRuns {
         this.saveOpened(run);
         this.saveDelivered(run);
         if (run.endedAs && !this.deps.saved(run.runId, 'ended')) this.deps.report(run.endedAs);
+      } catch (error) {
+        // Logged when it was first refused; the next status tries again, unless none can help.
+        if (run.state === 'ended' && error instanceof UnsendableError) this.giveUp(run);
+      }
+    }
+    for (const [runId, usage] of this.unsavedUsage) {
+      try {
+        this.startedFirst(runId);
+        this.deps.report(usage);
+        this.unsavedUsage.delete(runId);
       } catch {
-        // Logged when it was first refused; the next status tries again.
+        // As above.
       }
     }
   }
@@ -268,9 +289,9 @@ export class HeldTurns implements HeldRuns {
       if (run) run.startTold = true;
     }
     if (kind !== 'ended') return;
-    if (!this.runs.delete(entry.runId)) return;
-    this.past.add(entry.runId);
-    this.sweep();
+    const run = this.runs.get(entry.runId);
+    if (!run) return;
+    this.forget(run);
     this.changed();
   }
 
@@ -425,9 +446,24 @@ export class HeldTurns implements HeldRuns {
 
   /** The home refuses every fact of a run it never heard start, so this goes before them all. */
   private saveOpened(run: HeldTurn): void {
+    if (run.unsendable) throw run.unsendable;
     if (!run.openedAs) return;
-    if (!run.startTold && !this.deps.saved(run.runId, 'started')) this.deps.report(run.openedAs);
+    try {
+      if (!run.startTold && !this.deps.saved(run.runId, 'started')) this.deps.report(run.openedAs);
+    } catch (error) {
+      if (error instanceof UnsendableError) run.unsendable = error;
+      throw error;
+    }
     if (run.startTold) run.openedAs = undefined;
+  }
+
+  /** Keep a fact the outbox could not take, for {@link HeldTurns.saveOwed}. */
+  private keep(fact: RunFact, run: HeldTurn | undefined): void {
+    if (run && fact.kind === 'delivered') run.undelivered = fact;
+    if (fact.kind !== 'usage') return;
+    this.unsavedUsage.set(fact.runId, fact);
+    if (this.unsavedUsage.size > RUNS_REMEMBERED)
+      this.unsavedUsage.delete(this.unsavedUsage.keys().next().value!);
   }
 
   /** The home restores the words of a run that ended undelivered, so this goes before `ended`. */
@@ -445,12 +481,29 @@ export class HeldTurns implements HeldRuns {
         this.saveDelivered(run);
       }
       this.deps.report(fact);
+    } catch (error) {
+      // The home can never hear this end, so nothing is left to wait for.
+      if (run && error instanceof UnsendableError) this.giveUp(run);
+      throw error;
     } finally {
       if (run) {
         run.state = 'ended';
         this.changed();
       }
     }
+  }
+
+  /** Let a run go whose home can never hear how it went. */
+  private giveUp(run: HeldTurn): void {
+    this.forget(run);
+    this.deps.lost();
+  }
+
+  /** Let a run that is over go; the same start is still never run again. */
+  private forget(run: HeldTurn): void {
+    this.runs.delete(run.runId);
+    this.past.add(run.runId);
+    this.sweep();
   }
 
   /** Forget each past run once no copy for it is good; no copy is taken for it again. */

@@ -71,7 +71,12 @@ export {
   type HeldTurnLine,
   type HeldTurnReason,
 } from './computer-records/held-turn.js';
-export { recordCount, SETUP_FILES_MAX, shownSetupFile } from './computer-records/setup-lines.js';
+export {
+  changedAgainLine,
+  recordCount,
+  SETUP_FILES_MAX,
+  shownSetupFile,
+} from './computer-records/setup-lines.js';
 export type {
   CarriedHoldRead,
   ClearedReadOwed,

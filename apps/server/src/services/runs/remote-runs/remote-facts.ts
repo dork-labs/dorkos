@@ -121,6 +121,8 @@ export interface RemoteFactPorts {
   turnStarted?(run: TurnRun): void;
   /** Told when a remote turn ended from its own boot (W17, G13). */
   turnEnded?(run: TurnRun, caller: RemoteFactCaller): void;
+  /** Told each fact the home wrote, once, after its write is committed (S4a). */
+  saved?: (fact: RunFact) => void;
 }
 
 /**

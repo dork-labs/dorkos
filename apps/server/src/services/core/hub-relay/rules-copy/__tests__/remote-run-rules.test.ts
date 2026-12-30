@@ -36,7 +36,7 @@ const EDITS = level('acceptEdits');
 const FULL = level('bypassPermissions');
 
 /** The agent's level as the home reads it now, per agent; `'unreadable'` makes the read throw. */
-let levels: Map<string, TurnPermissionLevel | null | 'unreadable'>;
+let levels: Map<string, TurnPermissionLevel | 'unreadable'>;
 /** Every rules.put the computer received, as the copy it carried. */
 let puts: RulesCopy[];
 /** The tools the home lists for a run now; `undefined` is no list, `'unreadable'` a failed read. */
@@ -76,7 +76,7 @@ beforeEach(() => {
     rules: () => home,
     channel: () => channel,
     levelOf: async (_runId, inputs) => {
-      const level = levels.get(inputs.agentId) ?? null;
+      const level = levels.get(inputs.agentId) ?? FULL;
       if (level === 'unreadable') throw new Error('The agent file could not be read.');
       return level;
     },

@@ -140,6 +140,7 @@ export function packageHooksHome(
           : hooks.unpinnable
             ? 'held_back_unpinnable'
             : 'held_back',
+        ...(hooks.moreChanges !== undefined ? { moreChanges: recordCount(hooks.moreChanges) } : {}),
       },
       PACKAGE_HOOKS,
       warn

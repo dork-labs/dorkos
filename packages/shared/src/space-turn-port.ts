@@ -227,6 +227,8 @@ export interface PackageHooksAtFull {
   withheld?: true;
   /** Set when, held back, they also name no file DorkOS can check. */
   unpinnable?: true;
+  /** Set on the hourly line for changes that got no line of their own: how many; `count` is then the most of any. */
+  moreChanges?: number;
 }
 
 /** What the space side does with, and knows about, the turns a computer runs. */
@@ -340,7 +342,12 @@ export class TurnRulesRefusedError extends Error {
    */
   constructor(
     readonly why:
-      'not wired' | 'no run record' | 'build failed' | 'space turns not wired' | 'no rules object'
+      | 'not wired'
+      | 'no run record'
+      | 'build failed'
+      | 'space turns not wired'
+      | 'no rules object'
+      | 'no level'
   ) {
     super('This turn could not start: DorkOS could not check what it may do.');
     this.name = 'TurnRulesRefusedError';

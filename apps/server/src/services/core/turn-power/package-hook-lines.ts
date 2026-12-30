@@ -5,6 +5,7 @@
  *
  * @module services/core/turn-power/package-hook-lines
  */
+import { changedAgainLine } from '@dorkos/shared/computer-records';
 import type { PackageHooksAtFull } from '@dorkos/shared/space-turn-port';
 import { recordFullAction } from './full-autonomy.js';
 
@@ -15,7 +16,7 @@ import { recordFullAction } from './full-autonomy.js';
  * @returns Always `true`: this Mac's Activity log was handed it, and nothing is tried again.
  */
 export function recordPackageHooks(hooks: PackageHooksAtFull): boolean {
-  const { packageName, projectPath, count } = hooks;
+  const { packageName, projectPath, count, moreChanges } = hooks;
   const commands = `${count} command${count === 1 ? '' : 's'}`;
   const heldBack = hooks.unpinnable
     ? `Held back ${commands} from "${packageName}" in ${projectPath}: DorkOS ` +
@@ -32,10 +33,19 @@ export function recordPackageHooks(hooks: PackageHooksAtFull): boolean {
       : `let the package "${packageName}" run ${commands} automatically`,
     limit: 'a person is asked first',
     // The preset, not a chat, let this through, so the chat sentence does not fit.
-    summary: hooks.withheld
-      ? heldBack
-      : `The installed package "${packageName}" can now run ${commands} automatically ` +
-        `in ${projectPath}, without asking: DorkOS is set to Full`,
+    summary:
+      moreChanges !== undefined
+        ? changedAgainLine({
+            named: `the package "${packageName}"`,
+            place: `in ${projectPath}`,
+            count,
+            moreChanges,
+            heldBack: hooks.withheld === true,
+          })
+        : hooks.withheld
+          ? heldBack
+          : `The installed package "${packageName}" can now run ${commands} automatically ` +
+            `in ${projectPath}, without asking: DorkOS is set to Full`,
     // The count, not the commands: a command line can carry a token, and this row is
     // readable by every agent.
     facts: {
@@ -44,6 +54,7 @@ export function recordPackageHooks(hooks: PackageHooksAtFull): boolean {
       count,
       ...(hooks.withheld ? { withheld: true } : {}),
       ...(hooks.unpinnable ? { unpinnable: true } : {}),
+      ...(moreChanges !== undefined ? { moreChanges } : {}),
     },
   });
   return true;

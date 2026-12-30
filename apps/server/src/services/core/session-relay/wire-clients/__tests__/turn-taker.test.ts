@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { hashApprovalInput } from '@dorkos/shared/approval-text';
+import type { RunFact } from '@dorkos/shared/turn-port';
 import { ComputerStatusRunsSchema } from '@dorkos/shared/wire/status';
 import { WireRunFactSchema } from '@dorkos/shared/wire/turns';
 import { turnStartOf } from '../../../hub-relay/__tests__/wire-turns-parts.js';
@@ -310,6 +311,40 @@ describe('a turn that ends while nothing can be saved', () => {
         parts.turns.answered({ kind: 'fact', runId: OTHER, body });
       parts.taker.status();
       expect(parts.facts).toEqual([]);
+    }
+  );
+
+  it.each([false, true])(
+    'keeps what it used, though its run was let go first: %s',
+    async (letGo) => {
+      const parts = await running();
+      const usage = { kind: 'usage', runId: RUN, runtime: 'codex', durationMs: 5 } as RunFact;
+      parts.turns.report(ended);
+      const before = parts.facts.length;
+      parts.disk.full = true;
+      expect(() => parts.turns.report(usage)).toThrow(/full/u);
+      if (letGo) parts.turns.answered({ kind: 'fact', runId: RUN, body: ended });
+      parts.disk.full = false;
+      parts.taker.status();
+      parts.taker.status();
+      expect(parts.facts.slice(before)).toEqual([usage]);
+    }
+  );
+
+  it.each(['started', 'ended'] as const)(
+    'frees its chat, and is counted as lost, when its %s can never be sent',
+    async (kind) => {
+      const parts = takerParts();
+      parts.disk.unsendable = kind;
+      if (kind === 'started') expect(() => parts.started(OTHER, 'runtime')).toThrow(/never/u);
+      else parts.started(OTHER, 'runtime');
+      expect(parts.taker.status().held).toHaveLength(1);
+      if (kind === 'started') expect(() => parts.turns.startedFirst(OTHER)).toThrow(/never/u);
+      expect(parts.lost).not.toHaveBeenCalled();
+      expect(() => parts.turns.report({ ...ended, runId: OTHER })).toThrow(/never/u);
+      expect(parts.lost).toHaveBeenCalledTimes(1);
+      expect(parts.taker.status().held).toEqual([]);
+      expect(parts.turns.goingOnIn(CHAT)).toBeUndefined();
     }
   );
 

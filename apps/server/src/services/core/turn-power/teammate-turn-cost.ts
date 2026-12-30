@@ -17,7 +17,7 @@
  *
  * @module services/core/turn-power/teammate-turn-cost
  */
-import type { AgentRuntime, MessageOpts } from '@dorkos/shared/agent-runtime';
+import type { AgentRuntime, MessageOpts, TeammateOrigin } from '@dorkos/shared/agent-runtime';
 import { UNPROVEN_TEAMMATE_ORIGIN } from '@dorkos/shared/permission-semantics';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { logger } from '../../../lib/logger.js';
@@ -32,6 +32,8 @@ export interface TeammateTurnCost {
   roomId: string;
   /** The turn's own cost in US dollars, or `undefined` when its runtime reported none. */
   costUsd: number | undefined;
+  /** Set when this turn was counted already, with what and when: `costUsd` takes its place. */
+  counted?: { costUsd: number | undefined; at: string };
 }
 
 let sink: ((turn: TeammateTurnCost) => void) | null = null;
@@ -153,17 +155,42 @@ async function* metered(
     failed = true;
     throw error;
   } finally {
-    const costUsd = failed && !ran ? 0 : cost.costUsd();
-    for (const roomId of rooms) {
-      try {
-        sink?.({ roomId, costUsd });
-      } catch (error) {
-        // Counting must never break the turn it counts.
-        logger.warn('[teammate-turn-cost] Could not count a teammate turn', {
-          roomId,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
+    count(rooms, failed && !ran ? 0 : cost.costUsd());
+  }
+}
+
+/** Hand one turn's cost to the counter, once for each room. */
+function count(
+  rooms: readonly string[],
+  costUsd: number | undefined,
+  counted?: TeammateTurnCost['counted']
+): void {
+  for (const roomId of rooms) {
+    try {
+      sink?.({ roomId, costUsd, ...(counted ? { counted } : {}) });
+    } catch (error) {
+      // Counting must never break the turn it counts.
+      logger.warn('[teammate-turn-cost] Could not count a teammate turn', {
+        roomId,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
   }
+}
+
+/**
+ * Count one finished turn that ran on another computer, by the marks its run
+ * carries here: that computer meters none (`computer-space-turns.ts`). A turn no
+ * teammate's words reached counts against nothing.
+ *
+ * @param teammates - The teammates on the run's marks.
+ * @param costUsd - What it cost, or `undefined` when nothing was reported.
+ * @param counted - What it was counted at before, when this replaces that.
+ */
+export function countRemoteTeammateTurn(
+  teammates: readonly TeammateOrigin[],
+  costUsd: number | undefined,
+  counted?: TeammateTurnCost['counted']
+): void {
+  count(countedRooms(teammates.map((origin) => origin.roomId)), costUsd, counted);
 }

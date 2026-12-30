@@ -4,11 +4,10 @@
  * each goes into the outbox, which sends it to the home.
  *
  * - A fact or a record is checked against the same schema the home reads it
- *   with, and held to one call's size, before it is written, so a producer's
- *   mistake is caught here, logged and dropped, and never sent. That keeps an
- *   entry the home cannot read out of the outbox. A fact dropped this way is
- *   logged as an error: its run may never be heard to end (W17 decides a run
- *   whose computer went quiet).
+ *   with, and held to one call's size, before it is written. One that fails can
+ *   never be sent, so it is logged and refused with {@link UnsendableError}:
+ *   trying it again is no use, and an entry the home cannot read never enters
+ *   the outbox.
  * - A `bound` fact is this computer's own loopback binding; its tool calls
  *   name their run instead, so it is never sent.
  * - **A required re-key throws.** It needs the home's occupancy check inside
@@ -43,20 +42,29 @@ export class RequiredRekeyOverWireError extends Error {
   }
 }
 
+/** A fact or a record its home could never read: trying it again is no use. */
+export class UnsendableError extends Error {
+  constructor(what: string, why: string) {
+    super(`${what} can never be sent to the home: ${why}`);
+    this.name = 'UnsendableError';
+  }
+}
+
 /** The turn port's facts and records, into the outbox. */
 export interface OutboxReports {
   /**
    * Put one run fact in the outbox.
    *
    * @param fact - What happened.
-   * @throws When the entry cannot be written, or a `started` fact cannot go to the home.
+   * @throws When the entry cannot be written, and {@link UnsendableError} when it can never be sent.
    */
   report(fact: RunFact): void;
   /**
    * Put one record in the outbox.
    *
    * @param record - What the computer reports.
-   * @throws {@link RequiredRekeyOverWireError} for a required re-key.
+   * @throws When the entry cannot be written, {@link UnsendableError} when it can never be sent,
+   *   and {@link RequiredRekeyOverWireError} for a required re-key.
    */
   record(record: ComputerRecord): void;
   /**
@@ -92,9 +100,7 @@ export function outboxReports(outbox: ComputerOutbox): OutboxReports {
           runId: 'runId' in fact ? fact.runId : undefined,
           why,
         });
-        // A start that is not saved must not run (D20).
-        if (fact.kind === 'started') throw new Error(`The started fact was not saved: ${why}`);
-        return;
+        throw new UnsendableError(`A ${fact.kind} fact`, why ?? 'it does not parse');
       }
       outbox.append('fact', parsed.data.runId, parsed.data);
     },
@@ -109,7 +115,7 @@ export function outboxReports(outbox: ComputerOutbox): OutboxReports {
           kind: typeof record?.kind === 'string' ? record.kind.slice(0, 64) : undefined,
           why,
         });
-        return;
+        throw new UnsendableError('A record', why ?? 'it does not parse');
       }
       outbox.append('record', parsed.data.runId ?? null, parsed.data);
     },

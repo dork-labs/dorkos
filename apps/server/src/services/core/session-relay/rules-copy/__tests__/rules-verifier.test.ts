@@ -42,6 +42,17 @@ const rows: [RulesCopyRefusal, string, ReturnType<typeof signed>, Partial<RulesC
     signed(home.privateKey, new TextEncoder().encode('dorkos-agent-rules/v1\n{ "version": 1 }')),
     {},
   ],
+  [
+    'copy',
+    'signed bytes whose rules name no level',
+    signed(
+      home.privateKey,
+      new TextEncoder().encode(
+        good.copy.replace('"level":{"asks":"never","reach":"everything"}', '"level":null')
+      )
+    ),
+    {},
+  ],
   ['copy', 'a frame naming another run', { ...good, runId: '01KJXYKJYW4N8QGQ5W4GB6YR02' }, {}],
   [
     'computer',

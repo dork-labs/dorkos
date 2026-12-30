@@ -166,6 +166,18 @@ describe('Doe current tool turn', () => {
     }
   );
 
+  it('runs a chat set to ask at its own mode when the turn is bound at Full', async () => {
+    const f = await fixture();
+    await f.sessions.saveSessionSettings('s1', { permissionMode: 'default' });
+    const run = await f.start({ permissionCeiling: { asks: 'never', reach: 'everything' } });
+    expect((await f.caller()).read()).toMatchObject({
+      effectiveMode: 'default',
+      chosenMode: 'default',
+    });
+    run.native.finish();
+    await run.finished;
+  });
+
   it('wakes the parked original stream and records exactly its real request and granted answer', async () => {
     const f = await fixture();
     const store = new SessionEventStore(f.db),

@@ -22,7 +22,7 @@ import { createTurnUsageStore } from '../../../../../runs/turn-usage/turn-usage-
 import { remoteFactsOver } from '../../../../../runs/remote-runs/__tests__/remote-fact-fakes.js';
 import { createWireReceiver } from '../../../../../runs/wire-receipts/wire-receiver.js';
 import { remoteRunOwner } from '../../../../../runs/wire-receipts/remote-owner.js';
-import { outboxReports, RequiredRekeyOverWireError } from '../outbox-sink.js';
+import { outboxReports, RequiredRekeyOverWireError, UnsendableError } from '../outbox-sink.js';
 import { OutboxSender, type OutboxCall } from '../outbox-sender.js';
 import { ComputerOutbox, OUTBOX_MAX_ENTRIES } from '../outbox-store.js';
 
@@ -116,7 +116,9 @@ describe('the outbox', () => {
       agentId: AGENT,
       openedAt: 1,
     });
-    sink.record({ kind: 'beat_noted', chatId: 'chat-1' } as unknown as ComputerRecord);
+    expect(() =>
+      sink.record({ kind: 'beat_noted', chatId: 'chat-1' } as unknown as ComputerRecord)
+    ).toThrow(UnsendableError);
     expect(outbox.heads()).toEqual([]);
   });
 });

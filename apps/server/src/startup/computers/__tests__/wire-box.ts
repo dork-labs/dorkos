@@ -6,7 +6,7 @@
  * (`wire-box-taker.ts`) for a case that asks for it.
  */
 import { generateKeyPairSync, randomBytes, type KeyObject } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ulid } from 'ulidx';
@@ -70,6 +70,8 @@ export class Box {
   readonly lapses: Lapse[] = [];
   /** When each start was taken here, on the home's steady clock. */
   readonly startedAt = new Map<string, number>();
+  /** Its data folder, gone once it closes. */
+  private readonly folder = mkdtempSync(path.join(tmpdir(), 'dorkos-w18-box-'));
   readonly leases: RunnerLeases;
   readonly rules: ComputerRules;
   readonly turns: BoxTurns;
@@ -93,7 +95,7 @@ export class Box {
     private readonly accept: (box: Box, socket: Wire['hub']) => void,
     realTaker = false
   ) {
-    const folder = mkdtempSync(path.join(tmpdir(), 'dorkos-w18-box-'));
+    const folder = this.folder;
     const steady = () => this.steady();
     const wall = () => Date.now() + this.wallOffset;
     const agents = new AgentSyncServer(() => folder);
@@ -190,9 +192,10 @@ export class Box {
     this.reachable = true;
   }
 
-  /** Stop dialling. */
+  /** Stop dialling, and delete its folder. */
   close(): void {
     this.dialer.close();
+    rmSync(this.folder, { recursive: true, force: true });
   }
 
   /** Whether its connection to the home is open and proved. */

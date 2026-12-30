@@ -13,12 +13,14 @@ import type { TurnControlRequest, TurnRequestFrame, TurnStartRun } from '@dorkos
 import { ComputerRules } from '../../rules-copy/computer-rules.js';
 import {
   COMPUTER,
+  RULES,
   RUN,
   copyOf,
   homeKey,
   signed,
 } from '../../rules-copy/__tests__/rules-fixture.js';
 import { HeldTurns } from '../held-turns.js';
+import { UnsendableError } from '../outbox/outbox-sink.js';
 import { rulesHolderFeed } from '../rules-holder-feed.js';
 import { TurnTaker, type PendingAsk, type TurnTakerDeps } from '../turn-taker.js';
 import { wireDispatcherFeed } from '../wire-dispatcher-feed.js';
@@ -26,7 +28,13 @@ import { wireDispatcherFeed } from '../wire-dispatcher-feed.js';
 export const CHAT = copyOf().sessionId;
 export const RUNTIME = 'test-mode';
 /** The run's one send, as the registration seam names it. */
-export const SEND = { computerId: 'local', runId: RUN, sessionId: CHAT, unattended: false };
+export const SEND = {
+  computerId: 'local',
+  runId: RUN,
+  sessionId: CHAT,
+  permissionCeiling: RULES.level,
+  unattended: false,
+};
 
 /** One computer's turn taker, and what its stand-ins saw. */
 export function takerParts() {
@@ -41,16 +49,20 @@ export function takerParts() {
     wall: () => clock.wall,
   });
   const facts: RunFact[] = [];
-  /** While `full`, the outbox takes nothing. */
-  const disk = { full: false };
+  /** While `full`, the outbox takes nothing; a fact of the `unsendable` kind it never takes. */
+  const disk: { full: boolean; unsendable?: RunFact['kind'] } = { full: false };
+  /** Told of each run its home can never hear of. */
+  const lost = vi.fn<() => void>();
   const turns = new HeldTurns({
     rules,
     report: (fact) => {
+      if (fact.kind === disk.unsendable) throw new UnsendableError('A fact', 'it does not parse');
       if (disk.full) throw new Error('database or disk is full');
       facts.push(fact);
     },
     saved: (runId, kind) => facts.some((fact) => fact.kind === kind && fact.runId === runId),
     chatKeyOf: (id) => id,
+    lost,
   });
   const feed = wireDispatcherFeed(turns);
   const face = {
@@ -109,6 +121,7 @@ export function takerParts() {
     rules,
     facts,
     disk,
+    lost,
     turns,
     feed,
     face,

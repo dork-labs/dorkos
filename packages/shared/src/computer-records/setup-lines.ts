@@ -63,6 +63,31 @@ export function recordCount(count: number): number {
   return Math.min(Math.max(0, Math.trunc(count)), COUNT_MAX);
 }
 
+/**
+ * The line that counts a package's changes that got no line of their own. It
+ * says what happened in the hour, not what is allowed now: that may have changed.
+ *
+ * @param line - Who and where, as the line names them; the most commands any
+ *   of those versions declared; how many changes; and whether they were held back.
+ */
+export function changedAgainLine(line: {
+  named: string;
+  place: string;
+  count: number;
+  moreChanges: number;
+  heldBack: boolean;
+}): string {
+  const { named, place, count, moreChanges, heldBack } = line;
+  const times = moreChanges === 1 ? '1 more time' : `${moreChanges} more times`;
+  const commands = `up to ${count} command${count === 1 ? '' : 's'}`;
+  return (
+    `${named[0]!.toUpperCase()}${named.slice(1)} changed ${times} in the last hour ${place}. ` +
+    (heldBack
+      ? `DorkOS held back ${commands} each time: it did not install the package`
+      : `DorkOS let it run ${commands} automatically each time, without asking`)
+  );
+}
+
 /** Always the computer itself: its home decides which agent a line names, never a person. */
 const byTheComputer = {
   actor: z.strictObject({ kind: z.literal('runtime'), runtime: z.literal('dorkos') }),
@@ -99,12 +124,14 @@ export const PackageHooksRecordSchema = z.strictObject({
   count: z.number().int().min(0).max(COUNT_MAX),
   /** Allowed; held back; or held back and naming no file DorkOS can check. */
   outcome: z.enum(['allowed', 'held_back', 'held_back_unpinnable']),
+  /** How many changes in the last hour got no line of their own, on the line that counts them. */
+  moreChanges: z.number().int().min(1).max(COUNT_MAX).optional(),
 });
 
 /** The latest time a date can hold, so a line can always be written from it. */
 const TIME_MAX = 8_640_000_000_000_000;
 
-/** Records another computer made and could not save, given up while its disk took none. */
+/** Records another computer made and lost: its disk took none, or they could never be sent. */
 export const RecordsLostRecordSchema = z.strictObject({
   kind: z.literal('records_lost'),
   ...byTheComputer,

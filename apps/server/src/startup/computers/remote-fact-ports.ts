@@ -29,6 +29,7 @@ import { computerRecordOfRef } from '../space-computers.js';
 import { createRefusalLimiter } from '../wire-tools/refusal-limit.js';
 import { chatMarksKept, keepRunMarksOnChat } from './remote-chat-marks.js';
 import { remoteTurnStarted } from './remote-clean-turn.js';
+import { countRemoteFact } from './remote-turn-cost.js';
 import { remoteTurnEnded } from './remote-turn-end.js';
 
 /** Who reads a row about one computer: the person who linked it, when a person did. */
@@ -276,5 +277,6 @@ export function remoteFactPorts(
     },
     turnStarted: remoteTurnStarted,
     turnEnded: remoteTurnEnded,
+    saved: countRemoteFact,
   };
 }

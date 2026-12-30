@@ -105,7 +105,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
-  hookApprovalEntry,
   hookApprovalMatch,
   isHookProjectionRefused,
   storedHookDecisions,
@@ -113,8 +112,8 @@ import {
   type HookDecisions,
   type HookProjectionRequest,
 } from './hook-consent.js';
-import { spaceTurns, type PackageHooksAtFull } from '@dorkos/shared/space-turn-port';
 import { pinLegacyHookFiles } from './computer-asks.js';
+import { reportPackageHooks } from './package-hook-reports.js';
 import {
   isProvenDorkosInstall,
   provenDorkosInstallsIfFull,
@@ -124,12 +123,7 @@ import { hookScriptPins } from './hook-script-pins.js';
 import { projectUserSkills, readGlobalSharingFromDisk } from './global-scope.js';
 import { withPersonRepinAtHome } from '../runtimes/claude-code/folder-settings/folder-config-consent.js';
 
-/**
- * The hook card's id (`HOOK_PROJECTION_CAPABILITY_ID` in `core/approvals/computer-asks/hook-card-ask.ts`),
- * for the Activity line Full writes instead. Restated rather than imported so the
- * read-only `--check` path does not load the approvals module; a test pins them equal.
- */
-const HOOK_PROJECTION_ACTION = { id: 'harness.project_hooks' } as const;
+export { reportPackageHooks, resetAllowedAtFullReports } from './package-hook-reports.js';
 
 /**
  * Seam for the Harness Sync engine calls, injectable so route/service tests can
@@ -651,73 +645,6 @@ export function planWithConsent(
   });
   const plan = opts.harness === undefined ? full : filterPlanToHarness(full, opts.harness);
   return { plan, withheld, ...(allowedAtFull ? { allowedAtFull } : {}) };
-}
-
-/**
- * Packages already given their one Activity line in this process, by their
- * stored-entry form, so a projection that runs again (the watcher, every turn's
- * end) does not write the same line again. A change to the hooks is a new entry
- * and a new line.
- */
-const reportedAtFull = new Set<string>();
-
-/** Write one package's line, once: one that was not saved is written at the next report. */
-function reportOnce(entry: string, hooks: PackageHooksAtFull): void {
-  if (reportedAtFull.has(entry)) return;
-  if (spaceTurns().recordPackageHooks(hooks)) reportedAtFull.add(entry);
-}
-
-/** Write the Activity line for each package whose hooks just ran because of Full, once each. */
-function reportAllowedAtFull(requests: readonly HookProjectionRequest[]): void {
-  for (const request of requests) {
-    reportOnce(hookApprovalEntry(request), {
-      actionId: HOOK_PROJECTION_ACTION.id,
-      packageName: request.packageName,
-      projectPath: request.projectPath,
-      count: request.hooks.length,
-    });
-  }
-}
-
-/**
- * Write the Activity line for each package Full held back because DorkOS did
- * not install it, once each: no card stopped anything, so the row is how a
- * person learns it is waiting under Needs you.
- */
-function reportWithheldAtFull(withheld: readonly WithheldHooks[]): void {
-  for (const { request, notInstalledByDorkos, unpinnable } of withheld) {
-    if (!notInstalledByDorkos) continue;
-    reportOnce(`withheld:${hookApprovalEntry(request)}`, {
-      actionId: HOOK_PROJECTION_ACTION.id,
-      packageName: request.packageName,
-      projectPath: request.projectPath,
-      count: request.hooks.length,
-      withheld: true,
-      ...(unpinnable ? { unpinnable: true } : {}),
-    });
-  }
-}
-
-/**
- * Write the line for each package Full let run or held back, for a reader that runs hooks without
- * projecting them (OpenCode's and Doe's shell checks). Once each, whoever reports first.
- *
- * @param decided - What {@link consentedHookPackages} decided.
- */
-export function reportPackageHooks(
-  decided: Pick<ConsentedHookPackages, 'withheld' | 'allowedAtFull'>
-): void {
-  if (decided.allowedAtFull) reportAllowedAtFull(decided.allowedAtFull);
-  reportWithheldAtFull(decided.withheld);
-}
-
-/**
- * Forget which packages were already reported. Test-only seam.
- *
- * @internal Exported for testing only.
- */
-export function resetAllowedAtFullReports(): void {
-  reportedAtFull.clear();
 }
 
 /**

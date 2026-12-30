@@ -85,6 +85,9 @@ export interface TeammateSpendNotices {
   reset?: () => void;
 }
 
+/** What a turn was counted at before, and when. */
+type CountedBefore = { costUsd: number | undefined; at: string };
+
 /** What a turn counts as: its reported cost when that is a real amount, otherwise the estimate. */
 function countedCost(costUsd: number | undefined): { usd: number; estimated: boolean } {
   return typeof costUsd === 'number' && Number.isFinite(costUsd) && costUsd >= 0
@@ -178,11 +181,12 @@ export class TeammateSpend {
    *
    * @param costUsd - What the runtime reported the turn cost, or `undefined` when it reported
    *   nothing.
+   * @param before - What the turn was counted at before, when this replaces that.
    */
-  async recordEvery(costUsd: number | undefined): Promise<void> {
+  async recordEvery(costUsd: number | undefined, before?: CountedBefore): Promise<void> {
     for (const { ref, ownerKey } of this.limited()) {
       try {
-        await this.record(ref, ownerKey, costUsd, true);
+        await this.record(ref, ownerKey, costUsd, { approximate: true, before });
       } catch (error) {
         logger.warn('[TeammateSpend] Could not count a teammate turn against a space', {
           communityRef: ref,
@@ -250,24 +254,32 @@ export class TeammateSpend {
    * @param ownerKey - The connection's local owner.
    * @param costUsd - What the runtime reported the turn cost, or `undefined` when it reported
    *   nothing, which counts at {@link TEAMMATE_TURN_ESTIMATE_USD}.
-   * @param approximate - Whether the turn may not belong to this space, so the month reads as
-   *   approximate whatever the cost.
+   * @param how - `approximate`: the turn may not belong to this space, so the month reads as
+   *   approximate whatever the cost. `before`: what the turn was counted at before, when this
+   *   replaces that; what another month was counted at stays there.
    */
   async record(
     ref: CommunityRef,
     ownerKey: string,
     costUsd: number | undefined,
-    approximate = false
+    how: { approximate?: boolean; before?: CountedBefore } = {}
   ): Promise<void> {
     let reached: Parameters<TeammateLimitReached>[0] | null = null;
-    const reported = countedCost(costUsd);
-    const counted = { ...reported, estimated: reported.estimated || approximate };
+    const as = (cost: number | undefined) => {
+      const { usd, estimated } = countedCost(cost);
+      return { usd, estimated: estimated || how.approximate === true ? 1 : 0 };
+    };
+    const counted = as(costUsd);
     await this.exclusive(async (data) => {
       const current = this.spentThisMonth(data.months[key(ref, ownerKey)]);
+      const before =
+        how.before && monthOf(Date.parse(how.before.at)) === current.month
+          ? as(how.before.costUsd)
+          : { usd: 0, estimated: 0 };
       const next: Month = {
         ...current,
-        usd: current.usd + counted.usd,
-        estimated: current.estimated + (counted.estimated ? 1 : 0),
+        usd: Math.max(0, current.usd + counted.usd - before.usd),
+        estimated: Math.max(0, current.estimated + counted.estimated - before.estimated),
       };
       const limit = data.limits[key(ref, ownerKey)];
       if (limit !== undefined && next.usd >= limit && !next.told)

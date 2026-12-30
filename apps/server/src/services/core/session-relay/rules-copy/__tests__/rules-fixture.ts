@@ -21,10 +21,10 @@ export const COMPUTER = 'cmp-otter';
 export const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
 export const RUN = '01KJXYKJYW4N8QGQ5W4GB6YR01';
 
-/** The rules a new owner's turn starts with: every list empty, no bound. */
+/** The rules a new owner's turn starts with: every list empty, the loosest level. */
 export const RULES: RulesCopyRules = {
   agentId: AGENT,
-  level: null,
+  level: { asks: 'never', reach: 'everything' },
   ownBounds: null,
   tier: 'owner',
   marks: { outsider: false, teammate: [] },

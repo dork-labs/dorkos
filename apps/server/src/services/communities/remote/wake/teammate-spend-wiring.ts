@@ -52,13 +52,13 @@ export function teammateSpendSink(
   mirrors: Mirrors,
   spend: () => TeammateSpend
 ): (turn: TeammateTurnCost) => void {
-  return ({ roomId, costUsd }) => {
+  return ({ roomId, costUsd, counted: before }) => {
     const unproven = roomId === UNPROVEN_TEAMMATE_ORIGIN.roomId;
     const connection = unproven ? undefined : mirrors.connectionOf(roomId);
     if (!unproven && !connection) return;
     const counted = connection
-      ? spend().record(connection.communityRef, connection.ownerAuthorId, costUsd)
-      : spend().recordEvery(costUsd);
+      ? spend().record(connection.communityRef, connection.ownerAuthorId, costUsd, { before })
+      : spend().recordEvery(costUsd, before);
     void counted.catch((error: unknown) => {
       logger.warn('[teammate-spend] Could not count a teammate turn', {
         ...(connection ? { communityRef: connection.communityRef } : { unproven: true }),

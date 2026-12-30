@@ -126,7 +126,7 @@ describe('a teammate chain DorkOS can’t prove the rooms of', () => {
       ref === LIMITED ? Promise.reject(new Error('disk full')) : record(ref, ...rest)
     );
     await expect(counter.recordEvery(0.5)).resolves.toBeUndefined();
-    expect(counter.record).toHaveBeenCalledWith(LIMITED, OWNER, 0.5, true);
+    expect(counter.record).toHaveBeenCalledWith(LIMITED, OWNER, 0.5, { approximate: true });
     expect((await counter.summary(ALSO_LIMITED, OWNER)).spentUsd).toBe(0.5);
   });
 
