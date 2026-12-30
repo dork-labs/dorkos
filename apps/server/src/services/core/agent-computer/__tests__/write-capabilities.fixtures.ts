@@ -240,3 +240,12 @@ export const DECIDED_BY_INPUT: readonly string[] = [
   ...[...AS_AT_HOME].filter(([, reason]) => reason === HELD_BY_INPUT).map(([id]) => id),
   ...NO_TOOL_DECIDED_BY_INPUT,
 ];
+
+/** Reads that answer on their own path alone, with no caller bar to say so, each with why. */
+export const OWN_PATH_READS: ReadonlyMap<string, string> = new Map([
+  ['sessions.list_canvas', 'its path checks the chat it names first; an agent has `get_ui_state`'],
+  [
+    'sessions.read_canvas_document',
+    'its path checks the chat it names first; an agent has `read_canvas_document`',
+  ],
+]);
