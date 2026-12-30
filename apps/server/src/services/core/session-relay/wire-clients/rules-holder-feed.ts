@@ -15,7 +15,8 @@
  * the object was built from. After its own turn a run decides nothing: a turn
  * the runtime then opens by itself needs a copy signed for its own id
  * ({@link HeldTurns.decidingRun}). A copy that only raised marks still decides,
- * with those marks added; any other change refuses every read, and stops the
+ * with those marks added; one this computer raised itself is on the object and
+ * stays there (`local-marks.ts`); any other change refuses every read, and stops the
  * turn (`live-rules.ts`).
  *
  * @module services/core/session-relay/wire-clients/rules-holder-feed
@@ -27,6 +28,7 @@ import { RULES_COPY_MAX_LIFE_MS, type RulesCopyRules } from '@dorkos/shared/wire
 import type { ComputerRules } from '../rules-copy/computer-rules.js';
 import type { HeldTurns } from './held-turns.js';
 import { onlyRaisesMarks, withMarksOf, type LiveRules } from './live-rules.js';
+import { asMarked } from './local-marks.js';
 
 /** The answer to a send no signed copy decides. */
 class NoRulesCopyError extends Error {
@@ -105,7 +107,7 @@ export function strictestOf(
  */
 export function rulesHolderFeed(
   rules: Pick<ComputerRules, 'validCopy' | 'decides'>,
-  turns: Pick<HeldTurns, 'holds' | 'chatOf' | 'decidingRun'>,
+  turns: Pick<HeldTurns, 'get' | 'holds' | 'chatOf' | 'decidingRun'>,
   live: Pick<LiveRules, 'built' | 'rulesOf'>,
   chatKeyOf: (sessionId: string) => string
 ): RulesHolderFeed {
@@ -121,7 +123,7 @@ export function rulesHolderFeed(
       if (!keepsBounds(send.permissionCeiling, copy.rules.level))
         throw new NoRulesCopyError('the send leaves out a bound the copy sets');
       live.built(send.runId, send.sessionId, copy);
-      return {
+      const object: TurnRules = {
         ...structuredClone(copy.rules),
         label: TURN_RULES_LABEL,
         version: copy.version,
@@ -134,6 +136,7 @@ export function rulesHolderFeed(
         // The holder keeps it this long; `current` cuts every read to the copy's own end.
         notAfter: Date.now() + RULES_COPY_MAX_LIFE_MS,
       };
+      return turns.get(send.runId)?.startsMarked ? asMarked(object) : object;
     },
     current(object) {
       const { runId, sessionId } = object;

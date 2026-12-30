@@ -50,6 +50,8 @@ export interface HeldTurn {
   readonly cwd?: string;
   /** The asks already answered, so none is answered twice. */
   readonly spentAsks: Set<string>;
+  /** It was taken while its home had yet to hear of a mark on its chat: it starts marked. */
+  readonly startsMarked?: true;
   /** The home answered its `started`: it knows the turn started. */
   startTold?: true;
   /** When its turn started, by this computer's clock. */
@@ -79,6 +81,8 @@ export interface HeldTurnsDeps {
   saved(runId: string, kind: 'started' | 'ended'): boolean;
   /** The id a chat is kept under here. */
   chatKeyOf(sessionId: string): string;
+  /** Whether a mark raised here on a chat has yet to reach the home (`local-marks.ts`). */
+  marksOwed(chat: string): boolean;
   /** A run ended whose start or end can never be sent: its home is told something was lost. */
   lost(): void;
 }
@@ -186,9 +190,13 @@ export class HeldTurns implements HeldRuns {
    * @param run - The run, its chat, and what its start named.
    */
   take(run: { runId: string; sessionId: string; runtime?: string; cwd?: string }): void {
+    const chat = this.deps.chatKeyOf(run.sessionId);
     this.add({
       runId: run.runId,
-      chat: this.deps.chatKeyOf(run.sessionId),
+      chat,
+      // Read now: the home may hear of the mark before the turn's object is built, but its copy
+      // was signed before that.
+      ...(this.deps.marksOwed(chat) ? { startsMarked: true as const } : {}),
       openedBy: 'caller',
       state: 'starting',
       ...(run.runtime !== undefined ? { runtime: run.runtime } : {}),

@@ -75,6 +75,8 @@ export interface RemoteStatusDeps {
   onAwaiting?(runId: string, hostId: string): void;
   /** Whether a run's chat has ended, by the home's own records (W17). */
   chatEnded?(run: TurnRun): boolean;
+  /** Mark the chat of a run ended with facts still owed; a throw leaves that run live. */
+  markChat?(sessionId: string): void;
 }
 
 /**
@@ -192,7 +194,9 @@ export function decideEarlierBoots(
       : deps.chatEnded?.(run)
         ? 'chat_ended'
         : null;
-    const stopped = over ? stopLeftoverRun(deps.runs, run.id, run.ownerEpoch!, over) : 'none';
+    const stopped = over
+      ? stopLeftoverRun(deps.runs, run.id, run.ownerEpoch!, over, deps.markChat)
+      : 'none';
     if (stopped === 'none' && (status.owedMore || owed.has(run.id))) {
       if (!deps.awaiting?.has(run.id)) deps.onAwaiting?.(run.id, hostId);
       deps.awaiting?.add(run.id);

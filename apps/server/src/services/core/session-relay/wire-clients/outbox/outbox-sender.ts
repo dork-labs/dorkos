@@ -13,7 +13,7 @@
  *   nothing until a connection that did.
  * - **A home that could not read an entry** is a bug or a version skew: a
  *   record is then dropped, as a refused record is; a fact is never dropped,
- *   so its lane stops, its run stays owed, and the home decides nothing about
+ *   nor a record that marks its chat, so its lane stops, its run stays owed, and the home decides nothing about
  *   it (step W17 decides a run owed for good).
  *
  * The sender is attached to a connection once the home answered its first
@@ -24,7 +24,7 @@
 import type { RelayError } from '@dorkos/shared/session-relay';
 import type { RecordsPutCall, RunFactCall } from '@dorkos/shared/wire/records';
 import { logger } from '../../../../../lib/logger.js';
-import type { ComputerOutbox, OutboxEntry } from './outbox-store.js';
+import { raisesOutsideMark, type ComputerOutbox, type OutboxEntry } from './outbox-store.js';
 
 /** How long to wait before trying an entry the home did not answer, while still connected. */
 const OUTBOX_RETRY_MS = 5_000;
@@ -176,14 +176,14 @@ export class OutboxSender {
     return false;
   }
 
-  /** The home could not read an entry: a record goes; a fact stops its lane. */
+  /** The home could not read an entry: a record goes; a fact, or a mark, stops its lane. */
   private unreadable(entry: OutboxEntry): boolean {
     logger.warn('[SessionRelay] the home could not read a report', {
       kind: entry.kind,
       id: entry.id,
       runId: entry.runId,
     });
-    if (entry.kind === 'record') {
+    if (entry.kind === 'record' && !raisesOutsideMark(entry.body)) {
       this.outbox.remove(entry.id);
       return true;
     }
