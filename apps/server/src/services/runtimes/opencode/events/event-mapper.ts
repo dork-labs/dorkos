@@ -149,6 +149,7 @@ export function createOpenCodeEventContext(
   return {
     sessionId,
     nativeToolInputs: new Map(),
+    startedToolCalls: new Set(),
     clock,
     turnStartedAtMs: clock(),
     spentByMessageId: new Map(),
@@ -290,7 +291,10 @@ function mapEvent(event: OpenCodeWireEvent, ctx: OpenCodeEventContext): StreamEv
   if (event.type === 'message.part.updated') {
     const part = event.properties.part;
     if (part.type === 'tool' && isAssistantMessage(part.messageID, ctx)) {
-      ctx.nativeToolInputs?.set(`${part.sessionID}:${part.callID}`, part.state.input);
+      const call = `${part.sessionID}:${part.callID}`;
+      ctx.nativeToolInputs?.set(call, part.state.input);
+      // A pending call's input is still being written.
+      if (part.state.status !== 'pending') ctx.startedToolCalls?.add(call);
     }
   }
 

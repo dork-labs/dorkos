@@ -1,9 +1,5 @@
 /**
- * The one sentence an Ask leads with, and the rule that it never invents.
- *
- * Seeded defect, run and red: drop the last rung (`needs your OK to run
- * {tool}`) and a prompt that named neither an action nor a path renders
- * "wants to undefined".
+ * The one sentence an Ask leads with: who is asking, and for which tool.
  */
 import { describe, it, expect } from 'vitest';
 import type { InteractionPendingEvent } from '@dorkos/shared/interaction-events';
@@ -35,54 +31,17 @@ function approval(
 }
 
 describe('askHeadline', () => {
-  it('says what the agent wants to do, in the prompt’s own words', () => {
-    expect(askHeadline(ask(approval({ displayName: 'Edit standup.md' })), 'Meeting Notes')).toBe(
-      'Meeting Notes wants to edit standup.md'
+  it('names the tool, whatever the prompt calls itself', () => {
+    expect(askHeadline(ask(approval({ displayName: 'Tidy up' })), 'Meeting Notes')).toBe(
+      'Meeting Notes wants to use Edit'
     );
   });
 
-  it('names the file when the SDK’s display name is just the tool’s own name', () => {
-    // The real shape a `Write` arrives in: `displayName: "Write"`, which says
-    // nothing the tool name did not. Taking it at face value produced
-    // "wants to write" with no file in it on every fleet-wide card.
-    const realWrite = approval({
-      toolName: 'Write',
-      displayName: 'Write',
-      description: '/projects/meeting-notes/standup.md',
-      input: JSON.stringify({ file_path: '/projects/meeting-notes/standup.md' }),
-    });
-    expect(askHeadline(ask(realWrite), 'Meeting Notes')).toBe(
-      'Meeting Notes wants to write standup.md'
+  it('names the MCP server a tool comes from', () => {
+    const outside = approval({ toolName: 'mcp__made_up__create_issue' });
+    expect(askHeadline(ask(outside), 'Meeting Notes')).toBe(
+      'Meeting Notes wants to use Create Issue from Made Up'
     );
-  });
-
-  it('falls back to the tool’s own label when the prompt named no action', () => {
-    // `getToolLabel` is the transcript's phrasing for the same call, so the
-    // card and the transcript say the same thing about the same tool.
-    expect(askHeadline(ask(approval()), 'Meeting Notes')).toBe(
-      'Meeting Notes wants to edit standup.md'
-    );
-  });
-
-  it('names the path when that is all the prompt gave', () => {
-    // A tool whose input the label reader cannot parse: it echoes the tool
-    // name back, which is the "the prompt gave nothing" signal.
-    const noLabel = approval({
-      toolName: 'Bash',
-      input: 'not json at all',
-      blockedPath: '/projects/meeting-notes/notes/standup.md',
-    });
-    expect(askHeadline(ask(noLabel), 'Meeting Notes')).toBe(
-      'Meeting Notes needs your OK for standup.md'
-    );
-  });
-
-  it('names only the tool when the prompt gave neither an action nor a path', () => {
-    // The rung that stops the card inventing a verb. The SDK prompt carries a
-    // title, a display name, a description and a blocked path; when it carries
-    // none of them, the tool is the only true thing left to say.
-    const bare = approval({ toolName: 'Bash', input: 'not json at all' });
-    expect(askHeadline(ask(bare), 'Meeting Notes')).toBe('Meeting Notes needs your OK to run Bash');
   });
 
   it('has one line for a question and one for an elicitation', () => {
@@ -111,8 +70,6 @@ describe('askHeadline', () => {
   it('names the agent by its directory when nothing has resolved a name', () => {
     // The wire carries no name on purpose, so this is the floor every surface
     // falls back to rather than drawing a blank.
-    expect(askHeadline(ask(approval({ displayName: 'Edit standup.md' })))).toBe(
-      'meeting-notes wants to edit standup.md'
-    );
+    expect(askHeadline(ask(approval()))).toBe('meeting-notes wants to use Edit');
   });
 });

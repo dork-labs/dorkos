@@ -205,6 +205,7 @@ export class DoeApprovals {
             toolCallId: id,
             toolName: tool.name,
             input: JSON.stringify(args),
+            inputComplete: true,
             startedAt: Date.now(),
             timeoutMs: PENDING_APPROVAL_TIMING[profile].countdownMs,
             hasSuggestions: false,

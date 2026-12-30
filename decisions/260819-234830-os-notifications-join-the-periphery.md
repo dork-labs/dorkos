@@ -19,6 +19,12 @@ notifications (DOR-1386, PR #1147), in-page browser notifications and the
 Notifications settings page (DOR-1385, PR #1151), and the web-push/relay phone
 leg (DOR-1387, PR #1153) — see Implementation notes below.
 
+**Amended by** [261230-021508](261230-021508-mac-notifications-open-the-chat-to-allow-a-request.md)
+(accepted 2026-12-29): the Allow action on a Mac notification is retired, in the
+Decision's "with Allow/Deny actions and inline Reply for asks" and in the
+Implementation notes on Allow/Deny buttons. A click opens the chat, and allowing
+happens there. Deny, inline Reply and everything else here still stand.
+
 ## Context
 
 ADR 0009 excluded the Browser Notification API entirely, reasoning from Calm

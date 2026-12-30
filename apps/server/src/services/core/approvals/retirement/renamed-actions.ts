@@ -2,6 +2,7 @@
 import { and, approvals, eq, inArray, isNull, type Db } from '@dorkos/db';
 import type { ApprovalRow } from '../approval-card.js';
 import type { ApprovalBinding } from '../approval-service.js';
+import { CLEARED_REQUEST_TEXT } from '../../../../lib/approvals/cleared-request-text.js';
 
 type Settle = (approvalId: string) => void;
 /** A caller must return a tokenless fresh-ask instruction, never create a replacement approval. */
@@ -21,6 +22,7 @@ function endRow(db: Db, id: string, exactIds: readonly string[], now: number): b
         consumedAt: new Date(now).toISOString(),
         // Ordinary expiry is strict (>), so even a same-millisecond subscriber sees this ending.
         expiresAt: new Date(now - 1).toISOString(),
+        ...CLEARED_REQUEST_TEXT,
       })
       .where(
         and(

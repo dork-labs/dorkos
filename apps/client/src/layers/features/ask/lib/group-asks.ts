@@ -24,8 +24,13 @@ export type AskGroup =
  * so a list sorted by time left stays sorted.
  *
  * @param asks - The prompts to group, in the order they should appear.
+ * @param apart - Anything more two prompts must share to stack, such as how they
+ *   were answered.
  */
-export function groupAsks(asks: readonly InteractionPendingEvent[]): AskGroup[] {
+export function groupAsks(
+  asks: readonly InteractionPendingEvent[],
+  apart: (ask: InteractionPendingEvent) => string = () => ''
+): AskGroup[] {
   const groups: AskGroup[] = [];
   const stackIndex = new Map<string, number>();
 
@@ -34,7 +39,7 @@ export function groupAsks(asks: readonly InteractionPendingEvent[]): AskGroup[] 
       groups.push({ kind: 'single', key: ask.interaction.id, ask });
       continue;
     }
-    const signature = `${ask.sessionId}::${ask.interaction.toolName}`;
+    const signature = `${ask.sessionId}::${ask.interaction.toolName}::${apart(ask)}`;
     const at = stackIndex.get(signature);
     if (at === undefined) {
       stackIndex.set(signature, groups.length);

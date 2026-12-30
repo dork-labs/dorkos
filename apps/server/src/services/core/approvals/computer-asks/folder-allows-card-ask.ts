@@ -96,6 +96,9 @@ export async function raiseFolderAllowsCard(
   const ticket = gateway.request({
     ...binding,
     summary: summariseFolderAllows(request),
+    wholeRequest: {
+      arguments: { agentId: request.agentId, home: request.home, rules: request.rules },
+    },
     requestedBy: request.agentName,
   });
   logger.info('[FolderAllows] Waiting on a person to allow an agent folder allow list', {

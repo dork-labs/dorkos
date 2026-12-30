@@ -346,13 +346,14 @@ const CONFIG_PATCH_NEEDS_YOU_MARK = ' (needs you)';
  * {@link CONFIG_PATCH_NEEDS_YOU_MARK}, outside any quotes, so a value cannot
  * fake it.
  */
-function renderLine(line: PatchLine, withValue: boolean): string {
+function renderLine(
+  line: PatchLine,
+  withValue: boolean,
+  max = CONFIG_PATCH_VALUE_MAX_LENGTH
+): string {
   const mark = line.needsPerson ? CONFIG_PATCH_NEEDS_YOU_MARK : '';
   if (!withValue || line.value === undefined) return `${line.path}${mark}`;
-  const value =
-    line.rank === CONFIG_PATCH_AGENT_RANK
-      ? cap(line.value, CONFIG_PATCH_VALUE_MAX_LENGTH)
-      : line.value;
+  const value = line.rank === CONFIG_PATCH_AGENT_RANK ? cap(line.value, max) : line.value;
   return `${line.path}: ${value}${mark}`;
 }
 
@@ -441,6 +442,19 @@ export function describePatchDetail(patch: unknown, stored?: unknown): string {
     rendered[i] = next;
   }
   return rendered.join('\n');
+}
+
+/**
+ * Every line of the detail with its whole value, whatever its length: what the
+ * request text behind the card holds when {@link describePatchDetail} shortened one.
+ *
+ * @param patch - The patch the call carries.
+ * @param stored - The config as stored now, for old → new lines.
+ */
+export function wholePatchDetail(patch: unknown, stored?: unknown): string {
+  return patchLines(patch, stored)
+    .map((line) => renderLine(line, true, Infinity))
+    .join('\n');
 }
 
 /**

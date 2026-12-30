@@ -13,7 +13,11 @@ import {
 import type { ProjectRef } from '@dorkos/shared/project-schemas';
 import type { PendingApproval } from '@dorkos/shared/approval-schemas';
 import type { PermissionAreaId } from '@dorkos/shared/permissions';
-import { cannotAllowCard, incompletePackageLabel } from './approval-completeness.js';
+import {
+  cannotAllowCard,
+  incompletePackageLabel,
+  requiresCompleteCard,
+} from './approval-completeness.js';
 import { isAlwaysOffered } from './always-offered.js';
 import { withMarketplaceSummary, withServiceAction } from './approval-storable.js';
 import { withAskLess, withMarkReason, type MarkOffersNow } from './model/stored-mark-reason.js';
@@ -200,12 +204,12 @@ export function toPendingApproval(
     tier: row.tier,
     ...(consequence ? { consequence } : {}),
     summary: row.summary,
-    ...(row.capabilityId === 'harness.project_hooks'
+    ...(row.capabilityId === 'harness.project_hooks' ||
+    (requiresCompleteCard(row.capabilityId) && cannotAllowCard(row))
       ? { packageLabel: incompletePackageLabel(row.packageRequest) }
       : {}),
-    ...(cannotAllowCard(row)
-      ? { cannotAllow: true as const, packageLabel: incompletePackageLabel(row.packageRequest) }
-      : {}),
+    ...(cannotAllowCard(row) ? { cannotAllow: true as const } : {}),
+    ...(row.requestText ? { requestText: row.requestText } : {}),
     ...detailFor(row, markReader),
     // An agent's raise card keeps a name an agent can set out of its box (DOR-4355 M4).
     ...(isAgentRaiseCard(row.capabilityId) && agentRaiseNote(row.id)

@@ -38,6 +38,19 @@ it('parks exact requests and accepts one answer without persisting Always Allow'
   expect(await pending).toBe('allow');
   expect(channel.approve('call', true)).toBe(false);
 });
+it('shows a request with no input', async () => {
+  const channel = new DoeApprovals();
+  const events: StreamEvent[] = [];
+  const controller = new AbortController();
+  const pending = channel.callback('default', (event) => events.push(event), controller.signal)(
+    write,
+    {},
+    context(controller.signal)
+  );
+  expect(events[0]?.data).toMatchObject({ input: '{}', inputComplete: true });
+  channel.close();
+  await pending;
+});
 it('closes approval ownership on cancellation and refuses late answers', async () => {
   const channel = new DoeApprovals();
   const controller = new AbortController();

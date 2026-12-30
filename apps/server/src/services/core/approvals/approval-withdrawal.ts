@@ -19,6 +19,7 @@ import { and, eq, gte, isNull, approvals, type Db } from '@dorkos/db';
 import { recordAudit } from '../../record/audit/audit-trail.js';
 import { discardAgentRaise } from './agent-raise/agent-raise-cards.js';
 import { settleApproval } from './approval-settle.js';
+import { CLEARED_REQUEST_TEXT } from '../../../lib/approvals/cleared-request-text.js';
 
 /** Why a withdrawal was refused. */
 export type WithdrawRefusal = 'not_found' | 'not_yours' | 'no_requester' | 'already_ended';
@@ -78,7 +79,7 @@ export function withdrawOwnApproval(
   const at = new Date(now()).toISOString();
   const ended = db
     .update(approvals)
-    .set({ consumedAt: at })
+    .set({ consumedAt: at, ...CLEARED_REQUEST_TEXT })
     .where(
       and(
         eq(approvals.id, approvalId),

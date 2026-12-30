@@ -55,6 +55,7 @@ function fixture(history = false) {
   };
   function pending() {
     const ticket = approvals.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'fixture.remove',
       inputHash: hashApprovalInput({ owned: id }),
       summary: 'Remove the owned fixture',

@@ -93,6 +93,7 @@ describe('a paid-run card', () => {
 
   function spendCard() {
     return approvals.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'connectors.execute_read',
       inputHash: hashApprovalInput({ query: 'Northwind pricing' }),
       summary: 'Acme Search: Search the web for "Northwind pricing".',

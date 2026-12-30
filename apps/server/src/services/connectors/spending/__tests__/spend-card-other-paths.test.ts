@@ -11,6 +11,7 @@ import { AccessApprovalService } from '../../access/access-approval.js';
 
 function spendCard(approvals: ApprovalService) {
   return approvals.request({
+    wholeRequest: { arguments: {} },
     capabilityId: 'connectors.execute_read',
     inputHash: hashApprovalInput({ query: 'Northwind pricing' }),
     summary: 'Acme Search: Search the web for "Northwind pricing".',

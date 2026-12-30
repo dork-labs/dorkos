@@ -84,10 +84,13 @@ function approvalRequired(opts: {
       toolCallId: opts.toolCallId,
       toolName: opts.toolName,
       input: opts.input,
+      inputComplete: true,
       startedAt: Date.now(),
       timeoutMs: opts.timeoutMs ?? APPROVAL_TIMEOUT_MS,
       hasSuggestions,
-      ...(hasSuggestions ? { alwaysAllowScope: opts.alwaysAllowScope ?? 'session' } : {}),
+      ...(hasSuggestions
+        ? { alwaysAllowScope: opts.alwaysAllowScope ?? 'session', alwaysAllowAdds: [opts.toolName] }
+        : {}),
       title: opts.title,
       displayName: opts.displayName,
       description: opts.description,

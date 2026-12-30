@@ -110,6 +110,11 @@ export const LIST_PAGING_EXEMPTIONS: readonly ListPagingExemption[] = [
     'small-fixed',
     "One agent's Heartbeat page: its last 50 beats."
   ),
+  e(
+    '/api/approvals/{id}/full-detail',
+    'small-fixed',
+    "One card's request text: at most 200,000 characters in all."
+  ),
   e('/api/agents/{agentId}/permissions', 'small-fixed', "One agent's state per area and action."),
   e(
     '/api/extensions/step-up-risks',

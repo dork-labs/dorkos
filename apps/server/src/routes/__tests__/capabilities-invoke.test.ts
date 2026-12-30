@@ -19,7 +19,8 @@ import {
   CapabilityToolError,
   type CapabilityDomain,
 } from '../../services/core/capabilities/index.js';
-import { ApprovalService, hashApprovalInput } from '../../services/core/approvals/index.js';
+import { ApprovalService } from '../../services/core/approvals/index.js';
+import { boundTo } from './approval-groups.js';
 import { eventFanOut } from '../../services/core/event-fan-out.js';
 import type { AgentIdentity } from '../../services/core/agent-identity/index.js';
 import { createCapabilitiesInvokeRoutes } from '../capabilities-invoke.js';
@@ -533,7 +534,7 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
 
   it('only denies from the network: every allow, once or always, is refused with where to answer (DOR-3648)', async () => {
     const ask = (capabilityId: string) =>
-      approvals.request({ capabilityId, inputHash: hashApprovalInput({}), summary: 'x' });
+      approvals.request({ capabilityId, ...boundTo({}), summary: 'x' });
     const destructive = ask('tiers.destructive');
     const act = ask('tiers.act');
     const server = fixtureTarget.mount(networkApp());
@@ -562,7 +563,7 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
     const card = () =>
       approvals.request({
         capabilityId: 'tiers.act',
-        inputHash: hashApprovalInput({}),
+        ...boundTo({}),
         summary: 'x',
       });
     const fromTeammate = card();
@@ -589,7 +590,7 @@ describe('a network sign-in and capabilities (DOR-2969)', () => {
   it('refuses even Allow once on an act card that could raise permissions (DOR-3037)', async () => {
     const raising = approvals.request({
       capabilityId: 'tiers.act',
-      inputHash: hashApprovalInput({}),
+      ...boundTo({}),
       summary: 'Change a permission',
       raisesPermissions: true,
     });

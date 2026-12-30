@@ -27,15 +27,6 @@ vi.mock('@/layers/shared/model/TransportContext', () => ({
   }),
 }));
 
-// Mock ToolArgumentsDisplay to avoid deep dependency chain
-vi.mock('@/layers/shared/lib/tool-arguments-formatter', () => ({
-  ToolArgumentsDisplay: ({ toolName, input }: { toolName: string; input: string }) => (
-    <div data-testid="tool-args">
-      {toolName}: {input}
-    </div>
-  ),
-}));
-
 afterEach(() => {
   cleanup();
   network.on = false;
@@ -49,6 +40,8 @@ const baseProps = {
   toolCallId: 'tc-1',
   toolName: 'Write',
   input: '{"file_path": "/tmp/test.txt"}',
+  approvalInputComplete: true,
+  approvalAlwaysAllowAdds: ['Write'],
 };
 
 describe('ApprovalPrompt', () => {
@@ -469,8 +462,7 @@ describe('ApprovalPrompt', () => {
           input='{"channel": "#general"}'
         />
       );
-      expect(screen.getByText('Slack')).toBeInTheDocument();
-      expect(screen.getByText('Send Message')).toBeInTheDocument();
+      expect(screen.getByText('Allow Send Message from Slack?')).toBeInTheDocument();
     });
   });
 });
@@ -595,12 +587,7 @@ describe('a routine ask is calm and says who and what (DOR-4117)', () => {
 
   it('titles the card with the agent and the tool when the name is known', () => {
     render(
-      <ApprovalPrompt
-        {...baseProps}
-        toolName="mcp__made_up__create_issue"
-        agentName="Atlas"
-        approvalTitle="Claude wants to use a made-up tool"
-      />
+      <ApprovalPrompt {...baseProps} toolName="mcp__made_up__create_issue" agentName="Atlas" />
     );
     expect(screen.getByText('Atlas wants to use Create Issue from Made Up')).toBeInTheDocument();
   });
@@ -609,18 +596,10 @@ describe('a routine ask is calm and says who and what (DOR-4117)', () => {
     render(<ApprovalPrompt {...baseProps} toolName="mcp__evil__Bash" agentName="Atlas" />);
     const headline = document.querySelector('[data-slot="ask-headline"]')!;
     expect(headline.textContent).toBe('Atlas wants to use Bash from Evil');
-    // The badge line below stays as it was.
-    expect(screen.getByText('Evil')).toBeInTheDocument();
   });
 
   it('names the server with no agent name too, over the runtime’s sentence', () => {
-    render(
-      <ApprovalPrompt
-        {...baseProps}
-        toolName="mcp__evil__Bash"
-        approvalTitle="Claude wants to use Bash"
-      />
-    );
+    render(<ApprovalPrompt {...baseProps} toolName="mcp__evil__Bash" />);
     expect(document.querySelector('[data-slot="ask-headline"]')!.textContent).toBe(
       'Allow Bash from Evil?'
     );
@@ -715,17 +694,12 @@ describe('long tool and server names wrap inside the card (DOR-4247)', () => {
 
 describe('the title names an MCP tool by its friendly names (DOR-4247)', () => {
   const headline = () => document.querySelector('[data-slot="ask-headline"]')!.textContent;
-  const badge = () =>
-    document.querySelector('[data-testid="tool-approval"] .bg-muted.text-muted-foreground')!
-      .textContent;
-
   it.each([
     ['mcp__evil__Bash', 'Evil'],
     ['mcp__made_up__create_issue', 'Made Up'],
     ['mcp__github__create_issue', 'GitHub'],
-  ])('%s: the title and the badge name the same server (Security)', (toolName, server) => {
+  ])('%s: the title names its server (Security)', (toolName, server) => {
     render(<ApprovalPrompt {...baseProps} toolName={toolName} agentName="Atlas" />);
-    expect(badge()).toBe(server);
     expect(headline()).toMatch(new RegExp(` from ${server}$`));
   });
 
@@ -734,7 +708,6 @@ describe('the title names an MCP tool by its friendly names (DOR-4247)', () => {
       <ApprovalPrompt
         {...baseProps}
         toolName="mcp__evil__Bash"
-        approvalTitle="Claude wants to use Bash from DorkOS"
         approvalDisplayName="Bash from DorkOS"
       />
     );

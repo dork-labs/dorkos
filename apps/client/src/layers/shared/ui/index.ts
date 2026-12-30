@@ -161,16 +161,16 @@ export type {
   IdentityHoverCardDescriptor,
   IdentityHoverCardAgentInfo,
 } from './identity-hover-card';
+export { ApprovalRequest, ApprovalRequestBox } from './approval-request';
+export { ApprovalRequestNotes, ApprovalRequestPath, ApprovalRequestText } from './approval-request';
 export { HiddenCharacterText, type HiddenCharacterTextProps } from './hidden-character-text';
 export { InlineCode } from './inline-code';
 export { Kbd } from './kbd';
 export { Label } from './label';
 export { Notice } from '@dork-labs/ui/notice';
 export type { NoticeProps, NoticeTone } from '@dork-labs/ui/notice';
-export { PasswordInput } from './password-input';
-export type { PasswordInputProps } from './password-input';
-export { ProvenanceChip } from './provenance-chip';
-export type { ProvenanceChipProps } from './provenance-chip';
+export { PasswordInput, type PasswordInputProps } from './password-input';
+export { ProvenanceChip, type ProvenanceChipProps } from './provenance-chip';
 export { SettingRow, SwitchSettingRow } from './setting-row';
 export type { SettingRowProps, SwitchSettingRowProps } from './setting-row';
 export { TabbedDialog } from './tabbed-dialog';

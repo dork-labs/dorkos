@@ -76,6 +76,9 @@ export function summariseFolderConfig(request: FolderConfigRequest): string {
   return `${name} changed ${changed}. Its turns run without the change until you allow it.`;
 }
 
+/** What the request text behind a setup card calls the settings themselves. */
+export const SETUP_TEXT_NAME = 'Setup text';
+
 /**
  * Seams the wait loop uses, injectable so tests do not sleep in real time.
  *
@@ -120,11 +123,16 @@ export async function raiseFolderConfigCard(
       parts: { ...request.digests },
     }),
   };
+  const setupText = request.detail ? sweepSetupText(request.detail) : undefined;
   const ticket = gateway.request({
     ...binding,
     summary: summariseFolderConfig(request),
     // A card with a detail never offers "Always": every change is seen first.
-    ...(request.detail ? { detail: storableDetail(sweepSetupText(request.detail)) } : {}),
+    ...(setupText ? { detail: storableDetail(setupText) } : {}),
+    wholeRequest: {
+      arguments: { agentId: request.agentId, home: request.home, changed: request.changed },
+      needs: { name: SETUP_TEXT_NAME, text: setupText },
+    },
     requestedBy: request.agentName,
   });
   logger.info("[FolderConfig] Waiting on a person to allow an agent's changed folder settings", {

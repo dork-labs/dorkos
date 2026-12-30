@@ -7,7 +7,7 @@ import type { SessionEvent } from '@dorkos/shared/session-stream';
 import type { HistoryMessage } from '@dorkos/shared/types';
 import type { Transport } from '@dorkos/shared/transport';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { TransportProvider, useAppStore } from '@/layers/shared/model';
+import { STILL_FOR_MS, TransportProvider, useAppStore } from '@/layers/shared/model';
 import { useSessionStreamStore } from '@/layers/entities/session';
 import {
   projectSessionMessages,
@@ -286,6 +286,8 @@ describe('approval receipts', () => {
     ];
     render(<Lifecycle initialEvents={threeAsks} />);
 
+    // The yes waits until the list has been the same for a moment.
+    await act(() => new Promise((resolve) => setTimeout(resolve, STILL_FOR_MS + 50)));
     fireEvent.click(screen.getByRole('button', { name: /allow all/i }));
 
     const receipt = await screen.findByTestId('approval-receipt');
