@@ -338,7 +338,7 @@
     },
     {
       "guide": "marketplace-telemetry.md",
-      "description": "Opt-in install telemetry: Neon + Drizzle schema, privacy contract, aggregation",
+      "description": "Install telemetry: Neon + Drizzle schema, privacy contract, aggregation",
       "patterns": [
         "apps/site/src/db/",
         "services/marketplace/telemetry/telemetry-reporter"
@@ -907,7 +907,7 @@
     },
     {
       "doc": "docs/self-hosting/telemetry.mdx",
-      "description": "Opt-in heartbeat + error-reporting, consent, and the private-by-default promise",
+      "description": "What each build shares by default, consent, how to turn it off, and error reporting",
       "patterns": [
         "apps/server/src/services/telemetry/reporters/heartbeat-reporter",
         "error-reporter",

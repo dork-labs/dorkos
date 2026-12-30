@@ -457,7 +457,8 @@ export default function TelemetryPage() {
             Set a value to <span className="font-mono">true</span> to turn a channel on, or{' '}
             <span className="font-mono">false</span> to turn it off. Once{' '}
             <span className="font-mono">userHasDecided</span> is true, these values are your whole
-            answer, on every build.
+            answer, on every build. Until then, the first three are ignored and your build’s default
+            applies, so keep that line in the file.
           </p>
         </section>
 

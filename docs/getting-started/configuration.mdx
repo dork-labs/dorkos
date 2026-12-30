@@ -1505,7 +1505,7 @@ Three anonymous channels are available: a daily ping, marketplace install counts
   type={{
     'telemetry.userHasDecided': {
       description:
-        'True once you have answered a telemetry consent prompt either way. Stops the first-run dialog from asking again.',
+        'True once you have answered about sharing usage data, either way. Until then, DorkOS ignores `telemetry.heartbeat`, `telemetry.install` and `telemetry.usage` and follows the default of the build you run, so setting one of them to false is not enough on its own. It also stops the first-run dialog from asking again.',
       type: 'boolean',
       default: 'false',
     },
