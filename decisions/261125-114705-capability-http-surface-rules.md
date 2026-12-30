@@ -125,6 +125,12 @@ Names (2026-12-02, DOR-5598): the code names above now say network. The text abo
 - The capability's network mode field, `wifi`, is `network`, with the same three values. The server reads it and never sends it.
 - `http/hand-routes/wifi-reach.baseline.json` is `network-reach.baseline.json`, its rows unchanged.
 
+## Amendment (2026-12-30, DOR-5540): a confirmed call runs what its sheet was bound to, `context.bound`
+
+Decided with Security and the architect on DOR-5540. It is built and enforced by code and pinned tests.
+
+18. **A `front-door` hold may declare `runsBound`, a schema for what its sheet binds.** The registry checks the sheet's `bound` against it, copies and freezes it, hashes that copy into the request code, and hands the same copy to the handler as `context.bound` once the person confirms. The schema only checks: a `bound` it would refuse or change fails the ask with a plain 500 that says nothing of the value. Only the registry sets `context.bound`. A confirmed call without one runs nothing. The owner still comes from the confirming request, never from `bound`.
+
 ## Consequences
 
 ### Positive

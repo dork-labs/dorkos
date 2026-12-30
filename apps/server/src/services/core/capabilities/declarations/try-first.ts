@@ -16,7 +16,12 @@
  */
 import type { CapabilityDefinition, CapabilityDeps } from '../capability-definition.js';
 import type { CapabilityHandlerContext } from '../registry.js';
-import { ConfirmFirstRequired, heldRefusal, type CapabilityConfirmFirst } from './confirm-first.js';
+import {
+  assertRunsBound,
+  ConfirmFirstRequired,
+  heldRefusal,
+  type CapabilityConfirmFirst,
+} from './confirm-first.js';
 import { HoldForConfirmation } from './held-state.js';
 import { holdCallOf, StepUpRequired, type CapabilityStepUpHold } from './step-up-hold.js';
 
@@ -81,13 +86,15 @@ export function isHeldForConfirmation(err: unknown): boolean {
  * Refuse a `tryFirst` declaration with no `when`: absent, every call is held before the handler,
  * so nothing would ever try first. Refuse a hold that reads the request (`readsRequest`) on a
  * capability with no HTTP surface, which no request could ever reach, and one that reads the owner
- * (`readsOwner`) without the account-decision or space-owner bar, which alone resolve one.
+ * (`readsOwner`) without the account-decision or space-owner bar, which alone resolve one. Refuse
+ * `runsBound` off a front-door hold ({@link assertRunsBound}).
  *
  * @param capability - The capability being composed.
  * @throws Naming what the declaration lacks.
  */
 export function assertTryFirst(capability: ComposedHold): void {
   const hold = holdOf(capability);
+  assertRunsBound(capability.id, hold);
   if (hold?.tryFirst && hold.when === undefined) {
     throw new Error(`Capability registry: "${capability.id}" tries first, so it declares when.`);
   }
