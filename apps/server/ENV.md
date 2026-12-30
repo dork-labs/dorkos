@@ -183,7 +183,6 @@ Every environment variable read by the DorkOS server and the dorkos command. A n
 - `HOMEPATH`: Set by the system. Passed on to the agent runtimes DorkOS starts.
 - `HTTPS_PROXY`: Set by the system. Passed on to the agent runtimes DorkOS starts. _Secret._
 - `HTTP_PROXY`: Set by the system. Passed on to the agent runtimes DorkOS starts. _Secret._
-- `INVOCATION_ID`: Set by systemd for each service it starts. On a computer too old for DorkOS, the service then stops once instead of restarting forever.
 - `LANG`: The system's language, one hint at which region this server is in.
 - `LANGUAGE`: Set by the system. Passed on to the agent runtimes DorkOS starts.
 - `LC_ALL`: The system's locale, one hint at which region this server is in.

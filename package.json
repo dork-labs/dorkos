@@ -76,7 +76,7 @@
     "search:write-through": "DORKOS_SEARCH_BENCH=1 tsx scripts/search-write-through-bench.ts",
     "test:browser": "bash scripts/heavy-run-lock.sh --job dotenv -- turbo run e2e --filter=@dorkos/e2e --only",
     "test:browser:ui": "dotenv -- turbo run e2e:ui --filter=@dorkos/e2e --only",
-    "prepare": "lefthook install",
+    "prepare": "lefthook install && node scripts/native-sqlite-repair.mjs",
     "smoke:docker": "rm -f dorkos-*.tgz && pnpm --filter=dorkos run build && cd packages/cli && pnpm pack --pack-destination ../../ && cd ../.. && docker build --target smoke -t dorkos-smoke . && docker run --rm dorkos-smoke",
     "smoke:integration": "rm -f dorkos-*.tgz && pnpm --filter=dorkos run build && cd packages/cli && pnpm pack --pack-destination ../../ && cd ../.. && docker build --target integration -t dorkos-integration . && docker run --rm dorkos-integration",
     "smoke:npm": "docker build --target integration --build-arg INSTALL_MODE=npm --build-arg DORKOS_VERSION=${DORKOS_VERSION:-latest} -t dorkos-integration:npm . && docker run --rm dorkos-integration:npm",
@@ -170,6 +170,7 @@
     },
     "onlyBuiltDependencies": [
       "@posthog/cli",
+      "better-sqlite3",
       "esbuild",
       "electron",
       "lefthook",
@@ -180,7 +181,6 @@
       "core-js"
     ],
     "ignoredBuiltDependencies": [
-      "better-sqlite3",
       "electron-winstaller",
       "ffmpeg-static"
     ],

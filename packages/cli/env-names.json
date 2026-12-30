@@ -171,12 +171,6 @@
       "description": "The user's home folder, passed on to the tools that set up a space."
     },
     {
-      "name": "INVOCATION_ID",
-      "secret": false,
-      "required": false,
-      "description": "Set by systemd for each service it starts. On a computer too old for DorkOS, the service then stops once instead of restarting forever."
-    },
-    {
       "name": "LOCALAPPDATA",
       "secret": false,
       "required": false,

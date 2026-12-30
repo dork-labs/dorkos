@@ -189,6 +189,10 @@ async function run(): Promise<void> {
     const addonApi = await packageRoot(path.join(stage, 'node_modules/node-pty'), 'node-addon-api');
     assert(inside(addonApi, stage));
     receipt.nodeAddonApi = { path: addonApi, version: (await packageInfo(addonApi)).version };
+    const bindings = await packageRoot(path.join(stage, 'node_modules/better-sqlite3'), 'bindings');
+    const fileUri = await packageRoot(bindings, 'file-uri-to-path');
+    assert(inside(bindings, stage) && inside(fileUri, stage));
+    receipt.addonDependencies = { bindings, fileUri };
     for (const name of modules) {
       const staged = await binaries(path.join(stage, 'node_modules', name));
       for (const file of staged) {
@@ -299,6 +303,11 @@ async function run(): Promise<void> {
     );
     receipt.stagedAfter = rebuilt;
     assert(
+      rebuilt['better-sqlite3'].some(
+        (binary) => binary.relative === 'build/Release/better_sqlite3.node'
+      )
+    );
+    assert(
       rebuilt['node-pty'].some(
         (binary) =>
           binary.relative === 'build/Release/pty.node' ||
@@ -332,27 +341,37 @@ async function run(): Promise<void> {
       for (const target of roots) {
         assert(inside(await realpath(target), unpacked));
         const current = await binaries(target);
-        const binary =
-          rebuilt[name].find((file) => file.relative === 'build/Release/pty.node') ??
-          rebuilt[name].find((file) => file.relative === 'prebuilds/darwin-arm64/pty.node');
-        const original = [
-          'build/Release/pty.node',
-          'build/Debug/pty.node',
-          'prebuilds/darwin-arm64/pty.node',
-        ]
-          .map((relative) => current.find((file) => file.relative === relative))
-          .find(Boolean);
-        assert(binary && original);
-        const sourceHelper = rebuilt[name].find(
-          (file) => file.relative === path.join(path.dirname(binary.relative), 'spawn-helper')
-        );
-        const targetHelper = path.join(path.dirname(original.relative), 'spawn-helper');
-        assert(sourceHelper && current.some((file) => file.relative === targetHelper));
-        // Replace existing archive-mapped paths: new unpacked files alone do not add ASAR entries.
-        const selected = [
-          { source: binary, destination: original.relative },
-          { source: sourceHelper, destination: targetHelper },
-        ];
+        let selected: { source: Binary; destination: string }[];
+        if (name === 'better-sqlite3') {
+          const binary = rebuilt[name].find(
+            (file) => file.relative === 'build/Release/better_sqlite3.node'
+          );
+          assert(binary);
+          assert(current.some((file) => file.relative === binary.relative));
+          selected = [{ source: binary, destination: binary.relative }];
+        } else {
+          const binary =
+            rebuilt[name].find((file) => file.relative === 'build/Release/pty.node') ??
+            rebuilt[name].find((file) => file.relative === 'prebuilds/darwin-arm64/pty.node');
+          const original = [
+            'build/Release/pty.node',
+            'build/Debug/pty.node',
+            'prebuilds/darwin-arm64/pty.node',
+          ]
+            .map((relative) => current.find((file) => file.relative === relative))
+            .find(Boolean);
+          assert(binary && original);
+          const sourceHelper = rebuilt[name].find(
+            (file) => file.relative === path.join(path.dirname(binary.relative), 'spawn-helper')
+          );
+          const targetHelper = path.join(path.dirname(original.relative), 'spawn-helper');
+          assert(sourceHelper && current.some((file) => file.relative === targetHelper));
+          // Replace existing archive-mapped paths: new unpacked files alone do not add ASAR entries.
+          selected = [
+            { source: binary, destination: original.relative },
+            { source: sourceHelper, destination: targetHelper },
+          ];
+        }
         for (const { source: binary, destination: relative } of selected) {
           const source = path.join(stage, 'node_modules', name, binary.relative);
           const destination = path.join(target, relative);
