@@ -89,6 +89,18 @@ describe('TelemetryInformMoment', () => {
     ).toBeInTheDocument();
   });
 
+  it('says nothing about linking when the file turns feature use off', () => {
+    renderCard(
+      <TelemetryInformMoment
+        onClose={vi.fn()}
+        linkTurnedOff={false}
+        facts={{ repeated: false, keptOff: ['usage'] }}
+      />
+    );
+    expect(screen.getByText(/Off in your config\.json.*feature use/)).toBeInTheDocument();
+    expect(screen.queryByText(/DorkOS account/)).not.toBeInTheDocument();
+  });
+
   it('does not report from an automated page', async () => {
     vi.stubGlobal('navigator', { ...navigator, webdriver: true, language: 'en-US' });
     const transport = renderCard(<TelemetryInformMoment onClose={vi.fn()} linkTurnedOff={false} />);

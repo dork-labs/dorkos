@@ -82,6 +82,7 @@ import {
 import {
   dropLegacyMcpKey,
   seedDorkBotSwitch,
+  dropSeededChannelValues,
   seedOutsideText,
   seedTelemetryDestinations,
   seedTrustedSources,
@@ -1288,4 +1289,11 @@ export const CONFIG_MIGRATIONS = {
   // conf's merge never adds it. A value already there is kept. See
   // `seedDorkBotSwitch`.
   '0.162.0': seedDorkBotSwitch,
+  // 0.168.0 was cut without this, so it opens 0.169.0. Frozen from merge;
+  // anything further opens '0.170.0'. The key must equal `CHANNEL_VALUES_SINCE`
+  // in `@dorkos/shared/telemetry-notice`.
+  //
+  // Drops the old seeded `false` from `telemetry.install`, `.heartbeat` and
+  // `.usage` where nobody answered. See `dropSeededChannelValues`.
+  '0.169.0': dropSeededChannelValues,
 } as const;

@@ -223,17 +223,14 @@ describe('UserConfigSchema telemetry', () => {
   // substitute for an answer; the notice-before-send gate still applies on top.
   const TIER1_DEFAULTS = {
     userHasDecided: false,
-    install: false,
-    heartbeat: false,
     errorReporting: false,
     lastPromptedVersion: null,
-    usage: false,
     aiMetadata: false,
     channelNotice: null,
     destinations: { alsoSendToDorkos: true, list: [] },
   };
 
-  it('telemetry defaults every channel off when omitted', () => {
+  it('telemetry stores no anonymous channel when omitted, which is off', () => {
     const result = UserConfigSchema.parse({ version: 1 });
     expect(result.telemetry).toEqual(TIER1_DEFAULTS);
   });

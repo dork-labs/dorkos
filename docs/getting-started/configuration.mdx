@@ -1499,33 +1499,33 @@ Tell DorkBot what kind of work you do, and every agent on this machine knows who
 
 ### Telemetry
 
-Three anonymous channels are available: a daily ping, marketplace install counts, and a few named feature-usage events (no prompts, code, paths, or chat content). The builds we publish turn them on by default, after a first-run notice or card tells you; in the EU, EEA, UK and Switzerland, or when DorkOS can't tell where you are, nothing is sent until you choose ([what each build does](/docs/self-hosting/telemetry#what-each-build-does)). Builds from source keep them off. The `false` defaults below are what is stored; the build's default applies only until you answer. Turn them on or off any time in the Privacy & data settings tab or with `dorkos telemetry enable --channel <name>` and `dorkos telemetry disable`. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. Crash reports and AI run summaries (`telemetry.aiMetadata`) are separate choices, and each stays off until you turn it on. Linking analytics to your account (`telemetry.linkAnalyticsToAccount`) follows feature-usage events on the builds we publish, and is off on a build from source. Turn it on or off in the Privacy & data tab; turning it on asks you to confirm it's you and takes effect at your next link. Turning off feature-usage events or unlinking this computer also stops it. See the full [telemetry contract](/docs/self-hosting/telemetry) for the exact payload.
+Three anonymous channels are available: a daily ping, marketplace install counts, and a few named feature-usage events (no prompts, code, paths, or chat content). The builds we publish turn them on by default, after a first-run notice or card tells you; in the EU, EEA, UK and Switzerland, or when DorkOS can't tell where you are, nothing is sent until you choose ([what each build does](/docs/self-hosting/telemetry#what-each-build-does)). Builds from source keep them off. No value is stored for these three until then, and a stored `false` always keeps that one off. Turn them on or off any time in the Privacy & data settings tab or with `dorkos telemetry enable --channel <name>` and `dorkos telemetry disable`. A bare `dorkos telemetry enable` turns on every channel it knows, crash reports included. `DO_NOT_TRACK=1` keeps every channel off no matter what the settings say. Crash reports and AI run summaries (`telemetry.aiMetadata`) are separate choices, and each stays off until you turn it on. Linking analytics to your account (`telemetry.linkAnalyticsToAccount`) follows feature-usage events on the builds we publish, and is off on a build from source. Turn it on or off in the Privacy & data tab; turning it on asks you to confirm it's you and takes effect at your next link. Turning off feature-usage events or unlinking this computer also stops it. See the full [telemetry contract](/docs/self-hosting/telemetry) for the exact payload.
 
 <TypeTable
   type={{
     'telemetry.userHasDecided': {
       description:
-        'True once you have answered about sharing usage data, either way. Until then, DorkOS ignores `telemetry.heartbeat`, `telemetry.install` and `telemetry.usage` and follows the default of the build you run, so setting one of them to false is not enough on its own. It also stops the first-run dialog from asking again.',
+        'True once you have answered about sharing usage data, either way. It stops the first-run dialog from asking again.',
       type: 'boolean',
       default: 'false',
     },
     'telemetry.heartbeat': {
       description:
-        'Send an anonymous daily ping to dorkos.ai (version, OS, configured runtimes, and rough counts). Never prompts, code, paths, or session content. On by default on the builds we publish, off on builds from source; a first-run notice is shown before anything sends.',
+        'Send an anonymous daily ping to dorkos.ai (version, OS, configured runtimes, and rough counts). Never prompts, code, paths, or session content. On by default on the builds we publish, off on builds from source; a first-run notice is shown before anything sends. False keeps it off.',
       type: 'boolean',
-      default: 'false',
+      default: 'not set (off)',
     },
     'telemetry.install': {
       description:
-        'Send anonymous marketplace install counts to dorkos.ai. On by default on the builds we publish, off on builds from source; a first-run notice is shown before anything sends.',
+        'Send anonymous marketplace install counts to dorkos.ai. On by default on the builds we publish, off on builds from source; a first-run notice is shown before anything sends. False keeps it off.',
       type: 'boolean',
-      default: 'false',
+      default: 'not set (off)',
     },
     'telemetry.usage': {
       description:
-        'Send a few named, anonymous feature-usage events to dorkos.ai, which passes them to PostHog. On by default on the builds we publish, off on builds from source; a first-run notice is shown before anything sends.',
+        'Send a few named, anonymous feature-usage events to dorkos.ai, which passes them to PostHog. On by default on the builds we publish, off on builds from source; a first-run notice is shown before anything sends. False keeps it off.',
       type: 'boolean',
-      default: 'false',
+      default: 'not set (off)',
     },
     'telemetry.aiMetadata': {
       description:

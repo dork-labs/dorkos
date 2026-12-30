@@ -74,7 +74,9 @@ describe('useMoments', () => {
           telemetry: {
             userHasDecided: false,
             channelDefault: 'inform',
-            channelNotice: cardShown ? { version: '0.147.0', informed: true, cardShown } : null,
+            channelNotice: cardShown
+              ? { version: '0.169.0', informed: true, cardShown, valuesStored: true }
+              : null,
           },
         },
       } as unknown as ReturnType<typeof useConfig>);

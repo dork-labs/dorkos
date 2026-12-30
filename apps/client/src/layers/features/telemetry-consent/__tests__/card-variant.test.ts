@@ -40,7 +40,18 @@ describe('telemetryCardOwed', () => {
 
   it('owes the informing card only until its render is recorded', () => {
     expect(telemetryCardOwed({ channelNotice: null }, 'inform')).toBe(true);
-    expect(telemetryCardOwed({ channelNotice: shown }, 'inform')).toBe(false);
+    const stored = { ...shown, valuesStored: true };
+    expect(telemetryCardOwed({ channelNotice: stored }, 'inform')).toBe(false);
+    // A record from a version that stored no channel values is owed once more.
+    expect(telemetryCardOwed({ channelNotice: shown }, 'inform')).toBe(true);
+  });
+
+  it('never says DorkOS shares while the file turns all three channels off', () => {
+    const channelNotice = { ...shown, cardShown: false, valuesStored: true };
+    const owed = (keptOff: ('install' | 'heartbeat' | 'usage')[]) =>
+      telemetryCardOwed({ channelNotice, sharingCard: { repeated: false, keptOff } }, 'inform');
+    expect(owed(['install', 'heartbeat', 'usage'])).toBe(false);
+    expect(owed(['usage'])).toBe(true);
   });
 });
 

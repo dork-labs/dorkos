@@ -21905,7 +21905,14 @@ export interface components {
                     version: string;
                     informed: boolean;
                     cardShown: boolean;
+                    /** @enum {boolean} */
+                    valuesStored?: true;
                 } | null;
+                /** @description What the informing first-run card must add: `repeated` when an older version already ran here, so an earlier `false` in the file no longer counts, and `keptOff`, the channels the file turns off */
+                sharingCard?: {
+                    repeated: boolean;
+                    keptOff: ("install" | "heartbeat" | "usage")[];
+                };
             };
             /** @description Local login (Better Auth) state */
             auth?: {
@@ -100672,6 +100679,8 @@ export interface operations {
                             version: string;
                             informed: boolean;
                             cardShown: boolean;
+                            /** @enum {boolean} */
+                            valuesStored?: true;
                         } | null;
                     };
                 };
@@ -100690,6 +100699,8 @@ export interface operations {
                             version: string;
                             informed: boolean;
                             cardShown: boolean;
+                            /** @enum {boolean} */
+                            valuesStored?: true;
                         } | null;
                     };
                 };

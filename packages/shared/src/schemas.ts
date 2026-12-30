@@ -5584,12 +5584,27 @@ export const ServerConfigSchema = z
             "This build's per-build sharing default (ADR 261122-133041): `off` (a source build, the operator's default off, or a kill switch) shows the opt-in card; `inform` and `choice` pick the first-run card's variant",
         }),
         channelNotice: z
-          .object({ version: z.string(), informed: z.boolean(), cardShown: z.boolean() })
+          .object({
+            version: z.string(),
+            informed: z.boolean(),
+            cardShown: z.boolean(),
+            valuesStored: z.literal(true).optional(),
+          })
           .nullable()
           .optional()
           .openapi({
             description:
               'The server-written record that the per-build notice or card was shown, or null',
+          }),
+        sharingCard: z
+          .object({
+            repeated: z.boolean(),
+            keptOff: z.array(z.enum(['install', 'heartbeat', 'usage'])),
+          })
+          .optional()
+          .openapi({
+            description:
+              'What the informing first-run card must add: `repeated` when an older version already ran here, so an earlier `false` in the file no longer counts, and `keptOff`, the channels the file turns off',
           }),
       })
       .optional()

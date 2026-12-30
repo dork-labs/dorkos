@@ -125,7 +125,7 @@ describe('runTelemetryDisable', () => {
   });
 });
 
-const INFORMED = { version: '0.147.0', informed: true, cardShown: false };
+const INFORMED = { version: '0.169.0', informed: true, cardShown: false, valuesStored: true };
 
 describe('runTelemetryStatus', () => {
   it('says how many payloads failed their check and were never sent, and only then', () => {
@@ -190,10 +190,19 @@ describe('runTelemetryStatus', () => {
   });
 
   it('shows channels the build default holds on, the account link, and what the build does', () => {
-    const deps = makeDeps(createMockStore({ userHasDecided: false, channelNotice: INFORMED }));
+    const deps = makeDeps(
+      createMockStore({
+        userHasDecided: false,
+        channelNotice: INFORMED,
+        heartbeat: false,
+        usage: true,
+      })
+    );
     runTelemetryStatus({ ...deps, channelDefault: 'inform' });
     const out = deps.lines.join('\n');
     expect(out).toMatch(/Feature usage\s+on {2}\(on by this build's default\)/);
+    // A false in the file is off, and status says so.
+    expect(out).toMatch(/Daily ping\s+off \(config: false\)/);
     expect(out).toMatch(/Account link\s+on/);
     expect(out).toContain('shares by default');
   });
@@ -268,9 +277,9 @@ describe('a first answer never switches on what nobody said yes to', () => {
     '`disable %s` stops it on a build that shares until somebody answers',
     (channel) => {
       const store = createMockStore({
-        install: false,
-        heartbeat: false,
-        usage: false,
+        install: true,
+        heartbeat: true,
+        usage: true,
         userHasDecided: false,
         channelNotice: INFORMED,
       });
