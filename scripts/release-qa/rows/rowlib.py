@@ -186,3 +186,13 @@ def memory_verdict(news, olds, rounds, old_version, bar=1.5):
     return new / old <= bar, (f'resident memory after boot on the same home: candidate {new // 1024} MB vs {old_version} {old // 1024} MB '
                               f'= {new / old:.2f}x (bar {bar}x: a leak, not noise); medians of new {[kb // 1024 for kb in news]} '
                               f'old {[kb // 1024 for kb in olds]} MB')
+
+
+def settled_verdict(news, olds, rounds, old_version, later_s, bar=1.10):
+    """The memory-settled row: (ok, detail) from each boot's later reading in kB, once start-up work is over.
+    These hardly move between boots (within about 4% of the median), so the bar can be tight."""
+    if not len(news) == len(olds) == rounds:
+        return False, f'not every boot gave a settled memory reading: candidate {len(news)}/{rounds}, {old_version} {len(olds)}/{rounds}'
+    new, old = statistics.median(news), statistics.median(olds)
+    return new / old <= bar, (f'resident memory {later_s} s after the memory row, median: candidate {new / 1024:.0f} MB vs {old_version} {old / 1024:.0f} MB '
+                              f'= {new / old:.2f}x (bar {bar:.2f}x); boots new {[kb // 1024 for kb in news]} old {[kb // 1024 for kb in olds]} MB')
