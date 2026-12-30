@@ -518,7 +518,7 @@ export class ClaudeCodeRuntime implements AgentRuntime {
   async forkSession(
     projectDir: string,
     sessionId: string,
-    opts?: { upToMessageId?: string; title?: string }
+    opts?: Parameters<AgentRuntime['forkSession']>[2]
   ): Promise<Session | null> {
     return this.sessionStore.forkSession(projectDir, sessionId, this.transcriptReader, opts);
   }

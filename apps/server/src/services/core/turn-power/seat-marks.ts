@@ -11,7 +11,9 @@ import type { DbTransaction } from '@dorkos/db';
 import { forgetRoomTurnWords } from './outside-words.js';
 import { carryTurnLevel } from './turn-levels.js';
 import { chatHoldsOutsideText } from './chat-outside-words.js';
-import { writeMovedChatHold } from './continuation-hold.js';
+import { movedChatRecord, writeCopiedChatRecord, writeMovedChatHold } from './continuation-hold.js';
+import { noteTrustedRead } from './live-outsider-turns.js';
+import { UNKNOWN_READ_SOURCE } from './mark-record/mark-source.js';
 import { carryEverSources, carryReadHistory } from './turn-start-marks.js';
 
 // The saved half of a seat's move, beside the marks in memory below.
@@ -68,4 +70,26 @@ export function carryAccountMoveMarks(from: string, to: string): () => void {
 export function carryMovedChatMarks(tx: DbTransaction, from: string, to: string): void {
   carrySummaryMarks(from, to);
   writeMovedChatHold(tx, from, to, chatHoldsOutsideText(from));
+}
+
+/**
+ * Prepare to give a copy of a chat every record and mark the chat has: read once now, so a chat
+ * whose records cannot be read is not copied, and again as the copy is given them.
+ *
+ * @param from - The chat about to be copied.
+ * @returns Gives the copy, by its id, the marks and the saved records in one step. It throws when
+ *   they cannot be saved; the copy then counts as one that read outside text.
+ * @throws When the chat's records cannot be read.
+ */
+export function recordsForCopy(from: string): (copyId: string) => void {
+  movedChatRecord(from);
+  return (copyId) => {
+    carrySummaryMarks(from, copyId);
+    try {
+      writeCopiedChatRecord(from, copyId);
+    } catch (err) {
+      noteTrustedRead(copyId, UNKNOWN_READ_SOURCE, true);
+      throw err;
+    }
+  };
 }

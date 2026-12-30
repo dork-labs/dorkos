@@ -35,6 +35,7 @@ import type {
   TextPart,
   ToolCallPart,
 } from '@dorkos/shared/types';
+import type { ForkSessionOpts } from '@dorkos/shared/agent-runtime';
 import { titleShownToPerson } from '@dorkos/shared/kickoff';
 import { isWithinDirectory } from '@dorkos/shared/paths';
 import { mapMessageError } from '../events/history-error-part.js';
@@ -52,8 +53,12 @@ import type { SessionAttachmentStore } from '../../../session/attachments/sessio
 import type { OpenCodeSidecarPlan } from '../credits-sidecar.js';
 import type { OpenCodeInstalledCommandBindings } from '../messaging/installed-command-bindings.js';
 import type { OpenCodeCommandInputReceipts } from '../messaging/command-input-receipts.js';
+import { keepCopy } from '../../shared/keep-copy.js';
 import { OpenCodeColdSessionLists } from './cold-session-list.js';
+import { unwrap } from './sdk-result.js';
 import { SESSION_LIST_LIMIT, SESSION_REBUILD_LIMIT } from '../runtime-constants.js';
+
+export { unwrap } from './sdk-result.js';
 
 /**
  * DorkOS SQLite bindings keep the chat id stable across OpenCode restarts (DOR-251).
@@ -216,24 +221,6 @@ export function isDerivedOpenCodeSessionId(sessionId: string): boolean {
  */
 function toIso(epochMs: number): string {
   return new Date(epochMs).toISOString();
-}
-
-/**
- * Unwrap a hey-api `fields`-style result, throwing a descriptive error when
- * the SDK reports a failure. Session-list aggregation degrades a thrown error
- * to a per-runtime warning (ADR-0310). Shared with the runtime facade for its
- * own SDK calls (session.get, session.abort, provider.list, …).
- */
-export function unwrap<T>(
-  result: { data?: T; error?: unknown; response?: Response },
-  op: string
-): T {
-  if (result.data !== undefined) return result.data;
-  const detail =
-    result.error === undefined
-      ? `HTTP ${result.response?.status ?? 'unknown'}`
-      : JSON.stringify(result.error);
-  throw new Error(`OpenCode ${op} failed: ${detail}`);
 }
 
 /** Project an OpenCode session onto the DorkOS `Session` contract. */
@@ -836,13 +823,15 @@ export class OpenCodeSessionMapper {
    * @param opts - Optional fork parameters
    * @param opts.upToMessageId - Fork the conversation up to this message
    * @param opts.title - Title for the forked session
+   * @param opts.onCopied - Called with the copy's DorkOS id once it exists; the copy is deleted
+   *   when it throws
    * @returns The forked session (bound to a fresh derived DorkOS id), or null
    *   when the source session has no OpenCode binding
    */
   async forkSession(
     projectDir: string,
     dorkosSessionId: string,
-    opts?: { upToMessageId?: string; title?: string }
+    opts?: ForkSessionOpts
   ): Promise<Session | null> {
     const openCodeId = this.dorkosToOpenCode.get(dorkosSessionId);
     if (!openCodeId) return null;
@@ -855,13 +844,20 @@ export class OpenCodeSessionMapper {
       }),
       'session.fork'
     );
+    const copyId = this.adoptOpenCodeSession(forked.id);
+    const made = forked.id;
+    await keepCopy(copyId, opts?.onCopied, async () => {
+      this.dorkosToOpenCode.delete(copyId);
+      this.openCodeToDorkos.delete(made);
+      unwrap(await client.session.delete({ path: { id: made } }), 'session.delete');
+    });
     if (opts?.title !== undefined) {
       forked = unwrap(
         await client.session.update({ path: { id: forked.id }, body: { title: opts.title } }),
         'session.update'
       );
     }
-    return mapSession(forked, this.adoptOpenCodeSession(forked.id));
+    return mapSession(forked, copyId);
   }
 
   /**

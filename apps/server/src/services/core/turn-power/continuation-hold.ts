@@ -633,6 +633,17 @@ export function writeMovedSeatRecord(tx: DbTransaction, fromId: string, toId: st
 }
 
 /**
+ * Save the old chat's records ({@link movedChatRecord}) on a copy of it, in one transaction.
+ *
+ * @param fromId - The chat that was copied.
+ * @param toId - The copy.
+ * @throws When the records cannot be read or saved.
+ */
+export function writeCopiedChatRecord(fromId: string, toId: string): void {
+  db?.transaction((tx) => writeMovedSeatRecord(tx, fromId, toId), { behavior: 'immediate' });
+}
+
+/**
  * Whether a chat's latest turn was held, read under the chat's first id.
  * `false` when nothing is recorded, or when there is no database to record in
  * (tests, and nothing writes a hold there either); `true` when the record
