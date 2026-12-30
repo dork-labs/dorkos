@@ -15,7 +15,7 @@
  * @module services/core/turn-power/mark-record/switch-reads
  */
 import path from 'node:path';
-import { eq, isNull, or, sessionSwitchReads, type Db } from '@dorkos/db';
+import { and, eq, isNull, ne, or, sessionSwitchReads, type Db } from '@dorkos/db';
 import type { OutsideTextStop } from '@dorkos/shared/permissions';
 import { logger } from '../../../../lib/logger.js';
 import { chatMarkRose } from '../running-turn-marks.js';
@@ -185,22 +185,59 @@ export function otherChatLetReadThrough(sessionId: string, agentPath: string): b
   }
 }
 
-function agentHasSwitchRead(key: string): boolean | 'unreadable' {
-  for (const entry of reads.values()) {
-    if (entry.agent === key || entry.agent === null) return true;
+/** Whether any of the agent's chats holds one, leaving out the chat named in `except`. */
+function agentHasSwitchRead(key: string, except?: string): boolean | 'unreadable' {
+  for (const [chat, entry] of reads) {
+    if (chat !== except && (entry.agent === key || entry.agent === null)) return true;
   }
   if (!db) return false;
   try {
     const row = db
       .select({ id: sessionSwitchReads.sessionId })
       .from(sessionSwitchReads)
-      .where(or(eq(sessionSwitchReads.agentPath, key), isNull(sessionSwitchReads.agentPath)))
+      .where(
+        and(
+          or(eq(sessionSwitchReads.agentPath, key), isNull(sessionSwitchReads.agentPath)),
+          except === undefined ? undefined : ne(sessionSwitchReads.sessionId, except)
+        )
+      )
       .get();
     return row !== undefined;
   } catch (err) {
     warn('could not read whether an agent has a read the switch let through', key, err);
     return 'unreadable';
   }
+}
+
+/** Where the reads the switch let through that hold one agent's turn were made. */
+interface SwitchReadPlaces {
+  /** The chat's own read record holds one, or could not be read. */
+  readonly own: boolean;
+  /**
+   * One is held by something the chat's own sources can't speak for: another of the agent's
+   * chats, a row no agent was resolved for, or a record that can't be read.
+   */
+  readonly elsewhere: boolean;
+}
+
+/**
+ * Where the reads that make {@link readSwitchLetThrough} say yes were made. A saved row names no
+ * source, so only a read in the chat itself can be judged by what that chat read.
+ *
+ * @param sessionId - The chat, by its first id.
+ * @param agentPath - The agent's home, from its verified identity; absent, the chat's own read can't
+ *   be placed, and no other chat's is known, as {@link readSwitchLetThrough} answers.
+ */
+export function switchReadPlaces(
+  sessionId: string,
+  agentPath: string | undefined
+): SwitchReadPlaces {
+  const entry = entryOf(sessionId);
+  const own = entry !== undefined;
+  if (agentPath === undefined || entry === 'unreadable') return { own, elsewhere: own };
+  const key = path.resolve(agentPath);
+  if (entry !== undefined && entry.agent !== key) return { own, elsewhere: true };
+  return { own, elsewhere: agentHasSwitchRead(key, sessionId) !== false };
 }
 
 /**
@@ -212,6 +249,36 @@ function agentHasSwitchRead(key: string): boolean | 'unreadable' {
 export function recordOnlyReadInTurn(sessionId: string): boolean {
   const entry = entryOf(sessionId);
   return entry === 'unreadable' || entry?.stop === 'record-only';
+}
+
+/** Whether a chat is a room chat posting a draft a switch-read chat handed it. */
+type SwitchReadDrafts = (sessionId: string) => boolean;
+
+let switchReadDrafts: SwitchReadDrafts | undefined;
+
+/**
+ * Set how a room chat running a hand-off from a chat the switch let a read through is found
+ * (fewer asks D9): the rooms layer keeps that fact with the hand-off, so it outlives the drafting
+ * chat's own record. With none set, no chat is one.
+ *
+ * @param next - The check, or `undefined`.
+ */
+export function setSwitchReadDrafts(next: SwitchReadDrafts | undefined): void {
+  switchReadDrafts = next;
+}
+
+/**
+ * Whether a chat posts such a draft, failing closed: a check that throws is unreadable, never
+ * `false`.
+ *
+ * @param sessionId - The chat, by the id in hand.
+ */
+export function postsSwitchReadDraft(sessionId: string): boolean | 'unreadable' {
+  try {
+    return switchReadDrafts?.(sessionId) === true;
+  } catch {
+    return 'unreadable';
+  }
 }
 
 /**

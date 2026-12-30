@@ -21,7 +21,9 @@
  *   room-turn note, its level is its own, and every source its reads recorded is C or one the owner
  *   trusts for the writing agent at the time of the call (`source-blocks.ts`). A mark no read
  *   explains (one carried from another conversation, or a read that named no source) is recorded
- *   as an unknown source, so it asks (Security's ruling, Nov 19).
+ *   as an unknown source, so it asks (Security's ruling, Nov 19). A read the "Outside text"
+ *   switch let through made no mark but still holds this write, so it is judged too, on every
+ *   source the chat ever read (`writeBackHold`).
  *
  * ### Fails closed
  *
@@ -45,9 +47,10 @@ import { sessionPath } from '@dorkos/shared/session-link';
 import type { ActivityService } from '../../record/activity/activity-service.js';
 import { turnReadOutsideWords } from '../turn-power/outsider-turn.js';
 import {
-  markNotFrom,
+  everSourceKeysOf,
   noteSameSourceDecline,
   recordCarriedWriteBack,
+  writeBackHold,
 } from '../turn-power/marks-from.js';
 import type { ConnectorGateFacts } from './connector-gate-facts.js';
 import { writesBackSupported } from './writes-back-toolkits.js';
@@ -258,17 +261,15 @@ function sameSourceWhy(facts: SameSourceWriteFacts): ShouldAskWhy {
   if (same.writesBackUnasked !== true) return 'switch-off';
   const turns = namedTurns(facts);
   if (turns.length === 0) return 'no-verified-turn';
-  if (!turns.some((turn) => turnReadOutsideWords(turn.sessionId, turn.agentPath))) {
-    return 'not-marked';
-  }
-  for (const turn of turns) {
-    if (!turnReadOutsideWords(turn.sessionId, turn.agentPath)) continue;
-    // A start a carried hold explains passes here alone (spec `fewer-asks` §8.2), and a source the
-    // owner trusts for this agent now passes beside C (§8.2.1 option 1).
-    const decline = markNotFrom(turn.sessionId, same.connectionId, true, turn.agentPath);
-    if (decline === undefined) continue;
+  // A start a carried hold explains passes here alone (spec `fewer-asks` §8.2), and a source the
+  // owner trusts for this agent now passes beside C (§8.2.1 option 1). A read the "Outside text"
+  // switch let through holds this write too (§7.1, D9), so it is judged with the marks.
+  const holds = turns.map((t) => writeBackHold(t.sessionId, same.connectionId, t.agentPath));
+  if (holds.every((hold) => hold === 'none')) return 'not-marked';
+  for (const hold of holds) {
+    if (hold === 'none' || hold === 'passes') continue;
     // The failing check rides the card this call raises next, on its audit row (spec §5.4).
-    if (facts.sessionId) noteSameSourceDecline(facts.sessionId, facts.action.id, decline);
+    if (facts.sessionId) noteSameSourceDecline(facts.sessionId, facts.action.id, hold);
     return 'marked-by-something-else';
   }
   return 'only-this-app';
@@ -304,15 +305,15 @@ function recordAllowed(kind: PromptKindKey, facts: SameSourceWriteFacts): void {
     ...(connectionId ? { resourceId: connectionId } : {}),
     resourceLabel: 'Change something in a connected app',
     summary:
-      `${who} changed something in a connected app without asking: this turn read only that ` +
-      'app, and you let agents write back to it',
+      `${who} changed something in a connected app without asking, ` +
+      'because you let agents write back to it',
     ...(chat ? { linkPath: sessionPath({ session: chat }) } : {}),
     metadata: {
       promptKind: kind,
       actionId: facts.action.id,
       ...(connectionId ? { connectionId } : {}),
       ...(agentPath ? { agentPath } : {}),
-      ...(chat ? { sessionId: chat } : {}),
+      ...(chat ? { sessionId: chat, sources: everSourceKeysOf(chat) } : {}),
     },
   });
 }
