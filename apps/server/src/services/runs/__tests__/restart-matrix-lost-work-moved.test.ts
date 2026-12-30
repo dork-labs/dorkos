@@ -7,6 +7,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, turnEffects } from '@dorkos/db';
+import { runtimeRegistry } from '../../core/runtime-registry.js';
+import { dispatchMessage } from '../../session/message-dispatcher.js';
+import { getMessageQueueStore } from '../../session/message-queue-store.js';
+import { getOrCreateProjector } from '../../session/session-state-projector.js';
 import { CUT_SHORT_WAKE_MESSAGE } from '../../session/runtime-turns/wake-cut-short-work.js';
 import { RUNS } from '../../../config/constants.js';
 import type { RemoteStartDeps } from '../effects/handlers/start-remote.js';
@@ -302,6 +306,63 @@ describe('a wake that ran out of time and begins late', () => {
     await begin();
     await pass();
     expect([wakes(), told()]).toEqual([[], [GIVEN_UP]]);
+  });
+});
+
+describe('a turn with a key whose run can’t be saved', () => {
+  /** Every run made under a key fails to save, until what this returns is called. */
+  function diskFull(): () => void {
+    const { store } = h.record!;
+    const create = store.create.bind(store);
+    const broken = vi.spyOn(store, 'create').mockImplementation((input, ...rest) => {
+      if (input.startKey !== undefined) throw new Error('disk full');
+      return create(input, ...rest);
+    });
+    return () => broken.mockRestore();
+  }
+  beforeEach(() => {
+    place = null;
+  });
+
+  it('is a failed try for a wake: the record stays, and the next try wakes the chat', async () => {
+    bootAgain([record()]);
+    const mend = diskFull();
+    await pass();
+    expect([wakes(), told(), ledger.length]).toEqual([[], [], 1]);
+    expect(wakeEffect()).toMatchObject({
+      state: 'pending',
+      outcome: expect.stringContaining('"failures":1'),
+    });
+    expect(h.errors.mock.calls.splice(0)).toHaveLength(1);
+
+    mend();
+    await after(1_001);
+    await after(1_001);
+    expect([wakes().length, told(), ledger]).toEqual([1, [], []]);
+  });
+
+  it('leaves no row in line, tells its sender, and lets the next message run', async () => {
+    bootAgain([]);
+    const mend = diskFull();
+    const send = (content: string, startKey?: string) =>
+      dispatchMessage({
+        origin: { kind: 'interactive' },
+        sessionId: h.sessionId,
+        clientId: 'person-window',
+        content,
+        projector: getOrCreateProjector(h.sessionId, AGENT.home),
+        runtime: runtimeRegistry.get(h.inner.type),
+        cwd: AGENT.home,
+        whenBusy: 'queue',
+        ...(startKey !== undefined ? { startKey } : {}),
+      });
+    await expect(send('first', 'demo:one')).rejects.toThrow('needs its own run');
+    expect(getMessageQueueStore()!.list(h.sessionId)).toEqual([]);
+    expect(h.errors.mock.calls.splice(0)).toHaveLength(1);
+
+    await send('second');
+    await vi.waitFor(() => expect(h.answered).toEqual(['second']));
+    mend();
   });
 });
 
