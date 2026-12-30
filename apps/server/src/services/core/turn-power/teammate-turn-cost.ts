@@ -179,18 +179,27 @@ function count(
 }
 
 /**
- * Count one finished turn that ran on another computer, by the marks its run
- * carries here: that computer meters none (`computer-space-turns.ts`). A turn no
- * teammate's words reached counts against nothing.
+ * The rooms a finished turn that ran on another computer is counted against,
+ * once each, by the marks its run carries here: that computer meters none
+ * (`computer-space-turns.ts`).
  *
  * @param teammates - The teammates on the run's marks.
+ */
+export function teammateTurnRooms(teammates: readonly TeammateOrigin[]): string[] {
+  return countedRooms(teammates.map((origin) => origin.roomId));
+}
+
+/**
+ * Count one finished turn that ran on another computer.
+ *
+ * @param rooms - The rooms it is counted against ({@link teammateTurnRooms}).
  * @param costUsd - What it cost, or `undefined` when nothing was reported.
  * @param counted - What it was counted at before, when this replaces that.
  */
 export function countRemoteTeammateTurn(
-  teammates: readonly TeammateOrigin[],
+  rooms: readonly string[],
   costUsd: number | undefined,
   counted?: TeammateTurnCost['counted']
 ): void {
-  count(countedRooms(teammates.map((origin) => origin.roomId)), costUsd, counted);
+  count(rooms, costUsd, counted);
 }

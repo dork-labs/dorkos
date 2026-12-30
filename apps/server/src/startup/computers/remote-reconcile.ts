@@ -21,7 +21,6 @@ import {
 } from '../../services/runs/remote-runs/status-handler.js';
 import { chatOver } from './remote-renewals.js';
 import { recordedControls } from './remote-run-controls.js';
-import { countRemoteTurn } from './remote-turn-cost.js';
 
 /** The runs written down as awaiting their computer, so each is told once. */
 const awaiting = new Set<string>();
@@ -76,10 +75,7 @@ export function reconcileRemoteRuns(recordId: string | null, computerId: string)
     };
     applyRemoteStatus(deps, hostId, report.runs);
     const decided = decideEarlierBoots(deps, hostId, report.runs);
-    for (const one of decided) {
-      recordLeftover(one.runId, hostId, one.decision);
-      countRemoteTurn(one.runId);
-    }
+    for (const one of decided) recordLeftover(one.runId, hostId, one.decision);
     if (decided.length > 0) {
       logger.info('[SpaceComputers] decided runs of a computer’s earlier boot', { decided });
     }

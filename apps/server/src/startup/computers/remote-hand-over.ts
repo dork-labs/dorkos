@@ -102,6 +102,7 @@ import { boundAtHome, remoteRefusalOf, remoteRunInputsOf } from './remote-run-in
 import { RemoteRulesRestore } from './remote-rules-restore.js';
 import { remoteRenewals, stopBackground } from './remote-renewals.js';
 import { RemoteLivenessLines } from './remote-liveness.js';
+import { countRemoteTurn } from './remote-turn-cost.js';
 import { installRemoteTurnEnd, recordBackgroundCopy, remoteTurnEnd } from './remote-turn-end.js';
 import { composeRemoteRunControls, recordUnusedAnswer } from './remote-run-controls.js';
 import { composeRemotePauses } from './remote-pauses.js';
@@ -447,7 +448,8 @@ function remoteHandOver(
 
 /**
  * What the run record's starts read on this server: a mini app's starts
- * (`localExtensionSource`) and the hand-over to other computers.
+ * (`localExtensionSource`) and the hand-over to other computers, with what
+ * counts the turns that ran there.
  *
  * @param db - The machine store.
  * @param refs - The server's live references, for Mesh and the task store.
@@ -455,7 +457,7 @@ function remoteHandOver(
 export function runStartSources(db: Db, refs: Pick<ServerRefs, 'meshCore' | 'taskStore'>) {
   const remote = remoteHandOver(db, refs);
   targets = remote;
-  return { extensionStarts: localExtensionSource(db), remote };
+  return { extensionStarts: localExtensionSource(db), remote, heard: countRemoteTurn };
 }
 
 /** What the target rule reads, once the hand-over is composed; none on an agent computer. */
