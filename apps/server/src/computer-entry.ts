@@ -51,7 +51,11 @@ import { realRuntimeRefusal } from './startup/compose/real-runtime-gate.js';
 import type { ComputerAsks } from '@dorkos/shared/computer-asks';
 import { setConfigPort, type ConfigPort } from './services/core/config-port.js';
 import { runtimeRegistry } from './services/core/runtime-registry.js';
-import { requireSpaceTurns, setSpaceTurns } from '@dorkos/shared/space-turn-port';
+import {
+  requireSpaceTurns,
+  setSpaceTurns,
+  unwiredSpaceTurns,
+} from '@dorkos/shared/space-turn-port';
 import {
   computerSpaceTurns,
   type HomeTurnAnswers,
@@ -120,8 +124,11 @@ export interface ComputerSpacePorts {
   agentFacts: AgentFactsPort;
   /** P5 and the space face of the turn port: where run facts and records go. */
   facts: TurnFactsSink;
-  /** P6, every pause in force, read once before any runtime starts. */
-  pauses(): readonly PauseEntry[];
+  /**
+   * P6, every pause in force, read once before any runtime starts. `undefined`
+   * when nothing tells this computer of a pause, which is not "none is paused".
+   */
+  pauses(): readonly PauseEntry[] | undefined;
   /** P2, the rules object: the space side builds each send's; a throw refuses the turn (C2). */
   rules: computer.ComputerRulesPort;
   /** P4, how computer-side code reads settings and writes `runtimes` and `providers`. */
@@ -320,10 +327,18 @@ const HOME_WRITERS: readonly (readonly [ready: () => boolean, line: string])[] =
 /**
  * Refuse a real runtime while any of its home's writers is missing: what that
  * writer keeps would leave no line at all, and a rename would lose its marks.
- * The writers are handed in with the wire's reporter (W20).
+ * The writers are handed in with the wire's reporter (W20). An answer still the
+ * port's own closed one, or no word of the home's pauses, refuses it too.
+ *
+ * @param runtimes - The runtimes this computer is to run.
+ * @param pauses - What the home said of its pauses, if anything tells of them.
  */
-function requireHomeWriters(runtimes: readonly AgentRuntime[]): void {
+function requireHomeWriters(
+  runtimes: readonly AgentRuntime[],
+  pauses: readonly PauseEntry[] | undefined
+): void {
   const real = runtimes.filter((runtime) => runtime.type !== PROOF_RUNTIME);
+  if (real.length === 0) return;
   const missing = HOME_WRITERS.filter(([ready]) => !ready()).map(([, line]) => line);
   // Claude Code holds this one itself, so it is asked of the runtime.
   const reloads = real.some(
@@ -332,9 +347,15 @@ function requireHomeWriters(runtimes: readonly AgentRuntime[]): void {
       (runtime as { pluginReloadActivity?: unknown }).pluginReloadActivity === undefined
   );
   if (reloads) missing.push('a paid plugin reload (setPluginReloadActivity)');
-  if (real.length === 0 || missing.length === 0) return;
+  const closed = unwiredSpaceTurns();
+  const why = [
+    ...(missing.length > 0 ? [`nothing writes ${missing.join(', or ')}`] : []),
+    ...(closed.length > 0 ? [`its home answers nothing for ${closed.join(', ')}`] : []),
+    ...(pauses === undefined ? ['nothing tells it which agents are paused'] : []),
+  ];
+  if (why.length === 0) return;
   throw new Error(
-    `This computer cannot run ${real.map((runtime) => runtime.type).join(', ')}: nothing writes ${missing.join(', or ')}.`
+    `This computer cannot run ${real.map((runtime) => runtime.type).join(', ')}: ${why.join('; ')}.`
   );
 }
 
@@ -407,7 +428,8 @@ export async function startComputer(options: StartComputerOptions): Promise<Comp
     setTurnFactsSink(ports.facts);
     requireRecordSink();
     computer.fillAgentFacts(ports.agentFacts);
-    computer.holdPausesHere(ports.pauses());
+    const pauses = ports.pauses();
+    computer.holdPausesHere(pauses ?? []);
     const heldRules = computer.holdTurnRules(ports.rules);
     computer.fillAsks(ports.asks);
     setMessageQueueStore(new MessageQueueStore(db));
@@ -417,7 +439,7 @@ export async function startComputer(options: StartComputerOptions): Promise<Comp
     setSpaceTurns(computerSpaceTurns(ports.spaceTurns, heldRules));
     requireSpaceTurns();
     runtimeRegistry.setDb(db);
-    requireHomeWriters(options.runtimes);
+    requireHomeWriters(options.runtimes, pauses);
     for (const runtime of options.runtimes) runtimeRegistry.register(runtime);
     if (options.runtimes[0]) runtimeRegistry.setDefault(options.runtimes[0].type);
     const turns = createComputerTurnPort({

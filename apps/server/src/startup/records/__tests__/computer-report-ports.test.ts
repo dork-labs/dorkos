@@ -12,7 +12,12 @@ import { AuditLog } from '../../../services/record/audit/audit-log.js';
 import { initAuditTrail, resetAuditTrail } from '../../../services/record/audit/audit-trail.js';
 import { relayOwnerActor } from '../../../services/core/session-relay/live-deps.js';
 import { resetRecordedToolCalls } from '../../../services/runtimes/shared/tools/record-tool-use.js';
-import { writeComputerRelay, writeRuntimeToolCall } from '../record-ports.js';
+import { heldTurnLine } from '@dorkos/shared/computer-records';
+import {
+  writeComputerHeldTurn,
+  writeComputerRelay,
+  writeRuntimeToolCall,
+} from '../record-ports.js';
 
 const HOST = 'dork:host:01HZY8X3K7Q4M2N6P9R5T1V0WH';
 let events: AuditEvent[];
@@ -100,5 +105,27 @@ describe('another computer’s tool call in another phase', () => {
     writeRuntimeToolCall({ ...call, name: 'Read', phase: 'still_running' }, 'ok');
     expect(events[0]!.target).toEqual({ type: 'helper', id: 'task_1' });
     expect(events[1]!.operation).toBe('access');
+  });
+});
+
+describe('another computer’s held turn', () => {
+  it('is a row by the turn’s agent, naming the computer, a refusal only when it was stopped', () => {
+    const turn = { runtime: 'codex', sessionId: 'chat-1', agentPath: '/agents/tide' };
+    const launched = heldTurnLine({ kind: 'launched', heldBy: 'mark', folders: 2 });
+    const stopped = heldTurnLine({ kind: 'stopped', heldBy: 'mark' });
+    expect(writeComputerHeldTurn(launched, turn, HOST)).toBe(true);
+    expect(writeComputerHeldTurn(stopped, turn, HOST)).toBe(true);
+    expect(events).toEqual([
+      expect.objectContaining({ action: 'runtime.held_folders', outcome: 'ok' }),
+      expect.objectContaining({
+        action: 'runtime.held_turn_stopped',
+        outcome: 'refused',
+        error: stopped.reason,
+      }),
+    ]);
+    for (const event of events) {
+      expect(event.actor.kind).toBe('agent');
+      expect(event.source).toMatchObject({ via: 'computer', hostId: HOST, sessionId: 'chat-1' });
+    }
   });
 });

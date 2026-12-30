@@ -22,6 +22,9 @@
  * - **Its turns** come from the home only (W20 S2): the turn taker serves the
  *   home's turn requests, the held runs see every fact before the outbox does,
  *   and the home's answer to a run's `ended` lets that run go.
+ * - **Its reports reach the outbox in the order its home needs**: a run's
+ *   `started` before any record about it, and every record kept while the disk
+ *   took none before a run's `ended`.
  * - A run of refusals from the home's address is counted for the next status
  *   only: no audit row is written on the computer (the plan's ruling 3).
  *
@@ -58,6 +61,7 @@ import {
   wireDispatcherFeed,
   type WireDispatcherFeed,
 } from '../wire-clients/wire-dispatcher-feed.js';
+import { keepRecords } from '../wire-clients/outbox/kept-until-taken.js';
 import { outboxReports, type OutboxReports } from '../wire-clients/outbox/outbox-sink.js';
 import { ComputerOutbox } from '../wire-clients/outbox/outbox-store.js';
 import { OutboxSender } from '../wire-clients/outbox/outbox-sender.js';
@@ -190,9 +194,21 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
   const sender = new OutboxSender(outbox, undefined, (entry) => turns.answered(entry));
   const intoOutbox = outboxReports(outbox);
   const { chatKeyOf } = options.turns;
-  const turns = new HeldTurns({
+  const records = keepRecords({
+    write: (record) => {
+      if (record.runId !== undefined) turns.startedFirst(record.runId);
+      intoOutbox.record(record);
+    },
+    inTransaction: () => db.$client.inTransaction,
+    warn: (line, data) => logger.warn(line, data),
+  });
+  const turns: HeldTurns = new HeldTurns({
     rules,
-    report: (fact) => intoOutbox.report(fact),
+    report: (fact) => {
+      // When this throws, the held runs keep the `ended` and write it with a later status.
+      if (fact.kind === 'ended') records.flush();
+      intoOutbox.report(fact);
+    },
     saved: (runId, kind) => outbox.holdsFact(runId, kind),
     chatKeyOf,
   });
@@ -249,7 +265,11 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     dialer,
     rules,
     agents,
-    reports: { ...intoOutbox, report: (fact) => turns.report(fact) },
+    reports: {
+      ...intoOutbox,
+      report: (fact) => turns.report(fact),
+      record: (record) => records.record(record),
+    },
     dispatcher,
     turnRules: rulesHolderFeed(rules, turns, chatKeyOf),
     turns,
@@ -258,6 +278,7 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     keepUp: () => dialer.keepUp(),
     close: () => {
       closed = true;
+      records.close();
       dialer.close();
       leases.clear();
       sender.detach();

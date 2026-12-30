@@ -113,7 +113,7 @@ import {
   type HookDecisions,
   type HookProjectionRequest,
 } from './hook-consent.js';
-import { spaceTurns } from '@dorkos/shared/space-turn-port';
+import { spaceTurns, type PackageHooksAtFull } from '@dorkos/shared/space-turn-port';
 import { pinLegacyHookFiles } from './computer-asks.js';
 import {
   isProvenDorkosInstall,
@@ -661,13 +661,16 @@ export function planWithConsent(
  */
 const reportedAtFull = new Set<string>();
 
+/** Write one package's line, once: one that was not saved is written at the next report. */
+function reportOnce(entry: string, hooks: PackageHooksAtFull): void {
+  if (reportedAtFull.has(entry)) return;
+  if (spaceTurns().recordPackageHooks(hooks)) reportedAtFull.add(entry);
+}
+
 /** Write the Activity line for each package whose hooks just ran because of Full, once each. */
 function reportAllowedAtFull(requests: readonly HookProjectionRequest[]): void {
   for (const request of requests) {
-    const entry = hookApprovalEntry(request);
-    if (reportedAtFull.has(entry)) continue;
-    reportedAtFull.add(entry);
-    spaceTurns().recordPackageHooks({
+    reportOnce(hookApprovalEntry(request), {
       actionId: HOOK_PROJECTION_ACTION.id,
       packageName: request.packageName,
       projectPath: request.projectPath,
@@ -684,10 +687,7 @@ function reportAllowedAtFull(requests: readonly HookProjectionRequest[]): void {
 function reportWithheldAtFull(withheld: readonly WithheldHooks[]): void {
   for (const { request, notInstalledByDorkos, unpinnable } of withheld) {
     if (!notInstalledByDorkos) continue;
-    const entry = `withheld:${hookApprovalEntry(request)}`;
-    if (reportedAtFull.has(entry)) continue;
-    reportedAtFull.add(entry);
-    spaceTurns().recordPackageHooks({
+    reportOnce(`withheld:${hookApprovalEntry(request)}`, {
       actionId: HOOK_PROJECTION_ACTION.id,
       packageName: request.packageName,
       projectPath: request.projectPath,
@@ -696,6 +696,19 @@ function reportWithheldAtFull(withheld: readonly WithheldHooks[]): void {
       ...(unpinnable ? { unpinnable: true } : {}),
     });
   }
+}
+
+/**
+ * Write the line for each package Full let run or held back, for a reader that runs hooks without
+ * projecting them (OpenCode's and Doe's shell checks). Once each, whoever reports first.
+ *
+ * @param decided - What {@link consentedHookPackages} decided.
+ */
+export function reportPackageHooks(
+  decided: Pick<ConsentedHookPackages, 'withheld' | 'allowedAtFull'>
+): void {
+  if (decided.allowedAtFull) reportAllowedAtFull(decided.allowedAtFull);
+  reportWithheldAtFull(decided.withheld);
 }
 
 /**
@@ -770,8 +783,7 @@ export function projectWithConsent(
     () => _internal.applyPlan(projectPath, plan, { sweepOrphans: opts.sweepOrphans })
   );
   // After the write, so the line never says hooks run that failed to land.
-  if (consented.allowedAtFull) reportAllowedAtFull(consented.allowedAtFull);
-  reportWithheldAtFull(withheld);
+  reportPackageHooks(consented);
   return {
     plan,
     withheld,

@@ -23,16 +23,17 @@
  *   `runtimes` and `providers`.
  * - P5 facts and records: into the outbox, which sends them to the home; the
  *   dispatcher half is the in-memory feed (ruling 4).
- * - P6 pauses: none at boot; the home's pushes fill the set (S4, W19).
+ * - P6 pauses: nothing takes the home's pushes yet, and the port says so (S4, W19).
  * - Asks: `asks.raise` to the home; refused at once while it is away.
- * - Space turns: the unwired answers, each a refusal or a no, until S4.
+ * - Space turns: a tool call, what happened to a held turn, and a package's
+ *   hooks at Full go home as records (`computer-records-home.ts`). The rest are
+ *   the unwired answers, each a refusal or a no, until S4.
  * - Turn-start hooks: every read a chat's birth or launch makes throws, until S4.
  *
  * @module startup/compose/computer-wire
  */
 import type { Db } from '@dorkos/db';
 import { UNWIRED_AGENT_FACTS } from '@dorkos/shared/agent-facts';
-import { UNWIRED_SPACE_TURNS } from '@dorkos/shared/space-turn-port';
 import type { ComputerSpacePorts, ComputerTurnStartHooks } from '../../computer-entry.js';
 import { ownConfigPort } from '../../services/core/config-port.js';
 import type { RuntimeRegistry } from '../../services/core/runtime-registry.js';
@@ -51,6 +52,7 @@ import {
   listChatProcesses,
 } from '../../services/runtimes/claude-code/sessions/processes/chat-processes.js';
 import { getComputerTurnPort } from '../../services/session/turn-port/computer-face.js';
+import { composeRecordsHome } from './computer-records-home.js';
 import { gateRuntimeTurns, realRuntimeRefusal } from './real-runtime-gate.js';
 import { endChatsUnder } from '../../services/core/session-relay/runner-lease/end-chats.js';
 
@@ -166,6 +168,7 @@ export function composeComputerWire(options: ComputerWireOptions): ComputerWire 
   // An ask opening or closing goes to the home at once (§5.9).
   const unwatchAsks = onProjectorInteractionChange(() => link.turns.changed());
   const { reports } = link;
+  const recordsHome = composeRecordsHome(link);
   const ports: ComputerSpacePorts = {
     tools: {
       principals: {
@@ -190,11 +193,11 @@ export function composeComputerWire(options: ComputerWireOptions): ComputerWire 
       takes: (kind) => reports.takes(kind),
       dispatcher: link.dispatcher,
     },
-    pauses: () => [],
+    pauses: () => undefined,
     rules: link.turnRules,
     config: ownConfigPort(),
     asks: link.asks,
-    spaceTurns: UNWIRED_SPACE_TURNS,
+    spaceTurns: recordsHome.spaceTurns,
     turnStartHooks: NO_TURN_STARTS,
     ...options.agentPorts,
   };
@@ -208,6 +211,7 @@ export function composeComputerWire(options: ComputerWireOptions): ComputerWire 
     chatOfRun: (runId) => link.turns.chatRanIn(runId),
     close: () => {
       unwatchAsks();
+      recordsHome.close();
       link.close();
     },
   };

@@ -175,7 +175,10 @@ export function runRecordProducer(
   kinds: readonly ComputerRecordKind[],
   warn: NoticeWarn,
   now: () => number = Date.now,
-  opts: { ended?: boolean | 'stored'; unreadable?: 'runless' } = {}
+  opts: {
+    ended?: boolean | 'stored';
+    unreadable?: 'runless';
+  } = {}
 ): (
   chatId: string,
   build: (run: ChatRun & { at: number }) => ComputerRecord,

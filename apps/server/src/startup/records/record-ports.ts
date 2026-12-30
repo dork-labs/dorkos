@@ -94,6 +94,7 @@ import {
 import { openLocalRecords } from '../../services/runs/records/local-records.js';
 import { setLocalRecords } from '../../services/runs/run-bindings.js';
 import { requireRecordSink } from '../../services/session/turn-port/index.js';
+import { computerNameOfRef, wireComputerReads } from '../space-computers.js';
 import { chatRekeyDeps } from '../space-views.js';
 
 /**
@@ -274,6 +275,37 @@ export const writeComputerRelay: NonNullable<RecordPorts['computerRelay']> = (ro
 };
 
 /**
+ * What DorkOS did to a held turn on another computer, as the row this Mac
+ * writes for its own (`record/audit/tool-call-row.ts`), its source naming the computer.
+ *
+ * @param line - The row's words, from the shared table.
+ * @param turn - The run's runtime, chat and agent home, when it has one.
+ * @param hostId - The computer that reported it.
+ * @returns Whether a row was written.
+ * @internal Exported for testing.
+ */
+export const writeComputerHeldTurn: NonNullable<RecordPorts['computerHeldTurn']> = (
+  { reason, ...line },
+  { agentPath, ...turn },
+  hostId
+) => {
+  const accounts = auditTrail()?.accounts;
+  if (!accounts) return false;
+  return (
+    recordAudit({
+      ...line,
+      actor:
+        agentPath !== undefined
+          ? accounts.agentAtHome(agentPath)
+          : accounts.unidentified(`A ${turn.runtime} session outside any agent's home`),
+      source: { surface: 'runtime-tool', ...turn, via: 'computer', hostId },
+      target: null,
+      ...(line.outcome === 'refused' ? { error: reason } : { reason }),
+    }) !== undefined
+  );
+};
+
+/**
  * Another computer's launch row, as an audit row (S7): acted by the agent at
  * its home when its run vouched for it, else by this home's system account,
  * never a person; its source names the computer.
@@ -347,6 +379,7 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
   // What each mark cost: refusals, and the cards it raised with their answers (§5.2–§5.5).
   setMarkOutcomeSink(writeMarkOutcomeRow);
   setApprovalAnsweredListener(settleMarkCard);
+  const computers = wireComputerReads(db);
   setRecordPorts({
     agentOf: (agentId) => {
       const mesh = meshCore();
@@ -398,6 +431,9 @@ export function wireRecordPorts(db: Db, meshCore: () => MeshCore | undefined): v
       noteRoomTurnWords(chatId, true);
       noteWordsWithoutSource(chatId);
     },
+    computerHeldTurn: writeComputerHeldTurn,
+    placedOn: (agentId, hostId) => computers.placementHostOf(agentId) === hostId,
+    computerName: computerNameOfRef,
     chatKnown: chatRecordKnown,
     renamed: aliasTurnLevel,
     markRefused: (turn, toolRef, gate) => recordMarkRefused(turn, toolRef, gate),

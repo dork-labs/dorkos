@@ -1,6 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
+import { setSpaceTurns, spaceTurns } from '@dorkos/shared/space-turn-port';
+import { resolveDorkHome } from '../../../../../lib/dork-home.js';
+import { harnessPackageFacts, setHarnessPackageFacts } from '../../../../harness/agent-facts.js';
+import { resetAllowedAtFullReports } from '../../../../harness/project-with-consent.js';
+import { installFolderDigest } from '../../../../marketplace/lib/install-digest.js';
+import { packageFacts } from '../../../../marketplace/package-facts.js';
+import { recordProjectInstall } from '../../../../marketplace/lib/project-install-index.js';
 import { _internal, checkShellCommand } from '../package-hooks.js';
 import { makeGuardProject, PACKAGE, type GuardProject } from './package-hook-fixture.js';
 
@@ -175,6 +182,53 @@ describe('checkShellCommand', () => {
     );
     expect(await check('git stash')).toEqual({ allowed: true });
     expect(project.lastPayload()).toBeUndefined();
+  });
+
+  it.each([
+    ['let run', true],
+    ['held back', false],
+  ])('writes one line at Full for a package it %s, however many commands run', async (_, ours) => {
+    project.install(
+      [{ event: 'PreToolUse', matcher: 'Bash', command: project.guardCommand }],
+      'unasked'
+    );
+    if (ours) {
+      const installRoot = join(project.dir, '.dork', 'plugins', PACKAGE);
+      const folder = await installFolderDigest(installRoot);
+      if (folder.kind !== 'digest') throw new Error('the package did not digest');
+      await recordProjectInstall(resolveDorkHome(), {
+        projectPath: project.dir,
+        installRoot,
+        name: PACKAGE,
+        source: 'dork-labs/marketplace',
+        installDigest: folder.digest,
+      });
+    }
+    _internal.decisions = () => ({ approved: [], refused: [], full: true });
+    const before = spaceTurns();
+    const factsBefore = harnessPackageFacts();
+    setHarnessPackageFacts(packageFacts);
+    const recordPackageHooks = vi.fn(() => true);
+    setSpaceTurns({ ...before, recordPackageHooks });
+    resetAllowedAtFullReports();
+    try {
+      await check('ls');
+      await check('git status');
+      expect(project.lastPayload() !== undefined).toBe(ours);
+      expect(recordPackageHooks.mock.calls).toEqual([
+        [
+          expect.objectContaining({
+            packageName: PACKAGE,
+            count: 1,
+            ...(ours ? {} : { withheld: true }),
+          }),
+        ],
+      ]);
+    } finally {
+      setSpaceTurns(before);
+      setHarnessPackageFacts(factsBefore);
+      resetAllowedAtFullReports();
+    }
   });
 
   it('refuses a command it cannot read only when a shell check applies', async () => {

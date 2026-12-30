@@ -30,6 +30,7 @@ import {
 } from '@dorkos/shared/wire/link';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
+import { folderTakesHome } from './folder-home.js';
 import { signRelayLinkRequest, verifyRelayLinkResponse } from '../link-signature.js';
 import { computerSigningKey, readRelayPin, writeRelayPin, type RelayPin } from '../pin-store.js';
 import {
@@ -82,6 +83,15 @@ export async function linkOverPipe(
   if (code === null) return refused('bad-code');
   if (!RelayLinkComputerNameSchema.safeParse(computerName).success) return refused('bad-code');
   if (readRelayPin(dorkHome)) return refused('already-linked');
+  // Before the code is sent, so it still works from the right data folder.
+  try {
+    if (!folderTakesHome(dorkHome, ticket.homeKey)) return refused('folder-has-home');
+  } catch (error) {
+    logger.warn('[SessionRelay] Could not check whose data folder this is; nothing linked', {
+      error: (error as Error).name,
+    });
+    return refused('hub-unreachable');
+  }
 
   const computerId = localComputerId(dorkHome);
   const relaySecret = randomBytes(32).toString('base64url');

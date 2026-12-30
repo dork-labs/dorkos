@@ -78,7 +78,6 @@ export function pluginRestartActivityReady(): boolean {
  * as a record on its chat's live run, for its home to write (`project-config-report.ts`).
  *
  * @param warn - Where a line that cannot be sent is said.
- * @public Staged for W20 (DOR-5163): the computer's entry installs it in this slot.
  */
 export function createPluginRestartHomeWriter(warn: NoticeWarn): PluginRestartActivityPort {
   const send = computerProjectConfigLines('opencode_project_plugins.restarted', warn);

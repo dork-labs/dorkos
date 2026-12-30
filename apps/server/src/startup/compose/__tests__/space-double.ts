@@ -228,7 +228,7 @@ export function createSpaceDouble(agent: DoubleAgent): SpaceDouble {
       failedSeats: { record: nothing, refuse: nothing, clear: nothing },
       shellCheckDownSince: () => undefined,
       tellFolderRulesTooLong: nothing,
-      recordPackageHooks: nothing,
+      recordPackageHooks: () => true,
     },
     // No room, no saved draft, one agent: what a chat's birth and a rekey read.
     turnStartHooks: {

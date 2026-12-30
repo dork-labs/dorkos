@@ -13,14 +13,19 @@
  * different target than a Mac would. A name or id its home would refuse is sent
  * as its start and its sha256, so the call is still recorded at its home.
  *
- * What DorkOS did to a whole turn has no record of its own yet, so the entry
- * hands that answer in itself.
+ * What DorkOS did to a held turn goes the same way as a `held_turn` record: the
+ * event alone, for its home to put in its own words. An approved read is not
+ * here: it needs its row written first, and a record sent home is not one yet.
  *
  * @module services/core/record-producer/tool-call-records
  */
 import { createHash } from 'node:crypto';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
-import { REMOTE_TOOL_INPUT_MAX, type ComputerRecordOf } from '@dorkos/shared/computer-records';
+import {
+  recordCount,
+  REMOTE_TOOL_INPUT_MAX,
+  type ComputerRecordOf,
+} from '@dorkos/shared/computer-records';
 import type { ToolCallReport, ToolCallReporter } from '@dorkos/shared/space-turn-port';
 import { recordProducer, runRecordProducer, type NoticeWarn } from './record-producer.js';
 
@@ -90,21 +95,20 @@ function entryOf(call: ToolCallReport): ToolCallEntry {
 
 /** The tool calls' producer, declared as this module loads so boot's check sees it (R4). */
 const TOOL_CALLS = 'runtime-tool-calls';
-recordProducer(TOOL_CALLS, ['tool_use']);
+recordProducer(TOOL_CALLS, ['tool_use', 'held_turn']);
 
 /**
  * The tool call answers an agent computer gives, each call sent home as a record.
  *
  * @param warn - Where a record that cannot be sent is said.
  * @param now - The computer's clock.
- * @returns What the entry fills the port's `toolCalls` with, beside its own turn-event answer.
- * @public Staged for W20 (DOR-5163): the computer's entry installs it.
+ * @returns What the entry fills the port's `toolCalls` with.
  */
 export function computerToolCalls(
   warn: NoticeWarn,
   now?: () => number
-): Pick<ToolCallReporter, 'actorOf' | 'targetOf' | 'record'> {
-  const report = runRecordProducer(TOOL_CALLS, ['tool_use'], warn, now, {
+): Omit<ToolCallReporter, 'recordApprovedRead'> {
+  const report = runRecordProducer(TOOL_CALLS, ['tool_use', 'held_turn'], warn, now, {
     unreadable: 'runless',
   });
   return {
@@ -135,5 +139,22 @@ export function computerToolCalls(
         entry.name
       );
     },
+    recordTurnEvent: ({ sessionId, held }) =>
+      report(
+        sessionId,
+        ({ runId, actor, at }) => ({
+          kind: 'held_turn',
+          actor,
+          at,
+          runId,
+          chatId: sessionId,
+          event:
+            held.kind === 'launched'
+              ? { ...held, folders: recordCount(held.folders) }
+              : { ...held },
+        }),
+        undefined,
+        `turn ${held.kind}`
+      ),
   };
 }

@@ -12,8 +12,9 @@ import { recordFullAction } from './full-autonomy.js';
  * Write one package's line. Never throws.
  *
  * @param hooks - The package, its project and what happened to its hooks.
+ * @returns Always `true`: this Mac's Activity log was handed it, and nothing is tried again.
  */
-export function recordPackageHooks(hooks: PackageHooksAtFull): void {
+export function recordPackageHooks(hooks: PackageHooksAtFull): boolean {
   const { packageName, projectPath, count } = hooks;
   const commands = `${count} command${count === 1 ? '' : 's'}`;
   const heldBack = hooks.unpinnable
@@ -45,4 +46,5 @@ export function recordPackageHooks(hooks: PackageHooksAtFull): void {
       ...(hooks.unpinnable ? { unpinnable: true } : {}),
     },
   });
+  return true;
 }

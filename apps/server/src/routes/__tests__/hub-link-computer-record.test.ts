@@ -23,17 +23,20 @@ import { parseDorkReference } from '@dorkos/shared/dork-ref';
 import { hostIdOfRef } from '@dorkos/shared/space-computers';
 import type { AuditActor } from '@dorkos/shared/audit-schemas';
 import type { LinkCodeTarget } from '@dorkos/shared/space-computers';
-import type { RelayLinkRequest } from '@dorkos/shared/session-relay-link';
+import { formatRelayLinkCode, type RelayLinkRequest } from '@dorkos/shared/session-relay-link';
 import type { RelayLinkRequestV2 } from '@dorkos/shared/wire/link';
 import type { ApiEnv } from '../../http/api-chain.js';
 import {
+  forgetLinkedComputer,
   LinkCodeBook,
   readLinkedComputers,
   type HubLinkSigner,
 } from '../../services/core/hub-relay/index.js';
 import { pinnableKey } from '../../services/core/session-relay/channel.js';
 import { signRelayLinkRequest } from '../../services/core/session-relay/link-signature.js';
-import { SpaceComputerStore } from '../../services/space-computers/index.js';
+import { settleFolderHome } from '../../services/core/session-relay/link/folder-home.js';
+import { linkToHub } from '../../services/core/session-relay/relay-link.js';
+import { recordUnlinked, SpaceComputerStore } from '../../services/space-computers/index.js';
 import { createHubLinkRoutes, linkWithRecord } from '../hub-link.js';
 import type { AuditEvent } from '@dorkos/shared/audit-schemas';
 import { AuditLog } from '../../services/record/audit/audit-log.js';
@@ -214,6 +217,39 @@ describe('R1: linking an agent computer makes its record', () => {
     expect(readLinkedComputers(home)[0]).toMatchObject({ role: 'computer' });
     expect(readLinkedComputers(home)[0]?.hostId).toBeUndefined();
     expect(store.all()).toEqual([]);
+  });
+});
+
+describe('a computer that refuses the hub’s answer', () => {
+  it('leaves one row the owner can remove, and links from a new data folder', async () => {
+    const link = (dorkHome: string) =>
+      linkToHub(
+        {
+          linkCode: formatRelayLinkCode(mint({ kind: 'added' }), ORIGIN),
+          computerName: 'Garage box',
+          role: 'agent-computer',
+        },
+        {
+          dorkHome,
+          fetch: async (_url, init) => app.request('/', init),
+          cloudIdentity: async () => ({ linked: false }),
+          lookup: async () => [{ address: '203.0.113.10' }],
+        }
+      );
+    const used = path.join(home, 'used');
+    settleFolderHome(used, pinnableKey(generateKeyPairSync('ed25519').privateKey));
+    expect(await link(used)).toEqual({ ok: false, reason: 'folder-has-home-code-spent' });
+    const [left] = readLinkedComputers(home);
+    expect(left).toMatchObject({ computerName: 'Garage box' });
+
+    expect(await link(path.join(home, 'new'))).toMatchObject({ ok: true });
+    expect(readLinkedComputers(home)).toHaveLength(2);
+    expect(await forgetLinkedComputer(left!.computerId, home)).toBe(true);
+    recordUnlinked(store, left!.computerId, left!.hostId);
+    expect(readLinkedComputers(home)).toEqual([
+      expect.not.objectContaining({ computerId: left!.computerId }),
+    ]);
+    expect(store.all().filter((record) => record.unlinkedAt === null)).toHaveLength(1);
   });
 });
 

@@ -13,8 +13,9 @@
  *   how the turn really ended (stopped, limited, failed), and nothing but its
  *   usage follows it.
  * - **How it ended is never lost while this computer is up.** A `delivered` or
- *   an `ended` the outbox could not take is kept and written, in order, as each
- *   status is built ({@link HeldTurns.saveOwed}): until the home hears the
+ *   an `ended` the outbox could not take, and the `started` of a turn its
+ *   runtime opened, are kept and written, in order, as each status is built
+ *   ({@link HeldTurns.saveOwed}): until the home hears the
  *   `ended`, the run counts as held and its chat takes no other turn.
  * - **A turn the runtime opened by itself** is held from its `started` fact.
  *   It gets no rules from the run that launched the process: only a copy the
@@ -50,6 +51,8 @@ export interface HeldTurn {
   /** When its turn started, by this computer's clock. */
   startedAt?: number;
   observed?: ObservedTurnEnd;
+  /** The `started` of a turn its runtime opened, kept until the home answers it. */
+  openedAs?: RunFact;
   /** Its `delivered` fact, while the outbox could not take it. */
   undelivered?: RunFact;
   /** Its `ended` fact, kept until the home answers it: the outbox may not have it yet. */
@@ -61,7 +64,7 @@ export interface HeldTurn {
 /** What the held runs read and write through. */
 export interface HeldTurnsDeps {
   /** The rules copies: a run's is bound when it starts here, and ended with it. */
-  rules: Pick<ComputerRules, 'bind' | 'end' | 'hasValidCopy'>;
+  rules: Pick<ComputerRules, 'bind' | 'end' | 'hasValidCopy' | 'validCopy'>;
   /** Put a fact in the outbox, now. */
   report(fact: RunFact): void;
   /** Whether a run's fact of this kind is in the outbox now. */
@@ -78,16 +81,24 @@ const LIVE_ONLY: ReadonlySet<RunFact['kind']> = new Set([
   'resumed_from_person',
 ]);
 
-/** The most runs whose chat is remembered, the oldest dropped first. */
-const CHATS_REMEMBERED = 1_024;
+/** The most runs remembered past their end, the oldest dropped first. */
+const RUNS_REMEMBERED = 1_024;
+
+/** What is remembered of a run of this boot, past its end. */
+interface RanHere {
+  /** Its chat, by the id this computer keeps it under now. */
+  chat: string;
+  /** Its agent, once a copy signed for it named one. */
+  agentId?: string;
+}
 
 /** The runs this computer holds. */
 export class HeldTurns implements HeldRuns {
   private readonly runs = new Map<string, HeldTurn>();
   /** Runs the home let go of whose copy may still be good: never started again. */
   private readonly past = new Set<string>();
-  /** Each run's chat, kept past its end: an item it started may outlive it. */
-  private readonly chats = new Map<string, string>();
+  /** Each run's chat and agent, kept past its end: an item it started may outlive it. */
+  private readonly ran = new Map<string, RanHere>();
   /** Runs let go because their start was not saved: the `ended` that follows is not sent. */
   private readonly neverStarted = new Set<string>();
   private readonly listeners = new Set<() => void>();
@@ -192,6 +203,7 @@ export class HeldTurns implements HeldRuns {
       return this.ended(run ? endingOf(run, fact) : fact, run);
     }
     try {
+      if (run) this.saveOpened(run);
       this.deps.report(fact);
     } catch (error) {
       if (run && fact.kind === 'delivered') run.undelivered = fact;
@@ -200,19 +212,32 @@ export class HeldTurns implements HeldRuns {
   }
 
   /**
-   * Write what the outbox could not take before: each held run's `delivered`,
-   * then its `ended`. An `ended` whose write was undone by a commit that
+   * Write what the outbox could not take before: each held run's `started`
+   * when its runtime opened it, its `delivered`, then its `ended`. One whose write was undone by a commit that
    * failed is found missing here too. What still cannot be saved waits on.
    */
   saveOwed(): void {
     for (const run of this.runs.values()) {
       try {
+        this.saveOpened(run);
         this.saveDelivered(run);
         if (run.endedAs && !this.deps.saved(run.runId, 'ended')) this.deps.report(run.endedAs);
       } catch {
         // Logged when it was first refused; the next status tries again.
       }
     }
+  }
+
+  /**
+   * Before a record about a run is written: its `started`, when its runtime
+   * opened the turn and the outbox could not take that yet.
+   *
+   * @param runId - The run the record names.
+   * @throws When the `started` still cannot be saved, so the record must wait too.
+   */
+  startedFirst(runId: string): void {
+    const run = this.runs.get(runId);
+    if (run) this.saveOpened(run);
   }
 
   /**
@@ -267,7 +292,24 @@ export class HeldTurns implements HeldRuns {
    * @param runId - The run.
    */
   chatRanIn(runId: string): string | undefined {
-    return this.chats.get(runId);
+    return this.ran.get(runId)?.chat;
+  }
+
+  /**
+   * The agent a run of this boot runs as, after it was let go too, as its signed
+   * copy names it. A turn the runtime opened by itself has no copy at first, so
+   * until then it is the agent of an earlier run in its chat.
+   *
+   * @param runId - The run.
+   */
+  agentOf(runId: string): string | undefined {
+    const run = this.ran.get(runId);
+    if (!run) return undefined;
+    run.agentId ??= this.deps.rules.validCopy(runId)?.copy.agentId;
+    if (run.agentId !== undefined) return run.agentId;
+    return [...this.ran.values()]
+      .reverse()
+      .find((other) => other.chat === run.chat && other.agentId !== undefined)?.agentId;
   }
 
   /** See {@link HeldRuns.turnEnded}. @param chat - The chat. @param observed - How its turn ended. */
@@ -319,7 +361,7 @@ export class HeldTurns implements HeldRuns {
   /** See {@link HeldRuns.rekeyed}. @param from - The old id. @param to - The new one. */
   rekeyed(from: string, to: string): void {
     for (const run of this.runs.values()) if (run.chat === from) run.chat = to;
-    for (const [runId, chat] of this.chats) if (chat === from) this.chats.set(runId, to);
+    for (const run of this.ran.values()) if (run.chat === from) run.chat = to;
   }
 
   /**
@@ -341,9 +383,10 @@ export class HeldTurns implements HeldRuns {
   private add(run: HeldTurn): void {
     this.runs.set(run.runId, run);
     this.neverStarted.delete(run.runId);
-    this.chats.set(run.runId, run.chat);
-    if (this.chats.size > CHATS_REMEMBERED) this.chats.delete(this.chats.keys().next().value!);
     this.deps.rules.bind(run.runId);
+    const agentId = this.deps.rules.validCopy(run.runId)?.copy.agentId;
+    this.ran.set(run.runId, { chat: run.chat, ...(agentId !== undefined ? { agentId } : {}) });
+    if (this.ran.size > RUNS_REMEMBERED) this.ran.delete(this.ran.keys().next().value!);
   }
 
   private started(fact: Extract<RunFact, { kind: 'started' }>, run: HeldTurn | undefined): void {
@@ -370,6 +413,7 @@ export class HeldTurns implements HeldRuns {
         runtime: fact.runtime,
         spentAsks: new Set(),
         startedAt: Date.now(),
+        openedAs: fact,
       });
     } else if (run) {
       run.state = 'live';
@@ -377,6 +421,13 @@ export class HeldTurns implements HeldRuns {
       run.startedAt = Date.now();
     }
     this.changed();
+  }
+
+  /** The home refuses every fact of a run it never heard start, so this goes before them all. */
+  private saveOpened(run: HeldTurn): void {
+    if (!run.openedAs) return;
+    if (!run.startTold && !this.deps.saved(run.runId, 'started')) this.deps.report(run.openedAs);
+    if (run.startTold) run.openedAs = undefined;
   }
 
   /** The home restores the words of a run that ended undelivered, so this goes before `ended`. */
@@ -389,7 +440,10 @@ export class HeldTurns implements HeldRuns {
   private ended(fact: EndedFact, run: HeldTurn | undefined): void {
     if (run) run.endedAs = fact;
     try {
-      if (run) this.saveDelivered(run);
+      if (run) {
+        this.saveOpened(run);
+        this.saveDelivered(run);
+      }
       this.deps.report(fact);
     } finally {
       if (run) {

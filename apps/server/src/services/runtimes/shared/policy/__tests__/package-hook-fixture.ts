@@ -70,7 +70,8 @@ export function makeGuardProject(): GuardProject {
   const home = mkdtempSync(join(tmpdir(), 'dorkos-package-hooks-home-'));
   vi.stubEnv('DORK_HOME', home);
   const plugin = join(dir, '.dork', 'plugins', PACKAGE);
-  const payloadLog = join(dir, 'payload.json');
+  // Outside the project: a file there that the command names is pinned, so writing it would read as a changed package.
+  const payloadLog = join(home, 'payload.json');
   const decide = (approved: string[], refused: string[]) => {
     _internal.decisions = () => ({ approved, refused, full: false });
   };

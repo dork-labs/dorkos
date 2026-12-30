@@ -54,10 +54,24 @@ import {
 import { RelayActionRecordSchema } from './computer-records/relay-action.js';
 import { ChatCarriedOverRecordSchema } from './computer-records/carry-over.js';
 import { LaunchChangeRecordSchema } from './computer-records/launch-change.js';
+import { HeldTurnRecordSchema } from './computer-records/held-turn.js';
+import {
+  OwnFolderChangedRecordSchema,
+  PackageHooksRecordSchema,
+  RecordsLostRecordSchema,
+} from './computer-records/setup-lines.js';
 
 export { ComputerRecordActorSchema, type ComputerRecordActor } from './computer-records/base.js';
 export { COMPUTER_NOTICE_KINDS } from './computer-records/notices.js';
 export { REMOTE_TOOL_INPUT_MAX } from './computer-records/audit.js';
+export {
+  HELD_TURN_WORDS,
+  heldTurnLine,
+  type HeldTurnEvent,
+  type HeldTurnLine,
+  type HeldTurnReason,
+} from './computer-records/held-turn.js';
+export { recordCount, SETUP_FILES_MAX, shownSetupFile } from './computer-records/setup-lines.js';
 export type {
   CarriedHoldRead,
   ClearedReadOwed,
@@ -145,6 +159,10 @@ export const ComputerRecordSchema = z.discriminatedUnion('kind', [
   LaunchChangeRecordSchema,
   ProjectConfigSeenRecordSchema,
   TurnHeldRecordSchema,
+  HeldTurnRecordSchema,
+  OwnFolderChangedRecordSchema,
+  PackageHooksRecordSchema,
+  RecordsLostRecordSchema,
 ]);
 
 /** One record. See {@link ComputerRecordSchema}. */

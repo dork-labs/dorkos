@@ -26,6 +26,9 @@
  * pin turns the relay off at once, with the network up or down (B3's "revoke
  * works offline").
  *
+ * **An agent computer's data folder has one home** (`link/folder-home.ts`): a pin
+ * for another one is never written, and one found on disk reads as no pin.
+ *
  * @module services/core/session-relay/pin-store
  */
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
@@ -56,6 +59,7 @@ import {
 } from './approval-key-store.js';
 import { approvalUserHandle, passkeyEnrolment } from './passkeys/passkey-enrolment.js';
 import { pinnableKey, signingKeyFromPem } from './channel.js';
+import { FolderHasHomeError, folderTakesHome, settleFolderHome } from './link/folder-home.js';
 
 /** The folder the relay's files live in, inside the data folder. */
 const FOLDER = 'session-relay';
@@ -197,9 +201,39 @@ function folder(dorkHome: string): string {
   return path.join(dorkHome, FOLDER);
 }
 
+/** Data folders whose foreign pin was already logged by this process. */
+const toldForeign = new Set<string>();
+
+/**
+ * Whether a pin on disk may be used: a person's own computer may change hubs, an agent
+ * computer's folder keeps its first home. One that cannot be told is not used.
+ */
+function ofThisFolder(pin: RelayPin, dorkHome: string): boolean {
+  if (pin.role !== 'agent-computer') return true;
+  try {
+    if (settleFolderHome(dorkHome, pin.hubKey)) return true;
+  } catch (error) {
+    logger.warn(
+      '[SessionRelay] Could not check whose data folder this is, so the relay stays off',
+      {
+        error: (error as Error).name,
+      }
+    );
+    return false;
+  }
+  if (!toldForeign.has(dorkHome)) {
+    toldForeign.add(dorkHome);
+    logger.warn(
+      '[SessionRelay] This data folder belongs to another DorkOS, so its link is not used. To link to the new one, start DorkOS with a new, empty data folder.'
+    );
+  }
+  return false;
+}
+
 /**
  * The pin, or `null` when there is none or it cannot be read. A pin that does
- * not parse is never dialed: the relay stays off and the owner re-links.
+ * not parse is never dialed: the relay stays off and the owner re-links. Nor
+ * is an agent computer's pin for a home that is not its data folder's.
  *
  * @param dorkHome - The data folder; defaults to the live one.
  */
@@ -212,7 +246,7 @@ export function readRelayPin(dorkHome: string = resolveDorkHome()): RelayPin | n
   }
   try {
     const parsed = StoredPinSchema.safeParse(JSON.parse(text));
-    if (parsed.success) return parsed.data;
+    if (parsed.success) return ofThisFolder(parsed.data, dorkHome) ? parsed.data : null;
   } catch {
     // Falls through to the warning below.
   }
@@ -228,6 +262,7 @@ export function readRelayPin(dorkHome: string = resolveDorkHome()): RelayPin | n
  *
  * @param pin - The pin to keep.
  * @param dorkHome - The data folder; defaults to the live one.
+ * @throws {@link FolderHasHomeError} when the data folder is an agent computer's for another home.
  */
 export async function writeRelayPin(
   pin: RelayPinInput,
@@ -235,9 +270,15 @@ export async function writeRelayPin(
 ): Promise<void> {
   const checked = RelayPinSchema.parse(pin);
   const before = readRelayPin(dorkHome);
+  // For any role: what an agent computer's folder holds goes to its own home only.
+  if (!folderTakesHome(dorkHome, checked.hubKey)) throw new FolderHasHomeError();
   await writeFileAtomic(path.join(folder(dorkHome), PIN_FILE), JSON.stringify(checked), {
     mode: FILE_MODE,
   });
+  // Settled only once the pin is saved, so a link that failed ties the folder to nobody.
+  if (checked.role === 'agent-computer' && !settleFolderHome(dorkHome, checked.hubKey)) {
+    throw new FolderHasHomeError();
+  }
   // A new link (another computer id or account) starts its passkeys afresh.
   if (
     !before ||

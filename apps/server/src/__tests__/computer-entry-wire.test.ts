@@ -17,7 +17,7 @@
  * - The entry's database writes with `synchronous = FULL` (ruling 5).
  */
 import { generateKeyPairSync, randomBytes, sign } from 'node:crypto';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Server } from 'node:net';
@@ -95,21 +95,23 @@ async function pinToHome(
   role: RelayPin['role'] = 'agent-computer',
   hubOrigin = ORIGIN
 ): Promise<void> {
-  await writeRelayPin(
-    {
-      ...RELAY_HUB_COMPUTER_LINK,
-      role,
-      computerId: COMPUTER_ID,
-      hubOrigin,
-      hubKey: pinnableKey(hubKey),
-      relaySecret: randomBytes(32).toString('base64url'),
-      pinnedAt: '2026-12-24T09:00:00.000Z',
-      computerName: 'Tide box',
-      level: 'chat',
-      paused: false,
-    },
-    dorkHome
-  );
+  await writeRelayPin({ ...pinFor(role), hubOrigin }, dorkHome);
+}
+
+/** A pin for the home, or for another one by its key. */
+function pinFor(role: RelayPin['role'], homeKey = pinnableKey(hubKey)): RelayPin {
+  return {
+    ...RELAY_HUB_COMPUTER_LINK,
+    role,
+    computerId: COMPUTER_ID,
+    hubOrigin: ORIGIN,
+    hubKey: homeKey,
+    relaySecret: randomBytes(32).toString('base64url'),
+    pinnedAt: '2026-12-24T09:00:00.000Z',
+    computerName: 'Tide box',
+    level: 'chat',
+    paused: false,
+  };
 }
 
 /** The home's end: its state, and every dial the computer made. */
@@ -208,6 +210,38 @@ describe('the computer entry over the wire', () => {
         bootId: runs.bootId,
         fact: { kind: 'ended', runId, ending: 'completed' },
       }),
+    ]);
+  });
+
+  it('dials no other home from its data folder, and sends its own home what it still owes', async () => {
+    await pinToHome();
+    const runId = ulid();
+    const first = await startWired(homeEnd().connect);
+    turnFacts()!.report({ kind: 'ended', runId, ending: 'completed' });
+    await first.stop();
+    clearRelayPin(dorkHome);
+    const other = pinFor('agent-computer', randomBytes(32).toString('base64url'));
+    await expect(writeRelayPin(other, dorkHome)).rejects.toThrow('another DorkOS');
+    writeFileSync(join(dorkHome, 'session-relay', 'pin.json'), JSON.stringify(other));
+
+    const away = homeEnd();
+    const second = await startWired(away.connect);
+    await pumpUntil(
+      () => [],
+      () => false
+    );
+    expect(away.dials).toEqual([]);
+    await second.stop();
+
+    await pinToHome();
+    const home = homeEnd();
+    await startWired(home.connect);
+    await pumpUntil(
+      () => home.dials.map((dial) => dial.wire),
+      () => home.served.length > 0
+    );
+    expect(home.served).toEqual([
+      expect.objectContaining({ op: 'run.fact', fact: expect.objectContaining({ runId }) }),
     ]);
   });
 

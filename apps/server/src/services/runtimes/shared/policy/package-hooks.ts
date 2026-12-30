@@ -38,6 +38,7 @@ import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger, logError } from '../../../../lib/logger.js';
 import {
   consentedHookPackages,
+  reportPackageHooks,
   scanHookRequests,
   withProvenInstalls,
   type ConsentedHookPackage,
@@ -329,7 +330,10 @@ export async function checkShellCommand(
       dorkHome,
       ...(decisions ? { decisions } : {}),
     });
-    guards = shellGuards(consentedHookPackages(check.cwd, opts).allowed);
+    const decided = consentedHookPackages(check.cwd, opts);
+    // Nothing may have projected them here, and the line says the preset let them run.
+    reportPackageHooks(decided);
+    guards = shellGuards(decided.allowed);
   } catch (err) {
     // Unknowable is not "none installed": a guard that might exist is not skipped.
     logger.warn('[PackageHooks] Could not read the installed safety checks', logError(err));

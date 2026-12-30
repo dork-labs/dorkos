@@ -73,6 +73,12 @@ import { writeChatCarriedOver } from './carry-over.js';
 import { writeLaunchChange } from './launch.js';
 import { runlessToolUse } from './runless.js';
 import { addOutsiderMark, MarkNotKeptError } from '../turn-levels/run-marks.js';
+import {
+  writeHeldTurn,
+  writeOwnFolderChanged,
+  writePackageHooks,
+  writeRecordsLost,
+} from './setup-lines.js';
 import { isLocalRecordFrom, isMintedRecordFrom, type RecordFrom } from './from.js';
 import {
   portOf,
@@ -134,9 +140,15 @@ type Writer<K extends ComputerRecordKind> = (
 
 /**
  * Every kind but background work, which its register parses and checks
- * itself, and a held trigger, whose agent is stamped here, never checked.
+ * itself, and those whose agent is stamped here, never checked ({@link StampedKind}).
  */
-type CheckedKind = Exclude<ComputerRecordKind, 'background_work_registered' | 'turn_held'>;
+type CheckedKind = Exclude<ComputerRecordKind, 'background_work_registered' | StampedKind>;
+
+/**
+ * Kinds that name no actor to check: this side finds the agent itself and
+ * always writes the line, so nothing here refuses one for a run or a chat.
+ */
+type StampedKind = 'turn_held' | 'own_folder_changed' | 'package_hooks' | 'records_lost';
 
 /** The closed map: a new kind without a writer is a type error here. */
 const WRITERS: { [K in CheckedKind]: Writer<K> } = {
@@ -157,7 +169,21 @@ const WRITERS: { [K in CheckedKind]: Writer<K> } = {
   chat_carried_over: writeChatCarriedOver,
   launch_change: writeLaunchChange,
   project_config_seen: writeProjectConfigSeen,
+  held_turn: writeHeldTurn,
 };
+
+/** The kinds stamped here, closed like {@link WRITERS}. */
+const STAMPED: { [K in StampedKind]: true } = {
+  turn_held: true,
+  own_folder_changed: true,
+  package_hooks: true,
+  records_lost: true,
+};
+
+/** Whether a record is one of the kinds stamped here. */
+function isStamped(record: ComputerRecord): record is ComputerRecordOf<StampedKind> {
+  return Object.hasOwn(STAMPED, record.kind);
+}
 
 /**
  * Kinds only this Mac's own sink may report: a seat failure names a folder on
@@ -253,10 +279,11 @@ const isOver = (run: TurnRun): boolean => run.status === 'ended' || run.status =
 /**
  * Whether a run takes a record in any state, since work a turn left running calls tools after its
  * stream is over: a read's mark, which only adds and which the tool it guards must not run without,
- * and a refusal a mark caused, which decides nothing.
+ * and a refusal a mark caused or what happened to a held turn, which decide nothing. A held turn's
+ * folders are made read-only while its run is still starting, too.
  */
 function outlivesTheStream(record: ComputerRecordOf<CheckedKind>): boolean {
-  if (record.kind === 'mark_refused') return true;
+  if (record.kind === 'mark_refused' || record.kind === 'held_turn') return true;
   return record.kind === 'mark_raised' && READ_MARKS.has(record.raised.mark);
 }
 
@@ -465,8 +492,10 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
    * the reporting computer (the run it names, else the chat's newest), and
    * written as unknown otherwise. This Mac's own held turns never come here.
    */
-  function writeTurnHeld(record: ComputerRecordOf<'turn_held'>, from: RecordFrom): boolean {
-    if (from.kind !== 'computer') return false;
+  function writeTurnHeld(
+    record: ComputerRecordOf<'turn_held'>,
+    from: Extract<RecordFrom, { kind: 'computer' }>
+  ): boolean {
     const own = placedRunsOf(record.chatId, from);
     const run = record.runId === undefined ? own.at(-1) : own.find((r) => r.id === record.runId);
     const held = {
@@ -477,6 +506,19 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
     };
     portOf(recordPorts(), 'turnHeld', record.kind)(held, run?.agentId ?? undefined, from.hostId);
     return true;
+  }
+
+  /** Write a record whose agent this side stamps, for another computer; this Mac's own never come here. */
+  function writeStamped(record: ComputerRecordOf<StampedKind>, from: RecordFrom): boolean {
+    if (from.kind !== 'computer') return false;
+    if (record.kind === 'turn_held') return writeTurnHeld(record, from);
+    if (record.kind === 'package_hooks') {
+      return writePackageHooks(record, recordPorts(), from.hostId);
+    }
+    if (record.kind === 'records_lost') return writeRecordsLost(record, recordPorts(), from.hostId);
+    return writeOwnFolderChanged(record, recordPorts(), from.hostId, (chatId) =>
+      placedRunsOf(chatId, from).map((run) => run.agentId)
+    );
   }
 
   function write(raw: ComputerRecord, from: RecordFrom): boolean {
@@ -497,7 +539,7 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
         throw new Error(`A required ${named} was refused: a record that does not parse.`);
       return false;
     }
-    if (parsed.data.kind === 'turn_held') return writeTurnHeld(parsed.data, from);
+    if (isStamped(parsed.data)) return writeStamped(parsed.data, from);
     const record = parsed.data as ComputerRecordOf<CheckedKind>;
     // This Mac's own sink, by identity (S11): what lets a local-only branch apply.
     const local = isLocalRecordFrom(from);
@@ -556,6 +598,8 @@ export function createRecordWriters(deps: RecordWriterDeps): RecordWriters {
   return {
     write,
     takes: (kind) =>
-      kind === 'background_work_registered' || kind === 'turn_held' || Object.hasOwn(WRITERS, kind),
+      kind === 'background_work_registered' ||
+      Object.hasOwn(STAMPED, kind) ||
+      Object.hasOwn(WRITERS, kind),
   };
 }

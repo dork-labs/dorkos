@@ -30,6 +30,7 @@
 import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 import type { Options } from '@anthropic-ai/claude-agent-sdk';
+import type { HeldTurnReason } from '@dorkos/shared/computer-records';
 import { expandTilde } from '../../../../lib/boundary.js';
 import { resolveDorkHome } from '../../../../lib/dork-home.js';
 import { logger } from '../../../../lib/logger.js';
@@ -102,7 +103,7 @@ export async function devLinkFolderNames(dorkHome: string): Promise<string[]> {
  * outside-words note, a stranger's hold, background work an earlier limited turn left running,
  * or any other ceiling (the agent's own level and another agent's look the same here).
  */
-export type FolderHold = 'mark' | 'note' | 'stranger' | 'background' | 'limit';
+export type FolderHold = HeldTurnReason;
 
 /** The held-only folders as the shell guard takes them: every spelling, by what each one is. */
 export interface HeldFolders {
