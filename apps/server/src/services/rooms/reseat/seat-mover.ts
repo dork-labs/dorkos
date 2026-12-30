@@ -25,7 +25,9 @@
  *    A seat that stored no mode moves at the mode it ran at
  *    ({@link SeatMoverDeps.effectiveModeOf}), never the runtime's bare default.
  * 2. The old seat's marks (`carrySessionMarks`, Must 2), so a stranger's words in
- *    the summary stay marked.
+ *    the summary stay marked. They are read once the summary is written. A move
+ *    that carries the summary also saves the old chat's records on the new
+ *    chat's row, with the binding: if they cannot be saved, the seat stays.
  * 3. A one-shot pending launch for the seat: the account to start on (a launch
  *    hint, honoured only for a session with no transcript, so "Runs on" is
  *    never changed) and the summary. The dispatcher takes it on the seat's next
@@ -42,6 +44,7 @@ import {
   type FailedSeatCandidate,
   type SeatReplacementPlan,
 } from './seat-replacement.js';
+import type { SeatMoveWrite } from '../session-bindings/room-session-ledger.js';
 import type { RequiredRoomLaunchStore } from './required-launch-store.js';
 import type { AccountUsage } from '@dorkos/shared/account-usage';
 import type { DeclaredPermissionModes } from '@dorkos/shared/permission-semantics';
@@ -198,8 +201,11 @@ export interface SeatMoverDeps {
    * ({@link SeatMoverDeps.accountOutlook}).
    */
   mainForAgents?: () => boolean;
-  /** Move the seat's binding; `false` when the store refused or there was no seat. */
-  rebind(roomId: string, authorId: string, sessionId: string): boolean;
+  /**
+   * Move the seat's binding; `false` when the store refused or there was no seat. `within` is
+   * written in the same transaction, and a throw from it leaves the seat where it was.
+   */
+  rebind(roomId: string, authorId: string, sessionId: string, within?: SeatMoveWrite): boolean;
   /** The runtime a session is bound to, or the agent's for an unbound seat. */
   runtimeOf(seat: Seat): Promise<string>;
   /**

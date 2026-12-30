@@ -90,6 +90,7 @@ export const PROBLEM_BY_CODE: Record<RoomErrorCode, RoomProblem> = {
   AGENT_MAY_NOT_MOVE_YET: { code: 'conflict' },
   AGENT_WORKING: { code: 'conflict' },
   NOTHING_TO_MOVE: { code: 'conflict' },
+  AGENT_RECORDS_UNREADABLE: { code: 'conflict' },
   // `post_to_room` is an MCP verb with no HTTP route, so this code reaches a
   // response only if one is ever added; it is mapped because the table is total
   // by type, and 400 because a DM is the wrong room to ask this of.

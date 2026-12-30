@@ -30,16 +30,16 @@ import {
   forgetOwnersCleanSend,
   noteOwnersCleanSend,
 } from '../../services/core/turn-power/held-chat-mark.js';
-import { carryBridgedSender } from '../../services/core/turn-power/continuation-hold.js';
+import {
+  carryBridgedSender,
+  movedChatRecord,
+} from '../../services/core/turn-power/continuation-hold.js';
 import {
   noteRoomTurnWords,
   recordMarkRefused,
 } from '../../services/core/turn-power/outside-words.js';
 import { recordPackageHooks } from '../../services/core/turn-power/package-hook-lines.js';
-import {
-  carryAccountMoveMarks,
-  movedChatStartsHeld,
-} from '../../services/core/turn-power/seat-marks.js';
+import { carryAccountMoveMarks } from '../../services/core/turn-power/seat-marks.js';
 import { meterTeammateTurns } from '../../services/core/turn-power/teammate-turn-cost.js';
 import {
   lastTurnLevelOf,
@@ -117,7 +117,7 @@ const onThisServer: SpaceTurns = {
   ownersCleanSend: { note: noteOwnersCleanSend, forget: forgetOwnersCleanSend },
   ceilingForCarryOn,
   ceilingForAutomaticMove,
-  movedChatStartsHeld,
+  movedChatRecord,
   carryAccountMoveMarks,
   compactionBlocked,
   executionDefaults: (agentHome) => readAgentExecutionDefaults(agentHome),

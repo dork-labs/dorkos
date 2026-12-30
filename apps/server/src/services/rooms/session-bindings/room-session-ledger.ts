@@ -35,6 +35,7 @@ import {
   roomSessions,
   roomSessionRetirements,
   type Db,
+  type DbTransaction,
 } from '@dorkos/db';
 import { MOVED_CHAT_MAX_HOPS } from '@dorkos/shared/turn-account';
 import { logger } from '../../../lib/logger.js';
@@ -82,6 +83,9 @@ const BINDING_COLUMNS = {
   authorId: roomSessions.authorId,
   sessionId: roomSessions.sessionId,
 };
+
+/** What a seat's move writes beside it, in its transaction. */
+export type SeatMoveWrite = (tx: DbTransaction) => void;
 
 /** Session-id-keyed reads and writes over `room_sessions`, plus which ids are dead. */
 export class RoomSessionLedger {

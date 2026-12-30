@@ -175,6 +175,7 @@ describe('continueOnRuntime', () => {
         vi.spyOn(ChatLinkStore.prototype, 'insertWithin').mockImplementationOnce(() => {
           throw new Error('disk full');
         }),
+      'disk full',
     ],
     [
       'the marks cannot be carried',
@@ -182,11 +183,12 @@ describe('continueOnRuntime', () => {
         carryMarks.mockImplementationOnce(() => {
           throw new Error('disk full');
         }),
+      'Try again.',
     ],
-  ])('leaves nothing behind when %s', async (_when, fail) => {
+  ])('leaves nothing behind when %s', async (_when, fail, says) => {
     // Purpose: fails if the new chat's row, its marks and its link are not one transaction.
     fail();
-    await expect(continueOnRuntime(source, 'codex', null)).rejects.toThrow('disk full');
+    await expect(continueOnRuntime(source, 'codex', null)).rejects.toThrow(says);
     const rows = db.select().from(sessionMetadata).all();
     expect(rows.map((r) => r.sessionId)).toEqual([source]);
     expect(db.select().from(chatLinks).all()).toEqual([]);
@@ -292,6 +294,26 @@ describe('continueOnAccount', () => {
     expect(second).toBe(first);
     expect(db.select().from(chatLinks).all()).toHaveLength(1);
     expect(metadata(first)?.modelLaunchState).toBe('pending-v1');
+  });
+
+  it('makes no chat when the old chat’s records cannot be read', async () => {
+    // Purpose: fails if an automatic move goes on without the records. The run then waits, as for
+    // any refusal (`continue-in-new-chat.test.ts`).
+    useProductionHolds();
+    const unreadable = createTestDb();
+    unreadable.$client.exec('ALTER TABLE session_metadata RENAME TO session_metadata_gone');
+    setContinuationHoldDb(unreadable);
+    await expect(continueOnAccount(source, 'out', null)).rejects.toMatchObject({
+      code: 'RECORDS_UNREADABLE',
+    });
+    expect(db.select().from(chatLinks).all()).toEqual([]);
+    expect(
+      db
+        .select()
+        .from(sessionMetadata)
+        .all()
+        .map((row) => row.sessionId)
+    ).toEqual([source]);
   });
 
   it('stamps the hold when it is the first metadata write, and rolls it back with the link', async () => {

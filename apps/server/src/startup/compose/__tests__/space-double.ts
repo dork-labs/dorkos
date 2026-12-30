@@ -206,7 +206,7 @@ export function createSpaceDouble(agent: DoubleAgent): SpaceDouble {
       ownersCleanSend: { note: nothing, forget: nothing },
       ceilingForCarryOn: () => ({ permissionCeiling: 'runtime-default' }),
       ceilingForAutomaticMove: (_chat, asked) => asked ?? 'runtime-default',
-      movedChatStartsHeld: () => true,
+      movedChatRecord: () => ({ lastTurnHeld: true }),
       carryAccountMoveMarks: () => nothing,
       compactionBlocked: async () => true,
       executionDefaults: async () => ({}),

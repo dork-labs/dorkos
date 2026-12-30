@@ -172,8 +172,8 @@ export function createRoomSeatMover(opts: {
         ? world.some((row) => row.usage.path === root)
         : mayAutoPickClaudeRoot(root);
     },
-    rebind: (roomId, authorId, sessionId) =>
-      opts.store.rebindRoomSession(roomId, authorId, sessionId),
+    rebind: (roomId, authorId, sessionId, within) =>
+      opts.store.rebindRoomSession(roomId, authorId, sessionId, within),
     recordSeatMove: (fromSessionId, roomId, authorId) =>
       opts.store.sessionLedger.recordSeatMove(fromSessionId, roomId, authorId),
     runtimeOf: async (seat) =>

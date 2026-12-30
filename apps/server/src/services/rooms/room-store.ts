@@ -50,7 +50,7 @@ import type {
   RoomMomentKind,
 } from '@dorkos/shared/room-schemas';
 import { logger } from '../../lib/logger.js';
-import { RoomSessionLedger } from './session-bindings/room-session-ledger.js';
+import { RoomSessionLedger, type SeatMoveWrite } from './session-bindings/room-session-ledger.js';
 import {
   bindRoomSeat,
   deleteRoomSeat,
@@ -2216,12 +2216,13 @@ export class RoomStore {
    * @param roomId - The room.
    * @param authorId - The agent member.
    * @param sessionId - The session the turn ran on.
+   * @param within - Written in the move's transaction; if it throws, nothing moved.
    * @returns Whether the binding moved. `false` means the refusal above fired
    *   or there was no binding to move, which a caller that is REPAIRING has to know: a repair sweep counting a
    *   refused write as a repair would report a room fixed while it is still
    *   pointing at a dead id, and stop reporting it as stranded.
    */
-  rebindRoomSession(roomId: string, authorId: string, sessionId: string): boolean {
+  rebindRoomSession(roomId: string, authorId: string, sessionId: string, within?: SeatMoveWrite) {
     const successor = this.sessionLedger.successorFor(sessionId);
     if (successor !== undefined) {
       logger.warn('[rooms] refused to rebind a room onto a retired session id', {
@@ -2234,7 +2235,7 @@ export class RoomStore {
     }
     // `false` for a seat that does not exist too: nothing moved, which a caller
     // that is about to tell the room the agent moved has to know.
-    return replaceRoomSeat(this.db, { roomId, authorId, sessionId });
+    return replaceRoomSeat(this.db, { roomId, authorId, sessionId }, within);
   }
 }
 

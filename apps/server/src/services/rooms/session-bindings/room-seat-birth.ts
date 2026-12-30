@@ -14,6 +14,7 @@ import {
   sql,
 } from '@dorkos/db';
 import type { Db, DbTransaction, SQL } from '@dorkos/db';
+import type { SeatMoveWrite } from './room-session-ledger.js';
 
 type RoomSeat = typeof roomSessions.$inferInsert;
 type SeatKey = Pick<RoomSeat, 'roomId' | 'authorId' | 'sessionId'>;
@@ -168,8 +169,12 @@ export function deleteRoomSeat(db: Db | DbTransaction, roomId: string, authorId:
  * Replace a seat's session without transferring any unconsumed birth to a new owner. A session that
  * takes a seat back forgets that the seat once moved off it: that move was undone, and its time
  * would refuse the reports of every spin-off the session starts from now on (DOR-5677).
+ *
+ * @param db - The rooms database.
+ * @param seat - The seat, with the session it moves to.
+ * @param within - Written with the move, once a seat was there to move. If it throws, nothing moved.
  */
-export function replaceRoomSeat(db: Db, seat: SeatKey): boolean {
+export function replaceRoomSeat(db: Db, seat: SeatKey, within?: SeatMoveWrite): boolean {
   return db.transaction(
     (tx) => {
       const scope = sql`${roomSessions.roomId} = ${seat.roomId} and ${roomSessions.authorId} = ${seat.authorId}`;
@@ -177,6 +182,7 @@ export function replaceRoomSeat(db: Db, seat: SeatKey): boolean {
       const result = tx.update(roomSessions).set({ sessionId: seat.sessionId }).where(scope).run();
       if (result.changes === 0) return false;
       tx.delete(roomSeatMoves).where(eq(roomSeatMoves.fromSessionId, seat.sessionId)).run();
+      within?.(tx);
       return true;
     },
     { behavior: 'immediate' }

@@ -42,7 +42,16 @@ import {
 import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 import { logger } from '../../../lib/logger.js';
 import { env } from '../../../env.js';
-import { WRITTEN_MAX, limitIsByKey, mergedSender, remember } from '@dorkos/shared/merged-holds';
+import {
+  WRITTEN_MAX,
+  limitIsByKey,
+  mergedHolds,
+  mergedSender,
+  mergedTeammates,
+  remember,
+  senderCounts,
+  type MovedChatRecord,
+} from '@dorkos/shared/merged-holds';
 
 let db: Db | undefined;
 
@@ -138,10 +147,11 @@ export function noteBridgedSender(
           })
           .onConflictDoUpdate({
             target: sessionMetadata.sessionId,
-            // `stranger` overwrites anything; `vouched` only fills a chat with no record.
+            // `stranger` overwrites `vouched`, never `carried` or a value this version does not
+            // know; `vouched` only fills a chat with no record.
             set: {
               bridgedSender: stranger
-                ? 'stranger'
+                ? sql`case when coalesce(${sessionMetadata.bridgedSender}, 'vouched') = 'vouched' then 'stranger' else ${sessionMetadata.bridgedSender} end`
                 : sql`coalesce(${sessionMetadata.bridgedSender}, 'vouched')`,
             },
           })
@@ -269,8 +279,8 @@ export function bridgedSenderVouched(sessionId: string): boolean {
 
 /**
  * Whether a stranger's words ever reached a chat (DOR-3969): its record says a stranger's, which a
- * turn that started marked writes and nothing clears. `true` when the record cannot be read;
- * `false` with no database.
+ * turn that started marked writes and nothing clears, or words carried from the chat it continues.
+ * `true` when the record cannot be read; `false` with no database.
  *
  * @param sessionId - The chat.
  */
@@ -280,14 +290,7 @@ export function chatHeldStrangerWords(sessionId: string): boolean {
   if (keys.some((key) => strangers.has(key))) return true;
   if (!handle) return false;
   try {
-    return keys.some(
-      (key) =>
-        handle
-          .select({ sender: sessionMetadata.bridgedSender })
-          .from(sessionMetadata)
-          .where(eq(sessionMetadata.sessionId, key))
-          .get()?.sender === 'stranger'
-    );
+    return chatRows(handle, sessionId).some((row) => senderCounts(row.sender) !== 'never');
   } catch (err) {
     logger.warn('[continuation-hold] could not read whose words a chat holds', {
       sessionId,
@@ -298,11 +301,93 @@ export function chatHeldStrangerWords(sessionId: string): boolean {
 }
 
 /**
+ * Whether a chat continues one that held outside words from its connection: its record says
+ * `carried`, whatever started this chat. `'unreadable'` when the record cannot be read; `false`
+ * with no database.
+ *
+ * @param sessionId - The chat.
+ */
+export function chatContinuesOutsideWords(sessionId: string): boolean | 'unreadable' {
+  if (!db) return false;
+  try {
+    return chatRows(db, sessionId).some((row) => senderCounts(row.sender) === 'always');
+  } catch (err) {
+    logger.warn('[continuation-hold] could not read whether a chat continues another', {
+      sessionId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return 'unreadable';
+  }
+}
+
+/** What each of a chat's rows keeps for the chat that continues it. Throws when unreadable. */
+function chatRows(handle: Db, sessionId: string) {
+  return handle
+    .select({
+      limit: sessionMetadata.lastTurnLimit,
+      teammates: sessionMetadata.lastTurnTeammates,
+      sender: sessionMetadata.bridgedSender,
+      origin: sessionMetadata.launchOrigin,
+    })
+    .from(sessionMetadata)
+    .where(inArray(sessionMetadata.sessionId, chatKeys(sessionId)))
+    .all();
+}
+
+/**
+ * What a chat that continues another, with its summary in front of it, keeps of the old chat's
+ * records:
+ *
+ * - `carried`, when a binding started the old chat and not every row it has says its sender was
+ *   vouched for, or when the old chat was itself carried. No turn clears it.
+ * - The hold, when the old chat's latest turn was held or its words are carried, with no limit of
+ *   its own: the new chat reads the old one's words.
+ * - The limit of the key behind its latest turn, and that turn's teammates.
+ *
+ * Read in the transaction that makes the move, on the same connection, so nothing lands between.
+ *
+ * @param fromId - The chat being continued, by any id it answers to.
+ * @param opts.startsHeld - The new chat starts held whatever the old chat's records say.
+ * @throws When the old chat's records cannot be read: a move that cannot read them is not made.
+ */
+export function movedChatRecord(
+  fromId: string,
+  opts: { startsHeld?: boolean } = {}
+): MovedChatRecord {
+  if (!db) return {};
+  const rows = chatRows(db, fromId);
+  const strangerHere = chatKeys(fromId).some((key) => strangers.has(key));
+  const vouched = !strangerHere && rows.every((row) => row.sender === 'vouched');
+  const linked = rows.some((row) => row.origin === BINDING_LAUNCH_ORIGIN);
+  const carried = (linked && !vouched) || rows.some((row) => senderCounts(row.sender) === 'always');
+  const hold = turnHoldOf(fromId);
+  const held = opts.startsHeld === true || hold.held || carried;
+  const limit = [...rows.map((row) => row.limit), hold.limit].reduce<string | null>(
+    (kept, next) =>
+      mergedHolds(
+        { lastTurnHeld: held, lastTurnLimit: kept, bridgedSender: null },
+        { lastTurnHeld: null, lastTurnLimit: next, bridgedSender: null }
+      ).lastTurnLimit,
+    null
+  );
+  const teammates = rows.reduce<string | null>(
+    (kept, row) => mergedTeammates(kept, row.teammates),
+    null
+  );
+  return {
+    ...(held ? { lastTurnHeld: true } : {}),
+    ...(limit !== null ? { lastTurnLimit: limit } : {}),
+    ...(teammates !== null ? { lastTurnTeammates: teammates } : {}),
+    ...(carried ? { bridgedSender: 'carried' as const } : {}),
+  };
+}
+
+/**
  * Carry a chat's bridged-sender record from the id it was filed under to the id it is now known
  * by, when this process learns the link (DOR-4593). A bridged turn after a restart is sent under
  * the chat's born id before the link is learned, so its record lands on that id alone; without
  * this, a later restart reads the newer id's older record. The newer id keeps the stricter of the
- * two: a stranger's if either was, not known if either is, vouched only if both were. A born id
+ * two: carried or a stranger's if either was, not known if either is, vouched only if both were. A born id
  * with no record carries nothing. Never throws.
  *
  * @param fromId - The id the chat was filed under.
@@ -343,7 +428,7 @@ export function carryBridgedSender(fromId: string, toId: string): void {
         .run();
       return merged;
     });
-    if (merged === 'stranger') strangers.add(toId);
+    if (senderCounts(merged) !== 'never') strangers.add(toId);
   } catch (err) {
     logger.warn('[continuation-hold] could not carry whose words a bridged chat holds', {
       fromId,
@@ -482,8 +567,8 @@ export function writeChatRow(
  * Start a chat that continues another one on another runtime (ADR 261130-135004) held as that
  * chat is: its summary carries the old chat's words on, so a turn in it nobody newly asked for is
  * marked until the owner's own clean send, as it would be in the old chat, and a restart keeps it.
- * Written in the move's transaction, beside its link. Unlike {@link noteTurnHold} it throws when
- * the hold cannot be written, so the move rolls back.
+ * It keeps the old chat's other records too ({@link movedChatRecord}). Written in the move's transaction, beside its link. Unlike {@link noteTurnHold} it throws when
+ * the old records cannot be read or the new ones written, so the move rolls back.
  *
  * @param tx - The move's transaction, which admitted this fresh destination.
  * @param fromId - The chat it continues.
@@ -497,27 +582,49 @@ export function writeMovedChatHold(
   held: boolean
 ): void {
   const stranger = chatHeldStrangerWords(fromId);
-  if (!held && !stranger) return;
-  const earlier = earlierHold(fromId);
-  if (!db) throw new Error('The chat hold store is not wired.');
-  const hold = {
-    lastTurnHeld: true,
-    // The new chat reads the old one's words, so it carries no limit of its own on.
-    lastTurnLimit: null,
+  const startsHeld = held || stranger;
+  if (!db && startsHeld) throw new Error('The chat hold store is not wired.');
+  const record: MovedChatRecord = {
     ...(stranger ? { bridgedSender: 'stranger' as const } : {}),
+    ...movedChatRecord(fromId, { startsHeld }),
   };
+  if (Object.keys(record).length === 0) return;
+  const earlier = earlierHold(fromId);
   tx.insert(sessionMetadata)
     .values({
       sessionId: toId,
       runtime: null,
       createdAt: new Date().toISOString(),
       modelLaunchState: 'pending-v1',
-      ...hold,
+      ...record,
     })
-    .onConflictDoUpdate({ target: sessionMetadata.sessionId, set: hold })
+    .onConflictDoUpdate({ target: sessionMetadata.sessionId, set: record })
     .run();
-  remember(written, toId, { held: true, limit: null, earlier });
+  if (record.lastTurnHeld === true) {
+    remember(written, toId, { held: true, limit: record.lastTurnLimit ?? null, earlier });
+  }
   if (stranger) strangers.add(toId);
+}
+
+/**
+ * Save the old chat's records ({@link movedChatRecord}) on the fresh chat a room seat moves to, in
+ * the transaction that moves the seat.
+ *
+ * @param tx - The seat move's transaction.
+ * @param fromId - The seat's old chat.
+ * @param toId - Its fresh chat.
+ * @throws When the records cannot be read or saved, so the seat does not move.
+ */
+export function writeMovedSeatRecord(tx: DbTransaction, fromId: string, toId: string): void {
+  const record = movedChatRecord(fromId);
+  if (Object.keys(record).length === 0) return;
+  withinSessionBirthWrite(tx, toId, undefined, (writer) =>
+    writer
+      .insert(sessionMetadata)
+      .values({ sessionId: toId, runtime: null, createdAt: new Date().toISOString(), ...record })
+      .onConflictDoUpdate({ target: sessionMetadata.sessionId, set: record })
+      .run()
+  );
 }
 
 /**

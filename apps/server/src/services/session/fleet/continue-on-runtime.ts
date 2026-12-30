@@ -33,7 +33,7 @@ import type { SessionSettings } from '@dorkos/shared/schemas';
 import type { RuntimeRegistry } from '../../core/runtime-registry.js';
 import { resolveSessionCwdOrNull } from '../resolution/resolve-read-cwd.js';
 import { sessionExists } from '../launch/session-exists.js';
-import { CarryOverError } from './carry-over-error.js';
+import { CarryOverError, recordsUnreadable } from './carry-over-error.js';
 import { carriedSettings, crossRuntimePermissionMode } from './carry-over-power.js';
 import {
   gatherCarryOverSummary,
@@ -153,7 +153,7 @@ export interface RuntimeMovePorts {
   /**
    * Give the new chat every mark the old one carries and its saved hold
    * (`carryMovedChatMarks`). Called inside the move's transaction; throws when
-   * the hold cannot be written.
+   * the old chat's records cannot be read or the new chat's written.
    */
   carryMarks: (tx: DbTransaction, from: string, to: string) => void;
   /** This computer's runtimes and their session records (`runtimeRegistry`). */
@@ -252,7 +252,7 @@ type SeedInput = Pick<
  * in one transaction. Starts no turn.
  *
  * @returns The new chat's id.
- * @throws {CarryOverError} When the old chat's record cannot be read.
+ * @throws {CarryOverError} When the old chat's history or records cannot be read.
  */
 async function forkChat(
   source: SourceChat,
@@ -321,7 +321,11 @@ async function forkChat(
       // The seed carries the old chat's words, strangers' included: the new
       // chat starts with every mark the old one carries, and its saved hold,
       // with the link. If they cannot be carried, no link is kept.
-      space.carryMarks(tx, sessionId, newId);
+      try {
+        space.carryMarks(tx, sessionId, newId);
+      } catch (err) {
+        throw recordsUnreadable(sessionId, err);
+      }
     }
   );
   return newId;

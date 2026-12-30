@@ -35,7 +35,7 @@ import { configReader } from '../../core/config-port.js';
 import { assertAccountEligible, projectOfFolder } from '../../core/usage/account-eligibility.js';
 import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import { spaceTurns } from '@dorkos/shared/space-turn-port';
-import { CarryOverError } from './carry-over-error.js';
+import { CarryOverError, recordsUnreadable } from './carry-over-error.js';
 import { startCarriedTurn, type CarryOverTurns } from './carry-over-launch.js';
 import type { RoomSessionPlacePort } from '../../workspace/room-session-place.js';
 import {
@@ -398,7 +398,7 @@ async function launchCarriedSession(
       'That runtime has no permission level as safe as this chat’s.'
     );
   }
-  // Before the row: the row's hold is read after the words it is for.
+  // Before the row: the old chat's records are read after the words they are for.
   const { seedContext, prompt } = await seedFor(source, cwd, targetAccountId);
   // An extension chain keeps its starter, reason and folded prompt across the move
   // (flow-multiproject §7.7). The successor counts as running, never as extra work
@@ -415,7 +415,13 @@ async function launchCarriedSession(
         plan: source.planJson,
         claimedBy: source.claimedBy,
       },
-      held: spaceTurns().movedChatStartsHeld(source.sessionId),
+      records() {
+        try {
+          return spaceTurns().movedChatRecord(source.sessionId);
+        } catch (err) {
+          throw recordsUnreadable(source.sessionId, err);
+        }
+      },
       reserveStarter(discardPending) {
         launched.reservation = reserveCarriedStarter({
           sessionId: newId,

@@ -144,6 +144,11 @@ export type RoomErrorCode =
    */
   | 'NOTHING_TO_MOVE'
   /**
+   * A person asked to move an agent to another account, and its chat's own records could not be
+   * read or saved for the new chat. The agent stays in its chat; asking again tries again.
+   */
+  | 'AGENT_RECORDS_UNREADABLE'
+  /**
    * `leave_room` was aimed at something that is not a channel (spec
    * `rooms-management-tools` §D9, DOR-1611).
    *

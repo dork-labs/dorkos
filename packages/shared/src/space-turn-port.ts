@@ -30,6 +30,7 @@ import type { HeldTurnEvent, ReadMarkSource } from './computer-records.js';
 import type { EarlyFileCaller } from './early-file-checks.js';
 import type { UiCanvasContent, UiCommand } from './schemas.js';
 import type { FailedSeatRecord } from './turn-start-carries.js';
+import type { MovedChatRecord } from './merged-holds.js';
 import { ceilingBounds } from './permission-semantics.js';
 
 /** Reads a chat's stored permission mode, synchronously; a failure reads as none. */
@@ -283,8 +284,11 @@ export interface SpaceTurns {
     sessionId: string,
     asked?: TurnPermissionCeiling
   ): TurnPermissionCeiling | undefined;
-  /** Whether a chat moved off this one starts held; its row is written so before its first turn. */
-  movedChatStartsHeld(from: string): boolean;
+  /**
+   * What a chat moved off this one starts with on its row, written before its first turn. Throws
+   * when the old chat's records cannot be read.
+   */
+  movedChatRecord(from: string): MovedChatRecord;
   /** Give a chat that replaces another every mark the old one carries; returns the undo. */
   carryAccountMoveMarks(from: string, to: string): () => void;
   /** Whether an agent's owner blocked it from asking for its chat to be summarized. */
@@ -394,7 +398,7 @@ export const UNWIRED_SPACE_TURNS: SpaceTurns = Object.freeze({
   ceilingForCarryOn: () => ({ permissionCeiling: 'runtime-default' as const }),
   ceilingForAutomaticMove: (_sessionId: string, asked?: TurnPermissionCeiling) =>
     asked === undefined ? 'runtime-default' : [...ceilingBounds(asked), 'runtime-default' as const],
-  movedChatStartsHeld: () => true,
+  movedChatRecord: refuse,
   carryAccountMoveMarks: refuse,
   compactionBlocked: async () => true,
   executionDefaults: async () => refuse(),

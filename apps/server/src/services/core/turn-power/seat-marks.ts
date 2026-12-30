@@ -11,13 +11,11 @@ import type { DbTransaction } from '@dorkos/db';
 import { forgetRoomTurnWords } from './outside-words.js';
 import { carryTurnLevel } from './turn-levels.js';
 import { chatHoldsOutsideText } from './chat-outside-words.js';
-import {
-  chatHeldStrangerWords,
-  chatLaunchedByBinding,
-  lastTurnHeld,
-  writeMovedChatHold,
-} from './continuation-hold.js';
-import { carryEverSources } from './turn-start-marks.js';
+import { writeMovedChatHold } from './continuation-hold.js';
+import { carryEverSources, carryReadHistory } from './turn-start-marks.js';
+
+// The saved half of a seat's move, beside the marks in memory below.
+export { writeMovedSeatRecord } from './continuation-hold.js';
 
 /**
  * Give `to` every mark `from` carries: its recorded level, merged stricter, and every source
@@ -35,23 +33,25 @@ export function carrySessionMarks(from: string, to: string): void {
 }
 
 /**
- * Whether a chat moved to another account starts held, so its first turn, which reads the old
- * chat's words in its seed, is marked, and a restart keeps it: the old chat's latest turn was
- * held, or a Telegram or Slack binding started it and a stranger spoke there. Read from the old
- * chat's row, and saved with the new one's.
+ * {@link carrySessionMarks} for a fresh session that starts with a summary of the old one, so with
+ * its words: it keeps that the old one read text from outside, past its own clean turns, as the
+ * old one does.
  *
- * @param from - The chat being moved, by any id it answers to.
+ * @param from - The session being continued.
+ * @param to - The fresh session that continues it.
  */
-export function movedChatStartsHeld(from: string): boolean {
-  return lastTurnHeld(from) || (chatLaunchedByBinding(from) && chatHeldStrangerWords(from));
+export function carrySummaryMarks(from: string, to: string): void {
+  // Before the turn level: an outside mark it carries adds a source, and would open the set.
+  carryReadHistory(from, to);
+  carrySessionMarks(from, to);
 }
 
 /**
- * Copy marks to a newly minted account move. Only after conclusively discarding
+ * Copy marks to a newly minted account move, whose first turn starts with a summary. Only after conclusively discarding
  * that unstarted destination may the owner release its durable outside-words note.
  */
 export function carryAccountMoveMarks(from: string, to: string): () => void {
-  carrySessionMarks(from, to);
+  carrySummaryMarks(from, to);
   return () => forgetRoomTurnWords(to);
 }
 
@@ -66,6 +66,6 @@ export function carryAccountMoveMarks(from: string, to: string): () => void {
  * @param to - The new chat.
  */
 export function carryMovedChatMarks(tx: DbTransaction, from: string, to: string): void {
-  carryTurnLevel(from, to);
+  carrySummaryMarks(from, to);
   writeMovedChatHold(tx, from, to, chatHoldsOutsideText(from));
 }

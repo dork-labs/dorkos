@@ -45,8 +45,36 @@ export function mergedHolds(a: RowHolds, b: RowHolds): RowHolds {
 }
 
 /**
- * Whose words two joined chats hold: a stranger's if either does, vouched for only if both are,
- * else not known.
+ * Whose words a chat holds, as its row's `bridged_sender` keeps it: `vouched` and `stranger` for a
+ * chat a Telegram or Slack binding started, `carried` for a chat that continues one whose sender
+ * was not vouched for.
+ */
+export type BridgedSender = 'vouched' | 'stranger' | 'carried';
+
+/** When a kept sender counts as outside words: never, only on a binding's chat, or always. */
+type SenderCounts = 'never' | 'on-its-connection' | 'always';
+
+/** What each value says. A new value does not compile until it has an answer here. */
+const SENDER_COUNTS: Record<BridgedSender, SenderCounts> = {
+  vouched: 'never',
+  stranger: 'on-its-connection',
+  carried: 'always',
+};
+
+/**
+ * When a row's kept sender counts as outside words. Every reader asks this, so a value written by
+ * a newer version, which this one does not know, always counts.
+ *
+ * @param sender - The row's `bridged_sender`; `null` when nothing is recorded.
+ */
+export function senderCounts(sender: string | null | undefined): SenderCounts {
+  if (sender === null || sender === undefined) return 'never';
+  return Object.hasOwn(SENDER_COUNTS, sender) ? SENDER_COUNTS[sender as BridgedSender] : 'always';
+}
+
+/**
+ * Whose words two joined chats hold: carried ones if either does, else a stranger's if either does,
+ * vouched for only if both are, else not known.
  *
  * @param a - One chat's record.
  * @param b - The other's.
@@ -55,6 +83,7 @@ export function mergedSender(
   a: RowHolds['bridgedSender'],
   b: RowHolds['bridgedSender']
 ): RowHolds['bridgedSender'] {
+  if (senderCounts(a) === 'always' || senderCounts(b) === 'always') return 'carried';
   if (a === 'stranger' || b === 'stranger') return 'stranger';
   return a === 'vouched' && b === 'vouched' ? 'vouched' : null;
 }
@@ -63,7 +92,15 @@ export function mergedSender(
 interface RowHolds {
   lastTurnHeld: boolean | null;
   lastTurnLimit: string | null;
-  bridgedSender: 'vouched' | 'stranger' | null;
+  bridgedSender: BridgedSender | null;
+}
+
+/** What a chat that continues another starts with on its row; empty when nothing is to be kept. */
+export interface MovedChatRecord {
+  lastTurnHeld?: true;
+  lastTurnLimit?: string;
+  lastTurnTeammates?: string;
+  bridgedSender?: BridgedSender;
 }
 
 /** A held turn that started with no limit, as `last_turn_limit` keeps it. */

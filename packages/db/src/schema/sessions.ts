@@ -72,8 +72,10 @@ export const sessionMetadata = sqliteTable(
     // one-to-one chat ran with stranger marking on, `stranger` once any marked
     // turn, or any bridged turn with marking off, ran on it. `stranger` is never
     // cleared. NULL = not known: read as a stranger's. Every row from before
-    // this column was set to `stranger` by its migration.
-    bridgedSender: text('bridged_sender', { enum: ['vouched', 'stranger'] }),
+    // this column was set to `stranger` by its migration. `carried` is for a
+    // chat that continues a bridged one whose sender was not vouched for: it
+    // counts whatever started this chat, and is never cleared.
+    bridgedSender: text('bridged_sender', { enum: ['vouched', 'stranger', 'carried'] }),
     // The teammates whose room turns started the chain this chat's latest turn
     // ran in (DOR-5752), as a JSON list of `{ roomId, authorId }`: their limit
     // and meter, which a turn that picks the chat up on its own after a restart

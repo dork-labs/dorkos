@@ -16,7 +16,8 @@
  * a stranger's for good once any turn on it was marked or ran with marking off. So the owner's own
  * linked chat hands on clean words, while a group's, an unlisted sender's, and any chat not known
  * to be vouched still count, whatever turns ran on it since. With marking off nothing tells them
- * apart, so every bridged chat counts.
+ * apart, so every bridged chat counts. A chat that continues a bridged one keeps what that one's
+ * record said, whatever started it (`chatContinuesOutsideWords`).
  *
  * @module services/core/turn-power/chat-outside-words
  */
@@ -25,6 +26,7 @@ import type { ClearedReadOwed } from '@dorkos/shared/computer-records';
 import { runtimeRegistry } from '../runtime-registry.js';
 import {
   bridgedSenderVouched,
+  chatContinuesOutsideWords,
   chatHeldStrangerWords,
   chatLaunchedByBinding,
   chatRanBefore,
@@ -211,10 +213,13 @@ export function readChatOutsideWords(
 
 /**
  * Whether a chat's launch origin says its words are a stranger's: an outside agent's, a connected
- * app's event, or a bridge whose sender is not vouched for; `'unreadable'` when the stored origin
+ * app's event, or a bridge whose sender is not vouched for, its own or that of the chat it
+ * continues; `'unreadable'` when the stored origin
  * cannot be read once the store is wired.
  */
 function launchOriginWords(sessionId: string, markStrangerTurns: boolean): boolean | 'unreadable' {
+  const continues = chatContinuesOutsideWords(sessionId);
+  if (continues !== false) return continues;
   try {
     const origin = runtimeRegistry.getSessionLaunchOrigin(sessionId) ?? '';
     if (origin === BRIDGED_LAUNCH_ORIGIN)
@@ -254,7 +259,8 @@ export function chatHoldsOutsideText(chatId: string): boolean {
  * - The chat's own running-turn marks, under the id in hand and its first id.
  * - Its durable record: a read that ever handed it outside text, and its latest turn held. A
  *   stranger on its bridge counts only for a chat a binding started, by the server's stored launch
- *   origin; the leak stamped that record on nearly every other chat.
+ *   origin; the leak stamped that record on nearly every other chat. A chat that continues such a
+ *   chat counts by its own record.
  * - Unknown is not clean: a chat with no recorded turn and no stored record holds.
  *
  * A chat whose every read came from a source the owner trusts for its agent now gives no hold for
@@ -279,8 +285,14 @@ export function sendingChatHolds(
   if (chatEverReadOutsideText(first) && !everySourcePasses(everSourcesOf(first), agentPath)) {
     return true;
   }
-  if (chatLaunchedByBinding(sessionId) && chatHeldStrangerWords(sessionId)) return true;
+  if (connectionWordsHold(sessionId)) return true;
   return !levelKnown && !chatRecordKnown(sessionId);
+}
+
+/** Whether a stranger wrote on the chat's connection, or on that of the chat it continues. */
+function connectionWordsHold(sessionId: string): boolean {
+  if (chatLaunchedByBinding(sessionId) && chatHeldStrangerWords(sessionId)) return true;
+  return chatContinuesOutsideWords(sessionId) !== false;
 }
 
 /**
@@ -295,7 +307,7 @@ export function sendingChatSources(sessionId: string): readonly ReadMarkSource[]
   const first = primaryOf(sessionId);
   const sources = everSourcesOf(first);
   if (sources === undefined || sources.length === 0 || callIsMarked(first)) return undefined;
-  if (chatLaunchedByBinding(sessionId) && chatHeldStrangerWords(sessionId)) return undefined;
+  if (connectionWordsHold(sessionId)) return undefined;
   if (readRoomTurnWords(sessionId) !== false && startSourcesOf(first) === undefined) {
     return undefined;
   }
