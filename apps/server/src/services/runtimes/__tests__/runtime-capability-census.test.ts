@@ -56,7 +56,6 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { z } from 'zod';
 import { createDb } from '@dorkos/db';
 import type { RuntimeCapabilities } from '@dorkos/shared/agent-runtime';
 import {
@@ -80,6 +79,7 @@ import { resolveCodexTransport } from '../codex/transport/index.js';
 import { OpenCodeRuntime } from '../opencode/opencode-runtime.js';
 import { OPENCODE_CAPABILITIES } from '../opencode/runtime-constants.js';
 import { DOE_CAPABILITIES } from '../doe/runtime-constants.js';
+import { liveCaseProblem } from './runtime-live-receipt.js';
 import { TEST_MODE_CAPABILITIES } from '../test-mode/runtime-constants.js';
 
 /** The repository root, six levels above this file. */
@@ -204,17 +204,6 @@ const REFERENCE_FILES: Readonly<Record<EvidenceTier, RegExp>> = {
   L: /^contributing\/capabilities\/runtime-evidence\/[\w-][\w.-]*\.json$/,
 };
 
-const LiveReceipt = z.object({
-  runtime: z.enum(MATRIX_RUNTIMES),
-  runtimeVersion: z.string().trim().min(1),
-  revision: z.string().regex(/^[a-f0-9]{40}$/),
-  source: z.enum(['live-conformance', 'eval', 'harness-smoke']),
-  mode: z.literal('live'),
-  cases: z.array(
-    z.object({ id: z.string().trim().min(1), status: z.enum(['passed', 'failed', 'skipped']) })
-  ),
-});
-
 /** A receipt must resolve to its own source path inside the repository. */
 function readEvidence(file: string): string | undefined {
   try {
@@ -226,17 +215,9 @@ function readEvidence(file: string): string | undefined {
   }
 }
 
-/** JSON parse failures and invalid receipt shapes are both absent proof. */
-function parseLiveReceipt(source: string): z.infer<typeof LiveReceipt> | undefined {
-  try {
-    return LiveReceipt.safeParse(JSON.parse(source)).data;
-  } catch {
-    return undefined;
-  }
-}
-
 /** Validate every explicit proof and ensure each E or L claim names one. */
 function referenceProblems(
+  rowId: string,
   runtime: MatrixRuntime,
   cell: MatrixCell,
   read = readEvidence
@@ -278,11 +259,8 @@ function referenceProblems(
       continue;
     }
     if (ref.tier === 'L') {
-      const report = parseLiveReceipt(source);
-      const cases = (report?.cases ?? []).filter(({ id }) => id === ref.caseId);
-      if (report?.runtime !== runtime || cases.length !== 1 || cases[0]?.status !== 'passed') {
-        problems.push(`${ref.file}: no unique passing live case ${ref.caseId} for ${runtime}`);
-      }
+      const problem = liveCaseProblem(source, rowId, runtime, ref);
+      if (problem) problems.push(problem);
     } else {
       const { code, parseErrors } = lexWithoutComments(source, ref.file);
       const executable = lex(source, ref.file);
@@ -405,7 +383,7 @@ describe('the runtime capabilities census', () => {
         const cell = row.cells[runtime];
         references += cell.references?.length ?? 0;
         problems.push(
-          ...referenceProblems(runtime, cell).map((p) => `${row.id} × ${runtime}: ${p}`)
+          ...referenceProblems(row.id, runtime, cell).map((p) => `${row.id} × ${runtime}: ${p}`)
         );
       }
     }
@@ -425,6 +403,7 @@ describe('the runtime capabilities census', () => {
     `;
     const check = (title: string) =>
       referenceProblems(
+        'RT-TASK-01',
         'codex',
         { status: 'supported', evidence: ['U'], references: [{ tier: 'U', file, title }] },
         read
@@ -447,6 +426,7 @@ describe('the runtime capabilities census', () => {
     const read = () => `it('${title}', () => {});`;
     const check = (file: string) =>
       referenceProblems(
+        'RT-TASK-01',
         'codex',
         { status: 'supported', evidence: ['U'], references: [{ tier: 'U', file, title }] },
         read
@@ -456,12 +436,14 @@ describe('the runtime capabilities census', () => {
     expect(check(other)).toEqual([`${other}: U reference does not apply to codex`]);
   });
 
-  it('recognizes only an exact passing live case for the stated runtime', () => {
+  it('requires a unique passing live case for this row, runtime and version', () => {
     const file = 'contributing/capabilities/runtime-evidence/synthetic.json';
     const cell = {
       status: 'supported',
       evidence: ['L'],
-      references: [{ tier: 'L', file, caseId: 'registered-room-runtime' }],
+      references: [
+        { tier: 'L', file, runtimeVersion: 'fixture-version', caseId: 'registered-room-runtime' },
+      ],
     } as const;
     const report = {
       runtime: 'codex',
@@ -469,28 +451,46 @@ describe('the runtime capabilities census', () => {
       revision: 'a'.repeat(40),
       source: 'live-conformance',
       mode: 'live',
-      cases: [{ id: 'registered-room-runtime', status: 'passed' }],
+      cases: [{ id: 'registered-room-runtime', capabilityId: 'RT-ROOM-01', status: 'passed' }],
     };
-    const result = (receipt: typeof report) =>
-      referenceProblems('codex', cell, () => JSON.stringify(receipt));
+    const result = (receipt: unknown) =>
+      referenceProblems('RT-ROOM-01', 'codex', cell, () => JSON.stringify(receipt));
     const missingCase = [`${file}: no unique passing live case registered-room-runtime for codex`];
 
     expect(result(report)).toEqual([]);
+    expect(result({ ...report, runtimeVersion: 'other' })).toEqual([
+      `${file}: expected codex fixture-version, found other`,
+    ]);
+    const wrongRow = [`${file}: live case registered-room-runtime does not cover RT-ROOM-01`];
+    for (const capabilityId of [undefined, 'RT-ROOM-02']) {
+      expect(result({ ...report, cases: [{ ...report.cases[0], capabilityId }] })).toEqual(
+        wrongRow
+      );
+    }
+    const otherRow = 'RT-ROOM-02';
+    const borrowed = {
+      ...cell,
+      references: [{ ...cell.references[0], caseId: otherRow }],
+    } as const;
+    const mislabelled = { ...report, cases: [{ ...report.cases[0], id: otherRow }] };
+    expect(
+      referenceProblems('RT-ROOM-01', 'codex', borrowed, () => JSON.stringify(mislabelled))
+    ).toEqual([`${file}: live case RT-ROOM-02 does not cover RT-ROOM-01`]);
     expect(result({ ...report, runtime: 'opencode' })).toEqual(missingCase);
     expect(result({ ...report, mode: 'free' })).toEqual(missingCase);
     expect(result({ ...report, cases: [{ id: 'different-case', status: 'passed' }] })).toEqual(
       missingCase
     );
-    expect(
-      result({ ...report, cases: [{ id: 'registered-room-runtime', status: 'skipped' }] })
-    ).toEqual(missingCase);
+    expect(result({ ...report, cases: [{ ...report.cases[0], status: 'skipped' }] })).toEqual(
+      missingCase
+    );
     expect(result({ ...report, cases: [...report.cases, ...report.cases] })).toEqual(missingCase);
-    expect(referenceProblems('codex', cell, () => undefined)).toEqual([
+    expect(referenceProblems('RT-ROOM-01', 'codex', cell, () => undefined)).toEqual([
       `${file}: evidence file missing`,
     ]);
-    expect(referenceProblems('codex', { status: 'supported', evidence: ['L'] })).toEqual([
-      'no L reference',
-    ]);
+    expect(
+      referenceProblems('RT-ROOM-01', 'codex', { status: 'supported', evidence: ['L'] })
+    ).toEqual(['no L reference']);
   });
 
   it('names no RT id the matrix does not have', () => {

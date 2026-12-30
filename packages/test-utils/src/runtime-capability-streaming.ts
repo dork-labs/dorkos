@@ -15,13 +15,16 @@ const unitCells: RuntimeCapability['cells'] = {
 };
 
 const OPENCODE_FREE_LOCAL_RECEIPT =
-  'contributing/capabilities/runtime-evidence/opencode-1.19.3-ollama-2026-12-04.json';
+  'contributing/capabilities/runtime-evidence/opencode-1.19.6-ollama-2026-12-29.json';
 
-function openCodeLive(caseId: string): MatrixCell {
+/** A passing case from the pinned OpenCode run with a local model. */
+export function openCodeLive(caseId: string): MatrixCell {
   return {
     status: 'supported',
     evidence: ['U', 'L'],
-    references: [{ tier: 'L', file: OPENCODE_FREE_LOCAL_RECEIPT, caseId }],
+    references: [
+      { tier: 'L', file: OPENCODE_FREE_LOCAL_RECEIPT, runtimeVersion: '1.19.6', caseId },
+    ],
   };
 }
 
@@ -48,7 +51,16 @@ export const STREAMING_CAPABILITIES: readonly RuntimeCapability[] = [
     title: 'Never repeat the person’s message back',
     expected:
       'The agent’s output never echoes the trigger or any context DorkOS wrapped around it.',
-    cells: { ...unitCells, opencode: openCodeLive('RT-STR-03') },
+    cells: {
+      ...unitCells,
+      opencode: openCodeLive('RT-STR-03'),
+      'test-mode': {
+        status: 'partial',
+        evidence: ['U'],
+        reason:
+          'The scripted reply repeats the message by design. It still leaves out the context DorkOS added.',
+      },
+    },
   },
   {
     id: 'RT-STR-04',

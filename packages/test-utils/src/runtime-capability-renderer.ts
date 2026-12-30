@@ -32,7 +32,8 @@ function md(text: string): string {
 
 /** Links to the exact test title or report case from the guide. */
 function evidenceLink(reference: MatrixEvidenceReference): string {
-  const label = reference.tier === 'L' ? reference.caseId : reference.title;
+  const label =
+    reference.tier === 'L' ? `${reference.caseId} on ${reference.runtimeVersion}` : reference.title;
   return `${reference.tier} [${label.replace(/[\\[\]]/g, '\\$&')}](../../${reference.file})`;
 }
 
@@ -65,7 +66,7 @@ export function renderRuntimeCapabilityRows(rows: readonly RuntimeCapability[]):
     '',
     'The census checks legacy `U` claims against runtime and conformance test titles. An explicit `U` or `E` reference names a test file and its exact test title. The census also checks the declared runtime flags, row IDs, and generated guide.',
     '',
-    'An `L` reference names a passing case in a JSON receipt under `contributing/capabilities/runtime-evidence/`. Give the receipt a `runtime`, `runtimeVersion`, 40-character Git `revision`, `source` (`live-conformance`, `eval`, or `harness-smoke`), and `mode` set to `live`. Record each case’s `id` and `status` in `cases`. Review the scope of the run before citing it for a cell.',
+    'An `L` reference names a passing case in a JSON receipt under `contributing/capabilities/runtime-evidence/`. Give the receipt a `runtime`, `runtimeVersion`, 40-character Git `revision`, `source` (`live-conformance`, `eval`, or `harness-smoke`), and `mode` set to `live`. Record each case’s `id` and `status` in `cases`. Use the row ID as the case ID. For a named case, add `capabilityId` with the row ID. Cite the tested `runtimeVersion` alongside the case ID in the matrix. A live result applies only to that version and the conditions recorded in the receipt.',
     '',
     '`test-mode` is the scripted fixture runtime the browser tests use, not a product runtime.',
     ''
