@@ -36,8 +36,8 @@ DORKOS_TWO_DESKTOP_ACCEPTANCE=1 caffeinate -i \
 ```
 
 `--build` builds the Desktop app and the Community server, packages the app
-(`electron-builder --dir`), then puts node-pty back for system Node
-(`pnpm rebuild node-pty`). Leave it off to reuse a build you
+(`electron-builder --dir`), then puts the native modules back for system Node
+(`pnpm rebuild better-sqlite3 node-pty`). Leave it off to reuse a build you
 already have. A full run takes about seven minutes after the build.
 
 | Variable                               | Default                                 | What it does                                                                                                                                                                                                                                                                                                                |

@@ -143,7 +143,7 @@ jobs:
     # `windows-latest`, deliberately NOT the `windows-2022` pin
     # desktop-release.yml carries. That pin exists because windows-latest ships
     # Visual Studio 18, which node-gyp does not detect, and the desktop job
-    # rebuilds node-pty against Electron's ABI. Nothing here
+    # rebuilds better-sqlite3 and node-pty against Electron's ABI. Nothing here
     # compiles a native module: this is a pure-TypeScript vitest run over
     # `node:fs`, so it wants the newest Windows, not the oldest one a native
     # toolchain still recognises. Do not "fix" this to match the desktop job.

@@ -23,7 +23,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 export const root = process.cwd();
 export const candidate = path.resolve(root, 'apps/desktop/release/mac-arm64/DorkOS.app');
 
-export const modules = ['node-pty'] as const;
+export const modules = ['better-sqlite3', 'node-pty'] as const;
 export const exec = promisify(execFile);
 export interface Package {
   name: string;
@@ -150,7 +150,7 @@ export function compilerEnvironment(
     NPM_CONFIG_DEVDIR: path.join(stage, 'electron-gyp'),
   };
 }
-/** Build arguments for the explicitly owned native packages. */
+/** Build arguments for the two explicitly owned native packages. */
 export function compilerArguments(rebuild: string, stage: string, version: string): string[] {
   return [
     path.join(rebuild, 'lib/cli.js'),
@@ -206,7 +206,7 @@ function verifyCompilerIsolation(): void {
   const args = compilerArguments('/private/rebuild', stage, '41.10.7');
   assert(args.includes('--build-from-source'));
   assert.equal(args[args.indexOf('-m') + 1], stage);
-  assert.equal(args[args.indexOf('--only') + 1], 'node-pty');
+  assert.equal(args[args.indexOf('--only') + 1], 'better-sqlite3,node-pty');
 }
 
 interface Walker {
@@ -241,12 +241,12 @@ export async function actualTargetPlan(
     scanned: await Promise.all(scanned.map((directory) => realpath(directory))),
   };
 }
-/** Refuse native selection outside the private stage or expected modules. */
+/** Refuse native selection outside the private stage or expected pair. */
 export function assertPrivatePlan(
   plan: { targets: string[]; scanned: string[] },
   stage: string
 ): void {
-  assert.equal(plan.targets.length, modules.length, 'Unexpected number of private addon targets');
+  assert(plan.targets.length === 2, 'Expected exactly two private addon targets');
   for (const target of [...plan.targets, ...plan.scanned])
     assert(inside(target, stage), `Rebuild target/scan escaped private boundary: ${target}`);
   assert.deepEqual(plan.targets.map((target) => path.basename(target)).sort(), [...modules].sort());

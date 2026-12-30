@@ -17,7 +17,8 @@ import { baseEntries, readJournal } from './journal';
  * the backup's scrub empties (`snapshot-scrub.ts`), so the backup does all
  * three of its costly parts — the copy, the delete and the vacuum — on it.
  *
- * Runs on plain Node, before `desktop-smoke.yml` packages the app.
+ * Runs before the native rebuild in `desktop-smoke.yml`: it loads
+ * `better-sqlite3` under plain Node, and the rebuild flips it to Electron's ABI.
  *
  * ```bash
  * tsx scripts/smoke-data-update/seed.ts --base-journal <file> --home <dir> --mb 3072

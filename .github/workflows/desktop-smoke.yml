@@ -106,11 +106,12 @@ permissions:
   contents: read
 
 jobs:
-  # SINGLE JOB ON PURPOSE. The native-module rebuild below swaps the pnpm
-  # store's node-pty for one built for Electron
-  # (contributing/desktop-app-development.md §2). Confining it to a job that runs
-  # no tests, on a runner that is destroyed afterwards, keeps it away from
-  # everything else. Never add a test step to this job, and never
+  # SINGLE JOB ON PURPOSE. The native-module rebuild below flips the pnpm
+  # store's better-sqlite3/node-pty to Electron's ABI, which makes every
+  # plain-Node vitest worker in the monorepo die with a bare "Worker exited
+  # unexpectedly" (contributing/desktop-app-development.md §2). Confining it to
+  # a job that runs no tests — on a runner that is destroyed afterwards — is what
+  # keeps that blast radius at zero. Never add a test step to this job, and never
   # move the rebuild into `pnpm build`.
   packaged-runtime:
     runs-on: macos-latest
@@ -187,8 +188,8 @@ jobs:
         run: pnpm exec turbo build --filter=@dorkos/desktop
 
       # DOR-5688: a data folder as an older release left it, full of made-up
-      # data, for the "Updating your data" timing step below. Written on
-      # plain Node, before the app is packaged. The base is a
+      # data, for the "Updating your data" timing step below. Here, before the
+      # native rebuild, because it opens SQLite under plain Node. The base is a
       # pinned release: an older base only means more migrations to run, so it
       # stays valid; the script leaves the newest migration pending if the head
       # adds none. DATA_UPDATE_SEED_MB is sized so the backup lasts over 30 s on
@@ -207,7 +208,7 @@ jobs:
             --home "${RUNNER_TEMP}/data-update-home" \
             --mb "${DATA_UPDATE_SEED_MB}"
 
-      # Builds node-pty for Electron right before packaging
+      # Flips better-sqlite3/node-pty to Electron's ABI right before packaging
       # (electron-builder.yml sets npmRebuild: false — see
       # apps/desktop/scripts/rebuild-natives.ts for why its built-in rebuild is
       # bypassed). Read the job comment above before moving this anywhere.

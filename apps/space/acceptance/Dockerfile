@@ -11,7 +11,7 @@ WORKDIR /work
 COPY . .
 # The clean source context has no .git, so there are no hooks to install.
 # Build the native dependencies explicitly; normal Git gates run on the source branch.
-RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm rebuild -r esbuild node-pty
+RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm rebuild -r esbuild better-sqlite3 node-pty
 RUN pnpm --filter @dork-labs/cloud-api build && pnpm --filter @dork-labs/connector-providers build && pnpm --filter @dorkos/shared build && pnpm --filter @dorkos/decisions build && pnpm --filter @dork-labs/ui build && pnpm --filter @dorkos/community build && pnpm --filter dorkos build
 # The packed CLI's dependencies come from the public registry, limited to versions
 # published by NPM_BEFORE; run.sh passes now minus 24 hours (DOR-5609).

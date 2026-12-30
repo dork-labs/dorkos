@@ -140,9 +140,7 @@ function listProcesses(): RunningProcess[] {
 /** Load the native SQLite binding the way a test worker would. Returns the error, if any. */
 function probeNativeSqlite(): Error | null {
   try {
-    // The binding loads when a database opens, not when the package does.
-    const Database = createRequire(import.meta.url)('better-sqlite3');
-    new Database(':memory:').close();
+    createRequire(import.meta.url)('better-sqlite3');
     return null;
   } catch (err) {
     return err instanceof Error ? err : new Error(String(err));

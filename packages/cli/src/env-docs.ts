@@ -182,11 +182,6 @@ export const cliEnvDocs = {
     description: 'The kind of terminal, set by the system. A dumb terminal gets plain-text links.',
     secret: false,
   },
-  INVOCATION_ID: {
-    description:
-      'Set by systemd for each service it starts. On a computer too old for DorkOS, the service then stops once instead of restarting forever.',
-    secret: false,
-  },
 } as const satisfies EnvDocs<typeof cliEnvSchema.shape>;
 
 /**
