@@ -11,6 +11,7 @@ import {
   bootstrapHost,
   expectStatus,
   pairInstall,
+  pairManagingInstall,
   startTenancyHarness,
   type TenancyHarness,
 } from './tenancy-test-harness.js';
@@ -170,7 +171,9 @@ describe('a ban', { timeout: 120_000 }, () => {
     const linkPath = new URL(fileLink).pathname;
     await expectStatus(await h.call(linkPath), 200, 'file link opens before the ban');
     const streams = await Promise.all(
-      [cookie, agent].map((auth) => reach(s, { name: 'stream', path: `${channel}/events` }, auth))
+      [cookie, grant, agent].map((auth) =>
+        reach(s, { name: 'stream', path: `${channel}/events` }, auth)
+      )
     );
     for (const stream of streams) expect(stream.status).toBe(200);
 
@@ -184,6 +187,7 @@ describe('a ban', { timeout: 120_000 }, () => {
     );
 
     expect(await Promise.all(streams.map((stream) => endsWithin(stream, 10_000)))).toEqual([
+      true,
       true,
       true,
     ]);
@@ -361,5 +365,43 @@ describe('a ban', { timeout: 120_000 }, () => {
       200,
       'new connection'
     );
+  });
+
+  // Purpose: fails if an admin's app can still moderate once its person is banned, or can again
+  // once the ban is lifted and they are back as an admin.
+  it('ends the credential an admin gave their app to manage the space, for good', async () => {
+    const s = await makeScene(h, host.cookie, 'manage');
+    const promote = () =>
+      h.pool.query("UPDATE members SET role='admin' WHERE id=$1", [s.p.memberId]);
+    await promote();
+    const app = { bearer: await pairManagingInstall(h, s.communityId, s.p.cookie) };
+    const mute = () =>
+      h.call(`${s.base}/members/${s.q.memberId}/mute`, { ...app, body: { minutes: 60 } });
+    const mutes = () => h.call(`${s.base}/mutes`, app);
+    await expectStatus(await mutes(), 200, 'the mute list before the ban');
+    await expectStatus(await mute(), 200, 'mute before the ban');
+    await expectStatus(
+      await h.call(`${s.base}/members/${s.q.memberId}/mute`, { ...app, method: 'DELETE' }),
+      204,
+      'unmute before the ban'
+    );
+
+    const banned = await body<{ ban: { id: string } }>(
+      await h.call(`${s.base}/members/${s.p.memberId}/ban`, { cookie: s.owner.cookie, body: {} }),
+      201,
+      'ban'
+    );
+    expect([(await mutes()).status, (await mute()).status]).toEqual([401, 401]);
+
+    await expectStatus(
+      await h.call(`${s.base}/bans/${banned.ban.id}`, { method: 'DELETE', cookie: s.owner.cookie }),
+      204,
+      'lift'
+    );
+    await admit(h, s.communityId, s.owner.cookie, { cookie: s.p.cookie });
+    await promote();
+    expect([(await mutes()).status, (await mute()).status]).toEqual([401, 401]);
+    const muted = await h.pool.query('SELECT muted_until FROM members WHERE id=$1', [s.q.memberId]);
+    expect(muted.rows[0].muted_until).toBeNull();
   });
 });

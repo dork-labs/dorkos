@@ -324,18 +324,15 @@ export async function createChannel(
   return channelId;
 }
 
-/**
- * Pair a local install with one community through the browser-approval flow and
- * return its personal connection bearer. `approverCookie` approves as that
- * account's membership in the same community.
- */
-export async function pairInstall(
+/** Start, approve and exchange one pairing over HTTP. */
+async function exchangePairing(
   h: TenancyHarness,
   communityId: string,
   approverCookie: string,
-  scopes: string[] = ['read', 'post', 'enroll-agent'],
-  installName = `Install ${communityId.slice(0, 8)}`
-): Promise<string> {
+  scopes: string[],
+  installName: string,
+  consent: { administer: true; password: string } | undefined = undefined
+): Promise<{ token: string; administerToken?: string }> {
   const base = `/api/v1/communities/${communityId}`;
   const local = { origin: '' };
   const verifier = randomBytes(32).toString('base64url');
@@ -350,7 +347,10 @@ export async function pairInstall(
   );
   const { pairingId } = await started.json();
   await expectStatus(
-    await h.call(`${base}/pairings/approve`, { cookie: approverCookie, body: { pairingId } }),
+    await h.call(`${base}/pairings/approve`, {
+      cookie: approverCookie,
+      body: { pairingId, ...consent },
+    }),
     200,
     'pairing approve'
   );
@@ -368,7 +368,40 @@ export async function pairInstall(
     200,
     'pairing exchange'
   );
-  return (await exchanged.json()).token as string;
+  return await exchanged.json();
+}
+
+/**
+ * Pair a local install with one community through the browser-approval flow and
+ * return its personal connection bearer. `approverCookie` approves as that
+ * account's membership in the same community.
+ */
+export async function pairInstall(
+  h: TenancyHarness,
+  communityId: string,
+  approverCookie: string,
+  scopes: string[] = ['read', 'post', 'enroll-agent'],
+  installName = `Install ${communityId.slice(0, 8)}`
+): Promise<string> {
+  return (await exchangePairing(h, communityId, approverCookie, scopes, installName)).token;
+}
+
+/** Pair an owner's or admin's app with their consent to manage the space; its manage credential. */
+export async function pairManagingInstall(
+  h: TenancyHarness,
+  communityId: string,
+  approverCookie: string
+): Promise<string> {
+  const { administerToken } = await exchangePairing(
+    h,
+    communityId,
+    approverCookie,
+    ['read', 'administer'],
+    'Managing install',
+    { administer: true, password: TENANCY_PASSWORD }
+  );
+  if (!administerToken) throw new Error('The pairing gave no manage credential.');
+  return administerToken;
 }
 
 /**
