@@ -1,6 +1,7 @@
 /**
  * Every write capability declares where it runs: on the home (`HUB_OWNED_ACTIONS`), nowhere an
- * agent can reach (its own bar), or on the agent computer (`RUNS_HERE`, each with why).
+ * agent can reach (its own bar), or on the agent computer (`RUNS_HERE`, each with why). A read
+ * is filed nowhere: its id and its REST path only have to give one answer.
  *
  * Read from the full composed registry, so a service that is off hides nothing, and asked of the
  * registry's own gate, which reads no feature switch: a switch lives at the HTTP door, in front
@@ -38,11 +39,13 @@ import { CapabilityGateRefusal } from '../../capabilities/tier-enforcement.js';
 import { handComputerRecordRule, wireRuleOf } from '../../capabilities/wire/wire-table.js';
 import { initConfigManager } from '../../config-manager.js';
 import { composeCapabilityRegistryForDocs } from '../../self-description/dorkos-registry.js';
+import { isAgentComputerSealedPath } from '../agent-gate.js';
 import { agentComputerRouteRefusal } from '../agent-writes.js';
 import {
   AS_AT_HOME,
   DECIDED_BY_INPUT,
   HAND_ROUTES,
+  OWN_PATH_READS,
   RUNS_HERE,
   TOOL_ONLY,
   WRITES_BY_NAME,
@@ -145,6 +148,28 @@ function problemsIn(capabilities: readonly Checked[], here = RUNS_HERE): string[
     );
   }
   return problems;
+}
+
+/** What each refusal by id has to rest on: a bar the capability declares, so its path asks it too. */
+const DECLARED_BAR: Readonly<Record<string, (read: Checked) => boolean>> = {
+  PERSON_ONLY: ({ surfaces: { http } }) => http?.audience === 'person',
+  PROGRAM_KEY_REQUIRED: ({ surfaces: { http } }) =>
+    http?.callerBar === 'program' || http?.callerBar === 'connector-program',
+  CHAT_TOKEN_REQUIRED: ({ surfaces: { http } }) =>
+    http?.callerBar === 'agent-shell' || http?.callerBar === 'chat-turn',
+  NOT_ON_THIS_SURFACE: ({ id, surfaces: { http } }) =>
+    http?.callerBar === 'place' || http?.callerBar === 'mini-app' || OWN_PATH_READS.has(id),
+};
+
+/** What is wrong when a read's REST path and its id, which gave `answer`, disagree. */
+function readProblem(read: Checked, answer: string): string[] {
+  const { method, path } = read.surfaces.http!;
+  const route = `${read.id}: ${method.toUpperCase()} ${path}`;
+  if (isAgentComputerSealedPath(path.replace(/\{[^}]+\}/g, 'p1'))) {
+    return answer === 'ran' ? [`${route} is refused, and the id runs through invoke`] : [];
+  }
+  if (answer === 'ran' || DECLARED_BAR[answer]?.(read)) return [];
+  return [`${route} is served, and the id is refused through invoke (${answer})`];
 }
 
 const ALL = composeCapabilityRegistryForDocs().capabilities;
@@ -324,6 +349,41 @@ describe('the gate on an agent computer, asked as a live agent', () => {
       if (!expected.includes(answer)) wrong.push(`${gateName(capability)} (${place}): ${answer}`);
     }
     expect(wrong).toEqual([]);
+  });
+});
+
+describe('a read with a REST path, asked as a live agent', () => {
+  const reads = ALL.filter((c) => !writes(c) && c.surfaces.http);
+
+  it('answers by id as its path does, unless a bar both of them ask refuses it', async () => {
+    const wrong: string[] = [];
+    for (const read of reads) wrong.push(...readProblem(read, await ask(read.id)));
+    expect(wrong).toEqual([]);
+  });
+
+  it('names only reads that answer on their own path alone', async () => {
+    for (const id of OWN_PATH_READS.keys()) {
+      expect(reads.map((c) => c.id)).toContain(id);
+      expect(await ask(id), id).toBe('NOT_ON_THIS_SURFACE');
+    }
+  });
+
+  it('is reported when the two disagree, either way round', () => {
+    const made = (path: `/api/${string}`): Checked => ({
+      id: 'made_up.read',
+      tier: 'observe',
+      surfaces: { http: { method: 'get', path } },
+    });
+    expect(readProblem(made('/api/cloud/made-up/{id}'), 'ran')).toEqual([
+      expect.stringMatching(/^made_up\.read: GET .* is refused, and the id runs/),
+    ]);
+    const open = made('/api/made-up/{id}');
+    expect(readProblem(open, 'ran')).toEqual([]);
+    for (const refusal of ['permission_blocked', ...Object.keys(DECLARED_BAR)]) {
+      expect(readProblem(open, refusal)).toEqual([
+        expect.stringMatching(/^made_up\.read: GET .* is served, and the id is refused/),
+      ]);
+    }
   });
 });
 
