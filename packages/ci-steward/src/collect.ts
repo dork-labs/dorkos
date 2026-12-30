@@ -628,7 +628,10 @@ export function collect(opts: CollectOptions): CollectResult {
   global.failures.push(...local.failures);
   global.warnings.push(...local.warnings);
   const written: string[] = [];
-  const failures = new Set<string>();
+  // Seeded, not only gathered from the days below: a run with no day due must
+  // still go red on a drifted ruleset. It used to go green, which broke the
+  // main-red alarm's streak of scheduled red runs.
+  const failures = new Set<string>(global.failures);
   for (const day of days) {
     if (written.length > 0 && opts.gh.budget - opts.gh.calls < 10) break;
     let snap: Snapshot;
