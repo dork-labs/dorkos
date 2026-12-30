@@ -12,13 +12,16 @@
  * @module startup/steps/capability-wiring/approval-subject-names
  */
 import { initApprovalSubjectResolvers } from '../../../services/core/approvals/index.js';
+import { createReportsToChain } from '../../../services/heartbeats/reports-to.js';
+import { initManagerNames } from '../../../services/mesh/doors/agent-update-capability.js';
 import { agentRequestSubjectName } from '../../../services/connectors/access/approval-requests.js';
 import type { ServerRefs } from '../../server-refs.js';
 import type { OpenConfigAndDatabaseResult } from '../config-and-database.js';
 import type { WireRoomsResult } from '../rooms.js';
 
 /**
- * Wire the approval card's name lookups for agents, tasks, rooms and agent requests.
+ * Wire the approval card's name lookups for agents, tasks, rooms and agent requests, and for
+ * who an agent would report to.
  *
  * @param refs - The server's live references; the agent and task registries are read per call.
  * @param roomStore - The room store, for a room's display name.
@@ -32,8 +35,16 @@ export function wireApprovalSubjectNames(
   // Both names come from the agent's own `agent.json`. The card also shows the id.
   const agentName = (id: string) => {
     const agent = refs.meshCore?.get(id);
-    return agent?.displayName ?? agent?.name;
+    // An empty display name is allowed, and is no name.
+    return agent?.displayName || agent?.name;
   };
+  const chain = createReportsToChain({ get: (id) => refs.meshCore?.get(id) });
+  initManagerNames((id) => {
+    // What the id is decides, never whether it has a name: an agent never reads as the owner.
+    if (refs.meshCore?.get(id)) return { agent: agentName(id) ?? '' };
+    // The owner is the one person an agent can report to today.
+    return chain.names(id) ? 'owner' : undefined;
+  });
   initApprovalSubjectResolvers({
     agent: agentName,
     task: (id) => {
