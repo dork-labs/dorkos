@@ -360,6 +360,14 @@ describe('a mark a turn here raises itself', () => {
     await underWay();
     expect(starts).toEqual([false, true]);
     expect(first).toBeDefined();
+    // Carried, not raised: only the late read itself is told to the home, however long it waits.
+    await vi.waitFor(() => expect(home.status()?.held).toEqual([]), 10_000);
+    const { $client: disk } = openComputerDb(join(root, 'dork', 'dork.db'));
+    const marks = disk
+      .prepare(`SELECT id FROM computer_outbox WHERE body LIKE '%"mark_raised"%'`)
+      .all();
+    disk.close();
+    expect(marks).toHaveLength(1);
   }, 30_000);
 });
 

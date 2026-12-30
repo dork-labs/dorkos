@@ -111,6 +111,20 @@ const registry = composeRegistry(
           },
         }),
         defineCapability({
+          id: 'probe.write',
+          title: 'Write the thing',
+          description: 'Writes the named thing.',
+          tier: 'act',
+          area: null,
+          input: z.object({ name: z.string() }),
+          output: z.object({ wrote: z.string() }),
+          surfaces: { mcp: { toolName: 'probe_write', servers: ['in-session'] } },
+          invoke: async (_deps, input) => {
+            ran.push(`write:${(input as { name: string }).name}`);
+            return { wrote: (input as { name: string }).name };
+          },
+        }),
+        defineCapability({
           id: 'probe.destroy',
           title: 'Destroy the thing',
           description: 'Deletes the named thing.',
@@ -274,6 +288,24 @@ describe('a tools call from an agent computer', () => {
     }
     expect(again).toMatchObject({ ok: true, output: expect.stringContaining('ledger') });
     expect(ran).toEqual(['read:ledger']);
+  });
+
+  it('writes once when a call whose answer was held back is made again, and says it ran', async () => {
+    let there = false;
+    installRemoteRunRules({
+      keeps: () => true,
+      marksArrived: async () => there,
+    } as unknown as RemoteRunRules);
+    const same = computer();
+    const ask = () =>
+      server().serve(toolCall('probe_write', 'ledger'), new AbortController().signal, same);
+    const held = await ask();
+    there = true;
+    const again = await ask();
+    installRemoteRunRules(null);
+    expect(held).toMatchObject({ ok: false, message: expect.stringMatching(/ran.*held.*Don’t/) });
+    expect(again).toMatchObject({ ok: true, output: expect.stringContaining('wrote') });
+    expect(ran).toEqual(['write:ledger']);
   });
 
   it('hands over an answer that brought no mark after a restart, before any rules are signed', async () => {

@@ -7,6 +7,7 @@
  * run is without it, since that computer stops a turn whose copy takes a mark
  * back. The home as startup composes it (`two-computers-rig.ts`).
  */
+import { ulid } from 'ulidx';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
@@ -16,6 +17,7 @@ import {
   resetRunningTurnMarks,
   runAsMarkedCall,
 } from '../../../services/core/turn-power/running-turn-marks.js';
+import { sendingChatHolds } from '../../../services/core/turn-power/chat-outside-words.js';
 import { resetLiveOutsiderTurns } from '../../../services/core/turn-power/live-outsider-turns.js';
 import { noteSwitchRead } from '../../../services/core/turn-power/mark-record/switch-reads.js';
 import { noteRoomTurnWords } from '../../../services/core/turn-power/outside-words.js';
@@ -23,6 +25,7 @@ import { markRunningTurnOutsider, marksOf } from '../../../services/core/turn-po
 import { getRunRecord } from '../../../services/runs/index.js';
 import { runCarriesOutsiderMark } from '../../../services/runs/turn-levels/run-marks.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
+import { chatMarksKept } from '../remote-chat-marks.js';
 import { TestHome, type LinkedBox } from './two-computers-rig.js';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -231,5 +234,78 @@ describe('a person’s own message after a turn that read outside words', () => 
     await home.begin(a, said);
     await home.pass(65_000);
     expect(heldBy(a, said.runId)?.outsideText.letThrough).toBe(true);
+  });
+});
+
+describe('an outside mark the home cannot read', () => {
+  /** A computer reports a mark in words only a newer home knows. */
+  const reports = (box: LinkedBox, said: object, id = ulid()) =>
+    home.answer(
+      box.call({
+        op: 'records.put',
+        id,
+        bootId: box.bootId,
+        record: { kind: 'mark_raised', ...said, raised: { mark: 'made_up' } },
+      } as unknown as RelayCall)
+    );
+  const ends = (box: LinkedBox, runId: string) =>
+    home.answer(box.fact({ kind: 'ended', runId, ending: 'completed' } as never));
+
+  it('marks its run’s chat and is taken, so the person’s second message after a restart is clean', async () => {
+    const { a, agentId } = await home.twoComputers();
+    const first = home.say(agentId, 'Read the news.');
+    const other = home.say(agentId, 'Tidy the workshop.');
+    await home.begin(a, first);
+    await home.begin(a, other);
+    expect(await reports(a, { runId: first.runId })).toMatchObject({ ok: true });
+    expect(chatMarksKept(first.chat).outsider).toBe(true);
+    expect(chatMarksKept(other.chat).outsider).toBeUndefined();
+    await home.pass(1_000);
+    expect(heldBy(a, first.runId)?.marks.outsider).toBe(true);
+    await ends(a, first.runId);
+    a.restart();
+    for (const words of ['Now sweep.', 'Now mop.']) {
+      const next = home.say(agentId, words, first.chat, TYPED);
+      await home.until(() => a.ran(next.runId), 900_000);
+      await home.begin(a, next);
+      expect(heldBy(a, next.runId)?.marks.outsider).toBe(false);
+      await ends(a, next.runId);
+    }
+    expect(chatMarksKept(first.chat).outsider).toBeUndefined();
+    // What it sends another chat is still held: the words may be in it yet.
+    expect(sendingChatHolds(first.chat, true)).toBe(true);
+    expect(sendingChatHolds(other.chat, true)).toBe(false);
+  });
+
+  it('marks its run too, once that is over', async () => {
+    const { a, agentId } = await home.twoComputers();
+    const said = await home.turn(a, agentId);
+    expect(await reports(a, { runId: said.runId })).toMatchObject({ ok: true });
+    expect(runCarriesOutsiderMark(getRunRecord()!.store, said.runId)).toBe(true);
+    expect(chatMarksKept(said.chat).outsider).toBe(true);
+  });
+
+  it('marks every chat on that computer once, and no other’s, when it names none of its runs', async () => {
+    const { a, agentId } = await home.twoComputers();
+    const elsewhere = await home.twoComputers();
+    const [one, two] = [home.say(agentId, 'Sweep.'), home.say(agentId, 'Mop.')];
+    const theirs = home.say(elsewhere.agentId, 'Dust.');
+    await home.begin(a, one);
+    await home.begin(a, two);
+    await home.begin(elsewhere.a, theirs);
+    await ends(a, two.runId);
+    const id = ulid();
+    expect(await reports(a, { runId: theirs.runId }, id)).toMatchObject({ ok: true });
+    const marked = () =>
+      [one, two, theirs].map(({ chat }) => chatMarksKept(chat).outsider === true);
+    expect(marked()).toEqual([true, true, false]);
+    // Its live turn too, not only the chat.
+    expect(runCarriesOutsiderMark(getRunRecord()!.store, one.runId)).toBe(true);
+    const clean = home.say(agentId, 'Mop again.', two.chat, TYPED);
+    await home.begin(a, clean);
+    await home.settle();
+    expect(marked()).toEqual([true, false, false]);
+    expect(await reports(a, { runId: theirs.runId }, id)).toMatchObject({ ok: true });
+    expect(marked()).toEqual([true, false, false]);
   });
 });

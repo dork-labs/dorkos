@@ -124,6 +124,9 @@ describe('a chat on another computer, after the home restarts', () => {
     expect(first.wakes()).toEqual({ outsider: true });
     const after = await boot(db);
     expect(after.wakes()).toEqual({ outsider: true });
+    const schedule = { origin: { kind: 'schedule' } } as Partial<TurnStartRequest>;
+    expect(after.marksOf(after.runs(schedule))).toEqual({ outsider: true });
+    expect(after.marksOf(after.runs(MESSAGE))).toEqual({ outsider: true });
     expect(after.marksOf(after.runs(CLEAN))).toEqual({});
     await Promise.resolve();
     expect(after.wakes()).toEqual({});

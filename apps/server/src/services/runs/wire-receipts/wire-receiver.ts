@@ -28,6 +28,10 @@
  *   ({@link WireReceiverDeps.ahead}), whatever good reports come in between: it
  *   lasts until the home's clock reaches the furthest of them, or a day after
  *   the last.
+ * - **An outside mark is never only dropped** ({@link settleUnreadMark}, W20):
+ *   one refused, too old or ahead of the home's clock still marks the chats it may be about, and is
+ *   then answered as taken. A refused one's marks are written with its receipt. One too old, ahead
+ *   of the clock or with an id that cannot be read has no receipt, so sent again it only marks again.
  * - **Run facts** are the remote facts' (`remote-runs/remote-facts.ts`): each
  *   counts only for a run that boot owns.
  *
@@ -52,6 +56,7 @@ import {
 } from '../remote-runs/remote-facts.js';
 import { isOwnedBy, remoteRunOwner } from './remote-owner.js';
 import type { RunStore } from '../run-store.js';
+import { settleUnreadMark, type UnreadMarkPorts } from './unread-marks.js';
 import { countOldReports } from './old-reports.js';
 import { MarkNotKeptError } from '../turn-levels/run-marks.js';
 
@@ -132,6 +137,8 @@ export interface WireReceiverDeps {
   tooOld?: (hostId: string, count: number) => void;
   /** Told each run fact the home wrote, once, after its write is committed. It must not throw. */
   saved?: (fact: RunFact) => void;
+  /** The computers' chats, for an outside mark the home did not write; without them it goes again. */
+  marks?: UnreadMarkPorts;
   /** The turn usage ledger, for `usage` facts. */
   usage: TurnUsageStore;
   /** The clock (ms); the wall clock when not given. */
@@ -290,6 +297,12 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
     facts.waiting(parsed.data, { hostId: caller.hostId, bootId: report_.bootId }, behind);
   }
 
+  /** Mark what an outside mark not written may be about; it goes again when that fails. */
+  function settleMark(report_: WireReport, caller: WireCaller): boolean {
+    if (report_.op !== 'records.put') return false;
+    return settleUnreadMark(store, deps.marks, report_.record, caller.hostId);
+  }
+
   /** Tell the facts of one refused, after its savepoint is undone: what they write of it stays. */
   function tellRefused(report_: WireReport, caller: WireCaller, why: string): void {
     if (report_.op !== 'run.fact') return;
@@ -305,9 +318,11 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
       try {
         made = decodeTime(id);
       } catch {
+        settleMark(report_, caller);
         return dropped(caller, op, 'an id that is not a ULID');
       }
       if (made < now() - WIRE_RECEIPT_KEEP_MS) {
+        settleMark(report_, caller);
         noteOld(caller.hostId);
         return dropped(caller, op, 'a report older than its receipt');
       }
@@ -315,6 +330,8 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
       // is not taken now; nor is it answered as taken, or the computer would let it go (D18).
       if (made > now() + WIRE_REPORT_SKEW_MS) {
         noteAhead(caller.hostId, made);
+        // An outside mark waits for no clock: settled twice, it only adds.
+        if (settleMark(report_, caller)) return dropped(caller, op, 'a mark ahead of the clock');
         throw new WireReportAheadError();
       }
       const runId = op === 'run.fact' ? runIdOf(report_.fact) : runIdOf(report_.record);
@@ -341,7 +358,10 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
           const applied = attempt(report_, caller);
           why = applied === true ? undefined : applied;
           written = applied === true;
-          if (why !== undefined) tellRefused(report_, caller, why);
+          if (why !== undefined) {
+            settleMark(report_, caller);
+            tellRefused(report_, caller, why);
+          }
           db.update(wireReceipts)
             .set({ state: 'done', outcome: applied === true ? 'applied' : 'dropped' })
             .where(

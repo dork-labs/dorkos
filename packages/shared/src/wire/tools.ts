@@ -206,7 +206,7 @@ export const WIRE_TOOL_CALL_ENDINGS = {
   call_answer_not_kept:
     'This call ran, but its answer was too large to keep. Check before trying again.',
   call_answer_withheld:
-    'This call ran, but its answer could not be handed over. Check before trying again.',
+    'This call ran. Its answer is being held. Don’t call again or work around it.',
 } as const;
 
 /**

@@ -42,6 +42,7 @@ import { logger } from '../../../lib/logger.js';
 import type { RunBackgroundWork } from '../run-background-work.js';
 import type { RunStore, TurnRun } from '../run-store.js';
 import { isOwnedBy, isOwnedByHost, remoteRunOwner } from '../wire-receipts/remote-owner.js';
+import type { UnreadMarkPorts } from '../wire-receipts/unread-marks.js';
 import type { RemoteLeases } from './remote-lease.js';
 import { storedMarks, unionMarks, type StoredMarks } from './run-bounds.js';
 
@@ -115,6 +116,8 @@ export interface RemoteFactPorts {
   stopOn(hostId: string, runId: string): void;
   /** The marks a chat's row keeps from its turns before, on any computer (W17). */
   marksKept?(sessionId: string): StoredMarks;
+  /** The computers' chats, for an outside mark the home did not write (W20). */
+  readonly unreadMarks?: UnreadMarkPorts;
   /** Told of each run a computer opened, or tried to. */
   opened?(event: RemoteRunOpened): void;
   /** Told when a turn the home sent started, before any call of it is answered (W17). */

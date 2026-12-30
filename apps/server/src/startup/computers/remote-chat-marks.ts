@@ -23,6 +23,7 @@ import {
   storedTeammatesOf,
 } from '../../services/core/turn-power/chat-row/chat-turn-record.js';
 import { lastTurnHeld, noteTurnHold } from '../../services/core/turn-power/continuation-hold.js';
+import { noteTrustedRead } from '../../services/core/turn-power/live-outsider-turns.js';
 import { hasMarks, type TurnMarks } from '../../services/core/turn-power/turn-marks.js';
 import { getRunRecord } from '../../services/runs/index.js';
 import {
@@ -76,6 +77,16 @@ export function keepChatMarks(
   const rewrites = own !== undefined || marks.outsider === true;
   const limit = rewrites ? joinCeilings(chatKeyLimit(sessionId), own) : undefined;
   if (!raiseChatRow(sessionId, marks, limit)) throw new MarkNotKeptError();
+}
+
+/**
+ * Remember that a chat read outside words in a turn that may be over, so what it sends another
+ * chat later is held even after a clean turn ended its marks. The running turn is not marked by it.
+ *
+ * @param sessionId - The chat.
+ */
+export function noteReadElsewhere(sessionId: string): void {
+  noteTrustedRead(primaryOf(sessionId), { kind: 'unknown' });
 }
 
 /**
