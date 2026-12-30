@@ -309,6 +309,30 @@ describe('a held Codex turn and the held-only folders', () => {
     return Object.assign(controller, { toolTurn, stopWork: vi.fn(async () => 'ended') });
   };
 
+  it('keeps ordinary edits available when a helper marks a protected turn', async () => {
+    const controller = turnController();
+    const policy = await launch(
+      'helpers',
+      {
+        permissionCeiling: { asks: 'when-risky', reach: 'workspace' },
+      },
+      controller
+    );
+    expect(policy.held).toEqual(expect.arrayContaining(heldFolders()));
+    markRunningTurnOutsider('helpers');
+    expect(controller.signal.aborted).toBe(false);
+    expect(askEdit(policy, 'notes.md')).toHaveProperty('kind');
+    for (const folder of heldFolders()) {
+      expect(askEdit(policy, path.join(folder, 'index.js'))).toMatchObject({
+        refuse: { decision: 'decline' },
+      });
+    }
+    expect(askEscalation(policy, 'item/commandExecution/requestApproval')).toMatchObject({
+      refuse: { decision: 'decline' },
+    });
+    controller.toolTurn.finish();
+  });
+
   it('stops a turn that launched unheld when it is marked while it runs, and records it', async () => {
     const controller = turnController();
     await launch('mid-1', undefined, controller);
