@@ -409,7 +409,7 @@ test.describe('The request card @permissions', () => {
     expect(buttonBox!.width).toBeCloseTo(contentWidth, 0);
     await expect(
       card.getByText(
-        'This request can’t be shown in full. Decline it, then choose Ask again in the Inbox.'
+        'This request can’t be shown in full. Decline it, then ask again in the Inbox.'
       )
     ).toBeVisible();
     await pressAnswer(card.getByRole('button', { name: 'Decline' }));

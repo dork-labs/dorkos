@@ -139,7 +139,7 @@ export function HookApprovalCard({
         ) : (
           <p className="text-muted-foreground px-4 pb-3 text-xs">
             {approval.requestText === undefined
-              ? 'This request can’t be shown in full. Decline it, then choose Ask again in the Inbox.'
+              ? 'This request can’t be shown in full. Decline it, then ask again in the Inbox.'
               : "This request can't be shown in full, so it can't be allowed yet."}
           </p>
         )}

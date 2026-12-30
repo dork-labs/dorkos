@@ -183,10 +183,7 @@ describe('complete hook review', () => {
     expect(transport.denyApproval).toHaveBeenCalled();
   });
   it.each([
-    [
-      undefined,
-      'This request can’t be shown in full. Decline it, then choose Ask again in the Inbox.',
-    ],
+    [undefined, 'This request can’t be shown in full. Decline it, then ask again in the Inbox.'],
     ['on-card', "This request can't be shown in full, so it can't be allowed yet."],
   ] as const)('says what to do with a card whose request text is %s', (requestText, line) => {
     mount({ ...approval, requestText, cannotAllow: true });
