@@ -351,9 +351,9 @@ function loadGateDefaults() {
 
 /**
  * The machine-wide load gate (DOR-4209): every agent's heavy shell jobs (builds,
- * test suites, typechecks, installs, image builds, commits and pushes that run
- * hooks) wait in one first-come queue while the machine is busy, so several
- * agents on one computer stop starting heavy work at the same moment.
+ * test suites, typechecks, installs, image builds) wait in one first-come queue
+ * while the machine is busy, so several agents on one computer stop starting
+ * heavy work at the same moment.
  *
  * Only a person may change any of it: an agent that could would be letting its
  * own job past the wait. The gate only ever makes a job wait; it never refuses
