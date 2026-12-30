@@ -64,6 +64,7 @@ describe('obsolete approval settlement projection', () => {
 
   it('preserves the historical person grant while validating an actual committed expired settlement', () => {
     const ticket = f.service.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'fixture.old.delete',
       inputHash: 'owned',
       summary: 'Owned retired grant',
@@ -96,6 +97,7 @@ describe('obsolete approval settlement projection', () => {
 
   it('rejects an invalid expired context for pending, denied, unknown and sessionless rows', () => {
     const pending = f.service.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'fixture.old.delete',
       inputHash: 'pending',
       summary: 'Owned pending',
@@ -103,6 +105,7 @@ describe('obsolete approval settlement projection', () => {
     });
     expect(f.service.verdictDelivery(pending.approvalId, 'action_renamed')).toBeUndefined();
     const denied = f.service.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'fixture.old.delete',
       inputHash: 'denied',
       summary: 'Owned denied',

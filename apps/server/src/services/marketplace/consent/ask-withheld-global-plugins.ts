@@ -203,14 +203,14 @@ async function askForGlobalActivation(
   origin: Origin
 ): Promise<boolean> {
   const gateway = opts.approvals;
+  const shown = { effects: plugin.effects, bindsTo: plugin.bindsTo };
   const binding: ApprovalBinding = {
     capabilityId: GLOBAL_ACTIVATION_CAPABILITY_ID,
     // Bound to the same facts the stored entry digests, so a card granted for
     // one install can never be spent on another.
     inputHash: hashApprovalInput({
       packageName: plugin.name,
-      effects: plugin.effects,
-      bindsTo: plugin.bindsTo,
+      ...shown,
     }),
   };
   const ticket = gateway.request({
@@ -223,13 +223,13 @@ async function askForGlobalActivation(
       detail: describeGlobalActivationInFull(plugin, origin),
     },
     detail: describeGlobalActivationInFull(plugin, origin),
+    wholeRequest: { arguments: { packageName: plugin.name, effects: plugin.effects } },
   });
   logger.info('[Marketplace] Waiting on a person to allow a global package in every session', {
     packageName: plugin.name,
     approvalId: ticket.approvalId,
   });
 
-  const shown = { effects: plugin.effects, bindsTo: plugin.bindsTo };
   const deadline = new Date(ticket.expiresAt).getTime();
   for (;;) {
     const result = gateway.consume(ticket.token, binding);

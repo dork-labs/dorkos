@@ -1961,6 +1961,13 @@
       "when": 1798538998938,
       "tag": "20261229100958_key_files_setting",
       "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "6",
+      "when": 1798597200665,
+      "tag": "20261230022000_whole_caretaker",
+      "breakpoints": true
     }
   ]
 }

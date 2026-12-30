@@ -293,6 +293,7 @@ describe('capability approval hold (DOR-939)', () => {
       const shortLived = new ApprovalService(createTestDb(), { ttlMs: 60_000 });
       initCapabilityTierGate({ approvals: shortLived });
       const stale = shortLived.request({
+        wholeRequest: { arguments: {} },
         capabilityId: 'gated.destroy',
         inputHash: hashApprovalInput({ name: 'production' }),
         summary: 'Prober wants to destroy production',
@@ -329,6 +330,7 @@ describe('capability approval hold (DOR-939)', () => {
     // rather than minting one. Holding here would push a second inline card for a
     // card the person is already looking at, and park the turn on it.
     const undecided = approvals.request({
+      wholeRequest: { arguments: {} },
       capabilityId: 'gated.destroy',
       inputHash: hashApprovalInput({ name: 'production' }),
       summary: 'Prober wants to destroy production',

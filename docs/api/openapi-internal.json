@@ -25857,8 +25857,8 @@
         "tags": [
           "Approvals"
         ],
-        "summary": "Read everything a pending Marketplace card is about",
-        "description": "The full list behind a Marketplace summary card: every reinstall or install and everything it would run, written out whole and swept for secrets, as the approval is bound to it. Only while the card is pending; 404 for any other approval.",
+        "summary": "Read the request text behind a pending card",
+        "description": "The request text behind a pending card. Marketplace cards answer any caller. Other cards answer the person.",
         "parameters": [
           {
             "schema": {
@@ -25873,7 +25873,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Read everything a pending Marketplace card is about result",
+            "description": "Read the request text behind a pending card result",
             "content": {
               "application/json": {
                 "schema": {
@@ -25923,7 +25923,7 @@
             }
           },
           "404": {
-            "description": "`not_found`: no pending card with a full list has that id.\n\nSays:\n\n- `not_found` (`APPROVAL_FULL_LIST_NOT_FOUND`): “No waiting card has a full list.”",
+            "description": "`not_found`: no pending card with a request text this caller may read has that id.\n\nSays:\n\n- `not_found` (`APPROVAL_FULL_LIST_NOT_FOUND`): “No waiting card has a full list.”",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -57808,15 +57808,62 @@
         ]
       },
       "ApprovalFullDetailResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "text"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 200000
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "fields"
+                ]
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ApprovalRequestField"
+                }
+              }
+            },
+            "required": [
+              "kind",
+              "fields"
+            ]
+          }
+        ]
+      },
+      "ApprovalRequestField": {
         "type": "object",
         "properties": {
-          "text": {
-            "type": "string",
-            "maxLength": 200000
+          "name": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
           }
         },
         "required": [
-          "text"
+          "name",
+          "value"
         ]
       },
       "PermissionsResponse": {

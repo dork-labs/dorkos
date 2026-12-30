@@ -30,7 +30,7 @@ import type { PendingInteractionDTO } from '@dorkos/shared/types';
 import { createMockTransport } from '@dorkos/test-utils/mock-factories';
 import { setBlockBuddiesEnabled } from '@/layers/shared/lib';
 import { TransportProvider } from '@/layers/shared/model';
-import { clearAskReceipts, recordAskReceipt } from '@/layers/entities/attention';
+import { clearAskReceipts, recordAskReceipt, settleAsk } from '@/layers/entities/attention';
 import { InteractionAsk } from '../ui/InteractionAsk';
 import { AskList } from '../ui/AskList';
 import { AskStack } from '../ui/AskStack';
@@ -106,7 +106,12 @@ describe('the Ask card', () => {
     wrap(
       <InteractionAsk
         ask={ask('remote', {
-          interaction: { description: text, input, requestCode: 'K7MR-4XQ9-HT3W' },
+          interaction: {
+            toolName: 'Bash',
+            description: text,
+            input,
+            requestCode: 'K7MR-4XQ9-HT3W',
+          },
         })}
       />,
       {
@@ -116,7 +121,7 @@ describe('the Ask card', () => {
       }
     );
     expect(screen.getByText(text.trim()).className).not.toContain('truncate');
-    expect(screen.getByText(input)).toBeInTheDocument();
+    expect(screen.getByText('echo made-up')).toBeInTheDocument();
     expect(screen.getByText('K7MR-4XQ9-HT3W')).toBeInTheDocument();
     expect(
       screen.getByText('You’re answering from Safari on a phone over Remote Access.')
@@ -366,7 +371,7 @@ describe('whose face it wears', () => {
       <>
         <InteractionAsk ask={ask('one', { agentPath, cwd })} />
         <AskStack
-          items={[{ id: 'two', line: 'notes.md' }]}
+          items={[{ id: 'two', toolName: 'Read', input: '{"file_path":"notes.md"}' }]}
           headline="Read 2 files"
           asker={{ agentPath, cwd }}
           onAllowAll={vi.fn()}
@@ -388,6 +393,157 @@ describe('whose face it wears', () => {
   });
 });
 
+describe('the request on the card', () => {
+  const command = Array.from({ length: 60 }, (_, i) => `echo "line ${i + 1}"`).join('\n');
+  const shell = (id: string, extra: object = {}) =>
+    ask(id, {
+      toolName: 'Bash',
+      interaction: {
+        input: JSON.stringify({
+          command: `${command}\necho ${id}-end`,
+          description: 'Print lines',
+        }),
+        description: 'Print lines',
+        ...extra,
+      },
+    });
+
+  it('leads with the request', () => {
+    wrap(<InteractionAsk ask={shell('one')} agentName="Atlas" />);
+    const card = screen.getByTestId('interaction-ask');
+    expect(card).toHaveTextContent('Atlas wants to use Bash');
+    expect(card).toHaveTextContent('echo one-end');
+    expect(card.querySelector('.truncate, [class*="line-clamp"]')).toBeNull();
+  });
+
+  it('labels the agent\u2019s note', () => {
+    wrap(<InteractionAsk ask={shell('one')} />);
+    const note = document.querySelector('[data-slot="approval-request-note"]');
+    expect(note).toHaveTextContent('The agent says: Print lines');
+    expect(screen.getAllByText(/Print lines/)).toHaveLength(1);
+  });
+
+  it('shows a request with no input', () => {
+    const none = { toolName: 'mcp__notes__list', input: '{}' };
+    wrap(<InteractionAsk ask={ask('none', { interaction: { ...none, inputComplete: true } })} />);
+    expect(screen.getByText('Runs with no input.')).toBeInTheDocument();
+    expect(screen.getByText('Allow')).toBeInTheDocument();
+  });
+
+  it('leads to the chat when a request has no details', () => {
+    const open = vi.fn();
+    wrap(<InteractionAsk ask={shell('bare', { input: '{}' })} onOpenSession={open} />);
+    const card = screen.getByTestId('interaction-ask');
+    expect(card).toHaveTextContent('details didn\u2019t reach DorkOS');
+    const names = screen.getAllByRole('button').map((button) => button.textContent);
+    expect(names).toEqual(['Open chat', 'Don\u2019t allow']);
+    expect(screen.getByText('Open chat')).toHaveAttribute('data-variant', 'primary');
+    act(() => card.focus());
+    fireEvent.keyDown(card, { key: 'a' });
+    expect(transport.approveTool).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['fields', { requestedSchema: { type: 'object', properties: { team: { type: 'string' } } } }],
+    ['a link', { mode: 'url' as const, url: 'https://example.com/sign-in' }],
+    ['no schema', {}],
+  ])('leads to the chat for a form with %s', (_name, form) => {
+    const interaction = {
+      type: 'elicitation' as const,
+      id: 'form',
+      startedAt: NOW,
+      remainingMs: 600_000,
+      serverName: 'notes',
+      message: 'Pick a team',
+      ...form,
+    };
+    wrap(
+      <InteractionAsk
+        ask={{ sessionId: 'session-1', cwd: '/projects/notes', interaction }}
+        onOpenSession={vi.fn()}
+      />
+    );
+    expect(screen.queryByText('Allow')).toBeNull();
+    expect(screen.getByTestId('interaction-ask')).toHaveTextContent(
+      'MCP server notes says: Pick a team'
+    );
+    expect(screen.getByText('Open the chat to read and answer this request.')).toBeInTheDocument();
+  });
+
+  it('numbers each request in a group', () => {
+    wrap(<AskList asks={[shell('one'), shell('two')]} />);
+    const requests = document.querySelectorAll('[data-slot="ask-stack-request"]');
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).toHaveTextContent(/^1\. Bash.*echo one-end/);
+    expect(requests[1]).toHaveTextContent(/^2\. Bash.*echo two-end/);
+    expect(screen.getByText('Allow all 2')).toBeInTheDocument();
+  });
+
+  it('answers a group one by one when a request has no details', () => {
+    wrap(<AskList asks={[shell('one'), shell('two', { input: '{}' })]} onOpenSession={vi.fn()} />);
+    const card = screen.getByTestId('ask-stack');
+    expect(card).toHaveTextContent('Answer them one by one.');
+    expect(screen.queryByText(/^Allow all/)).toBeNull();
+    expect(screen.getByText('Open chat')).toBeInTheDocument();
+    act(() => void vi.advanceTimersByTime(400));
+    act(() => card.focus());
+    fireEvent.keyDown(card, { key: 'a' });
+    expect(transport.batchApprove).not.toHaveBeenCalled();
+  });
+
+  it('offers no Allow all on the network', () => {
+    wrap(<AskList asks={[shell('one'), shell('two')]} />, {
+      answerNeedsStepUp: true,
+      onNetwork: true,
+    });
+    expect(screen.queryByText(/^Allow all/)).toBeNull();
+    expect(screen.getByText('Don\u2019t allow any')).toBeInTheDocument();
+  });
+
+  it('waits a moment after a group changes, by button and by key', () => {
+    const allow = vi.fn();
+    const item = (id: string) => ({ id, toolName: 'Bash', input: '{"command":"echo ok"}' });
+    const props = { headline: 'Two', onAllowAll: allow, onDenyAll: vi.fn() };
+    const client = new QueryClient();
+    const tree = (ids: string[]) => (
+      <QueryClientProvider client={client}>
+        <TransportProvider transport={createMockTransport()}>
+          <AskStack {...props} items={ids.map(item)} />
+        </TransportProvider>
+      </QueryClientProvider>
+    );
+    const press = () => {
+      fireEvent.click(screen.getByText('Allow all 2'));
+      fireEvent.keyDown(screen.getByTestId('ask-stack'), { key: 'a' });
+    };
+    const view = render(tree(['one', 'two']));
+    act(() => void vi.advanceTimersByTime(400));
+    // The same count, but another request.
+    view.rerender(tree(['one', 'three']));
+    press();
+    expect(allow).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(400));
+    press();
+    expect(allow.mock.calls).toEqual([[['one', 'three']], [['one', 'three']]]);
+  });
+
+  it('counts only what is still waiting', async () => {
+    const all = [shell('one'), shell('two'), shell('three')];
+    wrap(<AskList asks={all.slice(1)} />);
+    act(() => {
+      recordAskReceipt('one', {
+        outcome: 'answered',
+        resolvedAt: '',
+        byThisWindow: true,
+        decision: 'allowed',
+      });
+      settleAsk(all[0]!);
+    });
+    expect(screen.getByText('Allow all 2')).toBeInTheDocument();
+    expect(screen.getByText('You allowed this')).toBeInTheDocument();
+  });
+});
+
 describe('a burst', () => {
   it('collapses one agent’s same-tool prompts into one card with Allow all', async () => {
     wrap(<AskList asks={[ask('tc-1'), ask('tc-2'), ask('tc-3')]} />);
@@ -396,7 +552,8 @@ describe('a burst', () => {
     expect(stack.dataset.askCount).toBe('3');
     expect(screen.queryByTestId('interaction-ask')).toBeNull();
 
-    fireEvent.click(screen.getByText('Allow all'));
+    act(() => void vi.advanceTimersByTime(400));
+    fireEvent.click(screen.getByText('Allow all 3'));
 
     await waitFor(() =>
       expect(transport.batchApprove).toHaveBeenCalledWith('session-1', ['tc-1', 'tc-2', 'tc-3'])

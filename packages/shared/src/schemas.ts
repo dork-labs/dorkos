@@ -2077,6 +2077,10 @@ export const ApprovalEventSchema = z
     toolCallId: z.string(),
     toolName: z.string(),
     input: z.string(),
+    inputComplete: z
+      .boolean()
+      .optional()
+      .describe("True when the runtime received the call's arguments."),
     requestCode: z
       .string()
       .optional()
@@ -2096,6 +2100,10 @@ export const ApprovalEventSchema = z
     alwaysAllowBreadth: AlwaysAllowBreadthSchema.optional().describe(
       'Whether "Always Allow" on an MCP tool covers that tool or every tool from its server'
     ),
+    alwaysAllowAdds: z
+      .array(z.string())
+      .optional()
+      .describe('What Always allow adds, one entry per change.'),
     remainingMs: z
       .number()
       .optional()
@@ -2160,6 +2168,10 @@ export const PendingInteractionDTOSchema = z
       parked: z.boolean().optional(),
       toolName: z.string(),
       input: z.string(),
+      inputComplete: z
+        .boolean()
+        .optional()
+        .describe("True when the runtime received the call's arguments."),
       requestCode: z
         .string()
         .optional()
@@ -2174,6 +2186,10 @@ export const PendingInteractionDTOSchema = z
       alwaysAllowScope: AlwaysAllowScopeSchema.optional(),
       /** See {@link AlwaysAllowBreadthSchema} — so a recovered card still asks which. */
       alwaysAllowBreadth: AlwaysAllowBreadthSchema.optional(),
+      alwaysAllowAdds: z
+        .array(z.string())
+        .optional()
+        .describe('What Always allow adds, one entry per change.'),
     }),
     z.object({
       type: z.literal('question'),
@@ -3556,6 +3572,14 @@ export const ToolCallPartSchema = z
     approvalAlwaysAllowBreadth: AlwaysAllowBreadthSchema.optional().describe(
       'Whether "Always Allow" covers this MCP tool or every tool from its server'
     ),
+    approvalAlwaysAllowAdds: z
+      .array(z.string())
+      .optional()
+      .describe('What Always allow adds, one entry per change.'),
+    approvalInputComplete: z
+      .boolean()
+      .optional()
+      .describe("True when the runtime received the call's arguments."),
     /**
      * How an approval interaction was ANSWERED, folded from the resolving
      * `interaction_resolved` event. This is what gives an answered approval an

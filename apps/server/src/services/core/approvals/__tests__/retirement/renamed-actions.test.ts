@@ -59,7 +59,11 @@ describe('exact obsolete-action approval retirement', () => {
       capabilityId: 'fixture.current.delete',
       inputHash: 'exact-current',
     };
-    const ticket = f.service.request({ ...binding, summary: 'Owned current action' });
+    const ticket = f.service.request({
+      wholeRequest: { arguments: {} },
+      ...binding,
+      summary: 'Owned current action',
+    });
     expect(f.service.grant(ticket.approvalId, 'owned-person')).toBeUndefined();
     expect(f.service.consume(ticket.token, { ...binding, inputHash: 'other' })).toEqual({
       outcome: 'mismatched',

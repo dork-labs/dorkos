@@ -138,6 +138,33 @@ export const INSTALL_SUMMARY: MarketplaceApprovalSummary = {
   ],
 };
 
+/** The approval whose card draws its request in parts. */
+export const SAMPLE_REQUEST_TEXT_ID = '01JZ0000000000000000000062';
+
+/** The request behind {@link SAMPLE_REQUEST_TEXT_ID}, as the server sends it. */
+export const SAMPLE_REQUEST_FIELDS = [
+  { name: 'event_id', value: 'k3j2h1g0f9e8d7c6b5a4' },
+  { name: 'calendar_id', value: 'primary' },
+  {
+    name: 'summary',
+    value:
+      'Quarterly planning with the whole team, the board observers, and the two new hires who start on Monday morning.\nBring the Q3 numbers.',
+  },
+  {
+    name: 'attendees',
+    value: JSON.stringify(
+      Array.from({ length: 12 }, (_, i) => ({
+        email: `person${i + 1}@acme.example`,
+        optional: i % 3 === 0,
+      })),
+      null,
+      2
+    ),
+  },
+  { name: 'access_token', value: '(hidden)' },
+  { name: 'send_updates', value: 'false' },
+];
+
 /** What "See everything it runs" opens in the playground. */
 export const SAMPLE_FULL_DETAIL = [
   'Asked by "DorkBot".',

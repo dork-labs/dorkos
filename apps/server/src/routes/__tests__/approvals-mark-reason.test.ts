@@ -74,6 +74,7 @@ beforeEach(() => {
   broadcast.mockReset().mockImplementation(() => {});
   approvals = new ApprovalService(createTestDb(), { markOffersNow: () => OFFERS });
   approvalId = approvals.request({
+    wholeRequest: { arguments: {} },
     capabilityId: 'connectors.execute_write',
     inputHash: 'h',
     summary: 'Send an email',
@@ -161,6 +162,7 @@ describe.each([
   beforeEach(() => {
     broadcast.mockClear();
     id = approvals.request({
+      wholeRequest: { arguments: {} },
       capabilityId,
       inputHash: capabilityId,
       summary: 'Post to a room',
@@ -201,6 +203,7 @@ describe.each([
 
 it('any other action’s detail still reaches every reader', async () => {
   const id = approvals.request({
+    wholeRequest: { arguments: {} },
     capabilityId: 'operator.config_patch',
     inputHash: 'c',
     summary: 'Change settings',
