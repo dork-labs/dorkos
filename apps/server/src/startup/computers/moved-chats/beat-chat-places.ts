@@ -5,13 +5,8 @@
  *
  * @module startup/computers/moved-chats/beat-chat-places
  */
-import { and, eq, gte, heartbeatBeats, inArray, sessionMetadata, type Db } from '@dorkos/db';
-import type { TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
-import { READ_ONLY_LEVEL, levelOfMode, stricterLevel } from '@dorkos/shared/permission-semantics';
-import type { DeclaredModes } from '@dorkos/shared/permission-semantics';
-import { forwardedRuntimeOf } from '@dorkos/shared/wire/reads';
+import { and, eq, gte, heartbeatBeats, type Db } from '@dorkos/db';
 import { zonedDay } from '@dorkos/shared/working-hours';
-import { runtimeRegistry } from '../../../services/core/runtime-registry.js';
 import type { BeatChatPlaces } from '../../../services/heartbeats/moved-chat/moved-beat-chat.js';
 import {
   staysForGood,
@@ -20,16 +15,10 @@ import {
 import { everyIdOf } from '../../../services/session/resolution/session-key-registry.js';
 import { localBirthGuard } from '../agent-run-starts.js';
 import { remoteTargetsNow } from '../remote-hand-over.js';
+import { registeredModes, strictestModeOf, type ModesOf } from './chat-mode-level.js';
 
 /** Longer than any local day, so a day's first beat is never missed. */
 const A_DAY_AND_MORE_MS = 27 * 60 * 60_000;
-
-/** A runtime's declared modes from this home's registry. */
-function registeredModes(type: string): DeclaredModes | undefined {
-  return runtimeRegistry.has(type)
-    ? runtimeRegistry.get(type).getCapabilities().permissionModes
-    : undefined;
-}
 
 /**
  * Build {@link BeatChatPlaces}.
@@ -42,16 +31,9 @@ function registeredModes(type: string): DeclaredModes | undefined {
 export function createBeatChatPlaces(
   db: Db,
   sources: () => RemoteTargetSources | undefined = remoteTargetsNow,
-  modesOf: (type: string) => DeclaredModes | undefined = registeredModes,
+  modesOf: ModesOf = registeredModes,
   now: () => number = Date.now
 ): BeatChatPlaces {
-  /** The level of the mode set on a chat, `undefined` for none; one that can't be read is the strictest. */
-  const levelOf = (row: { runtime: string | null; mode: string | null }) => {
-    if (row.mode === null) return undefined;
-    const type = row.runtime && (forwardedRuntimeOf(row.runtime)?.runtimeType ?? row.runtime);
-    const modes = type ? modesOf(type) : undefined;
-    return (modes && levelOfMode(modes, row.mode)) ?? READ_ONLY_LEVEL;
-  };
   return {
     staysBehind(sessionId, agentId) {
       const from = sources();
@@ -84,17 +66,7 @@ export function createBeatChatPlaces(
         ? null
         : (hostOf(sessionId) ?? from.placementOf(agentId)?.hostId ?? null);
       if (earlier.every((chat) => hostOf(chat) === here)) return undefined;
-      return db
-        .select({ runtime: sessionMetadata.runtime, mode: sessionMetadata.permissionMode })
-        .from(sessionMetadata)
-        .where(inArray(sessionMetadata.sessionId, earlier.flatMap(everyIdOf)))
-        .all()
-        .map(levelOf)
-        .filter((level): level is TurnPermissionLevel => level !== undefined)
-        .reduce<TurnPermissionLevel | undefined>(
-          (strictest, level) => (strictest ? stricterLevel(strictest, level) : level),
-          undefined
-        );
+      return strictestModeOf(db, earlier, modesOf);
     },
   };
 }

@@ -445,6 +445,7 @@ export async function startComputer(options: StartComputerOptions): Promise<Comp
     const turns = createComputerTurnPort({
       meshCore: () => ports.agents,
       roomSessionPlace: () => undefined,
+      homeSavesTodos: wire !== undefined,
       registry: runtimeRegistry,
       // Over the wire the home answers asks and stops single items through this face (W20 S2).
       ...(wire

@@ -4,7 +4,7 @@
  * native ask answered once, a stop, and a start that cannot be saved. Only the runtime and the socket are
  * fakes, and the agent's folder comes in as test ports until S4.
  */
-import { generateKeyPairSync } from 'node:crypto';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,7 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { ulid } from 'ulidx';
 import { FakeAgentRuntime } from '@dorkos/test-utils';
 import { hashApprovalInput } from '@dorkos/shared/approval-text';
-import type { RunFact } from '@dorkos/shared/turn-port';
+import { wireOriginOf, type RunFact } from '@dorkos/shared/turn-port';
 import type { StreamEvent } from '@dorkos/shared/types';
 import { env } from '../env.js';
 import { openComputerDb, startComputer, type ComputerEntry } from '../computer-entry.js';
@@ -152,6 +152,31 @@ describe('a turn the home starts on an agent computer', () => {
       10_000
     );
     expect(runtime.sendMessage).toHaveBeenCalledTimes(1);
+  }, 30_000);
+
+  it('runs a to-do, in a chat of its own or the Direct chat, only as the home’s to-dos are sent', async () => {
+    const todo = {
+      origin: { kind: 'chat-message' },
+      wireOrigin: wireOriginOf({ kind: 'chat-message' }),
+      unattended: true,
+      permissionCeiling: 'runtime-default',
+    } as const;
+    const send = async (over: Parameters<TestHome['start']>[3]) => {
+      const runId = ulid();
+      const sessionId = randomUUID();
+      await home.putCopy(runId, { sessionId });
+      return home.start(runId, agentHome, false, { ...todo, sessionId, ...over });
+    };
+    const askedByRef = 'dork:todo:01KJXYKJYW4N8QGQ5W4GB6YA02';
+    // Attended, or marked in the Direct chat, it is no to-do's start.
+    const refused = expect.objectContaining({ code: 'internal' });
+    expect(await send({ unattended: undefined })).toEqual(refused);
+    expect(await send({ askedByRef, carriedMarks: { outsider: true } })).toEqual(refused);
+    expect(heard).toEqual([]);
+
+    expect(await send({ carriedMarks: { outsider: true } })).toEqual({ accepted: true });
+    expect(await send({ askedByRef })).toEqual({ accepted: true });
+    await vi.waitFor(() => expect(heard).toHaveLength(2), 10_000);
   }, 30_000);
 
   it('stops at the home’s word, and the run ends as stopped', async () => {

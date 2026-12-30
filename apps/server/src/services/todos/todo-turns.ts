@@ -82,6 +82,8 @@ export interface TodoTurnLaunch {
 export type PreparedTodo = Omit<WakeRequest['start'], 'origin'> & {
   /** Present only when preparation minted a separate chat. Never part of a saved wake. */
   reserveChat?: (tx: DbTransaction, turn: TodoTurnRow) => void;
+  /** Whether the chat it was given is still the right one. Never part of a saved wake. */
+  placeHolds?: () => boolean;
 };
 
 /** An agent's queue settings and the install stop, as the runner reads them. */
@@ -453,7 +455,7 @@ export class TodoTurns {
    */
   private commitStart(row: TodoRow, turn: TodoTurnRow, prepared: PreparedTodo): TodoTurnOutcome {
     const { agentId, chargedTo } = turn;
-    const { reserveChat, ...start } = prepared;
+    const { reserveChat, placeHolds, ...start } = prepared;
     return this.deps.db.transaction((tx) => {
       // Its waiting row is its claim: gone means a newer request replaced it, and that one runs.
       if (!this.ledger.stillWaiting(turn.id))
@@ -463,8 +465,10 @@ export class TodoTurns {
         this.ledger.take(turn.id);
         return { status: 'none' as const, reason: 'changed' };
       }
-      // Its words or bounds changed while the launch was settled: the next pass builds it again.
-      if (!samePrompt(current, row)) return { status: 'retry' as const, reason: 'changed' };
+      // Its words, its bounds or its agent's place changed while the launch was settled: the next
+      // pass builds it again.
+      if (!samePrompt(current, row) || placeHolds?.() === false)
+        return { status: 'retry' as const, reason: 'changed' };
       const blocked = this.blocked(current, turn);
       if (blocked) return blocked;
       if (chargedTo !== null && !this.deps.sharedBudget(chargedTo)) {
