@@ -53,11 +53,18 @@ const ADAPTER_REFUSAL =
  * Give-ups that wait first, each with its reason. The warm-slot wait
  * (DOR-3012) ends a turn as `warm-ceiling` only after 45 minutes with no
  * process free; it is a wait on memory with a long bound, kept by the ADR.
+ *
+ * `claude_agents_full` is no give-up: it only names the limit in the status a
+ * waiting turn sends. The match holds `reason:`, so a refusal code is still caught.
  */
 const ALLOWED: readonly { file: string; match: string }[] = [
   { file: 'runtimes/claude-code/sessions/session-pump-contract.ts', match: "'warm-ceiling'" },
   { file: 'runtimes/claude-code/sessions/session-pump-registry.ts', match: "'warm-ceiling'" },
   { file: 'runtimes/claude-code/sessions/slot-wait/open-turn-window.ts', match: "'warm-ceiling'" },
+  {
+    file: 'runtimes/claude-code/sessions/slot-wait/open-turn-window.ts',
+    match: "reason: 'claude_agents_full'",
+  },
 ];
 
 /** A hit the allow list names. */
