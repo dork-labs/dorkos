@@ -202,6 +202,10 @@ it('tells a raised mark from any other change', () => {
   expect(onlyRaisesMarks(RULES, MARKED)).toBe(true);
   expect(onlyRaisesMarks(RULES, mated)).toBe(true);
   expect(onlyRaisesMarks(mated, RULES)).toBe(false);
+  // What a list holds counts, never its order: each side adds to its own.
+  const holds = (...held: string[]) => ({ ...MARKED, tools: { ...MARKED.tools, held } });
+  expect(onlyRaisesMarks(holds('a', 'c'), holds('a', 'b', 'c'))).toBe(true);
+  expect(onlyRaisesMarks(holds('a', 'c'), holds('a', 'b'))).toBe(false);
   // The tier follows a teammate's mark, and nothing else raises it.
   expect(onlyRaisesMarks(RULES, { ...RULES, tier: 'teammate' })).toBe(false);
   expect(onlyRaisesMarks(RULES, { ...MARKED, unknown: 1 } as never)).toBe(false);

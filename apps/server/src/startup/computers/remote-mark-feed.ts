@@ -16,8 +16,8 @@
 import { logger } from '../../lib/logger.js';
 import type { RemoteRunRules } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
 import {
-  chatMarkRose,
   followRunningTurn,
+  giveBackMarks,
   lateMarksOf,
   type LateMarks,
 } from '../../services/core/turn-power/running-turn-marks.js';
@@ -60,6 +60,23 @@ export class RemoteMarkFeed {
   }
 
   /**
+   * A run's rules are about to be built for the first time: whatever landed on another run of its
+   * chat that is over before its turn started goes back to the chat first, so they have it.
+   *
+   * @param runId - The run.
+   * @param sessionId - Its chat.
+   */
+  starting(runId: string, sessionId: string): void {
+    const chat = primaryOf(sessionId);
+    const store = getRunRecord()?.store;
+    for (const [other, followed] of [...this.following]) {
+      if (other === runId || primaryOf(followed.sessionId) !== chat) continue;
+      const run = store?.get(other);
+      if (!run || (run.startedAt === null && run.status !== 'starting')) this.letGo(other);
+    }
+  }
+
+  /**
    * Follow a run no longer. What landed on one whose turn never started goes back to its chat.
    *
    * @param runId - The run.
@@ -68,7 +85,7 @@ export class RemoteMarkFeed {
     const landed = this.following.get(runId);
     this.following.delete(runId);
     if (!landed?.landed || getRunRecord()?.store.get(runId)?.startedAt != null) return;
-    chatMarkRose(landed.sessionId, landed.landed, mergeMarks);
+    giveBackMarks(landed.sessionId, landed.landed, mergeMarks);
   }
 
   private follow(runId: string, followed: Followed): void {

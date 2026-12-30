@@ -87,7 +87,14 @@ export function onlyRaisesMarks(before: RulesCopyRules, after: RulesCopyRules): 
     notAfter: 0,
   } as const;
   const raised = withMarksOf({ ...structuredClone(before), ...envelope }, after);
-  return isDeepStrictEqual({ ...raised, version: 1 }, { ...after, ...envelope });
+  return isDeepStrictEqual(inOrder({ ...raised, version: 1 }), inOrder({ ...after, ...envelope }));
+}
+
+/** Rules with what they list put in one order: the home and this computer may add in another. */
+function inOrder(rules: TurnRules): object {
+  const teammate = rules.marks.teammate.map((origin) => JSON.stringify(origin)).sort();
+  const held = [...rules.tools.held].sort();
+  return { ...rules, marks: { ...rules.marks, teammate }, tools: { ...rules.tools, held } };
 }
 
 /** Whether a copy differs from the one before only in its version, its life and raised marks. */

@@ -79,11 +79,15 @@ export function followRunningTurn(
   primary: string,
   refresh: RefreshHeld
 ): void {
+  const known = late.get(primary);
   // Drop what is no longer held, so an idle server keeps no list of ended turns.
   marksRose();
   followed.add({ ids: new Set(ids), refresh });
   for (const id of ids) noteHeld(id, primary);
+  const now = late.get(primary);
   late.delete(primary);
+  // One dropped just now gave its chat a mark back, which the object built before that is without.
+  if (now !== undefined && now !== known) raiseFollowed(primary, now);
 }
 
 /** Remember one id of a chat that held an object, newest last. */
@@ -168,15 +172,43 @@ export function chatMarkRose(
   const primary = heldBefore.get(chatId);
   if (primary === undefined) return;
   for (const turn of followed) if (turn.ids.has(chatId)) return;
+  keepLate(primary, { marks, letThrough, note: raised.note === true }, merge);
+  if (marks.outsider === true) outsiderListener?.late(primary);
+}
+
+/** Add what landed on a chat to what its next turn starts with. */
+function keepLate(
+  primary: string,
+  landed: LateMarks,
+  merge: (a: TurnMarks, b: TurnMarks) => TurnMarks
+): void {
   const had = late.get(primary) ?? { marks: {}, letThrough: false };
   late.delete(primary);
   late.set(primary, {
-    marks: merge(had.marks, marks),
-    letThrough: had.letThrough || letThrough,
-    note: had.note === true || raised.note === true,
+    marks: merge(had.marks, landed.marks),
+    letThrough: had.letThrough || landed.letThrough,
+    note: had.note === true || landed.note === true,
   });
   if (late.size > MEMORY) late.delete(late.keys().next().value!);
-  if (marks.outsider === true) outsiderListener?.late(primary);
+}
+
+/**
+ * Give a chat back what landed on a turn of it that is over before it started: to every turn it
+ * holds now, and always to its next one too, since what it holds may be only the work an earlier
+ * turn left running. No new mark: a store took each of these when it landed.
+ *
+ * @param chatId - The chat.
+ * @param landed - What the turn had taken.
+ * @param merge - Adds one set of marks to another.
+ */
+export function giveBackMarks(
+  chatId: string,
+  landed: LateMarks,
+  merge: (a: TurnMarks, b: TurnMarks) => TurnMarks
+): void {
+  raiseFollowed(chatId, landed);
+  keepLate(heldBefore.get(chatId) ?? chatId, landed, merge);
+  if (landed.marks.outsider === true) outsiderListener?.late(heldBefore.get(chatId) ?? chatId);
 }
 
 /**

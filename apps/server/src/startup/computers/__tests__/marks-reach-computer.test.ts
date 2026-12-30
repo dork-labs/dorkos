@@ -206,6 +206,20 @@ describe('a person’s own message after a turn that read outside words', () => 
     expect(heldBy(a, said.runId)?.marks.outsider).toBe(true);
   });
 
+  it('starts with one that landed on a message cancelled before it started', async () => {
+    const { a, agentId } = await home.twoComputers();
+    const first = home.say(agentId, 'Now sweep.', undefined, TYPED);
+    await home.until(() => a.ran(first.runId), 60_000);
+    noteSwitchRead(first.chat, undefined, 'off');
+    await home.pass(1_000);
+    const { store } = getRunRecord()!;
+    store.move(home.run(first.runId), 'cancelled', { leaseUntil: null, endedAt: store.stamp() });
+    const next = home.say(agentId, 'Mop instead.', first.chat, TYPED);
+    // Its very first copy has it, not one sent after the home forgot the cancelled run.
+    await home.until(() => a.ran(next.runId), 60_000);
+    expect(heldBy(a, next.runId)?.outsideText.letThrough).toBe(true);
+  });
+
   it('takes one that lands before it started, and keeps it', async () => {
     const { a, agentId } = await home.twoComputers();
     const said = home.say(agentId, 'Now sweep.', undefined, TYPED);
