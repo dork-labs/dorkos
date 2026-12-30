@@ -37,7 +37,7 @@ R2=age1zvkyg2lqzraa2lnjvqej32nkuu0ues2s82hzrye869xeexvn73equnujwj
 cat >"$tmp/gh" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$GH_LOG"
-[ "$1" = pr ] && [ "$2" = comment ] && exit 0 # review-gh.sh's verdict comment
+[ "$1" = pr ] && [ "$2" = comment ] && exit "${FAKE_COMMENT_RC:-0}" # review-gh.sh's comments
 # review-gh.sh's head-move check: the head is still the reviewed one.
 [ "$1" = pr ] && [ "$2" = view ] && { echo "$REVIEW_HEAD_SHA"; exit 0; }
 [ "$1" = api ] || { echo "stub gh: unexpected $*" >&2; exit 1; }
@@ -232,6 +232,8 @@ check 'helper: the file is private' 600 "$(stat -c %a "$fdir/findings.txt" 2>/de
 check 'helper: never calls gh with the details' "" "$(cat "$hlog")"
 check 'helper: does not echo the details' no "$(has "$out" CANARY-7f3e9)"
 
+call_helper summary '1 important, 0 nits'
+check 'helper: the summary is posted' 0 "$rc"
 call_helper security-verdict fail 1 auth
 check 'helper: a fail after saving details is posted' 0 "$rc"
 check 'helper: the verdict comment carries no detail' no "$(has "$(cat "$hlog")" CANARY-7f3e9)"
@@ -247,6 +249,7 @@ call_helper security-verdict fail 1 auth
 check 'helper: details saved for another head do not count' 2 "$rc"
 
 save $H "$CANARY"
+call_helper summary 'No blocking issues found'
 mkdir -p "$fdir.first" && printf '%s\n' "$CANARY" >"$fdir.first/findings.txt" && printf '%s\n' "$H" >"$fdir.first/head"
 call_helper security-verdict pass 0
 check 'helper: a pass is posted' 0 "$rc"
@@ -255,6 +258,56 @@ check 'helper: a pass discards saved details' no "$([ -e "$fdir/findings.txt" ] 
 # the retry's own pass is the final word, so they must not be sent either.
 check 'helper: a pass discards the first attempt'"'"'s set-aside details too' 'no no' \
   "$([ -e "$fdir.first/findings.txt" ] && echo yes || echo no) $([ -e "$fdir.first/head" ] && echo yes || echo no)"
+
+# A verdict with no summary before it is refused once, then goes through: the
+# review check needs the summary, but pr-gates needs the verdict more.
+posted_verdict() { grep -q 'dorkos-security-verdict' "$hlog" && echo yes || echo no; }
+rm -rf "$fdir" "$fdir.first"
+call_helper security-verdict pass 0
+check 'helper: a verdict with no summary is refused' 2 "$rc"
+check 'helper: and never reaches gh' "" "$(cat "$hlog")"
+check 'helper: and says the summary is missing' yes "$(has "$out" 'no summary with a severity tally has been posted')"
+call_helper security-verdict pass 0
+check 'helper: the second time it is posted' '0 yes' "$rc $(posted_verdict)"
+
+rm -rf "$fdir"
+call_helper security-verdict pass 0
+call_helper summary 'No blocking issues found'
+check 'helper: a summary posted after the refusal' 0 "$rc"
+call_helper security-verdict pass 0
+check 'helper: and then the verdict' '0 yes' "$rc $(posted_verdict)"
+
+rm -rf "$fdir"
+FAKE_COMMENT_RC=1 call_helper summary 'No blocking issues found'
+check 'helper: a summary gh could not post fails' 1 "$rc"
+call_helper security-verdict pass 0
+check 'helper: and does not count as posted' 2 "$rc"
+
+rm -rf "$fdir"
+call_helper summary 'Reviewed the change, all good'
+check 'helper: a summary with no tally is posted' 0 "$rc"
+call_helper security-verdict pass 0
+check 'helper: but does not count' 2 "$rc"
+tally=$(sed -n "s/^TALLY_RE='\(.*\)'\$/\1/p" "$HELPER")
+check 'helper: the tally pattern is the one the workflow looks for' yes \
+  "$([ -n "$tally" ] && grep -qF "grep -qE '$tally'" "$repo_root/.github/workflows/claude-code-review.yml" && echo yes || echo no)"
+
+rm -rf "$fdir"
+mkdir -p "$fdir" && printf '%s\n' "$OLD" >"$fdir/summary-posted"
+call_helper security-verdict pass 0
+check 'helper: a summary for another head does not count' 2 "$rc"
+
+rm -rf "$fdir"
+save $H "$CANARY"
+call_helper security-verdict pass 0
+check 'helper: the refused pass keeps the saved details' yes "$([ -s "$fdir/findings.txt" ] && echo yes || echo no)"
+
+# Nowhere to keep the note (a file where the directory should be): never refuse.
+rm -rf "$fdir"
+: >"$fdir"
+call_helper security-verdict pass 0
+check 'helper: a note that cannot be written refuses nothing' '0 yes' "$rc $(posted_verdict)"
+rm -f "$fdir"
 
 call_helper security-findings ''
 check 'helper: empty details are refused' 2 "$rc"
