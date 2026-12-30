@@ -461,7 +461,8 @@ describe('J-12 — two writers on one repo', () => {
     // The parent is the reader: a tight synchronous poll for as long as the two
     // writers are running.
     const observed = new Map<string, number>();
-    let missing = 0;
+    // Failed reads by error code: ENOENT is a gap, EPERM or EBUSY is a lock (DOR-5802).
+    const failedReads: Record<string, number> = {};
     const deadline = Date.now() + 60_000;
     while (!(existsSync(stale.donePath) && existsSync(current.donePath))) {
       if (Date.now() > deadline) throw new Error('the writers never finished');
@@ -469,8 +470,9 @@ describe('J-12 — two writers on one repo', () => {
         try {
           const bytes = readFileSync(codexHooks, 'utf8');
           observed.set(bytes, (observed.get(bytes) ?? 0) + 1);
-        } catch {
-          missing++;
+        } catch (error) {
+          const code = (error as NodeJS.ErrnoException).code ?? String(error);
+          failedReads[code] = (failedReads[code] ?? 0) + 1;
         }
       }
     }
@@ -480,7 +482,7 @@ describe('J-12 — two writers on one repo', () => {
     expect(observed.size).toBeGreaterThan(0);
     // Rename replaces the file rather than emptying and refilling it, so a reader
     // never finds the path unoccupied either.
-    expect({ missing }).toEqual({ missing: 0 });
+    expect(failedReads).toEqual({});
 
     const strangers = [...observed.keys()]
       .filter((bytes) => bytes !== alphaOnly && bytes !== bothPlugins)
