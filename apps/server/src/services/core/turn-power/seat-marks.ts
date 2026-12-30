@@ -17,7 +17,9 @@ import {
   lastTurnHeld,
   writeMovedChatHold,
 } from './continuation-hold.js';
+import { carryEverRead } from './live-outsider-turns.js';
 import { carryEverSources } from './turn-start-marks.js';
+import { primaryOf } from '../../session/resolution/session-key-registry.js';
 
 /**
  * Give `to` every mark `from` carries: its recorded level, merged stricter, and every source
@@ -32,6 +34,20 @@ import { carryEverSources } from './turn-start-marks.js';
 export function carrySessionMarks(from: string, to: string): void {
   carryTurnLevel(from, to);
   carryEverSources(from, to);
+}
+
+/**
+ * {@link carrySessionMarks} for a fresh session that starts with a summary of the old one, so with
+ * its words: it keeps that the old one read text from outside, past its own clean turns, as the
+ * old one does.
+ *
+ * @param from - The session being continued.
+ * @param to - The fresh session that continues it.
+ */
+export function carrySummaryMarks(from: string, to: string): void {
+  // Before the turn level: an outside mark it carries adds a source, and would open the set.
+  carryEverRead(primaryOf(from), primaryOf(to));
+  carrySessionMarks(from, to);
 }
 
 /**
@@ -66,6 +82,6 @@ export function carryAccountMoveMarks(from: string, to: string): () => void {
  * @param to - The new chat.
  */
 export function carryMovedChatMarks(tx: DbTransaction, from: string, to: string): void {
-  carryTurnLevel(from, to);
+  carrySummaryMarks(from, to);
   writeMovedChatHold(tx, from, to, chatHoldsOutsideText(from));
 }

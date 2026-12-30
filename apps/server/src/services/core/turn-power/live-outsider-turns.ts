@@ -270,6 +270,21 @@ function noteEverRead(sessionId: string): void {
 }
 
 /**
+ * Give a chat that continues another, with its summary in front of it, what the old chat ever
+ * read: that it did, and a set that opens empty when the old chat's was recorded, so the sources
+ * then carried to it (`carryEverSources`) are the old chat's own. A set that was not recorded opens
+ * nothing: the new chat's is unknown too.
+ *
+ * @param from - The chat being continued, by its first id.
+ * @param to - The chat that continues it, by its first id.
+ */
+export function carryEverRead(from: string, to: string): void {
+  if (from === to) return;
+  if (everRead.has(from)) noteEverRead(to);
+  if (everSources.has(from)) openEverSources(to, false);
+}
+
+/**
  * Chat (by its first id) → every distinct source it ever took outside text from, this process
  * (spec `fewer-asks` §8.2, condition 1): its reads, and what each of its turns started with. A
  * message it sends carries this set with its hold. Bounded like {@link everRead}; a chat with no
