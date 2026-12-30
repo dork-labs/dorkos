@@ -45,6 +45,11 @@ import { portOf, type RecordAgent, type RecordContext, type RecordPorts } from '
 /** A tool name another computer's row may show: a tool id, never a sentence (MCP names fit). */
 const PLAIN_TOOL_NAME = /^[A-Za-z0-9_.:-]{1,128}$/u;
 
+/** Whether another computer's record came once the run it names was over. */
+function cameLate({ local, run }: RecordContext): boolean {
+  return local !== true && (run?.status === 'ended' || run?.status === 'settled');
+}
+
 /** What today's Activity lines by DorkOS and by an advisor call their actor. */
 const DORKOS_LABEL = 'DorkOS';
 const ADVISOR_LABEL = 'Account advisor';
@@ -108,7 +113,8 @@ export function agentOfRecord(record: ComputerRecord, ports: RecordPorts): Recor
  * as today; or a runtime's tool call, its actor the record's agent at its home,
  * or an agent DorkOS cannot name when a runtime acted. With no run (R1), its
  * actor and runtime are the space's answer (`runless.ts`), DorkOS when it has
- * no agent, and the row says it had no run.
+ * no agent, and the row says it had no run. Another computer's that came once its run was over
+ * says so, with the time that computer gives.
  *
  * @param record - The checked record.
  * @param ports - The registered ports.
@@ -175,6 +181,7 @@ export function writeToolUse(
       ...(ctx.reportedBy ? { reportedBy: ctx.reportedBy } : {}),
       ...(entry.phase ? { phase: entry.phase } : {}),
       ...(runless ? { runless: { claimDiffered: runless.claimDiffered } } : {}),
+      ...(cameLate(ctx) ? { cameLate: { computerTime: record.at } } : {}),
     },
     entry.outcome,
     shownOptional(entry.error, ctx)

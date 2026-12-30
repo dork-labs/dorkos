@@ -118,8 +118,16 @@ describe('a tool call that arrives once its run is over', () => {
       sessionId: CHAT,
       agentPath: '/agents/ada',
       reportedBy: { via: 'computer', hostId: HOST },
+      cameLate: { computerTime: NOW },
     });
     expect(store.get(run.id)).toEqual(run);
+  });
+
+  it('is told apart from one that arrives while its run is live', () => {
+    const run = lostRun();
+    db.update(turnRuns).set({ status: 'running' }).where(eq(turnRuns.id, run.id)).run();
+    receiver.receive(toolUse(run), { hostId: HOST });
+    expect(toolCall.mock.calls[0]![0]).not.toHaveProperty('cameLate');
   });
 
   it('is still one row when it is sent again to a home that restarted before it answered', () => {

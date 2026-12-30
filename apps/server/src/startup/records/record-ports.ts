@@ -158,7 +158,7 @@ function readersOfChat(db: Db, chatId: string): readonly (string | undefined)[] 
  *   §5.5, DOR-5152). {@link wireRecordPorts} wires it here; its own test imports it.
  */
 export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
-  { agentPath, phase, runless, ...call },
+  { agentPath, phase, runless, cameLate, ...call },
   outcome,
   error
 ) => {
@@ -171,7 +171,9 @@ export const writeRuntimeToolCall: NonNullable<RecordPorts['toolCall']> = (
       : runless
         ? accounts.system()
         : accounts.unidentified(`A ${call.runtime} session outside any agent's home`);
-  const reason = runless ? runlessReason(runless.claimDiffered) : undefined;
+  const reason = runless
+    ? runlessReason(runless.claimDiffered)
+    : cameLate && lateReason(cameLate.computerTime);
   if (phase === undefined) {
     recordRuntimeToolCall({ ...call, actor, ...(reason ? { reason } : {}) }, outcome, error);
     return;
@@ -206,6 +208,21 @@ function runlessReason(claimDiffered: boolean): string {
   return claimDiffered
     ? 'The call named no turn, and the computer’s account of who made it differs from DorkOS’s own record'
     : 'The call named no turn';
+}
+
+/** The last moment a date can hold, in epoch milliseconds: a computer's word may be past it. */
+const LAST_DATE_MS = 8.64e15;
+
+/**
+ * What a row that came once its run was over says: that it came late, and when the computer says
+ * the call was made. That is the computer's own clock; the row's time is this home's.
+ */
+function lateReason(computerTime: number): string {
+  const said =
+    computerTime <= LAST_DATE_MS
+      ? `the computer says it was made at ${new Date(computerTime).toISOString()}`
+      : 'the computer gave no time that can be read';
+  return `Came after its turn ended; ${said}`;
 }
 
 /** What a row in each phase says, around the tool's already-cleaned name. */
