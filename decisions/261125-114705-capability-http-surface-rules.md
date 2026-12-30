@@ -94,6 +94,26 @@ Decided with Security and the architect on DOR-5594 and DOR-5595. It lands with 
     - It is never written to a log, an audit row, an error or an answer.
     - It is not a request fact: amendment 5 stands, and the pinned list of yes/no answers does not grow. It has a pinned test of its own.
 
+## Amendment (2026-12-30, DOR-5549): the mini app's own doors, `callerBar: 'mini-app'`
+
+Decided by the architect on DOR-5549, for the routes moved under DOR-4978. It is built and enforced by code and pinned tests.
+
+17. **A mini app's own routes sit behind one caller bar, `mini-app`.** They are its saved data, secrets, settings and video links, `api.forward` and `api.rooms`. The capability names one door from a closed list (`miniAppDoor`, `packages/shared/src/capability-mini-app-bar.ts`), and the mount runs that door's check on the real request, for the mini app the path names (`routes/mini-app-bar.ts`).
+    - **The path says which mini app it is, and the caller is a person or an agent.** The bar does not prove which mini app's code made a call. The `X-DorkOS-Extension` header may only refuse: a write stamped with another mini app's id is refused, a call with no stamp is read as the app's own, and nothing is allowed because of the header.
+    - **Who passes:**
+
+      | Doors                                                                       | Who passes                                                                                                                                    |
+      | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+      | `own-write` (saved data, secrets, settings)                                 | An agent DorkOS verified. With login on, anyone else needs a person's session, so an API key alone does not pass.                             |
+      | `window` (a video link)                                                     | A person's own DorkOS window. Never an agent or an API key.                                                                                   |
+      | `forward-send`, `forward-allow`, `forward-drop`, `forward-read`             | The owner (with no owner account yet, the person at this computer), through a mini app that is turned on and asks to forward. Never an agent. |
+      | `forward-agents-read`, `forward-agents` (the agents a mini app forwards to) | A person, for an installed mini app. A change also needs a mini app that asks to forward. Never an agent.                                     |
+      | `room-read`, `room-reply`, `room-cursor`                                    | A person, through a mini app that is turned on and asks for rooms. An agent uses the room routes, as itself.                                  |
+
+    - **Passing leaves a proof in its own slot** (`services/core/capabilities/context/mini-app-pass.ts`). It names its door and its mini app, so it opens that one door for that one mini app. It is never a person proof, because an agent passes `own-write`. Where a door works out who is calling, the handler reads it from the proof as `context.miniApp`.
+    - **Only the route's own path answers.** Through `/invoke`, MCP, in-session and in-process calls there is no proof, and the call is refused before its input is read.
+    - A new door is an edit to the closed list, with its routes named.
+
 Terminology (2026-12-01): this record says Wi-Fi; the product now says network, since the same listener carries wired and VPN (Tailscale) devices (DOR-5135). A later change renames the code names.
 
 Names (2026-12-02, DOR-5598): the code names above now say network. The text above keeps the old ones, so read them this way:
