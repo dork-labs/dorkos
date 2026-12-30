@@ -161,6 +161,23 @@ export const CommunityExportReportRowSchema = z.strictObject({
   created_at: timestamp,
   resolved_at: timestamp.nullable(),
 });
+/**
+ * One `member-reports/NNNNNN.ndjson` line: a report of a person, not of one message. An owner or
+ * evidence export carries every one, and a personal export those its requester filed. The
+ * reporter and the note are null on a report about the person exporting.
+ */
+export const CommunityExportMemberReportRowSchema = z.strictObject({
+  id,
+  subject_member_id: id,
+  reporter_member_id: nullableId,
+  reason: z.enum(['spam', 'harassment', 'off_topic', 'illegal', 'other']),
+  note: z.string().min(1).max(1_000).nullable(),
+  status: z.enum(['open', 'actioned', 'dismissed']),
+  action: z.enum(['mute', 'ban']).nullable(),
+  resolver_member_id: nullableId,
+  created_at: timestamp,
+  resolved_at: timestamp.nullable(),
+});
 /** The rules an export carries, with their version. */
 export const CommunityExportRulesSchema = z.strictObject({
   text: z.string().min(1).max(20_000),
@@ -238,6 +255,8 @@ const exportFileKeys = {
   bans: z.array(archivePath).optional(),
   /** Absent from archives written before reports existed. */
   reports: z.array(archivePath).optional(),
+  /** Absent when there are none, so a server from before them can still import the archive. */
+  memberReports: z.array(archivePath).optional(),
 };
 const count = z.int().nonnegative();
 
@@ -301,6 +320,8 @@ const manifestSchema = <V extends 2 | 3>(version: V) =>
         bans: count.optional(),
         /** Absent from archives written before reports existed. */
         reports: count.optional(),
+        /** Absent when there are none. */
+        memberReports: count.optional(),
       }),
     })
     .refine(

@@ -1,6 +1,6 @@
 /**
  * The connected person's own side of a Community's moderation, for {@link RemoteCommunityAdapter}:
- * their standing in a channel, accepting the rules, their name, and reporting a message.
+ * their standing in a channel, accepting the rules, their name, and reporting a message or a person.
  *
  * Every request here goes out on the person's own grant. None can select an enrolled agent, so
  * no caller can accept the rules, rename, or report as one, and the Community refuses an agent
@@ -33,7 +33,7 @@ export type ConductRequest = (
   method: 'GET' | 'POST' | 'PATCH'
 ) => Promise<unknown>;
 
-const withId = (route: string, roomId: string) => route.replace(':id', encodeURIComponent(roomId));
+const withId = (route: string, id: string) => route.replace(':id', encodeURIComponent(id));
 
 /** A channel the person cannot see answers as one that is not there, as everywhere else. */
 function missingRoom(error: unknown, community: CommunityRef, roomId: string): unknown {
@@ -139,4 +139,25 @@ export async function reportEntry(
   } catch (error) {
     throw missingRoom(error, community, roomId);
   }
+}
+
+/**
+ * Report another person to the community's moderators.
+ *
+ * @param request - The adapter's request on the person's grant.
+ * @param memberId - The person.
+ * @param input - Why, and the note.
+ */
+export async function reportMember(
+  request: ConductRequest,
+  memberId: string,
+  input: ReportCommunityEntryInput
+): Promise<void> {
+  CommunityWireReportReceiptSchema.parse(
+    await request(
+      withId(COMMUNITY_API_V1_ROUTES.memberReports, memberId),
+      { reason: input.reason, ...(input.note ? { note: input.note } : {}) },
+      'POST'
+    )
+  );
 }

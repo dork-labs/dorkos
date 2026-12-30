@@ -4,8 +4,8 @@ import type { Member } from '../types.js';
 import { OpenReportBadge, openReportLabel, useOpenReportCount } from './OpenReportBadge.js';
 
 /**
- * The header's way into a space's settings. For an owner or admin it also shows how many messages
- * are flagged and waiting, since nothing else tells them.
+ * The header's way into a space's settings. For an owner or admin it also shows how many flags of
+ * messages and people are waiting, since nothing else tells them.
  */
 export function ManageButton({
   memberRole,

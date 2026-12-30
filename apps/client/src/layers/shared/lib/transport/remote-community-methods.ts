@@ -142,6 +142,12 @@ export function createRemoteCommunityMethods(baseUrl: string): RemoteCommunityTr
         body: RemoteCommunityReportRequestSchema.parse(input),
       });
     },
+    async reportRemoteCommunityMember(ref, memberId, input) {
+      await api.call('spaces.report_member', {
+        path: { ref, memberId },
+        body: RemoteCommunityReportRequestSchema.parse(input),
+      });
+    },
     async getRemoteCommunityReadCursor(ref, roomId) {
       return RemoteCommunityReadCursorSchema.parse(
         await api.call('spaces.get_read_cursor', { path: { ref, roomId } })

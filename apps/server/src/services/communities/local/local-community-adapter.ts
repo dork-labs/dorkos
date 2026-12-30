@@ -720,6 +720,9 @@ export class LocalCommunityAdapter implements CommunityAdapter {
   reportEntry(): Promise<never> {
     return Promise.reject(new CommunityUnsupportedError(this.community, 'reports', 'reportEntry'));
   }
+  reportMember(): Promise<never> {
+    return Promise.reject(new CommunityUnsupportedError(this.community, 'reports', 'reportMember'));
+  }
 
   // --- Ephemeral -----------------------------------------------------------
 

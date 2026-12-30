@@ -175,7 +175,7 @@ export const RemoteCommunityDisplayNameResponseSchema = z.strictObject({
   community: CommunityRefSchema,
   displayName: z.string().min(1),
 });
-/** Report a message: why, and a note only the space's moderators read. */
+/** Report a message or a person: why, and a note only the space's moderators read. */
 export const RemoteCommunityReportRequestSchema = ReportCommunityEntryInputSchema;
 /** {@link RemoteCommunityReportRequestSchema}. */
 export type RemoteCommunityReportRequest = z.infer<typeof RemoteCommunityReportRequestSchema>;
@@ -328,6 +328,12 @@ export interface RemoteCommunityTransport extends RemoteCommunityDmTransport {
     ref: string,
     roomId: string,
     entryId: string,
+    input: RemoteCommunityReportRequest
+  ): Promise<void>;
+  /** Report another person to the space's moderators. */
+  reportRemoteCommunityMember(
+    ref: string,
+    memberId: string,
     input: RemoteCommunityReportRequest
   ): Promise<void>;
   /** Read the connected human's position. */

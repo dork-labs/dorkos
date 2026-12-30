@@ -1,7 +1,7 @@
 /**
  * A member's own side of a community's moderation, on the `CommunityAdapter` port
  * (specs/official-community-space D6-D8): whether they may post right now, the rules they agreed
- * to, the name they go by, and reporting someone else's message.
+ * to, the name they go by, and reporting someone else's message or another person.
  *
  * Every one of these is the connected PERSON's own act. None takes an acting-member option, so no
  * port caller can accept the rules, rename, or report as one of that person's agents, and none
@@ -45,7 +45,7 @@ export const CommunityStandingSchema = z.strictObject({
 /** {@link CommunityStandingSchema}. */
 export type CommunityStanding = z.infer<typeof CommunityStandingSchema>;
 
-/** Why a message was reported. */
+/** Why a message or a person was reported. */
 export const CommunityReportReasonSchema = z.enum([
   'spam',
   'harassment',
@@ -56,7 +56,7 @@ export const CommunityReportReasonSchema = z.enum([
 /** {@link CommunityReportReasonSchema}. */
 export type CommunityReportReason = z.infer<typeof CommunityReportReasonSchema>;
 
-/** Report one message to the community's moderators. */
+/** Report one message, or one person, to the community's moderators. */
 export const ReportCommunityEntryInputSchema = z.strictObject({
   reason: CommunityReportReasonSchema,
   /** What the moderators should know, in the reporter's words. Only moderators read it. */

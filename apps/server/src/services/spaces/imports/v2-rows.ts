@@ -5,6 +5,7 @@ import {
   CommunityExportAuditEventRowSchema,
   CommunityExportBanRowSchema,
   CommunityExportReportRowSchema,
+  CommunityExportMemberReportRowSchema,
   CommunityExportChannelMemberRowSchema,
   CommunityExportChannelRowSchema,
   CommunityExportEntryRowSchema,
@@ -62,6 +63,7 @@ export type V2Row = {
   attachments: z.infer<typeof CommunityExportAttachmentRowSchema>;
   bans: z.infer<typeof CommunityExportBanRowSchema>;
   reports: z.infer<typeof CommunityExportReportRowSchema>;
+  memberReports: z.infer<typeof CommunityExportMemberReportRowSchema>;
 };
 
 const ROW_SCHEMAS: { [K in V2Collection]: ZodType } = {
@@ -75,6 +77,7 @@ const ROW_SCHEMAS: { [K in V2Collection]: ZodType } = {
   attachments: CommunityExportAttachmentRowSchema,
   bans: CommunityExportBanRowSchema,
   reports: CommunityExportReportRowSchema,
+  memberReports: CommunityExportMemberReportRowSchema,
 };
 
 /** A version 3 export's member and message rows; every other collection is as in version 2. */
@@ -226,6 +229,15 @@ export class V2RowRules {
         invalid((report.status === 'actioned') !== (report.action !== null));
         return;
       }
+      case 'memberReports': {
+        const report = value as V2Row['memberReports'];
+        this.notFuture(report.created_at, report.resolved_at);
+        invalid(report.reporter_member_id === report.subject_member_id);
+        invalid((report.status === 'open') !== (report.resolved_at === null));
+        invalid((report.status === 'actioned') !== (report.action !== null));
+        invalid(report.status === 'open' && report.resolver_member_id !== null);
+        return;
+      }
       case 'auditEvents': {
         const event = value as V2Row['auditEvents'];
         invalid(event.community_id !== this.manifest.community.id);
@@ -310,6 +322,7 @@ export class V2Tally {
     attachments: 0,
     bans: 0,
     reports: 0,
+    memberReports: 0,
   };
   shortened = 0;
   attachmentBytes = 0;

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMockTransport, withSpacesExperiment } from '@dorkos/test-utils/mock-factories';
@@ -85,7 +85,33 @@ function standing(over: Partial<RemoteCommunityStanding> = {}): RemoteCommunityS
   };
 }
 
-function mount(state: RemoteCommunityStanding = standing(), role = 'member') {
+/** Another person, and an agent of theirs. */
+const SAM = {
+  community: 'a' as never,
+  memberId: 'sam',
+  kind: 'human' as const,
+  displayName: 'Sam',
+  handle: 'sam',
+  role: 'member',
+  ownerMemberId: null,
+  joinedAt: '2026-10-01T10:00:00Z',
+};
+const KIM = { ...SAM, memberId: 'kim', displayName: 'Kim', handle: 'kim' };
+const SAMS_AGENT = {
+  ...SAM,
+  memberId: 'sams-agent',
+  kind: 'agent' as const,
+  displayName: 'Scout',
+  handle: 'scout',
+  role: null,
+  ownerMemberId: 'sam',
+};
+
+function mount(
+  state: RemoteCommunityStanding = standing(),
+  role = 'member',
+  others: (typeof SAM | typeof SAMS_AGENT)[] = []
+) {
   const transport = withSpacesExperiment(createMockTransport());
   vi.mocked(transport.listCommunityConnections).mockResolvedValue([
     {
@@ -124,6 +150,7 @@ function mount(state: RemoteCommunityStanding = standing(), role = 'member') {
         ownerMemberId: null,
         joinedAt: '2026-10-01T10:00:00Z',
       },
+      ...others,
     ],
     stale: false,
   });
@@ -273,6 +300,59 @@ describe('reporting and naming in a space', () => {
       })
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('reports another person from the member list, never yourself or an agent', async () => {
+    const transport = mount(standing(), 'member', [SAM, SAMS_AGENT]);
+    fireEvent.click(await screen.findByRole('button', { name: /members/i }));
+    const list = await screen.findByLabelText('Channel members');
+    const buttons = await within(list).findAllByRole('button', { name: /^Report / });
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual(['Report Sam']);
+    await waitFor(() => expect(buttons[0]).toBeEnabled());
+    fireEvent.click(buttons[0]!);
+    const dialog = await screen.findByRole('dialog', { name: 'Report Sam' });
+    expect(
+      within(dialog).getByText('This space’s owners and admins can see this and your name.')
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Off topic')).not.toBeInTheDocument();
+    const send = within(dialog).getByRole('button', { name: 'Send report' });
+    expect(send).toBeDisabled();
+    expect(within(dialog).getByLabelText('Spam')).toHaveFocus();
+    fireEvent.click(within(dialog).getByLabelText('Something else'));
+    fireEvent.click(send);
+    await waitFor(() =>
+      expect(transport.reportRemoteCommunityMember).toHaveBeenCalledWith('a', 'sam', {
+        reason: 'other',
+      })
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('gives focus back when closed, and a slow send never closes the next report', async () => {
+    // Purpose: fails if closing drops a keyboard user out of the list, or a report of Sam that
+    // lands late closes the one being written about Kim.
+    const transport = mount(standing(), 'member', [SAM, KIM]);
+    let land = () => {};
+    vi.mocked(transport.reportRemoteCommunityMember).mockReturnValueOnce(
+      new Promise<void>((resolve) => (land = resolve))
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /members/i }));
+    const sam = await screen.findByRole('button', { name: 'Report Sam' });
+    await waitFor(() => expect(sam).toBeEnabled());
+    fireEvent.click(sam);
+    const first = await screen.findByRole('dialog', { name: 'Report Sam' });
+    fireEvent.click(within(first).getByLabelText('Spam'));
+    fireEvent.click(within(first).getByRole('button', { name: 'Send report' }));
+    fireEvent.click(within(first).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(sam).toHaveFocus());
+    fireEvent.click(screen.getByRole('button', { name: 'Report Kim' }));
+    const second = await screen.findByRole('dialog', { name: 'Report Kim' });
+    fireEvent.change(within(second).getByLabelText('Note (optional)'), {
+      target: { value: 'Half written' },
+    });
+    await act(async () => land());
+    expect(within(second).getByLabelText('Note (optional)')).toHaveValue('Half written');
+    expect(screen.getByRole('dialog', { name: 'Report Kim' })).toBeInTheDocument();
   });
 
   it('changes your name in the space, starting from the one it shows now', async () => {

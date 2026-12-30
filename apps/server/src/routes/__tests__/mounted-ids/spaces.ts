@@ -36,6 +36,7 @@ export const SPACE_IDS = [
   'spaces.accept_rules',
   'spaces.set_display_name',
   'spaces.report_message',
+  'spaces.report_member',
   'spaces.get_wake_agents_from',
   'spaces.get_answer_in',
   'spaces.get_teammate_spend',

@@ -208,6 +208,8 @@ export async function writeTail(job: ExportJob, collected: Collected): Promise<b
       auditEvents: tallies.auditEvents.files,
       bans: tallies.bans.files,
       reports: tallies.reports.files,
+      // Named only when there are some: an older server refuses a collection it doesn't know.
+      ...(tallies.memberReports.count > 0 ? { memberReports: tallies.memberReports.files } : {}),
       entries: entryFiles,
       attachments: attachmentFiles,
     },
@@ -220,6 +222,7 @@ export async function writeTail(job: ExportJob, collected: Collected): Promise<b
       auditEvents: tallies.auditEvents.count,
       bans: tallies.bans.count,
       reports: tallies.reports.count,
+      ...(tallies.memberReports.count > 0 ? { memberReports: tallies.memberReports.count } : {}),
       entries: data.reduce((sum, segment) => sum + segment.entry_count, 0),
       attachments: data.reduce((sum, segment) => sum + segment.file_count, 0),
     },

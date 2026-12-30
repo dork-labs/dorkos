@@ -297,6 +297,7 @@ export const CALLER_BAR_CAPABILITIES: Readonly<Record<string, HttpCallerBar>> = 
   'spaces.accept_rules': 'space-owner',
   'spaces.set_display_name': 'space-owner',
   'spaces.report_message': 'space-owner',
+  'spaces.report_member': 'space-owner',
   'spaces.get_wake_agents_from': 'space-owner',
   'spaces.get_answer_in': 'space-owner',
   'spaces.get_teammate_spend': 'space-owner',

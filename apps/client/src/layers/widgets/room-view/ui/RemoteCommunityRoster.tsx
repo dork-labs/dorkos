@@ -1,16 +1,21 @@
-import { useState } from 'react';
-import type { RemoteCommunityMembersResponse } from '@dorkos/shared/community-views';
+import { useRef, useState } from 'react';
+import type {
+  RemoteCommunityMember,
+  RemoteCommunityMembersResponse,
+} from '@dorkos/shared/community-views';
 import { useCommunityConnections, useRemoteCommunityDms } from '@/layers/entities/community';
 import { Button } from '@/layers/shared/ui';
 import { RemoteCommunityAgents } from './RemoteCommunityAgents';
+import { RemoteCommunityReportPersonDialog } from './conduct/RemoteCommunityReportDialog';
 import { RemoteDmButton } from './dms/RemoteDmButton';
 import { RemoteCommunityTeammates } from './teammates/RemoteCommunityTeammates';
 import { remoteAgentAvailabilityLabel } from '../lib/remote-agent-availability';
 
 /**
  * A space channel's members, each with who owns it when it is an agent, whether that agent is
- * there when the space reports it, and a quick way to mention them or, where the space holds direct
- * messages, to message an agent; then the person's own agents to bring in.
+ * there when the space reports it, and a quick way to mention them, to report another person or,
+ * where the space holds direct messages, to message an agent; then the person's own agents to bring
+ * in.
  */
 export function RemoteCommunityRoster({
   roster,
@@ -44,6 +49,8 @@ export function RemoteCommunityRoster({
     null
   );
   const ask = asked?.community === community ? asked : null;
+  const [reporting, setReporting] = useState<RemoteCommunityMember | null>(null);
+  const reportOpenerRef = useRef<HTMLButtonElement | null>(null);
   const canMessage = dms.data?.available === true;
   // The person's own agents need no direct message: they run on this computer.
   const me = useCommunityConnections().data?.find(
@@ -77,7 +84,7 @@ export function RemoteCommunityRoster({
                 </span>
               )}
             </span>
-            <span className="flex flex-wrap items-center justify-end">
+            <span className="flex max-w-full min-w-0 flex-wrap items-center justify-end">
               {canMessage && member.kind === 'agent' && member.ownerMemberId !== me && (
                 <RemoteDmButton
                   community={community}
@@ -90,10 +97,26 @@ export function RemoteCommunityRoster({
                 <Button
                   variant="ghost"
                   size="sm"
+                  className="max-w-full"
                   disabled={!canMention}
                   onClick={() => onMention(member.handle!)}
                 >
-                  Mention @{member.handle}
+                  <span className="truncate">Mention @{member.handle}</span>
+                </Button>
+              )}
+              {/* People only, never yourself: an agent is reported through its message. */}
+              {me && member.kind === 'human' && member.memberId !== me && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={!canMention}
+                  aria-label={`Report ${member.displayName}`}
+                  onClick={(event) => {
+                    reportOpenerRef.current = event.currentTarget;
+                    setReporting(member);
+                  }}
+                >
+                  Report
                 </Button>
               )}
             </span>
@@ -126,6 +149,11 @@ export function RemoteCommunityRoster({
         showWake={showWake}
         wakeAsks={ask && !ask.saved ? ask.times : 0}
         onWakeChosen={() => setAsked((last) => last && { ...last, saved: true })}
+      />
+      <RemoteCommunityReportPersonDialog
+        person={reporting}
+        openerRef={reportOpenerRef}
+        onClose={() => setReporting(null)}
       />
     </div>
   );

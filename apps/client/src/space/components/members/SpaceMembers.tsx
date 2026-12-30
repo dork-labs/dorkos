@@ -11,7 +11,7 @@ import { MuteDialog } from '../../moderation/MuteDialog.js';
 export type Perform = (operation: () => Promise<unknown>, success: string) => Promise<void>;
 
 /** Whether `me` outranks `member` for removal, mutes and bans: admins act on plain members. */
-function outranks(me: Member, member: Member): boolean {
+export function outranks(me: Member, member: Pick<Member, 'memberId' | 'role'>): boolean {
   if (member.memberId === me.memberId || member.role === 'owner') return false;
   return member.role === 'member' || me.role === 'owner';
 }

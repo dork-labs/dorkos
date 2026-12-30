@@ -512,6 +512,10 @@ export const GATED_PROBES: Record<CommunityMethodGatedCapability, GatedProbe> = 
         method: 'reportEntry',
         run: () => adapter.reportEntry(roomId, 'absent-entry', { reason: 'spam' }),
       },
+      {
+        method: 'reportMember',
+        run: () => adapter.reportMember('absent-member', { reason: 'spam' }),
+      },
     ],
   },
 };

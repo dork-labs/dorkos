@@ -158,6 +158,11 @@ export function conformanceMountMoveSamples(
       entryId: 'conformance-entry',
       reason: 'spam',
     },
+    'spaces.report_member': {
+      ref: 'conformance-space',
+      memberId: 'conformance-member',
+      reason: 'spam',
+    },
     'spaces.get_wake_agents_from': { ref: 'conformance-space' },
     'spaces.get_answer_in': { ref: 'conformance-space' },
     'spaces.get_teammate_spend': { ref: 'conformance-space' },

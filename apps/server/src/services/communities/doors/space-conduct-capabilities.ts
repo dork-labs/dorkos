@@ -1,7 +1,8 @@
 /**
  * A person's own side of a space's moderation, as the capabilities the mount serves on
  * `/api/communities` (DOR-2770, DOR-4978): whether they may post in a room now (a mute, slow mode,
- * the rules), accepting the rules, their name in the space, and reporting someone else's message.
+ * the rules), accepting the rules, their name in the space, and reporting someone else's message
+ * or another person.
  *
  * Each is the person's own business, so each also refuses an agent on this computer that holds the
  * owner's key (`spaceOwnerCheck`): it cannot read the owner's standing, agree to a space's rules,
@@ -195,6 +196,47 @@ export const spaceConductCapabilities = [
         await getRemoteCommunityAdapter(ref, owner).reportEntry(roomId, entryId, report);
         return {};
       }, 'report');
+    },
+  }),
+  defineCapability({
+    id: 'spaces.report_member',
+    title: 'Report a person to a space’s moderators',
+    description:
+      'For what has no one message to point at: a name, or how someone acts. Only a person can be ' +
+      'reported, never an agent. The note is read only by the space’s moderators.' +
+      OWN_BUSINESS,
+    tier: 'act',
+    area: null,
+    areaNote: OWNER_NOTE,
+    network: 'handler-rules',
+    input: RemoteCommunityReportRequestSchema.extend({
+      ref: spaceRefField,
+      memberId: z.string().describe('The person’s member id in the space.'),
+    }),
+    output: z.unknown(),
+    surfaces: {
+      http: {
+        ...conductDoor('post', '/members/{memberId}/reports'),
+        params: { ref: 'ref', memberId: 'memberId' },
+        success: 204,
+        inputRefusal: { detail: 'Pick a reason. Notes are up to 1,000 characters.', issues: true },
+      },
+    },
+    httpErrors: {
+      ...SPACE_ERRORS,
+      409: {
+        description:
+          '`report_not_allowed` (you cannot report yourself), `reconnect_required`, ' +
+          '`space_limit_reached`, `space_unsupported` or `space_not_open`',
+      },
+    },
+    invoke: async (_deps, { ref: sentRef, memberId, ...report }, context) => {
+      const { owner, ref } = spaceTargetOf(context.personBar, sentRef);
+      return withSpaceProblems(async () => {
+        await verifiedConnection(ref, owner, 'post');
+        await getRemoteCommunityAdapter(ref, owner).reportMember(memberId, report);
+        return {};
+      }, 'report-member');
     },
   }),
 ];

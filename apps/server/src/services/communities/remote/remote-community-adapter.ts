@@ -32,7 +32,6 @@ import {
   type DownloadCommunityAttachment,
   type ListCommunityEntriesOpts,
   type PostCommunityEntryInput,
-  type ReportCommunityEntryInput,
   type UpdateCommunityRoomInput,
   type UploadCommunityAttachmentInput,
 } from '@dorkos/shared/community-adapter';
@@ -1168,9 +1167,10 @@ export class RemoteCommunityAdapter implements CommunityAdapter {
   setDisplayName(displayName: string): Promise<CommunityMember> {
     return conduct.renameSelf(this.asPerson, this.community, displayName);
   }
-  reportEntry(roomId: string, entryId: string, input: ReportCommunityEntryInput): Promise<void> {
-    return conduct.reportEntry(this.asPerson, this.community, roomId, entryId, input);
-  }
+  readonly reportEntry: CommunityAdapter['reportEntry'] = (...args) =>
+    conduct.reportEntry(this.asPerson, this.community, ...args);
+  readonly reportMember: CommunityAdapter['reportMember'] = (...args) =>
+    conduct.reportMember(this.asPerson, ...args);
   async createInvite(_input: CreateCommunityInviteInput): Promise<CommunityInvite> {
     throw new CommunityUnsupportedError(this.community, 'invite', 'createInvite');
   }

@@ -726,6 +726,7 @@
   "spaces.read_agent_direct_message tier=observe area=- audience=person mcp=-",
   "spaces.remove_agent tier=act area=- audience=person mcp=-",
   "spaces.remove_agent_from_room tier=act area=- audience=person mcp=-",
+  "spaces.report_member tier=act area=- audience=person mcp=-",
   "spaces.report_message tier=act area=- audience=person mcp=-",
   "spaces.retry_delivery tier=act area=- audience=person mcp=-",
   "spaces.set_agent_direct_messages tier=act area=- audience=person mcp=-",

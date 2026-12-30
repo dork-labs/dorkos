@@ -730,6 +730,7 @@ export const OPERATION_ROUTES = {
   "spaces.read_agent_direct_message": { method: "GET", path: "/communities/{ref}/dms/{roomId}/entries" },
   "spaces.remove_agent": { method: "DELETE", path: "/communities/{ref}/agents/{localAgentId}" },
   "spaces.remove_agent_from_room": { method: "DELETE", path: "/communities/{ref}/rooms/{roomId}/agents/{localAgentId}/membership" },
+  "spaces.report_member": { method: "POST", path: "/communities/{ref}/members/{memberId}/reports" },
   "spaces.report_message": { method: "POST", path: "/communities/{ref}/rooms/{roomId}/entries/{entryId}/reports" },
   "spaces.retry_delivery": { method: "POST", path: "/communities/{ref}/rooms/{roomId}/deliveries/{idempotencyKey}/attempts" },
   "spaces.set_agent_direct_messages": { method: "PUT", path: "/communities/{ref}/agents/{localAgentId}/dms" },

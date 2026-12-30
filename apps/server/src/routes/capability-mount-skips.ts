@@ -412,6 +412,7 @@ export const SKIPPABLE_MIDDLEWARE: Readonly<Record<string, MiddlewareSkip>> = Ob
       'PUT /api/communities/:ref/rules/acceptance',
       'PUT /api/communities/:ref/me/display-name',
       'POST /api/communities/:ref/rooms/:roomId/entries/:entryId/reports',
+      'POST /api/communities/:ref/members/:memberId/reports',
       'GET /api/communities/:ref/rooms',
       'GET /api/communities/:ref/rooms/:roomId',
       'GET /api/communities/:ref/rooms/:roomId/entries',
