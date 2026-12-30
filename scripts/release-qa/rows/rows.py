@@ -27,11 +27,12 @@ Rows:
   migrations, rows-kept, integrity, audit, config, second-boot, going-back-direct, going-back-restore
                 the upgrade from the last published version over that home
   memory        the candidate's resident memory on that home 5 s after boot, against the old build's; every
-                reading is printed by process, with a later one that is not judged
+                reading is printed by process
+  memory-settled the same 30 s later, once start-up work is over: median <= 1.10x the old build's
   turn          one turn on the fake runtime, start to finish
   browser       the app's page loads in Chromium with no page errors
   timing-boot   steady cold start: the candidate's second boot <= 1.10x the old build's, interleaved
-                old/new/old on this machine, same home
+                old/new/old on this machine, same home, medians of 10 starts a side
   timing-backup the pre-migration backup <= 1.10x + 10 s the previous release's on the same made-up data, fastest
                 of 5 interleaved runs a side against the fastest (PM, Dec 23; medians printed too)
 
@@ -61,7 +62,7 @@ ap.add_argument('--p', required=True)
 ap.add_argument('--repo', default='dork-labs/dorkos')
 ap.add_argument('--port', type=int, default=4810)
 ap.add_argument('--cold-boots', type=int, default=10)
-ap.add_argument('--timing-rounds', type=int, default=3)
+ap.add_argument('--timing-rounds', type=int, default=10)
 ap.add_argument('--backup-rounds', type=int, default=5)
 ap.add_argument('--only', default='', help='comma list of row groups (dev only; a partial run never writes go.txt)')
 ap.add_argument('--plant', default='', help='dev only: break one thing to prove a row goes red (rows, config, audit)')
@@ -78,7 +79,7 @@ PLANT = {x for x in a.plant.split(',') if x}
 assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', a.version), 'version must be X.Y.Z'
 assert re.fullmatch(r'[0-9a-f]{40}', a.p), 'p must be a full sha'
 RES = []
-LATER_S = 30   # the memory row's second, unjudged reading comes this long after the judged one
+LATER_S = 30   # the memory-settled row's reading comes this long after the memory row's
 
 
 def out(s):
@@ -815,20 +816,21 @@ try:
                     # work (the turn-text sweep's backlog) lands on one side only.
                     sw, vw = boot(OLD, seed_copy, 'timing-old-warm', timeout=900)
                     if sw.p.poll() is None: sw.stop()
-                    olds, news, rss_o, rss_n = [], [], [], []
+                    olds, news, rss_o, rss_n, late_o, late_n = [], [], [], [], [], []
                     for i in range(a.timing_rounds):
-                        for build, home, bag, rbag in ((OLD, seed_copy, olds, rss_o), (NEW, up_home, news, rss_n)):
+                        for build, home, bag, rbag, lbag in ((OLD, seed_copy, olds, rss_o, late_o), (NEW, up_home, news, rss_n, late_n)):
                             sx, vx = boot(build, home, f'timing-{build["label"]}-{i}', timeout=900)
                             if vx:
                                 bag.append(sx.boot_s); time.sleep(5)
                                 procs = sx.rss_procs()   # one snapshot: the split printed is the number judged
                                 kb = rowlib.rss_total(procs or [])
                                 if kb: rbag.append(kb)   # a reading of nothing is no reading, never 0 MB
-                                # Information only: does memory settle once start-up work is over? Never judged,
-                                # so it goes into no bag, and one that fails prints as no reading.
+                                # Once more when start-up work is over: this one hardly moves between boots.
                                 time.sleep(LATER_S)
+                                late = sx.rss_procs(); lkb = rowlib.rss_total(late or [])
+                                if lkb: lbag.append(lkb)
                                 info(f'memory {build["version"]} boot {i + 1}: judged, 5 s after /health: {rowlib.rss_detail(procs)}; '
-                                     f'not judged, {LATER_S} s later: {rowlib.rss_detail(sx.rss_procs())}')
+                                     f'judged as settled, {LATER_S} s later: {rowlib.rss_detail(late)}')
                             if sx.p.poll() is None: sx.stop()
                     sx, vx = boot(OLD, seed_copy, 'timing-old-last', timeout=900)   # old/new/.../old: the run ends on the old build
                     if vx: olds.append(sx.boot_s)
@@ -841,6 +843,8 @@ try:
                         row(False, 'timing-boot', f'not every timed boot came up: new {len(news)}/{a.timing_rounds}, old {len(olds)}/{a.timing_rounds + 1}')
                     ok, detail = rowlib.memory_verdict(rss_n, rss_o, a.timing_rounds, OLD['version'])
                     row(ok, 'memory', detail)
+                    ok, detail = rowlib.settled_verdict(late_n, late_o, a.timing_rounds, OLD['version'], LATER_S)
+                    row(ok, 'memory-settled', detail)
                     shutil.rmtree(up_home)
                 shutil.rmtree(seed_copy)
 
@@ -884,7 +888,7 @@ failed = [r['row'] for r in RES if r['status'] != 'PASS']
 REQUIRED = ['seal', 'tarball', 'fresh-default', 'fresh-publish-quiet', 'fresh-publish-control', 'fresh-sharing-off', 'fresh-loopback',
             'owner-signin-off', 'owner-signin-on', 'owner-cross-site', 'owner-local-allowed', 'watchdog-retry', 'watchdog-stuck-ends',
             'watchdog-one-retry', 'cold-boots', 'old-on-seed', 'migrations', 'rows-kept', 'integrity', 'audit', 'config', 'second-boot',
-            'going-back-direct', 'going-back-restore', 'first-boot-answers', 'timing-boot', 'memory', 'timing-backup', 'turn', 'browser']
+            'going-back-direct', 'going-back-restore', 'first-boot-answers', 'timing-boot', 'memory', 'memory-settled', 'timing-backup', 'turn', 'browser']
 missing = [r for r in REQUIRED if r not in {x['row'] for x in RES}]
 if failed or missing or ONLY or PLANT:
     out(f'VERDICT: NO GO {a.version} at {a.p}: failed {failed or "none"}; missing {missing or "none"}'
