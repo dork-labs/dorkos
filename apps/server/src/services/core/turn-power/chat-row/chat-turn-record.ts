@@ -75,6 +75,15 @@ function noteRaisedElsewhere(id: string): void {
  */
 const keyLimits = new Map<string, TurnPermissionCeiling | null>();
 
+/** Whether one was dropped, so only the row says what a chat not among them has. */
+let keyLimitDropped = false;
+
+/** Note one chat id's limit in {@link keyLimits}, the oldest dropped first. */
+function noteKeyLimit(id: string, limit: TurnPermissionCeiling | null): void {
+  if (!keyLimits.has(id) && keyLimits.size >= WRITTEN_MAX) keyLimitDropped = true;
+  remember(keyLimits, id, limit);
+}
+
 /**
  * Hand over (or clear) the database a chat's turn record is kept in: the hold's too.
  *
@@ -87,6 +96,7 @@ export function setChatTurnRecordDb(handle: Db | undefined): void {
   raisedElsewhere.clear();
   raisedDropped = false;
   keyLimits.clear();
+  keyLimitDropped = false;
 }
 
 /**
@@ -198,7 +208,7 @@ export function raiseChatRow(
     set.lastTurnLimit = keyLimit === undefined ? null : limitElsewhere(held, keyLimit);
   }
   if (keyLimit !== undefined) {
-    for (const id of chatKeys(sessionId)) remember(keyLimits, id, keyLimit);
+    for (const id of chatKeys(sessionId)) noteKeyLimit(id, keyLimit);
   }
   const kept = marks.teammate === undefined ? undefined : storedTeammatesOf(sessionId);
   // A record that cannot be read stays as it is: it already holds every later start.
@@ -235,13 +245,18 @@ function limitElsewhere(held: boolean, keyLimit: TurnPermissionCeiling | undefin
 
 /**
  * The key limit a turn on another computer left on a chat since the last turn here: `null` when
- * that turn had none, `undefined` when no such turn is known to this process.
+ * that turn had none, `undefined` when none is known since this process started. `'unknown'` once
+ * this process has dropped the note of some chat: this one may be it, so its row says
+ * (`storedKeyLimitOf`).
  *
  * @param sessionId - The chat, by any id it answers to.
  */
-export function keyLimitElsewhere(sessionId: string): TurnPermissionCeiling | null | undefined {
+export function keyLimitElsewhere(
+  sessionId: string
+): TurnPermissionCeiling | null | undefined | 'unknown' {
   const id = chatKeys(sessionId).find((key) => keyLimits.has(key));
-  return id === undefined ? undefined : keyLimits.get(id);
+  if (id !== undefined) return keyLimits.get(id);
+  return keyLimitDropped ? 'unknown' : undefined;
 }
 
 /**
@@ -255,7 +270,7 @@ export function replaceKeyLimit(
   sessionId: string,
   keyLimit: TurnPermissionCeiling | undefined
 ): void {
-  for (const id of chatKeys(sessionId)) remember(keyLimits, id, keyLimit ?? null);
+  for (const id of chatKeys(sessionId)) noteKeyLimit(id, keyLimit ?? null);
   const held = lastTurnHeld(sessionId);
   noteTurnLimit(sessionId, limitElsewhere(held, keyLimit));
   noteTurnHold(sessionId, held);

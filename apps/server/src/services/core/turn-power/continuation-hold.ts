@@ -42,14 +42,18 @@ import {
 import { primaryOf, queueKeyOf } from '../../session/resolution/session-key-registry.js';
 import { logger } from '../../../lib/logger.js';
 import { env } from '../../../env.js';
+import type { TurnPermissionCeiling } from '@dorkos/shared/agent-runtime';
 import {
   WRITTEN_MAX,
+  joinCeilings,
+  keyLimitOf,
   limitIsByKey,
   mergedHolds,
   mergedSender,
   mergedTeammates,
   remember,
   senderCounts,
+  storedLimitOf,
   type MovedChatRecord,
 } from '@dorkos/shared/merged-holds';
 
@@ -451,6 +455,7 @@ export function noteTurnLimit(sessionId: string, limit: string): void {
 /**
  * Record whether a chat's latest turn was held, with the limit it started with, in one write. A
  * turn that wasn't held keeps its limit only when a key started it (`TurnPermissionLevel.byKey`).
+ * One that is, with no limit noted here, keeps the row's key limit beside the hold.
  * Never throws. After a failed write this process reads the chat as held when either this turn or
  * the last answer was, with a limit that is not known. It is saved again shortly ({@link
  * retryHold}), and by the next call.
@@ -461,7 +466,7 @@ export function noteTurnLimit(sessionId: string, limit: string): void {
 export function noteTurnHold(sessionId: string, held: boolean): void {
   const key = primaryOf(sessionId);
   const earlier = held && earlierHold(sessionId);
-  const limit = limits.get(key) ?? null;
+  const limit = limits.get(key) ?? (held ? heldLimitOf(sessionId) : null);
   const now: TurnHold = { held, limit: held || limitIsByKey(limit) ? limit : null, earlier };
   const last = written.get(key);
   const saved = last?.held === now.held && last.limit === now.limit && !unsaved.has(key);
@@ -667,6 +672,39 @@ export function turnHoldOf(sessionId: string): TurnHold {
     });
     return { held: true, limit: null, earlier: true };
   }
+}
+
+/**
+ * The key limit a chat's rows keep, under every id it answers to; a turn's own that is still to be
+ * saved comes first. `undefined` when none is kept or with no database; the runtime's default when
+ * a row cannot be read.
+ *
+ * @param sessionId - The chat, by any id it answers to.
+ */
+export function storedKeyLimitOf(sessionId: string): TurnPermissionCeiling | undefined {
+  const waiting = keyLimitOf(unsaved.get(primaryOf(sessionId))?.limit ?? null);
+  if (waiting !== undefined || !db) return waiting;
+  try {
+    return db
+      .select({ limit: sessionMetadata.lastTurnLimit })
+      .from(sessionMetadata)
+      .where(inArray(sessionMetadata.sessionId, chatKeys(sessionId)))
+      .all()
+      .map((row) => keyLimitOf(row.limit))
+      .reduce(joinCeilings, undefined);
+  } catch (err) {
+    logger.warn('[continuation-hold] could not read the chat’s key limit; holding the turn', {
+      sessionId,
+      err: err instanceof Error ? err.message : String(err),
+    });
+    return 'runtime-default';
+  }
+}
+
+/** The limit of a held turn this process has no note of: the row's key limit beside the hold. */
+function heldLimitOf(sessionId: string): string | null {
+  const kept = storedKeyLimitOf(sessionId);
+  return kept === undefined ? null : storedLimitOf(joinCeilings('runtime-default', kept));
 }
 
 /** Whether an earlier process left a chat held, with no free turn since. */
