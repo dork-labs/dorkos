@@ -13,6 +13,7 @@ import type { RelayCall } from '@dorkos/shared/session-relay-agent-computer';
 import { runtimeRegistry } from '../../../services/core/runtime-registry.js';
 import { resetLiveOutsiderTurns } from '../../../services/core/turn-power/live-outsider-turns.js';
 import { noteSwitchRead } from '../../../services/core/turn-power/mark-record/switch-reads.js';
+import { noteRoomTurnWords } from '../../../services/core/turn-power/outside-words.js';
 import { markRunningTurnOutsider } from '../../../services/core/turn-power/turn-levels.js';
 import { getRunRecord } from '../../../services/runs/index.js';
 import { runCarriesOutsiderMark } from '../../../services/runs/turn-levels/run-marks.js';
@@ -100,14 +101,16 @@ describe('a mark a tool on the home raises in a turn elsewhere', () => {
     home.onTool = (chat, path) => {
       markRunningTurnOutsider(chat, path);
       noteSwitchRead(chat, path, 'off');
+      noteRoomTurnWords(chat, true);
     };
     await home.answer(calls(a, said));
     // The home's own notes go, as another turn of the chat or a restart takes them.
     resetLiveOutsiderTurns();
+    noteRoomTurnWords(said.chat, false);
     await home.pass(65_000);
     expect(heldBy(a, said.runId)).toMatchObject({
       marks: { outsider: true },
-      outsideText: { letThrough: true },
+      outsideText: { letThrough: true, note: true },
     });
     expect(runCarriesOutsiderMark(getRunRecord()!.store, said.runId)).toBe(true);
   });
@@ -146,5 +149,18 @@ describe('a person’s own message after a turn that read outside words', () => 
     expect(atStart?.marks).toEqual({ outsider: false, teammate: [] });
     expect(atStart?.outsideText).toEqual({ note: false, letThrough: false, chatRead: false });
     expect(heldBy(a, next.runId)).toEqual(atStart);
+  });
+
+  it('takes one that lands before it started, and keeps it', async () => {
+    const { a, agentId } = await home.twoComputers();
+    const said = home.say(agentId, 'Now sweep.', undefined, TYPED);
+    await home.until(() => a.ran(said.runId), 60_000);
+    // What an earlier turn left running, reading late.
+    noteSwitchRead(said.chat, undefined, 'off');
+    await home.pass(1_000);
+    expect(heldBy(a, said.runId)?.outsideText.letThrough).toBe(true);
+    await home.begin(a, said);
+    await home.pass(65_000);
+    expect(heldBy(a, said.runId)?.outsideText.letThrough).toBe(true);
   });
 });

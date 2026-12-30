@@ -7,6 +7,7 @@
  *
  * @vitest-environment node
  */
+import { randomUUID } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ulid } from 'ulidx';
 import { z } from 'zod';
@@ -75,7 +76,8 @@ type KitCallChannel = NonNullable<ReturnType<KitSenderDeps['connection']>>;
 const OWNER = 'acct_made_up_owner';
 const AGENT = '01HZY8X3K7Q4M2N6P9R5T1V0WB';
 const AGENT_PATH = '/projects/prober';
-const CHAT = '0b4b1a2c-3d4e-4f50-8a6b-7c8d9e0f1a2b';
+// A fresh chat per test: a mark a call leaves is kept on its chat for the process.
+let CHAT = '';
 const BOOT = '01HZY8X3K7Q4M2N6P9R5T1V0WK';
 const OLD_BOOT = '01HZY8X3K7Q4M2N6P9R5T1V0WM';
 const EPOCH = '01BOOTEPOCH000000000000000';
@@ -157,6 +159,7 @@ const computer = (callId = ulid(Date.now()), bootId = BOOT) => ({
 });
 
 beforeEach(async () => {
+  CHAT = randomUUID();
   db = createTestDb();
   ran = [];
   approvals = new ApprovalService(db);
@@ -261,14 +264,31 @@ describe('a tools call from an agent computer', () => {
     const same = computer();
     const ask = () =>
       server().serve(toolCall('probe_read', 'ledger'), new AbortController().signal, same);
-    const first = await ask();
+    const early = [await ask(), await ask()];
     there = true;
     const again = await ask();
     installRemoteRunRules(null);
-    expect(first).toMatchObject({ ok: false, code: 'call_answer_withheld' });
-    expect(JSON.stringify(first)).not.toContain('ledger');
+    for (const one of early) {
+      expect(one).toMatchObject({ ok: false, code: 'call_answer_withheld' });
+      expect(JSON.stringify(one)).not.toContain('ledger');
+    }
     expect(again).toMatchObject({ ok: true, output: expect.stringContaining('ledger') });
     expect(ran).toEqual(['read:ledger']);
+  });
+
+  it('hands over an answer that brought no mark after a restart, before any rules are signed', async () => {
+    installRemoteRunRules({
+      keeps: () => false,
+      marksArrived: async () => false,
+    } as unknown as RemoteRunRules);
+    const answer = await server().serve(
+      toolCall('no_such_tool', 'ledger'),
+      new AbortController().signal,
+      computer()
+    );
+    installRemoteRunRules(null);
+    expect(answer).toMatchObject({ ok: false });
+    expect(answer).not.toMatchObject({ code: 'call_answer_withheld' });
   });
 
   it('lists the kit tools only to a computer that agreed kit.call (§5.1)', async () => {
