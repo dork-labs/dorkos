@@ -45,6 +45,43 @@ export function defaultNotify(category: TakedownCategory): boolean {
   return category !== 'child_safety';
 }
 
+/** The reasons whose copy stays on this server when there is no evidence store. */
+const KEPT_WITHOUT_STORE: ReadonlySet<TakedownCategory> = new Set(['child_safety', 'legal_order']);
+
+/** Who a takedown's notice goes to. An icon has no author. */
+export function toldPeople(kind: HostTakedown['target']['kind']): string {
+  return kind === 'icon' ? 'owner and admins' : 'owner, admins and author';
+}
+
+/** Whether a reason keeps a copy, said beside it. */
+export function copyEffect(category: TakedownCategory, evidenceStore: boolean): string {
+  return evidenceStore
+    ? 'Saves a copy in the evidence store.'
+    : KEPT_WITHOUT_STORE.has(category)
+      ? 'Keeps a copy on this server until you release it.'
+      : 'Keeps no copy.';
+}
+
+/** Who a reason tells, said beside it. */
+export function noticeEffect(
+  category: TakedownCategory,
+  kind: HostTakedown['target']['kind']
+): string {
+  return defaultNotify(category)
+    ? `Tells the ${toldPeople(kind)} unless you untick the box below.`
+    : 'Sends no notice unless you tick the box below.';
+}
+
+/** What the "tell them" box does for the reason chosen so far. */
+export function notifyHint(category: TakedownCategory | null): string {
+  if (!category) return 'Choose a reason first.';
+  if (category === 'child_safety')
+    return 'Telling the uploader can warn someone under investigation.';
+  if (category === 'legal_order')
+    return 'They learn there was a legal order. Untick this if it forbids telling them.';
+  return 'They see the reason and your case number, never who reported it.';
+}
+
 /** Where a takedown's copy for the authorities stands, as the host page says it. */
 export const EVIDENCE_WORDING: Record<EvidenceState, string> = {
   stored: 'Copy saved',

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CommunityAdminTakedownEvidenceStateSchema } from '@dorkos/shared/community-admin-wire';
 import {
   authorBannerText,
+  copyEffect,
   defaultNotify,
   EVIDENCE_WORDING,
   hostTargetLabel,
@@ -55,6 +56,16 @@ describe('takedown helpers', () => {
       legal_order: true,
       terms_violation: true,
     });
+  });
+
+  // Purpose: fails if the host is told a copy is kept when it is deleted, or the reverse.
+  it('says which reasons keep a copy with no evidence store', () => {
+    const kept = (store: boolean) =>
+      TAKEDOWN_CATEGORIES.filter(({ value }) => copyEffect(value, store) !== 'Keeps no copy.').map(
+        ({ value }) => value
+      );
+    expect(kept(false)).toEqual(['child_safety', 'legal_order']);
+    expect(kept(true)).toHaveLength(TAKEDOWN_CATEGORIES.length);
   });
 
   // Purpose: fails if an evidence state the server can send has no wording, or a wording drifts.
