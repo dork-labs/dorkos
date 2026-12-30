@@ -109,7 +109,12 @@ async function* withSlot(
       while (step === 'beat') {
         yield {
           type: 'system_status',
-          data: { message: SLOT_WAIT_TEXT, status: SLOT_WAIT_STATUS },
+          // Claude Code is the one runtime that hands out slots, so this names its limit.
+          data: {
+            message: SLOT_WAIT_TEXT,
+            status: SLOT_WAIT_STATUS,
+            reason: 'claude_agents_full',
+          },
         };
         step = await orBeat(settled, BEAT_MS);
       }

@@ -122,7 +122,7 @@ export function ControlCenterSwitches() {
                 Replies start about 4× faster. Each warm agent uses up to about 1 GB.{' '}
                 <InfoTip label="About warm agents">
                   <p>Your agent stays running between messages.</p>
-                  <p>At most twelve agents stay warm at once.</p>
+                  <p>Idle ones close when room is needed.</p>
                 </InfoTip>
               </>
             }
@@ -167,7 +167,7 @@ export function ControlCenterSwitches() {
 
         {/* The hub runs no agent chats of its own, as with warm agents. */}
         {!isHub && <AgentChatsAtOnceRow answersFocusRequest />}
-        {!isHub && <ClaudeAgentsAtOnceRow />}
+        {!isHub && <ClaudeAgentsAtOnceRow answersFocusRequest />}
       </FieldCardContent>
     </FieldCard>
   );

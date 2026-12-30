@@ -74,9 +74,9 @@ describe('LiveLane', () => {
     expect(screen.queryByTestId('room-presence-announcer')).toBeNull();
   });
 
-  it('offers the agent-chat limit on the full computer’s wait, not the warm-agent one (DOR-3441)', () => {
+  it('offers the limit that holds the full computer’s wait, and none it doesn’t know (DOR-3441)', () => {
     useAppStore.setState({ controlCenterOpen: false, controlCenterFocus: null });
-    // The warm-agent ceiling sends the same words with no reason: nothing to change there.
+    // A wait no row would change comes with no reason.
     const { rerender } = render(
       <LiveLane state={{ kind: 'turn-system', message: SLOT_WAIT_TEXT }} scope="session" />
     );
@@ -101,6 +101,15 @@ describe('LiveLane', () => {
       controlCenterOpen: true,
       controlCenterFocus: 'agent-chats',
     });
+
+    rerender(
+      <LiveLane
+        state={{ kind: 'turn-system', message: SLOT_WAIT_TEXT, reason: 'claude_agents_full' }}
+        scope="session"
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Change limit' }));
+    expect(useAppStore.getState().controlCenterFocus).toBe('claude-agents');
   });
 
   it('closes the peek when its trigger stops existing, and tells the host', () => {

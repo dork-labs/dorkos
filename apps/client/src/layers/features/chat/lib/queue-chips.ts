@@ -10,6 +10,7 @@ import type {
   QueuedWaitingOn,
 } from '@dorkos/shared/schemas';
 import type { SessionLifecycle } from '@dorkos/shared/session-stream';
+import type { ControlCenterRow } from '@/layers/shared/model';
 
 /**
  * The lifecycles in which a turn is genuinely open, so the messages behind it
@@ -65,6 +66,8 @@ export interface QueueWaiting {
   line: string;
   /** What Switch now stops, for its tooltip; absent when nothing can be switched. */
   switchHint?: string;
+  /** The limit a person can raise to end the wait, when that is what holds it. */
+  limit?: ControlCenterRow;
 }
 
 /** `2 helpers`, `1 command`: a count with its noun. */
@@ -94,9 +97,12 @@ const SWITCH_STOPS: Record<string, string> = {
  * @param waitingOn - What the server says the message waits on.
  */
 export function describeWaitingOn(waitingOn: QueuedWaitingOn): QueueWaiting {
-  // Its own agent holds nothing here: only Remove or Stop ends this wait.
+  // Its own agent holds nothing here: only Remove, Stop or a higher limit ends this wait.
   if (waitingOn.reason === 'computer-busy') {
-    return { line: 'Waiting for a free agent. Every agent on this computer is busy.' };
+    return {
+      line: 'Waiting for a free agent. Every agent on this computer is busy.',
+      limit: 'claude-agents',
+    };
   }
   const { agents, shells, other } = waitingOn.holding;
   const parts = [

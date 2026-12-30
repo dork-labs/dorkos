@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
+import { useAppStore } from '@/layers/shared/model';
 import { QueuePanel } from '../ui/input/QueuePanel';
 import type { QueueItem } from '../model/use-message-queue';
 
@@ -63,6 +64,15 @@ describe('QueuePanel', () => {
   it('renders nothing when queue is empty', () => {
     const { container } = renderPanel();
     expect(container.firstChild).toBeNull();
+  });
+
+  it('opens the Claude agents limit from a row held by it, without editing the row', () => {
+    const waiting = { line: 'Every agent is busy.', limit: 'claude-agents' } as const;
+    const onEdit = vi.fn();
+    renderPanel({ queue: [makeItem('Tidy the notes', 0, { waiting })], onEdit });
+    fireEvent.click(screen.getByRole('button', { name: 'Change limit' }));
+    expect(useAppStore.getState().controlCenterFocus).toBe('claude-agents');
+    expect(onEdit).not.toHaveBeenCalled();
   });
 
   it('renders card for each queue item with content text', () => {

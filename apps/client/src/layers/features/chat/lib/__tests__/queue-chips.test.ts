@@ -112,6 +112,13 @@ describe('a message held for background work (DOR-2065)', () => {
     ...(waitingOn ? { waitingOn } : {}),
   });
 
+  it('names the limit to raise when every agent on the computer is busy', () => {
+    expect(describeWaitingOn(held({ reason: 'computer-busy' }))).toEqual({
+      line: 'Waiting for a free agent. Every agent on this computer is busy.',
+      limit: 'claude-agents',
+    });
+  });
+
   it('says what it waits on and what sending it changes', () => {
     expect(describeWaitingOn(held())).toEqual({
       line: 'Held for 2 helpers. Sending it moves to dorkos-cloud.',

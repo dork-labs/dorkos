@@ -13,6 +13,9 @@ import type { BuiltInSettingsTab } from '@/layers/shared/lib/constants';
 // Tab identifier types
 // ---------------------------------------------------------------------------
 
+/** The Control Center rows a waiting line can open: the two limits on agents at once. */
+export type ControlCenterRow = 'agent-chats' | 'claude-agents';
+
 /** Valid tab identifiers for the Settings dialog. Extension tabs are allowed as arbitrary strings. */
 export type SettingsTab = BuiltInSettingsTab | (string & {});
 
@@ -148,9 +151,9 @@ export interface PanelsSlice {
    * or `null`. Set by {@link openControlCenterAt}; the row clears it when it
    * has taken focus, and closing the Control Center clears it (DOR-3441).
    */
-  controlCenterFocus: 'agent-chats' | null;
+  controlCenterFocus: ControlCenterRow | null;
   /** Open the Control Center with one row in view and focused. */
-  openControlCenterAt: (row: 'agent-chats') => void;
+  openControlCenterAt: (row: ControlCenterRow) => void;
   /** Clear {@link controlCenterFocus} once the row has taken focus. */
   clearControlCenterFocus: () => void;
 

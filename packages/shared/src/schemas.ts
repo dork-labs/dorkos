@@ -2700,7 +2700,7 @@ export const SystemStatusEventSchema = z
      * rides {@link OperationProgressEventSchema}, not this.
      */
     status: z.string().optional(),
-    /** Why a wait holds; `machine_full` is the agent-chat limit a person can raise. Open-ended. */
+    /** The limit that holds a wait, which a person can raise: `machine_full` (agent chats) or `claude_agents_full`. Open-ended. */
     reason: z.string().optional(),
   })
   .openapi('SystemStatusEvent');

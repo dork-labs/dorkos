@@ -7,9 +7,10 @@
  * Advanced → Tools, beside {@link AgentChatsAtOnceRow}: that one limits only the
  * chats nobody typed into, this one every Claude agent.
  *
- * Automatic (`null`) sizes it to the computer's memory, and the row says which
- * it is. The server reads the number at each use, so a change needs no restart;
- * lowering it stops nobody mid-turn. Only a person changes it.
+ * Automatic (`null`) sizes it to the computer's memory. Under the number stands
+ * "Automatic", or the way back to it once a person has set one. The server reads
+ * the number at each use, so a change needs no restart; lowering it stops nobody
+ * mid-turn. Only a person changes it.
  *
  * @module entities/config/ui/ClaudeAgentsAtOnceRow
  */
@@ -17,6 +18,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { BoundedNumberInput, Button, InfoTip, SettingRow } from '@/layers/shared/ui';
 import { configKeys } from '../api/query-keys';
 import { useConfig } from '../model/use-config';
+import { useRowFocusRequest } from '../model/limits/use-row-focus-request';
 import { useUpdateConfig } from '../model/use-update-config';
 
 /**
@@ -40,12 +42,24 @@ export const CLAUDE_AGENTS_LABEL = 'Claude agents at once';
  *
  * Drawn only when the server reports the figure (`capacity.warmProcesses` on
  * `GET /api/config`): with no Claude Code on the server there is nothing to limit.
+ *
+ * When a full computer's wait in a chat asked for this row
+ * (`openControlCenterAt('claude-agents')`), it scrolls into view and takes focus once.
  */
-export function ClaudeAgentsAtOnceRow() {
+export function ClaudeAgentsAtOnceRow({
+  answersFocusRequest = false,
+}: {
+  /** Only the Control Center's copy takes a focus request; Settings' never does. */
+  answersFocusRequest?: boolean;
+}) {
   const { data: config } = useConfig();
   const updateConfig = useUpdateConfig();
   const queryClient = useQueryClient();
   const agents = config?.capacity?.warmProcesses;
+  const rowRef = useRowFocusRequest('claude-agents', {
+    answers: answersFocusRequest,
+    shown: Boolean(agents),
+  });
   if (!agents) return null;
 
   const automatic = agents.sizedBy === 'memory';
@@ -57,20 +71,18 @@ export function ClaudeAgentsAtOnceRow() {
     );
 
   return (
-    <div data-section="claude-agents">
+    <div ref={rowRef} data-section="claude-agents">
       <SettingRow
         label={CLAUDE_AGENTS_LABEL}
         description={
           <>
-            {`${agents.used} open now. `}
-            {automatic
-              ? 'Automatic, sized to this computer’s memory.'
-              : 'You set this number.'}{' '}
+            {`Every Claude agent, your own chats’ too. ${agents.used} open now. `}
             <InfoTip label="About Claude agents at once">
-              <p>Counts every Claude agent, your own chats’ too.</p>
-              <p>An idle one counts until it closes.</p>
+              <p>Each running chat counts as one, even for the same agent.</p>
+              <p>Idle ones close when room is needed.</p>
               <p>When all are busy, the next message waits its turn.</p>
-              <p>Each agent uses up to about 1 GB of memory.</p>
+              <p>Each uses up to about 1 GB of memory.</p>
+              <p>Automatic sizes this to your computer’s memory.</p>
             </InfoTip>
           </>
         }
@@ -83,12 +95,14 @@ export function ClaudeAgentsAtOnceRow() {
             aria-label={CLAUDE_AGENTS_LABEL}
             onCommit={save}
           />
-          {!automatic && (
+          {automatic ? (
+            <span className="text-muted-foreground px-2 text-xs">Automatic</span>
+          ) : (
             <Button
               type="button"
               size="sm"
               variant="ghost"
-              className="text-muted-foreground h-7 px-2 text-xs"
+              className="text-muted-foreground px-2 text-xs md:h-7"
               onClick={() => save(null)}
             >
               Use automatic

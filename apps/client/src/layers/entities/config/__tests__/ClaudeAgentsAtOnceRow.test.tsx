@@ -40,7 +40,8 @@ describe('ClaudeAgentsAtOnceRow', () => {
     const transport = show({ used: 3, size: 24, sizedBy: 'memory' });
     const input = await screen.findByLabelText(CLAUDE_AGENTS_LABEL);
     expect(input).toHaveValue(24);
-    expect(screen.getByText(/3 open now\. Automatic/)).toBeInTheDocument();
+    expect(screen.getByText(/your own chats’ too\. 3 open now\./)).toBeInTheDocument();
+    expect(screen.getByText('Automatic')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Use automatic' })).not.toBeInTheDocument();
 
     fireEvent.change(input, { target: { value: '30' } });
@@ -54,8 +55,8 @@ describe('ClaudeAgentsAtOnceRow', () => {
 
   it('goes back to automatic from a number a person set', async () => {
     const transport = show({ used: 3, size: 6, sizedBy: 'setting' });
-    expect(await screen.findByText(/You set this number\./)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Use automatic' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Use automatic' }));
+    expect(screen.queryByText('Automatic')).not.toBeInTheDocument();
     await waitFor(() =>
       expect(transport.updateConfig).toHaveBeenCalledWith({
         runtimes: { claudeCode: { maxWarmProcesses: null } },
