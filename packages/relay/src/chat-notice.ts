@@ -37,7 +37,8 @@
  *    Sending a notice under any other principal feeds it to the agent as a
  *    fresh prompt.
  * 2. **A flood of drops is one line.** Every notice is damped per chat and
- *    reason for {@link NOTICE_DAMP_MS}. Somebody retrying six times into a
+ *    reason for {@link NOTICE_DAMP_MS} (longer for one that lasts,
+ *    {@link LONG_DAMP_MS}). Somebody retrying six times into a
  *    paused chat is told once.
  *
  * A chat with **no binding at all** is deliberately not notified, and that is
@@ -65,6 +66,12 @@ export const CHAT_NOTICE_SENDER = 'relay.system.chat.notice';
 /** How long the same reason stays quiet in the same chat (10 minutes). */
 export const NOTICE_DAMP_MS = 10 * 60 * 1_000;
 
+/** Reasons that stay quiet for longer than {@link NOTICE_DAMP_MS}. */
+const LONG_DAMP_MS: Partial<Record<ChatNoticeReason, number>> = {
+  // Every message is refused until the agent is back, so a busy group hears it once an hour.
+  agent_elsewhere: 60 * 60 * 1_000,
+};
+
 /** Most damper entries kept before the oldest are dropped. */
 const MAX_DAMPER_ENTRIES = 500;
 
@@ -73,6 +80,8 @@ export type ChatNoticeReason =
   | 'binding_paused'
   | 'receive_denied'
   | 'agent_missing'
+  /** The agent runs on another computer now, and the chat this message is for does not (W18). */
+  | 'agent_elsewhere'
   | 'session_failed'
   | 'agent_busy'
   /**
@@ -123,6 +132,8 @@ const NOTICE_TEXT: Record<ChatNoticeReason, string> = {
   agent_missing:
     'The agent this chat is connected to is not available right now, so your message was not ' +
     'passed on. Check the connection under Integrations in DorkOS.',
+  agent_elsewhere:
+    'This agent can’t take messages here right now, so your message wasn’t passed on.',
   session_failed:
     'I could not start a session for this chat, so your message was not passed on. ' +
     'The DorkOS server log says why.',
@@ -228,7 +239,8 @@ export function createChatNoticeSender(deps: ChatNoticeSenderDeps): ChatNoticeSe
     const key = `${bindingId}|${subject}|${reason}`;
     const at = now();
     const previous = lastSpoken.get(key);
-    if (previous !== undefined && at - previous < NOTICE_DAMP_MS) return false;
+    if (previous !== undefined && at - previous < (LONG_DAMP_MS[reason] ?? NOTICE_DAMP_MS))
+      return false;
 
     // Refresh insertion order so an active chat is not the one evicted.
     lastSpoken.delete(key);

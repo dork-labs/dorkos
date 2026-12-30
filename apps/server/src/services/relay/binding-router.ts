@@ -34,7 +34,13 @@ import { runtimeSessionSubject, legacyAgentSubject } from '@dorkos/relay';
 import { isDispatchId, newDispatchId } from '../../lib/identity/dispatch-id.js';
 import { logError, logger } from '../../lib/logger.js';
 import { currentDispatchId, runInDispatch } from '../../lib/dispatch-context.js';
-import { BindingSessions, describeSession, type PrepareRelayBirth } from './binding-session-map.js';
+import {
+  BindingSessions,
+  describeSession,
+  sessionKeyFor,
+  type PrepareRelayBirth,
+} from './binding-session-map.js';
+import { chatTakesTurns, tellOwnerOnce } from './relay-turns/chat-takes-turns.js';
 import { recordDispatchEnd, recordDispatchStart } from '../telemetry/dispatch-buffers.js';
 import { logRefusal, type Refusal } from '../telemetry/refusals.js';
 import { sameInboundBinding, type BindingStore } from './binding-store.js';
@@ -461,7 +467,7 @@ export class BindingRouter {
    * **The key identifies the conversation, not the strategy label.** A chat's
    * session is keyed `{bindingId}:chat:{chatId}` whatever the binding's
    * `sessionStrategy` was (a `per-user` binding only ever writes a `:chat:` key
-   * as its no-user-id fallback — {@link BindingRouter.sessionKeyFor}), so this
+   * as its no-user-id fallback — {@link sessionKeyFor}), so this
    * looks for exactly that key and nothing else. Zero matches, or more than one,
    * means there is no single conversation to adopt and the caller starts fresh.
    *
@@ -731,6 +737,13 @@ export class BindingRouter {
           // keys on identity. Asked BEFORE the session is resolved, so a refused
           // folder never gets a session created in it either.
           const generation = this.currentGeneration(binding.id);
+          const key = sessionKeyFor(binding, chatId, envelope);
+          // Asked before a folder is chosen or a chat opened, so a refusal leaves nothing behind.
+          if (!chatTakesTurns(binding.agentId, this.sessions.kept(key, generation))) {
+            tellOwnerOnce(binding.id, binding.agentId);
+            const cause = `agent '${binding.agentId}' runs on another computer`;
+            return this.refuse(envelope, binding, 'agent_elsewhere', cause);
+          }
           const chosen = binding;
           const assertCurrent = (agentPath = projectPath, requireSaved = false) => {
             const { bindingStore, meshCore } = this.deps;
@@ -766,13 +779,7 @@ export class BindingRouter {
           let sessionId: string;
           let dispatchSubject: string;
           try {
-            sessionId = await this.resolveSession(
-              binding,
-              chatId,
-              envelope,
-              generation,
-              assertCurrent
-            );
+            sessionId = await this.resolveSession(binding, chatId, key, generation, assertCurrent);
             dispatchSubject = await this.buildDispatchSubject(sessionId);
             const handoff = chatId && this.sessions.handoff(binding.id, chatId);
             if (handoff) await handoff;
@@ -1068,50 +1075,15 @@ export class BindingRouter {
   private async resolveSession(
     binding: AdapterBinding,
     chatId: string | undefined,
-    envelope: RelayEnvelope,
+    key: string | undefined,
     generation: string | undefined,
     assertCurrent: (agentPath?: string, requireSaved?: boolean) => void
   ): Promise<string> {
     const handoff = chatId && this.sessions.handoff(binding.id, chatId);
     if (handoff) await handoff;
-    const key = this.sessionKeyFor(binding, chatId, envelope);
     return this.sessions.getOrCreate(key, generation, assertCurrent, (prepareBirth) =>
       this.createNewSession(binding, prepareBirth)
     );
-  }
-
-  /**
-   * The session-map key one message belongs to, or `undefined` for the
-   * stateless strategy, which keeps no session to key.
-   *
-   * @param binding - The resolved binding.
-   * @param chatId - The chat the message came from.
-   * @param envelope - The inbound envelope (carries the platform user id).
-   */
-  private sessionKeyFor(
-    binding: AdapterBinding,
-    chatId: string | undefined,
-    envelope: RelayEnvelope
-  ): string | undefined {
-    if (binding.sessionStrategy === 'stateless') return undefined;
-
-    if (binding.sessionStrategy === 'per-user') {
-      const userId = extractPlatformUserId(envelope.payload);
-      if (!userId) {
-        // No platform identity on this message — fall back to the chat, which
-        // is what per-chat would have done. Said out loud because a per-user
-        // binding silently behaving as per-chat is the bug this replaced.
-        logger.warn(
-          `[BindingRouter] Binding ${binding.id} uses the per-user strategy but this ` +
-            `message carries no platform user id; falling back to a per-chat session. ` +
-            `Everyone in this conversation will share one session.`
-        );
-        return `${binding.id}:chat:${chatId ?? 'unknown'}`;
-      }
-      return `${binding.id}:user:${userId}`;
-    }
-
-    return `${binding.id}:chat:${chatId ?? 'default'}`;
   }
 
   /**
@@ -1133,7 +1105,7 @@ export class BindingRouter {
     envelope: RelayEnvelope,
     sessionId: string
   ): void {
-    const key = this.sessionKeyFor(binding, chatId, envelope);
+    const key = sessionKeyFor(binding, chatId, envelope);
     if (!key) return;
     const record = this.sessions.entries.get(key);
     if (record?.sessionId !== sessionId) return;

@@ -140,7 +140,7 @@ import { wireSpaceRecords } from '../space-views.js';
 import { setCallerOwnerReader } from '../../routes/capability-caller.js';
 import { startSpaceComputers } from '../space-computers.js';
 import { startForwardingRuntimes } from '../reads/forwarding-runtimes.js';
-import { runStartSources } from '../computers/remote-hand-over.js';
+import { chatStaysOnNow, runStartSources } from '../computers/remote-hand-over.js';
 import { serverRolePolicy } from '../compose/role-policy.js';
 import { wireAgentFiles } from '../records/agent-file-wiring.js';
 import { wireRecordPorts } from '../records/record-ports.js';
@@ -300,6 +300,8 @@ export async function wireCoreStores(refs: ServerRefs, built: WireCoreStoresInpu
       scheduleCeilingOf: (sessionId) => scheduleCeilingOfChat(db, sessionId, runtimeRegistry),
       // A watcher's fire for a beat's chat is kept for the beat's next tick (one-wake §10.4 gap 4).
       beatOfChat: (sessionId) => beatChats.beatOfChat(sessionId, runtimeRegistry),
+      // A watch whose chat stays on the computer its agent left ends, and the person is told (W18).
+      staysOn: chatStaysOnNow,
       // A watcher's notices name its app (one-wake §5.4, §6.5). Read at call time: apps load later.
       appNameOf: (extensionId) => refs.extensionManager?.get(extensionId)?.manifest.name,
       // The line in a chat says when a watch's app is off (one-wake §8.4).

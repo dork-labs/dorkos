@@ -127,6 +127,43 @@ describe('SessionRelayRequestServer', () => {
     });
   });
 
+  describe('a chat that stays on another computer', () => {
+    const staysOn = () => ({ computerName: 'Garage box' });
+    const message = { op: 'session.send', sessionId: CHAT, content: 'hi' };
+
+    it('refuses a message, hands nothing over, and doesn’t name the computer', async () => {
+      const h = harness({ deps: { staysOn } });
+      h.send('m', message);
+      await h.settle();
+      expect(h.answerTo('m')).toEqual({
+        type: 'error',
+        id: 'm',
+        ok: false,
+        error: {
+          status: 409,
+          code: 'refused',
+          message: 'This chat stays on another computer. Start a new one.',
+        },
+      });
+      expect(h.handOverTurn).not.toHaveBeenCalled();
+      expect(h.audits).toMatchObject([{ action: 'relay.session.send', outcome: 'refused' }]);
+    });
+
+    it('answers as for no chat when it isn’t served, or is asked for as a new one', async () => {
+      const h = harness({
+        chats: [facts(CHAT, { ownedBy: { room: true, task: false, beat: false } })],
+        deps: { staysOn },
+      });
+      h.send('room', message);
+      h.send('new', { ...message, sessionId: NEW_CHAT, newChat: { agentId: AGENT_ID } });
+      await h.settle();
+      for (const id of ['room', 'new']) {
+        expect(h.answerTo(id)).toMatchObject({ error: { status: 404, code: 'not_found' } });
+      }
+      expect(h.handOverTurn).not.toHaveBeenCalled();
+    });
+  });
+
   describe('chats.list', () => {
     it('lists the agent’s chats newest first, without paths, clipped to the schema', async () => {
       const long = 'x'.repeat(900);

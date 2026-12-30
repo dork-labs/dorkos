@@ -18,7 +18,7 @@ import { notifyUndeliveredReport } from '../report-undelivered.js';
 import { noteRoomTurnWords } from '../../../core/turn-power/outside-words.js';
 import type { TurnMarks } from '../../../core/turn-power/turn-marks.js';
 import { HandoffOutboxStore } from '../../../rooms/handoff/outbox/handoff-outbox-store.js';
-import { ChatReportBack, type ChatReportBackDeps } from '../chat-report-back.js';
+import { ChatReportBack, REPORT_SETTLE_MS, type ChatReportBackDeps } from '../chat-report-back.js';
 import { AT, closeReportFixture, fixture, MARKS, PATH } from './report-back-restart.fixture.js';
 import { REPORT_DETAIL_MAX } from '../report-back/report-words.js';
 
@@ -849,3 +849,35 @@ it('rolls back a notification when its durable report acknowledgement cannot com
   expect(db.select().from(notifications).all()).toHaveLength(1);
   expect(db.select().from(roomReportOutbox).get()?.noticeState).toBe('accepted');
 });
+
+it.each(['saved', 'live'] as const)(
+  'tells the person at once, with no second try, when the parent of a %s report stays behind',
+  async (kind) => {
+    const { db, send, deps } = fixture();
+    const delay = vi.fn(async (_ms: number) => {});
+    const toRoomSeat = vi.fn(async () => true);
+    const onUndelivered = vi.fn().mockResolvedValue(undefined);
+    const reporter = new ChatReportBack({
+      ...deps,
+      delay,
+      toRoomSeat,
+      holdsBackgroundWork: async () => false,
+      staysOn: (id) => (id === 'parent' ? {} : undefined),
+      onUndelivered,
+      ...(kind === 'saved' ? { outbox: new HandoffOutboxStore(db) } : {}),
+    });
+    await reporter.onTurnEnd('child', null, { to: Date.parse(AT) });
+    await vi.waitFor(() => expect(onUndelivered).toHaveBeenCalledOnce());
+    expect(onUndelivered.mock.calls[0]![0]).toMatchObject({
+      sessionId: 'child',
+      parentSessionId: 'parent',
+    });
+    expect(onUndelivered.mock.calls[0]![0]).not.toHaveProperty('deliveryUnknown', true);
+    expect(send).not.toHaveBeenCalled();
+    expect(toRoomSeat).not.toHaveBeenCalled();
+    // Only the wait for the turn's last words: no wait before another try.
+    expect(delay.mock.calls).toEqual([[REPORT_SETTLE_MS]]);
+    if (kind === 'saved')
+      expect(db.select().from(roomReportOutbox).get()).toMatchObject({ state: 'declined' });
+  }
+);

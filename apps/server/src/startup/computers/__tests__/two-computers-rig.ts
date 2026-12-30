@@ -49,6 +49,7 @@ import {
   setComputerOwner,
 } from '../../../services/core/computer-owner/computer-owner.js';
 import { configManager, initConfigManager } from '../../../services/core/config-manager.js';
+import { setChatTurnRecordDb } from '../../../services/core/turn-power/chat-row/chat-turn-record.js';
 import { pinnableKey } from '../../../services/core/session-relay/channel.js';
 import { RELAY_HUB_COMPUTER_LINK } from '../../../services/core/session-relay/pin-store.js';
 import { setAgentPathLookup } from '../../../services/mesh/agent-path-lookup.js';
@@ -81,7 +82,7 @@ import type { ServerRefs } from '../../server-refs.js';
 import { startSpaceComputers } from '../../space-computers.js';
 import { wireSpaceRecords } from '../../space-views.js';
 import { createWireToolsServer } from '../../wire-tools/wire-tools-server.js';
-import { runStartSources } from '../remote-hand-over.js';
+import { chatStaysOnNow, runStartSources } from '../remote-hand-over.js';
 import { Box } from './wire-box.js';
 
 const ORIGIN = 'https://home.example.test';
@@ -133,6 +134,7 @@ export class TestHome {
     const turnsOn = REMOTE_COMPUTER_MIN_FEATURES;
     Object.assign(HOME_CALLS, { features: [...new Set([...HOME_CALLS.features, ...turnsOn])] });
     setRulesCopySigner(signer.sign);
+    setChatTurnRecordDb(db);
     initAuditTrail({
       log: new AuditLog(db),
       accounts: new AccountIds({ db, installId: 'inst-1', readOwnerAccount: () => null }),
@@ -167,6 +169,7 @@ export class TestHome {
       ownerHolds: () => true,
       onResumed: (listener) => agentPause()?.onResumed(listener) ?? (() => {}),
       ...runStartSources(db, refs),
+      handlers: { staysOn: chatStaysOnNow },
     });
     wireSpaceRecords(db);
     setRecordPorts({
@@ -437,6 +440,7 @@ export class TestHome {
     closeAllComputerConnections();
     uninstallRunRecord();
     setWireToolsServer(undefined);
+    setChatTurnRecordDb(undefined);
     setAgentPathLookup(undefined);
     rmSync(this.folder, { recursive: true, force: true });
   }

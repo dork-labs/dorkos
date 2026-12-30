@@ -82,6 +82,7 @@ import {
 import { createRunRulesVersion } from '../../services/runs/rules-version/run-rules-version.js';
 import { PendingAnswers } from '../../services/runs/wire-receipts/pending-answers.js';
 import { everyIdOf } from '../../services/session/resolution/session-key-registry.js';
+import { followChatRekey } from '../../services/session/turn-identity/follow-chat-rekey.js';
 import { sessionAgentFacts } from '../../services/session/turn-port/agent-facts.js';
 import { getComputerTurnPort, queueRowExists } from '../../services/session/turn-port/index.js';
 import { chatsHoldingWork } from '../../services/session/running-chats/background-work.js';
@@ -505,10 +506,27 @@ let targets: RemoteTargetSources | undefined;
 
 /**
  * The computer a chat stays on after its agent moved away, for the chat's read
- * (W18), or `undefined` when it can take a turn.
+ * and for every door that takes a message (W18), or `undefined` when it can take
+ * a turn. A chat its runtime renamed is found by any id it has answered to.
  *
- * @param sessionId - The chat.
+ * @param sessionId - The chat, by any of its ids.
  */
 export function chatStaysOnNow(sessionId: string): SessionStaysOn | undefined {
-  return targets && chatStaysOn(targets, computerNameOfRef, sessionId);
+  const sources = targets;
+  if (!sources) return undefined;
+  for (const id of new Set([...everyIdOf(sessionId), followChatRekey(sessionId)])) {
+    const staysOn = chatStaysOn(sources, computerNameOfRef, id);
+    if (staysOn) return staysOn;
+  }
+  return undefined;
+}
+
+/**
+ * Whether an agent is placed on another computer now, so a chat started on this
+ * one could take no turn.
+ *
+ * @param agentId - The agent.
+ */
+export function agentRunsElsewhereNow(agentId: string): boolean {
+  return (targets?.placementOf(agentId) ?? null) !== null;
 }

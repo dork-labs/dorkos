@@ -365,10 +365,9 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         now,
         ...(handlerDeps?.chatExists ? { chatExists: handlerDeps.chatExists } : {}),
         ...(handlerDeps?.roomForSession ? { roomForSession: handlerDeps.roomForSession } : {}),
-        ...(handlerDeps?.scheduleCeilingOf
-          ? { scheduleCeilingOf: handlerDeps.scheduleCeilingOf }
-          : {}),
+        scheduleCeilingOf: handlerDeps?.scheduleCeilingOf,
         ...(handlerDeps?.beatOfChat ? { beatOfChat: handlerDeps.beatOfChat } : {}),
+        ...(handlerDeps?.staysOn ? { staysOn: handlerDeps.staysOn } : {}),
         ...(handlerDeps?.refusedSchedules
           ? { refusedSchedules: handlerDeps.refusedSchedules }
           : {}),

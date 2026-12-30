@@ -35,12 +35,12 @@ afterEach(async () => {
 });
 
 /** A harness whose chat a watcher may wake, with the person's inbox on its database. */
-function boot(): WakeHarness {
+function boot(staysOn?: () => { computerName?: string } | undefined): WakeHarness {
   const harness = wakeHarness({
     epoch: EPOCHS[0]!,
     launchOrigin: 'interactive',
     computer: { registry: runtimeRegistry },
-    record: { handlers: { appNameOf: (id) => (id === APP ? 'PR Watcher' : undefined) } },
+    record: { handlers: { staysOn, appNameOf: (id) => (id === APP ? 'PR Watcher' : undefined) } },
   });
   setNotificationService(new NotificationService(new NotificationStore(harness.db)));
   return harness;
@@ -341,5 +341,51 @@ describe('a watcher’s wake that expires before its run (§5.4)', () => {
     expect(
       h.db.select().from(turnEffects).where(eq(turnEffects.kind, 'notify_person')).all()
     ).toEqual([]);
+  });
+});
+
+describe('a watch whose chat stays on the computer its agent left', () => {
+  const cards = () =>
+    h.db.select().from(notifications).where(eq(notifications.kind, 'wake.expired')).all();
+
+  it('ends without a turn, and tells the person once however many updates waited', async () => {
+    h = boot(() => ({ computerName: 'Garage box' }));
+    const reg = register();
+    const first = await fire(reg.id);
+    const second = await fire(reg.id, 'pr-123:closed');
+    await drain(8);
+
+    expect(h.record().wakes.get(reg.id)?.state).not.toBe('active');
+    expect(h.answered).toEqual([]);
+    expect(h.db.select().from(turnRuns).all()).toEqual([]);
+    for (const { fireId } of [first, second]) {
+      expect(h.record().wakes.fireById(fireId)).toMatchObject({ runId: null });
+      expect(h.record().wakes.fireById(fireId)?.outcome).not.toBeNull();
+    }
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]).toMatchObject({
+      title: 'The PR Watcher app couldn’t wake a chat',
+      body: 'That chat stays on Garage box, so its watch ended. Use a new chat.',
+      sessionId: h.sessionId,
+    });
+  });
+
+  it('raises no card in the app’s name for DorkOS’s own ended notice', async () => {
+    h = boot(() => ({}));
+    const reg = register();
+    h.record().wakes.end(reg.id, 'cancelled', 'person');
+    await drain(6);
+    expect(firesOf(reg.id, 'dorkos.ended')).toHaveLength(1);
+    expect(h.answered).toEqual([]);
+    expect(cards()).toEqual([]);
+  });
+
+  it('goes on as before while the chat can take a turn', async () => {
+    h = boot(() => undefined);
+    const reg = register();
+    const { fireId } = await fire(reg.id);
+    await drain();
+    expect(h.answered).toEqual([h.record().wakes.fireById(fireId)!.content]);
+    expect(h.record().wakes.get(reg.id)?.state).toBe('active');
   });
 });

@@ -10,7 +10,9 @@
  *
  * @module services/relay/binding-session-map
  */
+import type { AdapterBinding, RelayEnvelope } from '@dorkos/shared/relay-schemas';
 import type { BindingSessionEntry } from './binding-router.js';
+import { extractPlatformUserId } from './platform-identity.js';
 import { readFile } from 'node:fs/promises';
 import { eq, relayBindingSessionMap, type Db, type DbTransaction } from '@dorkos/db';
 import { writeFileAtomic } from '@dorkos/shared/atomic-write';
@@ -24,6 +26,40 @@ export interface SessionRecord {
   lastActivityAt: number;
   /** Changes when the route is moved to another agent. */
   generation?: string;
+}
+
+/**
+ * The session-map key one message belongs to, or `undefined` for the
+ * stateless strategy, which keeps no session to key.
+ *
+ * @param binding - The resolved binding.
+ * @param chatId - The chat the message came from.
+ * @param envelope - The inbound envelope (carries the platform user id).
+ */
+export function sessionKeyFor(
+  binding: AdapterBinding,
+  chatId: string | undefined,
+  envelope: RelayEnvelope
+): string | undefined {
+  if (binding.sessionStrategy === 'stateless') return undefined;
+
+  if (binding.sessionStrategy === 'per-user') {
+    const userId = extractPlatformUserId(envelope.payload);
+    if (!userId) {
+      // No platform identity on this message — fall back to the chat, which
+      // is what per-chat would have done. Said out loud because a per-user
+      // binding silently behaving as per-chat is the bug this replaced.
+      logger.warn(
+        `[BindingRouter] Binding ${binding.id} uses the per-user strategy but this ` +
+          `message carries no platform user id; falling back to a per-chat session. ` +
+          `Everyone in this conversation will share one session.`
+      );
+      return `${binding.id}:chat:${chatId ?? 'unknown'}`;
+    }
+    return `${binding.id}:user:${userId}`;
+  }
+
+  return `${binding.id}:chat:${chatId ?? 'default'}`;
 }
 
 /**
@@ -261,6 +297,19 @@ export class BindingSessions {
     }
   }
 
+  /**
+   * The chat kept under a key, when a message there would go to it.
+   *
+   * @param key - The session-map key; `undefined` for the stateless strategy.
+   * @param generation - The connection's current generation, when it has one.
+   */
+  kept(key: string | undefined, generation: string | undefined): string | undefined {
+    const record = key === undefined ? undefined : this.entries.get(key);
+    return record && (!generation || record.generation === generation)
+      ? record.sessionId
+      : undefined;
+  }
+
   /** Bind a fresh chat under the current route generation. Only keyed sessions share an owner. */
   async getOrCreate(
     key: string | undefined,
@@ -289,7 +338,7 @@ export class BindingSessions {
     }
 
     const existing = this.entries.get(key);
-    if (existing && (!generation || existing.generation === generation)) {
+    if (existing && this.kept(key, generation) !== undefined) {
       this.entries.delete(key);
       this.entries.set(key, existing);
       return existing.sessionId;

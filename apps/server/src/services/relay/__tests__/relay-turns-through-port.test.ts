@@ -30,6 +30,7 @@ import { withTestRunIds } from '../../../__tests__/setup/turn-rules-wiring.js';
 import { runtimeRegistry } from '../../core/runtime-registry.js';
 import { getRunRecord } from '../../runs/index.js';
 import { createAdapter } from '../adapter-factory.js';
+import { setRelayPlaces } from '../relay-turns/chat-takes-turns.js';
 import { portTaskTurns } from '../../tasks/execution/task-turns.js';
 import {
   portBackedRuntime,
@@ -132,6 +133,7 @@ beforeEach(async () => {
 afterEach(async () => {
   for (const adapter of adapters) await adapter.stop();
   setRelayTaskRunWords(undefined);
+  setRelayPlaces(undefined);
   uninstallRelayPort();
   fs.rmSync(home, { recursive: true, force: true });
   vi.restoreAllMocks();
@@ -226,6 +228,34 @@ describe('a relay turn goes through the turn port', () => {
     });
     expect(['ended', 'settled']).toContain(run!.status);
   });
+
+  it.each([
+    ['another agent', 'relay.agent.default.agent-01'],
+    ['an outside sender', 'relay.external.http'],
+  ])(
+    'starts no turn in a chat its agent has left, for %s, and doesn’t say where it went',
+    async (_who, from) => {
+      setRelayPlaces({
+        staysOn: () => ({ computerName: 'Garage box' }),
+        agentRunsElsewhere: () => true,
+        tellOwner: () => {},
+      });
+      const adapter = await portAdapter(tripwire());
+      const chat = '00000000-0000-4000-8000-00000000e15e';
+      const envelope = message(chat, from);
+
+      const result = await adapter.deliver(envelope.subject, envelope, {
+        agent: { directory: home, runtime: 'claude-code' },
+      });
+
+      expect(result).toMatchObject({
+        success: false,
+        error: 'The agent could not start on this message, so it was not answered.',
+      });
+      expect(runtime.sendMessage).not.toHaveBeenCalled();
+      expect(port.runsOf(chat)).toEqual([]);
+    }
+  );
 
   it('refuses a turn for a folder whose manifest names an agent that lives elsewhere', async () => {
     // Purpose: fails if a copied or edited manifest lets a turn run as another agent.

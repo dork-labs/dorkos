@@ -152,6 +152,16 @@ export const RELAY_OUTSIDE_BOUNDARY: RelayError = {
 };
 
 /**
+ * The chat stays on a computer its agent has left (W18), so it takes no new
+ * message. Never says which computer.
+ */
+export const RELAY_CHAT_STAYS: RelayError = {
+  status: 409,
+  code: 'refused',
+  message: 'This chat stays on another computer. Start a new one.',
+};
+
+/**
  * The relay's answer to a launch the send path refused. Never the launch's own
  * sentence, which can name a folder.
  *

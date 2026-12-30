@@ -15,6 +15,7 @@ import type {
   TurnWindow,
 } from '../chat-report-back.js';
 import { ChatMessageError } from '../chat-message-error.js';
+import { assertParentTakesTurns } from './deliver-report.js';
 import { cutReportDetail } from './report-words.js';
 
 /** Journal transitions and effects owned by one report producer lifetime. */
@@ -176,6 +177,7 @@ export class DurableReportBack {
       if (saved.source === null || agentPath !== saved.source.agentPath)
         throw new Error('The report source changed.');
       parent = this.deps.reportTargetOf(row.sourceSessionId)?.parentSessionId ?? parent;
+      assertParentTakesTurns(this.deps, parent);
       const toSeat = this.deps.toRoomSeat;
       // A runtime busy reply retries under this live worker, like a public handoff. The claim
       // happens once; the row stays running, never replayable, since a launch may have begun.
@@ -231,9 +233,10 @@ export class DurableReportBack {
       const state = current?.state;
       // The seat it was saved for is gone (the agent left while the report waited): the old chat
       // takes it now. Or it was saved for the chat, whose account moves lead to a seat.
-      const followed = current && state === 'ready' ? journal.followSeat(current) : null;
+      const stays = this.deps.staysOn?.(parent) !== undefined;
+      const followed = current && state === 'ready' && !stays ? journal.followSeat(current) : null;
       if (followed) return this.deliverSaved(journal.get(row.id)!, followed, parent);
-      const wait = this.retrySteps[saved.attempt];
+      const wait = stays ? undefined : this.retrySteps[saved.attempt];
       if (
         current &&
         state === 'ready' &&

@@ -22,6 +22,8 @@ import type {
 import type { RelayEnvelope } from '@dorkos/shared/relay-schemas';
 import { BindingRouter } from '../binding-router.js';
 import { BindingStore } from '../binding-store.js';
+import { setRelayPlaces } from '../relay-turns/chat-takes-turns.js';
+import { logger } from '../../../lib/logger.js';
 import { createInitiateConsentGate } from '../initiate-consent.js';
 import { makeChatNoticeTargetResolver } from '../binding-subsystem.js';
 import type { AdapterMeshCoreLike } from '../adapter-manager.js';
@@ -134,6 +136,8 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  setRelayPlaces(undefined);
+  vi.restoreAllMocks();
   await router.shutdown();
   await store.shutdown();
   await relay.close();
@@ -194,6 +198,67 @@ describe('a refused chat message', () => {
     await vi.waitFor(() => expect(registry.dispatches).toHaveLength(1));
     expect(texts()).toHaveLength(0);
     expect(spanFor(BOUND_CHAT)!.status).toBe('delivered');
+  });
+});
+
+describe('a chat whose agent runs on another computer', () => {
+  const tellOwner = vi.fn();
+  /** The agent leaves: the chats in `behind` stay, and a new one would be opened here. */
+  const leaves = (behind: string[]) =>
+    setRelayPlaces({
+      staysOn: (id) => (behind.includes(id) ? {} : undefined),
+      agentRunsElsewhere: () => true,
+      tellOwner,
+    });
+  beforeEach(() => tellOwner.mockReset());
+
+  it('refuses a new conversation before any chat is opened, and tells the sender once', async () => {
+    leaves([]);
+    const logged = vi.spyOn(logger, 'info');
+    await sendInbound('hello?');
+    await sendInbound('hello??');
+    await vi.waitFor(() => expect(texts()).toHaveLength(1));
+    await settle();
+    expect(texts()).toEqual([
+      'This agent can’t take messages here right now, so your message wasn’t passed on.',
+    ]);
+    expect(createSession).not.toHaveBeenCalled();
+    expect(router.getAllSessions()).toEqual([]);
+    expect(registry.dispatches).toHaveLength(0);
+    // The one the sender wasn't told about is in the log too.
+    const refusals = logged.mock.calls.filter(
+      ([, fields]) => (fields as { reason?: string } | undefined)?.reason === 'agent_elsewhere'
+    );
+    expect(refusals).toHaveLength(2);
+    // The owner hears once, not once a message.
+    expect(tellOwner).toHaveBeenCalledExactlyOnceWith({
+      connectionId: bindingId,
+      agentId: 'agent-a',
+    });
+  });
+
+  it('refuses the chat it keeps once that chat stays behind, and keeps it for later', async () => {
+    await sendInbound('do the thing');
+    await vi.waitFor(() => expect(registry.dispatches).toHaveLength(1));
+    leaves(['session-1']);
+    await sendInbound('and this');
+    await vi.waitFor(() => expect(texts()).toHaveLength(1));
+    expect(registry.dispatches).toHaveLength(1);
+    expect(createSession).toHaveBeenCalledOnce();
+
+    // The agent is back: the same chat takes the next message.
+    setRelayPlaces(undefined);
+    await sendInbound('once more');
+    await vi.waitFor(() => expect(registry.dispatches).toHaveLength(2));
+    expect(createSession).toHaveBeenCalledOnce();
+  });
+
+  it('tells nobody in a chat nothing is bound to', async () => {
+    leaves([]);
+    await sendInbound('hi', UNBOUND_CHAT);
+    await settle();
+    expect(texts()).toHaveLength(0);
+    expect(tellOwner).not.toHaveBeenCalled();
   });
 });
 

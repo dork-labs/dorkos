@@ -130,6 +130,8 @@ export interface AgentSendDeps {
   roomSessionPlace?: () => RoomSessionPlacePort | undefined;
   /** What DorkOS knows about a chat. */
   describeSession?: (sessionId: string) => Promise<SessionFacts>;
+  /** Where a chat stays after its agent left (W18); `undefined` when it can take a turn. */
+  staysOn?: (sessionId: string) => object | undefined;
   /** The folder a chat runs in, when a live projector or its runtime knows. */
   sessionCwd?: (sessionId: string) => Promise<string | undefined>;
   /** Claims a start slot for a new kept chat (the start-work seam's `reserve`). */
@@ -477,7 +479,8 @@ export class AgentSendService {
     if (agentPath) {
       const agent = { id: to, path: agentPath };
       const kept = this.deps.store.keptChat(extensionId, to);
-      if (kept) {
+      // One that stays on the computer its agent left takes no turn: a new chat opens instead.
+      if (kept && !this.deps.staysOn?.(kept)) {
         const facts = await this.describeSession(kept);
         // A kept chat still this agent's is used; one the agent moved away
         // from is replaced by a new chat on this send.
@@ -513,23 +516,29 @@ export class AgentSendService {
         'Extensions can only write into your own chats. Not a room’s, a bridged chat, a scheduled run, or an older chat DorkOS can’t place.'
       );
     }
+    // Only for a chat the app may write into: any other has had its answer above.
+    if (this.deps.staysOn?.(to)) {
+      throw new AgentSendError(
+        'not_allowed',
+        'That chat takes no new messages. Send to its agent instead.'
+      );
+    }
     return { sessionId: to };
   }
 
   /**
    * Whether `extensionId` may wake chat `chatId` by the one rule its messages
    * meet (`chat-reach.ts`), for a wake: `null` when it may, otherwise why not.
-   * A watch's `register` asks this, so the two read the same facts.
+   * A watch's `register` asks this, so the two read the same facts. A chat
+   * that stays on the computer its agent left can't be woken.
    *
    * @param extensionId - The mini app asking.
    * @param chatId - The chat, as the surface bound it.
    */
   async reachOf(extensionId: string, chatId: string): Promise<ChatReachRefusal | null> {
-    return mayAppReachChat(
-      extensionId,
-      this.reachFacts(chatId, await this.describeSession(chatId)),
-      'wake'
-    );
+    const facts = this.reachFacts(chatId, await this.describeSession(chatId));
+    const refusal = mayAppReachChat(extensionId, facts, 'wake');
+    return refusal ?? (this.deps.staysOn?.(chatId) ? 'not_reachable' : null);
   }
 
   /** A chat's facts for the reach rule. Whose it is: one an extension keeps, or one in a chain it started. */

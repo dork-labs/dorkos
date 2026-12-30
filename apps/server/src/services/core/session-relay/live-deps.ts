@@ -53,6 +53,8 @@ export interface SessionRelayWiring {
   origins: SessionOriginResolvers;
   /** The turn port's hand-over (`handOverTurn` in `services/runs`), for a message sent from the web. */
   handOverTurn: RelayRequestServerDeps['handOverTurn'];
+  /** Whether a chat stays on a computer its agent has left (W18), so it takes no message. */
+  staysOn?: RelayRequestServerDeps['staysOn'];
   /** The turn port's stop (`stopChatTurn` in `services/runs`), for a Stop from the web. */
   stopTurn: RelayRequestServerDeps['stopTurn'];
   /**
@@ -221,6 +223,7 @@ export function liveRelayDeps(wiring: () => SessionRelayWiring | null): RelayReq
       sink.end();
     },
     handOverTurn: (input) => wiring()?.handOverTurn(input),
+    staysOn: (sessionId) => wiring()?.staysOn?.(sessionId),
     resolveRuntime: (sessionId) => runtimeRegistry.resolveForSession(sessionId),
     clearQueuedMessages,
     // Through the turn port. The relay serves nothing before start-up wires it (nothing

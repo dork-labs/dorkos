@@ -6,6 +6,7 @@
  *
  * @module services/conversations/chat-messages/report-undelivered
  */
+import type { SessionStaysOn } from '@dorkos/shared/schemas';
 import type { notify } from '../../notifications/notification-service.js';
 import type { UndeliveredReport } from './chat-report-back.js';
 
@@ -17,6 +18,8 @@ export interface UndeliveredReportDeps {
   agentPathOf: (sessionId: string) => Promise<string | null>;
   /** The agent id behind an agent home, or undefined. */
   agentIdOf: (agentPath: string | undefined) => string | undefined;
+  /** Where the parent chat stays after its agent left (W18), read as the card is raised. */
+  staysOn?: (sessionId: string) => SessionStaysOn | undefined;
   /** The notification service's `notify`. */
   notify: typeof notify;
 }
@@ -41,6 +44,7 @@ export async function notifyUndeliveredReport(
   } catch {
     agentId = undefined;
   }
+  const parentStaysOn = deps.staysOn?.(report.parentSessionId);
   const payload = {
     sessionId: report.sessionId,
     parentSessionId: report.parentSessionId,
@@ -48,6 +52,7 @@ export async function notifyUndeliveredReport(
     ...(agentId ? { agentId } : {}),
     reason: report.reason,
     ...(report.reportId ? { reportId: report.reportId } : {}),
+    ...(parentStaysOn ? { parentStaysOn } : {}),
     ...(report.recoveryUnavailable ? { recoveryUnavailable: true } : {}),
     ...(report.deliveryUnknown ? { deliveryUnknown: true } : {}),
     at: report.at ?? new Date().toISOString(),

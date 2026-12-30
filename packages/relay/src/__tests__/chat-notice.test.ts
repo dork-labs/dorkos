@@ -68,6 +68,18 @@ describe('chat notices', () => {
     expect(publish).toHaveBeenCalledTimes(2);
   });
 
+  it('says that an agent can’t take messages here once an hour, and never where it runs', async () => {
+    const { publish, notify, advance } = harness();
+
+    expect(await notify(CHAT, 'agent_elsewhere')).toBe(true);
+    advance(60 * 60 * 1_000 - 1);
+    expect(await notify(CHAT, 'agent_elsewhere')).toBe(false);
+    advance(1);
+    expect(await notify(CHAT, 'agent_elsewhere')).toBe(true);
+    expect(publish).toHaveBeenCalledTimes(2);
+    expect(chatNoticeText('agent_elsewhere')).not.toMatch(/computer/i);
+  });
+
   it('damps per reason, per chat, and per binding — not globally', async () => {
     const { publish, notify } = harness();
 
@@ -147,6 +159,7 @@ describe('chat notices', () => {
       'binding_paused',
       'receive_denied',
       'agent_missing',
+      'agent_elsewhere',
       'session_failed',
       'agent_busy',
       'agent_held',

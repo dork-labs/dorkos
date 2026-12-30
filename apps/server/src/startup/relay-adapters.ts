@@ -25,8 +25,10 @@ import {
   setRelayTurnPort,
   type RelayHeldRuntime,
 } from '../services/relay/relay-turns/port-runtime.js';
+import { setRelayPlaces } from '../services/relay/relay-turns/chat-takes-turns.js';
 import { setInboundRetireAudit } from '../services/relay/config-rewrites/retire-inbound-secrets.js';
 import { recordAudit } from '../services/record/audit/audit-trail.js';
+import { notify } from '../services/notifications/notification-service.js';
 import { resolveAgentIdForPath } from '../services/mesh/agent-path-lookup.js';
 import { turnPort } from '../services/runs/index.js';
 import { answerChatTurn } from '../services/runs/intents/answer-chat-turn.js';
@@ -46,6 +48,7 @@ import { createRelayRefusedAskEmitter } from '../services/tasks/run-activity.js'
 import type { TaskStore } from '../services/tasks/task-store.js';
 import type { RegisteredRuntimes } from './runtimes.js';
 import { serverRolePolicy } from './compose/role-policy.js';
+import { agentRunsElsewhereNow, chatStaysOnNow } from './computers/remote-hand-over.js';
 
 /** The rooms the bridge writes through, as `createRoomSubsystem` built them. */
 type Rooms = ReturnType<typeof createRoomSubsystem>;
@@ -144,6 +147,17 @@ export async function startRelayAdapters(
     // Every turn the built-in adapter starts goes through the turn port (spec
     // `turns-survive-restarts` T13), on the run record core-stores installed.
     setRelayTurnPort(turnPort);
+    // A message for a chat its agent has left is refused, and the sender and the owner told (W18).
+    setRelayPlaces({
+      staysOn: chatStaysOnNow,
+      agentRunsElsewhere: agentRunsElsewhereNow,
+      tellOwner: ({ connectionId, agentId }) =>
+        void notify('dead-letter.created', {
+          deadLetterId: `agent-elsewhere:${connectionId}`,
+          agentId,
+          reason: 'Its agent runs on another computer, so chat app messages aren’t passed on.',
+        }),
+    });
     // A chat platform's answer to a card goes through the port's answer too (W9).
     setRelayTurnAnswer(answerChatTurn);
     // A turn's agent is the registry's answer for its folder, never its manifest.
