@@ -135,7 +135,17 @@ function cloudPort(): ManagedConnectorCloudPort {
         receipt,
       })
     ),
+    // The service won't say, so nothing here waits for a receipt.
+    getManagedConnectorExecutionReceipt: vi.fn(async () => {
+      throw new ManagedConnectorCloudError('request_failed', { status: 403 });
+    }),
   };
+}
+
+/** The same call, for an action that changes something. */
+function writeCommand(): ConnectorProviderExecuteCommand {
+  const write = { ...operation, operationSlug: 'gmail.send', capabilityClassification: 'write' };
+  return { ...command(), operation: write as ConnectorOperationRevision };
 }
 
 function command(
@@ -317,7 +327,10 @@ describe('ManagedCloudConnectorProvider', () => {
   });
 
   it('CN-09: keeps a lost remote acknowledgement unknown and never replays the request', async () => {
-    const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(new Error('private network detail'));
+    const fetchImpl = vi.fn<typeof fetch>(async (_url, init) => {
+      if (init?.method === 'POST') throw new Error('private network detail');
+      return new Response('{}', { status: 403 });
+    });
     const manager = new CloudLinkManager({
       config: {
         getToken: () => 'linked-token',
@@ -330,13 +343,14 @@ describe('ManagedCloudConnectorProvider', () => {
       },
       fetchImpl,
     });
-    expect(await provider(manager).execute(command())).toEqual({
+    expect(await provider(manager).execute(writeCommand())).toEqual({
       status: 'outcome_unknown',
       code: 'MANAGED_EXECUTION_OUTCOME_UNKNOWN',
       message:
         'DorkOS’s servers didn’t confirm whether the action ran. Check the app before trying again.',
     });
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const sent = fetchImpl.mock.calls.filter(([, init]) => init?.method === 'POST');
+    expect(sent).toHaveLength(1);
   });
 
   // DOR-3265: an execution held for the owner's approval has not run. It is
@@ -366,18 +380,15 @@ describe('ManagedCloudConnectorProvider', () => {
       })
       .mockResolvedValueOnce({ state: 'pending', attemptId: 'attempt-1' });
     const subject = provider(cloud);
-    expect(await subject.execute(command())).toEqual({
-      status: 'error',
-      code: 'RESULT_NOT_RETAINED',
-      message:
-        'The hosted service recorded a success outcome, but result data is no longer available.',
-      retryable: false,
+    expect(await subject.execute(writeCommand())).toEqual({
+      status: 'success',
+      data: { note: expect.stringContaining('Don’t run it again') },
     });
-    expect(await subject.execute(command())).toMatchObject({
+    expect(await subject.execute(writeCommand())).toMatchObject({
       status: 'outcome_unknown',
       code: 'MANAGED_RESULT_UNAVAILABLE',
     });
-    expect(await subject.execute(command())).toMatchObject({
+    expect(await subject.execute(writeCommand())).toMatchObject({
       status: 'outcome_unknown',
       code: 'MANAGED_RESULT_UNAVAILABLE',
     });
@@ -387,7 +398,7 @@ describe('ManagedCloudConnectorProvider', () => {
     vi.mocked(cloud.executeManagedConnectorOperation).mockRejectedValue(
       new ManagedConnectorCloudError('unauthorized', { status: 401 })
     );
-    expect(await provider(cloud).execute(command())).toMatchObject({
+    expect(await provider(cloud).execute(writeCommand())).toMatchObject({
       status: 'outcome_unknown',
       code: 'MANAGED_EXECUTION_OUTCOME_UNKNOWN',
     });
@@ -402,11 +413,13 @@ describe('ManagedCloudConnectorProvider', () => {
         cloudCode: 'managed_connectors_unavailable',
       })
     );
-    await provider(cloud).execute(command());
-    expect(warn).toHaveBeenCalledWith('[ManagedCloud] Execution outcome unknown', {
+    await provider(cloud).execute(writeCommand());
+    expect(warn).toHaveBeenCalledWith('[ManagedCloud] Execution ended without an answer', {
       code: 'unavailable',
       status: 503,
       cloudCode: 'managed_connectors_unavailable',
+      timedOut: undefined,
+      outcome: 'outcome_unknown',
     });
     warn.mockRestore();
   });
@@ -419,11 +432,11 @@ describe('ManagedCloudConnectorProvider', () => {
         receipt: { ...receipt, attemptId: 'other-attempt' },
       });
     const subject = provider(cloud);
-    expect(await subject.execute(command())).toMatchObject({
+    expect(await subject.execute(writeCommand())).toMatchObject({
       status: 'outcome_unknown',
       code: 'MANAGED_EXECUTION_OUTCOME_UNKNOWN',
     });
-    expect(await subject.execute(command())).toMatchObject({
+    expect(await subject.execute(writeCommand())).toMatchObject({
       status: 'outcome_unknown',
       code: 'MANAGED_RECEIPT_IDENTITY_MISMATCH',
     });

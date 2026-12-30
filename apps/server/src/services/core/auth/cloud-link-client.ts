@@ -25,7 +25,6 @@ import {
 import {
   ManagedConnectorAuthorityCommandSchema,
   ManagedConnectorAuthorityCommandStatusSchema,
-  ManagedConnectorErrorBodySchema,
   ManagedConnectorExecutionReceiptStatusSchema,
   ManagedConnectorExecutionResponseSchema,
   type ManagedConnectorAuthorityCommand,
@@ -34,6 +33,12 @@ import {
   type ManagedConnectorExecutionResponse,
 } from '@dorkos/shared/connector-managed-schemas';
 import * as managedRequest from './cloud-link/managed-execution-request.js';
+import {
+  managedCloudBodyError,
+  managedCloudNetworkError,
+  throwManagedConnectorCloudError,
+  type ManagedCloudRequest,
+} from './cloud-link/managed-cloud-errors.js';
 import {
   ManagedConnectorUsageRequestSchema,
   ManagedConnectorUsageResponseSchema,
@@ -68,11 +73,20 @@ import {
   ManagedConnectorEventAckResponseSchema,
 } from '@dorkos/shared/connector-event-schemas';
 import type { ConnectorEventPageRequest } from '@dorkos/shared/connector-events';
-import { ZodError, type ZodType } from 'zod';
+import type { ZodType } from 'zod';
 import { logger } from '../../../lib/logger.js';
 import { env } from '../../../env.js';
 import { SERVER_VERSION } from '../../../lib/version.js';
 import { rateLimitWaitMs, readJsonUntil, sleepUnlessAborted } from './device-poll-wait.js';
+
+export {
+  MANAGED_ERROR_BODY_LIMIT_BYTES,
+  ManagedConnectorCloudError,
+  ManagedConnectorLinkRequiredError,
+  readBoundedText,
+  type ManagedConnectorCloudErrorCode,
+  type ManagedConnectorCloudErrorOptions,
+} from './cloud-link/managed-cloud-errors.js';
 
 /**
  * Stable `client_id` a DorkOS instance presents on the device-authorization
@@ -162,263 +176,6 @@ export type HeartbeatResult =
   | { ok: false; unauthorized: true }
   | { ok: false; unauthorized: false; error: string };
 
-/** Stable managed-cloud refusal categories used by durable local recovery. */
-export type ManagedConnectorCloudErrorCode =
-  | 'unauthorized'
-  | 'permission_upgrade_required'
-  | 'not_found'
-  | 'conflict'
-  | 'unavailable'
-  | 'network_error'
-  | 'request_failed'
-  | 'invalid_response';
-
-/** What one managed-cloud refusal carries beside its category, for logs and route mapping. */
-export interface ManagedConnectorCloudErrorOptions extends ErrorOptions {
-  /** The HTTP status the cloud answered with, when it answered at all. */
-  status?: number;
-  /** The cloud's own `error` code from its refusal body. */
-  cloudCode?: string;
-  /** The cloud's own `reason`, capped at 200 characters and never put in `message`. */
-  reason?: string;
-  /** The HTTP method of the refused request. */
-  method?: string;
-  /** No query string; a cursor or token must never reach a log line. */
-  path?: string;
-  /** `invalid_response` only. Zod issue paths, never the values that failed. */
-  issuePaths?: string[];
-}
-
-/** Safe managed-cloud error whose message never includes a hosted response body or token. */
-export class ManagedConnectorCloudError extends Error {
-  /** The stable refusal category. */
-  readonly code: ManagedConnectorCloudErrorCode;
-  /** The HTTP status the cloud answered with, when it answered at all. */
-  readonly status?: number;
-  /** The cloud's own `error` code from its refusal body. */
-  readonly cloudCode?: string;
-  /** The cloud's own `reason`, capped at 200 characters. */
-  readonly reason?: string;
-  /** The HTTP method of the refused request. */
-  readonly method?: string;
-  /** The refused request's path, without its query string. */
-  readonly path?: string;
-  /** Zod issue paths for an `invalid_response`, never the values that failed. */
-  readonly issuePaths?: string[];
-
-  /** Construct one typed managed-cloud refusal. */
-  constructor(code: ManagedConnectorCloudErrorCode, options?: ManagedConnectorCloudErrorOptions) {
-    super(managedConnectorCloudErrorMessage(code), options);
-    this.name = 'ManagedConnectorCloudError';
-    this.code = code;
-    this.status = options?.status;
-    this.cloudCode = options?.cloudCode;
-    this.reason = options?.reason?.slice(0, 200);
-    this.method = options?.method;
-    this.path = options?.path?.split('?')[0];
-    this.issuePaths = options?.issuePaths;
-  }
-}
-
-/** Local token absence proves that no hosted request has been dispatched. */
-export class ManagedConnectorLinkRequiredError extends ManagedConnectorCloudError {
-  /** Preserve the unauthorized category for existing account recovery consumers. */
-  constructor() {
-    super('unauthorized');
-    this.name = 'ManagedConnectorLinkRequiredError';
-  }
-}
-
-function managedConnectorCloudErrorMessage(code: ManagedConnectorCloudErrorCode): string {
-  switch (code) {
-    case 'unauthorized':
-      return 'This computer isn’t linked to your DorkOS account anymore.';
-    case 'permission_upgrade_required':
-      return 'Your DorkOS account link needs updating. Link this computer again in Settings › DorkOS account.';
-    case 'not_found':
-      return 'DorkOS’s servers couldn’t find this request.';
-    case 'conflict':
-      return 'DorkOS’s servers turned this down because it clashed with another change.';
-    case 'unavailable':
-      return 'DorkOS’s servers aren’t answering right now.';
-    case 'network_error':
-      return 'Couldn’t reach DorkOS’s servers.';
-    case 'invalid_response':
-      return 'DorkOS’s servers sent back an answer that didn’t make sense.';
-    case 'request_failed':
-      return 'DorkOS’s servers turned the request down.';
-  }
-}
-
-/** Which managed-cloud call refused, for the one log line each refusal writes. */
-interface ManagedCloudRequest {
-  /** A short label naming the calling function, e.g. `catalog`. */
-  kind: string;
-  method: string;
-  path: string;
-}
-
-/**
- * Write the one log line a managed-cloud refusal gets. Never throws. The path
- * loses its query string and the reason is capped, so a cursor, token, or long
- * hosted message never reaches the log.
- */
-function logManagedCloudRefusal(details: {
-  kind: string;
-  method: string;
-  path: string;
-  status?: number;
-  cloudCode?: string;
-  reason?: string;
-  code: ManagedConnectorCloudErrorCode;
-}): void {
-  try {
-    logger.warn('[CloudLink] Managed cloud request refused', {
-      ...details,
-      path: details.path.split('?')[0],
-      reason: details.reason?.slice(0, 200),
-    });
-  } catch {
-    // Logging must never turn a refusal into a different failure.
-  }
-}
-
-/** Log and build the error for a success status whose body failed its schema. */
-function unexpectedManagedCloudAnswer(
-  error: unknown,
-  response: Response,
-  request: ManagedCloudRequest
-): ManagedConnectorCloudError {
-  const issuePaths =
-    error instanceof ZodError ? error.issues.map((issue) => issue.path.join('.')) : undefined;
-  try {
-    logger.warn('[CloudLink] Managed cloud answered something unexpected', {
-      kind: request.kind,
-      status: response.status,
-      issuePaths,
-    });
-  } catch {
-    // Logging must never turn a refusal into a different failure.
-  }
-  return new ManagedConnectorCloudError('invalid_response', {
-    status: response.status,
-    issuePaths,
-    method: request.method,
-    path: request.path,
-  });
-}
-
-/** Log and build the error for a request that never got an answer. */
-function managedCloudNetworkError(
-  error: unknown,
-  request: ManagedCloudRequest
-): ManagedConnectorCloudError {
-  logManagedCloudRefusal({ ...request, code: 'network_error' });
-  return new ManagedConnectorCloudError('network_error', {
-    method: request.method,
-    path: request.path,
-    cause: error,
-  });
-}
-
-/** The most of a refusal body read before giving up on it; a real one is tiny. */
-export const MANAGED_ERROR_BODY_LIMIT_BYTES = 16 * 1024;
-
-/**
- * Read at most {@link MANAGED_ERROR_BODY_LIMIT_BYTES} of a response body, then
- * let the rest go, so a proxy's multi-megabyte error page is never buffered.
- * A body cut off at the limit simply fails to parse as JSON.
- *
- * @internal Exported for tests.
- */
-export async function readBoundedText(response: Response): Promise<string | undefined> {
-  if (!response.body) return undefined;
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    while (size < MANAGED_ERROR_BODY_LIMIT_BYTES) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value);
-      size += value.byteLength;
-    }
-  } catch {
-    return undefined;
-  } finally {
-    reader.cancel().catch(() => undefined);
-  }
-  const bytes = new Uint8Array(Math.min(size, MANAGED_ERROR_BODY_LIMIT_BYTES));
-  let offset = 0;
-  for (const chunk of chunks) {
-    const room = bytes.byteLength - offset;
-    if (room <= 0) break;
-    bytes.set(chunk.subarray(0, room), offset);
-    offset += Math.min(chunk.byteLength, room);
-  }
-  return new TextDecoder().decode(bytes);
-}
-
-/**
- * Read the cloud's `{error, reason?}` refusal body. The exact shape is the
- * shared schema; anything past it is read field by field, so one oversize or
- * malformed field never costs the refusal its code. Both strings are capped.
- */
-function readManagedErrorBody(text: string | undefined): {
-  cloudCode?: string;
-  reason?: string;
-} {
-  if (!text) return {};
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    return {};
-  }
-  const parsed = ManagedConnectorErrorBodySchema.safeParse(json);
-  if (parsed.success) return { cloudCode: parsed.data.error, reason: parsed.data.reason };
-  if (typeof json !== 'object' || json === null || Array.isArray(json)) return {};
-  const body = json as { error?: unknown; reason?: unknown };
-  return {
-    cloudCode:
-      typeof body.error === 'string' && body.error.length > 0
-        ? body.error.slice(0, 100)
-        : undefined,
-    reason: typeof body.reason === 'string' ? body.reason.slice(0, 200) : undefined,
-  };
-}
-
-/** Map a non-2xx cloud answer to its category, carrying the cloud's own code and reason. */
-async function throwManagedConnectorCloudError(
-  response: Response,
-  request: ManagedCloudRequest
-): Promise<never> {
-  const { cloudCode, reason } = readManagedErrorBody(await readBoundedText(response));
-  const common = {
-    status: response.status,
-    cloudCode,
-    reason,
-    method: request.method,
-    path: request.path.split('?')[0],
-  };
-  const code: ManagedConnectorCloudErrorCode =
-    response.status === 401
-      ? 'unauthorized'
-      : response.status === 403
-        ? cloudCode === 'permission_upgrade_required'
-          ? 'permission_upgrade_required'
-          : 'request_failed'
-        : response.status === 404
-          ? 'not_found'
-          : response.status === 409
-            ? 'conflict'
-            : response.status >= 500
-              ? 'unavailable'
-              : 'request_failed';
-  logManagedCloudRefusal({ kind: request.kind, code, ...common });
-  throw new ManagedConnectorCloudError(code, common);
-}
-
 async function parseManagedAuthorityStatus(
   response: Response,
   request: ManagedCloudRequest
@@ -427,7 +184,7 @@ async function parseManagedAuthorityStatus(
   try {
     return ManagedConnectorAuthorityCommandStatusSchema.parse(await response.json());
   } catch (error) {
-    throw unexpectedManagedCloudAnswer(error, response, request);
+    throw managedCloudBodyError(error, response, request);
   }
 }
 
@@ -473,13 +230,14 @@ async function requestManagedConnectorResource<T>(opts: {
     });
   } catch (error) {
     if (opts.signal.aborted) throw opts.signal.reason;
-    throw managedCloudNetworkError(error, request);
+    throw managedCloudNetworkError(error, request, { timedOut: timeout.aborted });
   }
   if (!response.ok) await throwManagedConnectorCloudError(response, request);
   try {
     return opts.schema.parse(await response.json());
   } catch (error) {
-    throw unexpectedManagedCloudAnswer(error, response, request);
+    if (opts.signal.aborted) throw opts.signal.reason;
+    throw managedCloudBodyError(error, response, request, timeout.aborted);
   }
 }
 

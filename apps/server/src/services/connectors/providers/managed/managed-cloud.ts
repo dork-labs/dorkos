@@ -11,6 +11,16 @@ import {
 import { logger } from '../../../../lib/logger.js';
 import type { ManagedExecutionRequest } from '../../../core/auth/cloud-link/managed-execution-request.js';
 import { checkedQueryRequest } from './managed-checked-query.js';
+import {
+  awaitReceipt,
+  isReceiptOf,
+  isRepeatableRead,
+  outcomeUnknown,
+  readFailed,
+  readRefused,
+  resultOfReceipt,
+  type ManagedAttemptIds,
+} from './managed-execution-outcome.js';
 import type {
   ConnectorEventCapability,
   ConnectorEventPageRequest,
@@ -44,7 +54,7 @@ import {
   MANAGED_CONNECTOR_ERROR_CODES,
   ManagedConnectorExecutionRequestSchema,
   type ManagedConnectorExecutionAttribution,
-  type ManagedConnectorExecutionReceipt,
+  type ManagedConnectorExecutionReceiptStatus,
   type ManagedConnectorExecutionResponse,
 } from '@dorkos/shared/connector-managed-schemas';
 import type {
@@ -91,6 +101,10 @@ export interface ManagedConnectorCloudPort {
     request: ManagedExecutionRequest,
     signal: AbortSignal
   ): Promise<ManagedConnectorExecutionResponse>;
+  getManagedConnectorExecutionReceipt(
+    attemptId: string,
+    signal: AbortSignal
+  ): Promise<ManagedConnectorExecutionReceiptStatus>;
 }
 
 /** Optional hosted notification discovery; mutation authority uses the durable owner outbox. */
@@ -188,19 +202,17 @@ function finalStartRefusal(error: unknown): ConnectStartRefusedError | undefined
   return undefined;
 }
 
-function terminalUnknown(code: string, message: string): ConnectorProviderExecuteResult {
-  return { status: 'outcome_unknown', code, message };
-}
+/** Refusals that may pass: too slow a request, and too many of them. */
+const PASSING_REFUSALS: ReadonlySet<number> = new Set([408, 429]);
 
-function resultNotRetained(
-  outcome: Exclude<ManagedConnectorExecutionReceipt['outcome'], 'outcome_unknown'>
-): ConnectorProviderExecuteResult {
-  return {
-    status: 'error',
-    code: 'RESULT_NOT_RETAINED',
-    message: `The hosted service recorded a ${outcome} outcome, but result data is no longer available.`,
-    retryable: false,
-  };
+/**
+ * Whether the service plainly said no: a 4xx, or no link to ask over. One that may pass stays
+ * an outcome nobody confirmed.
+ */
+function isRefusal(error: unknown): boolean {
+  if (error instanceof ManagedConnectorLinkRequiredError) return true;
+  if (!(error instanceof ManagedConnectorCloudError) || error.status === undefined) return false;
+  return error.status >= 400 && error.status < 500 && !PASSING_REFUSALS.has(error.status);
 }
 
 /**
@@ -211,10 +223,7 @@ function resultNotRetained(
  * @param error - What the cloud call threw.
  */
 function checkedQueryRefusal(error: unknown): ConnectorProviderExecuteResult | undefined {
-  if (!(error instanceof ManagedConnectorCloudError)) return undefined;
-  // A rate limit (429) may pass: it stays an outcome nobody confirmed, not a refusal for good.
-  if (error.status === undefined || error.status < 400 || error.status >= 500) return undefined;
-  if (error.status === 429) return undefined;
+  if (!isRefusal(error)) return undefined;
   return {
     status: 'error',
     code: 'MANAGED_CHECKED_QUERY_REFUSED',
@@ -399,38 +408,77 @@ export class ManagedCloudConnectorProvider implements ConnectorProvider {
       }
       const refused = context.checkedQuery ? checkedQueryRefusal(error) : undefined;
       if (refused) return refused;
+      const result = await this.#withoutAnswer(command, request, error);
       const cloudError = error instanceof ManagedConnectorCloudError ? error : undefined;
-      logger.warn('[ManagedCloud] Execution outcome unknown', {
+      logger.warn('[ManagedCloud] Execution ended without an answer', {
         code: cloudError?.code,
         status: cloudError?.status,
         cloudCode: cloudError?.cloudCode,
+        timedOut: cloudError?.timedOut,
+        outcome: result.status,
       });
-      return terminalUnknown(
-        'MANAGED_EXECUTION_OUTCOME_UNKNOWN',
-        'DorkOS’s servers didn’t confirm whether the action ran. Check the app before trying again.'
-      );
+      return result;
+    }
+    const result = await this.#resultOf(command, request, response);
+    // A read is never left unknown, but for one held for the owner's approval.
+    const unknown = result.status === 'outcome_unknown' && response.state !== 'held';
+    return unknown && isRepeatableRead(command.operation) ? readFailed() : result;
+  }
+
+  /** What an answer from the service means for the agent. */
+  async #resultOf(
+    command: ConnectorProviderExecuteCommand,
+    attempt: ManagedAttemptIds,
+    response: ManagedConnectorExecutionResponse
+  ): Promise<ConnectorProviderExecuteResult> {
+    if (response.state === 'pending' && !isRepeatableRead(command.operation)) {
+      const settled = await this.#settledByReceipt(command, attempt);
+      if (settled) return settled;
     }
     if ('receipt' in response) {
-      const { receipt } = response;
-      if (
-        receipt.attemptId !== request.attemptId ||
-        receipt.logicalOperationId !== request.logicalOperationId ||
-        receipt.attemptIndex !== request.attemptIndex
-      ) {
-        return terminalUnknown(
-          'MANAGED_RECEIPT_IDENTITY_MISMATCH',
-          'The hosted service returned receipt evidence for another attempt.'
-        );
-      }
+      const answered = response.state === 'completed' && isReceiptOf(response.receipt, attempt);
+      return answered
+        ? response.result
+        : resultOfReceipt(response.receipt, attempt, command.operation);
     }
-    if (response.state === 'completed') return response.result;
-    if (response.state === 'receipt_only' && response.receipt.outcome !== 'outcome_unknown') {
-      return resultNotRetained(response.receipt.outcome);
-    }
-    return terminalUnknown(
+    return outcomeUnknown(
       'MANAGED_RESULT_UNAVAILABLE',
       'The hosted service has not confirmed a result for this attempt.'
     );
+  }
+
+  /** What became of an attempt that was sent, and whose answer never came. Never sends it again. */
+  async #withoutAnswer(
+    command: ConnectorProviderExecuteCommand,
+    attempt: ManagedAttemptIds,
+    error: unknown
+  ): Promise<ConnectorProviderExecuteResult> {
+    const refused = isRefusal(error);
+    if (isRepeatableRead(command.operation)) return refused ? readRefused() : readFailed();
+    const settled = refused ? undefined : await this.#settledByReceipt(command, attempt);
+    return (
+      settled ??
+      outcomeUnknown(
+        'MANAGED_EXECUTION_OUTCOME_UNKNOWN',
+        'DorkOS’s servers didn’t confirm whether the action ran. Check the app before trying again.'
+      )
+    );
+  }
+
+  /** What the hosted receipt says about an attempt, or `undefined` when none came. */
+  async #settledByReceipt(
+    command: ConnectorProviderExecuteCommand,
+    attempt: ManagedAttemptIds
+  ): Promise<ConnectorProviderExecuteResult | undefined> {
+    const receipt = await awaitReceipt({
+      ask: (signal) => this.#cloud.getManagedConnectorExecutionReceipt(attempt.attemptId, signal),
+      // The service writes the receipt's row shortly before it runs the action, so none yet
+      // (404) may be one a moment later.
+      isRefusal: (error) =>
+        isRefusal(error) && !(error instanceof ManagedConnectorCloudError && error.status === 404),
+      signal: command.signal,
+    });
+    return receipt && resultOfReceipt(receipt, attempt, command.operation);
   }
 
   /** The hosted request for one agent's exact action. */
