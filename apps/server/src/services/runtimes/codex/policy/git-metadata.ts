@@ -112,6 +112,8 @@ export function gitMetadataReadRules(
         // If one exists but cannot be read, it must not hide a worktree's shared metadata.
         const common = path.join(gitDir, 'commondir');
         try {
+          // A read of a pipe never returns, so only a regular file is read.
+          if (!fs.statSync(common).isFile()) throw new Error(`${common} is not a file.`);
           fs.readFileSync(common);
         } catch (error) {
           // Read once: another process can remove the folder between a check and
