@@ -17,7 +17,8 @@
  *
  * It tells, too, of any other run that ended for that reason
  * (`remote-runs/left-behind.ts`, W20): one card for each kind of start and each
- * stay of a chat, so a chat that keeps being woken raises one.
+ * stay of a chat, so a chat that keeps being woken raises one. An approval's
+ * answer gets a card of its own, which says what became of it.
  *
  * @module services/runs/effects/wake-not-delivered
  */
@@ -30,7 +31,7 @@ import { NOTIFY_PERSON_NOT_AFTER_MS } from './handlers/notify-person.js';
 /** The notice kind's payload. */
 export interface WakeNotDeliveredPayloads {
   /** A watcher's wake waited too long and never reached its chat. */
-  'wake.expired': AppWakeNotDelivered | ChatLeftBehind;
+  'wake.expired': AppWakeNotDelivered | ChatLeftBehind | ApprovalLeftBehind;
 }
 
 /** A mini app's wake that never reached its chat. */
@@ -71,6 +72,30 @@ interface ChatLeftBehind extends LeftBehindRef {
   staysOn: SessionStaysOn;
 }
 
+/**
+ * How an approval whose chat was never told of it ended. `unused` is a yes
+ * that was spent unused as the chat's turn ended, the one ending that may say
+ * nothing ran; `granted` is any other yes.
+ */
+const UntoldEndingSchema = z.enum(['unused', 'granted', 'denied', 'expired', 'renamed']);
+
+/** See {@link UntoldEndingSchema}. */
+export type UntoldEnding = z.infer<typeof UntoldEndingSchema>;
+
+/** An approval's answer that never reached its chat, which stays on the computer its agent left. */
+interface ApprovalLeftBehind {
+  /** The chat that asked. */
+  sessionId: string;
+  /** What to call the chat in a sentence. */
+  sessionLabel: string;
+  /** The approval. */
+  approvalId: string;
+  /** The action's stored title, DorkOS copy; never its arguments. */
+  title: string;
+  /** How it ended. */
+  ended: UntoldEnding;
+}
+
 /** The `notify_person` payload that carries it: references only (§6.1). */
 export const WakeNotDeliveredPayloadSchema = z.strictObject({
   notice: z.literal('wake_expired'),
@@ -97,6 +122,30 @@ export const ChatLeftBehindPayloadSchema = z.strictObject({
   where: z.enum(['home', 'computer']),
 });
 
+/** The payload of an approval's answer whose chat stays behind. */
+export const ApprovalLeftBehindPayloadSchema = z.strictObject({
+  notice: z.literal('approval_left_behind'),
+  sessionId: z.string().min(1),
+  approvalId: z.string().min(1),
+  // Kept here, for the approval's own row may be purged before the card is told.
+  title: z.string().min(1),
+  ended: UntoldEndingSchema,
+});
+
+/** That notice's key, and its row's dedupe key: one card for each approval. */
+function untoldAnswerKey({ approvalId }: { approvalId: string }): string {
+  return `notify:approval:${approvalId}:left_behind`;
+}
+
+/** What each ending of an untold approval says, after its action's name. */
+const UNTOLD: Readonly<Record<UntoldEnding, (action: string) => string>> = {
+  unused: (action) => `${action} was allowed, but nothing ran. Start a new chat.`,
+  granted: (action) => `${action} was allowed, but the chat couldn’t be told.`,
+  denied: (action) => `${action} wasn’t allowed, but the chat couldn’t be told.`,
+  expired: (action) => `Nobody answered ${action} in time. Start a new chat.`,
+  renamed: (action) => `${action} changed, so its request ended. Start a new chat.`,
+};
+
 /** That notice's key, and its row's dedupe key: the chat, its stay and what would have started. */
 function leftBehindKey({ sessionId, what, lastTurn }: Omit<LeftBehindRef, 'where'>): string {
   return `notify:chat:${sessionId}:left_behind:${what}:${lastTurn}`;
@@ -111,6 +160,7 @@ function noticeKey({ fireId, watchId }: { fireId: string; watchId?: string }): s
 
 /** The card's body: why the update never reached its chat. */
 function whyNotWoken(p: WakeNotDeliveredPayloads['wake.expired']): string {
+  if ('ended' in p) return `Its agent moved. ${UNTOLD[p.ended](`“${p.title}”`)}`;
   if ('what' in p) {
     const place =
       p.where === 'home' ? 'this computer' : (p.staysOn.computerName ?? 'another computer');
@@ -141,11 +191,12 @@ export const WAKE_NOT_DELIVERED_ENTRIES: {
     subjectType: 'session',
     locate: (p) => ({ subjectId: p.sessionId, sessionId: p.sessionId }),
     title: (p) =>
-      'what' in p
+      'what' in p || 'ended' in p
         ? `${p.sessionLabel} couldn’t carry on`
         : `${theApp(p.name)} couldn’t wake a chat`,
     body: whyNotWoken,
-    dedupeKey: (p) => ('what' in p ? leftBehindKey(p) : noticeKey(p)),
+    dedupeKey: (p) =>
+      'ended' in p ? untoldAnswerKey(p) : 'what' in p ? leftBehindKey(p) : noticeKey(p),
     relay: 'never',
   },
 };
@@ -209,6 +260,29 @@ export function chatLeftBehindNotice(chat: LeftBehindRef, now: number): NewEffec
     sessionId: chat.sessionId,
     payload: { notice: 'chat_left_behind', ...chat } satisfies z.infer<
       typeof ChatLeftBehindPayloadSchema
+    >,
+    delivery: 'repeatable',
+    notAfter: now + NOTIFY_PERSON_NOT_AFTER_MS,
+  };
+}
+
+/**
+ * The notice for an approval's answer that never reached its chat, which stays
+ * on the computer its agent left. One for each approval.
+ *
+ * @param answer - The chat, the approval, its action's title and how it ended.
+ * @param now - The clock, epoch ms.
+ */
+export function approvalLeftBehindNotice(
+  answer: Omit<z.infer<typeof ApprovalLeftBehindPayloadSchema>, 'notice'>,
+  now: number
+): NewEffect {
+  return {
+    kind: 'notify_person',
+    key: untoldAnswerKey(answer),
+    sessionId: answer.sessionId,
+    payload: { notice: 'approval_left_behind', ...answer } satisfies z.infer<
+      typeof ApprovalLeftBehindPayloadSchema
     >,
     delivery: 'repeatable',
     notAfter: now + NOTIFY_PERSON_NOT_AFTER_MS,

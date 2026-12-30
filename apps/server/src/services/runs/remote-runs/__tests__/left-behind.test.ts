@@ -35,6 +35,7 @@ beforeEach(() => {
     placementOf: () => place,
     bindingOf: () => (side === 'computer' ? { hostId: HOST, agentId: AGENT } : undefined),
     boundHere: () => side === 'home',
+    untoldAnswers: { spendUnused: () => false, record: () => {} },
     computerOfHost: () => 'c1',
     agentOfChat: () => AGENT,
     queue: new RemoteChatQueue(db),
@@ -107,7 +108,7 @@ describe.each([
     ['computer', { hostId: OTHER!, computerId: 'c2' }, { hostId: HOST!, computerId: 'c1' }],
     ['home', { hostId: HOST!, computerId: 'c1' }, null],
   ] as const)(
-    'ends nothing on the %s while its agent is being moved, whichever way the move ends',
+    'ends nothing in a chat on the %s while its agent is being moved, and only a finished move ends it',
     async (on, going, undone) => {
       [side, place] = [on, { ...going, moving: true }];
       const runs = ['one', 'two'].map((id) => start({ startKey: wakeStartKey('signin', id) }));
@@ -178,7 +179,7 @@ describe.each([
 
 it('asks again where the chat stays in the write that ends the run', () => {
   const runId = start({});
-  expect(record.starts.endLeftBehind(runId, () => null)).toBe(false);
+  expect(record.starts.endLeftBehind(runId, () => null, remote.untoldAnswers)).toBe(false);
   expect(run(runId).status).toBe('queued');
 });
 

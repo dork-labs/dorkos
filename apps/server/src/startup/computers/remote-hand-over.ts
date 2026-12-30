@@ -49,6 +49,8 @@ import {
   installRemoteRunRules,
   type RemoteRunInputs,
 } from '../../services/core/hub-relay/rules-copy/remote-run-rules.js';
+import { createUntoldAnswers } from '../../services/core/approvals/retirement/untold-answers.js';
+import { recordAudit } from '../../services/record/audit/audit-trail.js';
 import { resolveAgentHome } from '../../services/core/agent-identity/agent-home.js';
 import { toolsHeldInAMarkedTurn } from '../../services/core/capabilities/catalog/tool-visibility.js';
 import { withBoundNow } from '../../services/core/turn-power/carry-on-ceiling.js';
@@ -422,6 +424,7 @@ function remoteHandOver(
       return !!runtime && !runtime.startsWith(FORWARDING_RUNTIME_PREFIX);
     },
     placementOf,
+    untoldAnswers: createUntoldAnswers(db, (line) => void recordAudit(line)),
     computerOfHost: (hostId) => computers.channelOf(hostId),
     agentOfChat,
     bindRuntime: (sessionId, runtime) => bindings.bindRuntime(sessionId, runtime),

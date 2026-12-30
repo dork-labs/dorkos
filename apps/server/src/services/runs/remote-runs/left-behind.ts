@@ -21,7 +21,12 @@ import {
 } from '@dorkos/shared/turn-port';
 import { composerWordsOf } from '../effects/composer-words.js';
 import type { EffectStore } from '../effects/effect-store.js';
-import { chatLeftBehindNotice } from '../effects/wake-not-delivered.js';
+import { StartPayloadSchema } from '../effects/start-payload.js';
+import {
+  approvalLeftBehindNotice,
+  chatLeftBehindNotice,
+  type UntoldEnding,
+} from '../effects/wake-not-delivered.js';
 import type { RunStore, TurnRun } from '../run-store.js';
 import { LEFT_BEHIND } from '../run-types.js';
 
@@ -32,6 +37,8 @@ export type StaysWhere = 'home' | 'computer';
 type LeftBehindAnswer =
   /** It ends, and the person gets one card. */
   | 'card'
+  /** It ends, an approval's yes nobody used is spent, and the person gets one card for that approval. */
+  | 'answer'
   /** It ends, and whoever started it says so its own way: its run's row, its sender's answer, a card of its own. */
   | 'own'
   /**
@@ -44,8 +51,7 @@ type LeftBehindAnswer =
 
 /** The answer for a run a wake made, by the wake's source. */
 const BY_WAKE: Readonly<Record<WakeSourceKind, LeftBehindAnswer>> = {
-  // Its card must first say what became of the answer.
-  approval: 'waits',
+  approval: 'answer',
   'hand-back': 'card',
   signin: 'card',
   'ui-action': 'card',
@@ -97,8 +103,18 @@ export interface LeftBehindDeps {
   readonly effects: Pick<EffectStore, 'insert' | 'openStartOf'>;
   /** Cancel a run that never started (`StartTurns.cancel`). */
   cancel(runId: string, why: string): boolean;
+  /** What becomes of an approval's answer its chat is never told. */
+  readonly answers: UntoldAnswers;
   /** The clock, epoch ms. */
   now(): number;
+}
+
+/** The approvals' half of ending an answer nobody hears (`core/approvals/retirement/untold-answers.ts`). */
+export interface UntoldAnswers {
+  /** Spend a yes nobody has used; whether this call spent it. */
+  spendUnused(approvalId: string): boolean;
+  /** Record how the approval ended, untold. */
+  record(answer: { approvalId: string; title: string; ended: UntoldEnding }): void;
 }
 
 /**
@@ -123,8 +139,16 @@ export function endLeftBehind(
     const answer = wake ? BY_WAKE[wake] : run.origin ? BY_ORIGIN[run.origin.kind] : 'card';
     if (answer === 'waits') return false;
     if (answer === 'words' && keptByCaller(deps, run)) return false;
+    // Read before the run's end closes its start.
+    const verdict = answer === 'answer' ? verdictOf(deps, run.id) : undefined;
     if (!deps.cancel(run.id, LEFT_BEHIND)) return false;
-    if (answer !== 'own') {
+    if (verdict) {
+      const { approvalId, capabilityTitle: title } = verdict;
+      const ended = untoldEnding(deps.answers, verdict);
+      const card = { sessionId: run.sessionId, approvalId, title, ended };
+      deps.effects.insert(approvalLeftBehindNotice(card, deps.now()));
+      deps.answers.record({ approvalId, title, ended });
+    } else if (answer !== 'own') {
       const what = wake ?? run.origin?.kind ?? 'turn';
       const lastTurn = lastTurnOf(deps, run.sessionId);
       const chat = { sessionId: run.sessionId, what, lastTurn, where };
@@ -132,6 +156,22 @@ export function endLeftBehind(
     }
     return true;
   });
+}
+
+/** The answer an approval's run carries. */
+function verdictOf(deps: Pick<LeftBehindDeps, 'effects'>, runId: string) {
+  return StartPayloadSchema.safeParse(deps.effects.openStartOf(runId)?.payload).data
+    ?.approvalVerdict;
+}
+
+/** How an approval ended, for its card: that nothing ran is said only of a yes spent right here. */
+function untoldEnding(
+  answers: UntoldAnswers,
+  verdict: NonNullable<ReturnType<typeof verdictOf>>
+): UntoldEnding {
+  if (verdict.retirement) return 'renamed';
+  if (verdict.outcome !== 'granted') return verdict.outcome;
+  return answers.spendUnused(verdict.approvalId) ? 'unused' : 'granted';
 }
 
 /**

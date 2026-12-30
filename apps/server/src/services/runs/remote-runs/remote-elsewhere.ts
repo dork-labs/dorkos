@@ -64,9 +64,8 @@ export function endStaying(
   starts: Pick<StartTurns, 'endLeftBehind'>,
   run: Pick<TurnRun, 'id' | 'sessionId' | 'agentId'>
 ): boolean {
-  return starts.endLeftBehind(run.id, () =>
-    staysForGood(remote, run.sessionId, run.agentId ?? undefined)
-  );
+  const staysWhere = () => staysForGood(remote, run.sessionId, run.agentId ?? undefined);
+  return starts.endLeftBehind(run.id, staysWhere, remote.untoldAnswers);
 }
 
 /**

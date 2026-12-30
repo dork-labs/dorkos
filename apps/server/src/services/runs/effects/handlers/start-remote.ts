@@ -41,6 +41,7 @@ import {
   type RemoteComputerState,
 } from '../../remote-runs/remote-admission.js';
 import type { sendLateStop } from '../../remote-runs/late-stops.js';
+import type { UntoldAnswers } from '../../remote-runs/left-behind.js';
 import type { RemoteLeases } from '../../remote-runs/remote-lease.js';
 import { remoteHandOverStep, type RemoteHandOverStep } from '../../remote-runs/remote-outcome.js';
 import { START_GIVEN_UP, nextStartAt, startsSpent } from '../../remote-runs/unsaved-starts.js';
@@ -87,6 +88,8 @@ export interface RemoteStartDeps extends RemoteQueueSources {
    * agent's runner lease, and this home granted it to that boot (W18).
    */
   leaseNamed(hostId: string, agentId: string, bootId: string): boolean;
+  /** What becomes of an approval's answer whose chat stays behind (W20). */
+  readonly untoldAnswers: UntoldAnswers;
   /** A computer refused a start for want of a lease, with no move under way (W18). */
   noteNoLease(hostId: string): void;
 }

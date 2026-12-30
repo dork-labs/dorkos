@@ -112,6 +112,7 @@ function otherComputer() {
     noteNoLease: () => undefined,
     queue: new RemoteChatQueue(db),
     stopRun: async () => undefined,
+    untoldAnswers: { spendUnused: () => false, record: () => {} },
     sendLateStop: async () => {},
   };
   return { remote, sent };

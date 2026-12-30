@@ -45,6 +45,7 @@ function remoteWith(placedOn: string | null, here = false): RemoteStartDeps {
     noteNoLease: () => undefined,
     queue: new RemoteChatQueue(db),
     stopRun: async () => undefined,
+    untoldAnswers: { spendUnused: () => false, record: () => {} },
     sendLateStop: async () => {},
   };
 }

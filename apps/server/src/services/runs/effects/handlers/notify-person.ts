@@ -39,6 +39,7 @@ import type { EffectAnswer, EffectContext, EffectHandler } from '../worker.js';
 import { WorkNotStartedPayloadSchema } from '../work-not-started.js';
 import { RestartNoticePayloadSchema } from '../restart-notices.js';
 import {
+  ApprovalLeftBehindPayloadSchema,
   ChatLeftBehindPayloadSchema,
   WakeNotDeliveredPayloadSchema,
   WatchLeftBehindPayloadSchema,
@@ -182,6 +183,13 @@ export function notifyPersonHandler(deps: NotifyPersonDeps = {}): EffectHandler 
           sessionLabel: sessionLabelFor(deps.placeOf?.(chat.sessionId).cwd),
           staysOn: deps.staysOn?.(chat.sessionId) ?? {},
         };
+        return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
+      }
+      const untold = ApprovalLeftBehindPayloadSchema.safeParse(effect.payload);
+      if (untold.success) {
+        const { notice: _notice, ...answer } = untold.data;
+        const sessionLabel = sessionLabelFor(deps.placeOf?.(answer.sessionId).cwd);
+        const payload = { ...answer, sessionLabel };
         return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
       }
       const refused = RefusedScheduleNoticeSchema.safeParse(effect.payload);
