@@ -44,21 +44,22 @@ export function ApprovalRequestText({ text }: { text: string }) {
   );
 }
 
-/** What {@link ApprovalRequestBox} takes. */
-interface ApprovalRequestBoxProps {
-  /** What the box holds, for a screen reader. */
-  label: string;
-  /** Height cap and spacing. */
-  className?: string;
-  children: ReactNode;
-}
-
 /**
  * The box a request sits in. A long one scrolls inside it, and until its end is
  * in view the box says how long it is. That line keeps its space afterwards, so
  * the answers below never move while someone scrolls.
  */
-export function ApprovalRequestBox({ label, className, children }: ApprovalRequestBoxProps) {
+export function ApprovalRequestBox({
+  label,
+  className,
+  children,
+}: {
+  /** What the box holds, for a screen reader. */
+  label: string;
+  /** Height cap and spacing. */
+  className?: string;
+  children: ReactNode;
+}) {
   const boxRef = useRef<HTMLDivElement>(null);
   const { onScroll, start, end } = useScrollOverflow(boxRef);
   const scrolls = start || end;

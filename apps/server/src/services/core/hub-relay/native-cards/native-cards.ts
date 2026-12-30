@@ -81,7 +81,7 @@ export interface NativeCardKey {
  * A native ask's whole input, swept: named parts when it is a JSON object, else
  * one text. An empty text says the ask came with no request to show.
  */
-export type NativeAskRequest = { parts: readonly RequestField[] } | { text: string };
+type NativeAskRequest = { parts: readonly RequestField[] } | { text: string };
 
 /** One card, as the home built it. */
 export interface NativeCard extends NativeCardKey {
