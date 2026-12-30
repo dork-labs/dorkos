@@ -42,6 +42,23 @@ One official space, run on the shared Community host, where everyone using DorkO
 | D14 | Soft launch                             | Two weeks with current users before the public date. A runbook lists who is invited, what we watch daily, and the bar to launch: no data loss, no stranger-power regressions, the load target met on the production size, and every reported bug answered within a business day. The two weeks and the bar are opening checks, not a date (ADR `261124-150515`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | D15 | Spam and rule checks (added 2026-10-07) | The `DecisionModel` design from `research/20261006_decision-models.md` (§5). A port in `packages/shared/src/decision-model.ts` and bridges in a new `packages/decisions`: built-in rules, OpenAI-compatible chat (forced JSON), and Jev through its System One endpoint. The Community server runs the ladder on each new post (rules, then a decision model) for two questions: spam (choice) and rule breaking (choice, labels from the space's rules). **Watch-only through the soft launch:** every decision is recorded as a `decision.*` audit row and shown to owners and admins as a hint in the report queue; nothing is hidden, held or removed by a model. Jev and one OpenAI-format model run side by side on the same posts so we can keep the one that agrees with moderators more often for less. Paid calls need their own switch (`COMMUNITY_DECISIONS_PAID=1`) beside each key; a key alone arms nothing, and a daily call cap per model applies. A decision can only narrow, never widen: no decision result reaches a permission or tool check. Neutral label codes, the post in its own field, failures count as unsure. |
 
+### Moderating through an app (addition to D6)
+
+An owner or admin can give their own paired app the `administer` credential (DOR-3005), and an agent may hold it. The rule for it:
+
+**The credential may do to members and messages what its person's live role may do, within the table below.** Anything the table doesn't list is browser only. The space checks that role on every call, so an admin's app can't act on another admin or the owner, and a demoted or banned person's app is refused at once. Every audit row it writes says `via: administer`.
+
+|                                    | Through the credential                                                                                                                                 |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Works today, for moderating        | Mute, unmute, read the mute list, change the rules                                                                                                     |
+| Works today, for running the space | Create, list and revoke invitations; change the description and icon; change the name (owner only)                                                     |
+| Browser only today                 | Remove a member, ban and lift a ban, both report queues, remove someone else's message or file, change a channel's settings or members, reserved names |
+| Stays in the browser               | Change a role, change the join policy, hand over, archive or delete the space                                                                          |
+
+The "browser only today" row is today's limit, not a permanent rule. Opening any of it is its own change: each route rechecks the credential, the approval line names the new powers, and credentials given under the old line are revoked so people pair again.
+
+A ban ends the credential for good. Lifting the ban, or making the person an admin again, doesn't bring it back.
+
 ## Work (each item is one PR; order below)
 
 **Phase 1 (in parallel)**
