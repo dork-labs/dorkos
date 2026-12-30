@@ -89,12 +89,18 @@ import {
   type ResolvedPermission,
 } from '@dorkos/shared/permissions';
 
-import { turnReadOutsideWords, keptGateHolds } from '../turn-power/outsider-turn.js';
+import {
+  turnReadOutsideWords,
+  keptGateHolds,
+  wholeChatIsClean,
+} from '../turn-power/outsider-turn.js';
 import {
   choseFullAutonomy,
   recordMarkedFullAction,
   turnHasNobodyToAsk,
 } from '../turn-power/full-autonomy.js';
+import { liftsSavedAllow } from './approval-card/permission-lift.js';
+export { neverTakesAllow } from './approval-card/permission-lift.js';
 import {
   HELD_IN_A_MARKED_TURN,
   markedTurnAsksInArea,
@@ -199,6 +205,10 @@ export interface PermissionListedAction {
   toolName?: string;
   /** It runs someone else's code, so an area-level Allowed still asks. */
   consent?: GatedAction['consent'];
+  /** It asks until a person sets Allowed on this exact action. */
+  alwaysAsks?: true;
+  /** It never takes Allowed: see {@link neverTakesAllow}. */
+  neverAllowed?: true;
 }
 
 /**
@@ -293,6 +303,10 @@ export type PermissionGatedAction = Pick<
 > & {
   /** Whether one call always asks a person, from its input (DOR-3107). */
   alwaysAsksForInput?: (input: unknown) => boolean;
+  /** The action asks by default whatever its area says (`CapabilityDefinition.asksByDefault`). */
+  asksByDefault?: true;
+  /** Whether one call asks even when this action is Allowed, from its input. */
+  asksWhenAllowedForInput?: (input: unknown) => boolean;
   /** An exact, state-checked directional control. */
   permissionDirectionForInput?: (input: unknown) => 'narrow' | 'widen' | undefined;
   /** The person-only settings one call raises, named (DOR-3426, `config_patch`). */
@@ -301,12 +315,12 @@ export type PermissionGatedAction = Pick<
   area: PermissionAreaId | null;
   /**
    * Present on an action whose card shows the change it would make (DOR-2328):
-   * such an action is never Allowed, whatever is stored (`alwaysAsks`).
+   * it asks unless a person set this exact action to Allowed (`alwaysAsks`).
    */
   describeApprovalChange?: unknown;
   /**
-   * Present on a tool a running extension contributed. A destructive one is
-   * never Allowed either (`isAlwaysAskingExtensionTool`, DOR-2685).
+   * Present on a tool a running extension contributed. A destructive one asks
+   * the same way (`isAlwaysAskingExtensionTool`, DOR-2685).
    */
   source?: CapabilitySource;
 };
@@ -528,9 +542,18 @@ export async function resolveCallPermission(
       ...(chat ? { sessionId: chat } : {}),
     });
   };
+  // An Allowed a person saved on this exact action runs it, only for our own agent in a clean chat.
+  const callerChat = request.sessionId ?? principalTurn?.sessionId;
+  const ownTurn =
+    action.asksWhenAllowedForInput?.(request.input) !== true &&
+    liftsSavedAllow(action, identity, callerChat);
+  const olderWords = ownTurn && !marked && !wholeChatIsClean(callerChat, identity?.agentPath);
+  const lifts = ownTurn && !marked && !olderWords;
+  const asksPerson = action.alwaysAsksForInput?.(request.input) === true;
   // A person's setting (`config_patch` reaching past its own area) is decided below, so its
-  // refusal names the setting (DOR-3426). Marked or not (DOR-3440): Full asks nobody.
-  if (full && action.alwaysAsksForInput?.(request.input) === true) {
+  // refusal names the setting (DOR-3426). Marked or not (DOR-3440): Full asks nobody. A call a
+  // saved Allowed may still run is refused below, once that setting has been read.
+  if (full && asksPerson && !lifts) {
     return keeperRefused(FULL_PERMISSION_REFUSAL);
   }
   if (areas.length === 0) {
@@ -576,7 +599,7 @@ export async function resolveCallPermission(
   }
 
   // The Full preset asks nobody either (`full` above is a chat set to Full).
-  if (config.preset === 'full' && action.alwaysAsksForInput?.(request.input) === true) {
+  if (config.preset === 'full' && asksPerson && !lifts) {
     return keeperRefused(FULL_PERMISSION_REFUSAL);
   }
   // DOR-3426: a setting only a person may change (an area past the action's own, `config_patch`
@@ -622,7 +645,7 @@ export async function resolveCallPermission(
 
   // Held in a marked turn, or for these arguments (a merge into a room with a guest).
   const heldWhenMarked = markedTurnAsksInArea(action.id, request, { strangerTurn, outwardAtFull });
-  const decide = (stranger: boolean, held: boolean): CallPermission => {
+  const decide = (stranger: boolean, held: boolean, lift: boolean): CallPermission => {
     const [own, ...reached] = areas.map((area, index) =>
       resolvePermission({
         area,
@@ -637,11 +660,13 @@ export async function resolveCallPermission(
             (action.describeApprovalChange &&
               action.permissionDirectionForInput?.(request.input) !== 'narrow') ||
             isAlwaysAskingExtensionTool(action) ||
-            action.alwaysAsksForInput?.(request.input) === true ||
+            action.asksByDefault === true ||
+            asksPerson ||
             held)) ||
         index > 0
           ? { alwaysAsks: true }
           : {}),
+        ...(lift && index === 0 ? { liftsAlwaysAsks: true } : {}),
         tier: action.tier,
         ...(action.consent ? { consent: action.consent } : {}),
         // No identity: the defaults decide (spec D11), but a destructive action
@@ -657,13 +682,17 @@ export async function resolveCallPermission(
     );
     return reached.reduce(stricter, own!);
   };
-  const resolved = decide(strangerTurn, heldWhenMarked);
+  const resolved = decide(strangerTurn, heldWhenMarked, lifts);
+  if (asksPerson && (full || config.preset === 'full') && resolved.state !== 'allowed') {
+    return keeperRefused(FULL_PERMISSION_REFUSAL);
+  }
   // The mark asked: it holds this action, or, with the turn unmarked, the call would have run (a
   // destructive action the settings allow).
-  const runsUnmarked = resolved.state === 'ask' && decide(false, false).state === 'allowed';
-  if (resolved.state === 'ask' && (heldWhenMarked || (strangerTurn && runsUnmarked))) {
+  const runsUnmarked =
+    resolved.state === 'ask' && decide(false, false, ownTurn).state === 'allowed';
+  if (resolved.state === 'ask' && (heldWhenMarked || ((marked || olderWords) && runsUnmarked))) {
     resolved.forOutsideWords = true;
-    if (runsUnmarked) resolved.markAlone = markAlone;
+    if (runsUnmarked && marked) resolved.markAlone = markAlone;
   }
   if (resolved.state === 'ask' && action.permissionDirectionForInput?.(request.input) === 'narrow')
     resolved.state = 'allowed';

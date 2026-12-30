@@ -199,6 +199,16 @@ export interface CapabilityDefinition<
    */
   alwaysAsksForInput?: (input: unknown) => boolean;
   /**
+   * The action asks by default whatever its area says, like one whose card shows a change
+   * (`describeApprovalChange`). A person may set this exact action to Allowed.
+   */
+  asksByDefault?: true;
+  /**
+   * Whether one call still asks when a person set this action to Allowed, decided from its input:
+   * part of the call is a decision that Allowed doesn't cover.
+   */
+  asksWhenAllowedForInput?: (input: unknown) => boolean;
+  /**
    * Directional controls in a declared area: narrowing skips Ask; widening asks even at Full.
    * A narrowing classification based on caller-supplied before-values MUST check those values
    * against live state before changing anything. Blocked and inactive identities still refuse.

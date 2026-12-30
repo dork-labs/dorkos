@@ -34,6 +34,10 @@ export interface StateWhyInput {
   preset: PermissionPreset | null;
   /** The agent the state belongs to, named in lists that span agents. */
   agentName?: string;
+  /** The state is one action's, not a whole area's. */
+  forAction?: boolean;
+  /** The action asks whatever is saved. */
+  neverAllowed?: boolean;
   /** The action is a tool a running extension added (DOR-2685). */
   fromExtension?: boolean;
 }
@@ -56,11 +60,16 @@ export function stateWhy(input: StateWhyInput): string {
     case 'inactive':
       return 'Blocked, because this agent’s access was turned off.';
     case 'floor':
-      return `${state}. ${BLOCK_OR_ASK}`;
+      return input.forAction
+        ? `${state}. Actions in this area ask unless set one by one.`
+        : `${state}. ${BLOCK_OR_ASK}`;
     case 'always-asks':
-      return input.fromExtension
-        ? `${state}. Extension tools that can delete things always ask.`
-        : `${state}. It always shows you the change first.`;
+      if (input.fromExtension) {
+        return `${state}. Extension tools that can delete things always ask.`;
+      }
+      return input.neverAllowed
+        ? `${state}. It always shows you the change first.`
+        : `${state}. It shows you the change first unless you set it to Allow.`;
     default:
       break;
   }

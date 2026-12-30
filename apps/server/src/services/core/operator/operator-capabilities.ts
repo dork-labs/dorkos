@@ -520,8 +520,8 @@ export const operatorDomain: CapabilityDomain = {
         'effect: nopeContent replaces the whole file (not an append, so read what is there now and ' +
         'send the complete new text), and enabled: false stops the file being given to the agent at ' +
         'all while leaving it on disk. Send either or both. Target the agent by agent_id or cwd. ' +
-        'A person approves every call, your own boundaries included, so say plainly what you want to ' +
-        'change and why before you ask.',
+        'A person approves each call, your own boundaries included, unless they set this action to ' +
+        'Allowed. Say plainly what you want to change and why before you ask.',
       tier: 'destructive',
       area: 'safety',
       input: z.object({

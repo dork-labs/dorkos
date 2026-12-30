@@ -652,7 +652,7 @@ describe('approvals routes', () => {
       expect(res.headers['content-type']).toMatch(/^application\/problem\+json/);
       expect(res.body).toMatchObject({
         code: 'invalid_request',
-        detail: 'That action always shows its changes first. Choose Ask or Blocked.',
+        detail: 'You can’t set that action to Allowed. Choose Ask or Blocked.',
       });
       expect(approvals.answerScope(ticket.approvalId)?.state).toBe('pending');
       expect(emitted).toEqual([]);

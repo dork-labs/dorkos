@@ -13712,6 +13712,12 @@
               true
             ]
           },
+          "neverAllowed": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
           "readMayAsk": {
             "type": "boolean",
             "enum": [

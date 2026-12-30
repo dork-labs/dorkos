@@ -250,13 +250,18 @@ async function listOwnPermissions(
     area: PermissionAreaId,
     actionId: string,
     tier: 'act' | 'observe' | 'destructive',
-    consent?: ActionConsent
+    consent?: ActionConsent,
+    alwaysAsks?: true,
+    neverAllowed?: true
   ) =>
     resolvePermission({
       area,
       actionId,
       tier,
       ...(consent ? { consent } : {}),
+      ...(alwaysAsks ? { alwaysAsks } : {}),
+      // What the gate honours for this agent's own turns: a person's Allowed on this exact action.
+      ...(identity && !inactive && !neverAllowed ? { liftsAlwaysAsks: true } : {}),
       config,
       ...(agent ? { agent } : {}),
       ...(inactive ? { inactive: true } : {}),
@@ -269,7 +274,14 @@ async function listOwnPermissions(
   });
   const actions = sources.listActions().flatMap((action) => {
     if (action.area === null) return [];
-    const resolved = resolve(action.area, action.id, action.tier, action.consent);
+    const resolved = resolve(
+      action.area,
+      action.id,
+      action.tier,
+      action.consent,
+      action.alwaysAsks,
+      action.neverAllowed
+    );
     return [
       {
         id: action.id,

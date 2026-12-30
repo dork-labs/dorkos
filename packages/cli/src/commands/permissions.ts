@@ -58,8 +58,8 @@ Subcommands:
   history [--agent <agent>]         Show recent permission changes, with their ids, a page at a time
   undo <id> [--force]               Undo one change from the history
 
-States: blocked, ask, allowed. Safety limits and Reach & secrets are never
-allowed: they can only be blocked or ask.
+States: blocked, ask, allowed. Safety limits and Reach & secrets can only be
+blocked or ask as a whole. Each action in them can also be allowed.
 
 Options:
       --limit <n>   How many history rows to show (default 50, max 200)
@@ -133,11 +133,11 @@ function sourceText(source: PermissionSource, preset: PermissionPreset | null): 
       // An install that never chose resolves as Trusted.
       return `From ${PRESET_LABEL[preset ?? 'trusted']}`;
     case 'floor':
-      return 'Never Allowed';
+      return 'Never Allowed as a whole';
     case 'inactive':
       return 'This agent is no longer active, so everything but reading is Blocked';
     case 'always-asks':
-      return 'Always asks, so you see what it would change';
+      return 'Asks unless you set this action to Allowed';
   }
 }
 
@@ -599,7 +599,7 @@ function printAgent(view: AgentPermissionsResponse): void {
     area.resolved.layer === 'agent'
       ? `${sourceText(area.resolved.source, null)} (everyone: ${STATE_LABEL[area.inherited.state]})`
       : area.resolved.layer === 'floor'
-        ? 'Never Allowed'
+        ? 'Never Allowed as a whole'
         : 'The setting everyone has',
   ]);
   console.log(renderTable(['AREA', 'ID', 'STATE', 'WHY'], rows));

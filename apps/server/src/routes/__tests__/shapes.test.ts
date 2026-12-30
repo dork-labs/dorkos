@@ -456,7 +456,7 @@ describe('the Shape doors', () => {
       expect(named).toHaveLength(1);
       expect(named[0]).toMatchObject({
         tier: 'destructive',
-        area: null,
+        area: 'packages',
         approvalDisplayFields: ['name'],
         callerSplit: { person: 'held' },
       });

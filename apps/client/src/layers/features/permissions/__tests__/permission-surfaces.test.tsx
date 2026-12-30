@@ -296,7 +296,7 @@ describe('PermissionList (agent scope)', () => {
 
     expect(await screen.findByText('Except Open a room: Allowed')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /^Rooms/ }));
-    await userEvent.click(screen.getByRole('button', { name: 'Reset Open a room to Rooms' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Reset Open a room' }));
     await waitFor(() =>
       expect(transport.patchAgentPermissions).toHaveBeenCalledWith('a1', {
         actions: { 'rooms.create': null },

@@ -83,7 +83,7 @@ export function skipRow(skip: PermissionUndoSkip, labels: UndoRowLabels): string
       : skip.reason === 'floor'
         ? change.key.kind === 'chat'
           ? 'would loosen the chat'
-          : 'would set something that always asks to Allowed'
+          : 'would allow something that asks by default'
         : 'no longer exists';
   return [who, settingText(change.key), valueText(change.before, change.key, labels), why];
 }

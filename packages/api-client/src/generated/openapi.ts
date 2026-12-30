@@ -18242,6 +18242,8 @@ export interface components {
             /** @enum {boolean} */
             alwaysAsks?: true;
             /** @enum {boolean} */
+            neverAllowed?: true;
+            /** @enum {boolean} */
             readMayAsk?: true;
             resolved: components["schemas"]["ResolvedPermission"];
             lastChange?: components["schemas"]["PermissionLastChange"];

@@ -75,11 +75,19 @@ export interface ResolvePermissionInput {
   /** A revoked or expired identity: always Blocked. */
   inactive?: boolean;
   /**
-   * An action whose card shows the change it would make, old → new, so a
-   * person sees every one (DOR-2328). Never Allowed: a stored Allowed on it
-   * resolves to Ask, source `always-asks`, the way a floor area's does.
+   * An action that asks by default whatever its area says, such as one whose
+   * card shows the change it would make, old → new (DOR-2328). A stored Allowed
+   * resolves to Ask, source `always-asks`, except one saved on this exact action
+   * where {@link liftsAlwaysAsks} is set.
    */
   alwaysAsks?: boolean;
+  /**
+   * Honour an Allowed saved on this exact action over {@link alwaysAsks} and over
+   * a floor area: an agent's or everyone's action entry, never an area's or a
+   * preset's. Off unless a caller says so, and it does nothing for an
+   * unidentified caller or a stranger's turn.
+   */
+  liftsAlwaysAsks?: boolean;
   /**
    * What the action's consent is about. `'third-party-code'` marks an action
    * that puts code someone else wrote where DorkOS will run it; an area-level
@@ -111,6 +119,10 @@ const AREA_LEVEL_SOURCES: ReadonlySet<PermissionSource> = new Set([
   'agent-area',
   'default-area',
   'preset',
+]);
+const SAVED_ACTION_SOURCES: ReadonlySet<PermissionSource> = new Set([
+  'agent-action',
+  'default-action',
 ]);
 
 /** True when `value` is one of the three states (guards a hand-edited file). */
@@ -152,7 +164,8 @@ function fromPreset(input: ResolvePermissionInput): {
  * stranger's turn makes, becomes Ask, and so does one on any standing-grant
  * action; such a caller's Allowed on the
  * Permissions area becomes Ask; Allowed in a floor area
- * becomes Ask, and Allowed on an action whose card shows a change becomes Ask.
+ * becomes Ask, and so does Allowed on an action that always asks, unless either
+ * was saved on that exact action and the caller honours it (`liftsAlwaysAsks`).
  *
  * @param input - The action, its area and tier, the config and the agent.
  */
@@ -195,10 +208,15 @@ export function resolvePermission(input: ResolvePermissionInput): ResolvedPermis
     destructiveAsk = true;
   }
 
-  if (state === 'allowed' && (isFloorArea(area) || (untrusted && area === 'permissions'))) {
+  // Only a choice on this exact action lifts a built-in Ask, and never for a caller DorkOS can't trust.
+  const lifted = input.liftsAlwaysAsks === true && !untrusted && SAVED_ACTION_SOURCES.has(source);
+  if (
+    state === 'allowed' &&
+    ((isFloorArea(area) && !lifted) || (untrusted && area === 'permissions'))
+  ) {
     return { area, state: 'ask', source: 'floor', layer: 'floor' };
   }
-  if (state === 'allowed' && input.alwaysAsks) {
+  if (state === 'allowed' && input.alwaysAsks && !lifted) {
     return { area, state: 'ask', source: 'always-asks', layer: 'floor' };
   }
 

@@ -192,6 +192,7 @@ export const workQueueDomain: CapabilityDomain = {
       description:
         'Read agentId’s queue settings and holds under Other agents. Asks a person by default. Cross-agent turn restrictions apply.',
       permissionDirectionForInput: () => 'widen',
+      asksByDefault: true,
       approvalDisplayFields: ['agentId'],
       // The card names the target agent rather than its id.
       approvalSubject: { field: 'agentId', kind: 'agent' },
@@ -209,7 +210,7 @@ export const workQueueDomain: CapabilityDomain = {
       tier: 'destructive',
       area: 'agents',
       description:
-        'Change enabled or target on your queue or agentId; they govern its to-do turns. Supply current settings as before. Narrowing needs no Ask; widening asks even at Full.',
+        'Change enabled or target on your queue or agentId; they govern its to-do turns. Supply current settings as before. Narrowing needs no Ask; widening asks a person unless they set this action to Allowed.',
       permissionDirectionForInput: configureDirection,
       approvalDisplayFields: ['agentId', 'before', 'changes'],
       // The card names the target agent rather than its id.

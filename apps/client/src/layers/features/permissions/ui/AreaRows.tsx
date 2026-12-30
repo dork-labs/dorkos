@@ -131,15 +131,17 @@ export function DefaultAreaRow({
         disabled={write.isPending}
         chip={<ExceptionsChip area={area.id} areaLabel={area.label} agents={overriding} />}
         details={
-          <ActionOverrides
-            scope={{ kind: 'default' }}
-            area={area}
-            actions={actions}
-            own={own}
-            filtered={filtered}
-            surface="settings"
-            preset={overview.preset}
-          />
+          actions.length > 0 ? (
+            <ActionOverrides
+              scope={{ kind: 'default' }}
+              area={area}
+              actions={actions}
+              own={own}
+              filtered={filtered}
+              surface="settings"
+              preset={overview.preset}
+            />
+          ) : null
         }
       />
       <ApplyToOverridesDialog
@@ -232,16 +234,18 @@ export function AgentAreaRow({
       {...(changed ? { onReset: () => save(null) } : {})}
       disabled={write.isPending}
       details={
-        <ActionOverrides
-          scope={{ kind: 'agent', agentId }}
-          area={area}
-          actions={actions}
-          own={own}
-          filtered={filtered}
-          surface="agent-page"
-          preset={preset}
-          agentName={agentName}
-        />
+        actions.length > 0 ? (
+          <ActionOverrides
+            scope={{ kind: 'agent', agentId }}
+            area={area}
+            actions={actions}
+            own={own}
+            filtered={filtered}
+            surface="agent-page"
+            preset={preset}
+            agentName={agentName}
+          />
+        ) : null
       }
     />
   );

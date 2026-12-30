@@ -2,11 +2,12 @@
  * Which destructive actions still ask under Trusted, the default since ADR
  * `261006-225605` (spec `trusted-by-default-flip` §5.1).
  *
- * An area-level Allowed now runs a destructive action, recorded. Four kinds
+ * An area-level Allowed now runs a destructive action, recorded. Five kinds
  * still raise a card with nothing set: an action with no area (its tier alone
  * decides: the perimeter and third-party code), one that declares
  * `consent: 'third-party-code'`, one in a floor area (Safety limits, Reach &
- * secrets), and one whose card shows the change it would make (`alwaysAsks`).
+ * secrets), one whose card shows the change it would make (`alwaysAsks`), and one
+ * that asks unless a person set it to Allowed itself (`asksByDefault`).
  *
  * Every destructive action the real registry and the hand-tool table declare
  * is listed here by name, so a new one cannot arrive without somebody deciding
@@ -46,11 +47,11 @@ const STILL_ASKS: Record<string, string> = {
   'operator.update_agent_boundaries': 'Safety limits is a floor',
   'operator.update_agent_execution': 'its card shows old and new (alwaysAsks)',
   'operator.update_agent_config': 'third-party code: a hook the target agent runs every turn',
-  'marketplace.link': 'no area: runs code from a folder',
+  'marketplace.link': 'its card shows what the folder would run (asksByDefault)',
   'connectors.execute_destructive': 'no area: an irreversible act in an outside account',
   'mcp.add': 'third-party code: a command every session runs',
   'mcp.update': 'third-party code: a changed command every session runs',
-  'shapes.apply': 'no area: applies schedules, modes and extensions',
+  'shapes.apply': 'it writes files, extensions and schedules (asksByDefault)',
 };
 
 /** Every destructive action that runs, recorded, under Trusted. */

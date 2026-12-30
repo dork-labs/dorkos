@@ -112,6 +112,8 @@ export function narrowArrivedPermissions(
       tier: info.tier,
       config,
       ...(info.alwaysAsks ? { alwaysAsks: true } : {}),
+      // Everyone's Allowed on this action runs it, so an Ask in the file is stricter and stays.
+      liftsAlwaysAsks: true,
     }).state;
     if (keeps(state, baseline)) actions.set(id, state);
     else {
@@ -185,6 +187,7 @@ export function holdActions(
           strangerTurn,
           consent: info.consent,
           ...(info.alwaysAsks ? { alwaysAsks: true } : {}),
+          liftsAlwaysAsks: true,
         }).state;
       const least = answer(reference);
       if (STATE_RANK[answer(settings)] < STATE_RANK[least]) {

@@ -1122,11 +1122,11 @@ The per-agent `enabledToolGroups` toggle this section used to describe is retire
 | Set differently                        | A dot beside the name, "Everyone: Allowed" under it, and **Reset** | Agent has its own state for this area, set on this page |
 | Some actions differ from their area    | "Except Open a room: Ask", or "Except 2 actions"                   | Those actions resolve to another state than the area    |
 | An action set by hand matches its area | "1 action set for this agent"; "1 action changed" for everyone     | The action has its own setting, with the same result    |
-| Floor (Safety limits, Reach & secrets) | Lock icon, Block/Ask only, "This can be Block or Ask." when open   | The area can't resolve to Allowed at any layer          |
+| Floor (Safety limits, Reach & secrets) | Block/Ask only, no lock icon; the open row says what each can be   | The area can't be Allowed; its single actions can       |
 
 Rows start closed and share one layout, `RowShell`. It sizes by its container, because the agent page is a narrow panel on a wide screen.
 
-Permissions is not a floor area. Individual actions can still have `alwaysAsks` restrictions; `ActionOverrides` passes those to the same locked two-state control. Files & commands uses a separate trust-stop control (`FilesAndCommandsRow`), not this three-state switch.
+Permissions is not a floor area. Every single action takes all three states, except one marked `neverAllowed` (Block and Ask), such as an extension's destructive tool. One that asks by default (`alwaysAsks`, or any action in a floor area) says so until it is set, and says it runs without asking once it is Allowed. An action's switch sits right after its name, and whatever a pick adds goes under both, so the switch never moves from under the pointer. Files & commands uses a separate trust-stop control (`FilesAndCommandsRow`), not this three-state switch.
 
 Reading it back is three states resolved by one function (`resolvePermission`) rather than a boolean per toggle: Blocked, Ask, or Allowed, each carrying WHERE it came from (`source`, such as `agent-action`, `agent-area`, `default-action`, `default-area`, `preset` or `floor`) so the row can say "Same as everyone" versus "set here." This pattern — one dial with a resolved value and a labelled source, reset by clearing the override rather than flipping a switch — is reusable for any per-entity override of a global setting; it is not specific to permissions.
 

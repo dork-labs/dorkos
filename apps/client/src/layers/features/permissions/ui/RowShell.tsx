@@ -1,5 +1,5 @@
 import type { ComponentProps, ReactNode, Ref } from 'react';
-import { ChevronDown, Lock } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import {
   Button,
   Collapsible,
@@ -9,7 +9,6 @@ import {
 } from '@/layers/shared/ui';
 import { cn } from '@/layers/shared/lib';
 import type { RowDisclosure } from '../model/use-open-rows';
-import { BLOCK_OR_ASK } from '../lib/permission-copy';
 
 /** Props for {@link RowShell}. */
 export interface RowShellProps extends RowDisclosure {
@@ -23,8 +22,6 @@ export interface RowShellProps extends RowDisclosure {
   choice: string;
   /** The control that changes it. */
   control: ReactNode;
-  /** The row takes no Allow, so its control offers two choices. */
-  floor?: boolean;
   /** This agent has its own setting here. */
   changed?: boolean;
   /** What is worth saying while the row is closed, and its links. Leave out for nothing. */
@@ -69,7 +66,6 @@ export function RowShell({
   description,
   choice,
   control,
-  floor = false,
   changed = false,
   notes,
   triggerRef,
@@ -103,13 +99,6 @@ export function RowShell({
             <span className="bg-primary size-1.5 shrink-0 rounded-full" aria-hidden />
           ) : null}
           <span className="min-w-0 text-sm font-medium">{label}</span>
-          {floor ? (
-            <Lock
-              className="text-muted-foreground size-(--size-icon-sm) shrink-0"
-              role="img"
-              aria-label={BLOCK_OR_ASK}
-            />
-          ) : null}
           <span className="text-muted-foreground ml-auto shrink-0 text-sm @sm:hidden">
             {choice}
           </span>

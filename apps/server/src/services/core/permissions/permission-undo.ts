@@ -34,6 +34,7 @@ import type {
 } from './permission-service.js';
 import {
   PermissionError,
+  mayNotAllow,
   compact,
   isArrivalScreenLine,
   isExtensionRemovalLine,
@@ -211,14 +212,16 @@ export async function undoPermissionChange(
   };
 
   /**
-   * Setting this key back would make a locked area Allowed, or an action that
-   * always shows what it would change Allowed. Neither may ever be written.
+   * Setting this key back would make a locked area Allowed, which may never be written, or make
+   * an action that asks by default Allowed, which only a person may write.
    */
-  const widensFloor = (change: PermissionChange): boolean =>
-    change.before === 'allowed' &&
-    (change.key.kind === 'area' || change.key.kind === 'action') &&
-    (isFloorArea(change.key.area) ||
-      (change.key.kind === 'action' && actions.get(change.key.action)?.alwaysAsks === true));
+  const widensFloor = (change: PermissionChange): boolean => {
+    if (change.before !== 'allowed') return false;
+    if (change.key.kind === 'area') return isFloorArea(change.key.area);
+    if (change.key.kind !== 'action') return false;
+    const action = actions.get(change.key.action);
+    return action !== undefined && mayNotAllow(action, writer);
+  };
 
   // Group the recorded changes into units that are set back together: a
   // preset switch's default half is one; every other change is its own.
