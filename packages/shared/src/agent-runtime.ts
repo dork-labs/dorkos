@@ -693,17 +693,16 @@ export interface RuntimeCapabilities {
   /** Whether sessions can be resumed */
   supportsResume: boolean;
 
-  /** Whether MCP tool servers can be injected */
+  /** Runtime-reported MCP support. This flag alone identifies neither the transport nor access to DorkOS tools. */
   supportsMcp: boolean;
 
   /**
    * Whether DorkOS can inject an agent's own managed MCP servers (the
    * `mcp.*` management verbs, spec `mcp-server-management`) into its sessions.
    *
-   * Distinct from {@link supportsMcp}, which specifically means the in-process
-   * DorkOS tool server. A runtime can accept external managed servers without
-   * hosting the DorkOS tool server (Codex, DOR-892) or vice versa. Gates the
-   * client's "Add server" affordance on an agent's Tools & MCP page.
+   * Independent of {@link supportsMcp}. For example, Codex accepts managed
+   * servers with that flag off. The client uses this field for the
+   * "Add server" button on an agent's Tools & MCP page.
    */
   supportsManagedMcpServers: boolean;
 

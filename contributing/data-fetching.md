@@ -317,10 +317,12 @@ export function usePermissionView(agentId: string | undefined, runtime: string) 
   return {
     permissions: permissions.data,
     permissionsLoading: permissions.isLoading,
-    supportsDorkosTools: capabilities?.supportsMcp,
+    supportsManagedServers: capabilities?.supportsManagedMcpServers,
   };
 }
 ```
+
+`supportsManagedMcpServers` controls whether you can add a server. Neither it nor `supportsMcp` tells you whether an agent can call DorkOS tools.
 
 The response already includes each area's resolved state and its source. Preserve `undefined` while runtime support is loading; do not turn an unknown answer into an Allowed permission or a server-disabled feature. See [the permission control pattern](design-system.md#permission-override-pattern-permissionspage-permissionstab).
 

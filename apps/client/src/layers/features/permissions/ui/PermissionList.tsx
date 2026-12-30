@@ -28,11 +28,6 @@ import { AgentOutsideTextRow } from './OutsideTextRow';
 export interface PermissionListProps {
   /** Which layer the list shows and writes: everyone, or one agent. */
   scope: PermissionScope;
-  /**
-   * A note shown under an agent's Outside text row, above the rows it speaks for: one that says
-   * DorkOS tools don't apply must not read as covering Outside text, which still does.
-   */
-  agentNote?: ReactNode;
   /** Show only what was changed from the preset. Everyone's list only. */
   onlyChanges?: boolean;
   /**
@@ -190,12 +185,7 @@ function GroupedRows<T extends ListedArea & { kind: string }>({
  *
  * @param props - See {@link PermissionListProps}.
  */
-export function PermissionList({
-  scope,
-  agentNote,
-  onlyChanges = false,
-  renderFiles,
-}: PermissionListProps) {
+export function PermissionList({ scope, onlyChanges = false, renderFiles }: PermissionListProps) {
   const overview = usePermissions();
   const agent = useAgentPermissions(scope.kind === 'agent' ? scope.agentId : undefined);
 
@@ -237,7 +227,6 @@ export function PermissionList({
     <div key={scope.agentId} className="space-y-4" data-testid="permission-list-agent">
       {failed}
       <AgentOutsideTextRow agentId={scope.agentId} />
-      {agentNote}
       <GroupedRows
         areas={data.areas}
         own={ownSettings(data.overrides)}

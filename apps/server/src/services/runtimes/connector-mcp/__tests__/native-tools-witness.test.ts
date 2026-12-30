@@ -37,7 +37,6 @@ import {
   expectConnectionSettings,
   expectEndedSettings,
   expectMarkedSettings,
-  type SettingsCall,
   expectEndpoints,
   expectNote,
   expectedNoteDelivery,
@@ -46,7 +45,11 @@ import {
 import { WITNESS_RELAY_MESSAGE } from './relay-messaging-witness.fixture.js';
 import { openCodeEntry } from './native-tools-entry.fixture.js';
 import { expectRoster } from './agent-directory-witness.fixture.js';
-import { expectOperatorTools, OPERATOR_TOOL_NAMES } from './operator-tools-answers.fixture.js';
+import {
+  expectOperatorTools,
+  OPERATOR_TOOL_NAMES,
+  type OperatorCall,
+} from './operator-tools-answers.fixture.js';
 import { setNotifyTurnMarks } from '../../../relay/notify-target.js';
 
 const CLIENT_ID = { name: 'runtime-tools-witness', version: '1' };
@@ -96,7 +99,7 @@ function expectCatalogTool(tools: readonly ListedTool[]) {
   expect(catalog?.inputSchema).toEqual(CATALOG_INPUT_SCHEMA);
 }
 
-/** Check the catalog and the groups whose loopback exposure is pending. */
+/** Check the shared tools each runtime offers before calling them. */
 function expectExposure(
   names: string[],
   audience: 'claude' | 'codex' | 'opencode' | 'doe',
@@ -105,10 +108,7 @@ function expectExposure(
   expect(new Set(names).size).toBe(names.length);
   expect(names).toContain('list_capabilities');
   for (const name of sharedNames) expect(names).toContain(name);
-  if (audience === 'claude') {
-    // The same registry offers Claude Code every group the native runtimes now see.
-    expect(names).toContain('session_start');
-  } else {
+  if (audience !== 'claude') {
     expect(names.filter((name) => loopbackHiddenToolNames(audience).includes(name))).toEqual([]);
     expect(names.filter((name) => relayNames.some((relay) => relay === name)).sort()).toEqual(
       withRelay ? [...relayNames].sort() : []
@@ -187,7 +187,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
   beforeEach(() => setNotifyTurnMarks({ marked: () => false, refused: () => {} }));
 
   it('Claude Code lists and calls through the in-process SDK MCP server', async () => {
-    const fixture = await nativeToolsWitness('claude-code');
+    const fixture = await nativeToolsWitness('claude-code', 'running', { spinOff: true });
     const client = new Client(CLIENT_ID);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const server = composeDorkOsToolServer(
@@ -215,17 +215,22 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
       expectCatalogTool(tools);
       expectCatalog(await client.callTool({ name: 'list_capabilities', arguments: CATALOG_INPUT }));
       expectRoster(toolAnswer(await client.callTool({ name: 'mesh_list', arguments: {} })).payload);
+      await fixture.spinOff!.check((name, args) => client.callTool({ name, arguments: args }));
     } finally {
       await Promise.allSettled([client.close(), server.instance.close()]);
       await fixture.dispose();
     }
   });
 
-  it.each([
-    ['codex', codexEntry],
-    ['opencode', openCodeEntry],
-  ] as const)('%s lists and calls using its generated MCP entry', async (runtime, entryOf) => {
-    const fixture = await nativeToolsWitness(runtime);
+  it('Codex lists and calls DorkOS tools through its generated MCP entry', () =>
+    checkNativeTools('codex'));
+
+  it('OpenCode lists and calls DorkOS tools through its generated MCP entry', () =>
+    checkNativeTools('opencode'));
+
+  async function checkNativeTools(runtime: 'codex' | 'opencode') {
+    const entryOf = runtime === 'codex' ? codexEntry : openCodeEntry;
+    const fixture = await nativeToolsWitness(runtime, 'running', { spinOff: true });
     const client = new Client(CLIENT_ID);
     try {
       const http = vi.spyOn(globalThis, 'fetch');
@@ -252,11 +257,12 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
       );
       expectCatalogTool(tools);
       expectCatalog(await client.callTool({ name: 'list_capabilities', arguments: CATALOG_INPUT }));
-      const settings: SettingsCall = (name, args) => client.callTool({ name, arguments: args });
+      const settings: OperatorCall = (name, args) => client.callTool({ name, arguments: args });
       expectRoster(toolAnswer(await client.callTool({ name: 'mesh_list', arguments: {} })).payload);
       expect(
         toolAnswer(await client.callTool({ name: 'tasks_list', arguments: {} })).payload
       ).toMatchObject({ count: 0 });
+      await fixture.spinOff!.check(settings);
       await expectConnectionSettings(fixture, settings);
       const readTrace = async () =>
         expectTrace(
@@ -270,7 +276,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
       expectMetrics(await client.callTool({ name: 'relay_get_metrics', arguments: {} }));
       expectEndpoints(await client.callTool({ name: listEndpoints, arguments: {} }));
       expectNote(await client.callTool({ name: notifyUser, arguments: note }), fixture);
-      await expectOperatorTools((name, args) => client.callTool({ name, arguments: args }));
+      await expectOperatorTools(settings);
       // Same client and binding, now without a live run to authorize the call.
       fixture.endRun();
       await expectEndedSettings(fixture, settings);
@@ -289,7 +295,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
         await fixture.dispose();
       }
     }
-  });
+  }
 
   it.each([
     { state: 'off', schedules: true },
@@ -403,7 +409,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
   );
 
   it('Doe discovers and executes the real host tool over the listener', async () => {
-    const fixture = await nativeToolsWitness('doe');
+    const fixture = await nativeToolsWitness('doe', 'running', { spinOff: true });
     try {
       const assembly = await assembleDoeHost({
         cwd: fixture.home,
@@ -441,6 +447,7 @@ describe('the available DorkOS tool surface through the four runtime adapters', 
         expect(toolAnswer(await settings('tasks_list', {})).payload).toMatchObject({ count: 0 });
         expectRoster(toolAnswer(await settings('mesh_list', {})).payload);
         await expectOperatorTools(settings);
+        await fixture.spinOff!.check(settings);
         await expectConnectionSettings(fixture, settings);
         const trace = assembly.registry
           .search('relay_get_trace')

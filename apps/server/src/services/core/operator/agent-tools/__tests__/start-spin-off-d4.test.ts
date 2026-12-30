@@ -1,14 +1,13 @@
 /**
  * Proof D4 for `session_start` as `chat.start_spin_off` (spec `computer-side-starts-alone` §8,
  * C9b): on both real servers it keeps its words, search hint, gate row and annotations, needs
- * the local token, drops an extra argument, and is hidden from the loopback runtimes; unwired it
- * refuses. Then Security's S2: only the in-session server's frozen facts name a calling chat, so
+ * the local token, drops an extra argument and refuses when unwired.
+ * Then Security's S2: only the in-session server's frozen facts name a calling chat, so
  * a caller cannot supply a chosen Full on `/invoke` or the external server; whether a card stood
  * is the gate's own view; an unmapped mode on another runtime does not widen. Then term 2.
  *
  * @module services/core/operator/agent-tools/__tests__/start-spin-off-d4
  */
-import fs from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { createTestDb } from '@dorkos/test-utils/db';
@@ -41,7 +40,6 @@ import {
 } from '../../../capabilities/permission-enforcement.js';
 import type { AgentIdentity } from '../../../agent-identity/index.js';
 import type { CoreToolReach } from '../core-tool-reach.js';
-import { START_SPIN_OFF_TOOL_NAMES } from '../../../tool-names/tool-names.js';
 import { registerClaudeCodeFacts } from '../../../../../startup/register-claude-code-facts.js';
 import {
   START_SPIN_OFF_DESCRIPTION,
@@ -154,7 +152,7 @@ describe('session_start (D4)', () => {
     expect(GUARDED_READ_ONLY_TOOL_NAMES.has('session_start')).toBe(false);
   });
 
-  it('drops an extra argument, refuses with nothing wired, and is hidden from the loopback runtimes', async () => {
+  it('drops an extra argument and refuses with nothing wired', async () => {
     expect((await call({ mcpServer: 'external' }, { bogus: 1 })).isError).toBeFalsy();
     expect(startSpinOff.mock.calls[0]![1]).not.toHaveProperty('bogus');
     const unwired = await invokeCapabilityAsMcpResult(
@@ -164,12 +162,6 @@ describe('session_start (D4)', () => {
       { identity: AGENT }
     );
     expect(payloadOf(unwired)).toMatchObject({ code: 'CORE_UNWIRED' });
-    const read = (path: string) =>
-      fs.readFileSync(new URL(`../../../../../startup/${path}`, import.meta.url), 'utf8');
-    expect(START_SPIN_OFF_TOOL_NAMES).toEqual(['session_start']);
-    expect(read('agent-tool-reach/loopback-hidden-tools.ts')).toContain(
-      '...START_SPIN_OFF_TOOL_NAMES,'
-    );
   });
 });
 

@@ -40,6 +40,7 @@ import { MEDIA_CAPABILITIES } from './runtime-capability-media.js';
 import {
   CODEX_RESUME_EVIDENCE,
   CODEX_SESSION_ID_EVIDENCE,
+  DORKOS_TOOL_CAPABILITY,
   OPENCODE_RESUME_EVIDENCE,
   OPENCODE_SESSION_ID_EVIDENCE,
   PRODUCT_RUNTIME_CAPABILITIES,
@@ -332,27 +333,7 @@ export const RUNTIME_CAPABILITIES: readonly RuntimeCapability[] = [
   },
 
   // ── MCP ─────────────────────────────────────────────────────────────────
-  {
-    id: 'RT-MCP-01',
-    group: 'MCP',
-    title: 'DorkOS’s own tools',
-    expected:
-      'The agent can use DorkOS’s tools (rooms, relay, tasks, connections) from inside its turn.',
-    flag: flag('supportsMcp'),
-    cells: {
-      'claude-code': yes,
-      codex: {
-        status: 'not-supported',
-        reason: 'Declared off; Codex reaches servers only through its own config.',
-      },
-      opencode: {
-        status: 'not-supported',
-        reason: 'Declared off; agent tools are injected into the sidecar instead.',
-      },
-      doe: yes,
-      'test-mode': { status: 'n/a', reason: TEST_FIXTURE },
-    },
-  },
+  DORKOS_TOOL_CAPABILITY,
   {
     id: 'RT-MCP-02',
     group: 'MCP',
