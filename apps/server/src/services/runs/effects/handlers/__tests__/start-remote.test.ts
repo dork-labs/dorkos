@@ -137,6 +137,7 @@ function depsWith(
       computerOfHost: (hostId: string) => (hostId === HOST ? 'c1' : 'c2'),
       agentOfChat: () => undefined,
       bindings,
+      refusalOf: () => null,
       bindRuntime: (sessionId: string, runtime: string) => {
         if (!runtimes.has(sessionId)) runtimes.set(sessionId, runtime);
       },

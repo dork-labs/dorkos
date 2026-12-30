@@ -30,6 +30,7 @@ function remoteWith(placedOn: string | null, here = false): RemoteStartDeps {
     computerOfHost: () => 'c1',
     agentOfChat: () => undefined,
     bindings: { bind: () => true },
+    refusalOf: () => null,
     bindRuntime: () => undefined,
     runtimeTypeOf: () => 'claude-code',
     homeOnComputer: () => '/computer/agents/agent-1',

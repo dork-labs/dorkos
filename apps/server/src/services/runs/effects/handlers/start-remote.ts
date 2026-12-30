@@ -16,6 +16,7 @@
  *    holds the agent's runner lease, so a move that began meanwhile sends nothing;
  *    and whether a person changed the message since it was read, so the words
  *    that go are the ones its queue row holds. From then on the row is refused changes.
+ *    A run its home refuses (`refusalOf`) ends there, and nothing is sent.
  * 3. **The remote face** sends the copy, then the whole start.
  * 4. **Its answer** (`remote-outcome.ts`): wait for `started`; back in line
  *    (transition 8) with a wait; one more start after `rules_missing`; or
@@ -46,6 +47,7 @@ import { START_GIVEN_UP, nextStartAt, startsSpent } from '../../remote-runs/unsa
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import type { ChatComputerBindings } from '../../remote-runs/chat-bindings.js';
 import { remoteTargetOf } from '../../remote-runs/remote-target.js';
+import { refuseAtHome } from '../../remote-runs/refused-at-home.js';
 import { changedSinceRead, type RemoteQueueSources } from '../../remote-runs/remote-queue-rows.js';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import { hostIdOfRef } from '@dorkos/shared/space-computers';
@@ -70,6 +72,8 @@ export interface RemoteStartDeps extends RemoteQueueSources {
    * (`homePath`), or `null` before it answered. A remote start's `cwd`.
    */
   homeOnComputer(computerId: string, agentId: string): string | null;
+  /** Why the home refuses this start now, in the words its caller is told, or `null`. */
+  refusalOf(request: TurnStartRequest): string | null;
   /** The computer as the home knows it now. */
   stateOf(computerId: string): RemoteComputerState;
   /** The computer's face. */
@@ -162,40 +166,48 @@ export async function remoteHandTo(
   };
   const { additionalDirectories: _homeFolders, ...rest } = request;
   const sent: TurnStartRequest = { ...rest, cwd, ...(agentId ? { agentId } : {}) };
-  const written = deps.runs.transaction((): TurnRun | { waits: WaitReason } | 'changed' | null => {
-    const now = deps.runs.get(request.runId);
-    if (now?.status !== 'queued') return null;
-    const waits = goesNow();
-    if (waits !== null) return { waits };
-    if (now.queueMessageId !== null && changedSinceRead(remote, deps.starts, request)) {
-      return 'changed';
-    }
-    const moved = deps.runs.move(now, 'starting', {
-      ownerEpoch: remoteRunOwner(placement.hostId, bootId),
-      leaseUntil: null,
-      waitReason: null,
-    });
-    // The chat's binding, written once, in the transaction that writes `starting` (§6.3).
-    if (!binding) {
-      remote.bindings.bind({
-        sessionId: request.sessionId,
-        hostId: placement.hostId,
-        agentId: agentId!,
-        runtimeType,
-        boundAt: deps.runs.stamp(),
+  const written = deps.runs.transaction(
+    (): TurnRun | { waits: WaitReason } | 'changed' | 'refused' | null => {
+      const now = deps.runs.get(request.runId);
+      if (now?.status !== 'queued') return null;
+      const waits = goesNow();
+      if (waits !== null) return { waits };
+      if (now.queueMessageId !== null && changedSinceRead(remote, deps.starts, request)) {
+        return 'changed';
+      }
+      const refusal = remote.refusalOf(request);
+      if (refusal !== null) {
+        refuseAtHome(deps.runs, now, refusal);
+        return 'refused';
+      }
+      const moved = deps.runs.move(now, 'starting', {
+        ownerEpoch: remoteRunOwner(placement.hostId, bootId),
+        leaseUntil: null,
+        waitReason: null,
       });
-      remote.bindRuntime(
-        request.sessionId,
-        `${FORWARDING_RUNTIME_PREFIX}${hostIdOfRef(placement.hostId) ?? placement.hostId}:${runtimeType}`
-      );
+      // The chat's binding, written once, in the transaction that writes `starting` (§6.3).
+      if (!binding) {
+        remote.bindings.bind({
+          sessionId: request.sessionId,
+          hostId: placement.hostId,
+          agentId: agentId!,
+          runtimeType,
+          boundAt: deps.runs.stamp(),
+        });
+        remote.bindRuntime(
+          request.sessionId,
+          `${FORWARDING_RUNTIME_PREFIX}${hostIdOfRef(placement.hostId) ?? placement.hostId}:${runtimeType}`
+        );
+      }
+      return moved;
     }
-    return moved;
-  });
+  );
   if (written === null) return { kind: 'await' };
   // Read again from the start, with what the person changed.
   if (written === 'changed') {
     return { kind: 'wait', retryAt: ctx.now(), outcome: { failures: failuresOf(effect) } };
   }
+  if (written === 'refused') return { kind: 'done' };
   if ('waits' in written) return waitFor(written.waits);
   const run = written;
   const send = remote.leases.lease(run.id);

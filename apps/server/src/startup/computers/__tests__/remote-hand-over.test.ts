@@ -32,7 +32,7 @@ import { setChatRiseFacts } from '../../../services/core/turn-power/chat-rise-fa
 import { setChatTurnRecordDb } from '../../../services/core/turn-power/chat-row/chat-turn-record.js';
 import { buildTurnRules } from '../../../services/core/turn-power/turn-rules/builder.js';
 import { CLAUDE_CODE_CAPABILITIES } from '../../../services/runtimes/claude-code/runtime-constants.js';
-import { boundAtHome, remoteRunInputsOf } from '../remote-hand-over.js';
+import { boundAtHome, remoteRunInputsOf } from '../remote-run-inputs.js';
 import { agentRuntimeOf, homeLevelOf, type HomeLevelSources } from '../remote-level.js';
 
 const AGENT = '01KJXYKJYW4N8QGQ5W4GB6YA01';
