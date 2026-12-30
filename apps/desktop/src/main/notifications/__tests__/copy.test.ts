@@ -60,20 +60,44 @@ describe('sessionLabelFor', () => {
   });
 });
 
+/** A platform with no subtitle line, so the name has to be in the title. */
+const WHOLE_LINE = { hasSubtitle: false };
+
 describe('askCopy', () => {
+  it('gives the agent a line of its own where there is one', () => {
+    const copy = askCopy(
+      {
+        ...ask(approvalInteraction({ displayName: 'Delete a directory' })),
+        agentPath: '/agents/ana',
+      },
+      { hasSubtitle: true }
+    );
+    expect(copy).toEqual({
+      title: 'Waiting on your answer',
+      subtitle: 'ana',
+      body: 'Delete a directory',
+    });
+  });
+
   it('titles an approval with the session label, and bodies it with the tool action', () => {
-    const copy = askCopy(ask(approvalInteraction({ displayName: 'Delete a directory' })));
+    const copy = askCopy(
+      ask(approvalInteraction({ displayName: 'Delete a directory' })),
+      WHOLE_LINE
+    );
     expect(copy.title).toBe('A chat in dorkos is waiting on your answer');
     expect(copy.body).toBe('Delete a directory');
   });
 
   it('titles it with the agent the chat is recorded for', () => {
-    const copy = askCopy({ ...ask(approvalInteraction()), agentPath: '/agents/ana' });
+    const copy = askCopy({ ...ask(approvalInteraction()), agentPath: '/agents/ana' }, WHOLE_LINE);
     expect(copy.title).toBe('ana is waiting on your answer');
   });
 
   it('never leaks the raw tool input into the body', () => {
-    const copy = askCopy(ask(approvalInteraction({ displayName: undefined, title: undefined })));
+    const copy = askCopy(
+      ask(approvalInteraction({ displayName: undefined, title: undefined })),
+      WHOLE_LINE
+    );
     expect(copy.body).not.toContain('rm -rf');
     expect(copy.body).toBe('Wants to run Bash');
   });
@@ -89,7 +113,8 @@ describe('askCopy', () => {
             multiSelect: false,
           },
         ])
-      )
+      ),
+      WHOLE_LINE
     );
     expect(copy.body).toBe('What color should the button be?');
   });
@@ -101,7 +126,8 @@ describe('askCopy', () => {
           { header: 'Color', question: 'What color?', options: [], multiSelect: false },
           { header: 'Size', question: 'What size?', options: [], multiSelect: false },
         ])
-      )
+      ),
+      WHOLE_LINE
     );
     expect(copy.body).toBe('Asked you 2 questions');
   });

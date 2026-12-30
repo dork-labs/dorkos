@@ -1,10 +1,11 @@
-import { app, Menu, nativeImage, Tray } from 'electron';
+import { app, Menu, nativeImage, Tray, type MenuItemConstructorOptions } from 'electron';
 import { join } from 'node:path';
 import log from 'electron-log';
 import { TRAY_IMAGE_BY_PLATFORM } from '../shared/tray-images';
 import { saveDiagnosticReportInteractive } from './diagnostics';
 import { allowHiddenParents } from './message-box';
 import type { AgentActivityCounts } from './agent-activity';
+import type { WaitingChat } from './waiting-chats';
 
 /**
  * The menu-bar / system-tray presence: the proof that DorkOS is still there.
@@ -19,8 +20,15 @@ import type { AgentActivityCounts } from './agent-activity';
  * from saying only how many agents are running to also saying how many are
  * stuck on you, because a count that hides "waiting on you" behind "working"
  * is not a true count. That is still a fact you can glance at, not a push you
- * are interrupted by — this is a control panel, not a notification farm.
+ * are interrupted by — this is a control panel, not a notification farm. The
+ * menu then names the chats that are waiting, so one click opens the right one.
  */
+
+/** Chats named in the menu before the rest are summed up in one line. */
+const MAX_WAITING_ROWS = 8;
+
+/** Longest a chat's row gets before it is cut: a menu is as wide as its widest row. */
+const MAX_ROW_LENGTH = 60;
 
 /** Options for {@link setupTray}. */
 export interface TrayOptions {
@@ -28,12 +36,15 @@ export interface TrayOptions {
   showWindow: () => void;
   /** Open the cockpit on the Activity view. */
   openActivity: () => void;
+  /** Open one chat, by its client route. */
+  openChat: (route: string) => void;
 }
 
 let tray: Tray | null = null;
 let trayOptions: TrayOptions | null = null;
 let streamingAgents = 0;
 let blockedAgents = 0;
+let waitingChats: WaitingChat[] = [];
 
 /** Is there a tray icon to get the app back from? */
 export function hasTray(): boolean {
@@ -52,6 +63,7 @@ export function resetTray(): void {
   trayOptions = null;
   streamingAgents = 0;
   blockedAgents = 0;
+  waitingChats = [];
 }
 
 /**
@@ -116,6 +128,41 @@ export function setTrayActivity(counts: AgentActivityCounts): void {
 }
 
 /**
+ * Name the chats that are waiting on you in the menu.
+ *
+ * @param chats - Every chat waiting, longest wait first. Empty means none.
+ */
+export function setTrayWaitingChats(chats: WaitingChat[]): void {
+  const same =
+    chats.length === waitingChats.length &&
+    chats.every(
+      (chat, i) => chat.route === waitingChats[i]?.route && chat.label === waitingChats[i]?.label
+    );
+  if (same) return;
+  waitingChats = chats;
+  render();
+}
+
+/** A chat's row: cut to a sane width, with `&` doubled so it is not read as a shortcut mark. */
+function rowLabel(label: string): string {
+  const chars = [...label];
+  const cut =
+    chars.length > MAX_ROW_LENGTH ? `${chars.slice(0, MAX_ROW_LENGTH - 1).join('')}…` : label;
+  return cut.replace(/&/g, '&&');
+}
+
+/** The menu's list of waiting chats, or nothing at all when none are. */
+function waitingRows({ openChat, showWindow }: TrayOptions): MenuItemConstructorOptions[] {
+  if (waitingChats.length === 0) return [];
+  const rows: MenuItemConstructorOptions[] = waitingChats
+    .slice(0, MAX_WAITING_ROWS)
+    .map(({ label, route }) => ({ label: rowLabel(label), click: () => openChat(route) }));
+  const more = waitingChats.length - MAX_WAITING_ROWS;
+  if (more > 0) rows.push({ label: `${more} more waiting`, click: () => showWindow() });
+  return [{ type: 'separator' }, { label: 'Waiting on you', enabled: false }, ...rows];
+}
+
+/**
  * The one sentence the tray tells you, everywhere it tells you anything.
  *
  * Each half only appears when it has something to say — "2 working" alone,
@@ -132,6 +179,9 @@ function describeActivity(streaming: number, blocked: number): string {
 
 /** Redraw the tray's tooltip, macOS title/dock badge and menu from the current counts. */
 function render(): void {
+  // The stream sends changes only, so right after a reconnect the count can miss
+  // a chat the server's own list has.
+  const blocked = Math.max(blockedAgents, waitingChats.length);
   // The Dock badge is macOS-only and lives on the app icon, not the tray icon,
   // so it updates even on a platform without a tray image or when the tray
   // failed to load — the one truly glanceable "waiting on you" signal survives
@@ -139,11 +189,11 @@ function render(): void {
   // is a fact, not a call to action, so it clears rather than persisting once
   // nothing is waiting.
   if (process.platform === 'darwin') {
-    app.dock?.setBadge(blockedAgents > 0 ? String(blockedAgents) : '');
+    app.dock?.setBadge(blocked > 0 ? String(blocked) : '');
   }
 
   if (!tray || !trayOptions) return;
-  const summary = describeActivity(streamingAgents, blockedAgents);
+  const summary = describeActivity(streamingAgents, blocked);
 
   tray.setToolTip(`DorkOS: ${summary}`);
   // macOS is the only platform that shows text beside a tray icon. The icon
@@ -153,8 +203,8 @@ function render(): void {
   // the only mark we control next to the icon, so a leading dot goes there
   // instead of a colour the OS would only discard.
   if (process.platform === 'darwin') {
-    const total = streamingAgents + blockedAgents;
-    const waitingMark = blockedAgents > 0 ? '● ' : '';
+    const total = streamingAgents + blocked;
+    const waitingMark = blocked > 0 ? '● ' : '';
     tray.setTitle(total > 0 ? `${waitingMark}${total}` : '');
   }
 
@@ -164,6 +214,7 @@ function render(): void {
       // Not a button — the answer to "is anything happening?", which is the
       // question that made someone look up here in the first place.
       { label: summary, enabled: false },
+      ...waitingRows(trayOptions),
       { type: 'separator' },
       { label: 'Open DorkOS', click: () => showWindow() },
       { label: 'Activity', click: () => openActivity() },

@@ -42,6 +42,7 @@ vi.mock('../../event-stream', async (importActual) => {
 import { watchNotifications, type NotificationsWatch } from '../index';
 import { resetAnswerLogGuard } from '../answer';
 import type {
+  DeliveredNotification,
   NativeNotificationHandle,
   NativeNotificationSpec,
   NotificationHost,
@@ -60,6 +61,7 @@ const PORT = 4242;
  */
 class FakeNotificationHost implements NotificationHost {
   supported = true;
+  hasSubtitle = false;
   readonly shown: { spec: NativeNotificationSpec; closed: boolean; closes: number }[] = [];
   private waiters: { at: number; resolve: () => void }[] = [];
 
@@ -82,6 +84,10 @@ class FakeNotificationHost implements NotificationHost {
         entry.closes += 1;
       },
     };
+  }
+
+  async delivered(): Promise<DeliveredNotification[]> {
+    return [];
   }
 
   /**

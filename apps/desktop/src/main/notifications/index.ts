@@ -1,12 +1,7 @@
 import log from 'electron-log';
 import type { InteractionPendingEvent } from '@dorkos/shared/interaction-events';
-import type { NotificationDTO, StandingPendingEvent } from '@dorkos/shared/notification-schemas';
-import {
-  parseEventPayload,
-  subscribeEventStream,
-  type GetServerPort,
-  type ServerEventFrame,
-} from '../event-stream';
+import { subscribeEventStream, type GetServerPort, type ServerEventFrame } from '../event-stream';
+import { bannerId, parseBannerId } from './banner-id';
 import {
   askCopy,
   askDeepLink,
@@ -17,7 +12,17 @@ import {
 } from './copy';
 import { denyTool, submitReplyAnswer, type AnswerOutcome } from './answer';
 import {
+  parseInteractionPending,
+  parseInteractionResolvedId,
+  parseNotificationRead,
+  parseNotificationUpsert,
+  parseStandingPending,
+  parseStandingResolvedKey,
+} from './frames';
+import { readUnread, readWaitingApprovals, readWaitingAsks, readWaitingSchedules } from './waiting';
+import {
   electronNotificationHost,
+  type DeliveredNotification,
   type NativeNotificationHandle,
   type NativeNotificationSpec,
   type NotificationHost,
@@ -54,6 +59,12 @@ import {
  *   deliberately skipped — popping a banner about a person's own click would
  *   be the exact noise the tiering exists to prevent.
  *
+ * Every banner carries a fixed id and the route it opens. macOS stacks the ones
+ * that share a route, so a chat's banners become one stack, and gives both back
+ * after a restart: the ones still in Notification Center are taken up again,
+ * and each time the stream comes up the ones whose request is over are cleared
+ * (`waiting.ts`).
+ *
  * All three are OS banners, which ADR 260819-234830 admits to the periphery.
  * None of them is an in-app toast: the toast diet (spec `notification-system`
  * §6) is intact, and nothing here adds one.
@@ -82,6 +93,10 @@ const EXPIRY_SLACK_MS = 500;
  */
 const MAX_EXPIRY_TIMEOUT_MS = 2_147_483_647;
 
+/** How the server spells the two standing conditions it can list, before their own id. */
+const APPROVAL_KEY = 'approval:';
+const SCHEDULE_KEY = 'schedule:';
+
 /** Options for {@link watchNotifications}. */
 export interface NotificationsOptions {
   /** Point-in-time accessor for the server's port; `null` while no server is running. */
@@ -92,6 +107,8 @@ export interface NotificationsOptions {
   focusAndNavigate: (path: string) => void;
   /** Where to show and dismiss native banners. Defaults to the real Electron host. */
   host?: NotificationHost;
+  /** Where frames come from. Defaults to the shared event stream. */
+  subscribe?: typeof subscribeEventStream;
 }
 
 /** A running subscription to the notification stream. */
@@ -112,6 +129,7 @@ export interface NotificationsWatch {
  */
 export function watchNotifications(options: NotificationsOptions): NotificationsWatch {
   const host = options.host ?? electronNotificationHost;
+  const subscribe = options.subscribe ?? subscribeEventStream;
   if (!host.isSupported()) {
     log.warn('[notifications] Native notifications are not supported on this platform.');
     return { stop(): void {} };
@@ -170,11 +188,12 @@ export function watchNotifications(options: NotificationsOptions): Notifications
     const ask = parseInteractionPending(data);
     if (!ask || shownAsks.has(ask.interaction.id)) return;
 
-    const copy = askCopy(ask);
+    const route = askDeepLink(ask);
     const spec: NativeNotificationSpec = {
-      title: copy.title,
-      body: copy.body,
-      onClick: () => options.focusAndNavigate(askDeepLink(ask)),
+      ...askCopy(ask, { hasSubtitle: host.hasSubtitle }),
+      id: bannerId('ask', ask.interaction.id, route),
+      route,
+      onClick: () => options.focusAndNavigate(route),
     };
 
     if (ask.interaction.type === 'approval') {
@@ -196,7 +215,10 @@ export function watchNotifications(options: NotificationsOptions): Notifications
 
   function handleAskResolved(data: string): void {
     const interactionId = parseInteractionResolvedId(data);
-    if (!interactionId) return;
+    if (interactionId) retireAsk(interactionId);
+  }
+
+  function retireAsk(interactionId: string): void {
     shownAsks.get(interactionId)?.close();
     shownAsks.delete(interactionId);
   }
@@ -213,6 +235,8 @@ export function watchNotifications(options: NotificationsOptions): Notifications
     const handle = host.show({
       title: copy.title,
       ...(copy.body ? { body: copy.body } : {}),
+      id: bannerId('standing', event.subjectKey, event.deepLink),
+      route: event.deepLink,
       onClick: () => options.focusAndNavigate(event.deepLink),
     });
     trackWithCap(shownStanding, event.subjectKey, handle);
@@ -278,10 +302,13 @@ export function watchNotifications(options: NotificationsOptions): Notifications
       return;
     }
 
+    const route = notificationDeepLink(dto);
     const handle = host.show({
       title: dto.title,
       body: dto.body,
-      onClick: () => options.focusAndNavigate(notificationDeepLink(dto)),
+      id: bannerId('note', dto.id, route),
+      route,
+      onClick: () => options.focusAndNavigate(route),
     });
     trackWithCap(shownDtos, dto.id, handle);
   }
@@ -290,12 +317,100 @@ export function watchNotifications(options: NotificationsOptions): Notifications
     const read = parseNotificationRead(data);
     if (!read) return;
     const ids = read.all ? [...shownDtos.keys()] : read.ids;
-    for (const id of ids) {
-      const handle = shownDtos.get(id);
-      if (handle) {
-        handle.close();
-        shownDtos.set(id, null);
+    for (const id of ids) retireNote(id);
+  }
+
+  function retireNote(id: string): void {
+    const handle = shownDtos.get(id);
+    if (!handle) return;
+    handle.close();
+    shownDtos.set(id, null);
+  }
+
+  /**
+   * Take up the banners an earlier run left in Notification Center, so a click
+   * still opens the right place and a request that ends still clears its own.
+   *
+   * They come back without their buttons, so an old request only opens its chat.
+   * One with an id in another form (an older version's, or a banner that is not
+   * from this pipeline) has no route: it can go nowhere, so it is cleared.
+   */
+  async function adoptDelivered(): Promise<void> {
+    let delivered: DeliveredNotification[];
+    try {
+      delivered = await host.delivered();
+    } catch (err) {
+      log.warn('[notifications] Could not read Notification Center.', err);
+      return;
+    }
+    if (stopped) return;
+    for (const old of delivered) {
+      const named = parseBannerId(old.id);
+      if (!named) {
+        old.close();
+        continue;
       }
+      const shown = { ask: shownAsks, standing: shownStanding, note: shownDtos }[named.family];
+      // Shown by this run while the list was being read: that handle has the buttons.
+      if (shown.has(named.key)) continue;
+      old.onClick(() => options.focusAndNavigate(named.route));
+      trackWithCap<NativeNotificationHandle | null>(shown, named.key, old);
+    }
+  }
+
+  /**
+   * Clear the banners whose request ended while nobody was listening: asks,
+   * approvals, schedules and read notifications. The server has no list of the
+   * other standing kinds, so those stay until clicked or resolved.
+   *
+   * Only banners up before the server is asked are judged, so one that arrives
+   * during the read is never cleared by an answer that predates it. A read that
+   * fails clears nothing.
+   */
+  async function clearSettled(): Promise<void> {
+    await adopted;
+    const asks = [...shownAsks.keys()];
+    const standing = [...shownStanding.keys()];
+    const notes = [...shownDtos.keys()].filter((id) => shownDtos.get(id));
+    await Promise.all([
+      clearSettledAsks(asks),
+      clearSettledApprovals(standing.filter((key) => key.startsWith(APPROVAL_KEY))),
+      clearSettledSchedules(standing.filter((key) => key.startsWith(SCHEDULE_KEY))),
+      clearReadNotes(notes),
+    ]);
+  }
+
+  async function clearSettledAsks(ids: string[]): Promise<void> {
+    const waiting = ids.length > 0 ? await readWaitingAsks(options.getPort) : null;
+    if (!waiting || stopped) return;
+    for (const id of ids) if (!waiting.has(id)) retireAsk(id);
+  }
+
+  async function clearSettledApprovals(keys: string[]): Promise<void> {
+    const waiting = keys.length > 0 ? await readWaitingApprovals(options.getPort) : null;
+    if (!waiting || stopped) return;
+    for (const key of keys) {
+      const id = key.slice(APPROVAL_KEY.length);
+      if (!waiting.has(id)) retireStanding(key);
+      // One from an earlier run has no timer yet, and running out is never announced.
+      else if (!standingExpiryTimers.has(key)) armStandingExpiry(key, waiting.get(id));
+    }
+  }
+
+  async function clearSettledSchedules(keys: string[]): Promise<void> {
+    const waiting = keys.length > 0 ? await readWaitingSchedules(options.getPort) : null;
+    if (!waiting || stopped) return;
+    for (const key of keys) {
+      if (!waiting.has(key.slice(SCHEDULE_KEY.length))) retireStanding(key);
+    }
+  }
+
+  async function clearReadNotes(ids: string[]): Promise<void> {
+    const unread = ids.length > 0 ? await readUnread(options.getPort) : null;
+    if (!unread || stopped) return;
+    for (const id of ids) {
+      const covered = unread.reachesBackTo === null || id >= unread.reachesBackTo;
+      if (covered && !unread.ids.has(id)) retireNote(id);
     }
   }
 
@@ -343,10 +458,16 @@ export function watchNotifications(options: NotificationsOptions): Notifications
     handleAnswerOutcome(ask, outcome);
   }
 
-  const subscription = subscribeEventStream({ getPort: options.getPort }, { onFrame });
+  let stopped = false;
+  const adopted = adoptDelivered();
+  const subscription = subscribe(
+    { getPort: options.getPort },
+    { onFrame, onConnected: () => void clearSettled() }
+  );
 
   return {
     stop(): void {
+      stopped = true;
       subscription.unsubscribe();
       shownAsks.clear();
       shownStanding.clear();
@@ -363,139 +484,4 @@ function trackWithCap<V>(map: Map<string, V>, key: string, value: V): void {
   if (map.size <= MAX_TRACKED_NOTIFICATIONS) return;
   const oldest = map.keys().next().value;
   if (oldest !== undefined) map.delete(oldest);
-}
-
-/**
- * Parse an `interaction_pending` frame's payload, tolerating anything that
- * isn't shaped like one.
- *
- * Shallow on purpose, the same trade `agent-activity.ts` makes for
- * `session_status`: the two fields checked are what this module branches on,
- * and importing `InteractionPendingEventSchema` to validate the rest would
- * pull the interaction contract (and zod-to-openapi with it) into the
- * main-process bundle for a check this module has no use for.
- *
- * @param data - The frame's raw `data:` payload.
- */
-function parseInteractionPending(data: string): InteractionPendingEvent | null {
-  const payload = parseEventPayload(data);
-  if (typeof payload?.sessionId !== 'string' || typeof payload.cwd !== 'string') return null;
-  const interaction = payload.interaction;
-  if (typeof interaction !== 'object' || interaction === null) return null;
-  const type = (interaction as { type?: unknown }).type;
-  const id = (interaction as { id?: unknown }).id;
-  if (typeof id !== 'string') return null;
-  if (type !== 'approval' && type !== 'question' && type !== 'elicitation') return null;
-  // `copy.ts` destructures `.questions` for a question-type interaction; a
-  // missing or malformed array there would throw instead of failing closed
-  // here, which is what this parser's own "tolerates anything that isn't
-  // shaped like one" doc promises.
-  if (type === 'question' && !Array.isArray((interaction as { questions?: unknown }).questions)) {
-    return null;
-  }
-  return payload as unknown as InteractionPendingEvent;
-}
-
-/** Read the `interactionId` off an `interaction_resolved` payload. */
-function parseInteractionResolvedId(data: string): string | null {
-  const payload = parseEventPayload(data);
-  return typeof payload?.interactionId === 'string' ? payload.interactionId : null;
-}
-
-/**
- * Parse a `standing_pending` frame down to the fields this module reads.
- *
- * By hand, for the reason {@link parseInteractionPending} gives: validating
- * with `StandingPendingEventSchema` would pull zod (and zod-to-openapi with it)
- * into the main-process bundle for a check on five fields.
- *
- * `tier` is checked against the enum rather than merely for presence, the same
- * way that parser checks an interaction's `type`: it is what `earnsNativeBanner`
- * branches on, and an unrecognised value would fall through to "show it
- * always", which is the wrong direction to fail in for a banner.
- */
-function parseStandingPending(data: string): StandingPendingEvent | null {
-  const payload = parseEventPayload(data);
-  if (!payload) return null;
-  const { kind, subjectKey, tier, title, body, deepLink, since, expiresAt } = payload;
-  if (typeof kind !== 'string' || typeof subjectKey !== 'string' || subjectKey.length === 0) {
-    return null;
-  }
-  if (tier !== 'blocking' && tier !== 'notable' && tier !== 'quiet') return null;
-  if (typeof title !== 'string' || title.length === 0) return null;
-  if (typeof deepLink !== 'string' || deepLink.length === 0) return null;
-  if (body !== undefined && typeof body !== 'string') return null;
-  return {
-    kind,
-    subjectKey,
-    tier,
-    title,
-    ...(body ? { body } : {}),
-    deepLink,
-    since: typeof since === 'string' ? since : '',
-    // Carried through so the bridge can arm its own retirement timer for a
-    // condition that expires without anybody acting. A non-string is dropped
-    // rather than passed on — `armStandingExpiry` would `Date.parse` it to
-    // `NaN` and skip it anyway, but failing closed here keeps the shape honest.
-    ...(typeof expiresAt === 'string' ? { expiresAt } : {}),
-  } as StandingPendingEvent;
-}
-
-/** Read the `subjectKey` off a `standing_resolved` payload. */
-function parseStandingResolvedKey(data: string): string | null {
-  const payload = parseEventPayload(data);
-  const subjectKey = payload?.subjectKey;
-  return typeof subjectKey === 'string' && subjectKey.length > 0 ? subjectKey : null;
-}
-
-/**
- * Every subject type `notificationDeepLink` has a branch for.
- *
- * Spelled out here rather than imported from `NOTIFICATION_SUBJECT_TYPES`, for
- * the reason {@link parseInteractionPending} gives about the interaction
- * contract: this file deliberately validates by hand so the main-process bundle
- * does not have to carry zod. A member added to the shared enum without a branch
- * in `notificationDeepLink` is a compile error there, so the two cannot silently
- * diverge into a banner that opens nowhere.
- */
-const KNOWN_SUBJECT_TYPES = new Set(['session', 'task', 'run', 'room', 'agent', 'system']);
-
-/**
- * Parse a `notification` frame's payload down to the fields this module reads.
- *
- * `subject.type` is checked against the enum, not merely for presence, the same
- * way {@link parseInteractionPending} checks an interaction's `type`: it is what
- * `notificationDeepLink` switches on, and an unrecognised value falls off the end
- * of that switch and yields `undefined` — a banner whose click goes nowhere.
- * Failing closed here means such a frame is ignored instead.
- */
-function parseNotificationUpsert(data: string): NotificationDTO | null {
-  const payload = parseEventPayload(data);
-  const notification = payload?.notification;
-  if (typeof notification !== 'object' || notification === null) return null;
-  const dto = notification as Record<string, unknown>;
-  if (typeof dto.id !== 'string' || typeof dto.tier !== 'string' || typeof dto.title !== 'string') {
-    return null;
-  }
-  const subject = dto.subject;
-  if (typeof subject !== 'object' || subject === null) return null;
-  const subjectType = (subject as { type?: unknown }).type;
-  if (typeof subjectType !== 'string' || !KNOWN_SUBJECT_TYPES.has(subjectType)) return null;
-  return notification as unknown as NotificationDTO;
-}
-
-/** What a `notification_read` frame's payload says was marked read. */
-interface NotificationReadIds {
-  ids: string[];
-  all: boolean;
-}
-
-/** Parse a `notification_read` frame's payload. */
-function parseNotificationRead(data: string): NotificationReadIds | null {
-  const payload = parseEventPayload(data);
-  if (!payload) return null;
-  const { ids, all } = payload;
-  if (!Array.isArray(ids) || typeof all !== 'boolean') return null;
-  if (!ids.every((id): id is string => typeof id === 'string')) return null;
-  return { ids, all };
 }

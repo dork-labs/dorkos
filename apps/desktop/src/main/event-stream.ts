@@ -48,6 +48,14 @@ export interface EventStreamHandlers {
   /** Called for every frame, of every event name, on the stream. */
   onFrame: (frame: ServerEventFrame) => void;
   /**
+   * Called each time the stream comes up, the first time included. The stream
+   * has no snapshot, so this is the moment to ask the server for anything that
+   * changed while nobody was listening.
+   *
+   * A subscriber that joins a stream already up is told at once.
+   */
+  onConnected?: () => void;
+  /**
    * Called whenever the underlying connection is lost — a drop, a refusal, or
    * an idle timeout — before the shared module starts trying to reconnect.
    *
@@ -219,6 +227,8 @@ export function subscribeEventStream(
   if (subscribers.size === 1) {
     stopWatchingSignIn = onServerCookiesChanged(reconnectOnSignIn);
     connect();
+  } else if (streaming) {
+    safelyNotify(() => handlers.onConnected?.());
   }
 
   return {
@@ -287,6 +297,10 @@ function safelyNotify(run: () => void): void {
 
 function notifyConnectionLost(): void {
   for (const handlers of [...subscribers]) safelyNotify(() => handlers.onConnectionLost?.());
+}
+
+function notifyConnected(): void {
+  for (const handlers of [...subscribers]) safelyNotify(() => handlers.onConnected?.());
 }
 
 function notifyFrame(frame: ServerEventFrame): void {
@@ -470,6 +484,7 @@ function handleResponse(response: IncomingMessage, attempt: ConnectionAttempt): 
     dropConnection();
     scheduleReconnect();
   });
+  notifyConnected();
 }
 
 /** Split an SSE frame into its event name and its `data:` payload. */
