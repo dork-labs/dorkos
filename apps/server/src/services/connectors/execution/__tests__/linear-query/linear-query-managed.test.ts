@@ -179,7 +179,17 @@ describe('a checked Linear query on a managed account', () => {
       return {
         state: 'completed',
         result: { status: 'success', data: { issue: { id: 'i1' } } },
-      } as never;
+        receipt: {
+          version: 1,
+          receiptId: 'receipt-1',
+          logicalOperationId: 'logical-1',
+          attemptId: 'attempt-1',
+          attemptIndex: 1,
+          outcome: 'success',
+          completedAt: AT,
+          recordedAt: AT,
+        },
+      };
     });
     await expect(provider.execute(command())).resolves.toEqual({
       status: 'success',
