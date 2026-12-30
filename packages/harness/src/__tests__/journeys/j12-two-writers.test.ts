@@ -53,6 +53,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { project } from '../../engine.js';
 import { applyPlan, checkPlan } from '../../apply/apply.js';
 import { CODEX_HOOKS_TARGET, GENERATED_HOOK_TARGETS } from '../../generate/hooks.js';
+import { expectOnlyShortLocks } from '../../apply/__tests__/reader-locks.fixtures.js';
 import { GENERATED_SIDECAR_SUFFIX } from '../../apply/generated-ownership.js';
 import { scrubbedSnapshot, writeFileAt, writeJsonAt } from './stage.js';
 
@@ -461,8 +462,8 @@ describe('J-12 — two writers on one repo', () => {
     // The parent is the reader: a tight synchronous poll for as long as the two
     // writers are running.
     const observed = new Map<string, number>();
-    // Failed reads by error code: ENOENT is a gap, EPERM or EBUSY is a lock (DOR-5802).
-    const failedReads: Record<string, number> = {};
+    const failedReads = { codes: {} as Record<string, number>, longestMs: 0 };
+    let failingSince: number | undefined;
     const deadline = Date.now() + 60_000;
     while (!(existsSync(stale.donePath) && existsSync(current.donePath))) {
       if (Date.now() > deadline) throw new Error('the writers never finished');
@@ -470,9 +471,12 @@ describe('J-12 — two writers on one repo', () => {
         try {
           const bytes = readFileSync(codexHooks, 'utf8');
           observed.set(bytes, (observed.get(bytes) ?? 0) + 1);
+          failingSince = undefined;
         } catch (error) {
           const code = (error as NodeJS.ErrnoException).code ?? String(error);
-          failedReads[code] = (failedReads[code] ?? 0) + 1;
+          failedReads.codes[code] = (failedReads.codes[code] ?? 0) + 1;
+          failingSince ??= Date.now();
+          failedReads.longestMs = Math.max(failedReads.longestMs, Date.now() - failingSince);
         }
       }
     }
@@ -481,8 +485,8 @@ describe('J-12 — two writers on one repo', () => {
     expectOverlap([stale, current]);
     expect(observed.size).toBeGreaterThan(0);
     // Rename replaces the file rather than emptying and refilling it, so a reader
-    // never finds the path unoccupied either.
-    expect(failedReads).toEqual({});
+    // never finds the path unoccupied either. Windows may lock it for a moment.
+    expectOnlyShortLocks(failedReads);
 
     const strangers = [...observed.keys()]
       .filter((bytes) => bytes !== alphaOnly && bytes !== bothPlugins)
