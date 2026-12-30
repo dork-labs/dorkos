@@ -1,7 +1,12 @@
 {
  "schema": 1,
- "updated_at": "2026-12-29T22:34:40.479Z",
+ "updated_at": "2026-12-30T03:15:02.758Z",
  "days": [
+  {
+   "date": "2026-12-29",
+   "light": "red",
+   "headline": "Collector unhealthy 3 of 3 days (2026-12-27, 2026-12-28, 2026-12-29): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
+  },
   {
    "date": "2026-12-28",
    "light": "red",

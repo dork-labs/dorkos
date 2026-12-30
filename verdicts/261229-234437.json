@@ -1,0 +1,33 @@
+{
+ "schema": 1,
+ "id": "261229-234437",
+ "verdict": "pending",
+ "reason": "The after-window runs to 2027-01-06T00:36:07Z; the verdict is computed on 2027-01-07.",
+ "computed_at": "2026-12-30T03:15:02.758Z",
+ "hypothesis_hash": "2dcdc7da9586e687",
+ "metric": "tracked.typecheck-memory-peak-mb",
+ "anchor": "2026-12-30T00:36:07Z",
+ "prs": [
+  6527
+ ],
+ "baseline": {
+  "value": 14415,
+  "source": "ledger"
+ },
+ "target": 14000,
+ "min_n": 10,
+ "before": {
+  "from": "2026-12-23T00:36:07Z",
+  "to": "2026-12-30T00:36:07Z",
+  "n": 0,
+  "value": null
+ },
+ "after": {
+  "from": "2026-12-30T00:36:07Z",
+  "to": "2027-01-06T00:36:07Z",
+  "n": 0,
+  "value": null
+ },
+ "confounders": [],
+ "slo": null
+}

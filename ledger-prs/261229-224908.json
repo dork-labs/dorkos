@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261229-224908",
+ "file": "ci/ledger/261229-224908-typecheck-server-alone.md",
+ "pr": 6524,
+ "merged_at": "2026-12-29T23:43:36Z",
+ "sha": "29693c4b3a25461465e1f3427a3934345cc7eb39",
+ "resolved_at": "2026-12-30T03:15:02.758Z"
+}

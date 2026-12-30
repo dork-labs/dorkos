@@ -1,8 +1,8 @@
 {
  "schema": 1,
- "date": "2026-12-28",
- "collected_at": "2026-12-29T00:51:43.986Z",
- "snapshot": "snapshots/2026-12-28.json",
+ "date": "2026-12-29",
+ "collected_at": "2026-12-30T03:15:02.758Z",
+ "snapshot": "snapshots/2026-12-29.json",
  "report_ref": "reports/2026-W52.md",
  "healthy": false,
  "failures": [
@@ -13,17 +13,17 @@
   "Secret environments: not checked that CSC_LINK, CSC_KEY_PASSWORD, APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, HOMEBREW_TAP_TOKEN, DOCKERHUB_TOKEN, DOCKERHUB_USERNAME, MERGE_TAIL_APP_CLIENT_ID, MERGE_TAIL_APP_PRIVATE_KEY, NEON_API_KEY stay out of repository level. That needs Secrets: read, which the collector is not given; Security owns this check (DOR-4030). The environment settings are checked on their own.",
   "Thin sample: pr-feedback (n=0 < 30); those SLOs read as insufficient, not as a breach or a win."
  ],
- "api_calls": 584,
+ "api_calls": 524,
  "slos": [
   {
    "id": "headroom",
    "kind": "tripwire",
-   "from": "2026-12-22",
-   "to": "2026-12-28",
-   "n": 77724,
+   "from": "2026-12-23",
+   "to": "2026-12-29",
+   "n": 74541,
    "min_n": 10,
    "stats": {
-    "p95_over_timeout": 0.778
+    "p95_over_timeout": 0.772
    },
    "status": "ok",
    "excess_hours": null,
@@ -32,12 +32,12 @@
   {
    "id": "queue-green",
    "kind": "quality",
-   "from": "2026-12-22",
-   "to": "2026-12-28",
-   "n": 437,
+   "from": "2026-12-23",
+   "to": "2026-12-29",
+   "n": 433,
    "min_n": 30,
    "stats": {
-    "share": 0.9268
+    "share": 0.9353
    },
    "status": "ok",
    "excess_hours": null
@@ -45,26 +45,26 @@
   {
    "id": "wasted-queue-builds",
    "kind": "quality",
-   "from": "2026-12-22",
-   "to": "2026-12-28",
-   "n": 437,
+   "from": "2026-12-23",
+   "to": "2026-12-29",
+   "n": 433,
    "min_n": 30,
    "stats": {
-    "share": 0.0526
+    "share": 0.0508
    },
    "status": "ok",
-   "excess_hours": 20.24
+   "excess_hours": 17.89
   },
   {
    "id": "flaky-test-runs",
    "kind": "quality",
-   "from": "2026-12-22",
-   "to": "2026-12-28",
-   "n": 6252102,
+   "from": "2026-12-23",
+   "to": "2026-12-29",
+   "n": 6240691,
    "min_n": 1000,
    "stats": {
     "share": 0,
-    "failed_jobs": 16,
+    "failed_jobs": 11,
     "unreported_failed_jobs": 0
    },
    "status": "met",
@@ -74,13 +74,13 @@
   {
    "id": "main-green",
    "kind": "quality",
-   "from": "2026-12-01",
-   "to": "2026-12-28",
-   "n": 1083,
+   "from": "2026-12-02",
+   "to": "2026-12-29",
+   "n": 1037,
    "min_n": 1,
    "stats": {
-    "red_episodes": 78,
-    "restore_p90": 140.5
+    "red_episodes": 71,
+    "restore_p90": 141.1
    },
    "status": "breach",
    "excess_hours": null
@@ -88,12 +88,12 @@
   {
    "id": "review-completes",
    "kind": "quality",
-   "from": "2026-12-22",
-   "to": "2026-12-28",
-   "n": 778,
+   "from": "2026-12-23",
+   "to": "2026-12-29",
+   "n": 702,
    "min_n": 30,
    "stats": {
-    "share": 0.964
+    "share": 0.9687
    },
    "status": "ok",
    "excess_hours": null
@@ -101,12 +101,12 @@
   {
    "id": "review-recovery",
    "kind": "quality",
-   "from": "2026-12-22",
-   "to": "2026-12-28",
-   "n": 5,
+   "from": "2026-12-23",
+   "to": "2026-12-29",
+   "n": 7,
    "min_n": 5,
    "stats": {
-    "p90": 43.5
+    "p90": 43
    },
    "status": "ok",
    "excess_hours": null
@@ -114,8 +114,8 @@
   {
    "id": "pr-feedback",
    "kind": "speed",
-   "from": "2026-12-22",
-   "to": "2026-12-28",
+   "from": "2026-12-23",
+   "to": "2026-12-29",
    "n": 0,
    "min_n": 30,
    "stats": {},
@@ -125,58 +125,58 @@
   {
    "id": "queue-build",
    "kind": "speed",
-   "from": "2026-12-22",
-   "to": "2026-12-28",
-   "n": 364,
+   "from": "2026-12-23",
+   "to": "2026-12-29",
+   "n": 368,
    "min_n": 20,
    "stats": {
-    "p50": 26.7,
-    "p90": 37.4
+    "p50": 28.2,
+    "p90": 38.1
    },
    "status": "breach",
-   "excess_hours": 66.5
+   "excess_hours": 72.36
   },
   {
    "id": "lead-time",
    "kind": "speed",
-   "from": "2026-12-22",
-   "to": "2026-12-28",
-   "n": 407,
+   "from": "2026-12-23",
+   "to": "2026-12-29",
+   "n": 408,
    "min_n": 30,
    "stats": {
-    "p50": 73.6,
-    "p90": 379.3
+    "p50": 77.1,
+    "p90": 367
    },
    "status": "breach",
-   "excess_hours": 1155.03
+   "excess_hours": 804.84
   },
   {
    "id": "local-commit",
    "kind": "speed",
-   "from": "2026-12-22",
-   "to": "2026-12-28",
-   "n": 2763,
+   "from": "2026-12-23",
+   "to": "2026-12-29",
+   "n": 2770,
    "min_n": 20,
    "stats": {
-    "p90": 8,
+    "p90": 9,
     "killed_share": 0
    },
    "status": "met",
-   "excess_hours": 0.53
+   "excess_hours": 0.69
   },
   {
    "id": "local-push",
    "kind": "speed",
-   "from": "2026-12-22",
-   "to": "2026-12-28",
-   "n": 1166,
+   "from": "2026-12-23",
+   "to": "2026-12-29",
+   "n": 1054,
    "min_n": 20,
    "stats": {
     "p90": 56,
-    "killed_share": 0.0017
+    "killed_share": 0
    },
-   "status": "ok",
-   "excess_hours": 0.35
+   "status": "met",
+   "excess_hours": 0.02
   }
  ],
  "constraint": {
@@ -186,16 +186,16 @@
  },
  "local_breaches": [],
  "machine": {
-  "n": 89595,
+  "n": 85953,
   "clones": 1,
-  "load_per_core_p90": 1.82,
-  "mem_available_mb_p10": 336,
-  "swap_used_mb_p50": 4009
+  "load_per_core_p90": 1.87,
+  "mem_available_mb_p10": 314,
+  "swap_used_mb_p50": 4899
  },
  "safeguards_ok": true,
  "triggers": {
   "red": 15,
-  "amber": 351,
-  "top": "Collector unhealthy 3 of 3 days (2026-12-26, 2026-12-27, 2026-12-28): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
+  "amber": 356,
+  "top": "Collector unhealthy 3 of 3 days (2026-12-27, 2026-12-28, 2026-12-29): Ruleset 19893973 has drifted from ci/: required in ci/required-checks.json but not in the ruleset: policy. Either the ruleset was edited by hand (put it back) or ci/required-checks.json and ci/config.yaml need a ledgered PR that matches it."
  }
 }
