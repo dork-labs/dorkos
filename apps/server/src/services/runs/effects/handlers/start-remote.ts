@@ -7,8 +7,9 @@
  *    for turns or busy, the run waits `queued` with that reason (§6.4). It
  *    was never sent, so nothing is cancelled. So does a run whose agent is
  *    being moved, or whose computer's status does not name the agent's runner
- *    lease yet (`moving`, W18). A chat its agent has left waits
- *    `bound_elsewhere`, parked: only a move of an agent wakes it.
+ *    lease yet (`moving`, W18). A run whose chat its agent has left ends
+ *    there, saying why (`left-behind.ts`, W20); words a person can see wait
+ *    `bound_elsewhere` instead, parked: only a move of an agent wakes them.
  * 2. **`starting` first.** In one transaction the run moves `queued` →
  *    `starting` (transition 4), owned by the computer's boot
  *    (`host:<hostId>:<bootId>`), and the home leases it on its steady clock.
@@ -45,7 +46,8 @@ import { remoteHandOverStep, type RemoteHandOverStep } from '../../remote-runs/r
 import { START_GIVEN_UP, nextStartAt, startsSpent } from '../../remote-runs/unsaved-starts.js';
 import { remoteRunOwner } from '../../wire-receipts/remote-owner.js';
 import type { ChatComputerBindings } from '../../remote-runs/chat-bindings.js';
-import { remoteTargetOf } from '../../remote-runs/remote-target.js';
+import { remoteTargetOf, staysForGood } from '../../remote-runs/remote-target.js';
+import { endStaying } from '../../remote-runs/remote-elsewhere.js';
 import { changedSinceRead, type RemoteQueueSources } from '../../remote-runs/remote-queue-rows.js';
 import { FORWARDING_RUNTIME_PREFIX } from '@dorkos/shared/wire/reads';
 import { hostIdOfRef } from '@dorkos/shared/space-computers';
@@ -110,23 +112,33 @@ export async function remoteHandTo(
 ): Promise<EffectAnswer | null> {
   const remote = deps.remote;
   if (!remote) return null;
+  // A protected source's run names no agent: its chat's agent is the one (§6.1).
+  const agentId = request.agentId ?? remote.agentOfChat(request.sessionId);
   // A wait names its reason on the effect, so its release wakes it at once (§6.4).
   const retry = (waiting: WaitReason) => ({
     kind: 'wait' as const,
     // A chat never follows its agent: nothing but a move changes this wait (§9).
+    // While that move is still under way, it is asked again.
     retryAt:
-      waiting === 'bound_elsewhere' ? PARKED_UNTIL : ctx.now() + retryDelayMs(effect.attempts),
+      waiting === 'bound_elsewhere' && staysForGood(remote, request.sessionId, agentId) !== null
+        ? PARKED_UNTIL
+        : ctx.now() + retryDelayMs(effect.attempts),
     outcome: { waiting, failures: failuresOf(effect) },
   });
   const waitFor = (reason: WaitReason) => {
     deps.starts.waiting(request.runId, reason);
     return retry(reason);
   };
-  // A protected source's run names no agent: its chat's agent is the one (§6.1).
-  const agentId = request.agentId ?? remote.agentOfChat(request.sessionId);
+  // Its chat stays for good where its agent left it: it ends, or its words wait there (W20).
+  const endOrWait = (reason: WaitReason): EffectAnswer => {
+    const run = { id: request.runId, sessionId: request.sessionId, agentId: agentId ?? null };
+    if (reason === 'bound_elsewhere' && endStaying(remote, deps.starts, run))
+      return { kind: 'done' };
+    return waitFor(reason);
+  };
   const target = remoteTargetOf(remote, request.sessionId, agentId);
   if (target.kind === 'here') return null;
-  if (target.kind === 'wait') return waitFor(target.wait);
+  if (target.kind === 'wait') return endOrWait(target.wait);
   const { placement, binding } = target;
 
   const state = remote.stateOf(placement.computerId);
@@ -196,7 +208,7 @@ export async function remoteHandTo(
   if (written === 'changed') {
     return { kind: 'wait', retryAt: ctx.now(), outcome: { failures: failuresOf(effect) } };
   }
-  if ('waits' in written) return waitFor(written.waits);
+  if ('waits' in written) return endOrWait(written.waits);
   const run = written;
   const send = remote.leases.lease(run.id);
   remote.leases.building(run.id, send);

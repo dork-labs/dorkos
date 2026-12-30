@@ -39,6 +39,7 @@ import type { EffectAnswer, EffectContext, EffectHandler } from '../worker.js';
 import { WorkNotStartedPayloadSchema } from '../work-not-started.js';
 import { RestartNoticePayloadSchema } from '../restart-notices.js';
 import {
+  ChatLeftBehindPayloadSchema,
   WakeNotDeliveredPayloadSchema,
   WatchLeftBehindPayloadSchema,
 } from '../wake-not-delivered.js';
@@ -170,6 +171,16 @@ export function notifyPersonHandler(deps: NotifyPersonDeps = {}): EffectHandler 
           sessionLabel: sessionLabelFor(deps.placeOf?.(watch.sessionId).cwd),
           name: deps.appNameOf?.(watch.extensionId) ?? watch.extensionId,
           staysOn: deps.staysOn?.(watch.sessionId) ?? {},
+        };
+        return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
+      }
+      const chatStays = ChatLeftBehindPayloadSchema.safeParse(effect.payload);
+      if (chatStays.success) {
+        const { notice: _notice, ...chat } = chatStays.data;
+        const payload = {
+          ...chat,
+          sessionLabel: sessionLabelFor(deps.placeOf?.(chat.sessionId).cwd),
+          staysOn: deps.staysOn?.(chat.sessionId) ?? {},
         };
         return tell(ctx, (onStored) => notify('wake.expired', payload, { onStored }));
       }

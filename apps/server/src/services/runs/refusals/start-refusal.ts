@@ -38,10 +38,14 @@ export function remoteStartRefusal(
   remote: RemoteTargetSources | undefined,
   start: StartTurnInput
 ): TurnStartRefusedError | undefined {
-  if (!remote || remoteTargetOf(remote, start.sessionId, start.agentId).kind === 'here') {
-    return undefined;
-  }
-  if (start.startKey?.startsWith(BROWSER_HAND_BACK_KEY)) {
+  const target = remote && remoteTargetOf(remote, start.sessionId, start.agentId);
+  if (!remote || target?.kind === 'here') return undefined;
+  // One whose chat stays on this home is never sent: it ends with the person's card (`left-behind.ts`).
+  const staysHere =
+    target?.kind === 'wait' &&
+    target.wait === 'bound_elsewhere' &&
+    remote.bindingOf(start.sessionId) === undefined;
+  if (start.startKey?.startsWith(BROWSER_HAND_BACK_KEY) && !staysHere) {
     return new TurnStartRefusedError(
       'browser_remote',
       'This agent works on another computer, so it cannot use its browser yet.'

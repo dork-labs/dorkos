@@ -14,6 +14,7 @@ import { setChatTurnRecordDb } from '../../../services/core/turn-power/chat-row/
 import { getRunRecord } from '../../../services/runs/index.js';
 import { runMarksOf } from '../../../services/runs/remote-runs/run-bounds.js';
 import { addOutsiderMark } from '../../../services/runs/turn-levels/run-marks.js';
+import { RUNNER_LEASE_VIEW_MS } from '../../../services/core/hub-relay/runner-lease/home-runner-leases.js';
 import { TestHome, type LinkedBox } from './two-computers-rig.js';
 
 vi.setConfig({ testTimeout: 60_000 });
@@ -74,13 +75,38 @@ it('keeps outside words and a teammate’s limit on a chat whose agent moved awa
   const elsewhere = wake(agentId, other);
   await runOn(b, { runId: elsewhere, chat: other, agentId });
   expect(runMarksOf(store().frozen, elsewhere)).toEqual({});
-  // A chat stays on the computer it began on, so its next turn waits for the agent to be back.
-  const waiting = wake(agentId, chat);
+  // A chat stays on the computer it began on, so a wake ends there until the agent is back.
+  const left = wake(agentId, chat);
   await home.pass(5_000);
-  expect(home.run(waiting)).toMatchObject({ status: 'queued', waitReason: 'bound_elsewhere' });
+  expect(home.run(left)).toMatchObject({
+    status: 'cancelled',
+    endingDetail: { cancelledBecause: 'chat_left_behind' },
+  });
 
   expect(home.move(agentId, a).ok).toBe(true);
-  await runOn(a, { runId: waiting, chat, agentId });
-  expect(b.ran(waiting)).toBe(false);
-  expect(runMarksOf(store().frozen, waiting)).toEqual({ outsider: true, teammate });
+  await home.until(() => home.where(agentId).phase === undefined, 90_000);
+  const back = wake(agentId, chat);
+  await runOn(a, { runId: back, chat, agentId });
+  expect([a.ran(left), b.ran(left), b.ran(back)]).toEqual([false, false, false]);
+  expect(runMarksOf(store().frozen, back)).toEqual({ outsider: true, teammate });
+});
+
+it('ends a wake that already waited when its agent moved, and holds up no later chat', async () => {
+  const { a, b, agentId } = await home.twoComputers();
+  const chat = randomUUID();
+  await runOn(a, { runId: wake(agentId, chat), chat, agentId });
+  a.cut();
+  await home.pass(5_000);
+  const waiting = wake(agentId, chat);
+  await home.pass(5_000);
+  expect(home.run(waiting)).toMatchObject({ status: 'queued', waitReason: 'computer_away' });
+
+  expect(home.move(agentId, b).ok).toBe(true);
+  const fresh = randomUUID();
+  const next = wake(agentId, fresh);
+  await home.until(() => b.ran(next), RUNNER_LEASE_VIEW_MS + 90_000);
+  await runOn(b, { runId: next, chat: fresh, agentId });
+  await home.until(() => home.run(waiting).status === 'cancelled', 90_000);
+  expect(home.run(waiting).endingDetail.cancelledBecause).toBe('chat_left_behind');
+  expect([a.ran(waiting), b.ran(waiting)]).toEqual([false, false]);
 });

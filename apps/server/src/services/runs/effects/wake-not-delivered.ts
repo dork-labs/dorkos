@@ -15,6 +15,10 @@
  * chat takes no turn. Written where the watch is ended (`wakes/wake-delivery.ts`)
  * and keyed by the watch, so many waiting updates raise one card.
  *
+ * It tells, too, of any other run that ended for that reason
+ * (`remote-runs/left-behind.ts`, W20): one card for each kind of start and each
+ * stay of a chat, so a chat that keeps being woken raises one.
+ *
  * @module services/runs/effects/wake-not-delivered
  */
 import { z } from 'zod';
@@ -26,22 +30,45 @@ import { NOTIFY_PERSON_NOT_AFTER_MS } from './handlers/notify-person.js';
 /** The notice kind's payload. */
 export interface WakeNotDeliveredPayloads {
   /** A watcher's wake waited too long and never reached its chat. */
-  'wake.expired': {
-    /** The fire whose wake expired. */
-    fireId: string;
-    /** The chat it was for. */
-    sessionId: string;
-    /** What to call the chat in a sentence. */
-    sessionLabel: string;
-    /** The app, by id. */
-    extensionId: string;
-    /** Its manifest name, or its id when DorkOS no longer has it. */
-    name: string;
-    /** The watch that ended, when its chat stays on the computer its agent left. */
-    watchId?: string;
-    /** Where that chat stays, as far as it is still known. */
-    staysOn?: SessionStaysOn;
-  };
+  'wake.expired': AppWakeNotDelivered | ChatLeftBehind;
+}
+
+/** A mini app's wake that never reached its chat. */
+interface AppWakeNotDelivered {
+  /** The fire whose wake expired. */
+  fireId: string;
+  /** The chat it was for. */
+  sessionId: string;
+  /** What to call the chat in a sentence. */
+  sessionLabel: string;
+  /** The app, by id. */
+  extensionId: string;
+  /** Its manifest name, or its id when DorkOS no longer has it. */
+  name: string;
+  /** The watch that ended, when its chat stays on the computer its agent left. */
+  watchId?: string;
+  /** Where that chat stays, as far as it is still known. */
+  staysOn?: SessionStaysOn;
+}
+
+/** What names one stay of a chat, for one kind of start. */
+interface LeftBehindRef {
+  /** The chat. */
+  sessionId: string;
+  /** What would have started its turn: a wake's source, or a run's origin. */
+  what: string;
+  /** The last run of the chat that began, or `none`. */
+  lastTurn: string;
+  /** Whether the chat stays on this home or on a computer linked to it. */
+  where: 'home' | 'computer';
+}
+
+/** A turn that ended because its chat stays on the computer its agent left. */
+interface ChatLeftBehind extends LeftBehindRef {
+  /** What to call the chat in a sentence. */
+  sessionLabel: string;
+  /** Where that chat stays, as far as it is still known. */
+  staysOn: SessionStaysOn;
 }
 
 /** The `notify_person` payload that carries it: references only (§6.1). */
@@ -61,6 +88,20 @@ export const WatchLeftBehindPayloadSchema = z.strictObject({
   extensionId: z.string().min(1),
 });
 
+/** The payload of a turn that ended because its chat stays behind. */
+export const ChatLeftBehindPayloadSchema = z.strictObject({
+  notice: z.literal('chat_left_behind'),
+  sessionId: z.string().min(1),
+  what: z.string().min(1),
+  lastTurn: z.string().min(1),
+  where: z.enum(['home', 'computer']),
+});
+
+/** That notice's key, and its row's dedupe key: the chat, its stay and what would have started. */
+function leftBehindKey({ sessionId, what, lastTurn }: Omit<LeftBehindRef, 'where'>): string {
+  return `notify:chat:${sessionId}:left_behind:${what}:${lastTurn}`;
+}
+
 /** The notice's key, and its row's dedupe key: the watch's when it ended, else the fire's. */
 function noticeKey({ fireId, watchId }: { fireId: string; watchId?: string }): string {
   return watchId === undefined
@@ -70,6 +111,11 @@ function noticeKey({ fireId, watchId }: { fireId: string; watchId?: string }): s
 
 /** The card's body: why the update never reached its chat. */
 function whyNotWoken(p: WakeNotDeliveredPayloads['wake.expired']): string {
+  if ('what' in p) {
+    const place =
+      p.where === 'home' ? 'this computer' : (p.staysOn.computerName ?? 'another computer');
+    return `Its agent moved, but the chat stays on ${place}. Start a new chat.`;
+  }
   if (p.watchId !== undefined) {
     const computer = p.staysOn?.computerName ?? 'another computer';
     return `That chat stays on ${computer}, so its watch ended. Use a new chat.`;
@@ -94,9 +140,12 @@ export const WAKE_NOT_DELIVERED_ENTRIES: {
     storage: 'event',
     subjectType: 'session',
     locate: (p) => ({ subjectId: p.sessionId, sessionId: p.sessionId }),
-    title: (p) => `${theApp(p.name)} couldn’t wake a chat`,
+    title: (p) =>
+      'what' in p
+        ? `${p.sessionLabel} couldn’t carry on`
+        : `${theApp(p.name)} couldn’t wake a chat`,
     body: whyNotWoken,
-    dedupeKey: noticeKey,
+    dedupeKey: (p) => ('what' in p ? leftBehindKey(p) : noticeKey(p)),
     relay: 'never',
   },
 };
@@ -140,6 +189,26 @@ export function watchLeftBehindNotice(
     sessionId: watch.sessionId,
     payload: { notice: 'watch_left_behind', ...watch } satisfies z.infer<
       typeof WatchLeftBehindPayloadSchema
+    >,
+    delivery: 'repeatable',
+    notAfter: now + NOTIFY_PERSON_NOT_AFTER_MS,
+  };
+}
+
+/**
+ * The notice for a turn that ended because its chat stays on the computer its
+ * agent left. One for each kind of start and each stay of the chat.
+ *
+ * @param chat - The chat, its stay, and what would have started its turn.
+ * @param now - The clock, epoch ms.
+ */
+export function chatLeftBehindNotice(chat: LeftBehindRef, now: number): NewEffect {
+  return {
+    kind: 'notify_person',
+    key: leftBehindKey(chat),
+    sessionId: chat.sessionId,
+    payload: { notice: 'chat_left_behind', ...chat } satisfies z.infer<
+      typeof ChatLeftBehindPayloadSchema
     >,
     delivery: 'repeatable',
     notAfter: now + NOTIFY_PERSON_NOT_AFTER_MS,
