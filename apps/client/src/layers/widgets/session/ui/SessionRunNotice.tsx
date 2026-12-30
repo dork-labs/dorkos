@@ -23,6 +23,7 @@ const RUN_NOTICE_LINES: Record<Exclude<RunNotice, keyof typeof COMPUTER_LINES>, 
   restart_chain_cap:
     'DorkOS restarted during this reply again. It stopped; send a message to retry.',
   extension_stop_pending: 'Stop requested. Waiting for the computer to confirm.',
+  waited_too_long: 'This message waited too long and was not sent.',
 };
 
 /**
@@ -38,7 +39,9 @@ export function SessionRunNotice({ sessionId }: { sessionId: string | null }) {
       ? COMPUTER_LINES[notice as keyof typeof COMPUTER_LINES](computer)
       : RUN_NOTICE_LINES[notice as keyof typeof RUN_NOTICE_LINES];
   const Icon =
-    notice === 'extension_stop_pending' || notice === 'waiting_on_computer'
+    notice === 'extension_stop_pending' ||
+    notice === 'waiting_on_computer' ||
+    notice === 'waited_too_long'
       ? Clock
       : notice === 'lost_contact_unknown'
         ? Unplug

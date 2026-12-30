@@ -121,6 +121,24 @@ describe('the line about how the last run ended', () => {
   });
 });
 
+describe('the line of a message that waited too long', () => {
+  it('says it was not sent, once', () => {
+    const late: ChatRun = {
+      ...DIED,
+      status: 'cancelled',
+      ending: null,
+      runtimeTurnRef: null,
+      startedAt: null,
+      notice: 'waited_too_long',
+    };
+    act(() => useSessionStreamStore.getState().applySnapshot(SID, snapshotWith([late])));
+    render(<SessionRunNotice sessionId={SID} />);
+    expect(screen.getAllByRole('status').map((line) => line.textContent)).toEqual([
+      'This message waited too long and was not sent.',
+    ]);
+  });
+});
+
 describe('a restored draft’s line', () => {
   it('says the message may not have been seen, and offers Discard', async () => {
     const onDiscard = vi.fn();
@@ -180,6 +198,10 @@ describe('the lines of a run on another computer (W17)', () => {
     [
       { restoredFrom: { why: 'lost_contact', computerName: 'Studio box' }, answeredLate: true },
       'Your agent did answer this. Send it again only if needed.',
+    ],
+    [
+      { restoredFrom: { why: 'computer_busy' } },
+      'Not sent. Every agent on this computer was busy.',
     ],
   ])('a restored draft says why its words came back', (row, line) => {
     render(<RestoredDraftNotice onDiscard={vi.fn()} row={row} />);

@@ -120,6 +120,9 @@ export type WaitReason = z.infer<typeof WaitReasonSchema>;
  * - `waiting_on_computer`: a live run on another computer the home cannot
  *   hear about right now (away, or restarted and still sending what it owes);
  *   it is kept as live meanwhile. "Waiting to hear from <computer>."
+ * - `waited_too_long`: a message somebody sent ran out of time to start, so
+ *   it was cancelled and never reached the agent. "This message waited too long
+ *   and was not sent."
  *
  * The computer's name is the home's own record's (`computerName`), never
  * words the computer sent.
@@ -139,6 +142,7 @@ export const RunNoticeSchema = z
     'lost_contact_unknown',
     'computer_restarted',
     'waiting_on_computer',
+    'waited_too_long',
   ])
   .openapi('RunNotice');
 
@@ -265,8 +269,9 @@ export type ChatRun = z.infer<typeof ChatRunSchema>;
 
 /**
  * A page of a chat's runs (`GET /api/sessions/{sessionId}/runs`): its live run, its
- * waiting runs, an earlier run whose Stop is waiting for confirmation and,
- * while nothing is live, the run that ended last, oldest first. The same
+ * waiting runs, an earlier run whose Stop is waiting for confirmation, a
+ * newest message that waited too long to start and, while nothing is live,
+ * the run that ended last, oldest first. The same
  * list `run_update` and the session snapshot carry.
  */
 export const ChatRunsPageSchema = z

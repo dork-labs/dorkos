@@ -219,7 +219,11 @@ describe('a /compact sent to the route, through the turn port', () => {
 
     expect(status).toBe(409);
     expect(body.code).toBe('session_locked');
-    expect(getRunRecord()!.store.get(handedRun!)?.status).toBe('cancelled');
+    // Not `expired`: its refusal already told the person, so the chat shows no line later.
+    expect(getRunRecord()!.store.get(handedRun!)).toMatchObject({
+      status: 'cancelled',
+      endingDetail: { cancelledBecause: 'refused_busy' },
+    });
     // The person was told it failed: the turn ending later starts nothing.
     await busyTurnEnds(busy);
     await new Promise((resolve) => setTimeout(resolve, 20));

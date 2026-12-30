@@ -55,8 +55,10 @@ import {
   selectTurnUsageGroups,
   selectRowlessWithoutStart,
   selectRunsForChat,
+  selectShownRuns,
   selectStartOwner,
   selectWaitingRuns,
+  type ShownRuns,
 } from './run-queries.js';
 import {
   IllegalRunTransitionError,
@@ -221,39 +223,13 @@ export class RunStore {
   }
 
   /**
-   * What every device is shown of a chat (§4.6), as the record stands: its
-   * waiting and live runs, oldest first, and the run that ended last with
-   * whether a later run continues it. Reads only; {@link liveRunOf} retires.
+   * What every device is shown of a chat (§4.6), as the record stands
+   * ({@link ShownRuns}). Reads only; {@link liveRunOf} retires.
    *
    * @param chatId - The chat, by any id it has had.
    */
-  shownRunsOf(chatId: string): { open: TurnRun[]; lastEnded?: TurnRun; continued: boolean } {
-    const chatKey = chatKeyOf(chatId);
-    const open = this.db
-      .select()
-      .from(turnRuns)
-      .where(
-        and(
-          eq(turnRuns.sessionId, chatKey),
-          inArray(turnRuns.status, ['queued', ...LIVE_TURN_RUN_STATUSES])
-        )
-      )
-      .orderBy(turnRuns.chatSeq)
-      .all()
-      .map(toRun);
-    const ended = this.db
-      .select()
-      .from(turnRuns)
-      .where(and(eq(turnRuns.sessionId, chatKey), inArray(turnRuns.status, ['ended', 'settled'])))
-      .orderBy(desc(turnRuns.chatSeq))
-      .get();
-    if (!ended) return { open, continued: false };
-    const next = this.db
-      .select({ id: turnRuns.id })
-      .from(turnRuns)
-      .where(eq(turnRuns.continuesRunId, ended.id))
-      .get();
-    return { open, lastEnded: toRun(ended), continued: next !== undefined };
+  shownRunsOf(chatId: string): ShownRuns {
+    return selectShownRuns(this.db, chatKeyOf(chatId));
   }
 
   /**
