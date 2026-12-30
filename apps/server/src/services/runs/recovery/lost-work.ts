@@ -31,7 +31,6 @@
 import { z } from 'zod';
 import { RUNS } from '../../../config/constants.js';
 import type { WakeOutcome } from '../../session/turn-port/index.js';
-import { chatKeyOf } from '../../session/turn-port/index.js';
 import type { EffectStore, NewEffect, TurnEffect } from '../effects/effect-store.js';
 import { retryDelayMs, type EffectAnswer, type EffectHandler } from '../effects/worker.js';
 import { lostWorkGivenUpNotice } from '../effects/wake-not-delivered.js';
@@ -162,6 +161,8 @@ export interface LostWorkWakeDeps {
     cwd: string;
     startKey: string;
   }) => Promise<WakeOutcome>;
+  /** The key a chat's records are kept under, by any id it answers to. */
+  keyOf: (chatId: string) => string;
   /** Let a record go once its chat is settled, by the effect's key; a no-op for one this boot never read. */
   release: (key: string) => void;
   /** Where chats and agents are; none, every chat runs here. */
@@ -229,7 +230,7 @@ export function lostWorkWakeHandler(deps: LostWorkWakeDeps): EffectHandler {
   /** Save the card for work given up, in the caller's transaction; none when a turn began after all. */
   const tellGivenUp = (effect: TurnEffect, now: number): void => {
     if (effect.sessionId === null || lostWorkSettled(deps.runs, effect.key)) return;
-    const sessionId = chatKeyOf(effect.sessionId);
+    const sessionId = deps.keyOf(effect.sessionId);
     const where = staysAt(sessionId);
     deps.effects.insert(
       where
@@ -283,7 +284,7 @@ export function lostWorkWakeHandler(deps: LostWorkWakeDeps): EffectHandler {
       // Taken, and then its turn never began: tried again, waiting longer each time.
       if (last && waitsFor(effect) === STARTING) return later(retryDelayMs(made), 'retry');
 
-      const chatKey = chatKeyOf(sessionId);
+      const chatKey = deps.keyOf(sessionId);
       const place = placeOf(deps.remote, chatKey);
       if (place === 'moving') return later(MOVE_CHECK_MS, 'moving');
       if (place !== 'here') {

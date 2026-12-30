@@ -26,7 +26,7 @@ export type RestartHandlerDeps = ContinueAfterRestartDeps &
  *   lost-work wake and the release of its record.
  */
 export function restartHandlers(deps: RestartHandlerDeps): EffectHandlers {
-  const { wakeLostWork, release, remote, ...continuing } = deps;
+  const { wakeLostWork, keyOf, release, remote, ...continuing } = deps;
   const { runs, effects } = continuing;
   return {
     continue_after_restart: continueAfterRestartHandler(continuing),
@@ -34,6 +34,7 @@ export function restartHandlers(deps: RestartHandlerDeps): EffectHandlers {
       runs,
       effects,
       wakeLostWork,
+      keyOf,
       release,
       ...(remote ? { remote } : {}),
     }),

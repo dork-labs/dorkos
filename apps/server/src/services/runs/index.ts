@@ -370,9 +370,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         scheduleCeilingOf: handlerDeps?.scheduleCeilingOf,
         ...(handlerDeps?.beatOfChat ? { beatOfChat: handlerDeps.beatOfChat } : {}),
         ...(handlerDeps?.staysOn ? { staysOn: handlerDeps.staysOn } : {}),
-        ...(handlerDeps?.refusedSchedules
-          ? { refusedSchedules: handlerDeps.refusedSchedules }
-          : {}),
+        refusedSchedules: handlerDeps?.refusedSchedules,
       }),
       ...restartHandlers({
         ...dispatch,
@@ -382,6 +380,7 @@ export function createRunRecord(db: Db, opts: RunRecordOptions): RunRecord {
         continuationRef: (dead) => port.continuationRefOf(dead),
         handOn: (deadRunId, continuationRunId) => seat()?.handOn(deadRunId, continuationRunId),
         wakeLostWork: wakeChatForLostWork,
+        keyOf: chatKeyOf,
         release: (key) => recovery.releaseLostWork(key),
       }),
       start_turn: startTurnHandler({
