@@ -42,7 +42,7 @@ export {
 export {
   buildPreviewSentence,
   chatTypeLabel,
-  CHAT_TYPE_OPTIONS,
+  chatTypeGetsNothing,
   SELECT_ANY,
 } from './lib/build-preview-sentence';
 export { SESSION_STRATEGY_LABELS, sessionStrategyLabel } from './lib/session-strategy-labels';

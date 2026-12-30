@@ -24,7 +24,7 @@ import {
 import { cn, formatRelativeTime } from '@/layers/shared/lib';
 import { AdapterIcon, ADAPTER_STATE_DOT_CLASS } from '@/layers/features/relay';
 import { STATUS_TONE_DOT } from '@/layers/shared/ui';
-import { buildPreviewSentence } from '@/layers/entities/binding';
+import { buildPreviewSentence, chatTypeGetsNothing } from '@/layers/entities/binding';
 import type { AdapterBinding, BindingTestResult } from '@dorkos/shared/relay-schemas';
 
 /** The four states exposed by IntegrationBindingCard (transient states collapsed to 'connecting'). */
@@ -188,6 +188,11 @@ export function IntegrationBindingCard({
             <>
               {previewSentence && (
                 <p className="text-muted-foreground truncate text-xs italic">{previewSentence}</p>
+              )}
+              {chatTypeGetsNothing(binding.channelType) && (
+                <p className="text-muted-foreground mt-1 text-xs">
+                  This route gets no messages. Edit it and set Chat type to Group.
+                </p>
               )}
               <p className="text-muted-foreground mt-1 text-xs">{activityText}</p>
             </>

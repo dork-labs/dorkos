@@ -19,13 +19,33 @@ const STRATEGY_PHRASES: Record<SessionStrategy, string> = {
  * channel") so it never reads as the cockpit's conversation-sense Channels nav.
  * Wire values (dm/group/channel/thread) are unchanged — only the display label.
  */
-export const CHAT_TYPE_OPTIONS: { value: 'dm' | 'group' | 'channel' | 'thread'; label: string }[] =
-  [
-    { value: 'dm', label: 'Direct message' },
-    { value: 'group', label: 'Group' },
-    { value: 'channel', label: 'Broadcast channel' },
-    { value: 'thread', label: 'Thread' },
-  ];
+const CHAT_TYPE_OPTIONS: { value: 'dm' | 'group' | 'channel' | 'thread'; label: string }[] = [
+  { value: 'dm', label: 'Direct message' },
+  { value: 'group', label: 'Group' },
+  { value: 'channel', label: 'Broadcast channel' },
+  { value: 'thread', label: 'Thread' },
+];
+
+/**
+ * The chat kinds a person can limit a route to: direct messages and groups, the
+ * two kinds a message arrives as. A kind saved earlier stays in the list, so
+ * opening the route never changes it.
+ *
+ * @param saved - The kind the route was saved with, if any.
+ */
+export function chatTypeChoices(saved?: string): { value: string; label: string }[] {
+  return CHAT_TYPE_OPTIONS.filter(({ value }) => ['dm', 'group', saved].includes(value));
+}
+
+/**
+ * Whether a route was saved with a chat kind no message arrives as, so it gets
+ * no messages until a person picks another.
+ *
+ * @param channelType - The route's chat kind, if it has one.
+ */
+export function chatTypeGetsNothing(channelType?: string): boolean {
+  return channelType === 'channel' || channelType === 'thread';
+}
 
 /**
  * Resolve a chat-kind wire value to its human label, falling back to the raw

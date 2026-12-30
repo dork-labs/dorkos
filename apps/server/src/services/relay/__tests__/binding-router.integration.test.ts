@@ -213,6 +213,17 @@ describe('platform → binding router → agent turn → reply delivery (real re
     expect(createSession).toHaveBeenCalledTimes(1);
   });
 
+  it('sends a direct message to the agent whose route takes them, not to the one that takes every chat', async () => {
+    const [everyChat] = bindingStore.getAll();
+    await bindingStore.moveToAgent(everyChat!.id, 'agent-b');
+    await bindingStore.create({ adapterId: 'tg-bot', agentId: 'agent-a', channelType: 'dm' });
+
+    await sendInbound('Hello, just you');
+
+    await vi.waitFor(() => expect(registry.dispatches).toHaveLength(1));
+    expect(createSession).toHaveBeenCalledWith(WORKTREE_CWD, 'default', PROJECT_PATH);
+  });
+
   it('a crashed turn surfaces as the error+done sequence at the platform, without looping', async () => {
     registry.mode = 'crash';
     await sendInbound('Do something risky');

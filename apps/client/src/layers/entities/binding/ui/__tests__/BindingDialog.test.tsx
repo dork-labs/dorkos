@@ -356,6 +356,21 @@ describe('BindingDialog', () => {
       });
     });
 
+    it('says a saved chat type gets no messages, and what to choose', () => {
+      const note = /gets no messages.*choose Group/;
+      const { unmount } = render(
+        <BindingDialog {...defaultCreateProps} initialValues={{ channelType: 'thread' }} />,
+        { wrapper: Wrapper }
+      );
+      expect(screen.getByLabelText('Chat type')).toHaveTextContent('Thread');
+      expect(screen.getByLabelText('Chat type')).toHaveAccessibleDescription(note);
+      unmount();
+      render(<BindingDialog {...defaultCreateProps} initialValues={{ channelType: 'group' }} />, {
+        wrapper: Wrapper,
+      });
+      expect(screen.queryByText(note)).not.toBeInTheDocument();
+    });
+
     it('"Clear filters" button resets chatId and channelType', async () => {
       const onConfirm = vi.fn().mockResolvedValue(undefined);
       render(

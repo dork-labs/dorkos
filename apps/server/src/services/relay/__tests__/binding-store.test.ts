@@ -127,6 +127,8 @@ describe('BindingStore bindings', () => {
     const chatOnly = await store.create({ adapterId: 'tg', agentId: 'agent-chat', chatId: '123' });
     expect(store.resolve('tg', '123', 'group')?.id).toBe(chatOnly.id);
     expect(store.resolve('tg', '999', 'dm')?.id).toBe(channelOnly.id);
+    // A direct message's subject carries no kind, so it resolves with none.
+    expect(store.resolve('tg', '999')?.id).toBe(channelOnly.id);
     expect(store.resolve('tg', '999', 'group')?.id).toBe(wildcard.id);
     expect(store.resolve('tg')?.id).toBe(wildcard.id);
     expect(store.resolve('unknown')).toBeUndefined();
@@ -135,6 +137,7 @@ describe('BindingStore bindings', () => {
   it.each([
     ['chatId', { chatId: '123' }, ['999', undefined]],
     ['channelType', { channelType: 'dm' as const }, ['123', 'group' as const]],
+    ['group channelType', { channelType: 'group' as const }, ['123', undefined]],
   ])(
     'returns nothing on an explicit %s mismatch with no wildcard',
     async (_f, scope, [chatId, type]) => {

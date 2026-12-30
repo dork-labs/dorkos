@@ -42,13 +42,9 @@ import { useConfig } from '@/layers/entities/config';
 import { useCapabilitiesForRuntime } from '@/layers/entities/runtime';
 import type { PermissionMode } from '@dorkos/shared/schemas';
 import { trustPosture } from '@dorkos/shared/permissions';
+import { ChatTypeField } from './ChatTypeField';
 import { BindingAdvancedSection, BINDING_RUNTIME } from './BindingAdvancedSection';
-import {
-  buildPreviewSentence,
-  CHAT_TYPE_OPTIONS,
-  chatTypeLabel,
-  SELECT_ANY,
-} from '../lib/build-preview-sentence';
+import { buildPreviewSentence, chatTypeLabel, SELECT_ANY } from '../lib/build-preview-sentence';
 import {
   type BindingFormValues,
   buildDefaultValues,
@@ -405,22 +401,11 @@ export function BindingDialog({
                     {/* ChannelType picker */}
                     <form.AppField name="channelType">
                       {(field) => (
-                        <div className="space-y-1.5 px-4 py-3">
-                          <Label htmlFor="binding-channel-type">Chat type</Label>
-                          <Select value={field.state.value} onValueChange={field.handleChange}>
-                            <SelectTrigger id="binding-channel-type" className="w-full">
-                              <SelectValue placeholder="Any type" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value={SELECT_ANY}>Any type</SelectItem>
-                              {CHAT_TYPE_OPTIONS.map((opt) => (
-                                <SelectItem key={opt.value} value={opt.value}>
-                                  {opt.label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </div>
+                        <ChatTypeField
+                          value={field.state.value}
+                          onChange={field.handleChange}
+                          saved={defaultValues.channelType}
+                        />
                       )}
                     </form.AppField>
 

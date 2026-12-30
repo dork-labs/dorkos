@@ -103,6 +103,19 @@ describe('adding a chat route', () => {
     });
   });
 
+  it.each(['channel', 'thread'] as const)('refuses a %s route, new or changed', async (kind) => {
+    const code = 'RELAY_CHAT_ROUTE_KIND';
+    const asked = { adapterId: 'tg', agentId: 'agent-a', channelType: kind };
+    expect(await codeOf(createChatRoute(writes(), asked, {}, false))).toBe(code);
+    expect(store.getAll()).toHaveLength(0);
+    const { id } = await store.create({ adapterId: 'tg', agentId: 'agent-a' });
+    expect(await codeOf(updateChatRoute(writes(), id, { channelType: kind }, {}))).toBe(code);
+    // One saved earlier keeps its kind when another field changes.
+    const saved = await store.create(asked);
+    await updateChatRoute(writes(), saved.id, { channelType: kind, label: 'Renamed' }, {});
+    expect(store.getById(saved.id)).toMatchObject({ channelType: kind, label: 'Renamed' });
+  });
+
   it('refuses a store failure with a fixed code, never the error’s own words', async () => {
     vi.spyOn(store, 'create').mockRejectedValue(new Error('made-up disk words'));
     const refused = await createChatRoute(
