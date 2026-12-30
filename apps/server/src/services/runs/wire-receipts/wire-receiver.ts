@@ -130,6 +130,8 @@ export interface WireReceiverDeps {
   ahead?: (hostId: string) => void;
   /** Told how many of a computer's reports were dropped as too old, at most once a minute. */
   tooOld?: (hostId: string, count: number) => void;
+  /** Told each run fact the home wrote, once, after its write is committed. It must not throw. */
+  saved?: (fact: RunFact) => void;
   /** The turn usage ledger, for `usage` facts. */
   usage: TurnUsageStore;
   /** The clock (ms); the wall clock when not given. */
@@ -317,6 +319,7 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
       }
       const runId = op === 'run.fact' ? runIdOf(report_.fact) : runIdOf(report_.record);
       let why: string | undefined;
+      let written = false;
       try {
         store.transaction(() => {
           const inserted = db
@@ -337,6 +340,7 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
           if (inserted.changes === 0) return;
           const applied = attempt(report_, caller);
           why = applied === true ? undefined : applied;
+          written = applied === true;
           if (why !== undefined) tellRefused(report_, caller, why);
           db.update(wireReceipts)
             .set({ state: 'done', outcome: applied === true ? 'applied' : 'dropped' })
@@ -354,6 +358,7 @@ export function createWireReceiver(deps: WireReceiverDeps): WireReceiver {
         throw error;
       }
       if (why !== undefined) dropped(caller, op, why);
+      if (written && op === 'run.fact') deps.saved?.(WireRunFactSchema.parse(report_.fact));
     },
 
     sweep() {

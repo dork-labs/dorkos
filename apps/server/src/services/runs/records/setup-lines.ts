@@ -19,6 +19,7 @@
  * @module services/runs/records/setup-lines
  */
 import {
+  changedAgainLine,
   heldTurnLine,
   shownSetupFile,
   type ComputerRecordOf,
@@ -127,7 +128,7 @@ export function writePackageHooks(
   ports: RecordPorts,
   hostId: string
 ): boolean {
-  const { count, outcome } = record;
+  const { count, outcome, moreChanges } = record;
   const plain = PLAIN_PACKAGE.test(record.packageName);
   const named = plain ? `the package "${record.packageName}"` : 'a package';
   const commands = `${count} command${count === 1 ? '' : 's'}`;
@@ -149,10 +150,14 @@ export function writePackageHooks(
       ? `held back ${commands} from ${named}`
       : `let ${named} run ${commands} automatically`,
     limit: 'a person is asked first',
-    summary: summary[outcome],
+    summary:
+      moreChanges === undefined
+        ? summary[outcome]
+        : changedAgainLine({ named, place, count, moreChanges, heldBack }),
     facts: {
       ...(plain ? { packageName: record.packageName } : {}),
       count,
+      ...(moreChanges !== undefined ? { moreChanges } : {}),
       ...(heldBack ? { withheld: true } : {}),
       ...(outcome === 'held_back_unpinnable' ? { unpinnable: true } : {}),
       reportedBy: { via: 'computer', hostId },
@@ -199,7 +204,7 @@ export function writeRecordsLost(
     actorLabel: 'DorkOS',
     category: 'system',
     eventType: 'computer.records_lost',
-    summary: `${where[0]!.toUpperCase()}${where.slice(1)} lost ${what} of agents’ work, ${whenWord(firstAt, lastAt)}. Its disk may be full.`,
+    summary: `${where[0]!.toUpperCase()}${where.slice(1)} lost ${what} of agents’ work, ${whenWord(firstAt, lastAt)}. Its disk may be full, or a record could not be sent.`,
     metadata: { count, firstAt, lastAt, reportedBy: { via: 'computer', hostId } },
   });
   return true;

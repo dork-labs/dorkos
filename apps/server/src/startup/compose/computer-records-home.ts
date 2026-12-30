@@ -27,6 +27,7 @@ import {
 import { computerToolCalls } from '../../services/core/record-producer/tool-call-records.js';
 import type { HomeTurnAnswers } from '../../services/core/runtime-seam/computer-space-turns.js';
 import type { ComputerLink } from '../../services/core/session-relay/computer-link/computer-dialer.js';
+import { flushPackageHookReports } from '../../services/harness/package-hook-reports.js';
 import {
   computerFolderRulesNotices,
   setFolderRulesNoticeReporter,
@@ -57,7 +58,7 @@ type NamedFrom = {
 export interface RecordsHome {
   /** The turn port's answers, its records sent home and every other still closed. */
   spaceTurns: HomeTurnAnswers;
-  /** Empty every slot this filled. */
+  /** Save what is still owed a record, then empty every slot this filled. */
   close(): void;
 }
 
@@ -108,6 +109,7 @@ export function composeRecordsHome(link: NamedFrom): RecordsHome {
       recordPackageHooks: packageHooksHome(warn),
     },
     close: () => {
+      flushPackageHookReports();
       setLiveRunRead(undefined);
       setOwnFolderWriter(undefined);
       setLaunchChangeReporter(undefined);

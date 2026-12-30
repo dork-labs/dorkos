@@ -6,8 +6,8 @@
  * every send to the stricter of its own ceiling and the level of the rules
  * object its run holds, and refuses a send whose run holds none.
  *
- * The rule for the home: an object built for another computer carries the
- * agent's level; `level: null` means the home puts no bound on this run.
+ * An object built for another computer always carries a level. One without is
+ * refused: this computer's own stored mode may be looser than the home's.
  *
  * @module services/core/runtime-seam/computer-space-turns
  */
@@ -57,11 +57,10 @@ function heldToRules<O extends MessageOpts>(
   const rules = opts?.runId ? heldRules(sessionId, opts.runId) : undefined;
   // The holder answers only for this chat and run, and only while the object is in date.
   if (!opts || !rules) throw new TurnRulesRefusedError('no rules object');
+  if (rules.level === null) throw new TurnRulesRefusedError('no level');
   // A looser starting mode is the home's to give (`agent-level-bound.ts`), never the sender's.
   const { levelPermissionMode: _dropped, ...rest } = opts;
   const own = opts.permissionCeiling;
-  // `null` is the home saying "no bound", and only a held object can say it.
-  if (rules.level === null) return rest as O;
   return {
     ...rest,
     permissionCeiling:

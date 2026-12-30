@@ -113,6 +113,20 @@ describe('the monthly limit', () => {
     expect(reached).toHaveBeenCalledTimes(3);
   });
 
+  it('puts what a turn really cost in place of what it was counted at', async () => {
+    const counter = spend();
+    const before = { costUsd: undefined, at: new Date(clock.now).toISOString() };
+    await counter.record(REF, OWNER, undefined);
+    await counter.record(REF, OWNER, 1);
+    await counter.record(REF, OWNER, 0.05, { before });
+    expect(await counter.summary(REF, OWNER)).toMatchObject({ spentUsd: 1.05, approximate: false });
+    // Counted last month, told this one: nothing is taken from what others spent this month.
+    clock.now = Date.parse('2026-11-02T12:00:00.000Z');
+    await counter.record(REF, OWNER, 1);
+    await counter.record(REF, OWNER, 0.05, { before });
+    expect(await counter.summary(REF, OWNER)).toMatchObject({ spentUsd: 1.05, approximate: false });
+  });
+
   it('keeps the limit and the month across a restart', async () => {
     const first = spend();
     await first.load();

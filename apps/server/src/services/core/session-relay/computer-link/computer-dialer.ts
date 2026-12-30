@@ -211,6 +211,7 @@ export function composeComputerLink(options: ComputerDialerOptions): ComputerLin
     },
     saved: (runId, kind) => outbox.holdsFact(runId, kind),
     chatKeyOf,
+    lost: () => records.lost(),
   });
   const dispatcher = wireDispatcherFeed(turns);
   const taker = new TurnTaker(options.turns, {

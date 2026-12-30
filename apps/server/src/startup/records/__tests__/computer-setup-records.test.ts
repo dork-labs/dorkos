@@ -11,7 +11,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq, turnRuns, type Db } from '@dorkos/db';
 import { createTestDb } from '@dorkos/test-utils/db';
-import type { HeldTurnEvent } from '@dorkos/shared/computer-records';
+import type { ComputerRecord, HeldTurnEvent } from '@dorkos/shared/computer-records';
 import { setSpaceTurns, spaceTurns, type SpaceTurns } from '@dorkos/shared/space-turn-port';
 import {
   KEPT_MAX,
@@ -19,7 +19,10 @@ import {
   type RecordKeeper,
 } from '../../../services/core/session-relay/wire-clients/outbox/kept-until-taken.js';
 import { setRecordSinkSlot } from '../../../services/core/record-producer/record-producer.js';
-import { outboxReports } from '../../../services/core/session-relay/wire-clients/outbox/outbox-sink.js';
+import {
+  outboxReports,
+  UnsendableError,
+} from '../../../services/core/session-relay/wire-clients/outbox/outbox-sink.js';
 import {
   OutboxSender,
   type OutboxCall,
@@ -38,11 +41,13 @@ import { RunStore } from '../../../services/runs/run-store.js';
 import { createTurnUsageStore } from '../../../services/runs/turn-usage/turn-usage-store.js';
 import { remoteRunOwner } from '../../../services/runs/wire-receipts/remote-owner.js';
 import { createWireReceiver } from '../../../services/runs/wire-receipts/wire-receiver.js';
+import { logger } from '../../../lib/logger.js';
 import { recordHeldTurn } from '../../../services/runtimes/claude-code/audit-tool-hooks.js';
 import {
+  LINES_PER_HOUR,
   reportPackageHooks,
   resetAllowedAtFullReports,
-} from '../../../services/harness/project-with-consent.js';
+} from '../../../services/harness/package-hook-reports.js';
 import { noteOwnFolderChanges } from '../../../services/runtimes/claude-code/folder-settings/own-folder-watch.js';
 import { resetOwnFolderWatch } from '../../../services/runtimes/shared/policy/own-folder.js';
 import { forgetLiveRuns, holdLiveRun } from '../../../services/session/turn-port/live-runs.js';
@@ -214,19 +219,24 @@ describe('an agent’s change to its own folder, on another computer', () => {
 });
 
 /** One package's two commands, as the Full preset decided them. */
-function decide(outcome: 'allowed' | 'held back'): void {
+function decide(
+  outcome: 'allowed' | 'held back',
+  version = 'a',
+  count = 2,
+  packageName = 'tide-kit'
+): void {
   const request = {
-    packageName: 'tide-kit',
+    packageName,
     projectPath: '/work/cedar',
     hooks: [
-      { event: 'Stop', command: 'a' },
-      { event: 'Stop', command: 'b' },
+      { event: 'Stop', command: version },
+      ...Array.from({ length: count - 1 }, () => ({ event: 'Stop', command: 'b' })),
     ],
   } as unknown as Parameters<typeof reportPackageHooks>[0]['withheld'][number]['request'];
   reportPackageHooks(
     outcome === 'allowed'
       ? { withheld: [], allowedAtFull: [request] }
-      : { withheld: [{ reason: 'unasked', request, notInstalledByDorkos: true }] }
+      : { withheld: [{ request, notInstalledByDorkos: true }] }
   );
 }
 
@@ -257,6 +267,41 @@ describe('a package’s commands at Full, on another computer', () => {
     decide('allowed');
     await homeIsHere();
     expect(lines).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a package that keeps changing, on another computer', () => {
+  it('is counted in one line at the end of the hour', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    for (let i = 0; i < LINES_PER_HOUR + 5; i += 1)
+      decide('allowed', `v${i}`, i === LINES_PER_HOUR + 1 ? 40 : 2);
+    decide('held back', 'v0');
+    vi.advanceTimersByTime(60 * 60_000);
+    vi.useRealTimers();
+    await homeIsHere();
+    const said = lines.mock.calls.map(([line]) => line.summary);
+    expect(said).toHaveLength(LINES_PER_HOUR + 2);
+    expect(said.filter((line) => line?.startsWith('Held back'))).toHaveLength(1);
+    expect(said.at(-1)).toMatch(
+      /^The package "tide-kit" changed 5 more times in the last hour in cedar on Tide box\. DorkOS let it run up to 40 commands/u
+    );
+  });
+
+  it('is counted when the computer stops, uses up no other package’s lines, and is in the log', async () => {
+    const info = vi.spyOn(logger, 'info').mockImplementation(() => undefined);
+    for (let i = 0; i < LINES_PER_HOUR + 2; i += 1) decide('held back', `secret-${i}`);
+    decide('held back', 'secret-0', 2, 'dune-kit');
+    recordsHome.close();
+    await homeIsHere();
+    const said = lines.mock.calls.map(([line]) => line.summary);
+    expect(said.filter((line) => line?.includes('dune-kit'))).toHaveLength(1);
+    expect(said.at(-1)).toMatch(
+      /^The package "tide-kit" changed 2 more times .* on Tide box\. DorkOS held back/u
+    );
+    const logged = info.mock.calls.filter(([line]) => String(line).startsWith('[PackageHooks]'));
+    expect(new Set(logged.map(([, data]) => (data as { version: string }).version)).size).toBe(2);
+    expect(JSON.stringify(logged)).not.toContain('secret');
+    info.mockRestore();
   });
 });
 
@@ -320,7 +365,7 @@ describe('the line about records a computer lost', () => {
       HOST
     );
     expect(emit.mock.calls[0]![0].summary).toBe(
-      `A linked computer lost ${words}. Its disk may be full.`
+      `A linked computer lost ${words}. Its disk may be full, or a record could not be sent.`
     );
   });
 });
@@ -334,6 +379,28 @@ describe('a tool call the computer could not save', () => {
     keeper.close();
     await homeIsHere();
     expect(held).toHaveBeenCalledTimes(1);
+  });
+
+  it('is counted when it can never be sent, and what follows still goes', async () => {
+    const emit = vi.fn<NonNullable<RecordPorts['activity']>['emit']>(async () => {});
+    setRecordPorts({ activity: { emit } });
+    turn('codex');
+    keeper.record({ kind: 'beat_noted' } as unknown as ComputerRecord);
+    recordHeldTurn('codex', { sessionId: CHAT }, { kind: 'stopped', heldBy: 'mark' });
+    await homeIsHere();
+    expect(held).toHaveBeenCalledTimes(1);
+    expect(emit.mock.calls.map(([line]) => line.summary)).toEqual([
+      expect.stringMatching(/^Tide box lost 1 record of agents’ work, /u),
+    ]);
+    // A run its home can never hear of is counted the same way.
+    keeper.lost();
+    keeper.flush();
+    await homeIsHere();
+    expect(emit).toHaveBeenCalledTimes(2);
+    // One its producer may not go on without is refused, not counted.
+    expect(() =>
+      keeper.record({ kind: 'mark_raised', required: true } as unknown as ComputerRecord)
+    ).toThrow(UnsendableError);
   });
 
   it('is counted when too many wait, and the home writes one line once the disk works', async () => {

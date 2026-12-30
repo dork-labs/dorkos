@@ -54,6 +54,7 @@ export function createRunWireReceiver(
     writers: createRecordWriters({ work, store }),
     facts: createRemoteFacts(store, (fact) => sink.report(fact), ports, work),
     usage: record.usage,
+    saved: ports.saved,
     ...tell,
   });
 }

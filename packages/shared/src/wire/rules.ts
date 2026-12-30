@@ -19,6 +19,7 @@
 import { z } from 'zod';
 import { RelayAgentIdSchema, RelaySessionIdSchema } from '../session-relay.js';
 import { RelayLinkComputerIdSchema } from '../session-relay-link.js';
+import { TurnPermissionCeilingSchema } from '../turn-port.js';
 import { TurnRulesSchema } from '../turn-rules.js';
 import {
   RULES_COPY_MAX_BYTES,
@@ -53,6 +54,10 @@ export const RULES_COPY_MAX_BACKGROUND_WORK = 64;
  * envelope's own fields, and `notAfter` never travels: a wall-clock time would
  * mean trusting two clocks, so the envelope carries `lifeMs` instead. Strict,
  * so no field rides unchecked.
+ *
+ * `level` is never empty here. On one computer an empty level means the chat's
+ * stored mode already holds the turn; the other computer has its own stored mode,
+ * which may be looser. So neither end signs or takes a copy without a level.
  */
 export const RulesCopyRulesSchema = TurnRulesSchema.omit({
   label: true,
@@ -61,7 +66,9 @@ export const RulesCopyRulesSchema = TurnRulesSchema.omit({
   runId: true,
   sessionId: true,
   notAfter: true,
-}).strict();
+})
+  .extend({ level: TurnPermissionCeilingSchema })
+  .strict();
 
 /** See {@link RulesCopyRulesSchema}. */
 export type RulesCopyRules = z.infer<typeof RulesCopyRulesSchema>;

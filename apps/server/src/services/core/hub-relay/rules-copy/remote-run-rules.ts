@@ -75,13 +75,11 @@ interface RemoteRulesBuild extends Omit<RemoteRunInputs, 'sendMode'> {
 type ToolList = Omit<TurnRulesTools, 'held'>;
 
 /**
- * The agent's level for one run as the home reads it, or `null` when nothing
- * is set. A level it cannot read is the strictest one, never missing.
+ * The level that holds one run as the home reads it: never empty, since the
+ * other computer's own stored mode may be looser. A level it cannot read is the
+ * strictest one.
  */
-type RemoteLevelOf = (
-  runId: string,
-  inputs: RemoteRunInputs
-) => Promise<TurnPermissionLevel | null>;
+type RemoteLevelOf = (runId: string, inputs: RemoteRunInputs) => Promise<TurnPermissionLevel>;
 
 /** What the kept rules read and send through. */
 export interface RemoteRunRulesDeps {
@@ -102,10 +100,8 @@ export interface RemoteRunRulesDeps {
 /** One kept run: its inputs and the agent levels that hold it. */
 interface Kept {
   readonly inputs: RemoteRunInputs;
-  /** The agent's level at its strictest so far. */
+  /** The agent's level at its strictest so far; unread holds the run to the strictest level. */
   readonly level: TurnPermissionLevel | undefined;
-  /** Whether the agent's level was read for this run; unread holds it to the strictest level. */
-  readonly read: boolean;
   /** The tool list as last read with the level. */
   readonly tools?: ToolList;
 }
@@ -133,7 +129,6 @@ export class RemoteRunRules {
     this.kept.set(runId, {
       inputs,
       level: before?.level,
-      read: before?.read ?? false,
       ...(before?.tools ? { tools: before.tools } : {}),
     });
   }
@@ -213,7 +208,7 @@ export class RemoteRunRules {
         this.deps.build({
           ...inputs,
           runId: run.runId,
-          ...(ceiling === undefined ? {} : { permissionCeiling: ceiling }),
+          permissionCeiling: ceiling,
           ...(kept.tools ? { tools: kept.tools } : {}),
         })
       );
@@ -329,15 +324,15 @@ export class RemoteRunRules {
     const now = this.kept.get(runId);
     if (!now) return null;
     const before = this.rulesOf({ runId });
-    const level = read === null ? now.level : now.level ? stricterLevel(now.level, read) : read;
+    const level = now.level ? stricterLevel(now.level, read) : read;
     const { tools: _before, ...rest } = now;
-    this.kept.set(runId, { ...rest, read: true, level, ...(tools ? { tools } : {}) });
+    this.kept.set(runId, { ...rest, level, ...(tools ? { tools } : {}) });
     return before;
   }
 }
 
 /** The start's own bound, then the agent's level, or the strictest level while none was read. */
-function ceilingOf(kept: Kept): TurnPermissionCeiling | undefined {
+function ceilingOf(kept: Kept): TurnPermissionCeiling {
   const own = kept.inputs.permissionCeiling;
   const bounds: TurnPermissionBound[] =
     own === undefined
@@ -345,13 +340,11 @@ function ceilingOf(kept: Kept): TurnPermissionCeiling | undefined {
       : Array.isArray(own)
         ? [...(own as readonly TurnPermissionBound[])]
         : [own as TurnPermissionBound];
-  if (kept.level) bounds.push(kept.level);
-  if (!kept.read) bounds.push(READ_ONLY_LEVEL);
-  if (bounds.length === 0) return undefined;
-  return bounds.length === 1 ? bounds[0] : bounds;
+  bounds.push(kept.level ?? READ_ONLY_LEVEL);
+  return bounds.length === 1 ? bounds[0]! : bounds;
 }
 
-/** A rules object as a copy carries it: the envelope's own fields left out. */
+/** A rules object as a copy carries it: the envelope's own fields left out, its level never empty. */
 function toCopyRules(rules: TurnRules): RulesCopy['rules'] {
   const {
     label: _label,
@@ -360,9 +353,11 @@ function toCopyRules(rules: TurnRules): RulesCopy['rules'] {
     runId: _runId,
     sessionId: _sessionId,
     notAfter: _notAfter,
+    level,
     ...rest
   } = rules;
-  return structuredClone(rest);
+  if (level === null) throw new Error('A copy needs a level');
+  return structuredClone({ ...rest, level });
 }
 
 let installed: RemoteRunRules | null = null;

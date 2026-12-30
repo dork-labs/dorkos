@@ -9,7 +9,7 @@ vi.mock('../computers.js', () => ({
     throw new Error('private secret');
   },
 }));
-vi.mock('../../lib/logger.js', () => ({ logger: { warn } }));
+vi.mock('../../lib/logger.js', () => ({ logger: { warn, info: vi.fn() } }));
 vi.mock('../../services/runtimes/opencode/index.js', () => ({
   openCodeServerManager: {
     shutdown: async () => {
@@ -31,6 +31,8 @@ vi.mock('../../services/runtimes/claude-code/sessions/session-pump-registry.js',
     order.push('pumps');
   },
 }));
+import { setSpaceTurns, spaceTurns } from '@dorkos/shared/space-turn-port';
+import { LINES_PER_HOUR, reportPackageHooks } from '../../services/harness/package-hook-reports.js';
 import { shutdownRuntimes } from '../shutdown-runtimes.js';
 it('continues host cleanup in existing order without exposing computer errors', async () => {
   await expect(
@@ -62,4 +64,19 @@ it('continues shutdown when the OpenCode owner cannot confirm retirement', async
   expect(confirmed).not.toHaveBeenCalled();
   expect(order).toEqual(['computer', 'opencode', 'codex', 'pumps']);
   expect(warn).toHaveBeenCalledWith('[OpenCode] sidecar shutdown could not be confirmed');
+});
+
+it('writes the line that counts a package’s other changes before it stops', async () => {
+  const before = spaceTurns();
+  const recordPackageHooks = vi.fn<typeof before.recordPackageHooks>(() => true);
+  setSpaceTurns({ ...before, recordPackageHooks });
+  for (let i = 0; i < LINES_PER_HOUR + 2; i += 1) {
+    const hooks = [{ event: 'Stop', command: `v${i}` }];
+    const request = { packageName: 'tide-kit', projectPath: '/work/cedar', hooks };
+    reportPackageHooks({ withheld: [], allowedAtFull: [request] });
+  }
+  await shutdownRuntimes(null);
+  setSpaceTurns(before);
+  expect(recordPackageHooks).toHaveBeenCalledTimes(LINES_PER_HOUR + 1);
+  expect(recordPackageHooks).toHaveBeenLastCalledWith(expect.objectContaining({ moreChanges: 2 }));
 });

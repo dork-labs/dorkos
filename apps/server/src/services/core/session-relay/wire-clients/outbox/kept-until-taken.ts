@@ -8,6 +8,8 @@
  * - **In order.** What is kept goes before the next record, and before a run's
  *   `ended` ({@link RecordKeeper.flush}), since its home refuses most records
  *   about a run that is over.
+ * - **One that can never be sent** (`UnsendableError`) is not kept: it is
+ *   counted as lost, so its home is told there was one.
  * - **Two sorts are never kept**, and throw to their producer: one it finds
  *   again by itself, a restart included, and a required one, whose producer
  *   must not go on without it.
@@ -16,6 +18,7 @@
  */
 import { recordCount, type ComputerRecord } from '@dorkos/shared/computer-records';
 import { recordProducer, type NoticeWarn } from '../../../record-producer/record-producer.js';
+import { UnsendableError } from './outbox-sink.js';
 
 /** How long before a record that could not be saved is tried again. */
 const RETRY_MS = 5_000;
@@ -58,6 +61,8 @@ export interface RecordKeeper {
    * @throws When it could not be saved and is not one that is kept.
    */
   record(record: ComputerRecord): void;
+  /** Count one more thing its home will never hear of, made now. */
+  lost(): void;
   /**
    * Save everything kept, now.
    *
@@ -68,19 +73,19 @@ export interface RecordKeeper {
   close(): void;
 }
 
+/** Whether a record's producer must not go on without it. */
+function isRequired(record: ComputerRecord): boolean {
+  return (
+    (record.kind === 'mark_raised' || record.kind === 'chat_rekeyed') && record.required === true
+  );
+}
+
 /** Whether a record's producer deals with a failed save itself, so keeping it would write it twice. */
 function throwsToItsProducer(record: ComputerRecord): boolean {
-  switch (record.kind) {
-    // The next look at the folder, or the next launch with the package, finds it again.
-    case 'own_folder_changed':
-    case 'package_hooks':
-      return true;
-    case 'mark_raised':
-    case 'chat_rekeyed':
-      return record.required === true;
-    default:
-      return false;
-  }
+  // The next look at the folder, or the next launch with the package, finds it again.
+  return (
+    record.kind === 'own_folder_changed' || record.kind === 'package_hooks' || isRequired(record)
+  );
 }
 
 /**
@@ -97,12 +102,33 @@ export function keepRecords(deps: RecordKeeperDeps): RecordKeeper {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
 
+  const countLost = (madeAt: number) => {
+    // A record that did not parse may have no time a record can carry.
+    const at = Number.isInteger(madeAt) && madeAt >= 0 ? Math.min(madeAt, now()) : now();
+    lost = {
+      count: (lost?.count ?? 0) + 1,
+      firstAt: Math.min(lost?.firstAt ?? at, at),
+      lastAt: Math.max(lost?.lastAt ?? at, at),
+    };
+  };
+
+  /** Save one record; one that can never be sent is counted instead, unless its producer needs it. */
+  const writeOrCount = (record: ComputerRecord) => {
+    try {
+      write(record);
+    } catch (error) {
+      if (!(error instanceof UnsendableError) || isRequired(record)) throw error;
+      countLost(record.at);
+      if (!closed) tryLater();
+    }
+  };
+
   const flush = () => {
     if (kept.length === 0 && lost === undefined) return;
     // Forgotten here once written, so never written where a rollback could still undo it.
     if (inTransaction()) throw new Error('Kept records wait for the open transaction');
     while (kept.length > 0) {
-      write(kept[0]!);
+      writeOrCount(kept[0]!);
       kept.shift();
     }
     if (lost === undefined) return;
@@ -123,13 +149,9 @@ export function keepRecords(deps: RecordKeeperDeps): RecordKeeper {
       0
     );
     const record = kept.splice(at, 1)[0]!;
-    lost = {
-      count: (lost?.count ?? 0) + 1,
-      firstAt: Math.min(lost?.firstAt ?? record.at, record.at),
-      lastAt: Math.max(lost?.lastAt ?? record.at, record.at),
-    };
+    countLost(record.at);
     // Said here once until the home is told, not once for each.
-    if (lost.count > 1) return;
+    if (lost!.count > 1) return;
     warn('[record-producer] records are being given up: too many wait to be written', {
       kind: record.kind,
       runId: record.runId,
@@ -165,13 +187,17 @@ export function keepRecords(deps: RecordKeeperDeps): RecordKeeper {
 
   return {
     record: (record) => {
-      if (closed || throwsToItsProducer(record)) return write(record);
+      if (closed || throwsToItsProducer(record)) return writeOrCount(record);
       try {
         flush();
-        write(record);
+        writeOrCount(record);
       } catch (error) {
         keep(record, error);
       }
+    },
+    lost: () => {
+      countLost(now());
+      if (!closed) tryLater();
     },
     flush,
     close: () => {

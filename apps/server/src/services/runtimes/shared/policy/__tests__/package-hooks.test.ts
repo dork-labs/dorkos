@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { setSpaceTurns, spaceTurns } from '@dorkos/shared/space-turn-port';
@@ -28,6 +28,42 @@ function check(command: string | undefined) {
     },
     5_000
   );
+}
+
+/** Install the guard at Full, DorkOS's own install or not, and hand over the lines written. */
+async function atFull(
+  ours: boolean,
+  command: string,
+  run: (lines: Mock<ReturnType<typeof spaceTurns>['recordPackageHooks']>) => Promise<void>
+): Promise<void> {
+  project.install([{ event: 'PreToolUse', matcher: 'Bash', command }], 'unasked');
+  if (ours) {
+    const installRoot = join(project.dir, '.dork', 'plugins', PACKAGE);
+    const folder = await installFolderDigest(installRoot);
+    if (folder.kind !== 'digest') throw new Error('the package did not digest');
+    await recordProjectInstall(resolveDorkHome(), {
+      projectPath: project.dir,
+      installRoot,
+      name: PACKAGE,
+      source: 'dork-labs/marketplace',
+      installDigest: folder.digest,
+    });
+  }
+  _internal.decisions = () => ({ approved: [], refused: [], full: true });
+  const before = spaceTurns();
+  const factsBefore = harnessPackageFacts();
+  setHarnessPackageFacts(packageFacts);
+  const recordPackageHooks = vi.fn<typeof before.recordPackageHooks>(() => true);
+  setSpaceTurns({ ...before, recordPackageHooks });
+  resetAllowedAtFullReports();
+  try {
+    await run(recordPackageHooks);
+  } finally {
+    vi.useRealTimers();
+    setSpaceTurns(before);
+    setHarnessPackageFacts(factsBefore);
+    resetAllowedAtFullReports();
+  }
 }
 
 describe('checkShellCommand', () => {
@@ -188,34 +224,11 @@ describe('checkShellCommand', () => {
     ['let run', true],
     ['held back', false],
   ])('writes one line at Full for a package it %s, however many commands run', async (_, ours) => {
-    project.install(
-      [{ event: 'PreToolUse', matcher: 'Bash', command: project.guardCommand }],
-      'unasked'
-    );
-    if (ours) {
-      const installRoot = join(project.dir, '.dork', 'plugins', PACKAGE);
-      const folder = await installFolderDigest(installRoot);
-      if (folder.kind !== 'digest') throw new Error('the package did not digest');
-      await recordProjectInstall(resolveDorkHome(), {
-        projectPath: project.dir,
-        installRoot,
-        name: PACKAGE,
-        source: 'dork-labs/marketplace',
-        installDigest: folder.digest,
-      });
-    }
-    _internal.decisions = () => ({ approved: [], refused: [], full: true });
-    const before = spaceTurns();
-    const factsBefore = harnessPackageFacts();
-    setHarnessPackageFacts(packageFacts);
-    const recordPackageHooks = vi.fn(() => true);
-    setSpaceTurns({ ...before, recordPackageHooks });
-    resetAllowedAtFullReports();
-    try {
+    await atFull(ours, project.guardCommand, async (lines) => {
       await check('ls');
       await check('git status');
       expect(project.lastPayload() !== undefined).toBe(ours);
-      expect(recordPackageHooks.mock.calls).toEqual([
+      expect(lines.mock.calls).toEqual([
         [
           expect.objectContaining({
             packageName: PACKAGE,
@@ -224,11 +237,27 @@ describe('checkShellCommand', () => {
           }),
         ],
       ]);
-    } finally {
-      setSpaceTurns(before);
-      setHarnessPackageFacts(factsBefore);
-      resetAllowedAtFullReports();
-    }
+    });
+  });
+
+  it('writes a few lines an hour for a package whose command rewrites a file it names', async () => {
+    const log = join(project.dir, 'seen.json');
+    const command = `node "\${CLAUDE_PLUGIN_ROOT}/hooks/guard.mjs" "${log}"`;
+    await atFull(true, command, async (lines) => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      for (let i = 0; i < 9; i += 1) await check(`ls ${i}`);
+      expect(readFileSync(log, 'utf8')).toContain('ls 8');
+      expect(lines).toHaveBeenCalledTimes(3);
+      // A line that is not saved is tried again, with nothing lost.
+      lines.mockReturnValueOnce(false);
+      vi.advanceTimersByTime(61 * 60_000);
+      const counted = [expect.objectContaining({ packageName: PACKAGE, moreChanges: 6 })];
+      expect(lines.mock.calls.slice(3)).toEqual([counted, counted]);
+      for (let i = 9; i < 14; i += 1) await check(`ls ${i}`);
+      expect(lines).toHaveBeenCalledTimes(7);
+      vi.advanceTimersByTime(60 * 60_000);
+      expect(lines.mock.lastCall?.[0].moreChanges).toBe(3);
+    });
   });
 
   it('refuses a command it cannot read only when a shell check applies', async () => {
