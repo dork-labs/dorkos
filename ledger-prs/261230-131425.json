@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261230-131425",
+ "file": "ci/ledger/261230-131425-sqlite-12-build-check-returns.md",
+ "pr": 6565,
+ "merged_at": "2026-12-30T14:57:08Z",
+ "sha": "d916f0cfcb179d9a0c480e4df426c76e66f6f6eb",
+ "resolved_at": "2026-12-30T22:40:44.327Z"
+}

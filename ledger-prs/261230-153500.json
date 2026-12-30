@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261230-153500",
+ "file": "ci/ledger/261230-153500-collector-idle-run-keeps-failures.md",
+ "pr": 6574,
+ "merged_at": "2026-12-30T16:20:47Z",
+ "sha": "a1e124493020d1a8a4a0344b08319f9550bbb36c",
+ "resolved_at": "2026-12-30T22:40:44.327Z"
+}

@@ -1,0 +1,9 @@
+{
+ "schema": 1,
+ "id": "261230-151802",
+ "file": "ci/ledger/261230-151802-after-merge-alert-reads-logs.md",
+ "pr": 6572,
+ "merged_at": "2026-12-30T16:24:09Z",
+ "sha": "603118d73b7f2732ef719a2ab79f84daa490193c",
+ "resolved_at": "2026-12-30T22:40:44.327Z"
+}
