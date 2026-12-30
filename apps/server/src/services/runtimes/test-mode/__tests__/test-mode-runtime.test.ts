@@ -95,6 +95,35 @@ describe('TestModeRuntime — stateless log-backed contract adapter', () => {
     expect(snap.cursor).toBeGreaterThan(0);
   });
 
+  it('continues a scripted chat under the same ID after rebuilding from the event store', async () => {
+    const store = new SessionEventStore(createTestDb());
+    setSessionEventStore(store);
+    try {
+      const first = new TestModeRuntime();
+      getOrCreateProjector(SESSION_A, CTX.cwd, { persist: 'history' });
+      await runTurn(first, SESSION_A, 'first');
+      expect(await first.listSessions(CTX.cwd)).toMatchObject([{ id: SESSION_A }]);
+      disposeProjector(SESSION_A);
+
+      const resumed = new TestModeRuntime();
+      expect(await resumed.listSessions(CTX.cwd)).toEqual([]);
+      const snapshot = await resumed.getSessionSnapshot(CTX, SESSION_A);
+      expect(snapshot.messages).toMatchObject([
+        { role: 'user', content: 'first' },
+        { role: 'assistant', content: 'Echo: first' },
+      ]);
+      await runTurn(resumed, SESSION_A, 'second');
+      expect(await resumed.listSessions(CTX.cwd)).toMatchObject([{ id: SESSION_A }]);
+      expect(await resumed.getMessageHistory(CTX.cwd, SESSION_A)).toMatchObject([
+        ...snapshot.messages,
+        { role: 'user', content: 'second' },
+        { role: 'assistant', content: 'Echo: second' },
+      ]);
+    } finally {
+      setSessionEventStore(undefined);
+    }
+  });
+
   it('subscribeSession replays the gap from the log, then continues live', async () => {
     const runtime = new TestModeRuntime();
     await runTurn(runtime, SESSION_A, 'first');
