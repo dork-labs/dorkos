@@ -295,6 +295,7 @@ export function wireChatMessaging(deps: WireChatMessagingDeps): {
     meshCore: deps.meshCore,
     roomSessionPlace: deps.roomSessionPlace,
     ...(deps.turns ? { turns: deps.turns } : {}),
+    maySeeChat,
     describeSession: describeSessionFor(deps.roomSessionPlace),
     chatTitle: chatTitleOf,
     sessionCwd: liveSessionCwd,

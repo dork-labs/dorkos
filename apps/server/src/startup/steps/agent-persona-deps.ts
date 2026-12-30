@@ -57,6 +57,7 @@ import { AgentSendStore, agentSendWords } from '../../services/runs/sends/send-s
 import { titleSentChats } from '../../services/runs/sends/send-titles.js';
 import type { SpaceTurnPort } from '../../services/runs/turn-port.js';
 import type { TurnRun } from '../../services/runs/run-types.js';
+import { chatStaysOnNow } from '../computers/remote-hand-over.js';
 
 /**
  * The agent a folder belongs to: its home, through any checkout, inside the
@@ -172,6 +173,7 @@ export function directSendDepsFor(
             : carriedHoldOf(undefined, agentPath).carriedMarks !== undefined,
         };
       },
+      staysOn: chatStaysOnNow,
       describeChat: async (sessionId) => {
         const agentPath = await runtimeRegistry.getSessionAgentPath(sessionId);
         return {

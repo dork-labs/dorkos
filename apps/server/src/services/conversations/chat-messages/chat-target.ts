@@ -62,6 +62,11 @@ export const CHAT_SENDABLE_ORIGINS: ReadonlySet<string> = new Set([
  */
 export const CHAT_UNATTENDED_ORIGINS: ReadonlySet<string> = new Set(['schedule', 'heartbeat']);
 
+/** The refusal for an id no agent and no chat has. */
+export function noSuchChat(): ChatMessageError {
+  return new ChatMessageError('NOT_FOUND', 'There is no agent or chat with that id here.');
+}
+
 /** What is being sent: a chat's own message, or the server's report from a spin-off. */
 export type ChatSendKind = Extract<ChatMessageKind, 'message' | 'report'>;
 
@@ -225,7 +230,8 @@ async function agentNamed(
 
 /**
  * The DM chat the calling agent keeps with an agent, or a new one. A kept chat
- * that is not open yet, because its first message still waits to start it,
+ * that stays on a computer the agent has left is replaced by a new one (W18).
+ * One that is not open yet, because its first message still waits to start it,
  * takes the message too: one conversation stays one chat (DOR-5512).
  */
 async function agentTarget(
@@ -234,7 +240,7 @@ async function agentTarget(
   agent: { id: string; path: string }
 ): Promise<ChatTarget> {
   const kept = deps.store.dmChat(caller.agentPath, agent.id);
-  if (kept && kept !== caller.sessionId) {
+  if (kept && kept !== caller.sessionId && !deps.turns?.staysOn?.(kept)) {
     const facts = await deps.describeSession(kept);
     if (facts.bound && facts.agentPath === agent.path && !facts.roomBound) {
       return { sessionId: kept, agent };
@@ -317,7 +323,7 @@ export async function assertChatSendable(
     if (!meshUp) {
       throw new ChatMessageError('UNAVAILABLE', 'Agents aren’t loaded yet. Try again in a moment.');
     }
-    throw new ChatMessageError('NOT_FOUND', 'There is no agent or chat with that id here.');
+    throw noSuchChat();
   }
   if (!isChatSendable(facts) && !takesReportsAsChat(facts, kind)) {
     throw new ChatMessageError(

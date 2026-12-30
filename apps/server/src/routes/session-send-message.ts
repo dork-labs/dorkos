@@ -35,6 +35,7 @@ import type { SessionLocationStore } from '../services/core/runtime-seam/session
 import { sessionExists } from '../services/session/launch/session-exists.js';
 import { registeredSpellingOf } from '../services/session/launch/verify-chat-agent.js';
 import { httpTurnOrigin } from '../services/session/origin/turn-origin.js';
+import { chatStaysOnSentence } from '../lib/sends/chat-stays-on.js';
 import { sessionIsReserved } from '../services/record/audit/session-visibility.js';
 import { chainAnswered } from './chat-work-answer.js';
 import { sessionMessageReceipt } from './session-message-receipt.js';
@@ -58,7 +59,10 @@ import { packageCommandMayRun } from '../startup/steps/capability-wiring/command
 import { PACKAGE_COMMAND_MESSAGE } from '../services/session/launch/turn-not-started.js';
 
 /** What the send reads of this server: where chats stand, and the turn port. */
-type SendDeps = Pick<SessionRouteDeps, 'personBirth' | 'meshCore' | 'roomSessionPlace' | 'turns'>;
+type SendDeps = Pick<
+  SessionRouteDeps,
+  'personBirth' | 'meshCore' | 'roomSessionPlace' | 'turns' | 'staysOn'
+>;
 
 /** The answer for a chat that is not there, or is another person's. */
 const MISSING = { refused: personChatMissing.body };
@@ -82,7 +86,11 @@ export function sendMessageControl(
     folderRefusal: ({ folderRefusal }, chatId, folders) =>
       folderRefusal(deps.meshCore, folders, chatId),
     isUnusedId: async (chatId, cwd) =>
-      !sessionIsReserved(chatId) && !(await sessionExists(chatId, cwd).catch(() => true)),
+      !sessionIsReserved(chatId) &&
+      // A chat that stays on a computer its agent left is a chat, whatever this computer holds of
+      // it, so its caller is checked before it hears where (W18).
+      !deps.staysOn?.(chatId) &&
+      !(await sessionExists(chatId, cwd).catch(() => true)),
     send: (message) =>
       chainAnswered('POST', '/api/sessions/:id/messages', () =>
         sendMessage(deps, personBirth ?? deps.personBirth, message)
@@ -159,6 +167,13 @@ async function sendMessage(
     registeredSpellingOf(asked.agentPath, [prepared.registeredAgentPath]) === undefined
   )
     return MISSING;
+  // Its agent runs on another computer now, so the chat takes no new turn: nothing is saved or
+  // queued (W18). Asked last, so only a caller the checks above let into this chat is told where.
+  const staysOn = deps.staysOn?.(sessionId);
+  if (staysOn) {
+    const detail = `${chatStaysOnSentence(staysOn)} Start a new chat with its agent.`;
+    return { refused: problemBody('conflict', { detail }) };
+  }
   // A seat stands where its room put it, as its agent (the launch reads both from the seat):
   // the body names neither.
   const { cwd: _seatCwd, agentPath: _seatAgent, ...seatRequest } = asked;

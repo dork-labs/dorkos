@@ -99,7 +99,8 @@ export interface SendMessageControl {
   ): Promise<Problem | undefined>;
   /**
    * Whether no chat has this id, and none is being set up under it. A lookup that fails counts as
-   * a chat that exists, so the read check decides.
+   * a chat that exists, and so does a chat that stays on another computer, so the read check
+   * decides.
    *
    * @param chatId - A chat id that parsed.
    * @param cwd - The folder the message names, where a chat no list holds may stand.
@@ -257,9 +258,10 @@ export const sendMessageCapability = defineCapability({
         'the account may not work in this project (`account_not_allowed_here`, whose body also ' +
         'names `projectName` and `accountId`), because the agent is paused (`agent_paused`, ' +
         'whose body also names `agentId`), because the installed command the message runs is ' +
-        'gone or changed (`package_command_unavailable`), or because the account an open chat ' +
+        'gone or changed (`package_command_unavailable`), because the account an open chat ' +
         'runs on is out of usage (`conflict`; the chat then holds a usage limit that offers ' +
-        'continuing on another account, or waiting). The body says what to do instead.',
+        'continuing on another account, or waiting), or because the chat stays on a computer ' +
+        'its agent has left (`conflict`). The body says what to do instead.',
     },
     500: { description: '`internal_error`: something failed. The server log says why.' },
     503: {

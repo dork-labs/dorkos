@@ -50,7 +50,6 @@ import {
 } from './chat-message-ceiling.js';
 import crypto from 'node:crypto';
 import type { MeshCore } from '@dorkos/mesh';
-import type { WaitReason } from '@dorkos/shared/turn-port';
 import type { ChatMessageRow } from '@dorkos/db';
 import type { TurnPermissionCeiling, TurnPermissionLevel } from '@dorkos/shared/agent-runtime';
 import type {
@@ -87,12 +86,7 @@ import { stampOf } from './chat-message-stamps.js';
 import type { FreshDmBirth } from './sending/chat-message-birth.js';
 import type { ChatMessageStore } from './chat-message-store.js';
 import { adoptHeldChatMessages } from './chat-held-adoption.js';
-import {
-  handOverChatMessage,
-  ACCOUNT_OUT_NOTE,
-  MACHINE_FULL_NOTE,
-  type ChatTurnPort,
-} from './sending/chat-turn-hand-over.js';
+import { handOverChatMessage, waitNote, type ChatTurnPort } from './sending/chat-turn-hand-over.js';
 import { attachChatRuns } from './sending/direct-chat-opening.js';
 import { ChatMessageError } from './chat-message-error.js';
 import { getSpinOffStartup } from './startup/spin-off-startup.js';
@@ -156,6 +150,8 @@ export interface ChatMessageServiceDeps {
   isBusy: (sessionId: string) => Promise<boolean>;
   /** A current usage pause, so the sender is told before acceptance. */
   usagePauseOf?: (sessionId: string, cwd?: string) => Promise<ChatUsagePause | null>;
+  /** Whether a chat may know of another at all; without it, none may. */
+  maySeeChat?: (caller: ChatCaller, sessionId: string) => boolean;
   /** The turn port a message starts its turn through (T6b), handed in at startup. */
   turns?: ChatTurnPort;
   /**
@@ -180,12 +176,6 @@ export interface ChatMessageServiceDeps {
   nonce?: () => string;
   /** The clock (tests pin it). */
   now?: () => number;
-}
-
-/** What a sender is told about a message that waits before its words reach the chat's queue. */
-function waitNote(reason: WaitReason | undefined): string | undefined {
-  if (reason === 'machine_full') return MACHINE_FULL_NOTE;
-  return reason === 'account_out' ? ACCOUNT_OUT_NOTE : undefined;
 }
 
 /** The calling agent's name and Mesh id. */

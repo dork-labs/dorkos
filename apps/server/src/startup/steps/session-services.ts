@@ -288,7 +288,7 @@ export async function wireSessionServices(refs: ServerRefs, built: WireSessionSe
     meshCore: () => refs.meshCore,
     roomSessionPlace: () => refs.roomSessionPlacePort,
     // A chat message starts its turn through the turn port (T6b).
-    turns: { handOver: handOverTurn, port: turnPort },
+    turns: { handOver: handOverTurn, port: turnPort, staysOn: chatStaysOnNow },
     wakeHeld: heldWorkGoneWake(backgroundWakes),
     cardOpen: (cardId) => approvalStillOpen(db, cardId),
     scheduledOriginOf: (sessionId) => scheduledOriginStamp(sessionId, refs.taskStore),

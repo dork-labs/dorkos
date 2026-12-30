@@ -19,6 +19,7 @@ import { CREDITS_ACCOUNT_ID } from '@dorkos/shared/account-usage';
 import type { AgentRuntime } from '@dorkos/shared/agent-runtime';
 import type { HandOverNowAnswer } from '@dorkos/shared/turn-hand-over';
 import { isDorkosWindowId } from '@dorkos/shared/turn-chat-box';
+import { chatStaysOnSentence } from '../../../lib/sends/chat-stays-on.js';
 import { dispatchSessionMessage, isSessionLaunchRefusal } from '../launch/launch-session.js';
 import { peekProjector } from '../session-state-projector.js';
 import { ContinueError } from './continue-in-flight.js';
@@ -51,8 +52,7 @@ export async function continueOnModel(
   // Its agent runs on another computer now, so the chat takes no new turn (W18).
   const staysOn = deps.turns?.staysOn?.(stored.sessionId);
   if (staysOn) {
-    const where = staysOn.computerName ?? 'another computer';
-    throw new ContinueError(409, 'STAYS_ON', `This chat stays on ${where}.`);
+    throw new ContinueError(409, 'STAYS_ON', chatStaysOnSentence(staysOn));
   }
   // The same session keeps the account it ran on, so a session on credits
   // stays on what credits serve.
