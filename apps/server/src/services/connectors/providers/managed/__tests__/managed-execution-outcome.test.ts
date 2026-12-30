@@ -43,10 +43,20 @@ function stalledBody(signal: AbortSignal): Response {
 let sends: number;
 let asks: number;
 
-/** Run one action whose answer is lost; the n-th ask for its receipt gets the n-th answer. */
+const PAID_READ = {
+  toolkit: 'apify',
+  operationSlug: 'APIFY_RUN_ACTOR',
+  capabilityClassification: 'read',
+} as const;
+
+/**
+ * Run one action whose answer is lost; the n-th ask for its receipt gets the n-th answer.
+ * With `answer`, that comes back instead of nothing.
+ */
 async function runWithLostAnswer(
   action: Partial<ConnectorOperationRevision>,
-  receipts: readonly (object | number)[]
+  receipts: readonly (object | number)[],
+  answer?: object
 ) {
   const manager = new CloudLinkManager({
     config: {
@@ -61,13 +71,15 @@ async function runWithLostAnswer(
     fetchImpl: async (_url, init) => {
       if (init?.method === 'POST') {
         sends += 1;
-        return stalledBody(init.signal!);
+        return answer
+          ? new Response(JSON.stringify(answer), { status: 200 })
+          : stalledBody(init.signal!);
       }
-      const answer = receipts[Math.min(asks, receipts.length - 1)]!;
+      const receipt = receipts[Math.min(asks, receipts.length - 1)]!;
       asks += 1;
-      return typeof answer === 'number'
-        ? new Response('{}', { status: answer })
-        : new Response(JSON.stringify(answer), { status: 200 });
+      return typeof receipt === 'number'
+        ? new Response('{}', { status: receipt })
+        : new Response(JSON.stringify(receipt), { status: 200 });
     },
   });
   const provider = new ManagedCloudConnectorProvider({
@@ -177,15 +189,48 @@ describe('an action whose answer was lost', () => {
   });
 
   it('never invites a second run of a read that costs money', async () => {
-    const paid = {
-      toolkit: 'apify',
-      operationSlug: 'APIFY_RUN_ACTOR',
-      capabilityClassification: 'read',
-    } as const;
-    await expect(runWithLostAnswer(paid, [recorded('success')])).resolves.toMatchObject({
+    await expect(runWithLostAnswer(PAID_READ, [recorded('success')])).resolves.toMatchObject({
       status: 'error',
       message: expect.stringContaining('may cost money'),
       retryable: false,
+    });
+  });
+
+  it.each([
+    ['its receipt says it failed', recorded('error'), { status: 'error', retryable: false }],
+    ['no receipt comes', 503, { status: 'outcome_unknown' }],
+  ])('says to ask before paying again when %s', async (_why, receipt, expected) => {
+    await expect(runWithLostAnswer(PAID_READ, [receipt])).resolves.toMatchObject({
+      ...expected,
+      message: expect.stringContaining('ask the person first'),
+    });
+    expect(sends).toBe(1);
+  });
+
+  it.each([
+    ['costs money', PAID_READ, false, 'ask the person first'],
+    ['is free', { ...PAID_READ, toolkit: 'gmail', operationSlug: 'gmail.list' }, true, 'safe'],
+  ])('reads a hosted “try again” by whether the read %s', async (_what, read, retryable, words) => {
+    const answer = {
+      state: 'completed',
+      receipt: recorded('error').receipt,
+      result: {
+        status: 'error',
+        code: 'PROVIDER_READ_FAILED',
+        message: 'The service did not answer the read. It is safe to try again.',
+        retryable: true,
+      },
+    };
+    await expect(runWithLostAnswer(read, [], answer)).resolves.toMatchObject({
+      status: 'error',
+      message: expect.stringContaining(words),
+      retryable,
+    });
+  });
+
+  it('leaves a paid read that never ran as it is', async () => {
+    await expect(runWithLostAnswer(PAID_READ, [recorded('cancelled')])).resolves.toMatchObject({
+      message: 'This action didn’t run.',
     });
   });
 

@@ -38,6 +38,10 @@ export function isRepeatableRead(operation: ConnectorOperationRevision): boolean
   return operation.capabilityClassification === 'read' && !isPaidOperation(operation);
 }
 
+/** What an agent hears about a read that costs money, when nobody can say it didn't run. */
+const PAID_READ_MAY_HAVE_RUN =
+  'This may have run, but no answer came back. Running it again may cost money, so ask the person first.';
+
 /** A read whose answer was lost: nothing changed, so it may be tried again. */
 export function readFailed(): ConnectorProviderExecuteResult {
   return {
@@ -68,6 +72,29 @@ export function readRefused(): ConnectorProviderExecuteResult {
  */
 export function outcomeUnknown(code: string, message: string): ConnectorProviderExecuteResult {
   return { status: 'outcome_unknown', code, message };
+}
+
+/**
+ * What an outcome means for a read; a write's is left as it is.
+ *
+ * A free read is never left unknown: it may simply be run again. One that costs
+ * money never invites a second run. The hosted service calls any unanswered read
+ * safe to try again, and an unknown outcome says to look in the app, which shows
+ * nothing for a read.
+ *
+ * @param operation - The action's frozen revision
+ * @param result - What became of an attempt that was sent, and not held for approval
+ */
+export function settleRead(
+  operation: ConnectorOperationRevision,
+  result: ConnectorProviderExecuteResult
+): ConnectorProviderExecuteResult {
+  if (operation.capabilityClassification !== 'read') return result;
+  const unknown = result.status === 'outcome_unknown';
+  if (!isPaidOperation(operation)) return unknown ? readFailed() : result;
+  if (unknown) return { ...result, message: PAID_READ_MAY_HAVE_RUN };
+  if (result.status !== 'error' || !result.retryable) return result;
+  return { ...result, message: PAID_READ_MAY_HAVE_RUN, retryable: false };
 }
 
 /** An outcome that is known although the action's answer is gone. */
@@ -128,7 +155,9 @@ export function resultOfReceipt(
           };
     case 'error':
       return answerLost(
-        'This action failed, and the details were lost. Check the app before trying again.'
+        operation.capabilityClassification === 'read'
+          ? PAID_READ_MAY_HAVE_RUN
+          : 'This action failed, and the details were lost. Check the app before trying again.'
       );
     case 'cancelled':
     case 'unsupported':
