@@ -48,6 +48,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ATOMIC_TMP_SUFFIX, writeFileAtomic } from '../atomic-write.js';
+import { expectOnlyShortLocks, type FailedReads } from './reader-locks.fixtures.js';
 
 /** The minimum number of times the parent rewrites the target while the child watches. */
 const ROUNDS = 200;
@@ -77,7 +78,8 @@ const fs = require('node:fs');
 const target = process.env.TARGET_PATH;
 const seen = new Map();
 let samples = 0;
-let missing = 0;
+const failedReads = { codes: {}, longestMs: 0 };
+let failingSince;
 fs.writeFileSync(process.env.READY_PATH, 'ready');
 const deadline = Date.now() + 60000;
 const sleeper = new Int32Array(new SharedArrayBuffer(4));
@@ -95,8 +97,12 @@ for (;;) {
       const key = buf.length + ':' + String.fromCharCode(buf[0]) + ':' + String.fromCharCode(buf[buf.length - 1]);
       seen.set(key, (seen.get(key) || 0) + 1);
       samples++;
-    } catch {
-      missing++;
+      failingSince = undefined;
+    } catch (error) {
+      const code = error.code || String(error);
+      failedReads.codes[code] = (failedReads.codes[code] || 0) + 1;
+      failingSince ??= Date.now();
+      failedReads.longestMs = Math.max(failedReads.longestMs, Date.now() - failingSince);
     }
   }
   if (
@@ -108,15 +114,15 @@ for (;;) {
   }
   if (fs.existsSync(process.env.STOP_PATH) || Date.now() > deadline) break;
 }
-fs.writeFileSync(process.env.OUT_PATH, JSON.stringify({ samples, missing, seen: [...seen] }));
+fs.writeFileSync(process.env.OUT_PATH, JSON.stringify({ samples, failedReads, seen: [...seen] }));
 `;
 
 /** What the child reports back. */
 interface ReaderReport {
   /** How many reads succeeded. */
   samples: number;
-  /** How many reads threw — the file was not there at all. */
-  missing: number;
+  /** The reads that threw. */
+  failedReads: FailedReads;
   /** Every `<length>:<first>:<last>` observed, with how many times. */
   seen: [string, number][];
 }
@@ -277,7 +283,8 @@ describe('writeFileAtomic — what a concurrent reader can see', () => {
     // A run that barely sampled proves nothing, so it fails rather than passing.
     expect(report.samples).toBeGreaterThan(MIN_SAMPLES);
     // Rename never unlinks the target, so the file is never absent either.
-    expect({ missing: report.missing }).toEqual({ missing: 0 });
+    // Windows may lock it for a moment.
+    expectOnlyShortLocks(report.failedReads);
 
     const badReads = report.seen.filter(([key]) => key !== a.key && key !== b.key);
     expect(
