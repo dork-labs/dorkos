@@ -2,8 +2,8 @@
  * How the folder-settings check reads one rule against one call (`folder-file-allows.ts`,
  * DOR-5237). Two questions, each answered on the side that only ever adds a card:
  *
- * - {@link ruleMayAllow}: could this rule let this call run? Read generously, by tool name and
- *   tool family.
+ * - {@link ruleMayAllow}: could this rule let this tool run? Read generously, by tool name and
+ *   tool family. `folder-rules/folder-rule-call.ts` then reads the call itself.
  * - {@link ruleCovers}: does a vouched rule already let this exact call run? Read narrowly; a
  *   command with any shell syntax in it is never covered.
  *
@@ -30,13 +30,26 @@ export function reachesFiles(toolName: string): boolean {
 }
 
 /**
+ * Whether a tool only reads files.
+ *
+ * @param toolName - The tool the call names.
+ */
+export function isReadTool(toolName: string): boolean {
+  return READ_TOOLS.has(toolName.toLowerCase());
+}
+
+/**
  * A shell command with nothing but words in it: letters, digits, spaces and the punctuation a
  * plain argument uses. No quotes, expansions, redirections, separators or new lines.
  */
 const PLAIN_COMMAND = /^[\w ./=:,@%+-]+$/;
 
-/** A rule split into the tool it names and the pattern in its parentheses, if any. */
-function splitRule(rule: string): { tool: string; pattern: string | undefined } {
+/**
+ * A rule split into the tool it names and the pattern in its parentheses, if any.
+ *
+ * @param rule - One `permissions.allow` entry.
+ */
+export function splitRule(rule: string): { tool: string; pattern: string | undefined } {
   const trimmed = rule.trim();
   const open = trimmed.indexOf('(');
   if (open === -1) return { tool: trimmed, pattern: undefined };

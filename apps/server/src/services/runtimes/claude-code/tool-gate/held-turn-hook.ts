@@ -117,7 +117,7 @@ export function createHeldTurnHook(
       (acceptEditsRunsIt(session, toolName, input, folders.cwd) ||
         // An `ask` would beat the Never ask hook's own yes to a schedule's exact read (DOR-4832).
         approvedReadFor(session, toolName, input, hookInput.mcp_server) !== null ||
-        !(await folderAllows?.mustAsk(toolName, input)))
+        !(await folderAllows?.mustAsk(toolName, input, hookInput.cwd)))
     ) {
       return {};
     }
