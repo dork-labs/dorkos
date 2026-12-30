@@ -142,7 +142,7 @@ const nameOf = (id: string): string => {
 };
 const removed = (): string[] => Notification.remove.mock.calls.map(([id]) => nameOf(String(id)));
 const kept = (name: string): MockNotification =>
-  Notification.history.find((n) => nameOf(n.id) === name)!;
+  Notification.history.find((n) => nameOf(String(n.id)) === name)!;
 
 describe('banners on a Mac', () => {
   it('stacks everything from one chat, and gives the agent its own line', () => {
