@@ -214,7 +214,7 @@ it('tells of a later stay of the same chat again', () => {
 it.each([
   ['computer', { computerName: 'Garage box' }, 'Garage box'],
   ['computer', {}, 'another computer'],
-  ['home', {}, 'this computer'],
+  ['home', {}, 'your main computer'],
 ] as const)('names where the chat stays (%s, %o)', (where, staysOn, name) => {
   const chat = { sessionId: CHAT, what: 'signin', lastTurn: 'none', where, staysOn };
   const payload = { ...chat, sessionLabel: 'workshop' };

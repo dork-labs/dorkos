@@ -163,7 +163,7 @@ function whyNotWoken(p: WakeNotDeliveredPayloads['wake.expired']): string {
   if ('ended' in p) return `Its agent moved. ${UNTOLD[p.ended](`“${p.title}”`)}`;
   if ('what' in p) {
     const place =
-      p.where === 'home' ? 'this computer' : (p.staysOn.computerName ?? 'another computer');
+      p.where === 'home' ? 'your main computer' : (p.staysOn.computerName ?? 'another computer');
     return `Its agent moved, but the chat stays on ${place}. Start a new chat.`;
   }
   if (p.watchId !== undefined) {
